@@ -76,6 +76,21 @@ name = "logbook"
 version = "0.1.0"
 
 [[package]]
+name = "mapbake"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "mapfile",
+]
+
+[[package]]
+name = "mapfile"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+]
+
+[[package]]
 name = "open705-ffi"
 version = "0.1.0"
 dependencies = [
@@ -89,6 +104,7 @@ dependencies = [
  "ft8",
  "hell",
  "logbook",
+ "mapfile",
  "rtty",
  "wspr",
 ]

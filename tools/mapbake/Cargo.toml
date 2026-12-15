@@ -1,0 +1,13 @@
+[package]
+name = "mapbake"
+description = "Bakes an OpenStreetMap extract into the small map file the radio reads from its SD card"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+mapfile = { path = "../../crates/mapfile" }
+
+[dev-dependencies]
+aprs = { path = "../../crates/aprs" }

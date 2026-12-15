@@ -211,6 +211,7 @@ mod tests {
 
     #[test]
     fn the_c_calls_check_input_place_stations_and_pick_a_touch() {
+        let _g = crate::SHARED.lock().unwrap_or_else(|e| e.into_inner());
         assert_eq!(o705_radar_set(91_000_000, 0, 100, 320, 240, 600, 3600), -1);
         assert_eq!(o705_radar_set(42_000_000, -71_000_000, 100, 320, 240, 600, 3600), 0);
         assert_eq!(o705_radar_scale(), 100);

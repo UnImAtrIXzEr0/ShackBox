@@ -14,7 +14,7 @@ struct Global(UnsafeCell<Option<View>>);
 unsafe impl Sync for Global {}
 static VIEW: Global = Global(UnsafeCell::new(None));
 
-fn view() -> &'static mut Option<View> {
+pub(crate) fn view() -> &'static mut Option<View> {
     // SAFETY: single task, no re-entry.
     unsafe { &mut *VIEW.0.get() }
 }
@@ -211,6 +211,7 @@ mod tests {
 
     #[test]
     fn view_calls_check_their_input_and_stations_are_placed_and_decluttered() {
+        let _g = crate::SHARED.lock().unwrap_or_else(|e| e.into_inner());
         assert_eq!(o705_map_set_view(91_000_000, 0, 10, 320, 240), -1);
         assert_eq!(o705_map_set_view(42_000_000, -71_000_000, 100, 320, 240), 0);
         let (mut x, mut y) = (0i16, 0i16);
