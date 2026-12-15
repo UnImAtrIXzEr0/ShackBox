@@ -232,6 +232,29 @@ Done (phase 1 start), PC-tested only:
 - Also: repeater directory by GPS, CHIRP/CS-705 memories, AH-705 tuner,
   transverters, spoken frequency, CI and a HIL rig (offer in the issue).
 
+## Added 2026-12-15 (late)
+
+- **Hellschreiber** (`crates/hell`, new): Feld Hell first (the common one:
+  122.5 baud, 7 x 14 pixel columns sent as on/off keying of one tone,
+  receiver draws the pixels as a scrolling picture; no decoding to text).
+  Then, if wanted, Slow Hell, PSK Hell, FM Hell. MIT only: write the
+  keying from the published mode description, and draw our own font (do not
+  copy fldigi's or any GPL font; list it in docs/PROVENANCE.md). Needs an
+  audio-in path (SSB audio tap) for receive; transmit goes through the
+  existing frequency path like RTTY.
+- **Automatic mode detection** (`crates/detect`, new): look at a stretch of
+  receive audio and say which digital mode is probably there, with a
+  confidence, so the radio can offer to switch (never switch silently, and
+  never transmit on the guess). Cheap features first: spectrum peaks and
+  their spacing and count (RTTY: two tones 170/200/425/850 Hz apart, keyed
+  at a known baud; CW: one tone, on/off at Morse timing; FT8/WSPR: slot
+  timing and tone spacing 6.25/1.46 Hz; AFSK 1200: 1200/2200 Hz; Hell: one
+  tone keyed at 122.5 baud with a column rhythm; PSK31: a narrow
+  two-sided signal at 31.25 baud; SSTV: sync pulses at 1200 Hz). Measure
+  each detector's false-positive rate against noise and against the other
+  modes' synthetic audio, and report only checks that ran. Detectors
+  must be allocation-free and run on one block of audio at a time.
+
 ## Packet terminal and BBS
 
 - Packet terminal: AX.25 v2.0/2.2 connected mode (SABM/UA, I-frames,
