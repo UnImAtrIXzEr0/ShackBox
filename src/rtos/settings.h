@@ -56,6 +56,7 @@ struct settings {
      * the grid's dB a row; 0: 10, the DSP's own 60 dB */
     int8_t scope_ref;
     uint8_t scope_db_row;
+    uint8_t scan_hold;                  /* SCAN: 1 ends on a signal; 0 goes on after it (scan.h) */
 };
 
 /* the remote task, once the card is open: the newer good file, or the

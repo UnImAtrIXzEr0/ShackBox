@@ -1,0 +1,281 @@
+/* The SCAN page and the scan while it runs: see scan_ui.h */
+#include "FreeRTOS.h"
+#include "task.h"
+#include "memory.h"
+#include "menu_ui.h"
+#include "popup.h"
+#include "radio.h"
+#include "radio_ui.h"
+#include "scan.h"
+#include "scan_ui.h"
+#include "settings.h"
+#include "theme.h"
+
+static struct scan scan;
+static lv_obj_t *chip, *chip_text;      /* in the status bar while it runs */
+static int chip_held = -1;              /* what the chip says now; -1 nothing yet */
+
+static struct {
+    lv_obj_t *root, *prog_text, *mem_text, *resume_text;
+    void (*exit)(void), (*done)(void);
+    uint32_t mem_seq;
+    int hold_shown;
+} p;
+
+static uint32_t now_ms(void)
+{
+    return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+}
+
+/* what the radio is on (or about to be), as radio_ui.c's tuned() */
+static uint32_t tuned_hz(void)
+{
+    return radio_want_hz ? radio_want_hz : radio.hz;
+}
+
+static int tuned_mode(void)
+{
+    return radio_want_mode >= 0 ? radio_want_mode : radio.mode;
+}
+
+static int hold(void)
+{
+    struct settings s;
+
+    settings_get(&s);
+    return s.scan_hold != 0;
+}
+
+/* PROGRAM's range: the band key's, else the scope's window */
+static int prog_range(uint32_t *lo, uint32_t *hi)
+{
+    uint32_t hz = tuned_hz();
+
+    if (radio_ui_band_edges(hz, lo, hi))
+        return 1;
+    if (radio.scope_khz > 0 && radio.scope_centre) {
+        uint32_t half = (uint32_t)radio.scope_khz * 500u;
+
+        *lo = radio.scope_centre - half;
+        *hi = radio.scope_centre + half;
+        return 1;
+    }
+    return 0;
+}
+
+static int mem_count(void)
+{
+    struct mem_ch c;
+    int n = 0;
+
+    for (int i = 0; i < MEM_N; i++)
+        n += memory_get(i, &c);
+    return n;
+}
+
+/* ------------------------------------------------------------ the scan */
+
+static void chip_click(lv_event_t *e)
+{
+    (void)e;
+    scan_ui_stop();
+}
+
+static void chip_show(int on)
+{
+    if (on && !chip) {
+        chip = ui_box(lv_layer_top(), (LV_HOR_RES - 96) / 2, 1, 96, 21);
+        lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(chip, 4, 0);
+        lv_obj_add_flag(chip, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_ext_click_area(chip, 8);
+        lv_obj_add_event_cb(chip, chip_click, LV_EVENT_CLICKED, 0);
+        chip_text = ui_text(chip, &ui_font_bold_16, UI_BG0, "");
+        lv_obj_center(chip_text);
+        chip_held = -1;
+    } else if (!on && chip) {
+        lv_obj_delete(chip);
+        chip = 0;
+    }
+}
+
+static void start(enum scan_kind kind)
+{
+    struct scan_cfg c = { 0 };
+    char t[48];
+
+    c.kind = kind;
+    c.resume = !hold();
+    c.get = memory_get;
+    if (kind == SCAN_PROG) {
+        if (!prog_range(&c.lo, &c.hi)) {
+            menu_ui_note("SCAN: no range here");
+            return;
+        }
+        c.mode = tuned_mode();
+        radio_ui_ts(c.mode, &c.num, &c.den);
+    }
+    if (scan_start(&scan, &c, tuned_hz(), now_ms())) {
+        menu_ui_note(kind == SCAN_MEM ? "SCAN: no memory channels" : "SCAN: no range here");
+        return;
+    }
+    if (radio.squelch_open) {
+        lv_snprintf(t, sizeof t, "SQL open: SCAN stops at once");
+        menu_ui_note(t);
+    }
+    if (p.done)
+        p.done();                       /* the menu closes: the scan shows on the main screen */
+}
+
+void scan_ui_poll(void)
+{
+    uint32_t hz;
+    int mode, held;
+
+    if (!scan_running(&scan)) {
+        chip_show(0);
+        return;
+    }
+    if (scan_poll(&scan, now_ms(), radio.rx ? radio.hz : 0, radio.squelch_open, &hz, &mode))
+        radio_request(hz, mode);
+    if (!scan_running(&scan)) {         /* ended on a signal (RESUME OFF) */
+        chip_show(0);
+        return;
+    }
+    chip_show(1);
+    held = scan.state == SCAN_HOLDING;
+    if (held != chip_held) {
+        chip_held = held;
+        lv_label_set_text(chip_text, held ? "HOLD" : "SCAN");
+        lv_obj_set_style_bg_color(chip, ui_c(held ? UI_GREEN : UI_AMBER), 0);
+    }
+}
+
+int scan_ui_running(void)
+{
+    return scan_running(&scan);
+}
+
+void scan_ui_stop(void)
+{
+    scan_stop(&scan);
+    chip_show(0);
+}
+
+/* ------------------------------------------------------------ the page */
+
+static void on_prog(lv_event_t *e)
+{
+    (void)e;
+    start(SCAN_PROG);
+}
+
+static void on_mem(lv_event_t *e)
+{
+    (void)e;
+    start(SCAN_MEM);
+}
+
+static void on_resume(lv_event_t *e)
+{
+    struct settings s;
+
+    (void)e;
+    settings_get(&s);
+    s.scan_hold = !s.scan_hold;
+    settings_set(&s);
+}
+
+static void on_return(lv_event_t *e)
+{
+    (void)e;
+    if (p.exit)
+        p.exit();
+}
+
+static lv_obj_t *key(lv_obj_t *parent, int x, int y, int w, int h, lv_event_cb_t cb)
+{
+    lv_obj_t *k = ui_box(parent, x, y, w, h);
+
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
+    return k;
+}
+
+/* a wide key: its name on the left, @*text (its detail) under it */
+static lv_obj_t *scan_key(int y, const char *name, lv_event_cb_t cb, lv_obj_t **text)
+{
+    lv_obj_t *k = key(p.root, 8, y, LV_HOR_RES - 16, 58, cb), *l;
+
+    l = ui_text(k, &ui_font_bold_18, UI_FG, name);
+    lv_obj_align(l, LV_ALIGN_TOP_LEFT, 12, 6);
+    *text = ui_text(k, &ui_font_semi_14, UI_CYAN, "");
+    lv_obj_align(*text, LV_ALIGN_BOTTOM_LEFT, 12, -6);
+    return k;
+}
+
+void scan_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(void))
+{
+    lv_obj_t *k, *l;
+
+    p.root = root;
+    p.exit = exit;
+    p.done = done;
+    p.mem_seq = 0;
+    p.hold_shown = -1;
+    scan_key(top + 8, "PROGRAM SCAN", on_prog, &p.prog_text);
+    scan_key(top + 72, "MEMORY SCAN", on_mem, &p.mem_text);
+    l = ui_text(root, &ui_font_bold_16, UI_FG, "RESUME");
+    lv_obj_align(l, LV_ALIGN_TOP_LEFT, 16, top + 146);
+    k = key(root, 100, top + 138, 70, 34, on_resume);
+    p.resume_text = ui_text(k, &ui_font_bold_16, UI_CYAN, "");
+    lv_obj_center(p.resume_text);
+    l = ui_text(root, &ui_font_semi_12, UI_DIM, "ON: on again 2 s after a signal\nOFF: the scan ends on it");
+    lv_obj_align(l, LV_ALIGN_TOP_LEFT, 182, top + 138);
+    k = key(root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, top + 182, UI_POPUP_RETURN_W, UI_POPUP_RETURN_H,
+            on_return);
+    ui_return_icon(k);
+}
+
+void scan_ui_update(void)
+{
+    char t[64];
+    uint32_t lo, hi, num, den;
+    int h;
+
+    if (!p.root)
+        return;
+    if (prog_range(&lo, &hi)) {
+        int mode = tuned_mode();
+
+        radio_ui_ts(mode, &num, &den);
+        lv_snprintf(t, sizeof t, "%lu.%03lu - %lu.%03lu MHz, %lu.%02lu kHz %s",
+                    (unsigned long)(lo / 1000000), (unsigned long)(lo / 1000 % 1000),
+                    (unsigned long)(hi / 1000000), (unsigned long)(hi / 1000 % 1000),
+                    (unsigned long)(num / den / 1000), (unsigned long)(num / den % 1000 / 10),
+                    memory_mode_name(mode));
+    } else {
+        lv_snprintf(t, sizeof t, "no range here");
+    }
+    lv_label_set_text(p.prog_text, t);
+    if (p.mem_seq != memory_seq()) {
+        int n = mem_count();
+
+        p.mem_seq = memory_seq();
+        lv_snprintf(t, sizeof t, n ? "%d channel%s" : "no channels: MENU > MEMORY, WRITE", n,
+                    n == 1 ? "" : "s");
+        lv_label_set_text(p.mem_text, t);
+    }
+    h = hold();
+    if (h != p.hold_shown) {
+        p.hold_shown = h;
+        lv_label_set_text(p.resume_text, h ? "OFF" : "ON");
+    }
+}
+
+void scan_ui_closed(void)
+{
+    p.root = 0;
+}

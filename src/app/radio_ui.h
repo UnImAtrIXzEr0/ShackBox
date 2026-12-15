@@ -16,6 +16,11 @@ uint32_t radio_ui_start_hz(void);
 int radio_ui_start_mode(void);          /* ... and its mode (RADIO_*) */
 /* the band key (ui/band_popup.h) whose range @hz is in; GENE outside them */
 int radio_ui_band_key(uint32_t hz);
+/* the range of the band key @hz is in, into @lo, @hi: 1; 0 for GENE (none) */
+int radio_ui_band_edges(uint32_t hz, uint32_t *lo, uint32_t *hi);
+/* @mode's tuning step (TS) as @num / @den Hz (8.33 kHz: 25000 / 3), as if
+ * TS were on */
+void radio_ui_ts(int mode, uint32_t *num, uint32_t *den);
 struct settings;
 /* what the radio is on, into @s: as the station to start on, and as the
  * band key's place to go back to. Any task. */

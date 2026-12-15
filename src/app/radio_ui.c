@@ -72,6 +72,7 @@
 #include "settings.h"
 #include "scope.h"
 #include "scope_scale.h"
+#include "scan_ui.h"
 #include "scope_rx.h"
 #include "smeter.h"
 #include "status_bar.h"
@@ -226,6 +227,23 @@ static int ts_index(int mode)           /* the mode's TS */
     if (RADIO_MODE_DV(mode))
         return TS_12K5;
     return mode == RADIO_FM ? TS_20K : mode == RADIO_WFM ? TS_100K : TS_1K;
+}
+
+void radio_ui_ts(int mode, uint32_t *num, uint32_t *den)
+{
+    *num = ts_steps[ts_index(mode)].num;
+    *den = ts_steps[ts_index(mode)].den;
+}
+
+int radio_ui_band_edges(uint32_t hz, uint32_t *lo, uint32_t *hi)
+{
+    int k = radio_ui_band_key(hz);
+
+    if (k == KEY_GENE)
+        return 0;
+    *lo = keys[k].lo;
+    *hi = keys[k].hi;
+    return 1;
 }
 
 static int ts_on(void)
@@ -1550,6 +1568,12 @@ int radio_ui_input(const struct input_event *e)
         return 1;
     if (call_ui_input(e))               /* a history page open: the dial and EXIT are its */
         return 1;
+    /* a scan running: any key, or the MAIN dial, stops it where it is */
+    if (scan_ui_running() && ((e->type == INPUT_KEY && e->value) ||
+                              (e->type == INPUT_DIAL && e->id == DIAL_MAIN))) {
+        scan_ui_stop();
+        return 1;
+    }
     switch (e->type) {
     case INPUT_DIAL:
         if (e->id == DIAL_MAIN) {
@@ -1625,6 +1649,7 @@ void radio_ui_update(void)
 
     if (!screen)
         return;
+    scan_ui_poll();                     /* a scan running: on to its next channel */
     if (multi_held && xTaskGetTickCount() - multi_down >= pdMS_TO_TICKS(1000)) {
         multi_held = 0;                 /* CLR: RIT to 0 */
         radio_want_rit = 0;
