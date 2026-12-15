@@ -40,7 +40,7 @@ fn keying(text: &str, wpm: f32, char_wpm: f32, jitter: f64, rng: &mut Rng) -> Ve
     let mut v = Vec::new();
     for (s, n) in runs {
         let f = 1.0 + jitter * (2.0 * rng.u() - 1.0);
-        v.extend(std::iter::repeat(s).take((n as f64 * f) as usize));
+        v.extend(std::iter::repeat_n(s, (n as f64 * f) as usize));
     }
     v
 }
