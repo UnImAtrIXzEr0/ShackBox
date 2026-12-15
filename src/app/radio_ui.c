@@ -1591,6 +1591,10 @@ void radio_ui_update(void)
                 format(note, sizeof note, "DSP: %s", dsp_status.line[i]);
         ui_scope_clear(scope, radio.rx ? 0 : note);
     }
+    /* the saved view and size: the settings are read from the card (the
+     * remote task) after the screen was built, so apply them here, not
+     * only at setup_scope(); no change, nothing happens */
+    scope_apply();
     /* a new span: its label, and the waterfall cleared (its lines were
      * another width) */
     /* the window: in CENTER on the station; in FIX where radio.c puts it
