@@ -27,8 +27,9 @@ pub const WINDOW: usize = 72_000;
 const NFFT: usize = 4096;
 const HOP: usize = 2048;
 const BIN_HZ: f32 = RATE as f32 / NFFT as f32;
-/// Bins searched: about 100 Hz to 3500 Hz.
-const LO: usize = 34;
+/// Bins searched: about 300 Hz (an SSB passband starts there; below it is
+/// mains hum) to 3500 Hz.
+const LO: usize = 102;
 const HI: usize = 1195;
 const ENV_RATE: usize = 1000;
 const ENV_N: usize = WINDOW / (RATE as usize / ENV_RATE);
@@ -393,7 +394,9 @@ impl Detector {
         // Centred on the whole signal and wide enough for keying at Hell's
         // rate and for all of an FT8 signal's tones.
         let f = p.centre_hz;
-        let bw = (p.width_hz + 60.0).clamp(200.0, 400.0);
+        // A narrow line (CW, carrier, WSPR) is followed in a narrower band, so
+        // that neighbouring stations are not in its envelope.
+        let bw = if p.width_hz < NARROW_HZ { 100.0 } else { (p.width_hz + 60.0).clamp(200.0, 400.0) };
         self.envelope(f, bw, false);
         let st = run_stats(&self.env_a);
         let freq = f as u16;
@@ -407,10 +410,32 @@ impl Detector {
                 return mk(Mode::Unknown, 20);
             }
         }
+        // WSPR is four tones inside 6 Hz. On a busy band, noise and other
+        // stations make its envelope look keyed, so a narrow line whose fine
+        // span fits is called before the keying is looked at.
+        let mut fine = None;
+        if p.width_hz < NARROW_HZ {
+            let w = self.fine_width(p.centre_hz);
+            if (WSPR_MIN_HZ..=WSPR_MAX_HZ).contains(&w) {
+                return mk(Mode::Wspr, if st.depth > STEADY_DEPTH { 65 } else { 50 });
+            }
+            // A single line that is steady in a narrow band is a carrier that
+            // something else in the band makes look keyed. (A keyed signal
+            // is not steady even in 16 Hz.)
+            if w < WSPR_MIN_HZ && !twin {
+                self.envelope(f, 16.0, false);
+                let steady = run_stats(&self.env_a).depth > STEADY_DEPTH;
+                self.envelope(f, bw, false);
+                if steady {
+                    return mk(Mode::Carrier, 70);
+                }
+            }
+            fine = Some(w);
+        }
         if st.depth > STEADY_DEPTH {
             // Not keyed.
             if p.width_hz < CARRIER_MAX_HZ {
-                let w = self.fine_width(p.centre_hz);
+                let w = fine.unwrap_or_else(|| self.fine_width(p.centre_hz));
                 if (WSPR_MIN_HZ..=WSPR_MAX_HZ).contains(&w) {
                     return mk(Mode::Wspr, 65);
                 }
@@ -443,6 +468,8 @@ impl Detector {
 // Thresholds. Chosen from the measurements in tests/detect.rs; see there.
 const PEAK_OVER_FLOOR: f32 = 8.0;
 /// Another peak this far from the strongest and within this power ratio of it.
+/// A line narrower than this at -10 dB is one narrow signal.
+const NARROW_HZ: f32 = 12.0;
 const OTHER_TONE_HZ: f32 = 150.0;
 const OTHER_TONE_RATIO: f32 = 30.0;
 const PAIR_RATIO: f32 = 16.0;

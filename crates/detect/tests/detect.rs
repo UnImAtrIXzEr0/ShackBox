@@ -388,3 +388,37 @@ fn psk31_is_found_with_and_without_data_and_not_confused_with_cw() {
     let r = run(&at_snr(&cw(900.0, 25.0), 15.0, 3, 5000));
     assert_eq!(r.mode, Mode::Cw, "{r:?}");
 }
+
+#[test]
+fn mains_hum_below_the_passband_does_not_hide_the_signal() {
+    // A real CW recording had a hum tone 8 dB under the keyed tone, near
+    // 120 Hz; below an SSB passband it is not a second signal.
+    let cwa = cw(600.0, 20.0);
+    for hum in [100.0, 120.0, 180.0] {
+        let h = tone_audio(std::iter::repeat_n(hum, cwa.len()), 3800.0);
+        let mixed: Vec<i16> = cwa.iter().zip(&h).map(|(&a, &b)| a.saturating_add(b)).collect();
+        let r = run(&mixed[..WINDOW]);
+        assert_eq!(r.mode, Mode::Cw, "hum at {hum} Hz: {r:?}");
+    }
+}
+
+#[test]
+fn narrow_lines_among_other_stations_and_noise_are_not_called_hell_or_cw() {
+    // A busy WSPR band: three stations within 150 Hz and noise. Their sum
+    // looks keyed through an ordinary envelope; it is the narrow four-tone
+    // line that says WSPR.
+    let a = wspr(1440.0);
+    let b = wspr(1500.0);
+    let c = wspr(1555.0);
+    let n = a.len().min(b.len()).min(c.len());
+    let sum: Vec<i16> = (0..n).map(|i| (a[i] as i32 / 2 + b[i] as i32 / 2 + c[i] as i32 / 3) as i16).collect();
+    let mut steady = 0;
+    for seed in 0..6 {
+        let r = run(&at_snr(&sum, 5.0, seed, 12_000 * seed as usize));
+        assert!(matches!(r.mode, Mode::Wspr | Mode::Carrier | Mode::Unknown | Mode::Noise), "never a keyed or data mode: {r:?}");
+        if matches!(r.mode, Mode::Wspr | Mode::Carrier) {
+            steady += 1;
+        }
+    }
+    assert!(steady >= 4, "{steady} of 6 windows named as a steady signal");
+}
