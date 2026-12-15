@@ -49,6 +49,13 @@ struct settings {
     uint8_t scope_expd;                 /* the scope enlarged (EXPD); 0: normal */
     uint8_t scope_view;                 /* ui_scope_show: 0 both, 1 spectrum, 2 waterfall, 3 3D */
     uint8_t charge_off;                 /* 1: no charging while on (charger.c); 0 as stock's default */
+    /* byte 131 was the padding after charge_off: files saved then hold
+     * whatever it had, so it is not used */
+    uint8_t old_padding4;
+    /* the band scope's scale (ui/scope_scale.h): REF in dB (-20..20), and
+     * the grid's dB a row; 0: 10, the DSP's own 60 dB */
+    int8_t scope_ref;
+    uint8_t scope_db_row;
 };
 
 /* the remote task, once the card is open: the newer good file, or the

@@ -71,6 +71,7 @@
 #include "remote.h"
 #include "settings.h"
 #include "scope.h"
+#include "scope_scale.h"
 #include "scope_rx.h"
 #include "smeter.h"
 #include "status_bar.h"
@@ -920,10 +921,58 @@ static enum ui_scope_show scope_view(void)
     return s.scope_view < UI_SCOPE_SHOWS ? (enum ui_scope_show)s.scope_view : UI_SCOPE_BOTH;
 }
 
+/* The scope's scale (ui/scope_scale.h), kept in the settings: a touch on
+ * the header's grid text picks what the MULTI knob sets, REF -> the grid's
+ * dB a row -> nothing again; the header shows it highlighted */
+static int scope_adj;                   /* UI_SCOPE_ADJ_* */
+
+static void scope_scale_saved(int *ref, int *db_row)
+{
+    struct settings s;
+
+    settings_get(&s);
+    *ref = s.scope_ref < -SCOPE_REF_MAX ? -SCOPE_REF_MAX
+         : s.scope_ref > SCOPE_REF_MAX ? SCOPE_REF_MAX : s.scope_ref;
+    *db_row = scope_db_row_step(s.scope_db_row, 0);     /* one of the steps */
+}
+
 static void scope_apply(void)
 {
-    if (scope)
-        ui_scope_set_view(scope, scope_expd(), scope_view());
+    int ref, db_row;
+
+    if (!scope)
+        return;
+    ui_scope_set_view(scope, scope_expd(), scope_view());
+    scope_scale_saved(&ref, &db_row);
+    ui_scope_set_scale(scope, ref, db_row);
+    ui_scope_set_adjusting(scope, scope_on ? scope_adj : UI_SCOPE_ADJ_NONE);
+}
+
+static void scope_grid_tapped(void)
+{
+    scope_adj = (scope_adj + 1) % 3;    /* NONE -> REF -> ROW -> NONE */
+    scope_apply();
+}
+
+/* the MULTI knob @steps on the setting picked: REF 1 dB a click, the grid
+ * a step of SCOPE_DB_ROWS; clockwise up, zoomed in */
+static void scope_scale_turn(int steps)
+{
+    struct settings s;
+    int ref, db_row;
+
+    scope_scale_saved(&ref, &db_row);
+    if (scope_adj == UI_SCOPE_ADJ_REF) {
+        ref += steps;
+        ref = ref < -SCOPE_REF_MAX ? -SCOPE_REF_MAX : ref > SCOPE_REF_MAX ? SCOPE_REF_MAX : ref;
+    } else {
+        db_row = scope_db_row_step(db_row, steps);
+    }
+    settings_get(&s);
+    s.scope_ref = (int8_t)ref;
+    s.scope_db_row = (uint8_t)db_row;
+    settings_set(&s);
+    scope_apply();
 }
 
 static void scope_toggle_expd(void)
@@ -1291,6 +1340,7 @@ static void setup_scope(void)
     if (!(scope = ui_layout_find("scope")))
         return;
     ui_scope_on_mode_tap(scope, scope_mode_tapped);
+    ui_scope_on_grid_tap(scope, scope_grid_tapped);
     span_shown = -1;                    /* its window: radio_ui_update */
     scope_apply();                      /* its size and pictures, as last chosen */
     scope_show(scope_on);               /* as M.SCOPE / EXIT left it */
@@ -1508,6 +1558,8 @@ int radio_ui_input(const struct input_event *e)
             counts %= 4;
         } else if (e->id == DIAL_AF) {
             knob_turn(e->value);
+        } else if (e->id == DIAL_MULTI && scope_adj && scope_on && !ui_multi_popup_is_open()) {
+            scope_scale_turn(e->value); /* the scope's REF or grid, picked in its header */
         } else if (e->id == DIAL_MULTI && rit_on_now() && !ui_multi_popup_is_open()) {
             rit_by(e->value);           /* RIT on: the knob is RIT's, as stock */
         } else if (e->id == DIAL_MULTI) {

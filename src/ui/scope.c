@@ -13,6 +13,7 @@
 #include "lib.h"
 #include "scope.h"
 #include "scope3d.h"
+#include "scope_scale.h"
 #include "theme.h"
 
 #define W   480
@@ -52,6 +53,9 @@ struct scope {
     lv_obj_t *spec, *wf, *note, *marker_wf, *spot[UI_SCOPE_SPOTS];
     lv_obj_t *mode, *grid, *edge[2], *axis[COLS - 1], *tick[COLS - 1];
     void (*mode_cb)(void);
+    void (*grid_cb)(void);
+    int ref, db_row;                    /* the scale (ui_scope_set_scale) */
+    int adjusting;                      /* UI_SCOPE_ADJ_* */
     uint32_t centre, span, tuned;
     bool fixed;
     uint32_t spot_hz[UI_SCOPE_SPOTS];
@@ -273,8 +277,18 @@ static void place_labels(struct scope *s)
 
     lv_label_set_text(s->mode, s->fixed ? "FIX" : "CENTER");
     khz_text(a, sizeof a, step);
-    lv_snprintf(b, sizeof b, "Grid  %s/10dB", a);
-    lv_label_set_text(s->grid, s->span ? b : "");
+    if (s->adjusting == UI_SCOPE_ADJ_REF)
+        lv_snprintf(b, sizeof b, "REF %s%ddB", s->ref > 0 ? "+" : "", s->ref);
+    else if (s->adjusting == UI_SCOPE_ADJ_ROW)
+        lv_snprintf(b, sizeof b, "Grid %s/%ddB", a, s->db_row);
+    else if (s->ref)            /* without "Grid": the FIX chip and the title still fit */
+        lv_snprintf(b, sizeof b, "%s/%ddB REF%s%d", a, s->db_row, s->ref > 0 ? "+" : "", s->ref);
+    else
+        lv_snprintf(b, sizeof b, "Grid  %s/%ddB", a, s->db_row);
+    lv_label_set_text(s->grid, s->span || s->adjusting ? b : "");
+    /* the setting the knob is on: dark text on the peak colour */
+    lv_obj_set_style_bg_opa(s->grid, s->adjusting ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    lv_obj_set_style_text_color(s->grid, ui_c(s->adjusting ? 0x101014 : UI_FG), 0);
     lv_obj_update_layout(s->grid);              /* the chip just left of the grid text */
     lv_obj_align_to(s->mode, s->grid, LV_ALIGN_OUT_LEFT_MID, -8, 0);
 
@@ -319,6 +333,14 @@ static void on_mode(lv_event_t *e)
 
     if (s->mode_cb)
         s->mode_cb();
+}
+
+static void on_grid(lv_event_t *e)
+{
+    struct scope *s = lv_event_get_user_data(e);
+
+    if (s->grid_cb)
+        s->grid_cb();
 }
 
 static lv_obj_t *canvas(lv_obj_t *parent, int y, uint16_t *px, int h)
@@ -421,6 +443,13 @@ lv_obj_t *ui_scope_create(lv_obj_t *parent, int y)
     lv_obj_add_event_cb(s->mode, on_mode, LV_EVENT_CLICKED, s);
     s->grid = label(h, UI_FG, "");
     lv_obj_align(s->grid, LV_ALIGN_RIGHT_MID, -4, 0);
+    lv_obj_set_style_bg_color(s->grid, ui_c(C_PEAK), 0);
+    lv_obj_set_style_radius(s->grid, 3, 0);
+    lv_obj_set_style_pad_hor(s->grid, 4, 0);
+    lv_obj_set_ext_click_area(s->grid, 8);
+    lv_obj_add_flag(s->grid, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(s->grid, on_grid, LV_EVENT_CLICKED, s);
+    s->db_row = SCOPE_DB_ROW_DEFAULT;
 
     s->y = y, s->h = UI_SCOPE_HEIGHT;
     s->sh = s->wh = 1;                  /* until relayout() */
@@ -525,15 +554,46 @@ void ui_scope_on_mode_tap(lv_obj_t *o, void (*cb)(void))
     s->mode_cb = cb;
 }
 
+void ui_scope_on_grid_tap(lv_obj_t *o, void (*cb)(void))
+{
+    struct scope *s = lv_obj_get_user_data(o);
+
+    s->grid_cb = cb;
+}
+
+void ui_scope_set_scale(lv_obj_t *o, int ref_db, int db_row)
+{
+    struct scope *s = lv_obj_get_user_data(o);
+
+    if (db_row <= 0)
+        db_row = SCOPE_DB_ROW_DEFAULT;
+    if (s->ref == ref_db && s->db_row == db_row)
+        return;
+    s->ref = ref_db, s->db_row = db_row;
+    place_labels(s);
+}
+
+void ui_scope_set_adjusting(lv_obj_t *o, int what)
+{
+    struct scope *s = lv_obj_get_user_data(o);
+
+    if (s->adjusting == what)
+        return;
+    s->adjusting = what;
+    place_labels(s);
+}
+
 void ui_scope_push(lv_obj_t *o, const uint8_t *levels, int n)
 {
     struct scope *s = lv_obj_get_user_data(o);
 
     if (n <= 0)
         return;
+    /* on the scale; the 3D view takes the same line (W at least n: every
+     * one of the DSP's bins is in it) */
     for (int x = 0; x < W; x++)
-        s->last[x] = levels[x * n / W];
-    scope3d_push(&hist3d, levels, n);
+        s->last[x] = scope_scale(levels[x * n / W], s->ref, s->db_row);
+    scope3d_push(&hist3d, s->last, W);
     if (!s->have_data) {
         s->have_data = 1;
         lv_obj_add_flag(s->note, LV_OBJ_FLAG_HIDDEN);

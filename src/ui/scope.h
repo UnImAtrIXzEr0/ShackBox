@@ -60,6 +60,15 @@ void ui_scope_set_tuning(lv_obj_t *scope, uint32_t hz);
 void ui_scope_set_spots(lv_obj_t *scope, const struct ui_spot *spots, int n);
 /* a touch on the header's CENTER / FIX chip calls @cb */
 void ui_scope_on_mode_tap(lv_obj_t *scope, void (*cb)(void));
+/* a touch on the header's grid text ("Grid 50k/10dB") calls @cb */
+void ui_scope_on_grid_tap(lv_obj_t *scope, void (*cb)(void));
+/* The scale (ui/scope_scale.h): REF @ref_db, -20..20, and @db_row the
+ * grid's dB a row (0: 10). Every view; the lines from then on. */
+void ui_scope_set_scale(lv_obj_t *scope, int ref_db, int db_row);
+/* What the MULTI knob sets now, shown highlighted in the header in place
+ * of the grid text: UI_SCOPE_ADJ_* */
+enum { UI_SCOPE_ADJ_NONE, UI_SCOPE_ADJ_REF, UI_SCOPE_ADJ_ROW };
+void ui_scope_set_adjusting(lv_obj_t *scope, int what);
 /* A new line of @n levels across the window (any n; resampled to the width) */
 void ui_scope_push(lv_obj_t *scope, const uint8_t *levels, int n);
 /* Back to "no data": clears both pictures and the peak hold, shows @note
