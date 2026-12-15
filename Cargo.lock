@@ -57,6 +57,7 @@ dependencies = [
  "ax25link",
  "bbs",
  "cw",
+ "ft8",
  "logbook",
  "wspr",
 ]

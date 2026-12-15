@@ -1,0 +1,43 @@
+/* FT8 receive and symbol encoding for Open705 (open705-modes,
+ * crates/ft8 and crates/open705-ffi/src/ft8_if.rs). Feed 12 kHz signed
+ * 16-bit mono audio from the start of each 15 s UTC slot (seconds 0, 15,
+ * 30, 45); a moment after the slot ends call finish and read the messages.
+ * About 360 KB of static memory. Decoding is heavy on the ARM: call finish
+ * from a low-priority task. Not tested on a radio, and the audio tap it
+ * needs is not in Open705 yet. Integers and pointers only.
+ *
+ * Decodes standard messages, free text and CQ forms; hashed calls show as
+ * <...>. It finds fewer weak signals than WSJT-X. */
+#ifndef OPEN705_FT8_H
+#define OPEN705_FT8_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define O705_FT8_MAX_SPOTS 40
+
+struct o705_ft8_spot {
+    char     text[41];      /* NUL-terminated */
+    uint8_t  pad;
+    int16_t  snr_db;        /* in 2500 Hz */
+    int32_t  freq_dhz;      /* audio Hz * 10 of the lowest tone */
+    int16_t  dt_ds;         /* start vs the nominal 0.5 s into the slot, tenths of a second */
+};
+
+void     o705_ft8_start(void);                           /* at the start of a 15 s slot */
+void     o705_ft8_push(const int16_t *samples, uint32_t n);
+uint32_t o705_ft8_ms(void);                              /* audio taken so far, rounded down to 40 ms */
+int      o705_ft8_finish(void);                          /* number of messages */
+int      o705_ft8_spot(int i, struct o705_ft8_spot *out);   /* 0, or -1 */
+
+/* Message text to the 79 channel symbols (0..7). Tone = f0 + 6.25 Hz * symbol,
+ * 0.16 s each. Returns 0, or -1 if the text is not a sendable message. */
+int      o705_ft8_encode(const char *text, uint8_t *symbols79);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
