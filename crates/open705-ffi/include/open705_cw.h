@@ -14,6 +14,8 @@ int  o705_cw_send(const char *text);    /* bytes queued, or -1; "<AR>" prosigns 
 int  o705_cw_busy(void);                /* 1 while text is queued or going out */
 void o705_cw_abort(void);               /* key up now, drop the queue */
 int  o705_cw_tick(void);                /* call every 1 ms; 1 = key down, 0 = up */
+void o705_cw_set_hang_ms(int ms);       /* T/R hang time after the last mark, default 200 */
+int  o705_cw_ptt(void);                 /* 1 = hold transmit (key down, text going out, or hang time) */
 
 /* ---- decoder ---- */
 typedef void (*o705_cw_text_cb)(const char *text);

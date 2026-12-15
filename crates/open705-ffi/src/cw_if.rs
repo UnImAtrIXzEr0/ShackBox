@@ -83,6 +83,22 @@ pub extern "C" fn o705_cw_tick() -> c_int {
     st().keyer.tick() as c_int
 }
 
+/// Hang time of the transmit/receive switching after the last mark, ms
+/// (default 200).
+#[no_mangle]
+pub extern "C" fn o705_cw_set_hang_ms(ms: c_int) {
+    st().keyer.set_hang_ms(ms.clamp(0, 2000) as u32);
+}
+
+/// 1 while the transmitter should be held in transmit: the key is down,
+/// text is being sent (so it does not drop between words), or the hang
+/// time has not run out. Use it for the T/R switching; use `o705_cw_tick`'s
+/// result for the key line.
+#[no_mangle]
+pub extern "C" fn o705_cw_ptt() -> c_int {
+    st().keyer.ptt() as c_int
+}
+
 /// Start the decoder on audio at `sample_rate` Hz with the tone at
 /// `pitch_hz` (e.g. 8000 and 700).
 #[no_mangle]

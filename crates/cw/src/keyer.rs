@@ -34,6 +34,8 @@ pub struct Keyer {
     elem: u8,
     key: bool,
     left: u32,
+    hang_ticks: u32,
+    hang_left: u32,
 }
 
 impl Keyer {
@@ -57,6 +59,8 @@ impl Keyer {
             elem: 0,
             key: false,
             left: 0,
+            hang_ticks: ticks_per_sec / 5, // 200 ms
+            hang_left: 0,
         };
         // Can't call the float maths in a const fn; `set_speed` fills these.
         k.dit = ticks_per_sec * 6 / 100;
@@ -90,6 +94,20 @@ impl Keyer {
         }
     }
 
+    /// How long the transmit/receive switching stays on after the key goes
+    /// up for the last time (semi break-in), milliseconds.
+    pub fn set_hang_ms(&mut self, ms: u32) {
+        self.hang_ticks = (ms as u64 * self.ticks_per_sec as u64 / 1000) as u32;
+    }
+
+    /// Hold the transmitter in transmit: the key is down, or text is still
+    /// being sent (so it does not drop in the gaps between words), or the
+    /// hang time after the last key-down has not run out. Separate from the
+    /// key itself, which only follows the dots and dashes.
+    pub fn ptt(&self) -> bool {
+        self.key || self.busy() || self.hang_left > 0
+    }
+
     pub fn wpm(&self) -> f32 {
         self.wpm
     }
@@ -121,6 +139,7 @@ impl Keyer {
         self.current = None;
         self.key = false;
         self.left = 0;
+        self.hang_left = 0; // stop means stop: release at once
     }
 
     fn pop_byte(&mut self) -> Option<u8> {
@@ -164,6 +183,16 @@ impl Keyer {
 
     /// Advance one tick; returns whether the key is down during it.
     pub fn tick(&mut self) -> bool {
+        let key = self.step();
+        if key {
+            self.hang_left = self.hang_ticks;
+        } else {
+            self.hang_left = self.hang_left.saturating_sub(1);
+        }
+        key
+    }
+
+    fn step(&mut self) -> bool {
         while self.left == 0 {
             match self.current {
                 None => match self.next_item() {
@@ -254,6 +283,46 @@ mod tests {
         k.send("#<SK>");
         let marks: Vec<u32> = runs(&mut k).iter().filter(|r| r.0).map(|r| r.1).collect();
         assert_eq!(marks, vec![60, 60, 60, 180, 60, 180]); // ...-.-
+    }
+
+    #[test]
+    fn ptt_holds_through_a_message_then_drops_after_the_hang_time() {
+        let mut k = Keyer::new(1000);
+        k.set_speed(20.0, 20.0, 50);
+        k.set_hang_ms(300);
+        assert!(!k.ptt());
+        k.send("E E");
+        let (mut ptt_dropped_during, mut last_key_tick, mut t) = (false, 0u32, 0u32);
+        while k.busy() {
+            let key = k.tick();
+            t += 1;
+            if key {
+                last_key_tick = t;
+            }
+            if !k.ptt() {
+                ptt_dropped_during = true;
+            }
+        }
+        assert!(!ptt_dropped_during, "PTT must hold across the word gap");
+        // After the text, PTT stays for the hang time and then releases.
+        let mut after = 0;
+        while k.ptt() {
+            k.tick();
+            after += 1;
+            assert!(after < 2000);
+        }
+        let since_key = t + after - last_key_tick;
+        assert!((299..=301).contains(&since_key), "{since_key} ms after the last mark");
+    }
+
+    #[test]
+    fn abort_releases_ptt_at_once() {
+        let mut k = Keyer::new(1000);
+        k.send("CQ CQ");
+        k.tick();
+        assert!(k.ptt());
+        k.abort();
+        assert!(!k.ptt() && !k.busy());
     }
 
     #[test]
