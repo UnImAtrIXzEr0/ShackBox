@@ -1,0 +1,10 @@
+[package]
+name = "hell"
+description = "Feld Hell (Hellschreiber): our own 5x7 font, a keyed-tone transmitter and a picture receiver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"

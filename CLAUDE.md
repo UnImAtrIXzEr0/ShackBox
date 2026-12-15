@@ -234,14 +234,15 @@ Done (phase 1 start), PC-tested only:
 
 ## Added 2026-12-15 (late)
 
-- **Hellschreiber** (`crates/hell`, new): Feld Hell first (the common one:
-  122.5 baud, 7 x 14 pixel columns sent as on/off keying of one tone,
-  receiver draws the pixels as a scrolling picture; no decoding to text).
-  Then, if wanted, Slow Hell, PSK Hell, FM Hell. MIT only: write the
-  keying from the published mode description, and draw our own font (do not
-  copy fldigi's or any GPL font; list it in docs/PROVENANCE.md). Needs an
-  audio-in path (SSB audio tap) for receive; transmit goes through the
-  existing frequency path like RTTY.
+- **Hellschreiber** (`crates/hell`): Feld Hell done, PC-tested on synthetic
+  audio only. Own 5x7 font (drawn here, nothing copied), keyed-tone audio
+  transmitter (122.5 pixels/s, 7 pixels a column, 7 columns a character, soft
+  edges), receiver that outputs columns of seven grey pixels (envelope, peak and
+  valley scaling, percentile squelch, second-order clock loop). C interface
+  `open705_hell.h` (`o705_hell_*`); audio transmit, not frequency, so no
+  `dv_mode`. Not done: Slow Hell, PSK Hell, FM Hell (the one that fits the
+  frequency path), automatic column alignment, a noise-limit sweep, the screen,
+  the SSB audio paths. The first two columns can be wrong.
 - **Automatic mode detection** (`crates/detect`, new): look at a stretch of
   receive audio and say which digital mode is probably there, with a
   confidence, so the radio can offer to switch (never switch silently, and

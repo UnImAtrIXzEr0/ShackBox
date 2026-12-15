@@ -3,3 +3,4 @@ crates/open705-ffi/c/test_host
 crates/open705-ffi/c/test_wspr
 crates/open705-ffi/c/test_ft8
 crates/open705-ffi/c/test_rtty
+crates/open705-ffi/c/test_hell

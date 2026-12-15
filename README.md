@@ -24,6 +24,7 @@ Open705 does not have yet.
 | `crates/logbook` | QSO log: ADIF export and import, dupe check, POTA activation count |
 | `crates/antenna` | Contained SWR sweep using the radio's own SWR bridge: plan limits, state machine, analysis |
 | `crates/rtty` | RTTY: ITA2 Baudot tables, an FSK decoder (45.45, 50, 75, 100 baud; mark/space and two noise reference channels) and a transmit modulator for the 24 kHz path |
+| `crates/hell` | Feld Hell (Hellschreiber): our own 5x7 font, a keyed-tone audio transmitter and a picture receiver (columns of grey pixels, with a clock loop that follows the sender's rate) |
 | `crates/open705-ffi` | C interface (`include/open705_*.h`), the `dv_aprs`, `dv_wspr`, `dv_ft8` and `dv_rtty` modes (`c/*_mode.c`), host C tests |
 | `docs/INTEGRATION.md` | How to link it into Open705, the float-ABI rule, what to measure on the radio |
 | `docs/OPEN705_ISSUE.md` | Draft feature issue for Open705 (agree before coding, per their rules) |
@@ -100,6 +101,18 @@ cargo build --release -p open705-ffi --target armv7a-none-eabihf   # the IC-705 
   `cargo test -p rtty --release --test rtty -- --ignored --nocapture noise_sweep`.
 - Not tried: real receiver audio (AGC, fading, off-frequency drift), a
   decoder that tunes itself, multiple stop-bit lengths other than 1.5.
+
+### Hell (PC)
+
+- Synthetic audio only; no real recordings. The picture decodes exactly
+  (every pixel, after the first two columns) at 8, 12 and 24 kHz, with the
+  sender's clock 0.5% fast or slow, and with white noise (rms 3000 against a
+  tone of amplitude 8000) added. Noise alone draws nothing (under 20 columns
+  in 20 s). Where a column starts is not in the signal: the screen has to
+  offer a slip control. The first two columns of a transmission can be wrong,
+  because the squelch opens after the first ink has gone by.
+- Not tried: real receiver audio, noise levels near the limit (no sweep
+  yet), Slow Hell, PSK Hell, FM Hell, automatic column alignment.
 
 ## License
 

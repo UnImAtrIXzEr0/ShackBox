@@ -39,6 +39,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hell"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "libm"
 version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -58,6 +65,7 @@ dependencies = [
  "bbs",
  "cw",
  "ft8",
+ "hell",
  "logbook",
  "rtty",
  "wspr",
