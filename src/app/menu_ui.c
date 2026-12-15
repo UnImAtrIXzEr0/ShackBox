@@ -13,6 +13,7 @@
 #include "refcal_ui.h"
 #include "wifi_ui.h"
 #include "battery_ui.h"
+#include "memory_ui.h"
 #include "keys.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -231,7 +232,7 @@ static void on_icon_draw(lv_event_t *e)
 
 /* ------------------------------------------------------------ what the pages hold */
 
-enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS };
+enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY };
 
 struct tile_def {
     const char *name;
@@ -241,7 +242,7 @@ struct tile_def {
 
 static const struct tile_def menu_tiles[2][10] = {
     { { "SCOPE", I_SCOPE, A_SCOPE }, { "AUDIO", I_AUDIO, A_NONE }, { "VOICE", I_VOICE, A_NONE },
-      { "METER", I_METER, A_NONE }, { "SWR", I_SWR, A_NONE }, { "MEMORY", I_MEMORY, A_NONE },
+      { "METER", I_METER, A_NONE }, { "SWR", I_SWR, A_NONE }, { "MEMORY", I_MEMORY, A_MEMORY },
       { "SCAN", I_SCAN, A_NONE }, { "MPAD", I_MPAD, A_NONE }, { "RECORD", I_RECORD, A_NONE },
       { "SET", I_SET, A_SET } },
     { { "DV MEMORY", I_DVMEM, A_NONE }, { "CS", I_CS, A_NONE }, { "CD", I_CD, A_HISTORY },
@@ -270,7 +271,8 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 
 /* ------------------------------------------------------------ the pages */
 
-enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT };
+enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
+            P_MEM };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC)
 #define ROWS 4
@@ -321,6 +323,7 @@ static void act(enum act a, const char *name)
     case A_SET: pg.sel = pg.top = 0; want(P_SET); break;
     case A_HISTORY: close_all(); call_ui_history_open(); break;
     case A_GPS: want(P_GPS); break;
+    case A_MEMORY: want(P_MEM); break;
     default:
         lv_snprintf(t, sizeof t, "%s: not yet", name);
         menu_ui_note(t);
@@ -419,6 +422,18 @@ static void build_wlan(void)
 {
     pg.root = frame(0, "WLAN SET");
     wifi_ui_build(pg.root, BAR_H, wlan_exit);
+}
+
+/* MEMORY's return: back to the MENU page; a channel tuned to: closed */
+static void mem_exit(void)
+{
+    want(P_MENU1);
+}
+
+static void build_mem(void)
+{
+    pg.root = frame(0, "MEMORY");
+    memory_ui_build(pg.root, BAR_H, mem_exit, close_all);
 }
 
 static void build_batt(void)
@@ -679,6 +694,8 @@ int menu_ui_input(const struct input_event *e)
                 offset_move(counts / 4);
             else if (pg.at == P_REF)
                 refcal_ui_dial(counts / 4);
+            else if (pg.at == P_MEM)
+                memory_ui_dial(counts / 4);
             else if (pg.at != P_GPS && pg.at != P_WLAN && pg.at != P_BATT)
                 list_move(counts / 4);
         }
@@ -704,6 +721,8 @@ int menu_ui_input(const struct input_event *e)
                 want(P_SET);
         } else if (pg.at == P_GPS)
             want(P_MENU2);
+        else if (pg.at == P_MEM)
+            want(P_MENU1);
         else if (pg.at == P_SET)
             want(P_MENU1);
         else
@@ -721,6 +740,8 @@ int menu_ui_input(const struct input_event *e)
     case KEY_MULTI_PUSH:                /* MULTI pushed: the choice opens, as a second touch */
         if (IS_LIST(pg.at) && pg.sel < pg.n)
             list_open(pg.sel);
+        else if (pg.at == P_MEM)
+            memory_ui_push();
         return 1;
     default:
         return 0;                       /* the others go on to the main screen */
@@ -745,6 +766,8 @@ void menu_ui_update(int dv)
             wifi_ui_closed();
         if (pg.at == P_BATT)
             battery_ui_closed();
+        if (pg.at == P_MEM)
+            memory_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -762,6 +785,8 @@ void menu_ui_update(int dv)
                 build_wlan();
             else if (pg.at == P_BATT)
                 build_batt();
+            else if (pg.at == P_MEM)
+                build_mem();
             else
                 build_list(pg.at);
         }
@@ -778,4 +803,6 @@ void menu_ui_update(int dv)
         wifi_ui_update();
     if (pg.at == P_BATT)
         battery_ui_update();
+    if (pg.at == P_MEM)
+        memory_ui_update();
 }
