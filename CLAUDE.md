@@ -200,8 +200,9 @@ Done (phase 1 start), PC-tested only:
    done); CW text keyer on 2 m and 70 cm (key-line driver); antenna sweep
    C interface, transmit hook and scope plot (needs its own Open705 issue,
    see the second draft in docs/OPEN705_ISSUE.md).
-8. Phase 2: SSB audio tap to the ARM; FT8/WSPR receive (MIT ft8_lib or a
-   Rust port); CW decoder on the audio tap; logbook with ADIF and POTA.
+8. Phase 2: SSB audio to the ARM (mostly exists already: see "Receive
+   audio already reaches the ARM" below); FT8/WSPR receive (MIT ft8_lib or a
+   Rust port); CW decoder on that audio; logbook with ADIF and POTA.
 
 ## Added late in the chat (all in the roadmap doc)
 
@@ -307,3 +308,27 @@ AGENTS.md). The ones that fit this project:
 
 Not applied (Craft-specific): craft-libs, egui/theme tokens, translations,
 craft-common-actions workflows, MCP automation roots.
+
+## Receive audio already reaches the ARM (found 2026-12-15, Open705 develop 4fc97be)
+
+Read in Open705's source, not tested on a radio. The "audio tap" mentioned
+above is mostly there already, built for the Wi-Fi web page's remote audio:
+
+- `src/dsp/armlink.h` (SHARC side): the word `7F 00 00 kk` asks for "the
+  receive audio as the speaker gets it before its gain", decimated by kk
+  from 48 kHz (k = 1..6: 48, 24, 16, 12, 9.6, 8 kHz), sent to the ARM as
+  `1A` words (Q15) in free slot-0 frames; kk 0 stops it. It is whatever the
+  demodulator produces, so SSB, CW, AM and FM alike.
+- `src/drivers/scope_rx.c` / `scope_rx.h` (ARM side): each sample goes to
+  the function pointer `scope_audio_sample(int16_t)`; `src/app/main.c` sets
+  it to `web_audio_sample` (`src/wifi/web.c`, which asks for 16 kHz).
+- Catches: it is squelched (squelch must be open for SSB data modes); the
+  hook is a single pointer, so it needs a fan-out (web page plus our
+  decoders); the web page wants 16 kHz while FT8, WSPR and the detector take
+  12 kHz (pick k = 4 when a decoder is on, or resample 16 to 12); level and
+  AGC behaviour on real signals are unknown until measured on the radio.
+- So the Open705 issue can ask to share this feed (a fan-out and a rate
+  choice) instead of a new tap. Update `docs/OPEN705_ISSUE.md`,
+  `docs/INTEGRATION.md` and the README to match (not done yet).
+- Open705's 11 merged PRs so far are all va3bpf's own; its issues and PRs
+  could not be read from this session (GitHub blocks automated reads).
