@@ -20,6 +20,8 @@ pub const LINKS: usize = 4;
 struct Inner {
     sw: Switch<LINKS>,
     channel_busy: bool,
+    /// A frame went out since the BBS last asked (for its ID timer).
+    tx_flag: bool,
 }
 
 /// Starts as zero bytes (so it lives in `.bss`, not in the flash image: the
@@ -40,7 +42,7 @@ fn st() -> &'static mut Inner {
         let ready = &mut *G.ready.get();
         let slot = &mut *G.inner.get();
         if !*ready {
-            slot.write(Inner { sw: Switch::new(), channel_busy: false });
+            slot.write(Inner { sw: Switch::new(), channel_busy: false, tx_flag: false });
             *ready = true;
         }
         slot.assume_init_mut()
@@ -66,7 +68,28 @@ pub(crate) fn take_frame(out: &mut [u8]) -> Option<usize> {
     if s.channel_busy {
         return None;
     }
-    s.sw.poll_tx(out)
+    let n = s.sw.poll_tx(out);
+    s.tx_flag |= n.is_some();
+    n
+}
+
+/// The switch's link `i`, for the BBS glue.
+pub(crate) fn link(i: usize) -> Option<&'static mut ax25link::Link> {
+    st().sw.link_mut(i)
+}
+
+/// The next event on any link, with its number, for the BBS glue.
+pub(crate) fn poll_event() -> Option<(usize, Event)> {
+    st().sw.poll_event()
+}
+
+/// Did a frame go out since the last call?
+pub(crate) fn take_tx_flag() -> bool {
+    core::mem::take(&mut st().tx_flag)
+}
+
+pub(crate) fn listen(on: bool) {
+    st().sw.listen(on);
 }
 
 fn link_index(i: c_int) -> Option<usize> {

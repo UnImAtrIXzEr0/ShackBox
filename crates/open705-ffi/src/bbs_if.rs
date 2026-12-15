@@ -14,14 +14,15 @@
 //! with none set, 16 messages are kept in RAM and lost at power-off.
 //! Integers and pointers only; one task, never an interrupt.
 
-use crate::ax25_if;
+use crate::{ax25_if, axsw_if};
 use aprs::ax25::{encode_ui, Addr};
 use bbs::policy::{BandLock, IdTimer, Range, MAX_RANGES};
 use bbs::session::Session;
 use bbs::store::{MemStore, Message, Store};
 use bbs::{parse_call, Call};
-use ax25link::{Event, Reason};
+use ax25link::{Event, Link, Reason};
 use core::cell::UnsafeCell;
+use core::mem::MaybeUninit;
 use core::ffi::{c_char, c_int, c_void, CStr};
 
 // ---- the callback store ------------------------------------------------------
@@ -145,56 +146,127 @@ impl Store for CStore {
 // ---- state ---------------------------------------------------------------
 
 const HOLD: usize = 128;
+const SLOTS: usize = axsw_if::LINKS;
+
+/// One caller's conversation: a session and the typed bytes it could not
+/// take yet.
+struct Slot {
+    session: Option<Session>,
+    hold: [u8; HOLD],
+    hold_len: usize,
+}
+
+const SLOT_IDLE: Slot = Slot { session: None, hold: [0; HOLD], hold_len: 0 };
 
 struct Inner {
     enabled: bool,
     owner: Call,
-    session: Option<Session>,
+    /// One slot on the single link, or one for each link of the switch.
+    slots: [Slot; SLOTS],
+    use_switch: bool,
     lock: BandLock,
     freq_hz: u32,
     id: IdTimer,
     id_pending: bool,
     mem: MemStore<16>,
     ops: Option<O705BbsStoreOps>,
-    /// Typed bytes the session could not take yet.
-    hold: [u8; HOLD],
-    hold_len: usize,
     ranges: [Range; MAX_RANGES],
     n_ranges: usize,
 }
 
-struct Global(UnsafeCell<Inner>);
+/// Zero bytes until first use (so it is in `.bss`, not the flash image:
+/// the sessions and the RAM store start with non-zero bytes), then built.
+struct Global {
+    inner: UnsafeCell<MaybeUninit<Inner>>,
+    ready: UnsafeCell<bool>,
+}
 // One task only (module comment).
 unsafe impl Sync for Global {}
 
-static G: Global = Global(UnsafeCell::new(Inner {
-    enabled: false,
-    owner: Call::new(),
-    session: None,
-    lock: BandLock::new(),
-    freq_hz: 0,
-    id: IdTimer::new(),
-    id_pending: false,
-    mem: MemStore::new(),
-    ops: None,
-    hold: [0; HOLD],
-    hold_len: 0,
-    ranges: [Range { low_hz: 0, high_hz: 0 }; MAX_RANGES],
-    n_ranges: 0,
-}));
+static G: Global = Global { inner: UnsafeCell::new(MaybeUninit::uninit()), ready: UnsafeCell::new(false) };
+
+fn fresh() -> Inner {
+    Inner {
+        enabled: false,
+        owner: Call::new(),
+        slots: [SLOT_IDLE; SLOTS],
+        use_switch: false,
+        lock: BandLock::new(),
+        freq_hz: 0,
+        id: IdTimer::new(),
+        id_pending: false,
+        mem: MemStore::new(),
+        ops: None,
+        ranges: [Range { low_hz: 0, high_hz: 0 }; MAX_RANGES],
+        n_ranges: 0,
+    }
+}
 
 fn st() -> &'static mut Inner {
     // SAFETY: single task, no re-entry.
-    unsafe { &mut *G.0.get() }
+    unsafe {
+        let ready = &mut *G.ready.get();
+        let slot = &mut *G.inner.get();
+        if !*ready {
+            slot.write(fresh());
+            *ready = true;
+        }
+        slot.assume_init_mut()
+    }
 }
 
 /// The store in use: the C one if set, else RAM.
-fn with_store<R>(s: &mut Inner, f: impl FnOnce(&mut Session, &mut dyn Store) -> R) -> Option<R> {
-    let session = s.session.as_mut()?;
+fn with_store<R>(s: &mut Inner, k: usize, f: impl FnOnce(&mut Session, &mut dyn Store) -> R) -> Option<R> {
+    let session = s.slots.get_mut(k)?.session.as_mut()?;
     Some(match s.ops {
         Some(ops) => f(session, &mut CStore(ops)),
         None => f(session, &mut s.mem),
     })
+}
+
+// ---- the link underneath: the single one or the switch's -----------------------
+
+/// Slots in use.
+fn n_slots(s: &Inner) -> usize {
+    if s.use_switch {
+        SLOTS
+    } else {
+        1
+    }
+}
+
+fn link_of(s: &Inner, k: usize) -> Option<&'static mut Link> {
+    if s.use_switch {
+        axsw_if::link(k)
+    } else if k == 0 {
+        Some(ax25_if::link())
+    } else {
+        None
+    }
+}
+
+fn next_event(s: &Inner) -> Option<(usize, Event)> {
+    if s.use_switch {
+        axsw_if::poll_event()
+    } else {
+        ax25_if::link().poll_event().map(|e| (0, e))
+    }
+}
+
+fn take_tx_flag(s: &Inner) -> bool {
+    if s.use_switch {
+        axsw_if::take_tx_flag()
+    } else {
+        ax25_if::take_tx_flag()
+    }
+}
+
+fn set_listen(s: &Inner, on: bool) {
+    if s.use_switch {
+        axsw_if::listen(on);
+    } else {
+        ax25_if::link().listen(on);
+    }
 }
 
 fn addr_call(a: &Addr) -> Call {
@@ -233,13 +305,16 @@ pub unsafe extern "C" fn o705_bbs_enable(owner: *const c_char) -> c_int {
     else {
         return -1;
     };
-    let me = addr_call(ax25_if::link().local());
+    let s = st();
+    let Some(link) = link_of(s, 0) else { return -1 };
+    let me = addr_call(link.local());
     if me.as_bytes() == b"N0CALL" || me.is_empty() {
         return -1; // the link has no real callsign yet
     }
-    let s = st();
     s.owner = owner;
-    s.session = Some(Session::new(me, owner));
+    for k in 0..n_slots(s) {
+        s.slots[k] = Slot { session: Some(Session::new(me, owner)), hold: [0; HOLD], hold_len: 0 };
+    }
     s.enabled = true;
     0
 }
@@ -250,11 +325,29 @@ pub unsafe extern "C" fn o705_bbs_enable(owner: *const c_char) -> c_int {
 pub extern "C" fn o705_bbs_disable() {
     let s = st();
     s.enabled = false;
-    ax25_if::link().listen(false);
-    if let Some(sess) = s.session.as_mut() {
-        sess.end();
+    set_listen(s, false);
+    for k in 0..n_slots(s) {
+        if let Some(sess) = s.slots[k].session.as_mut() {
+            sess.end();
+        }
+        s.slots[k].hold_len = 0;
+        if let Some(l) = link_of(s, k) {
+            l.disconnect();
+        }
     }
-    ax25_if::link().disconnect();
+}
+
+/// Serve callers on the four-link switch (`open705_axsw.h`: set its call
+/// and use its tick) instead of the single link, one session each. Only
+/// while the BBS is off. 0, or -1.
+#[no_mangle]
+pub extern "C" fn o705_bbs_use_switch(on: c_int) -> c_int {
+    let s = st();
+    if s.enabled {
+        return -1;
+    }
+    s.use_switch = on != 0;
+    0
 }
 
 /// The dial frequency, Hz (0 if unknown, which counts as not allowed).
@@ -296,7 +389,7 @@ pub extern "C" fn o705_bbs_allow_add(low_hz: u32, high_hz: u32) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn o705_bbs_set_store(ops: *const O705BbsStoreOps) -> c_int {
     let s = st();
-    if s.session.as_ref().is_some_and(|x| x.active()) {
+    if s.slots.iter().any(|k| k.session.as_ref().is_some_and(|x| x.active())) {
         return -1;
     }
     s.ops = if ops.is_null() {
@@ -307,10 +400,10 @@ pub unsafe extern "C" fn o705_bbs_set_store(ops: *const O705BbsStoreOps) -> c_in
     0
 }
 
-/// 1 while a caller is connected.
+/// Callers connected (0 or 1 on the single link, up to 4 on the switch).
 #[no_mangle]
 pub extern "C" fn o705_bbs_busy() -> c_int {
-    st().session.as_ref().is_some_and(|x| x.active()) as c_int
+    st().slots.iter().filter(|k| k.session.as_ref().is_some_and(|x| x.active())).count() as c_int
 }
 
 /// 1 if the dial frequency is inside the allowed list.
@@ -330,30 +423,32 @@ pub extern "C" fn o705_bbs_poll(dt_ms: c_int) {
         return;
     }
     s.id.tick(dt_ms.max(0) as u32);
-    if ax25_if::take_tx_flag() {
+    if take_tx_flag(s) {
         s.id.note_transmission(); // before the events: a contact's last frames count
     }
-    let link = ax25_if::link();
     let allowed = s.freq_hz != 0 && s.lock.allows(s.freq_hz);
-    link.listen(allowed);
+    set_listen(s, allowed);
 
-    while let Some(ev) = link.poll_event() {
+    while let Some((k, ev)) = next_event(s) {
+        let Some(link) = link_of(s, k) else { continue };
         match ev {
             Event::Connected { incoming: true } => {
                 let caller = addr_call(link.peer());
-                if allowed {
-                    s.hold_len = 0;
-                    with_store(s, |sess, store| sess.start(store, caller));
+                if allowed && k < n_slots(s) {
+                    s.slots[k].hold_len = 0;
+                    with_store(s, k, |sess, store| sess.start(store, caller));
                 } else {
                     link.disconnect();
                 }
             }
             Event::Connected { incoming: false } => link.disconnect(), // never ours
             Event::Disconnected(reason) => {
-                if let Some(sess) = s.session.as_mut() {
-                    sess.end();
+                if let Some(slot) = s.slots.get_mut(k) {
+                    if let Some(sess) = slot.session.as_mut() {
+                        sess.end();
+                    }
+                    slot.hold_len = 0;
                 }
-                s.hold_len = 0;
                 if s.id.due_at_end() && reason != Reason::Refused {
                     s.id_pending = true;
                 }
@@ -361,12 +456,19 @@ pub extern "C" fn o705_bbs_poll(dt_ms: c_int) {
         }
     }
 
-    let active = s.session.as_ref().is_some_and(|x| x.active());
-    if active && !allowed {
-        // The radio moved out of the allowed band: let go of the caller.
-        link.disconnect();
-    } else if active {
-        pump(s);
+    for k in 0..n_slots(s) {
+        let active = s.slots[k].session.as_ref().is_some_and(|x| x.active());
+        if !active {
+            continue;
+        }
+        if !allowed {
+            // The radio moved out of the allowed band: let go of the caller.
+            if let Some(link) = link_of(s, k) {
+                link.disconnect();
+            }
+        } else {
+            pump(s, k);
+        }
     }
 
     if (s.id_pending || s.id.due()) && send_id(s) {
@@ -375,23 +477,24 @@ pub extern "C" fn o705_bbs_poll(dt_ms: c_int) {
     }
 }
 
-/// Caller's bytes in, replies out, and bye honoured.
-fn pump(s: &mut Inner) {
-    let link = ax25_if::link();
+/// Caller's bytes in, replies out, and bye honoured, for slot `k`.
+fn pump(s: &mut Inner, k: usize) {
+    let Some(link) = link_of(s, k) else { return };
     // Bytes held back last time, then new ones.
     loop {
-        if s.hold_len == 0 {
-            let n = link.read(&mut s.hold);
+        if s.slots[k].hold_len == 0 {
+            let n = link.read(&mut s.slots[k].hold);
             if n == 0 {
                 break;
             }
-            s.hold_len = n;
+            s.slots[k].hold_len = n;
         }
-        let (hold, len) = (s.hold, s.hold_len);
-        let used = with_store(s, |sess, store| sess.feed(store, &hold[..len])).unwrap_or(len);
-        s.hold.copy_within(used..len, 0);
-        s.hold_len = len - used;
-        if s.hold_len > 0 {
+        let (hold, len) = (s.slots[k].hold, s.slots[k].hold_len);
+        let used = with_store(s, k, |sess, store| sess.feed(store, &hold[..len])).unwrap_or(len);
+        let slot = &mut s.slots[k];
+        slot.hold.copy_within(used..len, 0);
+        slot.hold_len = len - used;
+        if slot.hold_len > 0 {
             break; // the session wants its output sent first
         }
     }
@@ -399,14 +502,14 @@ fn pump(s: &mut Inner) {
     let mut buf = [0u8; 128];
     while link.send_room() > 0 {
         let room = link.send_room().min(buf.len());
-        let Some(sess) = s.session.as_mut() else { return };
+        let Some(sess) = s.slots[k].session.as_mut() else { return };
         let n = sess.take_output(&mut buf[..room]);
         if n == 0 {
             break;
         }
         link.send(&buf[..n]);
     }
-    if let Some(sess) = s.session.as_ref() {
+    if let Some(sess) = s.slots[k].session.as_ref() {
         if sess.wants_close() && sess.output_len() == 0 && link.idle() {
             link.disconnect();
         }
@@ -416,7 +519,7 @@ fn pump(s: &mut Inner) {
 /// The ID: a UI frame from our callsign saying who we are. False if the
 /// modem is busy (try again next poll).
 fn send_id(s: &mut Inner) -> bool {
-    let link = ax25_if::link();
+    let Some(link) = link_of(s, 0) else { return false };
     let Some(dst) = Addr::parse("ID") else { return false };
     let mut text = [0u8; 40];
     let me = addr_call(link.local());
@@ -427,7 +530,6 @@ fn send_id(s: &mut Inner) -> bool {
         text[t.len()..t.len() + c.len()].copy_from_slice(c);
         t.len() + c.len()
     };
-    let _ = s; // the ID timer is the caller's
     let mut frame = [0u8; 120];
     let Some(len) = encode_ui(&dst, link.local(), &[], &text[..n], &mut frame) else {
         return false;
