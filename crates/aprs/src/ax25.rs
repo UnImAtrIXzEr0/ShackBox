@@ -48,16 +48,16 @@ impl Addr {
     }
 
     fn encode(&self, out: &mut [u8], last: bool, flag_bit: bool) {
-        for i in 0..6 {
-            out[i] = self.call[i] << 1;
+        for (o, &c) in out.iter_mut().zip(&self.call) {
+            *o = c << 1;
         }
         out[6] = 0x60 | (self.ssid << 1) | (last as u8) | ((flag_bit as u8) << 7);
     }
 
     fn decode(b: &[u8]) -> Addr {
         let mut a = Addr::default();
-        for i in 0..6 {
-            a.call[i] = (b[i] >> 1) & 0x7F;
+        for (c, &x) in a.call.iter_mut().zip(b) {
+            *c = (x >> 1) & 0x7F;
         }
         a.ssid = (b[6] >> 1) & 0x0F;
         a.flag = b[6] & 0x80 != 0;
