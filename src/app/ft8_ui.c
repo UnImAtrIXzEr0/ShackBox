@@ -16,7 +16,9 @@
 #define ROWS_WF 7                       /* with it */
 #define ROW_H   22
 #define BAR_TAP 14                      /* the waterfall hidden: the bar to bring it back */
-#define PICK_HZ 60                      /* a tap on the waterfall: a decode this near */
+/* a tap on the waterfall: the nearest decode this near. 60 Hz (8 pixels)
+ * missed most taps on the radio, between the signals [HW, 2026-12-15] */
+#define PICK_HZ 250
 #define KEYS_X  (LV_HOR_RES - 70)
 #define BINS    96                      /* 0 to 3 kHz, 31.25 Hz each */
 #define BIN_W   4
@@ -156,8 +158,8 @@ static int touched_hz(lv_obj_t *o)
     return (int)(p.x - a.x1) * 3000 / WF_W;
 }
 
-/* a tap on the waterfall: the decode there picked (the newest of those
- * shown whose 50 Hz is nearest, within PICK_HZ) */
+/* a tap on the waterfall: the decode there picked (of those shown, the
+ * one whose 50 Hz is nearest, within PICK_HZ; the newest of equals) */
 static void on_wf_pick(lv_event_t *e)
 {
     int hz = touched_hz(f.wf), best = PICK_HZ + 1;
