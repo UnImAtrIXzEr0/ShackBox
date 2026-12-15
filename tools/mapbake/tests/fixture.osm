@@ -1,0 +1,26 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<osm version="0.6">
+ <node id="1" lat="42.0000" lon="-71.0000"/>
+ <node id="2" lat="42.0000" lon="-70.9900"/>
+ <node id="3" lat="42.0100" lon="-70.9900"/>
+ <node id="4" lat="42.0050" lon="-70.9950"/>
+ <node id="5" lat="42.0050" lon="-70.9990"/>
+ <node id="6" lat="42.0020" lon="-71.0000"/>
+ <node id="7" lat="42.0080" lon="-70.9920"/>
+ <node id="8" lat="42.0030" lon="-70.9960"/>
+ <node id="9" lat="42.0070" lon="-70.9990"/>
+ <node id="10" lat="42.0050" lon="-70.9800"/>
+ <node id="11" lat="42.0050" lon="-70.9850"/>
+ <node id="12" lat="42.0025" lon="-70.9975">
+   <tag k="place" v="village"/>
+   <tag k="name" v="Pine &amp; Fir"/>
+ </node>
+ <node id="14" lat="42.0040" lon="-70.9940"><tag k="place" v="locality"/><tag k="name" v="Some Field"/></node>
+ <node id="13" lat="42.0035" lon="-70.9965"><tag k="shop" v="bakery"/><tag k="name" v="Not a place"/></node>
+ <way id="100"><nd ref="1"/><nd ref="2"/><nd ref="3"/><tag k="highway" v="primary"/></way>
+ <way id="101"><nd ref="4"/><nd ref="5"/><tag k="highway" v="residential"/><tag k="name" v="Elm Street"/></way>
+ <way id="102"><nd ref="6"/><nd ref="8"/><tag k="highway" v="footway"/></way>
+ <way id="103"><nd ref="9"/><nd ref="7"/><tag k="waterway" v="river"/></way>
+ <way id="104"><nd ref="4"/><nd ref="11"/><nd ref="10"/><tag k="highway" v="motorway"/></way>
+ <way id="105"><nd ref="1"/><nd ref="6"/><tag k="building" v="yes"/></way>
+</osm>

@@ -23,6 +23,7 @@ pub mod crc;
 pub mod digi;
 pub mod map;
 pub mod hdlc;
+pub mod json;
 pub mod parse;
 pub mod radar;
 pub mod smartbeacon;
