@@ -94,6 +94,16 @@ Done (phase 1 start), PC-tested only:
   946 KB of static RAM (check that fits in Open705). Not handled: drift
   during the two minutes, signals closer than about 3 Hz, real receiver
   audio. Not done: the audio tap it needs in Open705, the Open705 transmit hook, 2 m frequency/T-R handling.
+- `crates/ft8`: FT8 message packing (standard, free text, hashed calls shown
+  as `<...>`; other types reported unsupported), CRC-14, LDPC encode and
+  belief-propagation decode, and `ft8::rx` (streaming 12 kHz audio into a
+  quarter-symbol spectrogram, Costas sync search, soft bits, decode). Tested
+  on synthetic audio (single, offset, weak, four at once, noise alone). On
+  ft8_lib's real recordings (run in place, `#[ignore]`d `real_audio` test)
+  it decodes roughly 70% of what WSJT-X reported, with a few extra messages
+  that passed the CRC; weaker than WSJT-X (no second pass or signal
+  subtraction). Needs about 360 KB of RAM. Not done: C interface, transmit
+  modulator, the audio tap, 15 s slot timing from the radio clock.
 - `crates/antenna`: contained SWR sweep with the radio's own bridge (plan
   limits, state machine, analysis). C interface done (`o705_ant_*`,
   `include/open705_antenna.h`; nothing allowed until ranges are added). Not

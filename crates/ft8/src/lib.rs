@@ -20,6 +20,7 @@
 
 pub mod ldpc;
 pub mod message;
+pub mod rx;
 pub mod tables;
 
 /// Channel symbols in a transmission.

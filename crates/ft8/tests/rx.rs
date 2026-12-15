@@ -1,0 +1,135 @@
+//! End-to-end receive tests on synthetic 12 kHz audio.
+use ft8::rx::{Receiver, Spot, MAX_SPOTS};
+
+const RATE: f32 = 12_000.0;
+
+struct Rng(u64);
+impl Rng {
+    fn gauss(&mut self) -> f32 {
+        let mut s = 0.0;
+        for _ in 0..12 {
+            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s += (self.0 >> 40) as f32 / (1u64 << 24) as f32;
+        }
+        s - 6.0
+    }
+}
+
+/// Add one transmission to `a`: tones at `f0 + 6.25 t`, phase continuous,
+/// starting `start_s` into the slot. `amp` is the peak amplitude.
+fn add(a: &mut [f32], text: &str, f0: f32, start_s: f32, amp: f32) {
+    let p = ft8::message::pack(text).unwrap();
+    let syms = ft8::symbols(&p);
+    let mut phase = 0.0f32;
+    let first = (start_s * RATE) as usize;
+    for (k, &t) in syms.iter().enumerate() {
+        let f = f0 + 6.25 * t as f32;
+        let w = 2.0 * core::f32::consts::PI * f / RATE;
+        for i in 0..1920 {
+            let n = first + k * 1920 + i;
+            if n < a.len() {
+                a[n] += amp * libm::sinf(phase);
+            }
+            phase += w;
+            if phase > 6.2831855 {
+                phase -= 6.2831855;
+            }
+        }
+    }
+}
+
+/// White noise of unit variance per sample scaled so that a tone of amplitude
+/// `amp` has `snr_db` in 2500 Hz: noise power in 2500 Hz = sigma^2*2500/6000.
+fn sigma_for(amp: f32, snr_db: f32) -> f32 {
+    let sig = amp * amp / 2.0;
+    let n2500 = sig / libm::powf(10.0, snr_db / 10.0);
+    libm::sqrtf(n2500 * 6000.0 / 2500.0)
+}
+
+fn receive(a: Vec<f32>) -> Vec<Spot> {
+    std::thread::Builder::new()
+        .stack_size(16 << 20)
+        .spawn(move || {
+            let mut rx = Box::new(Receiver::new());
+            rx.start();
+            let i: Vec<i16> = a.iter().map(|&x| x.clamp(-32000.0, 32000.0) as i16).collect();
+            for c in i.chunks(960) {
+                rx.push(c);
+            }
+            let mut out = [None; MAX_SPOTS];
+            let n = rx.finish(&mut out);
+            out.iter().take(n).flatten().copied().collect()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+fn slot(signals: &[(&str, f32, f32, f32)], snr_ref: f32, seed: u64) -> Vec<f32> {
+    let mut a = vec![0.0f32; 15 * 12_000];
+    let amp = 3000.0;
+    for (t, f, s, db) in signals {
+        // weaker signals are scaled down relative to the reference one
+        add(&mut a, t, *f, *s, amp * libm::powf(10.0, (db - snr_ref) / 20.0));
+    }
+    let sg = sigma_for(amp, snr_ref);
+    let mut r = Rng(seed);
+    for x in a.iter_mut() {
+        *x += sg * r.gauss();
+    }
+    a
+}
+
+#[test]
+fn a_clean_signal_decodes_with_its_frequency_and_timing() {
+    let a = slot(&[("CQ W1BAW FN42", 1234.0, 0.5, 0.0)], 0.0, 1);
+    let r = receive(a);
+    let s = r.iter().find(|s| s.text.as_str() == "CQ W1BAW FN42").expect("decoded");
+    assert!((s.freq_hz - 1234.0).abs() < 3.5, "freq {}", s.freq_hz);
+    assert!(s.dt_s.abs() < 0.1, "dt {}", s.dt_s);
+}
+
+#[test]
+fn timing_offsets_in_both_directions_are_found() {
+    for (start, want_dt) in [(0.0f32, -0.5f32), (1.3, 0.8), (2.4, 1.9)] {
+        let a = slot(&[("W1BAW K1ABC -10", 900.0, start, -5.0)], -5.0, 2);
+        let r = receive(a);
+        let s = r.iter().find(|s| s.text.as_str() == "W1BAW K1ABC -10").unwrap_or_else(|| panic!("start {start}"));
+        assert!((s.dt_s - want_dt).abs() < 0.1, "start {start} dt {}", s.dt_s);
+    }
+}
+
+#[test]
+fn weak_signals_decode_and_report_a_plausible_snr() {
+    let a = slot(&[("CQ K1ABC FN42", 1500.0, 0.5, -16.0)], -16.0, 3);
+    let r = receive(a);
+    let s = r.iter().find(|s| s.text.as_str() == "CQ K1ABC FN42").expect("decoded at -16 dB");
+    assert!((s.snr_db + 16.0).abs() < 3.5, "snr {}", s.snr_db);
+}
+
+#[test]
+fn several_signals_at_once_all_decode() {
+    let sigs = [
+        ("CQ W1BAW FN42", 500.0, 0.5, -8.0),
+        ("W1BAW K1ABC R-12", 1100.0, 0.7, -10.0),
+        ("K9XYZ W1BAW 73", 1800.0, 0.4, -12.0),
+        ("CQ DX JA1ZZZ PM95", 2400.0, 0.9, -9.0),
+    ];
+    let a = slot(&sigs, -8.0, 4);
+    let r = receive(a);
+    for (t, ..) in sigs {
+        assert!(r.iter().any(|s| s.text.as_str() == t), "missing {t}: {:?}", r.iter().map(|s| s.text.as_str()).collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn noise_alone_decodes_nothing() {
+    for seed in 10..16 {
+        let mut a = vec![0.0f32; 15 * 12_000];
+        let mut r = Rng(seed);
+        for x in a.iter_mut() {
+            *x = 800.0 * r.gauss();
+        }
+        assert!(receive(a).is_empty(), "seed {seed}");
+    }
+}
