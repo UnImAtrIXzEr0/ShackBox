@@ -25,6 +25,7 @@ int  o705_axsw_links(void);                                    /* 4 */
 /* setup for every link, while all are disconnected: 0 or -1 */
 int  o705_axsw_set_call(const char *call);                     /* "W1BAW-1" */
 int  o705_axsw_set_params(int window, int paclen, int n2, int t1_ms, int t3_ms);
+int  o705_axsw_set_extended(int on);                           /* modulo 128 (AX.25 2.2); default 0; 0 or -1 */
 void o705_axsw_listen(int on);
 void o705_axsw_set_channel_busy(int busy);
 

@@ -20,6 +20,7 @@ pub const LINKS: usize = 4;
 struct Inner {
     sw: Switch<LINKS>,
     channel_busy: bool,
+    cfg: Config,
     /// A frame went out since the BBS last asked (for its ID timer).
     tx_flag: bool,
 }
@@ -42,7 +43,7 @@ fn st() -> &'static mut Inner {
         let ready = &mut *G.ready.get();
         let slot = &mut *G.inner.get();
         if !*ready {
-            slot.write(Inner { sw: Switch::new(), channel_busy: false, tx_flag: false });
+            slot.write(Inner { sw: Switch::new(), channel_busy: false, cfg: Config::DEFAULT, tx_flag: false });
             *ready = true;
         }
         slot.assume_init_mut()
@@ -125,8 +126,25 @@ pub extern "C" fn o705_axsw_set_params(window: c_int, paclen: c_int, n2: c_int, 
         n2: n2.clamp(1, 30) as u8,
         t1_ms: t1_ms.clamp(500, 60_000) as u32,
         t3_ms: t3_ms.clamp(5_000, 3_600_000) as u32,
+        extended: st().cfg.extended,
     };
     if st().sw.set_config(cfg) {
+        st().cfg = cfg;
+        0
+    } else {
+        -1
+    }
+}
+
+/// Modulo-128 sequence numbers (AX.25 2.2) on every link: 1 asks for them
+/// when calling (falling back to SABM) and accepts them when called; 0
+/// (default) is version 2.0. Only while all are disconnected. 0 or -1.
+#[no_mangle]
+pub extern "C" fn o705_axsw_set_extended(on: c_int) -> c_int {
+    let s = st();
+    let cfg = Config { extended: on != 0, ..s.cfg };
+    if s.sw.set_config(cfg) {
+        s.cfg = cfg;
         0
     } else {
         -1

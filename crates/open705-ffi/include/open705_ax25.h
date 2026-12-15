@@ -19,6 +19,7 @@ extern "C" {
 /* setup, while disconnected: 0 or -1 */
 int  o705_ax25_set_call(const char *call);                     /* "W1BAW-1" */
 int  o705_ax25_set_params(int window, int paclen, int n2, int t1_ms, int t3_ms);
+int  o705_ax25_set_extended(int on);                           /* modulo 128 (AX.25 2.2); default 0; 0 or -1 */
 void o705_ax25_listen(int on);                                 /* accept incoming connects */
 void o705_ax25_set_channel_busy(int busy);                     /* squelch open: hold frames */
 
@@ -30,6 +31,7 @@ int  o705_ax25_send_room(void);
 int  o705_ax25_read(uint8_t *out, int max);                    /* bytes received, in order */
 int  o705_ax25_available(void);
 int  o705_ax25_state(void);                                    /* 0 down, 1 connecting, 2 up, 3 closing */
+int  o705_ax25_extended(void);                                 /* 1 if this link runs modulo 128 */
 int  o705_ax25_idle(void);                                     /* all sent bytes acknowledged */
 int  o705_ax25_peer(char *out, int max);                       /* "N0CALL-1"; length or 0 */
 

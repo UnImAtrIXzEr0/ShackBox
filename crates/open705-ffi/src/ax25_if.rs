@@ -108,6 +108,7 @@ pub extern "C" fn o705_ax25_set_params(
         n2: n2.clamp(1, 30) as u8,
         t1_ms: t1_ms.clamp(500, 60_000) as u32,
         t3_ms: t3_ms.clamp(5_000, 3_600_000) as u32,
+        extended: st().cfg.extended,
     };
     let s = st();
     if s.link.set_config(cfg) {
@@ -116,6 +117,27 @@ pub extern "C" fn o705_ax25_set_params(
     } else {
         -1
     }
+}
+
+/// Modulo-128 sequence numbers (AX.25 2.2): 1 asks for them when calling
+/// (SABME, falling back to SABM) and accepts them when called; 0 (default)
+/// is version 2.0. Only while disconnected. 0 or -1.
+#[no_mangle]
+pub extern "C" fn o705_ax25_set_extended(on: c_int) -> c_int {
+    let s = st();
+    let cfg = Config { extended: on != 0, ..s.cfg };
+    if s.link.set_config(cfg) {
+        s.cfg = cfg;
+        0
+    } else {
+        -1
+    }
+}
+
+/// 1 if the current link runs with modulo 128.
+#[no_mangle]
+pub extern "C" fn o705_ax25_extended() -> c_int {
+    st().link.is_extended() as c_int
 }
 
 /// Accept incoming connections (1) or not (0).

@@ -21,7 +21,10 @@
 //! frames are answered with FRMR again and not taken in, until the other
 //! side resets the link with SABM or disconnects. A received FRMR resets the
 //! link from our side (SABM), which loses any data not yet acknowledged.
-//! What is not done: modulo-128 and version 2.2 (XID, SREJ). One [`Link`] is
+//! Modulo 128 (SABME, falling back to SABM) is done when `Config::extended`
+//! is on. What is not done: the rest of version 2.2 (XID parameter
+//! negotiation, SREJ); the modulo-128 FRMR layout is from memory of the
+//! standard and has not been checked against it or another station. One [`Link`] is
 //! one connection; [`switch::Switch`] runs several at once (a second caller
 //! gets a free link, and DM only when all are busy).
 //!
@@ -52,6 +55,10 @@ pub struct Config {
     pub t1_ms: u32,
     /// Idle time before a keep-alive poll, ms.
     pub t3_ms: u32,
+    /// Modulo-128 sequence numbers (version 2.2): ask for them when calling
+    /// (SABME, falling back to SABM if the peer will not) and accept them
+    /// when called. Off, the link is version 2.0 and refuses SABME.
+    pub extended: bool,
 }
 
 impl Config {
@@ -61,6 +68,7 @@ impl Config {
         n2: 10,
         t1_ms: 4000,
         t3_ms: 180_000,
+        extended: false,
     };
 }
 
@@ -98,6 +106,7 @@ enum Kind {
     Rnr,
     Rej,
     Sabm,
+    Sabme,
     Disc,
     Ua,
     Frmr,
@@ -129,8 +138,8 @@ const NO_CTL: Ctl = Ctl {
     pf: false,
 };
 
-fn sub(a: u8, b: u8) -> u8 {
-    a.wrapping_sub(b) & 7
+fn sub(a: u8, b: u8, mask: u8) -> u8 {
+    a.wrapping_sub(b) & mask
 }
 
 pub struct Link {
@@ -154,7 +163,12 @@ pub struct Link {
     ack_pending: bool,
     /// In the frame-reject condition; `frmr` is what we told the peer.
     in_reject: bool,
-    frmr: [u8; 3],
+    frmr: [u8; 5],
+    frmr_len: usize,
+    /// Modulo 128 in force on this link (else 8).
+    ext: bool,
+    /// We sent SABME and have not been answered yet.
+    trying_ext: bool,
     t1: Option<u32>,
     t3: Option<u32>,
     // Buffers.
@@ -196,7 +210,10 @@ impl Link {
             reject_sent: false,
             ack_pending: false,
             in_reject: false,
-            frmr: [0; 3],
+            frmr: [0; 5],
+            frmr_len: 3,
+            ext: false,
+            trying_ext: false,
             t1: None,
             t3: None,
             win: [[0; MAX_PACLEN]; 8],
@@ -269,9 +286,16 @@ impl Link {
         }
         self.state = State::Connecting;
         self.rc = 0;
-        self.queue(Kind::Sabm, true, true);
+        self.trying_ext = self.cfg.extended;
+        self.ext = false;
+        self.queue(if self.trying_ext { Kind::Sabme } else { Kind::Sabm }, true, true);
         self.t1 = Some(self.cfg.t1_ms);
         true
+    }
+
+    /// True while the link runs with modulo-128 sequence numbers.
+    pub fn is_extended(&self) -> bool {
+        self.ext
     }
 
     /// End the link. A connected link says DISC and waits for the answer.
@@ -385,16 +409,25 @@ impl Link {
     }
 
     fn outstanding(&self) -> u8 {
-        sub(self.vs, self.va)
+        sub(self.vs, self.va, self.mask())
+    }
+
+    /// Sequence number mask: 7 or 127.
+    fn mask(&self) -> u8 {
+        if self.ext {
+            127
+        } else {
+            7
+        }
     }
 
     /// Acknowledge up to `nr`. False if it is outside the window.
     fn ack(&mut self, nr: u8) -> bool {
-        let acked = sub(nr, self.va);
+        let acked = sub(nr, self.va, self.mask());
         if acked > self.outstanding() {
             return false;
         }
-        let sent = sub(self.nxt, self.va);
+        let sent = sub(self.nxt, self.va, self.mask());
         self.va = nr;
         if sent < acked {
             self.nxt = nr;
@@ -431,20 +464,21 @@ impl Link {
             return;
         }
         let is_cmd = f.cmd_resp() != Some(CmdResp::Response);
-        let pf = f.control & 0x10 != 0;
+        let u_pf = f.control & 0x10 != 0;
         let from_peer = f.src.call == self.peer.call && f.src.ssid == self.peer.ssid;
 
         // Connection management (U frames) first.
         match f.control & !0x10 {
-            0x2F => return self.on_sabm(&f, pf), // SABM
-            0x43 => return self.on_disc(&f, pf, from_peer), // DISC
-            0x63 | 0x0F => return self.on_ua_dm(f.control & !0x10 == 0x63, pf, from_peer), // UA, DM
+            0x2F => return self.on_sabm(&f, u_pf, false), // SABM
+            0x6F => return self.on_sabm(&f, u_pf, true),  // SABME
+            0x43 => return self.on_disc(&f, u_pf, from_peer), // DISC
+            0x63 | 0x0F => return self.on_ua_dm(f.control & !0x10 == 0x63, u_pf, from_peer), // UA, DM
             0x87 => return self.on_frmr(from_peer), // FRMR
             _ => {}
         }
         if !from_peer || self.state == State::Disconnected {
             // A poll from a station we are not linked to: say DM.
-            if is_cmd && pf && f.control & 0xEF != 0x03 {
+            if is_cmd && u_pf && f.control & 0xEF != 0x03 {
                 self.refuse(&f, true);
             }
             return;
@@ -452,26 +486,45 @@ impl Link {
         if self.state != State::Connected {
             return;
         }
+        // I and S frames: with modulo 128 the control field is two bytes, of
+        // which the decoder gave us the second as the PID (I frames) or as
+        // the first information byte (S frames).
+        let u_frame = f.control & 3 == 3;
+        let (pf, nr, info): (bool, u8, &[u8]) = if u_frame {
+            (u_pf, 0, f.info)
+        } else if self.ext {
+            if f.control & 1 == 0 {
+                // I: control, control 2 (in `pid`), PID (first info byte).
+                let (Some(c2), Some((_, data))) = (f.pid, f.info.split_first()) else { return };
+                (c2 & 1 != 0, c2 >> 1, data)
+            } else {
+                let Some((&c2, rest)) = f.info.split_first() else { return };
+                (c2 & 1 != 0, c2 >> 1, rest)
+            }
+        } else {
+            (u_pf, (f.control >> 5) & 7, f.info)
+        };
         if self.in_reject {
             // Frame-reject condition: say so again, take nothing in.
-            if f.control & 3 != 3 {
+            if !u_frame {
                 self.queue(Kind::Frmr, false, pf);
             }
             return;
         }
         if f.control & 1 == 0 {
-            if f.info.len() > MAX_PACLEN {
+            if info.len() > MAX_PACLEN {
                 self.reject(&f, pf, REJ_Y);
             } else {
-                self.on_i(&f, pf);
+                let ns = if self.ext { (f.control >> 1) & 0x7F } else { (f.control >> 1) & 7 };
+                self.on_i(&f, ns, nr, pf, info);
             }
         } else if f.control & 3 == 1 {
-            if !f.info.is_empty() {
+            if !info.is_empty() {
                 self.reject(&f, pf, REJ_X);
             } else if (f.control >> 2) & 3 == 3 {
-                self.reject(&f, pf, REJ_W); // SREJ: not in version 2.0
+                self.reject(&f, pf, REJ_W); // SREJ: not supported
             } else {
-                self.on_s(&f, is_cmd, pf);
+                self.on_s(&f, is_cmd, pf, nr);
             }
         } else {
             // U frames. UI, XID and TEST are not for this layer; the
@@ -487,22 +540,48 @@ impl Link {
     /// condition. `why` is the W, X, Y, Z flag bits.
     fn reject(&mut self, f: &Frame, pf: bool, why: u8) {
         let cmd = f.cmd_resp() != Some(CmdResp::Response);
-        self.frmr = [
-            f.control,
-            (self.vr << 5) | if cmd { 0x10 } else { 0 } | (self.vs << 1),
-            why,
-        ];
+        if self.ext {
+            // Modulo 128: the rejected control field is two bytes (the second
+            // as the decoder gave it: the PID of an I frame, the first
+            // information byte of an S frame), then V(S) and C/R, V(R), flags.
+            let c2 = if f.control & 1 == 0 { f.pid.unwrap_or(0) } else if f.control & 3 == 1 { f.info.first().copied().unwrap_or(0) } else { 0 };
+            self.frmr = [f.control, c2, (self.vs << 1) | cmd as u8, self.vr << 1, why];
+            self.frmr_len = 5;
+        } else {
+            self.frmr = [f.control, (self.vr << 5) | if cmd { 0x10 } else { 0 } | (self.vs << 1), why, 0, 0];
+            self.frmr_len = 3;
+        }
         self.in_reject = true;
         self.queue(Kind::Frmr, false, pf);
     }
 
     /// The peer rejected a frame of ours: reset the link by connecting again.
     fn on_frmr(&mut self, from_peer: bool) {
-        if !from_peer || self.state != State::Connected {
+        if !from_peer {
+            return;
+        }
+        if self.state == State::Connecting && self.trying_ext {
+            // A version 2.0 station does not know SABME: ask the old way.
+            self.fall_back();
+            return;
+        }
+        if self.state != State::Connected {
             return;
         }
         self.reset();
         self.state = State::Connecting;
+        self.rc = 0;
+        self.trying_ext = self.ext; // a reset keeps what was agreed
+        let kind = if self.trying_ext { Kind::Sabme } else { Kind::Sabm };
+        self.queue(kind, true, true);
+        self.t1 = Some(self.cfg.t1_ms);
+    }
+
+    /// SABME was not understood: call again with SABM.
+    fn fall_back(&mut self) {
+        self.trying_ext = false;
+        self.ext = false;
+        self.ctl_n = 0;
         self.rc = 0;
         self.queue(Kind::Sabm, true, true);
         self.t1 = Some(self.cfg.t1_ms);
@@ -520,11 +599,18 @@ impl Link {
         }
     }
 
-    fn on_sabm(&mut self, f: &Frame, pf: bool) {
+    fn on_sabm(&mut self, f: &Frame, pf: bool, ext: bool) {
+        // SABME is only for a link that has modulo 128 switched on.
+        if ext && !self.cfg.extended {
+            self.refuse(f, pf);
+            return;
+        }
         match self.state {
             State::Disconnected if self.listening => {
                 self.reset();
                 self.reply_to(f);
+                self.ext = ext;
+                self.trying_ext = false;
                 self.state = State::Connected;
                 self.t3 = Some(self.cfg.t3_ms);
                 self.queue(Kind::Ua, false, pf);
@@ -533,6 +619,7 @@ impl Link {
             State::Connected if f.src.call == self.peer.call && f.src.ssid == self.peer.ssid => {
                 // The other side restarts the link: begin again.
                 self.reset();
+                self.ext = ext;
                 self.state = State::Connected;
                 self.t3 = Some(self.cfg.t3_ms);
                 self.queue(Kind::Ua, false, pf);
@@ -593,12 +680,15 @@ impl Link {
         }
         match (self.state, is_ua) {
             (State::Connecting, true) if pf => {
+                self.ext = self.trying_ext;
+                self.trying_ext = false;
                 self.state = State::Connected;
                 self.rc = 0;
                 self.t1 = None;
                 self.t3 = Some(self.cfg.t3_ms);
                 self.event(Event::Connected { incoming: false });
             }
+            (State::Connecting, false) if self.trying_ext => self.fall_back(),
             (State::Connecting, false) => self.finish(Reason::Refused),
             (State::Disconnecting, _) => self.finish(Reason::Local),
             (State::Connected, false) => self.finish(Reason::Remote), // DM: it is gone
@@ -615,26 +705,24 @@ impl Link {
         RXQ - self.rx_len
     }
 
-    fn on_i(&mut self, f: &Frame, pf: bool) {
-        let ns = (f.control >> 1) & 7;
-        let nr = (f.control >> 5) & 7;
+    fn on_i(&mut self, f: &Frame, ns: u8, nr: u8, pf: bool, info: &[u8]) {
         if !self.ack(nr) {
             self.reject(f, pf, REJ_Z);
             return;
         }
         self.peer_busy = false; // it is sending, so it can hear us
         if ns == self.vr {
-            if self.own_busy || f.info.len() > self.rx_space() {
+            if self.own_busy || info.len() > self.rx_space() {
                 // No room: refuse it, the sender will try again.
                 self.own_busy = true;
                 self.queue(Kind::Rnr, false, pf);
                 return;
             }
-            for &b in f.info {
+            for &b in info {
                 self.rxq[(self.rx_head + self.rx_len) % RXQ] = b;
                 self.rx_len += 1;
             }
-            self.vr = (self.vr + 1) & 7;
+            self.vr = (self.vr + 1) & self.mask();
             self.reject_sent = false;
             if pf {
                 self.queue(Kind::Rr, false, true);
@@ -650,8 +738,7 @@ impl Link {
         }
     }
 
-    fn on_s(&mut self, f: &Frame, is_cmd: bool, pf: bool) {
-        let nr = (f.control >> 5) & 7;
+    fn on_s(&mut self, f: &Frame, is_cmd: bool, pf: bool, nr: u8) {
         let kind = (f.control >> 2) & 3;
         if !self.ack(nr) {
             self.reject(f, pf, REJ_Z);
@@ -726,7 +813,7 @@ impl Link {
         }
         match self.state {
             State::Connecting => {
-                self.queue(Kind::Sabm, true, true);
+                self.queue(if self.trying_ext { Kind::Sabme } else { Kind::Sabm }, true, true);
                 self.t1 = Some(self.cfg.t1_ms);
             }
             State::Disconnecting => {
@@ -802,23 +889,39 @@ impl Link {
         let pf = if c.pf { 0x10 } else { 0 };
         let busy = self.own_busy;
         let frmr = self.frmr;
-        let control = match c.kind {
-            Kind::Rr if busy => 0x05 | pf | (self.vr << 5),
-            Kind::Rr => 0x01 | pf | (self.vr << 5),
-            Kind::Rnr => 0x05 | pf | (self.vr << 5),
-            Kind::Rej => 0x09 | pf | (self.vr << 5),
-            Kind::Sabm => 0x2F | pf,
-            Kind::Disc => 0x43 | pf,
-            Kind::Ua => 0x63 | pf,
-            Kind::Frmr => 0x87 | pf,
+        let frmr_len = self.frmr_len;
+        // Modulo 128: an S frame's second control byte rides as information.
+        let c2 = [(self.vr << 1) | c.pf as u8];
+        let kind_bits = match c.kind {
+            Kind::Rr if busy => Some(0x05),
+            Kind::Rr => Some(0x01),
+            Kind::Rnr => Some(0x05),
+            Kind::Rej => Some(0x09),
+            _ => None,
         };
-        if matches!(c.kind, Kind::Rr | Kind::Rnr | Kind::Rej) {
+        let control = match (kind_bits, c.kind) {
+            (Some(b), _) if self.ext => b,
+            (Some(b), _) => b | pf | (self.vr << 5),
+            (None, Kind::Sabm) => 0x2F | pf,
+            (None, Kind::Sabme) => 0x6F | pf,
+            (None, Kind::Disc) => 0x43 | pf,
+            (None, Kind::Ua) => 0x63 | pf,
+            (None, _) => 0x87 | pf, // FRMR
+        };
+        if kind_bits.is_some() {
             self.ack_pending = false; // this carries N(R)
         }
         let mut src = self.local;
         src.flag = false;
         let mut dst = self.peer;
         dst.flag = false;
+        let info: &[u8] = if c.kind == Kind::Frmr {
+            &frmr[..frmr_len]
+        } else if kind_bits.is_some() && self.ext {
+            &c2
+        } else {
+            &[]
+        };
         let fields = Fields {
             dst: &dst,
             src: &src,
@@ -830,40 +933,59 @@ impl Link {
             },
             control,
             pid: None,
-            info: if c.kind == Kind::Frmr { &frmr } else { &[] },
+            info,
         };
         encode_frame(&fields, out)
     }
 
     fn build_i(&mut self, seq: u8, out: &mut [u8]) -> Option<usize> {
+        let mask = self.mask();
+        let slot = (seq & 7) as usize; // at most 7 are ever outstanding
         if seq == self.vs {
             // A new frame: take its bytes from the queue.
             let n = self.tx_len.min(self.cfg.paclen.clamp(1, MAX_PACLEN as u16) as usize);
             for i in 0..n {
-                self.win[seq as usize][i] = self.txq[(self.tx_head + i) % TXQ];
+                self.win[slot][i] = self.txq[(self.tx_head + i) % TXQ];
             }
             self.tx_head = (self.tx_head + n) % TXQ;
             self.tx_len -= n;
-            self.win_len[seq as usize] = n as u16;
-            self.vs = (self.vs + 1) & 7;
+            self.win_len[slot] = n as u16;
+            self.vs = (self.vs + 1) & mask;
         }
-        let len = self.win_len[seq as usize] as usize;
-        let control = ((seq & 7) << 1) | (self.vr << 5);
+        let len = self.win_len[slot] as usize;
         let mut src = self.local;
         src.flag = false;
         let mut dst = self.peer;
         dst.flag = false;
-        let fields = Fields {
-            dst: &dst,
-            src: &src,
-            digis: self.path(),
-            cr: CmdResp::Command,
-            control,
-            pid: Some(PID_NONE),
-            info: &self.win[seq as usize][..len],
+        let n = if self.ext {
+            // Control byte 1 is N(S); byte 2 (N(R), P) rides where the PID
+            // goes, and the PID leads the information.
+            let mut body = [0u8; MAX_PACLEN + 1];
+            body[0] = PID_NONE;
+            body[1..=len].copy_from_slice(&self.win[slot][..len]);
+            let fields = Fields {
+                dst: &dst,
+                src: &src,
+                digis: self.path(),
+                cr: CmdResp::Command,
+                control: (seq & 0x7F) << 1,
+                pid: Some(self.vr << 1),
+                info: &body[..=len],
+            };
+            encode_frame(&fields, out)?
+        } else {
+            let fields = Fields {
+                dst: &dst,
+                src: &src,
+                digis: self.path(),
+                cr: CmdResp::Command,
+                control: ((seq & 7) << 1) | (self.vr << 5),
+                pid: Some(PID_NONE),
+                info: &self.win[slot][..len],
+            };
+            encode_frame(&fields, out)?
         };
-        let n = encode_frame(&fields, out)?;
-        self.nxt = (seq + 1) & 7;
+        self.nxt = (seq + 1) & mask;
         self.ack_pending = false; // N(R) went with it
         self.t3 = None;
         if self.t1.is_none() {

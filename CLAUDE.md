@@ -143,7 +143,7 @@ Done (phase 1 start), PC-tested only:
   free link, a caller beyond the last gets DM, transmit takes the links in
   turn; tested with three callers at once). C interface done for ONE link
   (`o705_ax25_*`, `include/open705_ax25.h`), sharing the APRS modem, and
-  tested through the real AFSK modem both ways; the Switch has a C interface (`open705_axsw.h`, four links, tested through the modem with two callers and one call out; the BBS serves several callers on it after `o705_bbs_use_switch(1)`, tested with two callers at once; the terminal still uses the single link). Not done: mod-128/v2.2, the
+  tested through the real AFSK modem both ways; the Switch has a C interface (`open705_axsw.h`, four links, tested through the modem with two callers and one call out; the BBS serves several callers on it after `o705_bbs_use_switch(1)`, tested with two callers at once; the terminal still uses the single link). Modulo 128 is done (off by default: `o705_ax25_set_extended(1)` / `o705_axsw_set_extended(1)`; SABME with fall back to SABM on DM or FRMR; tested between our own links including N(S) wrapping at 128, and through the modem; never against another vendor's station, and the modulo-128 FRMR layout is from memory of the standard). Not done: the rest of v2.2 (XID negotiation, SREJ), the
   terminal screen and a terminal on the switch.
 - `crates/bbs` + `open705-ffi/src/bbs_if.rs`: personal mailbox on the AX.25
   link (L/R/S/K/B/H), private mail, text cleaned to printable ASCII, band
