@@ -82,9 +82,9 @@ cargo build --release -p open705-ffi --target armv7a-none-eabihf   # the IC-705 
 - Receiver on real recordings (ft8_lib's test files, run in place and not
   copied here, see docs/PROVENANCE.md): 254 of the 353 messages WSJT-X
   decoded (72%), plus 9 it did not, all passing the CRC. By WSJT-X's own
-  SNR: 74 of 77 at +3 dB and above, but only about 70% from -9 to -1 dB
-  (a strong neighbour's leakage drowns them in crowded recordings) and
-  about 40% below -15 dB. WSJT-X's own subtraction and deeper decoding do
+  SNR: 74 of 77 at +3 dB and above, but 101 of 132 from -9 to -1 dB
+  (a strong neighbour's leakage drowns the rest in crowded recordings) and
+  18 of 54 at -16 dB and below. WSJT-X's own subtraction and deeper decoding do
   better.
   `cargo test -p ft8 --release --test real_audio -- --ignored --nocapture`
 
