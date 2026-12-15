@@ -5,8 +5,9 @@ open-source IC-705 firmware. Each mode is a portable `no_std` crate tested
 with `cargo test` on a PC, then linked into Open705's C program as a static
 library behind its `struct dv_mode` interface.
 
-Status: **APRS and CW crates, tested off the radio only.** Not yet built
-into Open705 or run on a 705.
+Status: **APRS, CW, WSPR transmit, AX.25 connected mode, a packet BBS and an
+antenna SWR sweep, all tested off the radio only.** Not yet built into
+Open705 or run on a 705.
 
 ## What's here
 
@@ -14,6 +15,10 @@ into Open705 or run on a 705.
 | --- | --- |
 | `crates/aprs` | AFSK 1200 modem, HDLC, AX.25, APRS parsing (plain, compressed, Mic-E, objects, messages, status), station table |
 | `crates/cw` | Morse table and prosigns, text keyer (WPM, Farnsworth, weight), adaptive CW decoder |
+| `crates/wspr` | WSPR type 1 encoder (packing, FEC, 162 symbols) and a frequency modulator for Open705's transmit path |
+| `crates/ax25link` | AX.25 v2.0 connected mode: windowed I frames, flow control, retries, digipeater paths |
+| `crates/bbs` | Personal packet BBS: mailbox commands, store interface, band lock, ID timer |
+| `crates/antenna` | Contained SWR sweep using the radio's own SWR bridge: plan limits, state machine, analysis |
 | `crates/open705-ffi` | C interface (`include/open705_aprs.h`), the `dv_aprs` mode (`c/aprs_mode.c`), a host C test |
 | `docs/INTEGRATION.md` | How to link it into Open705, the float-ABI rule, what to measure on the radio |
 | `docs/OPEN705_ISSUE.md` | Draft feature issue for Open705 (agree before coding, per their rules) |

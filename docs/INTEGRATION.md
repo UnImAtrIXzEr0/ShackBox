@@ -1,4 +1,4 @@
-# Putting APRS into Open705
+# Putting the modes into Open705
 
 Not done yet: everything here is planned against Open705's `develop` branch
 (read 2026-12-14) and still has to be built and tried on a radio. Agree it in
@@ -96,3 +96,30 @@ before any on-air test.
   resampled to 24 kHz is the standard comparison.
 - Transmit: deviation, TXDELAY needed by your local digipeaters, decode by
   aprs.fi through an iGate.
+
+## 6. The other modes
+
+Same library, same float-ABI rule, same link flags. Each has a header in
+`crates/open705-ffi/include/` and was tested on a PC only.
+
+| Mode | Header | How it is used |
+| --- | --- | --- |
+| CW keyer and decoder | `open705_cw.h` | Call `o705_cw_tick()` every 1 ms and drive the key line with its result (the key-line driver and the KEY jack pins are bench work, not done). Feed 8 kHz audio from the SSB/CW tap to `o705_cw_rx_samples()`. |
+| WSPR transmit | `open705_wspr.h`, `c/wspr_mode.c` | A `dv_mode` (transmit only; receive does nothing). Start on the second `o705_wspr_seconds_to_start()` gives, set the radio to the dial frequency (144.489 MHz on 2 m), then run `tx_sample()` until it returns 0. 3 samples per call, 162 symbols, 110.6 s. |
+| AX.25 connected mode | `open705_ax25.h` | Shares the APRS modem: no extra radio setup. Poll `o705_aprs_tx_pending()` as for APRS; call `o705_ax25_tick(100)` every 100 ms; set `o705_ax25_set_channel_busy()` from the squelch if you can (the modem does no carrier sense). |
+| Packet BBS | `open705_bbs.h` | Runs on the AX.25 link: set its call with `o705_ax25_set_call()`, `o705_bbs_enable("OWNER")`, tell it the dial frequency with `o705_bbs_set_frequency()` whenever it changes, call `o705_bbs_poll(100)` every 100 ms. Messages are in RAM (16, lost at power-off) until you give it an SD-card store (`o705_bbs_set_store`). It will not answer on a frequency outside its allowed list (default 6 m and up) and sends IDs. |
+| Antenna SWR sweep | `open705_antenna.h` | Logic only: the transmit hook, the power setting and the scope plot are Open705-side work that needs the maintainers' agreement (docs/OPEN705_ISSUE.md, second draft). |
+
+### Rules the code enforces, and ones it cannot
+
+Enforced: nothing is sent by the WSPR modulator until `tx_start()`; the BBS
+refuses outside its band list and with an unknown frequency; the antenna sweep
+refuses outside the bands you give it, limits carrier time and stops on a
+missing antenna.
+
+Not enforced, and your job before anything goes on the air: the
+dummy-load bench check (power, deviation, spectrum), the rules for your
+licence and country (the BBS band list was **not** checked against the rule
+text; read Part 97 or your national equivalent before adding HF), and a
+check that the radio is on the right frequency and mode for what you are
+about to send.
