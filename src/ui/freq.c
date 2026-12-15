@@ -1,6 +1,8 @@
-/* The frequency display: three labels on one baseline (dim leading zeros,
- * the rest of MHz and kHz, the Hz part to 10 Hz as on the stock screen)
- * and the step bar.
+/* The frequency display: two labels on one baseline (MHz and kHz, then
+ * the Hz part to 10 Hz as on the stock screen) and the step bar. Under
+ * 100 MHz the MHz stay where three digits would put them, the place of
+ * the missing ones left blank, so the kHz never move. (Stock shows those
+ * as dim zeros; the user found them a distraction.)
  *
  * The digit fonts are tabular (tools/mkfont.py --tabular): every digit has
  * the same advance, so the x of each digit is fixed and the labels never
@@ -12,7 +14,7 @@
 #define SMALL (&ui_font_freq_36)
 
 struct freq {
-    lv_obj_t *zeros, *main, *hz, *bar;
+    lv_obj_t *main, *hz, *bar;
     uint32_t hz_shown, step;
     int digit_w, dot_w, small_digit_w, small_dot_w;
 };
@@ -73,10 +75,8 @@ lv_obj_t *ui_freq_create(lv_obj_t *parent, int x, int y)
     lv_obj_set_user_data(o, f);
     lv_obj_add_event_cb(o, on_delete, LV_EVENT_DELETE, f);
 
-    f->zeros = ui_text(o, BIG, 0x343E4E, "");
     f->main = ui_text(o, BIG, UI_FG, "");
     f->hz = ui_text(o, SMALL, UI_AMBER, "");
-    lv_obj_set_pos(f->zeros, 0, 0);
     /* the small digits on the big ones' baseline */
     lv_obj_set_pos(f->hz, 6 * f->digit_w + f->dot_w, ascent(BIG) - ascent(SMALL));
     f->bar = ui_box(o, 0, 0, 10, 2);
@@ -94,16 +94,15 @@ void ui_freq_set(lv_obj_t *o, uint32_t hz)
 {
     struct freq *f = lv_obj_get_user_data(o);
     unsigned mhz = hz / 1000000 % 1000, khz = hz / 1000 % 1000, rest = hz % 1000;
-    int zeros = mhz >= 100 ? 0 : mhz >= 10 ? 1 : 2;
+    int blank = mhz >= 100 ? 0 : mhz >= 10 ? 1 : 2;     /* digits left out on the left */
     char text[16];
 
     if (hz == f->hz_shown)
         return;
     f->hz_shown = hz;
-    lv_label_set_text(f->zeros, zeros == 2 ? "00" : zeros == 1 ? "0" : "");
     lv_snprintf(text, sizeof text, "%u.%03u", mhz, khz);
     lv_label_set_text(f->main, text);
-    lv_obj_set_x(f->main, zeros * f->digit_w);
+    lv_obj_set_x(f->main, blank * f->digit_w);
     lv_snprintf(text, sizeof text, ".%02u", rest / 10);
     lv_label_set_text(f->hz, text);
 }
