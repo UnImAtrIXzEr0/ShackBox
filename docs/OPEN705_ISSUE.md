@@ -61,8 +61,10 @@ aprs.fi and another radio. I'll post the results here either way.
 
 **Not asking for now**
 
-HF data modes, which need the SSB audio path and finished HF transmit. I'd
-like to help with those too, starting with bench measurements of HF
+HF data modes, which need finished HF transmit (receive audio may already
+be there: Open705's remote-audio feed, `7F 00 00 kk` in `armlink.h` and
+`scope_audio_sample` in `scope_rx.c`; it would need sharing between the web
+page and a decoder, and a 12 kHz rate choice, k = 4). I'd like to help with those too, starting with bench measurements of HF
 transmit and ALC, if that's useful.
 
 73, Bruce W1BAW

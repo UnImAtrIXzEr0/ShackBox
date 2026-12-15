@@ -8,8 +8,9 @@ library behind its `struct dv_mode` interface.
 Status: **APRS, CW, WSPR (transmit and receive), FT8 (transmit, receive and
 contact sequencing), AX.25 connected mode, a packet BBS, a logbook and an
 antenna SWR sweep, all tested off the radio only.** Not yet built into
-Open705 or run on a 705. Receiving WSPR and FT8 needs an SSB audio tap that
-Open705 does not have yet.
+Open705 or run on a 705. Receiving WSPR and FT8 needs SSB audio on the ARM. Open705's remote-audio feed
+already carries it (read in the source, not tried on a radio); it needs
+sharing between the web page and a decoder. See CLAUDE.md.
 
 ## What's here
 
