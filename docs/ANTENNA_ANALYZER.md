@@ -42,6 +42,13 @@ From web search; check each repo before relying on it.
   *device*. It cannot host a NanoVNA over USB.
 - A spectrum scope (`src/ui/scope.c`) that can draw a swept trace.
 
+## Decision
+
+Bruce chose option 1 (radio-only SWR sweep) on 2026-12-15. Status: the
+`crates/antenna` logic is written and host-tested (plan limits, sweep state
+machine, analysis). Not yet: the C interface, the Open705 transmit hook, the
+scope display, or any bench test. Option 2 stays on the list for full R+jX.
+
 ## Options
 
 1. **Radio-only SWR sweep.** Step the transmitter through a band at very
