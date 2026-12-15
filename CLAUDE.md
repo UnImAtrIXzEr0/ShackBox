@@ -97,6 +97,18 @@ Done (phase 1 start), PC-tested only:
   store (Open705's `src/fs/fat.h`, one file per message is the plan), the
   terminal screen, forwarding over Wi-Fi. The band list is NOT checked
   against the rule text: Bruce must read Part 97.221 before using HF.
+- `crates/aprs` also has SmartBeaconing (`smartbeacon.rs`, C interface
+  `open705_smartbeacon.h`) and a digipeater (`digi.rs`, fill-in and WIDEn-N,
+  30 s dedupe). The digipeater C interface (`open705_digi.h`) is off by
+  default, band-locked like the BBS, and hooked into the APRS modem's
+  receive and transmit paths. PC-tested only; nothing on air.
+- `crates/cw` keyer also has a PTT hold (`o705_cw_set_hang_ms`,
+  `o705_cw_ptt`) so the T/R relay does not chatter between characters.
+- `crates/logbook`: QSO records, ADIF 3 write and read, dupe check (call,
+  band, kind of mode, UTC day), POTA activation count. C interface
+  (`open705_log.h`, 256 contacts in RAM; the ARM side keeps the file on the
+  card). Not done: the logbook screen, the SD file code, rig and WSPR/CW
+  auto-logging, the ADIF band table is unchecked against the spec.
 - `docs/OPEN705_ISSUE.md`: draft issue, not posted yet.
 - `docs/INTEGRATION.md`: how to link into Open705 (not done yet).
 
