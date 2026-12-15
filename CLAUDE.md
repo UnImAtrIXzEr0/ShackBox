@@ -64,6 +64,13 @@ Done (phase 1 start), PC-tested only:
   aprslib), station table. `cargo test --workspace --release` passes.
 - `crates/open705-ffi`: C interface, `dv_aprs`, host C test against
   Open705's real `modes.h` (passes). Builds for `armv7a-none-eabihf`.
+- `crates/cw`: Morse table, text keyer (WPM, Farnsworth, weight,
+  prosigns), adaptive decoder (Goertzel at the pitch, noise and tone level
+  tracking, dot/dah clusters, character-gap median). Passes clean,
+  Farnsworth, speed-change, hand-sent and moderate-noise tests. Weak below
+  about 5 dB SNR in 250 Hz: improve (longer integration at low speeds, SNR
+  squelch to stop garbage in noise, matched filter). Not in the C interface
+  yet.
 - `docs/OPEN705_ISSUE.md`: draft issue, not posted yet.
 - `docs/INTEGRATION.md`: how to link into Open705 (not done yet).
 
@@ -81,10 +88,39 @@ Done (phase 1 start), PC-tested only:
 5. APRS screens: station list, then the map (roadmap: APRS maps).
 6. Phase 1 continued: connected-mode AX.25 (packet terminal), then the
    personal packet BBS (below).
-7. Phase 2: SSB audio tap to the ARM; FT8/WSPR receive (MIT ft8_lib or a
-   Rust port); logbook with ADIF and POTA.
+7. Phase 1 also: WSPR encoder crate and 2 m WSPR transmit; CW text keyer
+   on 2 m and 70 cm (C interface for the cw crate, key-line driver).
+8. Phase 2: SSB audio tap to the ARM; FT8/WSPR receive (MIT ft8_lib or a
+   Rust port); CW decoder on the audio tap; logbook with ADIF and POTA.
 
-## Packet terminal and BBS (added at the end of the chat)
+## Added late in the chat (all in the roadmap doc)
+
+- WSPR: transmit through the existing frequency path (four tones 1.46 Hz
+  apart); 2 m WSPR (144.489) first because V/UHF transmit works; HF after
+  HF transmit and power control; GPS for timing and grid; own Rust crate
+  (WSJT-X is GPL).
+- CW: Open705's tx.c already ramps keying (5 ms raised cosine); the keyer
+  is ARM timing on the key line. Bench tasks: find the KEY jack pins (not in
+  Open705's IO_MAP yet), and check whether keying also switches the T/R
+  relay (semi break-in needs "held" separate from "key down"). Decoder,
+  then a skimmer on the 48 kHz IQ.
+- 3D scope: same 0..255 scope lines; on-screen perspective view (C/LVGL,
+  needs its own Open705 issue) and a rotatable WebGL view over Wi-Fi.
+- MMDVM: first the 705 as an MMDVM modem for Pi-Star/WPSD, then a built-in
+  hotspot over Wi-Fi (also restores D-STAR Terminal/AP mode). GPL code:
+  protocols only, from docs.
+- Stock parity: Open705 drops stock features (D-STAR DR and Terminal/AP,
+  CI-V, USB audio, RTTY decoder, voice memories, GPS logger, BT data
+  device, RS-BA1/wfview remote). Track and restore them.
+- From the radio survey: APRS digipeater, SmartBeaconing, QSY from beacons,
+  APRS alerts, SSTV RX/TX with picture picker, FT8 caller selection, CW
+  decoder AUTO/LOCK/Q settings, audio peak filter, audio scope, D-STAR
+  pictures, repeater list and firmware updates over Wi-Fi, GPS track log,
+  voice messages, memory auto grouping.
+- Also: repeater directory by GPS, CHIRP/CS-705 memories, AH-705 tuner,
+  transverters, spoken frequency, CI and a HIL rig (offer in the issue).
+
+## Packet terminal and BBS
 
 - Packet terminal: AX.25 v2.0/2.2 connected mode (SABM/UA, I-frames,
   RR/RNR/REJ, T1/T3 timers, window k, retries N2), over the same AFSK

@@ -5,14 +5,15 @@ open-source IC-705 firmware. Each mode is a portable `no_std` crate tested
 with `cargo test` on a PC, then linked into Open705's C program as a static
 library behind its `struct dv_mode` interface.
 
-Status: **APRS, phase 1, tested off the radio only.** Not yet built into
-Open705 or run on a 705.
+Status: **APRS and CW crates, tested off the radio only.** Not yet built
+into Open705 or run on a 705.
 
 ## What's here
 
 | Path | What |
 | --- | --- |
 | `crates/aprs` | AFSK 1200 modem, HDLC, AX.25, APRS parsing (plain, compressed, Mic-E, objects, messages, status), station table |
+| `crates/cw` | Morse table and prosigns, text keyer (WPM, Farnsworth, weight), adaptive CW decoder |
 | `crates/open705-ffi` | C interface (`include/open705_aprs.h`), the `dv_aprs` mode (`c/aprs_mode.c`), a host C test |
 | `docs/INTEGRATION.md` | How to link it into Open705, the float-ABI rule, what to measure on the radio |
 | `docs/OPEN705_ISSUE.md` | Draft feature issue for Open705 (agree before coding, per their rules) |
@@ -42,6 +43,17 @@ cargo build --release -p open705-ffi --target armv7a-none-eabihf   # the IC-705 
 - Speed: about 1800x real time on the PC (23 ns a sample).
 - The C test sends a beacon through `dv_aprs.tx_sample`, feeds it back
   through `dv_aprs.rx_samples`, and gets the frame and the station back.
+
+### CW (PC)
+
+- Keyer: exact PARIS timing (3.000 s for "PARIS " at 20 WPM), Farnsworth
+  spacing, prosigns.
+- Decoder: every character at 12 to 40 WPM once locked (it starts at 20 WPM
+  and locks within the first word at 40), through Farnsworth spacing, a
+  15 to 30 WPM jump, hand-sent timing off by up to 20%, and noise at 1500
+  rms against a 2000 tone (0 errors in 10 runs). At 3000 rms (about 5 dB
+  SNR in a 250 Hz bandwidth) it falls apart: the baseline to improve on.
+  `cargo test -p cw --release -- --ignored --nocapture cw_noise_sweep`
 
 ## License
 
