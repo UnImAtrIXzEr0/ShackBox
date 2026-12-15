@@ -72,9 +72,26 @@ static void count_entry(const char *name, uint32_t size, int is_dir, void *ctx)
         listed++;
 }
 
+/* the free clusters, counted 100 at a time */
+static uint32_t free_now(void)
+{
+    uint32_t at = 2, free = 0, clusters, bytes;
+
+    fat_size(&clusters, &bytes);
+    for (int turns = 0; at < clusters + 2 && turns < 100000; turns++)
+        if (fat_count_free(&at, 100, &free))
+            return 0xFFFFFFFFu;
+    return free;
+}
+
+static uint32_t clusters_of(uint32_t n, uint32_t bytes)
+{
+    return (n + bytes - 1) / bytes;
+}
+
 static void test_volume(const char *file, const char *mkfs, int kbytes, const char *type)
 {
-    uint32_t cluster, size;
+    uint32_t cluster, size, clusters, bytes, free0;
     char name[13];
     int r = 0, n;
 
@@ -86,6 +103,15 @@ static void test_volume(const char *file, const char *mkfs, int kbytes, const ch
     CHECK_STR(fat_type(), type);
     CHECK_EQ(fat_find_in(0, "NONE.TXT", 0, &cluster, &size), E_NOFILE);
 
+    /* the size mkfs made; all of it free but FAT32's root directory */
+    fat_size(&clusters, &bytes);
+    CHECK_EQ(bytes, v.spc * 512);
+    CHECK_EQ(clusters, v.clusters);
+    CHECK((uint64_t)clusters * bytes < (uint64_t)kbytes * 1024);
+    CHECK((uint64_t)clusters * bytes > (uint64_t)kbytes * 1024 * 9 / 10);
+    free0 = free_now();
+    CHECK_EQ(free0, clusters - v.fat32);
+
     /* a new file, then one over several clusters */
     fill(1000, 1);
     CHECK_EQ(fat_write(0, "hello.txt", data, 1000, DATE, 0), 0);
@@ -93,6 +119,7 @@ static void test_volume(const char *file, const char *mkfs, int kbytes, const ch
     fill(sizeof data, 2);
     CHECK_EQ(fat_write(0, "BIG.BIN", data, sizeof data, DATE, 0), 0);
     CHECK(holds("BIG.BIN", sizeof data));
+    CHECK_EQ(free_now(), free0 - clusters_of(1000, bytes) - clusters_of(sizeof data, bytes));
 
     /* replaced: longer, then shorter; the old clusters go back */
     fill(5000, 3);
@@ -120,8 +147,11 @@ static void test_volume(const char *file, const char *mkfs, int kbytes, const ch
         CHECK_EQ(fat_stream_add(&s, data + 131072, 70000), 0);
         CHECK_EQ(fat_stream_end(&s, 0, "PARTS.BIN", DATE, 0), 0);
         CHECK(holds("PARTS.BIN", 201072));
+        free0 = free_now();
         CHECK_EQ(fat_stream_add(&s, data, 65536), 0);
+        CHECK_EQ(free_now(), free0 - clusters_of(65536, bytes));
         fat_stream_cancel(&s);
+        CHECK_EQ(free_now(), free0);    /* all given back */
         CHECK_EQ(s.first, 0);
         CHECK_EQ(fat_find_in(0, "GONE.BIN", 0, &cluster, &size), E_NOFILE);
         CHECK(fsck(file));
