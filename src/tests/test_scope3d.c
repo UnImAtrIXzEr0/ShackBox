@@ -149,6 +149,21 @@ int main(void)
     CHECK(top_of(W / 2) < scope3d_front_y(H, 0));
     CHECK(top_of(0) >= scope3d_front_y(H, 0));          /* only the front reaches the edge */
 
+    /* a quiet band (level 5, flat): one solid surface, no background between
+     * the sweeps (the radio showed stripes before the sides went down to
+     * the sweep in front) */
+    scope3d_clear(&d);
+    for (int i = 0; i < S3D_LINES; i++)
+        flat(5);
+    draw(-1);
+    for (int x = W / 4; x < 3 * W / 4; x += 7) {
+        int gaps = 0;
+
+        for (int y = top_of(x); y < H; y++)
+            gaps += at(x, y) == BG;
+        CHECK_EQ(gaps, 0);
+    }
+
     /* every sweep full scale: the back's peaks still fit under the top */
     scope3d_clear(&d);
     for (int i = 0; i < S3D_LINES; i++)

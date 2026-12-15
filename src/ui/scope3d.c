@@ -18,7 +18,7 @@
 #define Z0    256                       /* the front's depth, Q8 */
 #define ZSPAN 512                       /* the back's: Z0 + ZSPAN */
 #define AMP   45                        /* a full-scale peak at the front: this % of the height */
-#define SIDE  110                       /* the side under a crest: its colour x SIDE/256 */
+#define SIDE  180                       /* the side under a crest: its colour x SIDE/256 */
 #define FOG   150                       /* the back sweep's colours x (256 - FOG)/256 */
 
 static uint16_t shade(uint16_t c, int f)        /* @c x f/256 */
@@ -111,7 +111,7 @@ void scope3d_draw(const struct scope3d *d, uint16_t *px, int stride, int w, int 
             top = base - l[c] * a / 255;
             if (top < 0)
                 top = 0;
-            bottom = base < horizon[x] - 1 ? base : horizon[x] - 1;
+            bottom = horizon[x] - 1;            /* down to the sweep in front: a solid surface */
             if (top > bottom)
                 continue;
             /* the crest, or the station's mark on it */
