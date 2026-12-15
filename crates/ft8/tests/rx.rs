@@ -47,6 +47,11 @@ fn sigma_for(amp: f32, snr_db: f32) -> f32 {
 }
 
 fn receive(a: Vec<f32>) -> Vec<Spot> {
+    receive_passes(a, None)
+}
+
+/// `passes` of None is the full decode.
+fn receive_passes(a: Vec<f32>, passes: Option<usize>) -> Vec<Spot> {
     std::thread::Builder::new()
         .stack_size(16 << 20)
         .spawn(move || {
@@ -57,7 +62,10 @@ fn receive(a: Vec<f32>) -> Vec<Spot> {
                 rx.push(c);
             }
             let mut out = [None; MAX_SPOTS];
-            let n = rx.finish(&mut out);
+            let n = match passes {
+                Some(p) => rx.finish_passes(&mut out, p),
+                None => rx.finish(&mut out),
+            };
             out.iter().take(n).flatten().copied().collect()
         })
         .unwrap()
@@ -151,5 +159,35 @@ fn a_weak_signal_beside_a_stronger_one_decodes_once_the_strong_one_is_taken_out(
         let texts: Vec<&str> = r.iter().map(|s| s.text.as_str()).collect();
         assert!(texts.contains(&"CQ W1BAW FN42"), "{texts:?}");
         assert!(texts.contains(&"K1ABC N2XYZ -11"), "{texts:?}");
+    }
+}
+
+#[test]
+fn the_quick_look_finds_what_a_clean_slot_holds_and_the_full_decode_finds_more() {
+    // Four separate signals: one round gets all of them.
+    let sigs = [
+        ("CQ W1BAW FN42", 500.0, 0.5, -8.0),
+        ("W1BAW K1ABC R-12", 1100.0, 0.7, -10.0),
+        ("K9XYZ W1BAW 73", 1800.0, 0.4, -12.0),
+        ("CQ DX JA1ZZZ PM95", 2400.0, 0.9, -9.0),
+    ];
+    let quick = receive_passes(slot(&sigs, -8.0, 4), Some(1));
+    for (t, ..) in sigs {
+        assert!(quick.iter().any(|s| s.text.as_str() == t), "quick look missed {t}");
+    }
+    // A weak signal under a strong one's tones: only after the strong one is
+    // taken out does it come, so the full decode finds one more.
+    let mut a = vec![0.0f32; 15 * 12_000];
+    add(&mut a, "CQ W1BAW FN42", 1000.0, 0.5, 6000.0);
+    add(&mut a, "K1ABC N2XYZ -11", 1025.0, 0.7, 6000.0 * libm::powf(10.0, -15.0 / 20.0));
+    let mut r = Rng(77);
+    for x in a.iter_mut() {
+        *x += 40.0 * r.gauss();
+    }
+    let (quick, full) = (receive_passes(a.clone(), Some(1)), receive(a));
+    assert!(full.len() > quick.len(), "quick {} full {}", quick.len(), full.len());
+    // Everything the quick look found, the full decode finds too.
+    for q in &quick {
+        assert!(full.iter().any(|f| f.text == q.text));
     }
 }

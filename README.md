@@ -80,12 +80,12 @@ cargo build --release -p open705-ffi --target armv7a-none-eabihf   # the IC-705 
 - LDPC, CRC and message packing round-trip; every codeword satisfies every
   parity check. The transmit modulator's output is decoded by our own receiver.
 - Receiver on real recordings (ft8_lib's test files, run in place and not
-  copied here, see docs/PROVENANCE.md): 254 of the 353 messages WSJT-X
-  decoded (72%), plus 9 it did not, all passing the CRC. By WSJT-X's own
-  SNR: 74 of 77 at +3 dB and above, but 101 of 132 from -9 to -1 dB
-  (a strong neighbour's leakage drowns the rest in crowded recordings) and
-  18 of 54 at -16 dB and below. WSJT-X's own subtraction and deeper decoding do
-  better.
+  copied here, see docs/PROVENANCE.md): 299 of the 353 messages WSJT-X
+  decoded (85%), plus 21 it did not, all passing the CRC. By WSJT-X's own
+  SNR: 97 of 99 at 0 dB and above, 119 of 132 from -9 to -1 dB, 52 of 68
+  from -15 to -10, and 31 of 54 at -16 dB and below. Each decoded signal is
+  subtracted from the audio and the search repeated (one round alone gets
+  69%). About 0.3 s a slot on the PC; not measured on the ARM.
   `cargo test -p ft8 --release --test real_audio -- --ignored --nocapture`
 
 ## License

@@ -2,7 +2,7 @@
 //!
 //! 12 kHz audio is pushed in from the start of every 15 s slot
 //! (UTC seconds 0, 15, 30, 45); at the end of the slot `o705_ft8_finish()`
-//! decodes. The receiver is about 360 KB of static memory. Integers and
+//! decodes. The receiver is about 750 KB of static memory. Integers and
 //! pointers only; one task.
 
 use core::cell::UnsafeCell;
@@ -108,6 +108,19 @@ pub extern "C" fn o705_ft8_finish() -> c_int {
     let s = st();
     let mut out = [None; MAX_SPOTS];
     let n = s.rx.finish(&mut out);
+    s.spots = out;
+    s.n = n;
+    n as c_int
+}
+
+/// The quick look: one round only, a third of the work and about 70% of the
+/// decodes. For when a reply must be ready soon after the slot ends. Call
+/// this or `o705_ft8_finish`, once per slot, not both.
+#[no_mangle]
+pub extern "C" fn o705_ft8_finish_fast() -> c_int {
+    let s = st();
+    let mut out = [None; MAX_SPOTS];
+    let n = s.rx.finish_passes(&mut out, 1);
     s.spots = out;
     s.n = n;
     n as c_int

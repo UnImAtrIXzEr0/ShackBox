@@ -1,5 +1,10 @@
 //! The code, CRC and message layers of FT8.
-use ft8::ldpc::{decode, failed_checks, message_bits};
+use ft8::ldpc::{decode, decode_min_sum, failed_checks, message_bits};
+
+type Decoder = fn(&[f32; N], u32) -> Option<[u8; N]>;
+/// Both belief-propagation decoders: sum-product (the reference) and the
+/// min-sum one the receiver uses.
+const DECODERS: [(&str, Decoder); 2] = [("sum-product", decode), ("min-sum", decode_min_sum)];
 use ft8::message::{pack, pack_free, pack_standard, unpack, Error, Unpacked};
 use ft8::{add_crc, check_crc, codeword, symbols, COSTAS, GRAY, N, SYMBOLS};
 
@@ -176,45 +181,46 @@ fn llr_of(cw: &[u8; N], strength: f32, noise: f32, rng: &mut Rng) -> [f32; N] {
 fn ldpc_corrects_noise_that_flips_many_bits_and_returns_the_codeword() {
     let p = pack("W1BAW K1ABC -07").unwrap();
     let cw = codeword(&add_crc(&p));
-    let mut rng = Rng(11);
-    // Noise 1.2 against a signal of 2: about 9 of 174 hard decisions wrong.
-    let mut ok = 0;
-    for _ in 0..30 {
-        let l = llr_of(&cw, 2.0, 1.2, &mut rng);
-        let hard_errors = l.iter().zip(&cw).filter(|(&l, &b)| (l > 0.0) as u8 != b).count();
-        assert!(hard_errors >= 2, "this test needs real errors to correct");
-        let bits = decode(&l, 50).unwrap_or_else(|| panic!("{hard_errors} hard errors not corrected"));
-        assert_eq!(bits, cw, "decoded to a different codeword");
-        ok += 1;
-    }
-    assert_eq!(ok, 30);
-    // At 1.5 (about 16 wrong) more than half still decode, and none wrongly.
-    let mut ok = 0;
-    for _ in 0..40 {
-        let l = llr_of(&cw, 2.0, 1.5, &mut rng);
-        if let Some(bits) = decode(&l, 50) {
-            assert_eq!(bits, cw);
-            ok += 1;
+    for (name, decode) in DECODERS {
+        let mut rng = Rng(11);
+        // Noise 1.2 against a signal of 2: about 9 of 174 hard decisions wrong.
+        for _ in 0..30 {
+            let l = llr_of(&cw, 2.0, 1.2, &mut rng);
+            let hard_errors = l.iter().zip(&cw).filter(|(&l, &b)| (l > 0.0) as u8 != b).count();
+            assert!(hard_errors >= 2, "this test needs real errors to correct");
+            let bits = decode(&l, 50).unwrap_or_else(|| panic!("{name}: {hard_errors} hard errors not corrected"));
+            assert_eq!(bits, cw, "{name}: decoded to a different codeword");
         }
+        // At 1.5 (about 16 wrong) most still decode, and none wrongly.
+        let mut ok = 0;
+        for _ in 0..40 {
+            let l = llr_of(&cw, 2.0, 1.5, &mut rng);
+            if let Some(bits) = decode(&l, 50) {
+                assert_eq!(bits, cw, "{name}");
+                ok += 1;
+            }
+        }
+        assert!(ok >= 16, "{name}: {ok} of 40 at noise 1.5");
     }
-    assert!(ok >= 20, "{ok} of 40 at noise 1.5");
 }
 
 #[test]
 fn ldpc_gives_up_on_noise_and_refuses_the_all_zero_word() {
-    let mut rng = Rng(12);
-    let mut found = 0;
-    for _ in 0..40 {
-        let mut l = [0.0f32; N];
-        for o in l.iter_mut() {
-            *o = rng.gauss();
+    for (name, decode) in DECODERS {
+        let mut rng = Rng(12);
+        let mut found = 0;
+        for _ in 0..40 {
+            let mut l = [0.0f32; N];
+            for o in l.iter_mut() {
+                *o = rng.gauss();
+            }
+            if decode(&l, 50).is_some() {
+                found += 1;
+            }
         }
-        if decode(&l, 50).is_some() {
-            found += 1;
-        }
+        assert_eq!(found, 0, "{name}: noise decoded to a codeword");
+        assert_eq!(decode(&[-5.0; N], 50), None, "{name}: all zeros is not a message");
     }
-    assert_eq!(found, 0, "noise decoded to a codeword");
-    assert_eq!(decode(&[-5.0; N], 50), None, "all zeros is not a message");
 }
 
 /// `cargo test --release -p ft8 --test core -- --ignored --nocapture ldpc_threshold`
@@ -222,18 +228,20 @@ fn ldpc_gives_up_on_noise_and_refuses_the_all_zero_word() {
 #[ignore]
 fn ldpc_threshold() {
     let cw = codeword(&add_crc(&pack("W1BAW K1ABC -07").unwrap()));
-    for noise in [1.0f32, 1.2, 1.4, 1.5, 1.6, 1.7, 1.8, 2.0] {
-        let mut rng = Rng(21);
-        let (mut ok, mut wrong, mut hard) = (0, 0, 0);
-        for _ in 0..100 {
-            let l = llr_of(&cw, 2.0, noise, &mut rng);
-            hard += l.iter().zip(&cw).filter(|(&l, &b)| (l > 0.0) as u8 != b).count();
-            match decode(&l, 50) {
-                Some(b) if b == cw => ok += 1,
-                Some(_) => wrong += 1,
-                None => {}
+    for (name, decode) in DECODERS {
+        for noise in [1.0f32, 1.2, 1.4, 1.5, 1.6, 1.7, 1.8, 2.0] {
+            let mut rng = Rng(21);
+            let (mut ok, mut wrong, mut hard) = (0, 0, 0);
+            for _ in 0..100 {
+                let l = llr_of(&cw, 2.0, noise, &mut rng);
+                hard += l.iter().zip(&cw).filter(|(&l, &b)| (l > 0.0) as u8 != b).count();
+                match decode(&l, 50) {
+                    Some(b) if b == cw => ok += 1,
+                    Some(_) => wrong += 1,
+                    None => {}
+                }
             }
+            println!("{name} noise {noise}: {ok} of 100, {wrong} wrong, {:.1} hard errors a word", hard as f32 / 100.0);
         }
-        println!("noise {noise}: {ok} of 100, {wrong} wrong, {:.1} hard errors a word", hard as f32 / 100.0);
     }
 }

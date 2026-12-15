@@ -100,14 +100,22 @@ Done (phase 1 start), PC-tested only:
   quarter-symbol spectrogram, Costas sync search, soft bits, decode). Tested
   on synthetic audio (single, offset, weak, four at once, noise alone). On
   ft8_lib's real recordings (run in place, `#[ignore]`d `real_audio` test)
-  it decodes about 72% (254 of 353) of what WSJT-X reported, plus 9 messages
-  it did not (all passed the CRC). It makes three passes, blanking each
-  decoded signal's tone cells from the spectrogram before searching again
-  (69% with one pass). It still loses in crowded bands: a strong signal's
-  leakage swamps weaker neighbours within about 25 Hz (a Hann window was
-  tried and is far worse, 46%), and there is no true time-domain
-  subtraction, no multi-symbol coherent detection and no a-priori decoding
-  as in WSJT-X. Signals starting up to 2.3 s early are searched for. Needs about 360 KB of RAM. C interface done (`o705_ft8_*`,
+  it decodes 85% (299 of 353) of what WSJT-X reported, plus 21 messages it
+  did not (all passed the CRC and read as real QSOs, several matching
+  neighbouring recordings). It makes up to three rounds: each decoded signal
+  is refined against the audio and subtracted from it (one fitted amplitude
+  and phase per symbol), the spectrogram is rebuilt, and the search runs
+  again. That took it from 69% (one round) to 85%; blanking spectrogram cells
+  instead gave only 72%, and a Hann window was far worse (46%). By WSJT-X's
+  own SNR: 97 of 99 at 0 dB and above, 119 of 132 from -9 to -1, 52 of 68
+  from -15 to -10, 31 of 54 at -16 and below. The belief-propagation decoder
+  is normalised min-sum (same decodes as sum-product on the recordings, and
+  it does not depend on the soft bits being scaled just right). About 0.3 s
+  a slot on the PC; NOT measured on the ARM (the Cortex-A9 will be several
+  times slower: use `o705_ft8_finish_fast`, one round, when a reply is
+  due soon after the slot ends). Needs about 750 KB of RAM. Not done: a
+  slot-by-slot decode while the slot is still running, a-priori decoding,
+  multi-symbol detection. Signals starting up to 2.3 s early are searched for. C interface done (`o705_ft8_*`,
   `include/open705_ft8.h`: receive, plus message to 79 symbols). Transmit
   modulator done (`ft8::modulator`, Gaussian-shaped frequency samples for
   Open705's 24 kHz path, `o705_ft8_tx_*`; synthesised and decoded back by our

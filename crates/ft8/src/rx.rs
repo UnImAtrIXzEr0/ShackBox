@@ -1,6 +1,7 @@
 //! FT8 receiver: 12 kHz audio in, decoded messages out.
 //!
-//! Audio streams through; only a spectrogram is kept (about 360 KB).
+//! The slot's audio is kept (360 KB) with a spectrogram of it (360 KB), so
+//! decoded signals can be subtracted from the audio.
 //!
 //! 1. Every quarter symbol (40 ms) the last symbol's worth of samples (1920,
 //!    0.16 s) is zero-padded to 3840 and Fourier transformed. The bins are
@@ -10,14 +11,20 @@
 //! 2. [`Receiver::finish`] scores every start time and frequency against
 //!    the three Costas sync blocks (the expected tone against its
 //!    neighbours in frequency and time), keeps the best, reads soft bits
-//!    from the tone energies, and runs belief propagation and the CRC.
+//!    from the tone energies, and runs belief propagation (min-sum) and the
+//!    CRC.
+//! 3. Each signal that decodes is refined against the audio (start and
+//!    frequency, using its Costas tones) and subtracted, one fitted
+//!    amplitude and phase per symbol. The spectrogram is rebuilt and the
+//!    search runs again, up to three rounds, so weaker signals that a strong
+//!    neighbour had drowned come out.
 //!
 //! Written from the protocol description; the method follows what
 //! kgoba/ft8_lib (MIT) does and was checked against its test recordings.
 //!
 //! No allocation. The struct is large; put it in static memory.
 
-use crate::ldpc::{decode, message_bits};
+use crate::ldpc::{decode_min_sum as decode, message_bits};
 use crate::message::{unpack, Msg, Unpacked};
 use crate::{check_crc, COSTAS, GRAY, N, SYNC_AT};
 
@@ -36,6 +43,8 @@ const BIN0: usize = 32;
 pub const BINS: usize = 960;
 /// Frames in a slot: 15 s of audio.
 pub const FRAMES: usize = (15 * SAMPLE_RATE as usize - SYM) / HOP + 1;
+/// Samples the receiver takes in a slot.
+const SLOT_SAMPLES: usize = (FRAMES - 1) * HOP + SYM;
 /// Earliest and latest start tried, in frames (40 ms), relative to the slot.
 const MIN_START: i32 = -45;
 const MAX_START: i32 = 100;
@@ -67,7 +76,8 @@ struct Candidate {
 }
 
 pub struct Receiver {
-    ring: [f32; SYM],
+    /// The slot's audio, kept so decoded signals can be subtracted.
+    audio: [i16; SLOT_SAMPLES],
     n_in: usize,
     frames: usize,
     wf: [[u8; BINS]; FRAMES],
@@ -78,7 +88,7 @@ pub struct Receiver {
 impl Receiver {
     pub const fn new() -> Self {
         Receiver {
-            ring: [0.0; SYM],
+            audio: [0; SLOT_SAMPLES],
             n_in: 0,
             frames: 0,
             wf: [[0; BINS]; FRAMES],
@@ -96,7 +106,6 @@ impl Receiver {
             }
             self.ready = true;
         }
-        self.ring = [0.0; SYM];
         self.n_in = 0;
         self.frames = 0;
     }
@@ -115,7 +124,7 @@ impl Receiver {
             if self.frames >= FRAMES {
                 return;
             }
-            self.ring[self.n_in % SYM] = v as f32;
+            self.audio[self.n_in] = v;
             self.n_in += 1;
             if self.n_in >= SYM && (self.n_in - SYM).is_multiple_of(HOP) {
                 let f = (self.n_in - SYM) / HOP;
@@ -129,7 +138,7 @@ impl Receiver {
         let mut re = [0.0f32; FFT_N];
         let mut im = [0.0f32; FFT_N];
         for (k, x) in re.iter_mut().enumerate().take(SYM) {
-            *x = self.ring[(self.n_in + k) % SYM]; // oldest first
+            *x = self.audio[f * HOP + k] as f32;
         }
         fft(&mut re, &mut im, &self.tw);
         for (j, o) in self.wf[f].iter_mut().enumerate() {
@@ -236,18 +245,27 @@ impl Receiver {
 
     /// Search and decode. Spots are written to `out`; the count returned.
     pub fn finish(&mut self, out: &mut [Option<Spot>; MAX_SPOTS]) -> usize {
+        self.finish_passes(out, PASSES)
+    }
+
+    /// Like [`finish`](Self::finish) with the number of search-and-subtract
+    /// rounds chosen: 1 is the quick look (about a third of the work, and
+    /// about 70% of the decodes on real recordings); 2 gets nearly all of
+    /// what 3 does. Call one of the two, once per slot: decoding takes the
+    /// signals it finds out of the stored audio.
+    pub fn finish_passes(&mut self, out: &mut [Option<Spot>; MAX_SPOTS], passes: usize) -> usize {
         *out = [None; MAX_SPOTS];
         if self.frames < 4 * 40 {
             return 0;
         }
         let noise = self.noise_db();
-        let floor = (2.0 * (noise - 1.6 - 20.0)).clamp(0.0, 255.0) as u8;
         let mut n_out = 0;
         let mut seen = [[0u8; 10]; MAX_SPOTS];
         // A strong signal's tones leak into the soft bits of weaker ones
         // near it. After each pass, what was decoded is blanked out of the
         // spectrogram and the search runs again on what is left.
-        for _ in 0..PASSES {
+        let passes = passes.clamp(1, PASSES);
+        for pass in 0..passes {
             let before = n_out;
             let mut top = [Candidate { start: 0, bin: 0, score: i32::MIN }; MAX_CANDIDATES];
             let n_top = self.candidates(&mut top);
@@ -278,12 +296,13 @@ impl Receiver {
                 n_found += 1;
                 n_out += 1;
             }
-            if n_out == before {
-                break;
+            if n_out == before || pass + 1 == passes {
+                break; // nothing new, or no pass left to gain from subtracting
             }
             for (c, payload) in &found[..n_found] {
-                self.erase(c, payload, floor);
+                self.subtract(c, payload);
             }
+            self.rebuild();
         }
         n_out
     }
@@ -327,22 +346,115 @@ impl Receiver {
         n_top
     }
 
-    /// Blank the tones of a decoded signal out of the spectrogram: set the
-    /// cells it occupied (its tone's bin and one either side, over the
-    /// frames its symbol overlapped) to the noise floor.
-    fn erase(&mut self, c: &Candidate, payload: &[u8; 10], floor: u8) {
-        let sent = crate::symbols(payload);
-        for (i, &t) in sent.iter().enumerate() {
-            let centre = c.start + 4 * i as i32;
-            let mid = c.bin + 2 * t as usize;
-            for f in centre - 3..=centre + 3 {
-                if f < 0 || f as usize >= self.frames {
+    /// Coherent energy of the signal's sync tones at a start (samples) and
+    /// frequency: the tones it would have, correlated one symbol at a time.
+    fn sync_energy(&self, t0: i32, f0: f32) -> f32 {
+        let mut e = 0.0f32;
+        for &blk in &SYNC_AT {
+            for (k, &tone) in COSTAS.iter().enumerate() {
+                let n = t0 + ((blk + k) * SYM) as i32;
+                if n < 0 || n as usize + SYM > self.n_in {
                     continue;
                 }
-                let row = &mut self.wf[f as usize];
-                let (lo, hi) = (mid.saturating_sub(1), (mid + 1).min(BINS - 1));
-                row[lo..=hi].fill(floor);
+                let (re, im) = self.correlate(n as usize, SYM, f0 + 6.25 * tone as f32);
+                e += re * re + im * im;
             }
+        }
+        e
+    }
+
+    /// `sum x[n+k] e^{-j 2 pi f k / rate}` over `len` samples.
+    fn correlate(&self, n: usize, len: usize, f: f32) -> (f32, f32) {
+        let w = -2.0 * core::f32::consts::PI * f / SAMPLE_RATE as f32;
+        let (wr, wi) = (libm::cosf(w), libm::sinf(w));
+        let (mut pr, mut pi) = (1.0f32, 0.0f32);
+        let (mut sr, mut si) = (0.0f32, 0.0f32);
+        for &x in &self.audio[n..n + len] {
+            let x = x as f32;
+            sr += x * pr;
+            si += x * pi;
+            let t = pr * wr - pi * wi;
+            pi = pr * wi + pi * wr;
+            pr = t;
+        }
+        (sr, si)
+    }
+
+    /// Take a decoded signal out of the audio. Its start and frequency are
+    /// refined first against the audio (the spectrogram gives them only to
+    /// within a quarter symbol and half a bin), then every symbol's tone is
+    /// fitted with its own amplitude and phase and subtracted.
+    fn subtract(&mut self, c: &Candidate, payload: &[u8; 10]) {
+        let tones = crate::symbols(payload);
+        let mut t0 = c.start * HOP as i32;
+        let mut f0 = (BIN0 + c.bin) as f32 * BIN_HZ;
+        // Coarse to fine: start, then frequency, then start again.
+        for (dt, df) in [(120, 0.5f32), (30, 0.1)] {
+            let mut best = (self.sync_energy(t0, f0), t0, f0);
+            for i in -4i32..=4 {
+                let e = self.sync_energy(t0 + i * dt, f0);
+                if e > best.0 {
+                    best = (e, t0 + i * dt, f0);
+                }
+            }
+            t0 = best.1;
+            for i in -4i32..=4 {
+                let f = f0 + i as f32 * df;
+                let e = self.sync_energy(t0, f);
+                if e > best.0 {
+                    best = (e, t0, f);
+                }
+            }
+            t0 = best.1;
+            f0 = best.2;
+        }
+        for (i, &t) in tones.iter().enumerate() {
+            let n0 = t0 + (i * SYM) as i32;
+            let (lo, hi) = (n0.max(0), (n0 + SYM as i32).min(self.n_in as i32));
+            if hi - lo < (SYM / 2) as i32 {
+                continue;
+            }
+            let f = f0 + 6.25 * t as f32;
+            let w = 2.0 * core::f32::consts::PI * f / SAMPLE_RATE as f32;
+            // Phase at the first sample we have, so the fit is exact.
+            let ph0 = w * (lo - n0) as f32;
+            let (n, len) = (lo as usize, (hi - lo) as usize);
+            let (zr, zi) = self.correlate_from(n, len, f, ph0);
+            let (ar, ai) = (2.0 * zr / len as f32, 2.0 * zi / len as f32);
+            let (wr, wi) = (libm::cosf(w), libm::sinf(w));
+            let (mut pr, mut pi) = (libm::cosf(ph0), libm::sinf(ph0));
+            for x in &mut self.audio[n..n + len] {
+                let y = ar * pr - ai * pi;
+                *x = (*x as f32 - y).clamp(-32768.0, 32767.0) as i16;
+                let t = pr * wr - pi * wi;
+                pi = pr * wi + pi * wr;
+                pr = t;
+            }
+        }
+    }
+
+    /// Like `correlate`, against a tone whose phase is `ph0` at the first
+    /// sample: `sum x e^{-j (ph0 + w k)}`.
+    fn correlate_from(&self, n: usize, len: usize, f: f32, ph0: f32) -> (f32, f32) {
+        let w = -2.0 * core::f32::consts::PI * f / SAMPLE_RATE as f32;
+        let (wr, wi) = (libm::cosf(w), libm::sinf(w));
+        let (mut pr, mut pi) = (libm::cosf(-ph0), libm::sinf(-ph0));
+        let (mut sr, mut si) = (0.0f32, 0.0f32);
+        for &x in &self.audio[n..n + len] {
+            let x = x as f32;
+            sr += x * pr;
+            si += x * pi;
+            let t = pr * wr - pi * wi;
+            pi = pr * wi + pi * wr;
+            pr = t;
+        }
+        (sr, si)
+    }
+
+    /// Recompute the spectrogram from the audio (after subtraction).
+    fn rebuild(&mut self) {
+        for f in 0..self.frames {
+            self.frame(f);
         }
     }
 
