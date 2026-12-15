@@ -32,6 +32,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "detect"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "cw",
+ "ft8",
+ "hell",
+ "libm",
+ "rtty",
+]
+
+[[package]]
 name = "ft8"
 version = "0.1.0"
 dependencies = [
@@ -64,6 +76,7 @@ dependencies = [
  "ax25link",
  "bbs",
  "cw",
+ "detect",
  "ft8",
  "hell",
  "logbook",

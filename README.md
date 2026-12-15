@@ -25,6 +25,7 @@ Open705 does not have yet.
 | `crates/antenna` | Contained SWR sweep using the radio's own SWR bridge: plan limits, state machine, analysis |
 | `crates/rtty` | RTTY: ITA2 Baudot tables, an FSK decoder (45.45, 50, 75, 100 baud; mark/space and two noise reference channels) and a transmit modulator for the 24 kHz path |
 | `crates/hell` | Feld Hell (Hellschreiber): our own 5x7 font, a keyed-tone audio transmitter and a picture receiver (columns of grey pixels, with a clock loop that follows the sender's rate) |
+| `crates/detect` | Mode detector: from six seconds of 12 kHz audio, guesses noise, carrier, CW, RTTY (with shift), AFSK 1200, Hell or FT8 from the spectrum, the keying and the way tone pairs alternate |
 | `crates/open705-ffi` | C interface (`include/open705_*.h`), the `dv_aprs`, `dv_wspr`, `dv_ft8` and `dv_rtty` modes (`c/*_mode.c`), host C tests |
 | `docs/INTEGRATION.md` | How to link it into Open705, the float-ABI rule, what to measure on the radio |
 | `docs/OPEN705_ISSUE.md` | Draft feature issue for Open705 (agree before coding, per their rules) |
@@ -113,6 +114,23 @@ cargo build --release -p open705-ffi --target armv7a-none-eabihf   # the IC-705 
   because the squelch opens after the first ink has gone by.
 - Not tried: real receiver audio, noise levels near the limit (no sweep
   yet), Slow Hell, PSK Hell, FM Hell, automatic column alignment.
+
+### Mode detection (PC)
+
+- Signals made by the other crates' own transmitters (CW at 15, 25 and 35
+  wpm, RTTY at 170 and 425 Hz shift, AFSK 1200 from the APRS modulator, Hell,
+  FT8 and a steady carrier), with white noise, six windows each at different
+  starting points. Every one is named right at 20, 10 and 0 dB in 2500 Hz
+  (confidence 50 or more). At -5 dB RTTY, AFSK and Hell are still right and
+  CW, FT8 and the carrier become "unknown"; below that it says "unknown" or
+  "noise". It never named a different mode: that is a test over -5 to -20 dB.
+- Noise alone is "noise" at five levels from 10 to 12000 (rms). A voice-like
+  sound (harmonics of a 120, 170 or 200 Hz pitch, with syllable-rate level
+  changes and noise) is not named as a digital mode: the first version called
+  it CW, and a rule against several strong tones apart fixed that.
+- Not tried: real receiver audio, voice recordings, two signals at once, CW
+  sent by hand, PSK31, SSTV, WSPR (it looks like a carrier at this
+  resolution), slot timing, fading. The mode names are guesses to offer.
 
 ## License
 

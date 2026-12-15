@@ -1,0 +1,305 @@
+//! The mode detector against synthetic signals made by the other crates'
+//! transmitters (and, for FT8, an independent tone synthesiser), at a range of
+//! signal to noise ratios. The sweep prints the confusion matrix; the tests
+//! assert what it showed.
+use detect::{Detection, Detector, Mode, WINDOW};
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> f32 {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (self.0 >> 40) as f32 / (1u64 << 24) as f32
+    }
+    fn gauss(&mut self) -> f32 {
+        let mut s = 0.0;
+        for _ in 0..12 {
+            s += self.next();
+        }
+        s - 6.0
+    }
+}
+
+const FS: f64 = 12_000.0;
+const LEN: usize = 12_000 * 14;
+
+// ---- signal makers: each returns about 14 s of 12 kHz audio at amplitude ~6000
+
+fn tone_audio(freqs: impl Iterator<Item = f64>, amp: f64) -> Vec<i16> {
+    let mut ph = 0.0f64;
+    freqs
+        .map(|f| {
+            ph += 2.0 * std::f64::consts::PI * f / FS;
+            (amp * ph.sin()) as i16
+        })
+        .collect()
+}
+
+fn cw(freq: f64, wpm: f32) -> Vec<i16> {
+    let mut k = cw::keyer::Keyer::new(1000);
+    k.set_speed(wpm, wpm, 50);
+    k.send("CQ CQ CQ DE W1BAW W1BAW PSE K CQ CQ DE W1BAW K ");
+    let mut env = 0.0f64;
+    let mut out = Vec::new();
+    let mut ph = 0.0f64;
+    'a: loop {
+        let on = k.tick();
+        for _ in 0..12 {
+            env += ((on as u8 as f64) - env) * 0.04; // ~2 ms edges
+            ph += 2.0 * std::f64::consts::PI * freq / FS;
+            out.push((6000.0 * env * ph.sin()) as i16);
+        }
+        if !k.busy() && out.len() > 12_000 * 4 {
+            break 'a;
+        }
+        if out.len() > LEN {
+            break;
+        }
+    }
+    out
+}
+
+fn rtty(mark: f64, shift: f64) -> Vec<i16> {
+    let mut m = rtty::modulator::Modulator::new();
+    m.configure(rtty::Baud::B45_45, (mark - 1000.0) as i32, shift as i32, false);
+    m.send(b"RYRYRY CQ CQ CQ DE W1BAW W1BAW K THE QUICK BROWN FOX 0123456789\r\n");
+    m.start();
+    m.stop();
+    let mut ph = 0.0f64;
+    let mut out = Vec::new();
+    let mut n = 0u32;
+    while let Some(q) = m.next_sample() {
+        ph += 2.0 * std::f64::consts::PI * (1000.0 + q as f64 * 4000.0 / 32768.0) / 24_000.0;
+        if n.is_multiple_of(2) {
+            out.push((6000.0 * ph.sin()) as i16);
+        }
+        n += 1;
+    }
+    out
+}
+
+fn hell(freq: f64) -> Vec<i16> {
+    let mut m = hell::modulator::Modulator::new();
+    m.set_tone(freq as f32);
+    m.send(b"CQ CQ CQ DE W1BAW W1BAW K THE QUICK BROWN FOX 73");
+    m.start();
+    m.stop();
+    let mut out = Vec::new();
+    let mut n = 0u32;
+    while let Some(v) = m.next_sample() {
+        if n.is_multiple_of(2) {
+            out.push(v);
+        }
+        n += 1;
+    }
+    out
+}
+
+fn afsk() -> Vec<i16> {
+    let mut m = aprs::afsk::Modulator::new();
+    m.init();
+    let mut out = Vec::new();
+    let mut frame = Vec::new();
+    // A plausible frame body: addresses, control, PID, text.
+    frame.extend_from_slice(b"APRS  W1BAW \x03\xf0>test packet for the detector");
+    for _ in 0..8 {
+        m.send(&frame);
+        let mut n = 0u32;
+        while !m.done() {
+            let v = m.next_sample();
+            if n.is_multiple_of(2) {
+                out.push(v);
+            }
+            n += 1;
+        }
+        m.clear_done();
+    }
+    out
+}
+
+fn ft8(base: f64) -> Vec<i16> {
+    let payload = ft8::message::pack("CQ W1BAW FN42").unwrap();
+    let sym = ft8::symbols(&payload);
+    let f = sym.iter().flat_map(|&s| std::iter::repeat_n(base + 6.25 * s as f64, (0.16 * FS) as usize));
+    tone_audio(f, 6000.0)
+}
+
+fn carrier(freq: f64) -> Vec<i16> {
+    tone_audio(std::iter::repeat_n(freq, LEN), 6000.0)
+}
+
+/// Add white noise so that the signal's power over 2500 Hz sits `snr_db` above
+/// the noise's, then cut a six second window starting `skip` samples in.
+fn at_snr(sig: &[i16], snr_db: f64, seed: u64, skip: usize) -> Vec<i16> {
+    let p: f64 = sig.iter().map(|&v| (v as f64) * (v as f64)).sum::<f64>() / sig.len() as f64;
+    // Noise power per sample is sigma^2 over 6000 Hz; in 2500 Hz it is scaled.
+    let sigma = (p / 10f64.powf(snr_db / 10.0) * 6000.0 / 2500.0).sqrt();
+    let mut rng = Rng(seed);
+    let mut v: Vec<i16> = sig.iter().cycle().skip(skip).take(WINDOW).map(|&x| (x as f64 + sigma * rng.gauss() as f64) as i16).collect();
+    v.truncate(WINDOW);
+    v
+}
+
+fn run(audio: &[i16]) -> Detection {
+    let mut d = Detector::new();
+    let mut got = None;
+    for c in audio.chunks(997) {
+        if let Some(r) = d.push(c) {
+            got = Some(r);
+        }
+    }
+    got.expect("six seconds in, one answer out")
+}
+
+fn noise_only(seed: u64, sigma: f32) -> Vec<i16> {
+    let mut rng = Rng(seed);
+    (0..WINDOW).map(|_| (sigma * rng.gauss()) as i16).collect()
+}
+
+fn signals() -> Vec<(&'static str, Mode, Vec<i16>)> {
+    vec![
+        ("cw 15 wpm", Mode::Cw, cw(700.0, 15.0)),
+        ("cw 25 wpm", Mode::Cw, cw(900.0, 25.0)),
+        ("cw 35 wpm", Mode::Cw, cw(600.0, 35.0)),
+        ("rtty 170", Mode::Rtty, rtty(2125.0, 170.0)),
+        ("rtty 425", Mode::Rtty, rtty(1500.0, 425.0)),
+        ("afsk 1200", Mode::Afsk1200, afsk()),
+        ("hell", Mode::Hell, hell(980.0)),
+        ("ft8", Mode::Ft8, ft8(1500.0)),
+        ("carrier", Mode::Carrier, carrier(1000.0)),
+    ]
+}
+
+/// `cargo test -p detect --release --test detect -- --ignored --nocapture sweep`
+#[test]
+#[ignore]
+fn sweep() {
+    for snr in [20.0, 10.0, 0.0, -5.0, -10.0, -15.0] {
+        println!("--- {snr} dB in 2500 Hz");
+        for (name, want, sig) in signals() {
+            let mut line = String::new();
+            for k in 0..6 {
+                let skip = (k * 13_001) % sig.len().saturating_sub(WINDOW).max(1);
+                let r = run(&at_snr(&sig, snr, 10 + k as u64, skip));
+                line += &format!("{:?}({}) ", r.mode, r.confidence);
+            }
+            println!("{name:<10} want {want:?}: {line}");
+        }
+    }
+    println!("--- noise only");
+    for sigma in [100.0f32, 1000.0, 5000.0] {
+        let r: Vec<_> = (0..6).map(|s| run(&noise_only(s, sigma)).mode).collect();
+        println!("sigma {sigma}: {r:?}");
+    }
+}
+
+// ---- tests ------------------------------------------------------------
+
+fn windows(sig: &[i16], snr: f64) -> Vec<Detection> {
+    (0..6)
+        .map(|k| {
+            let skip = (k * 13_001) % sig.len().saturating_sub(WINDOW).max(1);
+            run(&at_snr(sig, snr, 10 + k as u64, skip))
+        })
+        .collect()
+}
+
+#[test]
+fn every_mode_is_named_right_at_ten_db_and_zero_db() {
+    for snr in [20.0, 10.0, 0.0] {
+        for (name, want, sig) in signals() {
+            for r in windows(&sig, snr) {
+                assert_eq!(r.mode, want, "{name} at {snr} dB: {r:?}");
+                assert!(r.confidence >= 50, "{name} at {snr} dB: {r:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_weak_signal_is_never_called_another_mode() {
+    // Down where the rules cannot tell, the answer is "unknown" or "noise",
+    // not a different mode.
+    for snr in [-5.0, -10.0, -15.0, -20.0] {
+        for (name, want, sig) in signals() {
+            for r in windows(&sig, snr) {
+                let ok = r.mode == want || matches!(r.mode, Mode::Unknown | Mode::Noise);
+                assert!(ok, "{name} at {snr} dB read as {r:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn it_reports_where_the_signal_is() {
+    let near = |a: u16, b: f64, tol: f64| (a as f64 - b).abs() <= tol;
+    let r = run(&at_snr(&cw(900.0, 25.0), 20.0, 1, 0));
+    assert!(near(r.freq_hz, 900.0, 12.0), "{r:?}");
+    let r = run(&at_snr(&rtty(2125.0, 170.0), 20.0, 1, 0));
+    assert!(near(r.freq_hz, 2125.0, 12.0) && near(r.shift_hz, 170.0, 14.0), "{r:?}");
+    let r = run(&at_snr(&rtty(1500.0, 425.0), 20.0, 1, 0));
+    assert!(near(r.freq_hz, 1500.0, 12.0) && near(r.shift_hz, 425.0, 14.0), "{r:?}");
+    let r = run(&at_snr(&afsk(), 20.0, 1, 0));
+    assert!(near(r.freq_hz, 1200.0, 60.0) && near(r.shift_hz, 1000.0, 60.0), "{r:?}");
+    let r = run(&at_snr(&ft8(1500.0), 20.0, 1, 0));
+    assert!(near(r.freq_hz, 1520.0, 40.0), "{r:?}");
+    // And the same signals moved elsewhere in the passband.
+    let r = run(&at_snr(&hell(1800.0), 20.0, 1, 0));
+    assert!(r.mode == Mode::Hell && near(r.freq_hz, 1800.0, 15.0), "{r:?}");
+    let r = run(&at_snr(&rtty(1300.0, 200.0), 20.0, 1, 0));
+    assert!(r.mode == Mode::Rtty && near(r.shift_hz, 200.0, 14.0), "{r:?}");
+}
+
+#[test]
+fn noise_alone_is_noise_at_any_level() {
+    for sigma in [10.0f32, 100.0, 1000.0, 5000.0, 12000.0] {
+        for seed in 0..8 {
+            let r = run(&noise_only(seed, sigma));
+            assert_eq!(r.mode, Mode::Noise, "sigma {sigma} seed {seed}: {r:?}");
+        }
+    }
+    assert_eq!(run(&vec![0i16; WINDOW]).mode, Mode::Noise);
+}
+
+#[test]
+fn voice_like_sound_is_not_taken_for_a_digital_mode() {
+    // Harmonics of a 200 Hz voice (the spacing of 200 Hz shift RTTY) and of a
+    // 170 Hz voice, all rising and falling together with the syllables, over
+    // noise. Common level changes mean the harmonics do not alternate.
+    for pitch in [170.0f64, 200.0, 120.0] {
+        let mut rng = Rng(77);
+        let sig: Vec<i16> = (0..WINDOW)
+            .map(|n| {
+                let t = n as f64 / FS;
+                let syll = (0.5 + 0.5 * (2.0 * std::f64::consts::PI * 3.3 * t).sin()).powi(2);
+                let mut v = 0.0;
+                for h in 3..9 {
+                    v += (2.0 * std::f64::consts::PI * pitch * h as f64 * t).sin() / h as f64;
+                }
+                (2500.0 * syll * v + 300.0 * rng.gauss() as f64) as i16
+            })
+            .collect();
+        let r = run(&sig);
+        assert!(!matches!(r.mode, Mode::Rtty | Mode::Cw | Mode::Ft8 | Mode::Afsk1200 | Mode::Hell), "pitch {pitch}: {r:?}");
+    }
+}
+
+#[test]
+fn the_answer_comes_once_every_six_seconds_and_not_before() {
+    let sig = cw(800.0, 20.0);
+    let mut d = Detector::new();
+    let mut answers = 0;
+    for (i, c) in sig.iter().cycle().take(WINDOW * 2 + 5000).collect::<Vec<_>>().chunks(1000).enumerate() {
+        let chunk: Vec<i16> = c.iter().map(|&&v| v).collect();
+        if d.push(&chunk).is_some() {
+            answers += 1;
+            assert!((i + 1) * 1000 >= WINDOW * answers, "answered early at chunk {i}");
+        }
+    }
+    assert_eq!(answers, 2);
+    // reset() starts the six seconds over.
+    let mut d = Detector::new();
+    d.push(&sig[..WINDOW - 1]);
+    d.reset();
+    assert!(d.push(&sig[..WINDOW - 1]).is_none());
+    assert!(d.push(&sig[..1]).is_some());
+}

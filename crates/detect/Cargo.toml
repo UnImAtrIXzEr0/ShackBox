@@ -1,0 +1,17 @@
+[package]
+name = "detect"
+description = "Guess which digital mode is in a few seconds of audio (CW, RTTY, AFSK 1200, Hell, FT8)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
+
+[dev-dependencies]
+cw = { path = "../cw" }
+rtty = { path = "../rtty" }
+hell = { path = "../hell" }
+ft8 = { path = "../ft8" }
+aprs = { path = "../aprs" }

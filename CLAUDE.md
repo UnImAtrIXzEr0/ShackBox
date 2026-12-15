@@ -243,18 +243,18 @@ Done (phase 1 start), PC-tested only:
   `dv_mode`. Not done: Slow Hell, PSK Hell, FM Hell (the one that fits the
   frequency path), automatic column alignment, a noise-limit sweep, the screen,
   the SSB audio paths. The first two columns can be wrong.
-- **Automatic mode detection** (`crates/detect`, new): look at a stretch of
-  receive audio and say which digital mode is probably there, with a
-  confidence, so the radio can offer to switch (never switch silently, and
-  never transmit on the guess). Cheap features first: spectrum peaks and
-  their spacing and count (RTTY: two tones 170/200/425/850 Hz apart, keyed
-  at a known baud; CW: one tone, on/off at Morse timing; FT8/WSPR: slot
-  timing and tone spacing 6.25/1.46 Hz; AFSK 1200: 1200/2200 Hz; Hell: one
-  tone keyed at 122.5 baud with a column rhythm; PSK31: a narrow
-  two-sided signal at 31.25 baud; SSTV: sync pulses at 1200 Hz). Measure
-  each detector's false-positive rate against noise and against the other
-  modes' synthetic audio, and report only checks that ran. Detectors
-  must be allocation-free and run on one block of audio at a time.
+- **Automatic mode detection** (`crates/detect`): first version done, PC-tested
+  on synthetic signals only. Six seconds of 12 kHz audio in; out comes noise,
+  carrier, CW, RTTY (with the shift), AFSK 1200, Hell or FT8, with a
+  confidence, or "unknown" when the signal is too weak or matches nothing. It
+  uses a Welch spectrum, a noise floor by median, peak pairs and their
+  envelopes' correlation (RTTY), the keying statistics of the strongest peak
+  (CW against Hell: shortest marks 8 ms against 30 ms or more) and a gate
+  against a quiet part of the spectrum. C interface `open705_detect.h`
+  (`o705_detect_*`, 262 kB bss). It only guesses: the screen must offer, never
+  switch or transmit on it. Not done: WSPR, PSK31, SSTV, DMR and the other
+  voice modes, packet at 9600, real audio, voice recordings, two signals at once,
+  slot timing for FT8/WSPR, sharing the receivers' buffers.
 
 ## Packet terminal and BBS
 

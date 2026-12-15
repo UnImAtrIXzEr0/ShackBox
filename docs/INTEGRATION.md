@@ -117,6 +117,7 @@ Same library, same float-ABI rule, same link flags. Each has a header in
 | FT8 contacts | `open705_ft8q.h` | Once per slot: `o705_ft8q_hear()` for each decoded message, then `o705_ft8q_next_tx()` and hand the text to `o705_ft8_set_message()`. `o705_ft8q_log_done()` logs a finished contact (date, time, frequency from the radio) as FT8 through `open705_log.h`. Choosing whom to answer and the even/odd transmit slot is up to the screen code. |
 | RTTY | `open705_rtty.h` | Receive needs SSB audio (8, 12, 24 or 48 kHz) from the audio tap (not in Open705 yet): `o705_rtty_rx_init()`, then `o705_rtty_rx_push()` and `o705_rtty_rx_read()` for ASCII. Transmit: `o705_rtty_tx_config()`, `o705_rtty_tx_send()`, then `o705_rtty_tx_start/sample/stop` have the shape of `struct dv_mode`'s transmit side (3 frequency samples per call, Q15 of 4000 Hz; ends when the queue is sent unless `o705_rtty_tx_keep_open(1)`). `c/rtty_mode.c` is `dv_rtty` (transmit only) and `c/test_rtty.c` runs text through it and back. About 0.7 kB of static data (`.data`, because the decoder holder starts non-zero). Not bench-tested: check tone frequencies, deviation and spectrum at low power on a dummy load first. |
 | Hell | `open705_hell.h` | Receive needs SSB audio (8, 12, 24 or 48 kHz) from the audio tap (not in Open705 yet): `o705_hell_rx_init()`, `o705_hell_rx_push()`, then `o705_hell_rx_read()` gives columns of 7 grey pixels (top first) for a scrolling picture; the screen must offer `o705_hell_rx_slip()` because the signal does not say where a column starts. Transmit makes 24 kHz audio (`o705_hell_tx_send/start/audio`): Open705's transmit path takes frequency, so there is no `dv_mode`; it needs an SSB audio transmit path. About 0.4 kB of static data. Not bench-tested. |
+| Mode detector | `open705_detect.h` | Needs 12 kHz SSB audio (not in Open705 yet). `o705_detect_push()` returns 1 every six seconds; `o705_detect_result()` gives the mode code (noise, carrier, CW, RTTY, AFSK 1200, Hell, FT8, unknown), a confidence, the frequency and, for RTTY and AFSK, the tone spacing. For the screen to OFFER a switch: it must never change mode or transmit on its own. 262 kB of RAM (`.bss`); it can share the receivers' buffers if they are never used together (not done). Not tested on real audio. |
 | Antenna SWR sweep | `open705_antenna.h` | Logic only: the transmit hook, the power setting and the scope plot are Open705-side work that needs the maintainers' agreement (docs/OPEN705_ISSUE.md, second draft). |
 
 ### Rules the code enforces, and ones it cannot
@@ -142,11 +143,12 @@ smaller in code. Statics only; stack use was not measured.
 
 | What | Size | Where |
 |---|---|---|
-| Code, all crates | about 660 kB | flash |
-| Initialised statics (`.data`) | about 40 kB | flash and RAM |
-| Zero-initialised statics (`.bss`) | about 1.70 MB | RAM only |
+| Code, all crates | about 680 kB | flash |
+| Initialised statics (`.data`) | about 41 kB | flash and RAM |
+| Zero-initialised statics (`.bss`) | about 1.96 MB | RAM only |
 | of which WSPR receiver | 911 kB | RAM only |
 | of which FT8 receiver (audio and spectrogram) | 750 kB | RAM only |
+| of which mode detector (six seconds of audio and transforms) | 262 kB | RAM only |
 | of which logbook (256 contacts) | 35 kB | RAM only |
 
 The two receivers are by far the biggest. They are only needed while a slot
