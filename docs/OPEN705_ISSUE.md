@@ -66,3 +66,57 @@ like to help with those too, starting with bench measurements of HF
 transmit and ALC, if that's useful.
 
 73, Bruce W1BAW
+
+
+---
+---
+
+# Second draft issue: antenna SWR sweep (separate issue, post after the first is agreed)
+
+Their rules say a transmit change needs agreement before code, so this is
+its own issue, not part of the APRS one.
+
+**Title:** Feature proposal: antenna SWR sweep using the radio's own SWR bridge
+
+**What I want to do on the radio**
+
+Check an antenna in the field with no analyzer: pick a band, press sweep,
+see SWR against frequency on the scope, with the lowest-SWR frequency and
+the 2:1 and 1.5:1 bandwidth. The radio steps a very short, very low power
+carrier across the band and reads the SWR meter you already have
+(`radio_tx_swr_x10()`) at each step. SWR only: no R+jX or phase (a full
+analyzer would be a separate, receive-only feature using an external
+NanoVNA).
+
+**Why it's contained**
+
+- It only sweeps inside the amateur band ranges the operator has set, and
+  refuses anything else.
+- At most 101 points and 10 seconds of carrier in all.
+- Three SWR readings in a row at the trip level (10:1 by default, meaning
+  no antenna or a short) stop it at once and unkey.
+- It always unkeys at the end, and abort unkeys once.
+- V/UHF first, because that transmit works today. HF waits for HF
+  transmit and power control.
+- No change to the SHARC program, only the ARM side and a scope trace.
+
+**What I have**
+
+A `no_std` Rust crate with the sweep plan, state machine and analysis,
+tested off the radio. Same question as the APRS issue about Rust modules;
+a C port is possible.
+
+**Testing I can do**
+
+Bench first: dummy load at the lowest power, a known mismatch (a 100 ohm
+load or an attenuator and an open), compare with a NanoVNA, check the
+spectrum of the stepped carrier and that the carrier is off between sweeps.
+Then a real antenna. Results posted here either way.
+
+**Questions**
+
+1. Is a low-power stepped carrier acceptable to you at all, and how low can
+   the transmit power go at 144 to 146 MHz today?
+2. How accurate is the SWR bridge at very low power? Is there a better
+   quantity to read than `radio_tx_swr_x10()`?
+3. Rust crate, C port, or leave it out of tree?

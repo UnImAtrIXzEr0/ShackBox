@@ -69,8 +69,17 @@ Done (phase 1 start), PC-tested only:
   tracking, dot/dah clusters, character-gap median). Passes clean,
   Farnsworth, speed-change, hand-sent and moderate-noise tests. Weak below
   about 5 dB SNR in 250 Hz: improve (longer integration at low speeds, SNR
-  squelch to stop garbage in noise, matched filter). Not in the C interface
-  yet.
+  squelch to stop garbage in noise, matched filter). C interface done
+  (`o705_cw_*`, `include/open705_cw.h`): keyer ticked at 1 ms, decoder fed
+  8 kHz audio. The key-line driver is not (needs the KEY jack bench work).
+- `crates/wspr`: type 1 message packing, FEC, interleave, 162 symbols
+  (matches a published known answer), frequency modulator for the 24 kHz
+  transmit path, start-time helper. C interface and `dv_wspr` done
+  (`o705_wspr_*`, transmit only); host C test passes. Not done: WSPR
+  receive, the Open705 transmit hook, 2 m frequency/T-R handling.
+- `crates/antenna`: contained SWR sweep with the radio's own bridge (plan
+  limits, state machine, analysis). Logic only; no C interface, transmit
+  hook or display yet. See docs/ANTENNA_ANALYZER.md.
 - `docs/OPEN705_ISSUE.md`: draft issue, not posted yet.
 - `docs/INTEGRATION.md`: how to link into Open705 (not done yet).
 
@@ -88,8 +97,10 @@ Done (phase 1 start), PC-tested only:
 5. APRS screens: station list, then the map (roadmap: APRS maps).
 6. Phase 1 continued: connected-mode AX.25 (packet terminal), then the
    personal packet BBS (below).
-7. Phase 1 also: WSPR encoder crate and 2 m WSPR transmit; CW text keyer
-   on 2 m and 70 cm (C interface for the cw crate, key-line driver).
+7. Phase 1 also: 2 m WSPR transmit hook (the crate and C interface are
+   done); CW text keyer on 2 m and 70 cm (key-line driver); antenna sweep
+   C interface, transmit hook and scope plot (needs its own Open705 issue,
+   see the second draft in docs/OPEN705_ISSUE.md).
 8. Phase 2: SSB audio tap to the ARM; FT8/WSPR receive (MIT ft8_lib or a
    Rust port); CW decoder on the audio tap; logbook with ADIF and POTA.
 
