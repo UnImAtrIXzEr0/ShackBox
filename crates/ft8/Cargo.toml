@@ -1,0 +1,10 @@
+[package]
+name = "ft8"
+description = "no_std FT8 for Open705: message packing, LDPC, CRC, symbols and a receiver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
