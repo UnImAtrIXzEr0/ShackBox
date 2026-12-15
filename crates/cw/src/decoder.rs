@@ -68,6 +68,8 @@ pub struct Decoder {
     have_char: bool,
     sent_space: bool,
     printed_any: bool,
+    last_mark: f32, // length of the element just added (0 = none to take back)
+    carry: f32,     // length of an element taken back, to join to the next mark
 }
 
 impl Decoder {
@@ -104,6 +106,8 @@ impl Decoder {
             have_char: false,
             sent_space: true,
             printed_any: false,
+            last_mark: 0.0,
+            carry: 0.0,
         }
     }
 
@@ -206,8 +210,10 @@ impl Decoder {
     }
 
     fn mark(&mut self, len: u32) {
-        let len = len as f32;
+        let len = len as f32 + self.carry;
+        self.carry = 0.0;
         if len < 0.3 * self.dit {
+            self.last_mark = 0.0;
             return; // a click
         }
         let dah = len * len > self.dit * self.dah; // above the geometric mean
@@ -243,6 +249,7 @@ impl Decoder {
             self.have_char = true;
         }
         self.sent_space = false;
+        self.last_mark = len;
     }
 
     /// The character gap: the median of recent long gaps, or three dots
@@ -288,6 +295,17 @@ impl Decoder {
     /// for the character gap.
     fn gap_ended(&mut self, len: u32, out: &mut dyn FnMut(&str)) {
         let g = len as f32;
+        // A dropout far shorter than any real gap, inside a character: noise
+        // split a mark in two. Take the first part back and join them.
+        if g < 0.25 * self.dit && self.code.len > 0 && self.last_mark > 0.0 {
+            self.code.len -= 1;
+            self.code.bits &= !(1 << self.code.len);
+            self.have_char = self.code.len > 0;
+            self.carry = self.last_mark + g;
+            self.last_mark = 0.0;
+            return;
+        }
+        self.last_mark = 0.0;
         if g >= 2.0 * self.dit {
             self.flush(out);
             if self.is_word_gap(g) && !self.sent_space && self.printed_any {

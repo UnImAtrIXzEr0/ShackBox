@@ -231,7 +231,7 @@ fn copy_at_nine_db_in_250_hz() {
         bad += errors(&got, TEXT);
     }
     let pct = 100.0 * bad as f64 / (20 * TEXT.len()) as f64;
-    assert!(pct <= 8.0, "{pct:.1}% of characters wrong");
+    assert!(pct <= 5.0, "{pct:.1}% of characters wrong");
 }
 
 #[test]
