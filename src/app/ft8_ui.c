@@ -12,7 +12,10 @@
 #include "radio_ui.h"
 #include "theme.h"
 
-#define ROWS    7
+#define ROWS    8                       /* the most rows: the waterfall hidden */
+#define ROWS_WF 7                       /* with it */
+#define ROW_H   22
+#define BAR_TAP 14                      /* the waterfall hidden: the bar to bring it back */
 #define KEYS_X  (LV_HOR_RES - 70)
 #define BINS    96                      /* 0 to 3 kHz, 31.25 Hz each */
 #define BIN_W   4
@@ -25,6 +28,7 @@
 
 static uint16_t wf_px[WF_H * WF_W];
 static uint16_t palette[256];
+static int wf_hidden;                  /* a tap on the waterfall hides it, more rows; kept */
 
 /* the FT8 frequencies, one a band (the band keys' ranges pick) */
 static const uint32_t ft8_hz[] = {
@@ -34,7 +38,8 @@ static const uint32_t ft8_hz[] = {
 
 static struct {
     lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *call[ROWS], *msg[ROWS];
-    lv_obj_t *status, *tx_status, *freq, *mode, *wf, *mark;
+    lv_obj_t *status, *tx_status, *freq, *mode, *wf, *mark, *scale[4], *bar;
+    int top;
     void (*exit)(void);
     uint32_t seq_shown;
     uint32_t sel;                       /* the decode picked (its number); 0: none */
@@ -49,6 +54,11 @@ static struct {
 static uint32_t tuned_hz(void)
 {
     return radio_want_hz ? radio_want_hz : radio.hz;
+}
+
+static int rows(void)
+{
+    return wf_hidden ? ROWS : ROWS_WF;
 }
 
 /* row @r's decode number (newest first), 0 none */
@@ -123,7 +133,18 @@ static void on_row(lv_event_t *e)
         f.sel = s;
 }
 
-/* a touch on the waterfall: the TX offset there */
+static void layout(void);
+
+/* a tap on the waterfall hides it; on the bar left, shows it again */
+static void on_wf_toggle(lv_event_t *e)
+{
+    (void)e;
+    wf_hidden = !wf_hidden;
+    layout();
+    f.seq_shown = ft8_rx_seq() + 1;     /* the rows drawn again */
+}
+
+/* held on the waterfall: the TX offset there */
 static void on_waterfall(lv_event_t *e)
 {
     lv_point_t p;
@@ -190,11 +211,40 @@ static void waterfall_row(void)
     lv_obj_invalidate(f.wf);
 }
 
+/* the waterfall shown (and ROWS_WF rows under it) or only its bar (and ROWS) */
+static void layout(void)
+{
+    int strip = wf_hidden ? BAR_TAP : 2 + WF_H + 14, y0 = f.top + strip;
+    lv_obj_t *hide_wf[6] = { f.wf, f.mark, f.scale[0], f.scale[1], f.scale[2], f.scale[3] };
+
+    for (int i = 0; i < 6; i++)
+        if (wf_hidden)
+            lv_obj_add_flag(hide_wf[i], LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_clear_flag(hide_wf[i], LV_OBJ_FLAG_HIDDEN);
+    if (wf_hidden)
+        lv_obj_clear_flag(f.bar, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(f.bar, LV_OBJ_FLAG_HIDDEN);
+    for (int r = 0; r < ROWS; r++) {
+        lv_obj_set_y(f.row[r], y0 + r * ROW_H);
+        if (r < rows())
+            lv_obj_clear_flag(f.row[r], LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_add_flag(f.row[r], LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_set_y(f.status, y0 + rows() * ROW_H + 2);
+    lv_obj_set_y(f.tx_status, y0 + rows() * ROW_H + 2);
+    /* all of it drawn again: the rows moving left old pixels behind on the
+     * radio (two rows over each other until the next decodes) [HW, 2026-12-15] */
+    lv_obj_invalidate(f.root);
+}
+
 void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     static const char *const scale[4] = { "0", "1 kHz", "2 kHz", "3 kHz" };
     int strip = 2 + WF_H + 14;          /* the waterfall and its scale */
-    int h = LV_VER_RES - 23 - top - strip, rh = (h - 18) / ROWS, w = KEYS_X - 6;
+    int rh = ROW_H, w = KEYS_X - 6;
     lv_obj_t *l;
 
     memset(&f, 0, sizeof f);
@@ -216,19 +266,28 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_canvas_set_buffer(f.wf, wf_px, WF_W, WF_H, LV_COLOR_FORMAT_RGB565);
     lv_obj_set_pos(f.wf, WF_X, top + 2);
     lv_obj_add_flag(f.wf, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(f.wf, on_waterfall, LV_EVENT_CLICKED, 0);
+    lv_obj_add_event_cb(f.wf, on_wf_toggle, LV_EVENT_SHORT_CLICKED, 0);
+    lv_obj_add_event_cb(f.wf, on_waterfall, LV_EVENT_LONG_PRESSED, 0);
+    f.bar = ui_box(root, WF_X, top + 1, WF_W, BAR_TAP - 2);
+    lv_obj_set_style_bg_opa(f.bar, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(f.bar, ui_c(0x1C2A3A), 0);
+    lv_obj_set_style_radius(f.bar, 3, 0);
+    lv_obj_add_flag(f.bar, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(f.bar, on_wf_toggle, LV_EVENT_CLICKED, 0);
+    lv_obj_set_ext_click_area(f.bar, 6);
+    lv_obj_center(ui_text(f.bar, &ui_font_semi_12, UI_DIM, "waterfall"));
     for (int i = 0; i < 4; i++) {       /* under it, each at its place: 0, 1, 2, 3 kHz */
         int x = WF_X + i * WF_W / 3, lw = lv_text_get_width(scale[i], strlen(scale[i]), &ui_font_semi_12, 0);
 
         l = ui_text(root, &ui_font_semi_12, UI_DIM, scale[i]);
         lv_obj_set_pos(l, i == 0 ? x : i == 3 ? x - lw : x - lw / 2, top + 2 + WF_H);
+        f.scale[i] = l;
     }
     f.mark = ui_box(root, WF_X, top + 2 + WF_H, 16, 3);    /* the TX offset, red, its 50 Hz */
     lv_obj_set_style_bg_opa(f.mark, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(f.mark, ui_c(UI_RED), 0);
     for (int r = 0; r < ROWS; r++) {
-        int y = top + strip + r * rh;
-        lv_obj_t *b = ui_box(root, 0, y, w, rh);
+        lv_obj_t *b = ui_box(root, 0, 0, w, rh);    /* placed by layout() */
 
         lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
         lv_obj_set_style_border_width(b, 1, 0);
@@ -247,9 +306,11 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_align(f.msg[r], LV_ALIGN_RIGHT_MID, -6, 0);
     }
     f.status = ui_text(root, &ui_font_semi_12, UI_DIM, "");
-    lv_obj_align(f.status, LV_ALIGN_TOP_LEFT, 8, top + strip + ROWS * rh + 2);
+    lv_obj_align(f.status, LV_ALIGN_TOP_LEFT, 8, top + strip + ROWS_WF * rh + 2);
     f.tx_status = ui_text(root, &ui_font_semi_12, UI_AMBER, "");
-    lv_obj_align(f.tx_status, LV_ALIGN_TOP_RIGHT, -(LV_HOR_RES - w), top + strip + ROWS * rh + 2);
+    lv_obj_align(f.tx_status, LV_ALIGN_TOP_RIGHT, -(LV_HOR_RES - w), top + strip + ROWS_WF * rh + 2);
+    f.top = top;
+    layout();
     key(top + 2, 36, on_cq, "CQ", UI_FG);
     key(top + 42, 36, on_reply, "REPLY", UI_FG);
     key(top + 82, 36, on_stop, "STOP", UI_RED);
@@ -325,16 +386,16 @@ void ft8_ui_update(void)
     ft8_tx_status(t, sizeof t);
     set_if(f.tx_status, f.tx_shown, t);
     seq = ft8_rx_seq();
-    for (int r = 0; r < ROWS; r++)
+    for (int r = 0; r < rows(); r++)
         if (f.sel && row_seq(r) == f.sel)
             sel_row = r;
-    if (f.sel && sel_row < 0 && seq - f.sel >= ROWS)
+    if (f.sel && sel_row < 0 && seq - f.sel >= (uint32_t)rows())
         f.sel = 0;                      /* gone off the bottom */
     if (seq == f.seq_shown && sel_row == f.sel_shown)
         return;
     f.seq_shown = seq;
     f.sel_shown = sel_row;
-    for (int r = 0; r < ROWS; r++) {    /* the newest first */
+    for (int r = 0; r < rows(); r++) {    /* the newest first */
         struct ft8_line l;
         uint32_t s = row_seq(r);
         char call[FT8_CALL_MAX + 1];
@@ -365,14 +426,14 @@ void ft8_ui_dial(int steps)
     uint32_t seq = ft8_rx_seq();
     int r = -1;
 
-    for (int i = 0; i < ROWS; i++)
+    for (int i = 0; i < rows(); i++)
         if (f.sel && row_seq(i) == f.sel)
             r = i;
-    r = r < 0 ? (steps > 0 ? 0 : ROWS - 1) : r + steps;     /* clockwise: down the list */
+    r = r < 0 ? (steps > 0 ? 0 : rows() - 1) : r + steps;     /* clockwise: down the list */
     if (r < 0)
         r = 0;
-    if (r > ROWS - 1)
-        r = ROWS - 1;
+    if (r > rows() - 1)
+        r = rows() - 1;
     while (r > 0 && !row_seq(r))
         r--;
     f.sel = seq ? row_seq(r) : 0;
