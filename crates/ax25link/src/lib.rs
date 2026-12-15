@@ -21,11 +21,14 @@
 //! frames are answered with FRMR again and not taken in, until the other
 //! side resets the link with SABM or disconnects. A received FRMR resets the
 //! link from our side (SABM), which loses any data not yet acknowledged.
-//! What is not done: modulo-128 and version 2.2 (XID, SREJ), more than one
-//! link at a time (a second caller gets DM).
+//! What is not done: modulo-128 and version 2.2 (XID, SREJ). One [`Link`] is
+//! one connection; [`switch::Switch`] runs several at once (a second caller
+//! gets a free link, and DM only when all are busy).
 //!
 //! `no_std`, no allocation: about 4.5 kB of buffers in each [`Link`].
 #![cfg_attr(not(test), no_std)]
+
+pub mod switch;
 
 use aprs::ax25::{encode_frame, Addr, CmdResp, Fields, Frame, MAX_DIGIS};
 
