@@ -73,8 +73,12 @@ Done (phase 1 start), PC-tested only:
   dot-length averaging window and gaps kept in dots. Measured on synthetic
   audio (tone 2000, white noise, 20 WPM): about 0.4% of characters wrong at
   11 dB in 250 Hz, 4% at 9 dB, 25% at 7 dB, and below about 5 dB it prints
-  little instead of garbage. Short dropouts inside a mark are merged. Not tried: a matched filter,
-  real-radio audio (AGC, QSB, fading). C interface done
+  little instead of garbage. Short dropouts inside a mark are merged. Tried and rejected: a longer
+  averaging window (dot/2, dot/1.5, dot/1.2 instead of dot/3): dot/2 cut errors at 9 dB from
+  4.0% to 1.2% but doubled them at 7 dB (25% to 52%) and broke the hand-sent
+  test, wider was worse everywhere (short elements lose their timing). Not tried:
+  real-radio audio (AGC, QSB, fading), a true matched filter with its own
+  timing recovery. C interface done
   (`o705_cw_*`, `include/open705_cw.h`): keyer ticked at 1 ms, decoder fed
   8 kHz audio. The key-line driver is not (needs the KEY jack bench work).
 - `crates/wspr`: type 1 message packing, FEC, interleave, 162 symbols
