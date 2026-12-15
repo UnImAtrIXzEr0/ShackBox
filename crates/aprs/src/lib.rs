@@ -24,6 +24,7 @@ pub mod digi;
 pub mod map;
 pub mod hdlc;
 pub mod parse;
+pub mod radar;
 pub mod smartbeacon;
 pub mod stations;
 

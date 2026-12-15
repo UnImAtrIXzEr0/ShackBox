@@ -27,6 +27,7 @@ sharing between the web page and a decoder. See CLAUDE.md.
 | `crates/rtty` | RTTY: ITA2 Baudot tables, an FSK decoder (45.45, 50, 75, 100 baud; mark/space and two noise reference channels) and a transmit modulator for the 24 kHz path |
 | `crates/hell` | Feld Hell (Hellschreiber): our own 5x7 font, a keyed-tone audio transmitter and a picture receiver (columns of grey pixels, with a clock loop that follows the sender's rate) |
 | `crates/hell` (`fm`) | FM Hell: the same picture, each pixel a frequency (ink up, blank down, default shift 245 Hz as in IZ8BLY's FSK-Hell; not the MSK FM-Hell); fits Open705's frequency transmit and discriminator receive paths |
+| `crates/aprs/src/radar.rs` | APRS radar view logic: stations by bearing and distance, fading, range rings, tap (`open705_radar.h`) |
 | `crates/audio` | Receive audio fan-out: rate conversion (16, 9.6, 8, 24, 48 kHz to a decoder's rate) and up to four consumers behind one feed |
 | `crates/detect` | Mode detector: from six seconds of 12 kHz audio, guesses noise, carrier, CW, RTTY (with shift), AFSK 1200, Hell, FT8, PSK31 or WSPR from the spectrum, the keying and the way tone pairs alternate |
 | `crates/open705-ffi` | C interface (`include/open705_*.h`), the `dv_aprs`, `dv_wspr`, `dv_ft8` and `dv_rtty` modes (`c/*_mode.c`), host C tests |

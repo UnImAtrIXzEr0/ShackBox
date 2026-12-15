@@ -59,6 +59,10 @@ live 144.390 channel and a recorded test set, transmit at low power into a
 dummy load with deviation and spectrum checked, then on-air decode by
 aprs.fi and another radio. I'll post the results here either way.
 
+**Later items (not asked for now)**
+
+- An APRS radar view (own position in the centre, stations by bearing and distance, range rings, fading with age), then a small street map baked ahead of time for one area and kept on the SD card, then a map on the Wi-Fi page. The logic is in the crate and tested off the radio; the LVGL drawing and the web endpoint would be Open705 code, so they would need agreement here first.
+
 **Not asking for now**
 
 HF data modes, which need finished HF transmit (receive audio may already
