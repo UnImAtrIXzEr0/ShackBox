@@ -19,6 +19,7 @@ pub mod ax25_if;
 pub mod axsw_if;
 pub mod bbs_if;
 pub mod cw_if;
+pub mod audio_if;
 pub mod detect_if;
 pub mod digi_if;
 pub mod log_if;
@@ -470,6 +471,7 @@ mod abi_guard {
             include_str!("hellt_if.rs"),
             include_str!("fmhell_if.rs"),
             include_str!("detect_if.rs"),
+            include_str!("audio_if.rs"),
             include_str!("bbs_if.rs"),
             include_str!("wspr_if.rs"),
         ];
@@ -509,6 +511,7 @@ mod abi_guard {
             include_str!("../include/open705_hellt.h"),
             include_str!("../include/open705_fmhell.h"),
             include_str!("../include/open705_detect.h"),
+            include_str!("../include/open705_audio.h"),
             include_str!("../include/open705_bbs.h"),
             include_str!("../include/open705_wspr.h"),
         ];

@@ -2,7 +2,7 @@
 resolver = "2"
 members = ["crates/aprs", "crates/cw", "crates/rtty",
     "crates/hell",
-    "crates/detect", "crates/wspr", "crates/ft8", "crates/antenna", "crates/ax25link", "crates/bbs", "crates/logbook", "crates/open705-ffi"]
+    "crates/detect", "crates/audio", "crates/wspr", "crates/ft8", "crates/antenna", "crates/ax25link", "crates/bbs", "crates/logbook", "crates/open705-ffi"]
 
 [workspace.package]
 version = "0.1.0"

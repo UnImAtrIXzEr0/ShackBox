@@ -14,6 +14,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "audio"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "ax25link"
 version = "0.1.0"
 dependencies = [
@@ -74,6 +81,7 @@ version = "0.1.0"
 dependencies = [
  "antenna",
  "aprs",
+ "audio",
  "ax25link",
  "bbs",
  "cw",

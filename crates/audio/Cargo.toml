@@ -1,0 +1,10 @@
+[package]
+name = "audio"
+description = "Rate conversion and fan-out of the receive audio feed to several decoders"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"

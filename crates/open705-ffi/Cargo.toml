@@ -22,3 +22,4 @@ bbs = { path = "../bbs" }
 rtty = { path = "../rtty" }
 hell = { path = "../hell" }
 detect = { path = "../detect" }
+audio = { path = "../audio" }
