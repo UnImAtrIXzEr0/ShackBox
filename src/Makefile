@@ -84,7 +84,7 @@ MODES      := modes/m17.c modes/m17_core.c modes/m17_demod.c modes/fsk4.c modes/
 WIFI       := wifi/nwp.c wifi/wifi.c wifi/netcon.c wifi/web.c wifi/web_page.S \
               $(addprefix $(SL_SRC)/,device.c driver.c flowcont.c fs.c netapp.c netcfg.c netutil.c nonos.c \
                                      sl_socket.c wlan.c)
-APP_SRC    := app/main.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/gps_ui.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/memory.c app/memory_ui.c app/scan.c app/scan_ui.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON)
+APP_SRC    := app/main.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/gps_ui.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/memory.c app/memory_ui.c app/scan.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON)
 
 objs = $(patsubst %,$(OUT)/obj/%.o,$(basename $(1)))
 
@@ -96,11 +96,16 @@ app: $(OUT)/app/APP.BIN
 define image
 $(OUT)/$(1): $(2) $(3)
 	@mkdir -p $$(dir $$@)
-	$(CC) $(CFLAGS) -T $(3) $(2) $(LDLIBS) -o $$(basename $$@).elf
+	$(CC) $(CFLAGS) -T $(3) $(2) $$(LDLIBS) -o $$(basename $$@).elf
 	$(OBJCOPY) -O binary $$(basename $$@).elf $$(basename $$@).raw
 	$(MKBOOT) $$(basename $$@).raw $$@ --load $(4)
 endef
 $(eval $(call image,BOOT.BIN,$(call objs,$(BOOT_SRC)),boot/link.ld,0x20700000))
+# open705-modes (MIT; docs/INTEGRATION.md there): FT8 receive, built
+# hard-float with integers and pointers only across, so the softfp
+# objects here link with it once ld is told not to mind the tag
+O705_MODES_LIB ?= $(HOME)/open705-modes/target/armv7a-none-eabihf/release/libopen705_modes.a
+$(OUT)/app/APP.BIN: LDLIBS := $(O705_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,app/APP.BIN,$(call objs,$(APP_SRC)),rtos/app.ld,0x20100000))
 
 # others' code as it is, without our warnings
@@ -131,7 +136,7 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS  := lib fat settings touch sublink dials keys json scope3d scope_scale memory scan
+TESTS  := lib fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec
 TEST_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builtin \
                -fno-tree-loop-distribute-patterns \
                -Dmemset=lib_memset -Dmemcpy=lib_memcpy -Dmemmove=lib_memmove \

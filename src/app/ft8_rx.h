@@ -1,0 +1,36 @@
+/* FT8 receive on the radio (ft8_rx.c): the receive audio (the DSP's 16 kHz
+ * remote-audio feed, scope_rx.h) cut into 15 s UTC slots and decoded by
+ * open705-modes' FT8 receiver (include/open705_ft8.h, linked from
+ * libopen705_modes.a) in a task of its own, "ft8", one over the idle task.
+ *
+ * The time is the GPS's: without it nothing is decoded. The audio is what
+ * the speaker gets before its volume, so the squelch must be open (SQL 0
+ * in SSB). Receive only. */
+#ifndef FT8_RX_H
+#define FT8_RX_H
+
+#include <stdint.h>
+#include "ft8_slot.h"
+
+void ft8_rx_init(void);                 /* the task, once, from main */
+void ft8_rx_sample(int16_t s);          /* the radio task: a sample of the feed */
+void ft8_rx_on(int on);                 /* decode from the next slot; or stop */
+
+enum ft8_rx_state { FT8_RX_OFF, FT8_RX_NO_TIME, FT8_RX_WAITING, FT8_RX_LISTENING, FT8_RX_DECODING };
+
+struct ft8_rx_status {
+    enum ft8_rx_state state;
+    uint32_t slot_s;                    /* the slot listened to (or the last), UTC s of the day */
+    int last_n;                         /* decodes in the last slot; -1 none yet */
+    uint32_t last_ms;                   /* how long the last slot took to decode */
+    uint32_t slots, lost;               /* slots decoded; slots dropped (the audio overran) */
+    uint32_t stack_free;                /* the task's stack never used, bytes */
+};
+
+void ft8_rx_status(struct ft8_rx_status *out);
+/* the newest @n samples of the 16 kHz feed, oldest first (the waterfall) */
+void ft8_rx_audio(int16_t *out, int n);
+uint32_t ft8_rx_seq(void);              /* decodes so far (ft8_slot.h's lines) */
+int ft8_rx_line(uint32_t i, struct ft8_line *out);   /* decode @i: 0, or -1 */
+
+#endif

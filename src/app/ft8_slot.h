@@ -1,0 +1,42 @@
+/* FT8's 15 s UTC slots against the receive audio (ft8_slot.c): which
+ * sample a slot starts at, and the decodes kept for the screen. No RTOS
+ * and no radio, for the host tests. */
+#ifndef FT8_SLOT_H
+#define FT8_SLOT_H
+
+#include <stdint.h>
+
+#define FT8_SLOT_MS    15000
+#define FT8_LATE_MS    1000             /* a slot joined up to this late, from the audio kept */
+#define FT8_LINES      64               /* the decodes kept */
+#define FT8_TEXT       41
+
+/* UTC milliseconds of the day from the GPS's last RMC (hh:mm:ss at
+ * @rmc_ms, task ms) and the time now (@now_ms); -1 if it is too old */
+int32_t ft8_utc_ms(int hh, int mm, int ss, uint32_t rmc_ms, uint32_t now_ms);
+
+/* A slot to start now: @utc_ms is FT8_LATE_MS or less into one. Returns the
+ * ms into it (0..FT8_LATE_MS), or -1: wait. */
+int ft8_slot_late(int32_t utc_ms);
+
+/* the slot's first sample: @w samples written so far at @rate Hz, @late_ms
+ * into the slot */
+uint32_t ft8_slot_first(uint32_t w, int late_ms, uint32_t rate);
+
+struct ft8_line {
+    char text[FT8_TEXT];
+    int16_t snr_db;
+    uint16_t hz;                        /* audio Hz of the lowest tone */
+    uint32_t slot_s;                    /* the slot's start, UTC seconds of the day */
+};
+
+/* the decodes: a ring, line i of all those ever put while i > seq - FT8_LINES */
+struct ft8_lines {
+    struct ft8_line line[FT8_LINES];
+    uint32_t seq;                       /* lines put so far */
+};
+
+void ft8_lines_put(struct ft8_lines *l, const struct ft8_line *x);
+int ft8_lines_get(const struct ft8_lines *l, uint32_t i, struct ft8_line *out);   /* 0, or -1 gone or not yet */
+
+#endif
