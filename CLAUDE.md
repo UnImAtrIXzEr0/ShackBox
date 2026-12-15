@@ -109,6 +109,10 @@ Done (phase 1 start), PC-tested only:
   (`open705_log.h`, 256 contacts in RAM; the ARM side keeps the file on the
   card). Not done: the logbook screen, the SD file code, rig and WSPR/CW
   auto-logging, the ADIF band table is unchecked against the spec.
+- `crates/aprs/src/map.rs` + `open705_map.h`: map geometry (lat/lon to
+  pixels, pan, zoom, scale bar, distance, hiding crowded stations by
+  priority). Equirectangular, integer, for local maps only. Not done: the
+  LVGL map screen and symbols, base map tiles from the SD card.
 - `docs/OPEN705_ISSUE.md`: draft issue, not posted yet.
 - `docs/INTEGRATION.md`: how to link into Open705 (not done yet).
 
