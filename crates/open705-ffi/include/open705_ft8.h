@@ -1,4 +1,4 @@
-/* FT8 receive and symbol encoding for Open705 (open705-modes,
+/* FT8 receive, transmit and symbol encoding for Open705 (open705-modes,
  * crates/ft8 and crates/open705-ffi/src/ft8_if.rs). Feed 12 kHz signed
  * 16-bit mono audio from the start of each 15 s UTC slot (seconds 0, 15,
  * 30, 45); a moment after the slot ends call finish and read the messages.
@@ -36,6 +36,19 @@ int      o705_ft8_spot(int i, struct o705_ft8_spot *out);   /* 0, or -1 */
 /* Message text to the 79 channel symbols (0..7). Tone = f0 + 6.25 Hz * symbol,
  * 0.16 s each. Returns 0, or -1 if the text is not a sendable message. */
 int      o705_ft8_encode(const char *text, uint8_t *symbols79);
+
+/* Transmit: the shapes of struct dv_mode's transmit side. The frequency is
+ * smoothed (Gaussian, BT 2) so it does not splatter. Start 0.5 s after the
+ * slot starts. NOT bench tested: nothing goes on the air until deviation
+ * and spectrum are checked at low power on a dummy load. */
+int      o705_ft8_set_message(const char *text);          /* 0, or -1 */
+void     o705_ft8_set_offset_hz(int hz);                 /* lowest tone, 0..3000 */
+uint32_t o705_ft8_seconds_to_slot(uint32_t unix_seconds);
+int      o705_ft8_symbols_sent(void);
+int      o705_ft8_tx_pending(void);
+void     o705_ft8_tx_start(void);
+int      o705_ft8_tx_sample(int16_t mic, int16_t *out3);   /* 1 while sending */
+void     o705_ft8_tx_stop(void);
 
 #ifdef __cplusplus
 }

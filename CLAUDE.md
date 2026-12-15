@@ -103,8 +103,12 @@ Done (phase 1 start), PC-tested only:
   it decodes roughly 70% of what WSJT-X reported, with a few extra messages
   that passed the CRC; weaker than WSJT-X (no second pass or signal
   subtraction). Needs about 360 KB of RAM. C interface done (`o705_ft8_*`,
-  `include/open705_ft8.h`: receive, plus message to 79 symbols). Not done:
-  the transmit modulator, the audio tap, 15 s slot timing from the radio clock.
+  `include/open705_ft8.h`: receive, plus message to 79 symbols). Transmit
+  modulator done (`ft8::modulator`, Gaussian-shaped frequency samples for
+  Open705's 24 kHz path, `o705_ft8_tx_*`; synthesised and decoded back by our
+  own receiver). Not done: the audio tap, slot timing from the radio clock,
+  the Open705 transmit hook, any bench check of deviation and spectrum; no
+  QSO sequencing (who answers whom).
 - `crates/antenna`: contained SWR sweep with the radio's own bridge (plan
   limits, state machine, analysis). C interface done (`o705_ant_*`,
   `include/open705_antenna.h`; nothing allowed until ranges are added). Not
