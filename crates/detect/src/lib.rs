@@ -53,6 +53,9 @@ pub enum Mode {
     Psk63,
     /// WSPR: four tones 1.46 Hz apart, steady level.
     Wspr,
+    /// Slow-scan TV: one tone sweeping over 1500..2300 Hz (a guess from the
+    /// spectrum's shape; there is no SSTV receiver behind it).
+    Sstv,
     /// Something is there; none of the rules fits.
     Unknown,
 }
@@ -160,6 +163,9 @@ impl Detector {
         if np == 0 {
             return Detection { mode: Mode::Noise, confidence: 80, freq_hz: 0, shift_hz: 0 };
         }
+        if self.sstv_shape(floor) {
+            return Detection { mode: Mode::Sstv, confidence: 55, freq_hz: 1500, shift_hz: 0 };
+        }
         // Pairs: FSK needs two peaks of similar strength.
         for i in 0..np {
             for j in i + 1..np {
@@ -187,6 +193,27 @@ impl Detector {
                 || (((d - 62.5).abs() < 5.0) && q.power * 3.0 >= peaks[0].power)
         });
         self.single(&peaks[0], twin)
+    }
+
+    /// SSTV's picture tone wanders over 1500..2300 Hz, so over six seconds
+    /// nearly every bin there stands above the noise while almost none
+    /// does outside 1400..2400 Hz (sync pulses and the leader are lines
+    /// inside the plain bins, too few to count).
+    fn sstv_shape(&self, floor: f32) -> bool {
+        let bin = |hz: f32| (hz / BIN_HZ) as usize;
+        let up = |k: usize| self.psd[k] > SSTV_OVER_FLOOR * floor;
+        let (a, b) = (bin(SSTV_LO_HZ + 50.0), bin(SSTV_HI_HZ - 50.0));
+        let inside = (a..=b).filter(|&k| up(k)).count();
+        if (inside as f32) < SSTV_FILL * (b - a + 1) as f32 {
+            return false;
+        }
+        let out_bins = (LO..=bin(SSTV_LO_HZ - 100.0)).chain(bin(SSTV_HI_HZ + 100.0)..=HI);
+        let (mut n, mut hot) = (0usize, 0usize);
+        for k in out_bins {
+            n += 1;
+            hot += up(k) as usize;
+        }
+        (hot as f32) < SSTV_OUTSIDE * n as f32
     }
 
     /// Welch average of the power spectrum.
@@ -497,6 +524,13 @@ const WSPR_MAX_HZ: f32 = 9.0;
 /// PSK31's width at -10 dB and how far its clock line must stand up.
 const PSK_MIN_HZ: f32 = 20.0;
 const PSK_MAX_HZ: f32 = 90.0;
+const SSTV_LO_HZ: f32 = 1500.0;
+const SSTV_HI_HZ: f32 = 2300.0;
+const SSTV_OVER_FLOOR: f32 = 3.0;
+/// Share of the bins in the band that must stand up, and the most that may
+/// stand up outside it.
+const SSTV_FILL: f32 = 0.85;
+const SSTV_OUTSIDE: f32 = 0.1;
 const PSK_CLOCK: f32 = 6.0;
 const STEADY_DEPTH: f32 = 0.5;
 /// A carrier's -10 dB width is the window's main lobe, about four bins.

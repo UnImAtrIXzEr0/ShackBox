@@ -446,3 +446,44 @@ fn psk63_is_named_with_and_without_data_and_psk31_is_not_called_psk63() {
         }
     }
 }
+
+/// A Martin-M1-shaped picture: per line a 4.862 ms sync at 1200 Hz, a porch,
+/// then three colour scans of 320 pixels of 0.4576 ms, each a tone in
+/// 1500..2300 Hz (random pixels: the worst case for a spectrum rule).
+fn sstv(seed: u64) -> Vec<i16> {
+    let mut rng = Rng(seed);
+    let mut ph = 0.0f64;
+    let mut out = Vec::new();
+    let mut emit = |f: f64, secs: f64, out: &mut Vec<i16>| {
+        for _ in 0..(secs * FS) as usize {
+            ph += 2.0 * std::f64::consts::PI * f / FS;
+            out.push((6000.0 * ph.sin()) as i16);
+        }
+    };
+    while out.len() < LEN {
+        emit(1200.0, 0.004862, &mut out);
+        emit(1500.0, 0.000572, &mut out);
+        for _ in 0..3 * 320 {
+            let f = 1500.0 + 800.0 * (0.5 + 0.5 * rng.gauss() as f64 / 2.0).clamp(0.0, 1.0);
+            emit(f, 0.0004576, &mut out);
+        }
+    }
+    out
+}
+
+#[test]
+fn sstv_is_named_and_other_wide_or_tonal_signals_are_not() {
+    for (snr, seed) in [(20.0, 1), (10.0, 2)] {
+        let r = run(&at_snr(&sstv(seed), snr, seed, 0));
+        assert_eq!(r.mode, Mode::Sstv, "sstv at {snr} dB: {r:?}");
+    }
+    // Weak: never another mode.
+    for snr in [0.0, -5.0, -10.0, -20.0] {
+        let r = run(&at_snr(&sstv(9), snr, 4, 0));
+        assert!(matches!(r.mode, Mode::Sstv | Mode::Unknown | Mode::Noise), "sstv at {snr} dB: {r:?}");
+    }
+    // The other modes are not SSTV (also covered by every_mode_...).
+    for (name, _, sig) in signals() {
+        assert_ne!(run(&at_snr(&sig, 20.0, 5, 0)).mode, Mode::Sstv, "{name}");
+    }
+}

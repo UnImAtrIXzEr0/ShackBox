@@ -258,7 +258,7 @@ Done (phase 1 start), PC-tested only:
   (CW against Hell: shortest marks 8 ms against 30 ms or more) and a gate
   against a quiet part of the spectrum. C interface `open705_detect.h`
   (`o705_detect_*`, 262 kB bss). It only guesses: the screen must offer, never
-  switch or transmit on it. Not done: SSTV, QPSK31, DMR and the other
+  switch or transmit on it. SSTV (code 11) is named from the spectrum's shape only (nearly every bin in 1500..2300 Hz up, almost none outside 1400..2400): tested on a synthetic Martin-M1-shaped signal at 20 and 10 dB; at 6 dB it was missed and read as RTTY; no real recording, no SSTV receiver. Not done: QPSK31, DMR and the other
   voice modes, packet at 9600, real audio, voice recordings, two signals at once,
   slot timing for FT8/WSPR, sharing the receivers' buffers. WSPR is named in
   about half of the six second windows (the rest read as carrier or unknown);
