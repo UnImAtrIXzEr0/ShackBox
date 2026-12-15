@@ -78,8 +78,9 @@ Done (phase 1 start), PC-tested only:
   (`o705_wspr_*`, transmit only); host C test passes. Not done: WSPR
   receive, the Open705 transmit hook, 2 m frequency/T-R handling.
 - `crates/antenna`: contained SWR sweep with the radio's own bridge (plan
-  limits, state machine, analysis). Logic only; no C interface, transmit
-  hook or display yet. See docs/ANTENNA_ANALYZER.md.
+  limits, state machine, analysis). C interface done (`o705_ant_*`,
+  `include/open705_antenna.h`; nothing allowed until ranges are added). Not
+  done: the transmit hook, power control and the scope plot. See docs/ANTENNA_ANALYZER.md.
 - `crates/ax25link`: AX.25 v2.0 connected mode for one link (SABM/UA/DISC/DM,
   windowed I frames, RR/RNR/REJ, retries, keep-alive, digipeater paths),
   tested over a lossy simulated channel. C interface done

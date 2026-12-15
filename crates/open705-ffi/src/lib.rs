@@ -14,6 +14,7 @@
 //! from that task only. Call nothing here from an interrupt.
 #![cfg_attr(target_os = "none", no_std)]
 
+pub mod ant_if;
 pub mod ax25_if;
 pub mod bbs_if;
 pub mod cw_if;
@@ -436,6 +437,7 @@ mod abi_guard {
             include_str!("lib.rs"),
             include_str!("cw_if.rs"),
             include_str!("ax25_if.rs"),
+            include_str!("ant_if.rs"),
             include_str!("bbs_if.rs"),
             include_str!("wspr_if.rs"),
         ];
@@ -461,6 +463,7 @@ mod abi_guard {
             include_str!("../include/open705_aprs.h"),
             include_str!("../include/open705_cw.h"),
             include_str!("../include/open705_ax25.h"),
+            include_str!("../include/open705_antenna.h"),
             include_str!("../include/open705_bbs.h"),
             include_str!("../include/open705_wspr.h"),
         ];

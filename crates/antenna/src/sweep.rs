@@ -2,6 +2,8 @@
 
 /// Most points in a sweep.
 pub const MAX_POINTS: usize = 101;
+/// Most allowed ranges a caller can hold (for callers that keep a list).
+pub const MAX_RANGES: usize = 12;
 /// Most carrier time in one sweep, milliseconds (points times settle time).
 pub const MAX_ON_AIR_MS: u32 = 10_000;
 /// SWR (tenths) at or above which a reading counts as "no antenna".

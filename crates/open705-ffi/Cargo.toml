@@ -15,4 +15,5 @@ aprs = { path = "../aprs" }
 cw = { path = "../cw" }
 wspr = { path = "../wspr" }
 ax25link = { path = "../ax25link" }
+antenna = { path = "../antenna" }
 bbs = { path = "../bbs" }
