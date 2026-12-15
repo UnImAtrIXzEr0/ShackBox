@@ -47,7 +47,7 @@ struct settings {
     uint16_t ref_trim;
     /* bytes 126..127 are padding again: a field added later starts at 128 */
     uint8_t scope_expd;                 /* the scope enlarged (EXPD); 0: normal */
-    uint8_t scope_view;                 /* ui_scope_show: 0 both, 1 spectrum, 2 waterfall */
+    uint8_t scope_view;                 /* ui_scope_show: 0 both, 1 spectrum, 2 waterfall, 3 3D */
     uint8_t charge_off;                 /* 1: no charging while on (charger.c); 0 as stock's default */
 };
 

@@ -79,7 +79,7 @@ Colours: `"#RRGGBB"`, a name from `"colors"`, or one of the theme's:
 | `band`, `mode_name` | label | the band key's name; the mode |
 | `freq_text`, `s_text` | label | the frequency on one line, "438.500.00"; the signal, "S9+20" |
 | `scope_normal`, `scope_expd` | panel | on while the scope is at its normal size (or hidden), or enlarged |
-| `key_scope_view` | softkeys | the scope's pictures: "SP+WF", "SPEC", "WF"; on (cyan) while enlarged |
+| `key_scope_view` | softkeys | the scope's pictures: "SP+WF", "SPEC", "WF", "3D"; on (cyan) while enlarged |
 | `smeter` | smeter | the signal level |
 | `meter` | meter | the signal, and while transmitting the meter readings |
 | `tx_row` | panel | on while transmitting |
@@ -101,6 +101,6 @@ Colours: `"#RRGGBB"`, a name from `"colors"`, or one of the theme's:
 | `scope_mode` | the scope's window: CENTER (on the station) or FIX (moved a span at a time) |
 | `span` | the scope's next span, as the stock SPAN key: ±2.5k, ±5k, ±10k, ±25k, ±50k, ±100k, ±250k, ±500k, then round again |
 | `scope_expd` | the scope enlarged or back to normal (stock's EXPD), kept in the settings |
-| `scope_view` | the scope's pictures: both, the spectrum alone, the waterfall alone, then round again; kept in the settings |
+| `scope_view` | the scope's pictures: both, the spectrum alone, the waterfall alone, the 3D view, then round again; kept in the settings |
 
 The popups (mode, band, FUNC, MULTI) are still laid out in C.

@@ -12,6 +12,7 @@
  * with light blue to white signals, white station line. */
 #include "lib.h"
 #include "scope.h"
+#include "scope3d.h"
 #include "theme.h"
 
 #define W   480
@@ -43,6 +44,9 @@
 
 static uint16_t spec_px[W * MAXR] __attribute__((aligned(4)));
 static uint16_t wf_px[W * MAXR] __attribute__((aligned(4)));
+/* the 3D view's sweeps (scope3d.h): kept in every view, so it starts with
+ * a history; it draws into spec_px */
+static struct scope3d hist3d;
 
 struct scope {
     lv_obj_t *spec, *wf, *note, *marker_wf, *spot[UI_SCOPE_SPOTS];
@@ -110,9 +114,12 @@ static int x_of(const struct scope *s, uint32_t hz)
     return (int)(d * W / (int64_t)s->span);
 }
 
-/* the row of a level 0..255: 0 the bottom row, 255 the top */
+/* the row of a level 0..255: 0 the bottom row, 255 the top (in 3D: the
+ * front sweep's) */
 static int y_of(const struct scope *s, int level)
 {
+    if (s->show == UI_SCOPE_3D)
+        return scope3d_front_y(SH, level);
     return SH - 1 - level * (SH - 1) / 255;
 }
 
@@ -137,6 +144,11 @@ static void draw_spectrum(struct scope *s)
     uint16_t peak = to565(C_PEAK), mark = to565(s->fixed ? C_MARK_F : C_MARK);
     int mx = x_of(s, s->tuned), prev = -1;
 
+    if (s->show == UI_SCOPE_3D) {       /* the 3D view takes the spectrum's place */
+        scope3d_draw(&hist3d, spec_px, W, W, SH, s->lut, bg, mx >= 0 && mx < W ? mx : -1, mark);
+        lv_obj_invalidate(s->spec);
+        return;
+    }
     for (int x = 0; x < W; x++) {
         int t = s->have_data ? y_of(s, s->last[x]) : SH;
         int gx = x && x % (W / COLS) == 0;
@@ -337,7 +349,8 @@ static void relayout(lv_obj_t *o, struct scope *s)
         rows = 2 * MAXR;
     if (rows < 2)
         rows = 2;
-    s->sh = s->show == UI_SCOPE_WATERFALL ? 0 : s->show == UI_SCOPE_SPECTRUM ? rows : rows * 57 / 100;
+    s->sh = s->show == UI_SCOPE_WATERFALL ? 0
+            : s->show == UI_SCOPE_SPECTRUM || s->show == UI_SCOPE_3D ? rows : rows * 57 / 100;
     s->wh = rows - s->sh;
     if (s->sh > MAXR)
         s->sh = MAXR;
@@ -474,6 +487,7 @@ void ui_scope_set_span(lv_obj_t *o, uint32_t centre, uint32_t span, bool fixed)
     s->centre = centre, s->span = span, s->fixed = fixed;
     memset(s->peak, 0, sizeof s->peak);         /* the old peaks were elsewhere */
     memset(s->hold, 0, sizeof s->hold);
+    scope3d_clear(&hist3d);                     /* and the old sweeps */
     place_labels(s);
     place_marker(s);
     place_spots(s);
@@ -519,6 +533,7 @@ void ui_scope_push(lv_obj_t *o, const uint8_t *levels, int n)
         return;
     for (int x = 0; x < W; x++)
         s->last[x] = levels[x * n / W];
+    scope3d_push(&hist3d, levels, n);
     if (!s->have_data) {
         s->have_data = 1;
         lv_obj_add_flag(s->note, LV_OBJ_FLAG_HIDDEN);
@@ -541,6 +556,7 @@ void ui_scope_clear(lv_obj_t *o, const char *note)
     s->have_data = 0;
     memset(s->peak, 0, sizeof s->peak);
     memset(s->hold, 0, sizeof s->hold);
+    scope3d_clear(&hist3d);
     for (int i = 0; i < W * MAXR; i++)
         wf_px[i] = s->lut[0];
     lv_obj_invalidate(s->wf);

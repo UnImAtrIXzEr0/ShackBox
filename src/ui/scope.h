@@ -19,7 +19,7 @@
  * Its size: the layout gives the normal top and height and the top when
  * enlarged (EXPD, the bottom stays); in either, the spectrum and the
  * waterfall share the rows between the header and the axis, or one of
- * them has them all (ui_scope_set_view).
+ * them has them all (ui_scope_set_view); or the 3D view has them all.
  *
  * There is one scope: its pixel buffers are static (about 300 KB, for the
  * tallest picture). */
@@ -36,7 +36,9 @@
 #define UI_SCOPE_ROWS_MAX 160           /* the most rows a picture can have */
 #define UI_SCOPE_SPOTS   8
 
-enum ui_scope_show { UI_SCOPE_BOTH, UI_SCOPE_SPECTRUM, UI_SCOPE_WATERFALL, UI_SCOPE_SHOWS };
+/* UI_SCOPE_3D: the last sweeps in perspective (scope3d.h), in the
+ * spectrum's place and size, with the frequency axis under the front */
+enum ui_scope_show { UI_SCOPE_BOTH, UI_SCOPE_SPECTRUM, UI_SCOPE_WATERFALL, UI_SCOPE_3D, UI_SCOPE_SHOWS };
 
 struct ui_spot {                        /* a label over a signal */
     uint32_t hz;

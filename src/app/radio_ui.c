@@ -903,7 +903,7 @@ static void scope_show(int on)
 /* The scope's size and pictures, kept in the settings: the SCOPE soft key
  * switches normal / enlarged (EXPD, the scope up over the meter, the
  * frequency on one line); held, it goes round both pictures -> the
- * spectrum alone -> the waterfall alone */
+ * spectrum alone -> the waterfall alone -> the 3D view */
 static int scope_expd(void)
 {
     struct settings s;
@@ -1124,7 +1124,7 @@ static void get(int bind, struct ui_value *v)
     case B_SCOPE_NORMAL: v->enabled = !(scope_on && scope_expd()); break;
     case B_SCOPE_EXPD:   v->enabled = scope_on && scope_expd(); break;
     case B_KEY_SCOPE_VIEW: {
-        static const char *const views[UI_SCOPE_SHOWS] = { "SP+WF", "SPEC", "WF" };
+        static const char *const views[UI_SCOPE_SHOWS] = { "SP+WF", "SPEC", "WF", "3D" };
 
         v->text = views[scope_view()];
         v->active = scope_on && scope_expd();
