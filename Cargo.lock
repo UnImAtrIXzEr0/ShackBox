@@ -29,3 +29,7 @@ dependencies = [
  "aprs",
  "cw",
 ]
+
+[[package]]
+name = "wspr"
+version = "0.1.0"
