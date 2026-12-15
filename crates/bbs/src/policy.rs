@@ -7,15 +7,36 @@ pub struct Range {
     pub high_hz: u32,
 }
 
-/// 6 m and up, the amateur allocations the default allows for automatic
-/// control (US bands; other countries differ, so the operator can replace
-/// the list). HF is not in it.
+/// 6 m and up, where 47 CFR 97.221(b) lets a station be automatically
+/// controlled while sending data. Narrowed to where data is allowed at all
+/// (97.305(c)): 6 m and 2 m only from 50.1 and 144.1 MHz (below that is CW
+/// only), and 70 cm from 430 MHz because 420-430 MHz is not allowed north of
+/// Line A (97.303(m)). US bands; other countries differ, so the operator can
+/// replace the list. HF is not in it: see `HF_AUTOMATIC`. Written from the
+/// text of Part 97 as published on eCFR (read 2026-12-15, see
+/// docs/PART97.md); the operator still has to check their own licence.
 pub const DEFAULT_ALLOWED: [Range; 5] = [
-    Range { low_hz: 50_000_000, high_hz: 54_000_000 },
-    Range { low_hz: 144_000_000, high_hz: 148_000_000 },
+    Range { low_hz: 50_100_000, high_hz: 54_000_000 },
+    Range { low_hz: 144_100_000, high_hz: 148_000_000 },
     Range { low_hz: 222_000_000, high_hz: 225_000_000 },
-    Range { low_hz: 420_000_000, high_hz: 450_000_000 },
+    Range { low_hz: 430_000_000, high_hz: 450_000_000 },
     Range { low_hz: 902_000_000, high_hz: 928_000_000 },
+];
+
+/// The HF segments 97.221(b) names for automatically controlled data, to be
+/// added by the operator on purpose (never on by default). Whether the
+/// control operator's licence class allows data there is for the operator to
+/// check (97.301, 97.305).
+pub const HF_AUTOMATIC: [Range; 9] = [
+    Range { low_hz: 3_585_000, high_hz: 3_600_000 },
+    Range { low_hz: 7_100_000, high_hz: 7_105_000 },
+    Range { low_hz: 10_140_000, high_hz: 10_150_000 },
+    Range { low_hz: 14_095_000, high_hz: 14_099_500 },
+    Range { low_hz: 14_100_500, high_hz: 14_112_000 },
+    Range { low_hz: 18_105_000, high_hz: 18_110_000 },
+    Range { low_hz: 21_090_000, high_hz: 21_100_000 },
+    Range { low_hz: 24_925_000, high_hz: 24_930_000 },
+    Range { low_hz: 28_120_000, high_hz: 28_189_000 },
 ];
 
 /// Most ranges the operator can set.

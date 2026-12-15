@@ -1,6 +1,6 @@
 //! A caller at the keyboard: mail goes in and out, privacy holds, and
 //! nothing a caller types can break the screen.
-use bbs::policy::{BandLock, IdTimer, Range, ID_INTERVAL_MS};
+use bbs::policy::{BandLock, IdTimer, Range, HF_AUTOMATIC, ID_INTERVAL_MS};
 use bbs::session::Session;
 use bbs::store::{MemStore, Message, Store};
 use bbs::{parse_call, Call};
@@ -150,6 +150,34 @@ fn band_lock_defaults_to_six_metres_and_up() {
     assert!(lock.allows(14_097_000) && !lock.allows(146_000_000));
     assert!(!lock.set(&[Range { low_hz: 5, high_hz: 1 }]));
     assert!(lock.allows(14_097_000), "a refused list changes nothing");
+}
+
+#[test]
+fn the_default_stays_inside_where_part_97_allows_data_and_automatic_control() {
+    let lock = BandLock::new();
+    // CW-only slices, the part of 70 cm that is closed north of Line A, and
+    // the gap between 2 m and 1.25 m.
+    for f in [50_000_000, 50_099_999, 144_000_000, 144_099_999, 420_000_000, 429_999_999, 148_000_001, 219_500_000] {
+        assert!(!lock.allows(f), "{f}");
+    }
+    for f in [50_100_000, 53_999_999, 144_100_000, 222_000_000, 430_000_000, 446_000_000, 927_000_000] {
+        assert!(lock.allows(f), "{f}");
+    }
+}
+
+#[test]
+fn the_hf_list_is_exactly_the_segments_named_in_97_221_b() {
+    let mut lock = BandLock::new();
+    assert!(lock.set(&HF_AUTOMATIC));
+    // Inside each named segment (the ends included) ...
+    for f in [3_585_000, 3_599_999, 7_100_000, 7_105_000, 10_140_000, 14_097_000, 14_101_000, 14_112_000, 18_107_000, 21_095_000, 24_927_000, 28_150_000, 28_189_000] {
+        assert!(lock.allows(f), "{f}");
+    }
+    // ... and just outside: the 14.0995-14.1005 beacon gap, and the ordinary
+    // data and phone parts of the same bands.
+    for f in [3_584_999, 3_600_001, 7_099_999, 7_105_001, 14_099_600, 14_100_400, 14_112_001, 14_200_000, 21_100_001, 28_119_999, 28_189_001, 146_000_000] {
+        assert!(!lock.allows(f), "{f}");
+    }
 }
 
 #[test]
