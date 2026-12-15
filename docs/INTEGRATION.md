@@ -130,3 +130,33 @@ licence and country (the BBS band list was **not** checked against the rule
 text; read Part 97 or your national equivalent before adding HF), and a
 check that the radio is on the right frequency and mode for what you are
 about to send.
+
+## Memory
+
+Measured on 2026-12-15 from `libopen705_modes.a` built for `armv7a-none-eabihf`
+(release), with `llvm-size` and `llvm-nm`. These are the sizes of the whole
+archive before the linker drops what is never called, so a real image is
+smaller in code. Statics only; stack use was not measured.
+
+| What | Size | Where |
+|---|---|---|
+| Code, all crates | about 650 kB | flash |
+| Initialised statics (`.data`) | about 40 kB | flash and RAM |
+| Zero-initialised statics (`.bss`) | about 1.34 MB | RAM only |
+| of which WSPR receiver | 911 kB | RAM only |
+| of which FT8 receiver | 398 kB | RAM only |
+| of which logbook (256 contacts) | 35 kB | RAM only |
+
+The two receivers are by far the biggest. They are only needed while a slot
+is being received; if RAM is tight they can share one buffer (not done:
+the WSPR and FT8 front ends have different spectrogram layouts).
+
+Keep large state all-zero at start. A static that has any non-zero initial
+byte goes to `.data` and adds its whole size to the firmware image; the FT8
+receiver was once 398 kB of flash because the transmit modulator (which
+starts "finished") shared its static. They are separate statics now
+(`RX` and `TX` in `ft8_if.rs`). After changing a static, re-run:
+
+    cargo build --release -p open705-ffi --target armv7a-none-eabihf
+    llvm-size target/armv7a-none-eabihf/release/libopen705_modes.a
+    llvm-nm --size-sort --print-size -S target/armv7a-none-eabihf/release/libopen705_modes.a | grep -E " [dD] "

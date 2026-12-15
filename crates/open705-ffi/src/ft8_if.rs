@@ -13,31 +13,48 @@ use ft8::rx::{Receiver, Spot, MAX_SPOTS};
 /// Frequency samples per mic sample (Open705 `LINK_TX_PER`).
 pub const LINK_TX_PER: usize = 3;
 
-struct Inner {
-    tx: Modulator,
-    have_message: bool,
-    symbols: [u8; ft8::SYMBOLS],
+/// Receive state. All zeros at start, so it lives in .bss and costs no flash.
+struct Rx {
     rx: Receiver,
     spots: [Option<Spot>; MAX_SPOTS],
     n: usize,
 }
 
-struct Global(UnsafeCell<Inner>);
-// One task only.
-unsafe impl Sync for Global {}
+/// Transmit state. Kept apart from the receiver: the modulator starts out
+/// "finished" (a non-zero value), which would move everything it shares a
+/// static with from .bss into .data, and 400 kB into the firmware image.
+struct Tx {
+    tx: Modulator,
+    have_message: bool,
+    symbols: [u8; ft8::SYMBOLS],
+}
 
-static G: Global = Global(UnsafeCell::new(Inner {
-    tx: Modulator::new(),
-    have_message: false,
-    symbols: [0; ft8::SYMBOLS],
+struct GlobalRx(UnsafeCell<Rx>);
+struct GlobalTx(UnsafeCell<Tx>);
+// One task only.
+unsafe impl Sync for GlobalRx {}
+unsafe impl Sync for GlobalTx {}
+
+static RX: GlobalRx = GlobalRx(UnsafeCell::new(Rx {
     rx: Receiver::new(),
     spots: [None; MAX_SPOTS],
     n: 0,
 }));
 
-fn st() -> &'static mut Inner {
+static TX: GlobalTx = GlobalTx(UnsafeCell::new(Tx {
+    tx: Modulator::new(),
+    have_message: false,
+    symbols: [0; ft8::SYMBOLS],
+}));
+
+fn st() -> &'static mut Rx {
     // SAFETY: single task, no re-entry.
-    unsafe { &mut *G.0.get() }
+    unsafe { &mut *RX.0.get() }
+}
+
+fn txs() -> &'static mut Tx {
+    // SAFETY: single task, no re-entry.
+    unsafe { &mut *TX.0.get() }
 }
 
 /// One decoded message.
@@ -155,7 +172,7 @@ pub unsafe extern "C" fn o705_ft8_set_message(text: *const c_char) -> c_int {
     if unsafe { o705_ft8_encode(text, sym.as_mut_ptr()) } != 0 {
         return -1;
     }
-    let s = st();
+    let s = txs();
     s.symbols = sym;
     s.have_message = true;
     0
@@ -165,7 +182,7 @@ pub unsafe extern "C" fn o705_ft8_set_message(text: *const c_char) -> c_int {
 /// (0..3000). The eight tones span 44 Hz.
 #[no_mangle]
 pub extern "C" fn o705_ft8_set_offset_hz(hz: c_int) {
-    st().tx.set_offset_hz(hz);
+    txs().tx.set_offset_hz(hz);
 }
 
 /// Seconds from `unix_seconds` (UTC) to the next 15 s slot start. 0 if it
@@ -178,20 +195,20 @@ pub extern "C" fn o705_ft8_seconds_to_slot(unix_seconds: u32) -> u32 {
 /// Symbols sent so far in this transmission (0..=79).
 #[no_mangle]
 pub extern "C" fn o705_ft8_symbols_sent() -> c_int {
-    st().tx.symbols_sent() as c_int
+    txs().tx.symbols_sent() as c_int
 }
 
 /// 1 while a transmission is going out.
 #[no_mangle]
 pub extern "C" fn o705_ft8_tx_pending() -> c_int {
-    st().tx.busy() as c_int
+    txs().tx.busy() as c_int
 }
 
 /// Begin the transmission from symbol 0. Without a message set, nothing
 /// is sent (`tx_sample` returns 0 at once).
 #[no_mangle]
 pub extern "C" fn o705_ft8_tx_start() {
-    let s = st();
+    let s = txs();
     if s.have_message {
         let syms = s.symbols;
         s.tx.start(&syms);
@@ -212,7 +229,7 @@ pub unsafe extern "C" fn o705_ft8_tx_sample(_mic: i16, out: *mut i16) -> c_int {
         return 0;
     }
     let o = unsafe { core::slice::from_raw_parts_mut(out, LINK_TX_PER) };
-    let m = &mut st().tx;
+    let m = &mut txs().tx;
     if !m.busy() {
         o.fill(0);
         return 0;
@@ -226,7 +243,7 @@ pub unsafe extern "C" fn o705_ft8_tx_sample(_mic: i16, out: *mut i16) -> c_int {
 /// End the transmission now.
 #[no_mangle]
 pub extern "C" fn o705_ft8_tx_stop() {
-    st().tx.abort();
+    txs().tx.abort();
 }
 
 #[cfg(test)]
