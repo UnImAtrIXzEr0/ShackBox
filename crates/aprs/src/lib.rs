@@ -22,6 +22,7 @@ pub mod ax25;
 pub mod crc;
 pub mod hdlc;
 pub mod parse;
+pub mod smartbeacon;
 pub mod stations;
 
 /// Discriminator and transmit sample rate, Hz (Open705 `LINK_RATE`).
