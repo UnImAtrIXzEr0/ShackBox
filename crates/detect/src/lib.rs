@@ -49,6 +49,8 @@ pub enum Mode {
     Ft8,
     /// BPSK at 31.25 baud.
     Psk31,
+    /// BPSK at 62.5 baud.
+    Psk63,
     /// WSPR: four tones 1.46 Hz apart, steady level.
     Wspr,
     /// Something is there; none of the rules fits.
@@ -176,7 +178,14 @@ impl Detector {
             }
         }
         // PSK31 idling (a reversal every symbol) is two lines 31.25 Hz apart.
-        let twin = peaks[1..np].iter().any(|q| ((q.centre_hz - peaks[0].centre_hz).abs() - 31.25).abs() < 8.0 && q.power * 10.0 >= peaks[0].power);
+        // PSK63 idles in two lines 62.5 Hz apart.
+        let twin = peaks[1..np].iter().any(|q| {
+            let d = (q.centre_hz - peaks[0].centre_hz).abs();
+            (((d - 31.25).abs() < 8.0) && q.power * 10.0 >= peaks[0].power)
+                // Idle PSK63's two lines are equal and exactly 62.5 Hz apart:
+                // not two stations that happen to be near.
+                || (((d - 62.5).abs() < 5.0) && q.power * 3.0 >= peaks[0].power)
+        });
         self.single(&peaks[0], twin)
     }
 
@@ -447,11 +456,16 @@ impl Detector {
             }
             return mk(Mode::Unknown, 30);
         }
-        // Keyed on and off. PSK31 is dips at its 31.25 baud symbol clock.
+        // Keyed on and off. PSK31 and PSK63 are dips at their symbol clocks,
+        // 31.25 and 62.5 Hz: the stronger line says which.
         if twin || (PSK_MIN_HZ..=PSK_MAX_HZ).contains(&p.width_hz) {
-            let line = clock_line(&self.env_a, 31.25);
-            if line > PSK_CLOCK {
-                return mk(Mode::Psk31, (40.0 + 2.0 * line).min(90.0) as u8);
+            let line31 = clock_line(&self.env_a, 31.25);
+            let line63 = clock_line(&self.env_a, 62.5);
+            if line63 > PSK_CLOCK && line63 > line31 {
+                return mk(Mode::Psk63, (40.0 + 2.0 * line63).min(90.0) as u8);
+            }
+            if line31 > PSK_CLOCK {
+                return mk(Mode::Psk31, (40.0 + 2.0 * line31).min(90.0) as u8);
             }
         }
         if st.short < HELL_SHORT_MS && st.rate > HELL_RATE {

@@ -6,7 +6,7 @@
  * radio or on real audio; the SSB audio tap is not in Open705 yet.
  *
  * Modes: noise, a steady narrow tone, CW, RTTY
- * (170, 200, 425, 850 Hz shift), AFSK 1200 (packet, APRS), Hell, FT8, PSK31, WSPR. Where the
+ * (170, 200, 425, 850 Hz shift), AFSK 1200 (packet, APRS), Hell, FT8, PSK31, PSK63, WSPR. Where the
  * signal is too weak for the rules it says unknown (or noise), not a guess.
  * The confidence is the margin of the rules (0..100), not a probability.
  * Integers and pointers only. */
@@ -29,7 +29,8 @@ enum {
     O705_DET_FT8 = 6,
     O705_DET_UNKNOWN = 7,
     O705_DET_PSK31 = 8,
-    O705_DET_WSPR = 9
+    O705_DET_WSPR = 9,
+    O705_DET_PSK63 = 10
 };
 
 int  o705_detect_push(const int16_t *x, int n);   /* 1 when a new answer is ready */

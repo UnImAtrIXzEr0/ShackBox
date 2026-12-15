@@ -126,8 +126,13 @@ fn ft8(base: f64) -> Vec<i16> {
 /// BPSK at 31.25 baud: a phase reversal for each zero bit, amplitude following
 /// a raised cosine through every reversal (so the level dips to nothing).
 fn psk31(freq: f64, idle: bool) -> Vec<i16> {
+    psk(freq, 31.25, idle)
+}
+
+/// The same at any baud rate (PSK63 is 62.5).
+fn psk(freq: f64, baud: f64, idle: bool) -> Vec<i16> {
     let mut rng = Rng(99);
-    let sym = (FS / 31.25) as usize; // 384
+    let sym = (FS / baud) as usize; // 384 at 31.25
     let mut out = Vec::new();
     let mut ph = 0.0f64;
     let mut sign = 1.0f64;
@@ -205,6 +210,8 @@ fn signals() -> Vec<(&'static str, Mode, Vec<i16>)> {
         ("carrier", Mode::Carrier, carrier(1000.0)),
         ("psk31 idle", Mode::Psk31, psk31(1000.0, true)),
         ("psk31 data", Mode::Psk31, psk31(1400.0, false)),
+        ("psk63 data", Mode::Psk63, psk(1300.0, 62.5, false)),
+        ("psk63 idle", Mode::Psk63, psk(1700.0, 62.5, true)),
         ("wspr", Mode::Wspr, wspr(1500.0)),
     ]
 }
@@ -407,9 +414,11 @@ fn narrow_lines_among_other_stations_and_noise_are_not_called_hell_or_cw() {
     // A busy WSPR band: three stations within 150 Hz and noise. Their sum
     // looks keyed through an ordinary envelope; it is the narrow four-tone
     // line that says WSPR.
+    // (Not 62.5 Hz apart: two equal lines that far apart are what an idling
+    // PSK63 looks like, and would be called that.)
     let a = wspr(1440.0);
-    let b = wspr(1500.0);
-    let c = wspr(1555.0);
+    let b = wspr(1510.0);
+    let c = wspr(1590.0);
     let n = a.len().min(b.len()).min(c.len());
     let sum: Vec<i16> = (0..n).map(|i| (a[i] as i32 / 2 + b[i] as i32 / 2 + c[i] as i32 / 3) as i16).collect();
     let mut steady = 0;
@@ -421,4 +430,19 @@ fn narrow_lines_among_other_stations_and_noise_are_not_called_hell_or_cw() {
         }
     }
     assert!(steady >= 4, "{steady} of 6 windows named as a steady signal");
+}
+
+#[test]
+fn psk63_is_named_with_and_without_data_and_psk31_is_not_called_psk63() {
+    for (name, sig, want) in [
+        ("psk63 data", psk(1300.0, 62.5, false), Mode::Psk63),
+        ("psk63 idle", psk(1700.0, 62.5, true), Mode::Psk63),
+        ("psk31 data", psk(1300.0, 31.25, false), Mode::Psk31),
+        ("psk31 idle", psk(1700.0, 31.25, true), Mode::Psk31),
+    ] {
+        for (snr, seed) in [(20.0, 1), (10.0, 2), (5.0, 3)] {
+            let r = run(&at_snr(&sig, snr, seed, 0));
+            assert_eq!(r.mode, want, "{name} at {snr} dB: {r:?}");
+        }
+    }
 }

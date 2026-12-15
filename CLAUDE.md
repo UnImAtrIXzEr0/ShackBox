@@ -257,11 +257,11 @@ Done (phase 1 start), PC-tested only:
   (CW against Hell: shortest marks 8 ms against 30 ms or more) and a gate
   against a quiet part of the spectrum. C interface `open705_detect.h`
   (`o705_detect_*`, 262 kB bss). It only guesses: the screen must offer, never
-  switch or transmit on it. Not done: SSTV, PSK63/QPSK31, DMR and the other
+  switch or transmit on it. Not done: SSTV, QPSK31, DMR and the other
   voice modes, packet at 9600, real audio, voice recordings, two signals at once,
   slot timing for FT8/WSPR, sharing the receivers' buffers. WSPR is named in
   about half of the six second windows (the rest read as carrier or unknown);
-  PSK31 is found by its 31.25 Hz level dips.
+  PSK31 is found by its 31.25 Hz level dips, PSK63 (code 10) by 62.5 Hz dips or, idle, two lines 62.5 Hz apart (so two equal stations exactly 62.5 Hz apart read as PSK63).
 
 ## Packet terminal and BBS
 

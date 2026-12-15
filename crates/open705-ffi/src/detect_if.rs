@@ -38,6 +38,7 @@ fn code(m: Mode) -> c_int {
         Mode::Unknown => 7,
         Mode::Psk31 => 8,
         Mode::Wspr => 9,
+        Mode::Psk63 => 10,
     }
 }
 
