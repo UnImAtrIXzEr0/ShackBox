@@ -13,7 +13,7 @@ Open705 or run on a 705.
 
 | Path | What |
 | --- | --- |
-| `crates/aprs` | AFSK 1200 modem, HDLC, AX.25, APRS parsing (plain, compressed, Mic-E, objects, messages, status), station table |
+| `crates/aprs` | AFSK 1200 modem, HDLC, AX.25, APRS parsing (plain, compressed, Mic-E, objects, messages, status), station table, SmartBeaconing, digipeater, map geometry |
 | `crates/cw` | Morse table and prosigns, text keyer (WPM, Farnsworth, weight), adaptive CW decoder |
 | `crates/wspr` | WSPR type 1 encoder (packing, FEC, 162 symbols) and a frequency modulator for Open705's transmit path |
 | `crates/ax25link` | AX.25 v2.0 connected mode: windowed I frames, flow control, retries, digipeater paths |
