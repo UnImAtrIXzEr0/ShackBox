@@ -36,6 +36,8 @@ fn code(m: Mode) -> c_int {
         Mode::Hell => 5,
         Mode::Ft8 => 6,
         Mode::Unknown => 7,
+        Mode::Psk31 => 8,
+        Mode::Wspr => 9,
     }
 }
 
@@ -70,7 +72,7 @@ pub extern "C" fn o705_detect_reset() {
 }
 
 /// The latest answer: returns the mode code (0 noise, 1 carrier, 2 CW, 3 RTTY,
-/// 4 AFSK 1200, 5 Hell, 6 FT8, 7 unknown), or -1 when there is none yet. Each
+/// 4 AFSK 1200, 5 Hell, 6 FT8, 7 unknown, 8 PSK31, 9 WSPR), or -1 when there is none yet. Each
 /// pointer may be null.
 ///
 /// # Safety

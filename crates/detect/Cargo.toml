@@ -15,3 +15,4 @@ rtty = { path = "../rtty" }
 hell = { path = "../hell" }
 ft8 = { path = "../ft8" }
 aprs = { path = "../aprs" }
+wspr = { path = "../wspr" }

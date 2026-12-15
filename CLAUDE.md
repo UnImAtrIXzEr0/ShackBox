@@ -249,16 +249,18 @@ Done (phase 1 start), PC-tested only:
   the SSB audio paths. The first two columns can be wrong.
 - **Automatic mode detection** (`crates/detect`): first version done, PC-tested
   on synthetic signals only. Six seconds of 12 kHz audio in; out comes noise,
-  carrier, CW, RTTY (with the shift), AFSK 1200, Hell or FT8, with a
+  carrier, CW, RTTY (with the shift), AFSK 1200, Hell, FT8, PSK31 or WSPR, with a
   confidence, or "unknown" when the signal is too weak or matches nothing. It
   uses a Welch spectrum, a noise floor by median, peak pairs and their
   envelopes' correlation (RTTY), the keying statistics of the strongest peak
   (CW against Hell: shortest marks 8 ms against 30 ms or more) and a gate
   against a quiet part of the spectrum. C interface `open705_detect.h`
   (`o705_detect_*`, 262 kB bss). It only guesses: the screen must offer, never
-  switch or transmit on it. Not done: WSPR, PSK31, SSTV, DMR and the other
+  switch or transmit on it. Not done: SSTV, PSK63/QPSK31, DMR and the other
   voice modes, packet at 9600, real audio, voice recordings, two signals at once,
-  slot timing for FT8/WSPR, sharing the receivers' buffers.
+  slot timing for FT8/WSPR, sharing the receivers' buffers. WSPR is named in
+  about half of the six second windows (the rest read as carrier or unknown);
+  PSK31 is found by its 31.25 Hz level dips.
 
 ## Packet terminal and BBS
 

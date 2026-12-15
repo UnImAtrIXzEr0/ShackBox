@@ -123,6 +123,43 @@ fn ft8(base: f64) -> Vec<i16> {
     tone_audio(f, 6000.0)
 }
 
+/// BPSK at 31.25 baud: a phase reversal for each zero bit, amplitude following
+/// a raised cosine through every reversal (so the level dips to nothing).
+fn psk31(freq: f64, idle: bool) -> Vec<i16> {
+    let mut rng = Rng(99);
+    let sym = (FS / 31.25) as usize; // 384
+    let mut out = Vec::new();
+    let mut ph = 0.0f64;
+    let mut sign = 1.0f64;
+    let mut prev = 1.0f64;
+    while out.len() < LEN {
+        // A zero bit reverses the phase; idle is all zeros.
+        let zero = idle || rng.next() < 0.5;
+        let next = if zero { -sign } else { sign };
+        for i in 0..sym {
+            let t = i as f64 / sym as f64;
+            let amp = if zero { (std::f64::consts::PI * t).cos() * 0.5 + 0.5 } else { 1.0 };
+            // Reversal: the amplitude comes down to zero at the symbol edge
+            // and goes up with the new sign.
+            let level = if zero { if t < 0.5 { sign * (std::f64::consts::PI * t).cos() } else { next * -(std::f64::consts::PI * t).cos() } } else { sign };
+            let _ = (amp, prev);
+            ph += 2.0 * std::f64::consts::PI * freq / FS;
+            out.push((6000.0 * level * ph.sin()) as i16);
+        }
+        prev = sign;
+        sign = next;
+    }
+    out
+}
+
+fn wspr(base: f64) -> Vec<i16> {
+    let p = wspr::pack("W1BAW", "FN42", 30).unwrap();
+    let sym = wspr::encode(p);
+    let n = (0.6827 * FS) as usize;
+    let f = sym.iter().flat_map(|&s| std::iter::repeat_n(base + 1.4648 * s as f64, n));
+    tone_audio(f, 6000.0)
+}
+
 fn carrier(freq: f64) -> Vec<i16> {
     tone_audio(std::iter::repeat_n(freq, LEN), 6000.0)
 }
@@ -166,6 +203,9 @@ fn signals() -> Vec<(&'static str, Mode, Vec<i16>)> {
         ("hell", Mode::Hell, hell(980.0)),
         ("ft8", Mode::Ft8, ft8(1500.0)),
         ("carrier", Mode::Carrier, carrier(1000.0)),
+        ("psk31 idle", Mode::Psk31, psk31(1000.0, true)),
+        ("psk31 data", Mode::Psk31, psk31(1400.0, false)),
+        ("wspr", Mode::Wspr, wspr(1500.0)),
     ]
 }
 
@@ -207,7 +247,19 @@ fn windows(sig: &[i16], snr: f64) -> Vec<Detection> {
 fn every_mode_is_named_right_at_ten_db_and_zero_db() {
     for snr in [20.0, 10.0, 0.0] {
         for (name, want, sig) in signals() {
-            for r in windows(&sig, snr) {
+            let rs = windows(&sig, snr);
+            if want == Mode::Wspr {
+                // Some six second stretches of WSPR use only a couple of
+                // neighbouring tones and look like a carrier: those may be
+                // "carrier" or "unknown", but most are named.
+                let named = rs.iter().filter(|r| r.mode == Mode::Wspr).count();
+                assert!(named * 2 >= rs.len(), "{name} at {snr} dB named in {named} of {}: {rs:?}", rs.len());
+                for r in &rs {
+                    assert!(matches!(r.mode, Mode::Wspr | Mode::Carrier | Mode::Unknown), "{name} at {snr} dB: {r:?}");
+                }
+                continue;
+            }
+            for r in rs {
                 assert_eq!(r.mode, want, "{name} at {snr} dB: {r:?}");
                 assert!(r.confidence >= 50, "{name} at {snr} dB: {r:?}");
             }
@@ -222,7 +274,7 @@ fn a_weak_signal_is_never_called_another_mode() {
     for snr in [-5.0, -10.0, -15.0, -20.0] {
         for (name, want, sig) in signals() {
             for r in windows(&sig, snr) {
-                let ok = r.mode == want || matches!(r.mode, Mode::Unknown | Mode::Noise);
+                let ok = r.mode == want || matches!(r.mode, Mode::Unknown | Mode::Noise) || (want == Mode::Wspr && r.mode == Mode::Carrier);
                 assert!(ok, "{name} at {snr} dB read as {r:?}");
             }
         }
@@ -279,7 +331,7 @@ fn voice_like_sound_is_not_taken_for_a_digital_mode() {
             })
             .collect();
         let r = run(&sig);
-        assert!(!matches!(r.mode, Mode::Rtty | Mode::Cw | Mode::Ft8 | Mode::Afsk1200 | Mode::Hell), "pitch {pitch}: {r:?}");
+        assert!(!matches!(r.mode, Mode::Rtty | Mode::Cw | Mode::Ft8 | Mode::Afsk1200 | Mode::Hell | Mode::Psk31 | Mode::Wspr), "pitch {pitch}: {r:?}");
     }
 }
 
@@ -302,4 +354,37 @@ fn the_answer_comes_once_every_six_seconds_and_not_before() {
     d.reset();
     assert!(d.push(&sig[..WINDOW - 1]).is_none());
     assert!(d.push(&sig[..1]).is_some());
+}
+
+#[test]
+fn a_plain_carrier_is_never_called_wspr_and_wspr_is_never_called_a_data_mode() {
+    // At every offset into the signal and several levels.
+    let c = carrier(1000.0);
+    for snr in [30.0, 10.0, 0.0] {
+        for k in 0..10 {
+            let r = run(&at_snr(&c, snr, k, k as usize * 7919));
+            assert_eq!(r.mode, Mode::Carrier, "{snr} dB offset {k}: {r:?}");
+        }
+    }
+    let w = wspr(1500.0);
+    let mut named = 0;
+    for k in 0..12 {
+        let r = run(&at_snr(&w, 10.0, k, k as usize * 71_993));
+        assert!(matches!(r.mode, Mode::Wspr | Mode::Carrier | Mode::Unknown), "offset {k}: {r:?}");
+        named += (r.mode == Mode::Wspr) as usize;
+    }
+    assert!(named >= 4, "named WSPR in only {named} of 12 windows");
+}
+
+#[test]
+fn psk31_is_found_with_and_without_data_and_not_confused_with_cw() {
+    for idle in [true, false] {
+        for f in [700.0, 1400.0, 2300.0] {
+            let r = run(&at_snr(&psk31(f, idle), 15.0, 3, 5000));
+            assert_eq!(r.mode, Mode::Psk31, "idle {idle} at {f}: {r:?}");
+        }
+    }
+    // CW at the speed whose dot rate has a harmonic on 31.25 Hz is still CW.
+    let r = run(&at_snr(&cw(900.0, 25.0), 15.0, 3, 5000));
+    assert_eq!(r.mode, Mode::Cw, "{r:?}");
 }

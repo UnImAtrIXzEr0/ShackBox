@@ -46,6 +46,10 @@ pub enum Mode {
     Afsk1200,
     Hell,
     Ft8,
+    /// BPSK at 31.25 baud.
+    Psk31,
+    /// WSPR: four tones 1.46 Hz apart, steady level.
+    Wspr,
     /// Something is there; none of the rules fits.
     Unknown,
 }
@@ -170,7 +174,9 @@ impl Detector {
                 return Detection { mode: Mode::Unknown, confidence: 40, freq_hz: peaks[0].centre_hz as u16, shift_hz: 0 };
             }
         }
-        self.single(&peaks[0])
+        // PSK31 idling (a reversal every symbol) is two lines 31.25 Hz apart.
+        let twin = peaks[1..np].iter().any(|q| ((q.centre_hz - peaks[0].centre_hz).abs() - 31.25).abs() < 8.0 && q.power * 10.0 >= peaks[0].power);
+        self.single(&peaks[0], twin)
     }
 
     /// Welch average of the power spectrum.
@@ -288,6 +294,54 @@ impl Detector {
         }
     }
 
+    /// Span, Hz, of the lines near `f_hz`, from a direct transform of the
+    /// whole window at 0.25 Hz steps over +-10 Hz (resolution about 0.3 Hz): a
+    /// carrier is a single line, WSPR's four tones spread over 4 Hz.
+    fn fine_width(&self, f_hz: f32) -> f32 {
+        const STEPS: usize = 81;
+        let mut p = [0.0f32; STEPS];
+        let fs = RATE as f32;
+        for (k, pk) in p.iter_mut().enumerate() {
+            let f = f_hz - 10.0 + 0.25 * k as f32;
+            let w = 2.0 * core::f32::consts::PI * f / fs;
+            let (wc, ws) = (libm::cosf(w), libm::sinf(w));
+            let (mut c, mut s) = (1.0f32, 0.0f32);
+            let (mut re, mut im) = (0.0f32, 0.0f32);
+            // A Hann window by recurrence-free evaluation every 64 samples.
+            let mut win = 0.0f32;
+            for (n, &x) in self.audio.iter().enumerate() {
+                if n % 64 == 0 {
+                    win = 0.5 - 0.5 * libm::cosf(2.0 * core::f32::consts::PI * n as f32 / WINDOW as f32);
+                }
+                let v = x as f32 * win;
+                re += v * c;
+                im -= v * s;
+                let nc = c * wc - s * ws;
+                s = s * wc + c * ws;
+                c = nc;
+                if n % 2048 == 2047 {
+                    let r = 1.0 / libm::sqrtf(c * c + s * s);
+                    c *= r;
+                    s *= r;
+                }
+            }
+            *pk = re * re + im * im;
+        }
+        let (mut m, mut mi) = (0.0f32, 0usize);
+        for (i, &v) in p.iter().enumerate() {
+            if v > m {
+                m = v;
+                mi = i;
+            }
+        }
+        // The span of every line above -13 dB, gaps between lines included:
+        // WSPR's tones are separate lines 1.46 Hz apart.
+        let _ = mi;
+        let first = p.iter().position(|&v| v > 0.05 * m).unwrap_or(0);
+        let last = p.iter().rposition(|&v| v > 0.05 * m).unwrap_or(0);
+        (last - first + 1) as f32 * 0.25
+    }
+
     /// A frequency far from the signal where only noise is, or `None`.
     fn quiet_frequency(&self, peak_bin: usize) -> Option<f32> {
         let floor = self.noise_floor_cached;
@@ -335,7 +389,7 @@ impl Detector {
     }
 
     /// One strongest peak: carrier, CW, Hell, FT8?
-    fn single(&mut self, p: &Peak) -> Detection {
+    fn single(&mut self, p: &Peak, twin: bool) -> Detection {
         // Centred on the whole signal and wide enough for keying at Hell's
         // rate and for all of an FT8 signal's tones.
         let f = p.centre_hz;
@@ -356,6 +410,10 @@ impl Detector {
         if st.depth > STEADY_DEPTH {
             // Not keyed.
             if p.width_hz < CARRIER_MAX_HZ {
+                let w = self.fine_width(p.centre_hz);
+                if (WSPR_MIN_HZ..=WSPR_MAX_HZ).contains(&w) {
+                    return mk(Mode::Wspr, 65);
+                }
                 return mk(Mode::Carrier, 70);
             }
             if (FT8_MIN_HZ..=FT8_MAX_HZ).contains(&p.width_hz) {
@@ -364,7 +422,13 @@ impl Detector {
             }
             return mk(Mode::Unknown, 30);
         }
-        // Keyed on and off.
+        // Keyed on and off. PSK31 is dips at its 31.25 baud symbol clock.
+        if twin || (PSK_MIN_HZ..=PSK_MAX_HZ).contains(&p.width_hz) {
+            let line = clock_line(&self.env_a, 31.25);
+            if line > PSK_CLOCK {
+                return mk(Mode::Psk31, (40.0 + 2.0 * line).min(90.0) as u8);
+            }
+        }
         if st.short < HELL_SHORT_MS && st.rate > HELL_RATE {
             return mk(Mode::Hell, 60);
         }
@@ -386,6 +450,13 @@ const RTTY_CORR: f32 = -0.15;
 /// The 95th percentile of the signal's envelope over the mean of a quiet
 /// band's: less than this and it is too weak to classify.
 const WEAK_RATIO: f32 = 5.0;
+/// WSPR's four tones spread 4.4 Hz; a carrier's line is under 1 Hz.
+const WSPR_MIN_HZ: f32 = 2.5;
+const WSPR_MAX_HZ: f32 = 9.0;
+/// PSK31's width at -10 dB and how far its clock line must stand up.
+const PSK_MIN_HZ: f32 = 20.0;
+const PSK_MAX_HZ: f32 = 90.0;
+const PSK_CLOCK: f32 = 6.0;
 const STEADY_DEPTH: f32 = 0.5;
 /// A carrier's -10 dB width is the window's main lobe, about four bins.
 const CARRIER_MAX_HZ: f32 = 2.5 * BIN_HZ + 4.0;
@@ -489,6 +560,24 @@ fn kth(a: &mut [u16], k: usize) -> u16 {
         a.swap(i, m);
     }
     a[k]
+}
+
+/// How far the envelope's power at `hz` stands above its power a fifth lower
+/// and a fifth higher: a symbol clock shows as a line.
+fn clock_line(e: &[f32; ENV_N], hz: f32) -> f32 {
+    let power = |f: f32| -> f32 {
+        let w = 2.0 * core::f32::consts::PI * f / ENV_RATE as f32;
+        let (mut re, mut im) = (0.0f32, 0.0f32);
+        let mean = e.iter().map(|v| v * v).sum::<f32>() / ENV_N as f32;
+        for (n, &v) in e.iter().enumerate() {
+            let x = v * v - mean;
+            re += x * libm::cosf(w * n as f32);
+            im += x * libm::sinf(w * n as f32);
+        }
+        re * re + im * im
+    };
+    let side = 0.5 * (power(hz * 0.8) + power(hz * 1.2));
+    power(hz) / side.max(1e-9)
 }
 
 fn correlation(a: &[f32; ENV_N], b: &[f32; ENV_N]) -> f32 {

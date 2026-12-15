@@ -25,7 +25,7 @@ Open705 does not have yet.
 | `crates/antenna` | Contained SWR sweep using the radio's own SWR bridge: plan limits, state machine, analysis |
 | `crates/rtty` | RTTY: ITA2 Baudot tables, an FSK decoder (45.45, 50, 75, 100 baud; mark/space and two noise reference channels) and a transmit modulator for the 24 kHz path |
 | `crates/hell` | Feld Hell (Hellschreiber): our own 5x7 font, a keyed-tone audio transmitter and a picture receiver (columns of grey pixels, with a clock loop that follows the sender's rate) |
-| `crates/detect` | Mode detector: from six seconds of 12 kHz audio, guesses noise, carrier, CW, RTTY (with shift), AFSK 1200, Hell or FT8 from the spectrum, the keying and the way tone pairs alternate |
+| `crates/detect` | Mode detector: from six seconds of 12 kHz audio, guesses noise, carrier, CW, RTTY (with shift), AFSK 1200, Hell, FT8, PSK31 or WSPR from the spectrum, the keying and the way tone pairs alternate |
 | `crates/open705-ffi` | C interface (`include/open705_*.h`), the `dv_aprs`, `dv_wspr`, `dv_ft8` and `dv_rtty` modes (`c/*_mode.c`), host C tests |
 | `docs/INTEGRATION.md` | How to link it into Open705, the float-ABI rule, what to measure on the radio |
 | `docs/OPEN705_ISSUE.md` | Draft feature issue for Open705 (agree before coding, per their rules) |
@@ -128,9 +128,16 @@ cargo build --release -p open705-ffi --target armv7a-none-eabihf   # the IC-705 
   sound (harmonics of a 120, 170 or 200 Hz pitch, with syllable-rate level
   changes and noise) is not named as a digital mode: the first version called
   it CW, and a rule against several strong tones apart fixed that.
+- PSK31 (with data and idling, whose spectrum is two lines 31 Hz apart) is
+  named at 20, 10 and 0 dB, by the clock line its phase reversals put in the
+  signal's level. WSPR is named by the spread of its four tones (about 4 Hz,
+  seen with a fine transform over the six seconds): in about half of the
+  six second windows. The rest come out as "carrier" or "unknown", because a
+  stretch of WSPR that happens to use two neighbouring tones looks like a
+  plain carrier; a real carrier was never called WSPR (30 windows).
 - Not tried: real receiver audio, voice recordings, two signals at once, CW
-  sent by hand, PSK31, SSTV, WSPR (it looks like a carrier at this
-  resolution), slot timing, fading. The mode names are guesses to offer.
+  sent by hand, SSTV, slot timing, fading, PSK63 or QPSK31. The mode names are
+  guesses to offer.
 
 ## License
 

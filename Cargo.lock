@@ -41,6 +41,7 @@ dependencies = [
  "hell",
  "libm",
  "rtty",
+ "wspr",
 ]
 
 [[package]]
