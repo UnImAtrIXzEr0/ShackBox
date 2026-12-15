@@ -1,0 +1,446 @@
+//! The C side of the Rust modes, for Open705's ARM program.
+//!
+//! The first five functions have the exact shapes of `struct dv_mode` in
+//! Open705's `src/modes/modes.h`, so `c/aprs_mode.c` fills one with them.
+//! No function takes or returns a float or double by value: Open705 uses
+//! the soft-float calling convention and this library is built hard-float
+//! (see .cargo/config.toml), and with integers and pointers only the two
+//! agree. Keep it that way when adding functions.
+//!
+//! The rest is for the APRS screens: your call and path, sending a beacon
+//! or a message, frames heard, and the station table for the map.
+//!
+//! Open705 runs a mode from one task, so the state is a single global used
+//! from that task only. Call nothing here from an interrupt.
+#![cfg_attr(target_os = "none", no_std)]
+
+use aprs::ax25::{self, Addr, SliceWriter};
+use aprs::Aprs;
+use core::cell::UnsafeCell;
+use core::ffi::{c_char, c_int, CStr};
+
+/// Transmit frequency samples per mic sample (Open705 `LINK_TX_PER`).
+pub const LINK_TX_PER: usize = 3;
+const MAX_PATH: usize = 4;
+
+/// Called for each good frame with its TNC2 text, NUL-terminated.
+pub type FrameCallback = Option<unsafe extern "C" fn(tnc2: *const c_char, len: c_int)>;
+
+struct State {
+    aprs: Aprs,
+    ready: bool,
+    call: Addr,
+    path: [Addr; MAX_PATH],
+    n_path: usize,
+    on_frame: FrameCallback,
+    msg_id: u16,
+}
+
+struct Global(UnsafeCell<State>);
+// Open705 calls these from one task only (see the module comment).
+unsafe impl Sync for Global {}
+
+static G: Global = Global(UnsafeCell::new(State {
+    aprs: Aprs::new(),
+    ready: false,
+    call: Addr {
+        call: *b"N0CALL",
+        ssid: 0,
+        flag: false,
+    },
+    path: [Addr {
+        call: [b' '; 6],
+        ssid: 0,
+        flag: false,
+    }; MAX_PATH],
+    n_path: 0,
+    on_frame: None,
+    msg_id: 0,
+}));
+
+fn st() -> &'static mut State {
+    // SAFETY: single task, no re-entry (module comment).
+    let s = unsafe { &mut *G.0.get() };
+    if !s.ready {
+        s.aprs.init();
+        if let Some(a) = Addr::parse("WIDE1-1") {
+            s.path[0] = a;
+        }
+        if let Some(a) = Addr::parse("WIDE2-1") {
+            s.path[1] = a;
+        }
+        s.n_path = 2;
+        s.ready = true;
+    }
+    s
+}
+
+unsafe fn cstr<'a>(p: *const c_char) -> Option<&'a str> {
+    if p.is_null() {
+        return None;
+    }
+    unsafe { CStr::from_ptr(p) }.to_str().ok()
+}
+
+// ---- struct dv_mode -------------------------------------------------------
+
+/// Start receiving: reset the modem (the station table is kept).
+#[no_mangle]
+pub extern "C" fn o705_aprs_rx_start() {
+    let s = st();
+    s.aprs.demod.init();
+    s.aprs.hdlc.reset();
+}
+
+/// The FM discriminator at 24 kHz, 5 units a Hz.
+///
+/// # Safety
+/// `x` points to `n` samples.
+#[no_mangle]
+pub unsafe extern "C" fn o705_aprs_rx_samples(x: *const i16, n: c_int) {
+    if x.is_null() || n <= 0 {
+        return;
+    }
+    let samples = unsafe { core::slice::from_raw_parts(x, n as usize) };
+    let s = st();
+    let cb = s.on_frame;
+    s.aprs.rx_samples(samples, &mut |frame| {
+        if let (Some(cb), Some(f)) = (cb, ax25::Frame::decode(frame)) {
+            let mut buf = [0u8; 400];
+            let mut w = SliceWriter::new(&mut buf[..399]);
+            let _ = f.write_tnc2(&mut w);
+            let n = w.len;
+            buf[n] = 0;
+            unsafe { cb(buf.as_ptr() as *const c_char, n as c_int) };
+        }
+    });
+}
+
+/// Start transmitting what is queued (`o705_aprs_send_*`).
+#[no_mangle]
+pub extern "C" fn o705_aprs_tx_start() {
+    st().aprs.modulator.clear_done();
+}
+
+/// One mic sample in (not used); `LINK_TX_PER` frequency samples out,
+/// Q15 of 4000 Hz. Returns 0 once the frame and its tail flags are sent
+/// (the transmitter can drop), else 1.
+///
+/// # Safety
+/// `out` points to `LINK_TX_PER` samples.
+#[no_mangle]
+pub unsafe extern "C" fn o705_aprs_tx_sample(_mic: i16, out: *mut i16) -> c_int {
+    let s = st();
+    let m = &mut s.aprs.modulator;
+    let o = unsafe { core::slice::from_raw_parts_mut(out, LINK_TX_PER) };
+    if !m.busy() {
+        o.fill(0);
+        return 0;
+    }
+    for v in o.iter_mut() {
+        *v = m.next_sample();
+    }
+    m.busy() as c_int
+}
+
+/// End of transmission asked for: a frame under way is finished first.
+#[no_mangle]
+pub extern "C" fn o705_aprs_tx_stop() {}
+
+// ---- station setup and sending ----------------------------------------------
+
+/// Your callsign, "W1BAW-9". Returns 0, or -1 if it isn't a callsign.
+///
+/// # Safety
+/// `call` is a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn o705_aprs_set_call(call: *const c_char) -> c_int {
+    match unsafe { cstr(call) }.and_then(Addr::parse) {
+        Some(a) => {
+            st().call = a;
+            0
+        }
+        None => -1,
+    }
+}
+
+/// The digipeater path, "WIDE1-1,WIDE2-1" ("" for none). 0 or -1.
+///
+/// # Safety
+/// `path` is a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn o705_aprs_set_path(path: *const c_char) -> c_int {
+    let Some(p) = (unsafe { cstr(path) }) else {
+        return -1;
+    };
+    let mut list = [Addr::default(); MAX_PATH];
+    let mut n = 0;
+    for part in p.split(',').filter(|t| !t.is_empty()) {
+        if n == MAX_PATH {
+            return -1;
+        }
+        match Addr::parse(part.trim()) {
+            Some(a) => list[n] = a,
+            None => return -1,
+        }
+        n += 1;
+    }
+    let s = st();
+    s.path = list;
+    s.n_path = n;
+    0
+}
+
+fn queue(s: &mut State, info: &[u8]) -> c_int {
+    let dst = Addr::parse("APZ705").unwrap_or_default(); // experimental tocall
+    let mut frame = [0u8; 330];
+    let Some(n) = ax25::encode_ui(&dst, &s.call, &s.path[..s.n_path], info, &mut frame) else {
+        return -1;
+    };
+    if s.aprs.modulator.send(&frame[..n]) {
+        0
+    } else {
+        -1
+    }
+}
+
+/// Queue a position beacon. Latitude and longitude in millionths of a
+/// degree (north and east positive): integers, so the call is the same
+/// under Open705's soft-float convention and Rust's hard-float one.
+/// `table` and `code` are the APRS symbol ('/' '>' car, '/' 'R' RV).
+/// `comment` may be NULL. Returns 0, or -1 if a frame is still waiting or
+/// the input is bad.
+///
+/// # Safety
+/// `comment` is NULL or a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn o705_aprs_send_position(
+    lat_udeg: i32,
+    lon_udeg: i32,
+    table: c_char,
+    code: c_char,
+    comment: *const c_char,
+) -> c_int {
+    let lat = lat_udeg as f64 / 1e6;
+    let lon = lon_udeg as f64 / 1e6;
+    if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+        return -1;
+    }
+    let comment = unsafe { cstr(comment) }.unwrap_or("");
+    let mut info = [0u8; 300];
+    let mut w = SliceWriter::new(&mut info);
+    let (ns, la) = if lat < 0.0 { ('S', -lat) } else { ('N', lat) };
+    let (ew, lo) = if lon < 0.0 { ('W', -lon) } else { ('E', lon) };
+    // Minutes rounded to hundredths, carried into degrees at 60.
+    let mut lat_d = la as u32;
+    let mut lat_c = ((la - lat_d as f64) * 6000.0 + 0.5) as u32;
+    if lat_c >= 6000 {
+        lat_d += 1;
+        lat_c -= 6000;
+    }
+    let mut lon_d = lo as u32;
+    let mut lon_c = ((lo - lon_d as f64) * 6000.0 + 0.5) as u32;
+    if lon_c >= 6000 {
+        lon_d += 1;
+        lon_c -= 6000;
+    }
+    let ok = core::fmt::Write::write_fmt(
+        &mut w,
+        format_args!(
+            "={:02}{:02}.{:02}{}{}{:03}{:02}.{:02}{}{}{}",
+            lat_d,
+            lat_c / 100,
+            lat_c % 100,
+            ns,
+            table as u8 as char,
+            lon_d,
+            lon_c / 100,
+            lon_c % 100,
+            ew,
+            code as u8 as char,
+            comment
+        ),
+    );
+    if ok.is_err() {
+        return -1;
+    }
+    let n = w.len;
+    queue(st(), &info[..n])
+}
+
+/// Queue an APRS message to `to` ("W1BAW-7"), with a message number so the
+/// other station acknowledges it. Returns the number (1..=999) or -1.
+///
+/// # Safety
+/// `to` and `text` are NUL-terminated strings.
+#[no_mangle]
+pub unsafe extern "C" fn o705_aprs_send_message(to: *const c_char, text: *const c_char) -> c_int {
+    let (Some(to), Some(text)) = (unsafe { cstr(to) }, unsafe { cstr(text) }) else {
+        return -1;
+    };
+    if to.is_empty() || to.len() > 9 || text.len() > 67 {
+        return -1;
+    }
+    let s = st();
+    s.msg_id = s.msg_id % 999 + 1;
+    let id = s.msg_id;
+    let mut info = [0u8; 100];
+    let mut w = SliceWriter::new(&mut info);
+    if core::fmt::Write::write_fmt(&mut w, format_args!(":{:<9}:{}{{{}", to, text, id)).is_err() {
+        return -1;
+    }
+    let n = w.len;
+    if queue(s, &info[..n]) == 0 {
+        id as c_int
+    } else {
+        -1
+    }
+}
+
+/// 1 while a frame is queued or going out: key the transmitter.
+#[no_mangle]
+pub extern "C" fn o705_aprs_tx_pending() -> c_int {
+    st().aprs.modulator.busy() as c_int
+}
+
+/// Peak deviation of the tones, Hz (default 3000, 500..=4000).
+#[no_mangle]
+pub extern "C" fn o705_aprs_set_deviation(hz: c_int) {
+    st().aprs.modulator.deviation_hz = hz.clamp(500, 4000) as f32;
+}
+
+/// TXDELAY in flags (6.67 ms each; default 30 = 200 ms).
+#[no_mangle]
+pub extern "C" fn o705_aprs_set_txdelay(flags: c_int) {
+    st().aprs.modulator.preamble_flags = flags.clamp(1, 300) as u16;
+}
+
+// ---- what was heard ---------------------------------------------------------
+
+/// Called for each good frame with its TNC2 text. NULL to stop.
+#[no_mangle]
+pub extern "C" fn o705_aprs_on_frame(cb: FrameCallback) {
+    st().on_frame = cb;
+}
+
+/// A station on the map.
+#[repr(C)]
+pub struct O705AprsStation {
+    /// "W1BAW-9" or an object's name, NUL-terminated.
+    pub name: [c_char; 10],
+    pub lat: f64,
+    pub lon: f64,
+    pub symbol_table: c_char,
+    pub symbol_code: c_char,
+    /// -1 unknown.
+    pub course: i16,
+    /// -1 unknown.
+    pub speed_knots: f32,
+    /// NaN unknown.
+    pub altitude_ft: f32,
+    /// `o705_aprs_seconds()` when last heard.
+    pub heard: u32,
+    pub packets: u32,
+    pub is_object: u8,
+}
+
+/// Stations in the table.
+#[no_mangle]
+pub extern "C" fn o705_aprs_station_count() -> c_int {
+    st().aprs.stations.len() as c_int
+}
+
+/// Copy station `i` (0..count) into `out`. 0, or -1 if there is none.
+///
+/// # Safety
+/// `out` points to an `O705AprsStation`.
+#[no_mangle]
+pub unsafe extern "C" fn o705_aprs_station_get(i: c_int, out: *mut O705AprsStation) -> c_int {
+    if out.is_null() || i < 0 {
+        return -1;
+    }
+    let Some(sn) = st().aprs.stations.nth(i as usize) else {
+        return -1;
+    };
+    let mut name = [0 as c_char; 10];
+    for (d, &c) in name.iter_mut().zip(sn.name()) {
+        *d = c as c_char;
+    }
+    let o = O705AprsStation {
+        name,
+        lat: sn.pos.lat,
+        lon: sn.pos.lon,
+        symbol_table: sn.pos.symbol_table as c_char,
+        symbol_code: sn.pos.symbol_code as c_char,
+        course: sn.pos.course.map_or(-1, |c| c as i16),
+        speed_knots: sn.pos.speed_knots.unwrap_or(-1.0),
+        altitude_ft: sn.pos.altitude_ft.unwrap_or(f32::NAN),
+        heard: sn.heard,
+        packets: sn.packets,
+        is_object: sn.is_object as u8,
+    };
+    unsafe { out.write(o) };
+    0
+}
+
+/// Forget every station.
+#[no_mangle]
+pub extern "C" fn o705_aprs_stations_clear() {
+    st().aprs.stations.clear();
+}
+
+/// Seconds of receive since start: the clock `heard` uses.
+#[no_mangle]
+pub extern "C" fn o705_aprs_seconds() -> u32 {
+    st().aprs.seconds()
+}
+
+/// Frames received with a good FCS.
+#[no_mangle]
+pub extern "C" fn o705_aprs_frames_ok() -> u32 {
+    st().aprs.frames_ok()
+}
+
+#[cfg(all(not(test), target_os = "none"))]
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo) -> ! {
+    loop {}
+}
+
+#[cfg(test)]
+mod abi_guard {
+    /// The C interface must not pass floats by value (see the module
+    /// comment): fail the build's tests if a signature does.
+    #[test]
+    fn no_float_arguments_or_returns() {
+        let src = include_str!("lib.rs");
+        let mut sig = String::new();
+        let mut in_sig = false;
+        for line in src.lines() {
+            if line.contains("extern \"C\" fn") {
+                in_sig = true;
+                sig.clear();
+            }
+            if in_sig {
+                sig.push_str(line);
+                if line.contains('{') {
+                    in_sig = false;
+                    assert!(
+                        !sig.contains("f32") && !sig.contains("f64"),
+                        "float in C signature: {sig}"
+                    );
+                }
+            }
+        }
+        let h = include_str!("../include/open705_aprs.h");
+        for line in h
+            .lines()
+            .filter(|l| l.contains("o705_aprs_") && l.contains('('))
+        {
+            assert!(
+                !line.contains("float") && !line.contains("double"),
+                "float in C prototype: {line}"
+            );
+        }
+    }
+}

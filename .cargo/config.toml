@@ -1,0 +1,15 @@
+# Open705's ARM code uses the soft-float calling convention
+# (-mfloat-abi=softfp); its digital modes use the VFP/NEON unit inside their
+# own code (-mfpu=neon), from the "voc" task, which calls
+# portTASK_USES_FLOATING_POINT().
+#
+# Stable Rust can't build softfp: the soft-float target (armv7a-none-eabi)
+# never emits FPU instructions. So the Rust side is built hard-float for the
+# Cortex-A9 (VFPv3 + NEON, like Open705's mode code), and its C interface
+# passes NO float or double by value: with only integers and pointers in the
+# arguments and returns, the two calling conventions are the same. Doubles
+# inside structs passed by pointer are fine (memory layout doesn't change).
+# Link with --no-warn-mismatch (docs/INTEGRATION.md) so GNU ld accepts the
+# mixed Tag_ABI_VFP_args.
+[target.armv7a-none-eabihf]
+rustflags = ["-C", "target-cpu=cortex-a9"]

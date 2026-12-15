@@ -1,0 +1,148 @@
+//! Stations heard over RF, for the map and the list. Fixed size; when it is
+//! full the station heard longest ago makes room.
+
+use crate::ax25::{Addr, Frame};
+use crate::parse::{parse, Packet, Position};
+
+pub const MAX_STATIONS: usize = 256;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Station {
+    /// The station, or the object's name for objects.
+    pub name: [u8; 9],
+    pub name_len: u8,
+    pub pos: Position,
+    /// Seconds (the receiver's clock) when last heard.
+    pub heard: u32,
+    pub packets: u32,
+    pub is_object: bool,
+}
+
+impl Station {
+    pub fn name(&self) -> &[u8] {
+        &self.name[..self.name_len as usize]
+    }
+}
+
+pub struct Table {
+    list: [Option<Station>; MAX_STATIONS],
+}
+
+fn addr_name(a: &Addr, out: &mut [u8; 9]) -> u8 {
+    let mut w = crate::ax25::SliceWriter::new(out);
+    let _ = core::fmt::Write::write_fmt(&mut w, format_args!("{}", a));
+    w.len as u8
+}
+
+impl Table {
+    pub const fn new() -> Self {
+        Table {
+            list: [None; MAX_STATIONS],
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.list = [None; MAX_STATIONS];
+    }
+
+    pub fn len(&self) -> usize {
+        self.list.iter().filter(|s| s.is_some()).count()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// The stations, in table order.
+    pub fn iter(&self) -> impl Iterator<Item = &Station> {
+        self.list.iter().flatten()
+    }
+
+    /// The i-th station present (for a C caller walking the table).
+    pub fn nth(&self, i: usize) -> Option<&Station> {
+        self.iter().nth(i)
+    }
+
+    /// Update from a received frame, if it carries a position.
+    pub fn heard(&mut self, f: &Frame, now: u32) {
+        if !f.is_ui() {
+            return;
+        }
+        let (name, len, pos, is_object) = match parse(f) {
+            Some(Packet::Position { pos, .. }) => {
+                let mut n = [0u8; 9];
+                let l = addr_name(&f.src, &mut n);
+                (n, l, pos, false)
+            }
+            Some(Packet::Object {
+                name,
+                live: true,
+                pos,
+                ..
+            }) => {
+                let mut n = [0u8; 9];
+                let l = name.len().min(9);
+                n[..l].copy_from_slice(&name[..l]);
+                (n, l as u8, pos, true)
+            }
+            _ => return,
+        };
+        self.update(&name[..len as usize], pos, now, is_object);
+    }
+
+    pub fn update(&mut self, name: &[u8], pos: Position, now: u32, is_object: bool) {
+        let found = self
+            .list
+            .iter()
+            .position(|s| matches!(s, Some(st) if st.name() == name));
+        let i = found
+            .or_else(|| self.list.iter().position(|s| s.is_none()))
+            .unwrap_or_else(|| {
+                let mut oldest = (u32::MAX, 0usize);
+                for (i, s) in self.list.iter().enumerate() {
+                    if let Some(st) = s {
+                        if st.heard < oldest.0 {
+                            oldest = (st.heard, i);
+                        }
+                    }
+                }
+                oldest.1
+            });
+        let packets = match (found, &self.list[i]) {
+            (Some(_), Some(st)) => st.packets + 1,
+            _ => 1,
+        };
+        let mut n = [0u8; 9];
+        let l = name.len().min(9);
+        n[..l].copy_from_slice(&name[..l]);
+        self.list[i] = Some(Station {
+            name: n,
+            name_len: l as u8,
+            pos,
+            heard: now,
+            packets,
+            is_object,
+        });
+    }
+}
+
+impl Default for Table {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Great-circle distance, km, and initial bearing, degrees true.
+pub fn distance_bearing(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> (f64, f64) {
+    let r = 6371.0088;
+    let (p1, p2) = (lat1.to_radians(), lat2.to_radians());
+    let dp = p2 - p1;
+    let dl = (lon2 - lon1).to_radians();
+    let a = libm::sin(dp / 2.0) * libm::sin(dp / 2.0)
+        + libm::cos(p1) * libm::cos(p2) * libm::sin(dl / 2.0) * libm::sin(dl / 2.0);
+    let d = 2.0 * r * libm::atan2(libm::sqrt(a), libm::sqrt(1.0 - a));
+    let y = libm::sin(dl) * libm::cos(p2);
+    let x = libm::cos(p1) * libm::sin(p2) - libm::sin(p1) * libm::cos(p2) * libm::cos(dl);
+    let b = (libm::atan2(y, x).to_degrees() + 360.0) % 360.0;
+    (d, b)
+}

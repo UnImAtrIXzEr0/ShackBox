@@ -1,0 +1,98 @@
+# Putting APRS into Open705
+
+Not done yet: everything here is planned against Open705's `develop` branch
+(read 2026-12-14) and still has to be built and tried on a radio. Agree it in
+an issue first (docs/OPEN705_ISSUE.md); Open705 closes untested pull
+requests.
+
+## 1. Build the library
+
+```sh
+cargo build --release -p open705-ffi --target armv7a-none-eabihf
+# -> target/armv7a-none-eabihf/release/libopen705_modes.a
+```
+
+`.cargo/config.toml` sets `-C target-cpu=cortex-a9`.
+
+### The float ABI (read this)
+
+Open705 builds C with `-mcpu=cortex-a9` and the soft-float calling
+convention (`-mfloat-abi=softfp`, `src/Makefile`). Its digital modes and
+vocoders use the VFP/NEON unit inside their own code (`FPU_CFLAGS`), in the
+`voc` task, which calls `portTASK_USES_FLOATING_POINT()`.
+
+Stable Rust has no softfp target: `armv7a-none-eabi` never emits FPU
+instructions (every float op becomes a library call), and forcing
+`+neon,+vfp3` on it crashes rustc 1.97. So the library is built hard-float
+(`armv7a-none-eabihf`), and its C interface passes **no float or double by
+value**. With only integers and pointers in arguments and returns, the two
+conventions are the same. A test (`abi_guard`) fails if a float sneaks into
+a signature or the header.
+
+GNU ld refuses to mix objects with different `Tag_ABI_VFP_args` unless told:
+add `-Wl,--no-warn-mismatch` to the link of `APP.BIN`. Check with
+`arm-none-eabi-readelf -A` on the final ELF that nothing else changed.
+
+The library uses D0 to D31 like Open705's NEON mode code, so it must run in
+a task that called `portTASK_USES_FLOATING_POINT()` (the `voc` task does).
+
+### memcpy and friends
+
+The archive carries Rust's `compiler_builtins`, which defines `memcpy`,
+`memset` and others as **weak** symbols, so Open705's own definitions win.
+Link with `--gc-sections` (Open705 already does) to drop unused code; the
+`.a` is large because it holds all of `core` and debug info, not because the
+mode is.
+
+## 2. Add the mode
+
+1. Copy `crates/open705-ffi/c/aprs_mode.c` to `src/modes/` and
+   `crates/open705-ffi/include/open705_aprs.h` to `src/include/` (or add
+   the include path).
+2. In `src/modes/modes.h`: `extern const struct dv_mode dv_aprs;`.
+3. In `src/dsp/rx.h`: `#define RX_APRS 0x27`, and make the SHARC run
+   `rx_link` for it like `RX_DSTAR .. RX_NXDN96` (check `src/dsp/main.c`
+   where the receive machine is picked, and the channel filter: 12.5 kHz is
+   right for 1200 baud AFSK).
+4. In the ARM mode table (`app/voc_cmd.c`, `drivers/radio.c`): add APRS
+   with the same rate word as the other modes (`LINK_WORD`, 24 kHz
+   discriminator, 8 kHz audio).
+5. In the Makefile: compile `aprs_mode.c` with the mode flags, link
+   `libopen705_modes.a`, add `-Wl,--no-warn-mismatch`.
+
+## 3. Transmit
+
+APRS sends whole frames on its own schedule, unlike voice, which follows
+PTT. The UI queues a frame (`o705_aprs_send_position`, `_send_message`),
+then keys the transmitter while `o705_aprs_tx_pending()` is 1. The
+transmitter calls `dv_aprs.tx_start()`, then `tx_sample()` until it returns
+0 (preamble, frame, tail flags all sent), then drops.
+
+Defaults: 3000 Hz peak tone deviation (`o705_aprs_set_deviation`), 30-flag
+TXDELAY = 200 ms (`o705_aprs_set_txdelay`). The tones go out flat (no
+pre-emphasis); receivers de-emphasize, which costs the 2200 Hz tone about
+5 dB. Most decoders handle that; measure on the bench and add pre-emphasis
+if needed.
+
+**Bench first:** low power into a dummy load, deviation on the service
+monitor, spectrum on the SDR, and decode by a known-good TNC or Dire Wolf
+before any on-air test.
+
+## 4. Screens
+
+- List: `o705_aprs_station_count()` / `o705_aprs_station_get()`, sorted by
+  distance from the GPS fix (`aprs::stations::distance_bearing` has the
+  math, or do it in C).
+- Raw traffic and the log: `o705_aprs_on_frame()` gives TNC2 text per frame.
+- Map: see the roadmap doc's APRS maps section.
+
+## 5. What to measure on the radio
+
+- CPU: the PC does 120 s of discriminator in 0.066 s (about 1800x real
+  time, 23 ns a sample). A 400 MHz Cortex-A9 should still be tens of times
+  faster than real time; measure it with Open705's `voc_bench` approach.
+- Receive: frames decoded from a live 144.390 channel versus a reference
+  TNC or Dire Wolf on the same signal; the WA8LMF TNC test CD (track 2)
+  resampled to 24 kHz is the standard comparison.
+- Transmit: deviation, TXDELAY needed by your local digipeaters, decode by
+  aprs.fi through an iGate.

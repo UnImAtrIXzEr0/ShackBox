@@ -1,0 +1,48 @@
+# open705-modes
+
+Digital modes in Rust for [Open705](https://github.com/va3bpf/Open705), the
+open-source IC-705 firmware. Each mode is a portable `no_std` crate tested
+with `cargo test` on a PC, then linked into Open705's C program as a static
+library behind its `struct dv_mode` interface.
+
+Status: **APRS, phase 1, tested off the radio only.** Not yet built into
+Open705 or run on a 705.
+
+## What's here
+
+| Path | What |
+| --- | --- |
+| `crates/aprs` | AFSK 1200 modem, HDLC, AX.25, APRS parsing (plain, compressed, Mic-E, objects, messages, status), station table |
+| `crates/open705-ffi` | C interface (`include/open705_aprs.h`), the `dv_aprs` mode (`c/aprs_mode.c`), a host C test |
+| `docs/INTEGRATION.md` | How to link it into Open705, the float-ABI rule, what to measure on the radio |
+| `docs/OPEN705_ISSUE.md` | Draft feature issue for Open705 (agree before coding, per their rules) |
+| `CLAUDE.md` | Handoff notes and the plan, for Claude Code |
+
+## Build and test
+
+```sh
+cargo test --workspace --release                       # Rust tests
+cargo test -p aprs --release -- --ignored --nocapture noise_sweep
+cargo run  -p aprs --release --example bench           # receive speed
+git clone https://github.com/va3bpf/Open705.git ../Open705
+make -C crates/open705-ffi/c test OPEN705=../../../../Open705   # C interface via Open705's modes.h
+cargo build --release -p open705-ffi --target armv7a-none-eabihf   # the IC-705 library
+```
+
+## Results so far (PC)
+
+- Parsing matches aprslib on plain, timestamped, compressed, Mic-E (with
+  altitude), object, message and status packets.
+- Modem loopback: all frames through ±4.5 dB FM twist, 1500 to 3500 Hz
+  deviation, ±2000 ppm clock error with ±600 Hz carrier offset.
+- Noise sweep (white noise across the 24 kHz discriminator, 3 kHz
+  deviation): 60/60 frames up to 1000 Hz rms, 57/60 at 1200, 38/60 at 1500.
+  A relative benchmark for future changes, not a real-world sensitivity
+  figure.
+- Speed: about 1800x real time on the PC (23 ns a sample).
+- The C test sends a beacon through `dv_aprs.tx_sample`, feeds it back
+  through `dv_aprs.rx_samples`, and gets the frame and the station back.
+
+## License
+
+MIT, like Open705.

@@ -1,0 +1,14 @@
+[package]
+name = "open705-ffi"
+description = "C interface to the Rust modes, linked into Open705's ARM program"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "open705_modes"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+aprs = { path = "../aprs" }
