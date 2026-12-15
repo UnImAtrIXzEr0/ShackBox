@@ -112,6 +112,7 @@ Same library, same float-ABI rule, same link flags. Each has a header in
 | SmartBeaconing | `open705_smartbeacon.h` | Feed it speed and heading; it says when to beacon. |
 | Logbook | `open705_log.h` | `o705_log_add()` a contact; `o705_log_is_dupe()` first to warn; write `o705_log_header()` once and each `o705_log_record()` to a file on the card as contacts are made; `o705_log_load()` the file at start. `o705_log_unique()` is the POTA count (10 for a valid activation). Time must be UTC from the radio's clock. |
 | APRS map | `open705_map.h` | Geometry only, no drawing. `o705_map_set_view()` for the window, `o705_map_to_screen()` per position, `o705_map_stations()` to get every heard station that is in view with a draw/skip flag so crowded areas stay readable; `o705_map_pan/zoom_*` for touch. LVGL draws the tiles and symbols. |
+| WSPR receive | `open705_wsprrx.h` | Needs 12 kHz audio from the SSB path (not in Open705 yet). At the start of every even UTC minute call `o705_wsprrx_start()`, push audio with `o705_wsprrx_push()`, and at the end of the slot call `o705_wsprrx_finish()` from a low-priority task (a second or two of CPU), then read spots with `o705_wsprrx_spot()`. About 946 KB of static RAM. WSPR has no CRC: show a spot only after the same message repeats, or mark it unconfirmed. |
 | Antenna SWR sweep | `open705_antenna.h` | Logic only: the transmit hook, the power setting and the scope plot are Open705-side work that needs the maintainers' agreement (docs/OPEN705_ISSUE.md, second draft). |
 
 ### Rules the code enforces, and ones it cannot

@@ -21,6 +21,7 @@
 /// Channel symbols in a transmission.
 pub mod decode;
 pub mod modulator;
+pub mod rx;
 
 pub const SYMBOLS: usize = 162;
 /// Symbol length in samples at [`SYMBOL_RATE_HZ`]: 8192 at 12 kHz.

@@ -21,6 +21,7 @@ pub mod cw_if;
 pub mod digi_if;
 pub mod log_if;
 pub mod map_if;
+pub mod wsprrx_if;
 pub mod sb_if;
 pub mod wspr_if;
 
@@ -449,6 +450,7 @@ mod abi_guard {
             include_str!("digi_if.rs"),
             include_str!("log_if.rs"),
             include_str!("map_if.rs"),
+            include_str!("wsprrx_if.rs"),
             include_str!("bbs_if.rs"),
             include_str!("wspr_if.rs"),
         ];
@@ -479,6 +481,7 @@ mod abi_guard {
             include_str!("../include/open705_digi.h"),
             include_str!("../include/open705_log.h"),
             include_str!("../include/open705_map.h"),
+            include_str!("../include/open705_wsprrx.h"),
             include_str!("../include/open705_bbs.h"),
             include_str!("../include/open705_wspr.h"),
         ];

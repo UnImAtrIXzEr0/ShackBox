@@ -84,9 +84,16 @@ Done (phase 1 start), PC-tested only:
   `wspr::decode` (Fano sequential decoder from soft symbols; tested with
   simulated noncoherent 4-FSK: decodes at about -29 dB in 2500 Hz with
   perfect timing, never returned a wrong message in testing, noise alone
-  decoded 0 of 60; no CRC in WSPR so callers must require a repeat). Not
-  done: WSPR receive front end (audio buffer, time and frequency search,
-  tone energies), the audio tap it needs, the Open705 transmit hook, 2 m frequency/T-R handling.
+  decoded 0 of 60; no CRC in WSPR so callers must require a repeat). Front end done
+  in `wspr::rx` (12 kHz audio streams through a mixer, FIR decimator and
+  FFT spectrogram; sync-pattern search; no audio is stored). C interface
+  `open705_wsprrx.h`. On synthetic white noise the whole chain decodes
+  10 of 10 at -27 dB in 2500 Hz, 6 of 10 at -28, 2 of 10 at -29, several
+  signals at once, band edges and starts from 0 to 7.6 s; the SNR
+  estimate is within about 1.5 dB; noise alone decodes nothing. Uses about
+  946 KB of static RAM (check that fits in Open705). Not handled: drift
+  during the two minutes, signals closer than about 3 Hz, real receiver
+  audio. Not done: the audio tap it needs in Open705, the Open705 transmit hook, 2 m frequency/T-R handling.
 - `crates/antenna`: contained SWR sweep with the radio's own bridge (plan
   limits, state machine, analysis). C interface done (`o705_ant_*`,
   `include/open705_antenna.h`; nothing allowed until ranges are added). Not
