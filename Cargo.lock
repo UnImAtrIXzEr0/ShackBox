@@ -106,11 +106,19 @@ dependencies = [
  "logbook",
  "mapfile",
  "rtty",
+ "sstv",
  "wspr",
 ]
 
 [[package]]
 name = "rtty"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "sstv"
 version = "0.1.0"
 dependencies = [
  "libm",

@@ -24,6 +24,7 @@ pub mod cw_if;
 pub(crate) static SHARED: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub mod audio_if;
+pub mod sstv_if;
 pub mod radar_if;
 pub mod mapfile_if;
 pub mod webmap_if;
@@ -518,6 +519,7 @@ mod abi_guard {
             include_str!("mapfile_if.rs"),
             include_str!("radar_if.rs"),
             include_str!("audio_if.rs"),
+            include_str!("sstv_if.rs"),
             include_str!("bbs_if.rs"),
             include_str!("wspr_if.rs"),
         ];
@@ -561,6 +563,7 @@ mod abi_guard {
             include_str!("../include/open705_mapfile.h"),
             include_str!("../include/open705_radar.h"),
             include_str!("../include/open705_audio.h"),
+            include_str!("../include/open705_sstv.h"),
             include_str!("../include/open705_bbs.h"),
             include_str!("../include/open705_wspr.h"),
         ];

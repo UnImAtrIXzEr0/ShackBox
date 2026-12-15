@@ -31,6 +31,7 @@ sharing between the web page and a decoder. See CLAUDE.md.
 | `crates/mapfile`, `tools/mapbake` | Baked street maps for the SD card: a streaming reader (`open705_mapfile.h`) and a PC tool that bakes an OpenStreetMap extract (format in `docs/MAP_FORMAT.md`) |
 | `web/` | The radio's Wi-Fi map page (radar and baked street map, plain JS) and its map reader; `o705_webmap_stations_json` supplies the station list |
 | `crates/audio` | Receive audio fan-out: rate conversion (16, 9.6, 8, 24, 48 kHz to a decoder's rate) and up to four consumers behind one feed |
+| `crates/sstv` | SSTV Martin M1 and M2: encoder and a streaming decoder (analytic-signal frequency, VIS, per-line sync, tuning correction); synthetic audio only, format from memory, not checked against a real station (`open705_sstv.h`) |
 | `crates/detect` | Mode detector: from six seconds of 12 kHz audio, guesses noise, carrier, CW, RTTY (with shift), AFSK 1200, Hell, FT8, PSK31 or WSPR from the spectrum, the keying and the way tone pairs alternate |
 | `crates/open705-ffi` | C interface (`include/open705_*.h`), the `dv_aprs`, `dv_wspr`, `dv_ft8` and `dv_rtty` modes (`c/*_mode.c`), host C tests |
 | `docs/INTEGRATION.md` | How to link it into Open705, the float-ABI rule, what to measure on the radio |
@@ -142,7 +143,7 @@ cargo build --release -p open705-ffi --target armv7a-none-eabihf   # the IC-705 
   stretch of WSPR that happens to use two neighbouring tones looks like a
   plain carrier; a real carrier was never called WSPR (30 windows).
 - Not tried: real receiver audio, voice recordings, two signals at once, CW
-  sent by hand, SSTV, slot timing, fading, PSK63 or QPSK31. The mode names are
+  sent by hand, real SSTV recordings, slot timing, fading, PSK63 or QPSK31. The mode names are
   guesses to offer.
 
 ## License

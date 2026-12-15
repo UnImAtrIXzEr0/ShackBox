@@ -23,4 +23,5 @@ rtty = { path = "../rtty" }
 hell = { path = "../hell" }
 detect = { path = "../detect" }
 audio = { path = "../audio" }
+sstv = { path = "../sstv" }
 mapfile = { path = "../mapfile" }
