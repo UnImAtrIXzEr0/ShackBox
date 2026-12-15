@@ -47,6 +47,10 @@ fn keying(text: &str, wpm: f32, char_wpm: f32, jitter: f64, rng: &mut Rng) -> Ve
 
 /// Keyed tone with 5 ms raised-cosine edges (as Open705's tx.c), plus noise.
 fn audio(key: &[bool], amp: f64, noise: f64, rng: &mut Rng) -> Vec<i16> {
+    audio_at(PITCH, key, amp, noise, rng)
+}
+
+fn audio_at(pitch: f32, key: &[bool], amp: f64, noise: f64, rng: &mut Rng) -> Vec<i16> {
     let ramp = (0.005 * FS as f64) as i32;
     let mut env = 0i32;
     key.iter()
@@ -59,7 +63,7 @@ fn audio(key: &[bool], amp: f64, noise: f64, rng: &mut Rng) -> Vec<i16> {
             };
             let e = 0.5 - 0.5 * (std::f64::consts::PI * env as f64 / ramp as f64).cos();
             let t = i as f64 / FS as f64;
-            let v = amp * e * (2.0 * std::f64::consts::PI * PITCH as f64 * t).sin()
+            let v = amp * e * (2.0 * std::f64::consts::PI * pitch as f64 * t).sin()
                 + noise * rng.gauss();
             v.clamp(-32767.0, 32767.0) as i16
         })
@@ -67,7 +71,11 @@ fn audio(key: &[bool], amp: f64, noise: f64, rng: &mut Rng) -> Vec<i16> {
 }
 
 fn decode(samples: &[i16]) -> (String, f32) {
-    let mut d = Decoder::new(FS, PITCH);
+    decode_at(PITCH, samples)
+}
+
+fn decode_at(pitch: f32, samples: &[i16]) -> (String, f32) {
+    let mut d = Decoder::new(FS, pitch);
     let mut s = String::new();
     for c in samples.chunks(160) {
         d.push(c, &mut |t| s.push_str(t));
@@ -170,6 +178,86 @@ fn noisy() {
 }
 
 #[test]
+fn noise_alone_prints_nothing() {
+    // No signal at all, at noise levels from a quiet band to a loud one.
+    // Without a squelch the decoder reads the noise as a stream of
+    // characters (about 100 in 30 s).
+    for noise in [20.0, 300.0, 1500.0, 3000.0, 8000.0] {
+        let mut junk = 0;
+        for seed in 0..10 {
+            let mut r = Rng(500 + seed);
+            let quiet = vec![false; 30 * FS as usize];
+            junk += decode(&audio(&quiet, 0.0, noise, &mut r)).0.len();
+        }
+        assert!(junk <= 10, "{junk} characters from 300 s of noise at {noise}");
+    }
+}
+
+#[test]
+fn a_signal_too_weak_to_read_gives_few_characters_not_a_flood() {
+    // 4 dB down to below 0 dB in 250 Hz: not copyable, and the decoder must
+    // say little rather than make up text.
+    for noise in [3500.0, 4500.0, 6000.0] {
+        for seed in 0..10 {
+            let mut r = Rng(600 + seed);
+            let (got, _) = decode(&audio(
+                &keying(TEXT, 20.0, 20.0, 0.0, &mut r),
+                2000.0,
+                noise,
+                &mut r,
+            ));
+            assert!(
+                got.len() <= TEXT.len() + 4,
+                "{} characters from a {}-character message at noise {noise}: {got}",
+                got.len(),
+                TEXT.len()
+            );
+        }
+    }
+}
+
+#[test]
+fn copy_at_nine_db_in_250_hz() {
+    // Tone 2000, noise 2000 rms over 4 kHz is 9 dB in 250 Hz.
+    let mut bad = 0;
+    for seed in 0..20 {
+        let mut r = Rng(300 + seed);
+        let (got, _) = decode(&audio(
+            &keying(TEXT, 20.0, 20.0, 0.0, &mut r),
+            2000.0,
+            2000.0,
+            &mut r,
+        ));
+        bad += errors(&got, TEXT);
+    }
+    let pct = 100.0 * bad as f64 / (20 * TEXT.len()) as f64;
+    assert!(pct <= 8.0, "{pct:.1}% of characters wrong");
+}
+
+#[test]
+fn sensitivity_does_not_depend_on_where_the_pitch_falls_between_filter_bins() {
+    // The 4 ms blocks have bins 250 Hz apart; 500 and 750 are bin centres
+    // and 600 is not. Rounding the filter to the nearest bin costs a tone
+    // between bins several dB. Each pitch gets the same message and noise.
+    let mut results = Vec::new();
+    for pitch in [500.0f32, 550.0, 600.0, 650.0, 700.0, 750.0] {
+        let mut bad = 0;
+        for seed in 0..20 {
+            let mut r = Rng(300 + seed);
+            let k = keying(TEXT, 20.0, 20.0, 0.0, &mut r);
+            let (got, _) = decode_at(pitch, &audio_at(pitch, &k, 2000.0, 1800.0, &mut r));
+            bad += errors(&got, TEXT);
+        }
+        results.push((pitch, bad));
+    }
+    let (min, max) = results.iter().fold((usize::MAX, 0), |(lo, hi), &(_, b)| (lo.min(b), hi.max(b)));
+    assert!(
+        max <= min + 20,
+        "errors by pitch differ too much: {results:?}"
+    );
+}
+
+#[test]
 fn hand_sent() {
     // Every mark and gap off by up to 20%.
     let mut bad = 0;
@@ -186,13 +274,14 @@ fn hand_sent() {
     assert!(bad <= 5, "{bad} character errors in 10 runs");
 }
 
-/// `cargo test -p cw --release -- --ignored --nocapture cw_noise_sweep`
+/// `cargo test -p cw --release --test decode -- --ignored --nocapture cw_noise_sweep`
 #[test]
 #[ignore]
 fn cw_noise_sweep() {
-    for noise in [500.0, 1500.0, 3000.0, 4500.0, 6000.0, 8000.0] {
+    for noise in [1500.0, 2000.0, 2500.0, 3000.0, 3500.0, 4500.0, 6000.0] {
         let mut bad = 0;
-        for seed in 0..10 {
+        let mut junk = 0;
+        for seed in 0..20 {
             let mut r = Rng(300 + seed);
             let (got, _) = decode(&audio(
                 &keying(TEXT, 20.0, 20.0, 0.0, &mut r),
@@ -201,10 +290,17 @@ fn cw_noise_sweep() {
                 &mut r,
             ));
             bad += errors(&got, TEXT);
+            // The same noise with no signal at all: anything printed is junk.
+            let quiet = vec![false; 30 * FS as usize];
+            let (g, _) = decode(&audio(&quiet, 0.0, noise, &mut r));
+            junk += g.len();
         }
+        // Tone power is amp^2/2; noise power in 250 Hz is sigma^2 * 250/4000.
+        let snr = 10.0 * (2000.0f64.powi(2) / 2.0 / (noise * noise * 250.0 / 4000.0)).log10();
         println!(
-            "noise {noise:>5} rms vs tone 2000: {:>5.1}% characters wrong",
-            100.0 * bad as f64 / (10 * TEXT.len()) as f64
+            "noise {noise:>5} ({snr:>4.1} dB in 250 Hz): {:>5.1}% wrong, {:>4.1} junk chars per 30 s of noise alone",
+            100.0 * bad as f64 / (20 * TEXT.len()) as f64,
+            junk as f64 / 20.0
         );
     }
 }

@@ -67,9 +67,14 @@ Done (phase 1 start), PC-tested only:
 - `crates/cw`: Morse table, text keyer (WPM, Farnsworth, weight,
   prosigns), adaptive decoder (Goertzel at the pitch, noise and tone level
   tracking, dot/dah clusters, character-gap median). Passes clean,
-  Farnsworth, speed-change, hand-sent and moderate-noise tests. Weak below
-  about 5 dB SNR in 250 Hz: improve (longer integration at low speeds, SNR
-  squelch to stop garbage in noise, matched filter). C interface done
+  Farnsworth, speed-change, hand-sent and moderate-noise tests. Decoder
+  has an SNR squelch (noise alone prints nothing; it used to print about 100
+  junk characters per 30 s), a filter centred on the exact pitch, a
+  dot-length averaging window and gaps kept in dots. Measured on synthetic
+  audio (tone 2000, white noise, 20 WPM): about 0.4% of characters wrong at
+  11 dB in 250 Hz, 6% at 9 dB, 32% at 7 dB, and below about 5 dB it prints
+  little instead of garbage. Not tried: a matched filter, dropout merging
+  inside a mark, real-radio audio (AGC, QSB, fading). C interface done
   (`o705_cw_*`, `include/open705_cw.h`): keyer ticked at 1 ms, decoder fed
   8 kHz audio. The key-line driver is not (needs the KEY jack bench work).
 - `crates/wspr`: type 1 message packing, FEC, interleave, 162 symbols

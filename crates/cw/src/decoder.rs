@@ -2,8 +2,14 @@
 //!
 //! 1. A Goertzel filter at the CW pitch over short blocks (about 4 ms)
 //!    gives the tone's level.
-//! 2. An adaptive threshold between the noise floor and the signal peak,
-//!    with hysteresis and a one-block debounce, gives key down or up.
+//! 2. The level is averaged (as power) over a window that follows the dot
+//!    length, so slow sending gets a narrower effective filter. Two slow
+//!    percentile trackers follow the result: a low one (the noise floor,
+//!    the level the key-up blocks sit at) and a high one (the tone). The
+//!    squelch opens only when the tone stands clearly above the floor: noise
+//!    alone gives a fixed small ratio between the two, and nothing is
+//!    decoded below it. Between the two levels, a threshold with hysteresis
+//!    and a one-block debounce gives key down or up.
 //! 3. Mark and gap lengths, measured in blocks, are sorted by running
 //!    averages that follow the sender: dot and dah lengths (the split is
 //!    their geometric mean). A gap under two dots joins elements; longer
@@ -15,6 +21,25 @@
 
 use crate::morse::{text_of, Code};
 
+/// Longest averaging window, blocks.
+const SMOOTH_MAX: usize = 16;
+/// Percentile trackers: which percentiles, and how fast they move.
+const Q_LO: f32 = 0.25;
+const Q_HI: f32 = 0.75;
+const TRACK_RATE: f32 = 0.01;
+/// Squelch: hi/lo ratio to open and to stay open. Smoothed noise alone sits
+/// near 1.6 with the longest window and a little over 2 with the shortest.
+const SQUELCH_OPEN: f32 = 2.3;
+const SQUELCH_CLOSE: f32 = 1.9;
+/// The floor never goes below this (amplitude units), so a silent line
+/// does not leave a level that any whisper opens.
+const FLOOR: f32 = 0.5;
+/// Blocks before the squelch may open (the trackers need to settle).
+const SETTLE: u32 = 60;
+/// Where between floor and tone power the key goes down, and comes back up.
+const ON_AT: f32 = 0.50;
+const OFF_AT: f32 = 0.40;
+
 pub struct Decoder {
     // Filter
     block: usize,
@@ -24,17 +49,18 @@ pub struct Decoder {
     n: usize,
     block_s: f32,
     // Levels
-    peak: f32,
-    noise: f32,
+    lo: f32,      // noise floor (low percentile of the smoothed level)
+    hi: f32,      // tone level (high percentile)
+    open: bool,   // squelch: a signal is present
     // Key state and timing (blocks)
     down: bool,
     pending: u32,   // blocks the candidate new state has lasted
     run: u32,       // blocks in the current state
     dit: f32,       // dot length
     dah: f32,       // dah length
-    gaps: [f32; 8], // recent gaps of two dots or more, for the character gap
+    gaps: [f32; 8], // recent gaps of two dots or more, in dots, for the character gap
     n_gaps: usize,
-    smooth: [f32; 3], // last levels, averaged against noise
+    smooth: [f32; SMOOTH_MAX], // last block powers, averaged against noise
     i_smooth: usize,
     blocks: u32,
     // Character being received
@@ -49,8 +75,10 @@ impl Decoder {
     pub fn new(sample_rate: u32, pitch_hz: f32) -> Self {
         let block = ((sample_rate as f32) * 0.004) as usize;
         let block = block.max(8);
-        let k = (block as f32 * pitch_hz / sample_rate as f32 + 0.5) as u32 as f32;
-        let w = 2.0 * core::f32::consts::PI * k / block as f32;
+        // The filter sits on the pitch itself, not on the nearest bin: with
+        // 4 ms blocks the bins are 250 Hz apart, and a tone between two of
+        // them would lose up to 3.9 dB.
+        let w = 2.0 * core::f32::consts::PI * pitch_hz / sample_rate as f32;
         let block_s = block as f32 / sample_rate as f32;
         Decoder {
             block,
@@ -59,8 +87,9 @@ impl Decoder {
             s2: 0.0,
             n: 0,
             block_s,
-            peak: 0.0,
-            noise: 0.0,
+            lo: FLOOR,
+            hi: FLOOR,
+            open: false,
             down: false,
             pending: 0,
             run: 0,
@@ -68,7 +97,7 @@ impl Decoder {
             dah: 3.0 * 1.2 / 20.0 / block_s,
             gaps: [0.0; 8],
             n_gaps: 0,
-            smooth: [0.0; 3],
+            smooth: [0.0; SMOOTH_MAX],
             i_smooth: 0,
             blocks: 0,
             code: Code { len: 0, bits: 0 },
@@ -104,36 +133,51 @@ impl Decoder {
     }
 
     fn level(&mut self, raw: f32, out: &mut dyn FnMut(&str)) {
-        self.smooth[self.i_smooth] = raw;
-        self.i_smooth = (self.i_smooth + 1) % self.smooth.len();
-        let m = self.smooth.iter().sum::<f32>() / self.smooth.len() as f32;
-        // Noise: the level while the key is up (fast for the first 100 ms).
-        // Signal: the level while the key is down, with a fast attack when
-        // a tone clearly above the noise starts, and a slow fade when idle.
+        // Average power over a window of about a third of a dot.
+        self.smooth[self.i_smooth] = raw * raw;
+        self.i_smooth = (self.i_smooth + 1) % SMOOTH_MAX;
+        let w = ((self.dit / 3.0 + 0.5) as usize).clamp(3, SMOOTH_MAX);
+        let mut sum = 0.0;
+        for k in 0..w {
+            sum += self.smooth[(self.i_smooth + SMOOTH_MAX - 1 - k) % SMOOTH_MAX];
+        }
+        let m = libm::sqrtf(sum / w as f32);
+
         self.blocks = self.blocks.saturating_add(1);
-        if self.blocks < 25 {
-            self.noise += (m - self.noise) / self.blocks as f32;
-        } else if !self.down && m < self.noise + 0.35 * (self.peak - self.noise).max(0.0) {
-            // Only blocks that look like noise: missed tone mustn't raise
-            // the floor (it would deafen the decoder).
-            let rate = if m < self.noise { 0.05 } else { 0.01 };
-            self.noise += (m - self.noise) * rate;
+        if self.blocks == 1 {
+            self.lo = m.max(FLOOR);
+            self.hi = self.lo;
         }
-        // Learn the tone level only from blocks that look like tone, so a
-        // key stuck down in noise can't drag the signal level down to it.
-        if self.down && m > self.noise + 0.5 * (self.peak - self.noise) {
-            self.peak += (m - self.peak) * 0.05;
-        } else {
-            self.peak *= 0.9995;
+        // Percentile trackers: a step up of q*u when the level is above the
+        // estimate, a step down of (1-q)*u when below, settle where the
+        // fraction of levels below is q. Fast at first.
+        let u = TRACK_RATE + 0.3 / (1.0 + self.blocks as f32 / 8.0);
+        track(&mut self.lo, m, Q_LO, u);
+        track(&mut self.hi, m, Q_HI, u);
+        // A tone appearing out of nothing: don't wait for the slow climb.
+        if m > 1.5 * self.hi {
+            self.hi += (m - self.hi) * 0.3;
         }
-        if m > self.peak && m > 3.0 * self.noise {
-            self.peak += (m - self.peak) * 0.5;
+        self.lo = self.lo.max(FLOOR);
+        self.hi = self.hi.max(self.lo);
+
+        let ratio = self.hi / self.lo;
+        if self.open && ratio < SQUELCH_CLOSE {
+            self.open = false;
+        } else if !self.open && ratio > SQUELCH_OPEN && self.blocks > SETTLE {
+            self.open = true;
         }
-        let span = self.peak - self.noise;
-        let signal = self.peak > 2.5 * self.noise.max(1e-3);
-        let on = signal && m > self.noise + 0.5 * span;
-        let off = !signal || m < self.noise + 0.35 * span;
-        let want = if self.down { !off } else { on };
+        // Thresholds on power, symmetric around the middle: a window average
+        // of a pulse crosses 55% going up and 45% going down at the same
+        // distance from the pulse's edges, so marks and gaps keep their
+        // lengths (in magnitude they would not, and a squeezed gap reads as
+        // part of a character).
+        let (floor, tone) = (self.lo * self.lo, self.hi * self.hi);
+        let span = tone - floor;
+        let p = m * m;
+        let on = p > floor + ON_AT * span;
+        let off = p < floor + OFF_AT * span;
+        let want = self.open && if self.down { !off } else { on };
 
         if want != self.down {
             self.pending += 1;
@@ -211,7 +255,7 @@ impl Decoder {
         let mut v = [0.0f32; 8];
         v[..n].copy_from_slice(&self.gaps[..n]);
         v[..n].sort_unstable_by(|a, b| a.partial_cmp(b).unwrap_or(core::cmp::Ordering::Equal));
-        v[(n - 1) / 2]
+        v[(n - 1) / 2] * self.dit
     }
 
     /// Gap ends a word: clearly longer than a character gap.
@@ -252,9 +296,20 @@ impl Decoder {
             }
             // Very long pauses (over 30 dots) say nothing about spacing.
             if g < 30.0 * self.dit {
-                self.gaps[self.n_gaps % self.gaps.len()] = g;
+                // In dots, so the median stays right when the sender speeds up
+                // or slows down (old gaps in blocks would be the wrong length).
+                self.gaps[self.n_gaps % self.gaps.len()] = g / self.dit;
                 self.n_gaps += 1;
             }
         }
+    }
+}
+
+/// One step of a percentile tracker.
+fn track(x: &mut f32, m: f32, q: f32, u: f32) {
+    if m > *x {
+        *x *= 1.0 + q * u;
+    } else {
+        *x *= 1.0 - (1.0 - q) * u;
     }
 }
