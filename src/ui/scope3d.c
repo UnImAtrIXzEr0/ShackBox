@@ -7,12 +7,16 @@
  * point above the picture, so the back edge stays inside the top with
  * room for its peaks.
  *
- * Hidden lines: the sweeps are drawn front to back, keeping for each
- * column the highest row drawn so far (a "floating horizon"); a sweep
- * shows only where it rises above that. Its top pixel gets the level's
- * colour, the column under it a darker one down to what is already there,
- * so each sweep is a lit crest over a shaded side. The station is marked on
- * each sweep's crest, so its line follows the surface back. */
+ * Between two sweeps the surface is filled in, one screen row at a time,
+ * each column's level blended from the nearer sweep to the further one, so
+ * a steady signal is a ridge with a straight top, not a row of spikes.
+ *
+ * Hidden lines: the rows are drawn front to back, keeping for each column
+ * the highest row drawn so far (a "floating horizon"); a row shows only
+ * where it rises above that. A real sweep's top pixel gets the level's
+ * colour (its crest), the rest a darker one down to what is in front, so
+ * each sweep is a lit line over a shaded surface. The station is marked
+ * on every row's top, a line along the surface going back. */
 #include "scope3d.h"
 
 #define Z0    256                       /* the front's depth, Q8 */
@@ -67,12 +71,69 @@ int scope3d_front_y(int h, int level)
     return h - 1 - level * amp_of(h) / 255;
 }
 
+/* what every row of the picture needs */
+struct view {
+    uint16_t *px;
+    int stride, w, cx, vy, front, amp, marker_x;
+    const uint16_t *lut;
+    uint16_t marker;
+};
+
+/* One row of the surface at depth @z (Q8): the sweep @a blended towards
+ * the one behind it, @b, by k/K (k 0: @a itself, its crest lit) */
+static void strip(const struct view *v, int16_t *horizon, int z, const uint8_t *a,
+                  const uint8_t *b, int k, int K, int fog)
+{
+    int base = v->vy + (v->front - v->vy) * Z0 / z, amp = v->amp * Z0 / z;
+    int x0 = v->cx - v->cx * Z0 / z, x1 = v->cx + (v->w - v->cx) * Z0 / z;
+    int mx = v->marker_x >= 0 && v->marker_x < v->w ? v->cx + (v->marker_x - v->cx) * Z0 / z : -1;
+
+    if (x0 < 0)
+        x0 = 0;
+    if (x1 > v->w)
+        x1 = v->w;
+    for (int x = x0; x < x1; x++) {
+        /* the part of the window this column shows, further back the more */
+        int sx = v->cx + (x - v->cx) * z / Z0, sx2 = v->cx + (x + 1 - v->cx) * z / Z0;
+        int c, c2, la = 0, lb = 0, level, top, bottom;
+        uint16_t side;
+
+        if (sx < 0 || sx >= v->w)
+            continue;
+        c = sx * S3D_COLS / v->w;
+        c2 = sx2 * S3D_COLS / v->w;
+        if (c2 <= c)
+            c2 = c + 1;
+        if (c2 > S3D_COLS)
+            c2 = S3D_COLS;
+        for (int j = c; j < c2; j++) {              /* its highest: a narrow signal stays */
+            if (a[j] > la)
+                la = a[j];
+            if (b[j] > lb)
+                lb = b[j];
+        }
+        level = (la * (K - k) + lb * k) / K;
+        top = base - level * amp / 255;
+        if (top < 0)
+            top = 0;
+        bottom = horizon[x] - 1;                    /* down to what is in front */
+        if (top > bottom)
+            continue;
+        side = shade(v->lut[level], fog * SIDE >> 8);
+        /* the top: the station's mark, a sweep's lit crest, or the surface */
+        v->px[top * v->stride + x] = x == mx ? v->marker : k ? side : shade(v->lut[level], fog);
+        for (int y = top + 1; y <= bottom; y++)
+            v->px[y * v->stride + x] = side;
+        horizon[x] = (int16_t)top;
+    }
+}
+
 void scope3d_draw(const struct scope3d *d, uint16_t *px, int stride, int w, int h,
                   const uint16_t *lut, uint16_t bg, int marker_x, uint16_t marker)
 {
     static int16_t horizon[S3D_MAXW];   /* each column's highest row drawn */
-    int amp = amp_of(h), front = h - 1, cx = w / 2;
-    int zb = Z0 + ZSPAN, back, vy, n = d->count;
+    struct view v;
+    int zb = Z0 + ZSPAN, back, n = d->count, last = S3D_LINES > 1 ? S3D_LINES - 1 : 1;
 
     if (w > S3D_MAXW)
         w = S3D_MAXW;
@@ -83,42 +144,25 @@ void scope3d_draw(const struct scope3d *d, uint16_t *px, int stride, int w, int 
         return;
     for (int x = 0; x < w; x++)
         horizon[x] = (int16_t)h;
+    v.px = px, v.stride = stride, v.w = w, v.cx = w / 2, v.lut = lut;
+    v.front = h - 1, v.amp = amp_of(h), v.marker_x = marker_x, v.marker = marker;
     /* the back sweep's base: just low enough for its full-scale peak to
      * fit; then the vanishing row that puts it there */
-    back = amp * Z0 / zb + 1;
-    vy = (back * zb - front * Z0) / (zb - Z0);
+    back = v.amp * Z0 / zb + 1;
+    v.vy = (back * zb - v.front * Z0) / (zb - Z0);
 
+    /* front to back: each sweep, then the rows between it and the next
+     * one back, so the surface has no gaps and a steady signal is one
+     * ridge with a straight top rather than a row of separate spikes */
     for (int i = 0; i < n; i++) {
-        const uint8_t *l = d->line[(d->newest - i + S3D_LINES) % S3D_LINES];
-        int z = Z0 + (S3D_LINES > 1 ? ZSPAN * i / (S3D_LINES - 1) : 0);
-        int base = vy + (front - vy) * Z0 / z, a = amp * Z0 / z;
-        int fog = 256 - FOG * i / (S3D_LINES > 1 ? S3D_LINES - 1 : 1);
-        /* the columns this sweep covers on the screen; the station's */
-        int x0 = cx - cx * Z0 / z, x1 = cx + (w - cx) * Z0 / z;
-        int mx = marker_x >= 0 && marker_x < w ? cx + (marker_x - cx) * Z0 / z : -1;
+        const uint8_t *a = d->line[(d->newest - i + S3D_LINES) % S3D_LINES];
+        const uint8_t *b = i + 1 < n ? d->line[(d->newest - i - 1 + S3D_LINES) % S3D_LINES] : a;
+        int z = Z0 + ZSPAN * i / last, z2 = Z0 + ZSPAN * (i + 1) / last;
+        int base = v.vy + (v.front - v.vy) * Z0 / z, base2 = v.vy + (v.front - v.vy) * Z0 / z2;
+        int fog = 256 - FOG * i / last, fog2 = 256 - FOG * (i + 1) / last;
+        int K = i + 1 < n && base - base2 > 1 ? base - base2 : 1;      /* the rows to the next */
 
-        if (x0 < 0)
-            x0 = 0;
-        if (x1 > w)
-            x1 = w;
-        for (int x = x0; x < x1; x++) {
-            int sx = cx + (x - cx) * z / Z0;            /* the window's column */
-            int c, top, bottom;
-
-            if (sx < 0 || sx >= w)
-                continue;
-            c = sx * S3D_COLS / w;
-            top = base - l[c] * a / 255;
-            if (top < 0)
-                top = 0;
-            bottom = horizon[x] - 1;            /* down to the sweep in front: a solid surface */
-            if (top > bottom)
-                continue;
-            /* the crest, or the station's mark on it */
-            px[top * stride + x] = x == mx ? marker : shade(lut[l[c]], fog);
-            for (int y = top + 1; y <= bottom; y++)
-                px[y * stride + x] = shade(lut[l[c]], fog * SIDE >> 8);
-            horizon[x] = (int16_t)top;
-        }
+        for (int k = 0; k < K; k++)
+            strip(&v, horizon, z + (z2 - z) * k / K, a, b, k, K, fog + (fog2 - fog) * k / K);
     }
 }

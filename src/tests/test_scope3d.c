@@ -164,6 +164,31 @@ int main(void)
         CHECK_EQ(gaps, 0);
     }
 
+    /* a steady narrow carrier away from the centre: on the radio it was a
+     * row of separate spikes ("telephone poles"), one a sweep, floor between.
+     * It must be one ridge: every screen column from the front's carrier
+     * to the back's shows the carrier's colour somewhere */
+    scope3d_clear(&d);
+    {
+        uint8_t l[475] = { 0 };
+        int x_front = 100 * W / 475, x_back = W / 2 + (x_front - W / 2) * Z0 / (Z0 + ZSPAN);
+        int missing = 0;
+
+        l[100] = l[101] = 230;
+        for (int i = 0; i < S3D_LINES; i++)
+            scope3d_push(&d, l, 475);
+        draw(-1);
+        for (int x = x_front + 2; x < x_back - 1; x++) {
+            int found = 0;
+
+            for (int y = 0; y < H && !found; y++)
+                for (int f = 60; f <= 256 && !found; f++)
+                    found = at(x, y) == shade(lut[230], f);
+            missing += !found;
+        }
+        CHECK_EQ(missing, 0);
+    }
+
     /* every sweep full scale: the back's peaks still fit under the top */
     scope3d_clear(&d);
     for (int i = 0; i < S3D_LINES; i++)
