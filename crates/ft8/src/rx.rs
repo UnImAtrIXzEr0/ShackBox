@@ -37,12 +37,14 @@ pub const BINS: usize = 960;
 /// Frames in a slot: 15 s of audio.
 pub const FRAMES: usize = (15 * SAMPLE_RATE as usize - SYM) / HOP + 1;
 /// Earliest and latest start tried, in frames (40 ms), relative to the slot.
-const MIN_START: i32 = -12;
+const MIN_START: i32 = -45;
 const MAX_START: i32 = 100;
 /// Candidates tried per slot, and the weakest sync score worth trying.
 const MAX_CANDIDATES: usize = 120;
 const MIN_SCORE: i32 = 5;
 const BP_ITERS: u32 = 30;
+/// Search-decode-erase rounds.
+const PASSES: usize = 3;
 pub const MAX_SPOTS: usize = 40;
 
 /// One decoded message.
@@ -238,8 +240,56 @@ impl Receiver {
         if self.frames < 4 * 40 {
             return 0;
         }
-        // The best candidates by sync score.
-        let mut top = [Candidate { start: 0, bin: 0, score: i32::MIN }; MAX_CANDIDATES];
+        let noise = self.noise_db();
+        let floor = (2.0 * (noise - 1.6 - 20.0)).clamp(0.0, 255.0) as u8;
+        let mut n_out = 0;
+        let mut seen = [[0u8; 10]; MAX_SPOTS];
+        // A strong signal's tones leak into the soft bits of weaker ones
+        // near it. After each pass, what was decoded is blanked out of the
+        // spectrogram and the search runs again on what is left.
+        for _ in 0..PASSES {
+            let before = n_out;
+            let mut top = [Candidate { start: 0, bin: 0, score: i32::MIN }; MAX_CANDIDATES];
+            let n_top = self.candidates(&mut top);
+            let mut found = [(Candidate { start: 0, bin: 0, score: 0 }, [0u8; 10]); MAX_SPOTS];
+            let mut n_found = 0;
+            for c in &top[..n_top] {
+                let llr = self.soft_bits(c);
+                let Some(bits) = decode(&llr, BP_ITERS) else {
+                    continue;
+                };
+                let Some(payload) = check_crc(&message_bits(&bits)) else {
+                    continue;
+                };
+                if seen[..n_out].contains(&payload) || n_out == MAX_SPOTS {
+                    continue;
+                }
+                let Unpacked::Text(text) = unpack(&payload) else {
+                    continue;
+                };
+                seen[n_out] = payload;
+                out[n_out] = Some(Spot {
+                    text,
+                    freq_hz: (BIN0 + c.bin) as f32 * BIN_HZ,
+                    dt_s: c.start as f32 * HOP as f32 / SAMPLE_RATE as f32 - 0.5,
+                    snr_db: self.snr(c, &payload, noise),
+                });
+                found[n_found] = (*c, payload);
+                n_found += 1;
+                n_out += 1;
+            }
+            if n_out == before {
+                break;
+            }
+            for (c, payload) in &found[..n_found] {
+                self.erase(c, payload, floor);
+            }
+        }
+        n_out
+    }
+
+    /// The best sync candidates, strongest first; how many.
+    fn candidates(&self, top: &mut [Candidate; MAX_CANDIDATES]) -> usize {
         let mut n_top = 0;
         for start in MIN_START..=MAX_START {
             for bin in 0..BINS - 14 {
@@ -247,7 +297,19 @@ impl Receiver {
                 if score < MIN_SCORE {
                     continue;
                 }
-                if n_top == top.len() && score <= top[n_top - 1].score {
+                // One entry per peak: a strong signal scores high in the
+                // cells around it too, and they would fill the list.
+                let near = top[..n_top]
+                    .iter()
+                    .position(|t| (t.start - start).abs() <= 2 && t.bin.abs_diff(bin) <= 3);
+                if let Some(k) = near {
+                    if top[k].score >= score {
+                        continue;
+                    }
+                    // Replace the weaker neighbour: take it out, then insert.
+                    top.copy_within(k + 1..n_top, k);
+                    n_top -= 1;
+                } else if n_top == top.len() && score <= top[n_top - 1].score {
                     continue;
                 }
                 // Insert in order, dropping the weakest if full.
@@ -262,33 +324,26 @@ impl Receiver {
                 }
             }
         }
-        let noise = self.noise_db();
-        let mut n_out = 0;
-        let mut seen = [[0u8; 10]; MAX_SPOTS];
-        for c in &top[..n_top] {
-            let llr = self.soft_bits(c);
-            let Some(bits) = decode(&llr, BP_ITERS) else {
-                continue;
-            };
-            let Some(payload) = check_crc(&message_bits(&bits)) else {
-                continue;
-            };
-            if seen[..n_out].contains(&payload) || n_out == MAX_SPOTS {
-                continue;
+        n_top
+    }
+
+    /// Blank the tones of a decoded signal out of the spectrogram: set the
+    /// cells it occupied (its tone's bin and one either side, over the
+    /// frames its symbol overlapped) to the noise floor.
+    fn erase(&mut self, c: &Candidate, payload: &[u8; 10], floor: u8) {
+        let sent = crate::symbols(payload);
+        for (i, &t) in sent.iter().enumerate() {
+            let centre = c.start + 4 * i as i32;
+            let mid = c.bin + 2 * t as usize;
+            for f in centre - 3..=centre + 3 {
+                if f < 0 || f as usize >= self.frames {
+                    continue;
+                }
+                let row = &mut self.wf[f as usize];
+                let (lo, hi) = (mid.saturating_sub(1), (mid + 1).min(BINS - 1));
+                row[lo..=hi].fill(floor);
             }
-            let Unpacked::Text(text) = unpack(&payload) else {
-                continue;
-            };
-            seen[n_out] = payload;
-            out[n_out] = Some(Spot {
-                text,
-                freq_hz: (BIN0 + c.bin) as f32 * BIN_HZ,
-                dt_s: c.start as f32 * HOP as f32 / SAMPLE_RATE as f32 - 0.5,
-                snr_db: self.snr(c, &payload, noise),
-            });
-            n_out += 1;
         }
-        n_out
     }
 
     /// Signal to noise in 2500 Hz: energy at the tones actually sent against

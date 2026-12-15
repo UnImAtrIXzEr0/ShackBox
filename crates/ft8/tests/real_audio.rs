@@ -25,14 +25,16 @@ fn samples(path: &std::path::Path) -> Vec<i16> {
 }
 
 /// Messages WSJT-X decoded: the text after the "~", up to two spaces.
-fn expected(path: &std::path::Path) -> BTreeSet<String> {
+fn expected(path: &std::path::Path) -> std::collections::BTreeMap<String, i32> {
     std::fs::read_to_string(path)
         .unwrap()
         .lines()
         .filter_map(|l| {
-            let m = l.split_once('~')?.1.trim_start();
+            let (head, m) = l.split_once('~')?;
+            let snr = head.split_whitespace().nth(1)?.parse().ok()?;
+            let m = m.trim_start();
             let end = m.find("  ").unwrap_or(m.len());
-            Some(m[..end].trim().to_string())
+            Some((m[..end].trim().to_string(), snr))
         })
         .collect()
 }
@@ -65,6 +67,7 @@ fn compare_with_wsjtx() {
         .collect();
     files.sort();
     let (mut want, mut got_right, mut extra) = (0, 0, 0);
+    let mut by_snr = std::collections::BTreeMap::<i32, (i32, i32)>::new();
     for f in &files {
         if !f.with_extension("txt").exists() {
             continue;
@@ -72,9 +75,27 @@ fn compare_with_wsjtx() {
         let exp = expected(&f.with_extension("txt"));
         let spots = receive(samples(f));
         let got: BTreeSet<String> = spots.iter().map(|s| s.text.as_str().to_string()).collect();
-        let hit = exp.intersection(&got).count();
-        let ex: Vec<_> = got.difference(&exp).collect();
-        let miss: Vec<_> = exp.difference(&got).collect();
+        let hit = exp.keys().filter(|k| got.contains(*k)).count();
+        let ex: Vec<_> = got.iter().filter(|g| !exp.contains_key(*g)).collect();
+        let miss: Vec<_> = exp.keys().filter(|k| !got.contains(*k)).collect();
+        if std::env::var("FT8_VERBOSE").is_ok() {
+            let txt = std::fs::read_to_string(f.with_extension("txt")).unwrap();
+            for l in txt.lines() {
+                if let Some((h, m)) = l.split_once('~') {
+                    let m = m.trim();
+                    if !got.contains(m) && !got.iter().any(|g| m.starts_with(g.as_str())) {
+                        println!("   MISS {}  {l}", f.file_name().unwrap().to_string_lossy());
+                    }
+                    let _ = h;
+                }
+            }
+        }
+        for (m, snr) in &exp {
+            let b = (snr.div_euclid(3) * 3).clamp(-24, 6);
+            let e = by_snr.entry(b).or_insert((0, 0));
+            e.1 += 1;
+            e.0 += got.contains(m) as i32;
+        }
         println!(
             "{}: {hit}/{} decoded, {} extra {ex:?}, missed {miss:?}",
             f.file_name().unwrap().to_string_lossy(),
@@ -84,6 +105,9 @@ fn compare_with_wsjtx() {
         want += exp.len();
         got_right += hit;
         extra += ex.len();
+    }
+    for (b, (h, n)) in &by_snr {
+        println!("WSJT-X SNR {b:>3}..{:>3} dB: {h}/{n}", b + 2);
     }
     println!("TOTAL {got_right} of {want} ({:.0}%), {extra} messages WSJT-X did not report", 100.0 * got_right as f64 / want as f64);
 }

@@ -133,3 +133,23 @@ fn noise_alone_decodes_nothing() {
         assert!(receive(a).is_empty(), "seed {seed}");
     }
 }
+
+#[test]
+fn a_weak_signal_beside_a_stronger_one_decodes_once_the_strong_one_is_taken_out() {
+    // 15 dB apart, 25 Hz (four tones) from each other and overlapping in
+    // time: the strong signal's tones fall in the weak one's bins and drown
+    // them until the strong one has been decoded and blanked out.
+    for seed in 0..4 {
+        let mut a = vec![0.0f32; 15 * 12_000];
+        add(&mut a, "CQ W1BAW FN42", 1000.0, 0.5, 6000.0);
+        add(&mut a, "K1ABC N2XYZ -11", 1025.0, 0.7, 6000.0 * libm::powf(10.0, -15.0 / 20.0));
+        let mut r = Rng(77 + seed);
+        for x in a.iter_mut() {
+            *x += 40.0 * r.gauss();
+        }
+        let r = receive(a);
+        let texts: Vec<&str> = r.iter().map(|s| s.text.as_str()).collect();
+        assert!(texts.contains(&"CQ W1BAW FN42"), "{texts:?}");
+        assert!(texts.contains(&"K1ABC N2XYZ -11"), "{texts:?}");
+    }
+}

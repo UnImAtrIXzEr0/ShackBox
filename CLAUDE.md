@@ -100,9 +100,14 @@ Done (phase 1 start), PC-tested only:
   quarter-symbol spectrogram, Costas sync search, soft bits, decode). Tested
   on synthetic audio (single, offset, weak, four at once, noise alone). On
   ft8_lib's real recordings (run in place, `#[ignore]`d `real_audio` test)
-  it decodes roughly 70% of what WSJT-X reported, with a few extra messages
-  that passed the CRC; weaker than WSJT-X (no second pass or signal
-  subtraction). Needs about 360 KB of RAM. C interface done (`o705_ft8_*`,
+  it decodes about 72% (254 of 353) of what WSJT-X reported, plus 9 messages
+  it did not (all passed the CRC). It makes three passes, blanking each
+  decoded signal's tone cells from the spectrogram before searching again
+  (69% with one pass). It still loses in crowded bands: a strong signal's
+  leakage swamps weaker neighbours within about 25 Hz (a Hann window was
+  tried and is far worse, 46%), and there is no true time-domain
+  subtraction, no multi-symbol coherent detection and no a-priori decoding
+  as in WSJT-X. Signals starting up to 2.3 s early are searched for. Needs about 360 KB of RAM. C interface done (`o705_ft8_*`,
   `include/open705_ft8.h`: receive, plus message to 79 symbols). Transmit
   modulator done (`ft8::modulator`, Gaussian-shaped frequency samples for
   Open705's 24 kHz path, `o705_ft8_tx_*`; synthesised and decoded back by our
