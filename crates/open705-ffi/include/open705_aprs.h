@@ -62,6 +62,9 @@ typedef struct {
 
 int      o705_aprs_station_count(void);
 int      o705_aprs_station_get(int i, o705_aprs_station *out);  /* 0 or -1 */
+/* The comment of the i-th station (printable ASCII, up to 40 bytes, not NUL-terminated),
+ * cut to cap. Returns the length, or -1 for a bad index. */
+int o705_aprs_station_comment(int i, char *out, uint32_t cap);
 void     o705_aprs_stations_clear(void);
 uint32_t o705_aprs_seconds(void);
 uint32_t o705_aprs_frames_ok(void);

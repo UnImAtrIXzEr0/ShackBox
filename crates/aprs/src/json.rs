@@ -3,11 +3,12 @@
 //! ```text
 //! {"now":5100,"own":{"lat":42.123456,"lon":-71.123456},"stations":[
 //!  {"call":"W1AW","lat":41.714775,"lon":-72.727260,"sym":"/>","age":12,
-//!   "spd":35,"crs":90,"obj":false}, ...]}
+//!   "spd":35,"crs":90,"cmt":"Mobile","obj":false}, ...]}
 //! ```
 //!
-//! `spd` is tenths of a knot and `crs` degrees true; both are left out when
-//! the station did not send them. `own` is left out without a position. The
+//! `spd` is tenths of a knot and `crs` degrees true; `cmt` is the
+//! packet's comment (printable ASCII, at most 40 bytes); all three are left out
+//! when the station did not send them. `own` is left out without a position. The
 //! output is always complete, valid JSON: stations that do not fit in the
 //! buffer are left out (newest first, and the list stops at the first that
 //! does not fit, so the freshest are kept), never half
@@ -51,6 +52,11 @@ fn station(w: &mut impl Write, s: &Station, now: u32) {
     }
     if let Some(c) = s.pos.course {
         let _ = write!(w, ",\"crs\":{}", c);
+    }
+    if !s.comment().is_empty() {
+        let _ = w.write_str(",\"cmt\":\"");
+        text(w, s.comment());
+        let _ = w.write_str("\"");
     }
     let _ = write!(w, ",\"obj\":{}}}", s.is_object);
 }
@@ -97,7 +103,7 @@ pub fn stations_json(table: &Table, now: u32, own: Option<(i32, i32)>, out: &mut
     let mut first = true;
     for &i in &order[..n] {
         let Some(s) = table.nth(i as usize) else { continue };
-        let mut tmp = [0u8; 200];
+        let mut tmp = [0u8; 320];
         let mut t = SliceWriter::new(&mut tmp);
         station(&mut t, s, now);
         let len = t.len;
@@ -105,7 +111,7 @@ pub fn stations_json(table: &Table, now: u32, own: Option<(i32, i32)>, out: &mut
         // stops at the first one that does not fit, so what is kept is
         // always the newest ones.
         let comma = usize::from(!first);
-        if len >= 200 || w.len + comma + len + TAIL.len() > w.buf.len() {
+        if len >= 320 || w.len + comma + len + TAIL.len() > w.buf.len() {
             break;
         }
         if !first {

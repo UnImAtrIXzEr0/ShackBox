@@ -5,6 +5,8 @@ use crate::ax25::{Addr, Frame};
 use crate::parse::{parse, Packet, Position};
 
 pub const MAX_STATIONS: usize = 256;
+/// Bytes of comment kept for each station.
+pub const COMMENT_MAX: usize = 40;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Station {
@@ -16,11 +18,18 @@ pub struct Station {
     pub heard: u32,
     pub packets: u32,
     pub is_object: bool,
+    /// The comment of the last packet, printable ASCII, cut to `COMMENT_MAX`.
+    pub comment: [u8; COMMENT_MAX],
+    pub comment_len: u8,
 }
 
 impl Station {
     pub fn name(&self) -> &[u8] {
         &self.name[..self.name_len as usize]
+    }
+
+    pub fn comment(&self) -> &[u8] {
+        &self.comment[..self.comment_len as usize]
     }
 }
 
@@ -68,29 +77,36 @@ impl Table {
         if !f.is_ui() {
             return;
         }
-        let (name, len, pos, is_object) = match parse(f) {
-            Some(Packet::Position { pos, .. }) => {
+        let (name, len, pos, is_object, comment) = match parse(f) {
+            Some(Packet::Position { pos, comment, .. }) => {
                 let mut n = [0u8; 9];
                 let l = addr_name(&f.src, &mut n);
-                (n, l, pos, false)
+                (n, l, pos, false, comment)
             }
             Some(Packet::Object {
                 name,
                 live: true,
                 pos,
+                comment,
                 ..
             }) => {
                 let mut n = [0u8; 9];
                 let l = name.len().min(9);
                 n[..l].copy_from_slice(&name[..l]);
-                (n, l as u8, pos, true)
+                (n, l as u8, pos, true, comment)
             }
             _ => return,
         };
-        self.update(&name[..len as usize], pos, now, is_object);
+        self.update_with_comment(&name[..len as usize], pos, now, is_object, comment);
     }
 
     pub fn update(&mut self, name: &[u8], pos: Position, now: u32, is_object: bool) {
+        self.update_with_comment(name, pos, now, is_object, b"");
+    }
+
+    /// Like `update`, with the packet's comment (kept as printable ASCII, up
+    /// to `COMMENT_MAX` bytes).
+    pub fn update_with_comment(&mut self, name: &[u8], pos: Position, now: u32, is_object: bool, comment: &[u8]) {
         let found = self
             .list
             .iter()
@@ -115,6 +131,12 @@ impl Table {
         let mut n = [0u8; 9];
         let l = name.len().min(9);
         n[..l].copy_from_slice(&name[..l]);
+        let mut cmt = [0u8; COMMENT_MAX];
+        let mut cl = 0;
+        for &b in comment.iter().filter(|b| (0x20..0x7F).contains(*b)).take(COMMENT_MAX) {
+            cmt[cl] = b;
+            cl += 1;
+        }
         self.list[i] = Some(Station {
             name: n,
             name_len: l as u8,
@@ -122,6 +144,8 @@ impl Table {
             heard: now,
             packets,
             is_object,
+            comment: cmt,
+            comment_len: cl as u8,
         });
     }
 }

@@ -40,6 +40,17 @@ mod tests {
         assert!(n > 0 && !String::from_utf8_lossy(&b[..n as usize].iter().map(|&c| c as u8).collect::<Vec<_>>()).contains("own"));
         assert_eq!(unsafe { o705_webmap_stations_json(100, 0, 0, 0, core::ptr::null_mut(), 300) }, -1);
         assert_eq!(unsafe { o705_webmap_stations_json(100, 0, 0, 0, b.as_mut_ptr(), 4) }, 0);
+        // A comment comes through both the JSON and the C accessor.
+        t.update_with_comment(b"K1CMT", Position { lat: 41.0, lon: -72.0, symbol_table: b'/', symbol_code: b'>', course: None, speed_knots: None, altitude_ft: None }, 95, false, b"Mobile unit");
+        let n = unsafe { o705_webmap_stations_json(100, 0, 0, 0, b.as_mut_ptr(), 300) };
+        let s = String::from_utf8(b[..n as usize].iter().map(|&c| c as u8).collect()).unwrap();
+        assert!(s.contains(r#""cmt":"Mobile unit""#), "{s}");
+        let idx = (0..2).find(|&i| t.nth(i).unwrap().name() == b"K1CMT").unwrap();
+        let mut c = [0 as c_char; 40];
+        let l = unsafe { crate::o705_aprs_station_comment(idx as i32, c.as_mut_ptr(), 40) };
+        assert_eq!(l, 11);
+        assert_eq!(unsafe { crate::o705_aprs_station_comment(idx as i32, c.as_mut_ptr(), 4) }, 4, "cut to the buffer");
+        assert_eq!(unsafe { crate::o705_aprs_station_comment(9, c.as_mut_ptr(), 40) }, -1);
         t.clear();
     }
 }

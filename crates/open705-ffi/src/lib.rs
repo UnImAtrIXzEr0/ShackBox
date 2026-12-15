@@ -45,6 +45,7 @@ use aprs::ax25::{self, Addr, SliceWriter};
 use aprs::Aprs;
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, CStr};
+use core::mem::MaybeUninit;
 
 /// Transmit frequency samples per mic sample (Open705 `LINK_TX_PER`).
 pub const LINK_TX_PER: usize = 3;
@@ -63,43 +64,57 @@ struct State {
     msg_id: u16,
 }
 
-struct Global(UnsafeCell<State>);
+struct Global(UnsafeCell<MaybeUninit<State>>, UnsafeCell<bool>);
 // Open705 calls these from one task only (see the module comment).
 unsafe impl Sync for Global {}
 
-static G: Global = Global(UnsafeCell::new(State {
-    aprs: Aprs::new(),
-    ready: false,
-    call: Addr {
-        call: *b"N0CALL",
-        ssid: 0,
-        flag: false,
-    },
-    path: [Addr {
-        call: [b' '; 6],
-        ssid: 0,
-        flag: false,
-    }; MAX_PATH],
-    n_path: 0,
-    on_frame: None,
-    msg_id: 0,
-}));
+// All zeros at start, so that it stays in .bss and not in the firmware image
+// (a static with any non-zero byte, like the call "N0CALL", moves to .data):
+// the real value is written on first use.
+static G: Global = Global(UnsafeCell::new(MaybeUninit::zeroed()), UnsafeCell::new(false));
+
+fn initial() -> State {
+    State {
+        aprs: Aprs::new(),
+        ready: false,
+        call: Addr {
+            call: *b"N0CALL",
+            ssid: 0,
+            flag: false,
+        },
+        path: [Addr {
+            call: [b' '; 6],
+            ssid: 0,
+            flag: false,
+        }; MAX_PATH],
+        n_path: 0,
+        on_frame: None,
+        msg_id: 0,
+    }
+}
 
 fn st() -> &'static mut State {
-    // SAFETY: single task, no re-entry (module comment).
-    let s = unsafe { &mut *G.0.get() };
-    if !s.ready {
-        s.aprs.init();
-        if let Some(a) = Addr::parse("WIDE1-1") {
-            s.path[0] = a;
+    // SAFETY: single task, no re-entry (module comment). The state is
+    // written before the first reference to it is made.
+    unsafe {
+        if !*G.1.get() {
+            (*G.0.get()).write(initial());
+            *G.1.get() = true;
         }
-        if let Some(a) = Addr::parse("WIDE2-1") {
-            s.path[1] = a;
+        let s = (*G.0.get()).assume_init_mut();
+        if !s.ready {
+            s.aprs.init();
+            if let Some(a) = Addr::parse("WIDE1-1") {
+                s.path[0] = a;
+            }
+            if let Some(a) = Addr::parse("WIDE2-1") {
+                s.path[1] = a;
+            }
+            s.n_path = 2;
+            s.ready = true;
         }
-        s.n_path = 2;
-        s.ready = true;
+        s
     }
-    s
 }
 
 unsafe fn cstr<'a>(p: *const c_char) -> Option<&'a str> {
@@ -428,6 +443,27 @@ pub unsafe extern "C" fn o705_aprs_station_get(i: c_int, out: *mut O705AprsStati
     };
     unsafe { out.write(o) };
     0
+}
+
+/// The comment of the i-th heard station (as for `o705_aprs_station_get`):
+/// printable ASCII, not NUL-terminated, cut to `cap`. Returns the length
+/// written, or -1 for a bad index or buffer.
+///
+/// # Safety
+/// `out` has room for `cap` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn o705_aprs_station_comment(i: c_int, out: *mut c_char, cap: u32) -> c_int {
+    if out.is_null() || i < 0 {
+        return -1;
+    }
+    let Some(sn) = st().aprs.stations.nth(i as usize) else {
+        return -1;
+    };
+    let c = sn.comment();
+    let n = c.len().min(cap as usize);
+    let dst = unsafe { core::slice::from_raw_parts_mut(out as *mut u8, n) };
+    dst.copy_from_slice(&c[..n]);
+    n as c_int
 }
 
 /// Forget every station.

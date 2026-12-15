@@ -11,10 +11,10 @@
  * Output (integers only, six decimals for positions):
  *   {"now":5100,"own":{"lat":42.123456,"lon":-71.123456},"stations":[
  *     {"call":"W1AW","lat":41.714775,"lon":-72.727260,"sym":"/>","age":12,
- *      "spd":35,"crs":90,"obj":false}, ...]}
- * spd is tenths of a knot, crs degrees true, both left out when unknown;
- * the newest stations come first. The station table keeps no comment text,
- * so there is no comment field yet. */
+ *      "spd":35,"crs":90,"cmt":"Mobile","obj":false}, ...]}
+ * spd is tenths of a knot, crs degrees true, cmt the packet's comment (printable
+ * ASCII, up to 40 bytes); all three are left out when unknown. The newest
+ * stations come first. */
 #ifndef OPEN705_WEBMAP_H
 #define OPEN705_WEBMAP_H
 

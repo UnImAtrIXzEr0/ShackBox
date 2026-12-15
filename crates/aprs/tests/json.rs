@@ -1,3 +1,4 @@
+mod common;
 use aprs::json::stations_json;
 use aprs::parse::Position;
 use aprs::stations::Table;
@@ -190,4 +191,39 @@ fn a_small_buffer_gives_whole_stations_only_and_always_valid_json() {
     }
     assert_eq!(last, 30);
     assert_eq!(json(&t, 2000, None, 5), "", "no room even for the empty list");
+}
+
+#[test]
+fn comments_from_real_packets_are_kept_cleaned_and_escaped() {
+    use aprs::ax25::Frame;
+    let mut t = Table::new();
+    for (i, tnc2) in [
+        "W1AW>APRS:!4903.50N/07201.75W-Home \"quoted\" \\ station",
+        "K1MOV-9>APRS:!4200.00N/07100.00W>088/035Mobile unit",
+        "NOCMT>APRS:!4100.00N/07000.00W-",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let b = common::frame_from_tnc2(tnc2);
+        t.heard(&Frame::decode(&b).unwrap(), 100 + i as u32);
+    }
+    let v = parse(&json(&t, 200, None, 4000));
+    let calls = get(&v, ".stations[].call");
+    assert_eq!(calls, ["NOCMT", "K1MOV-9", "W1AW"]);
+    assert_eq!(get(&v, ".stations[].cmt"), ["Mobile unit", "Home \"quoted\" \\ station"], "none for the station that sent no comment");
+}
+
+#[test]
+fn a_long_comment_is_cut_and_non_printable_bytes_are_dropped() {
+    let mut t = Table::new();
+    let long: Vec<u8> = (0..100u8).map(|i| if i % 10 == 9 { 0x01 } else { b'a' + i % 26 }).collect();
+    t.update_with_comment(b"LONG", pos(1.0, 2.0, b'/', b'>', None, None), 5, false, &long);
+    let c = t.nth(0).unwrap().comment().to_vec();
+    assert_eq!(c.len(), aprs::stations::COMMENT_MAX);
+    assert!(c.iter().all(|b| (0x20..0x7F).contains(b)));
+    parse(&json(&t, 10, None, 1000));
+    // A newer packet replaces the comment.
+    t.update_with_comment(b"LONG", pos(1.0, 2.0, b'/', b'>', None, None), 6, false, b"new");
+    assert_eq!(t.nth(0).unwrap().comment(), b"new");
 }
