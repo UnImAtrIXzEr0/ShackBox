@@ -27,4 +27,5 @@ name = "open705-ffi"
 version = "0.1.0"
 dependencies = [
  "aprs",
+ "cw",
 ]

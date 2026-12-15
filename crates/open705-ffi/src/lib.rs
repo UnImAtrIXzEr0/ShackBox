@@ -14,6 +14,8 @@
 //! from that task only. Call nothing here from an interrupt.
 #![cfg_attr(target_os = "none", no_std)]
 
+pub mod cw_if;
+
 use aprs::ax25::{self, Addr, SliceWriter};
 use aprs::Aprs;
 use core::cell::UnsafeCell;
@@ -413,10 +415,10 @@ mod abi_guard {
     /// comment): fail the build's tests if a signature does.
     #[test]
     fn no_float_arguments_or_returns() {
-        let src = include_str!("lib.rs");
+        let srcs = [include_str!("lib.rs"), include_str!("cw_if.rs")];
         let mut sig = String::new();
         let mut in_sig = false;
-        for line in src.lines() {
+        for line in srcs.iter().flat_map(|s| s.lines()) {
             if line.contains("extern \"C\" fn") {
                 in_sig = true;
                 sig.clear();
@@ -432,10 +434,14 @@ mod abi_guard {
                 }
             }
         }
-        let h = include_str!("../include/open705_aprs.h");
-        for line in h
-            .lines()
-            .filter(|l| l.contains("o705_aprs_") && l.contains('('))
+        let hs = [
+            include_str!("../include/open705_aprs.h"),
+            include_str!("../include/open705_cw.h"),
+        ];
+        for line in hs
+            .iter()
+            .flat_map(|h| h.lines())
+            .filter(|l| l.contains("o705_") && l.contains('('))
         {
             assert!(
                 !line.contains("float") && !line.contains("double"),
