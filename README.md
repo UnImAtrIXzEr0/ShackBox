@@ -18,6 +18,7 @@ Open705 or run on a 705.
 | `crates/wspr` | WSPR type 1 encoder (packing, FEC, 162 symbols) and a frequency modulator for Open705's transmit path |
 | `crates/ax25link` | AX.25 v2.0 connected mode: windowed I frames, flow control, retries, digipeater paths |
 | `crates/bbs` | Personal packet BBS: mailbox commands, store interface, band lock, ID timer |
+| `crates/logbook` | QSO log: ADIF export and import, dupe check, POTA activation count |
 | `crates/antenna` | Contained SWR sweep using the radio's own SWR bridge: plan limits, state machine, analysis |
 | `crates/open705-ffi` | C interface (`include/open705_aprs.h`), the `dv_aprs` mode (`c/aprs_mode.c`), a host C test |
 | `docs/INTEGRATION.md` | How to link it into Open705, the float-ABI rule, what to measure on the radio |
