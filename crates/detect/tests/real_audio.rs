@@ -84,6 +84,9 @@ fn survey() {
                 "Sound_Sample_PACKET_300.wav",
                 "Sound_Sample_JT65A.wav",
                 "wspr.wav",
+                "jt65_000000_0001.wav",
+                "jt65_000000_0002.wav",
+                "jt65_DL7UAE_040308_002400.wav",
             ] {
                 detect(n);
             }
