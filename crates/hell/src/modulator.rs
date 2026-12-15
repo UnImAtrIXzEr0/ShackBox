@@ -145,8 +145,9 @@ impl Modulator {
         }
     }
 
-    /// The next audio sample, or `None` when not running or finished.
-    pub fn next_sample(&mut self) -> Option<i16> {
+    /// Advance one output sample of the pixel clock: whether the key is down,
+    /// or `None` when not running or finished (the modulator then resets).
+    pub(crate) fn step_key(&mut self) -> Option<bool> {
         if !self.running {
             return None;
         }
@@ -162,7 +163,13 @@ impl Modulator {
                 }
             }
         }
-        let target = if self.on { 1.0 } else { 0.0 };
+        Some(self.on)
+    }
+
+    /// The next audio sample, or `None` when not running or finished.
+    pub fn next_sample(&mut self) -> Option<i16> {
+        let on = self.step_key()?;
+        let target = if on { 1.0 } else { 0.0 };
         self.env += (target - self.env) * EDGE;
         self.phase += self.w;
         if self.phase > 2.0 * core::f32::consts::PI {

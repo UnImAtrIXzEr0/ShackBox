@@ -12,7 +12,7 @@ use crate::{PIXEL_RATE, ROWS};
 
 /// Rate correction per unit of phase error at an edge, as a fraction of the
 /// nominal rate.
-const FREQ_GAIN: f32 = 0.02;
+const FREQ_GAIN: f32 = 0.005;
 
 pub struct Slicer {
     inc: f32,

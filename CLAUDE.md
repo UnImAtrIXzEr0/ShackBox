@@ -244,9 +244,10 @@ Done (phase 1 start), PC-tested only:
   edges), receiver that outputs columns of seven grey pixels (envelope, peak and
   valley scaling, percentile squelch, second-order clock loop). C interface
   `open705_hell.h` (`o705_hell_*`); audio transmit, not frequency, so no
-  `dv_mode`. Not done: Slow Hell, PSK Hell, FM Hell (the one that fits the
+  `dv_mode`. Not done: Slow Hell, PSK Hell (FM Hell is done, below; the one that fits the
   frequency path), automatic column alignment, a noise-limit sweep, the screen,
   the SSB audio paths. The first two columns can be wrong.
+- **FM Hell** (`crates/hell/src/fm.rs`, `open705_fmhell.h`, `dv_fmhell`): the same pixel stream, ink = upper frequency. Transmit gives Q15-of-4000 Hz frequency (3 a call); receive takes the discriminator (5 units a Hz) with level scaling, a percentile signal test (spread near the expected shift) and an optional radio squelch (`allow`). The default 300 Hz shift is OUR choice, not checked against any spec. PC-tested only (synthetic discriminator, offset, noise, 0.5% slow clock, reversed polarity); nothing on air. The pixel clock's rate gain was lowered to 0.005 for both Hell receivers after the FM test showed edge noise moving the rate 1.5% and slipping a row after a long blank. Not done: the screen, bench check, a real discriminator recording.
 - **Automatic mode detection** (`crates/detect`): first version done, PC-tested
   on synthetic signals only. Six seconds of 12 kHz audio in; out comes noise,
   carrier, CW, RTTY (with the shift), AFSK 1200, Hell, FT8, PSK31 or WSPR, with a

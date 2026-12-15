@@ -26,6 +26,7 @@ pub mod wsprrx_if;
 pub mod ft8_if;
 pub mod ft8q_if;
 pub mod hell_if;
+pub mod fmhell_if;
 pub mod rtty_if;
 pub mod sb_if;
 pub mod wspr_if;
@@ -460,6 +461,7 @@ mod abi_guard {
             include_str!("ft8q_if.rs"),
             include_str!("rtty_if.rs"),
             include_str!("hell_if.rs"),
+            include_str!("fmhell_if.rs"),
             include_str!("detect_if.rs"),
             include_str!("bbs_if.rs"),
             include_str!("wspr_if.rs"),
@@ -496,6 +498,7 @@ mod abi_guard {
             include_str!("../include/open705_ft8q.h"),
             include_str!("../include/open705_rtty.h"),
             include_str!("../include/open705_hell.h"),
+            include_str!("../include/open705_fmhell.h"),
             include_str!("../include/open705_detect.h"),
             include_str!("../include/open705_bbs.h"),
             include_str!("../include/open705_wspr.h"),
