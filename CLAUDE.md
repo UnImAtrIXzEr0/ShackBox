@@ -154,7 +154,7 @@ Done (phase 1 start), PC-tested only:
   Tested through the real modem with a caller. Not done: the FAT-backed
   store (Open705's `src/fs/fat.h`, one file per message is the plan), the
   terminal screen, forwarding over Wi-Fi. The band list is NOT checked
-  against the rule text: Bruce must read Part 97.221 before using HF.
+  against the rule text: Bruce must read Part 97.221 before using HF. (2026-12-15: read through from eCFR, see docs/PART97.md; the default list was narrowed, a 97.221(b) HF list added; still a programmer's reading, not legal advice.)
 - `crates/aprs` also has SmartBeaconing (`smartbeacon.rs`, C interface
   `open705_smartbeacon.h`) and a digipeater (`digi.rs`, fill-in and WIDEn-N,
   30 s dedupe). The digipeater C interface (`open705_digi.h`) is off by
