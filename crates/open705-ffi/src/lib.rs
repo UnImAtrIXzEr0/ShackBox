@@ -14,6 +14,7 @@
 //! from that task only. Call nothing here from an interrupt.
 #![cfg_attr(target_os = "none", no_std)]
 
+pub mod ax25_if;
 pub mod cw_if;
 pub mod wspr_if;
 
@@ -108,6 +109,7 @@ pub unsafe extern "C" fn o705_aprs_rx_samples(x: *const i16, n: c_int) {
     let s = st();
     let cb = s.on_frame;
     s.aprs.rx_samples(samples, &mut |frame| {
+        ax25_if::on_rx_frame(frame);
         if let (Some(cb), Some(f)) = (cb, ax25::Frame::decode(frame)) {
             let mut buf = [0u8; 400];
             let mut w = SliceWriter::new(&mut buf[..399]);
@@ -303,7 +305,15 @@ pub unsafe extern "C" fn o705_aprs_send_message(to: *const c_char, text: *const 
 /// 1 while a frame is queued or going out: key the transmitter.
 #[no_mangle]
 pub extern "C" fn o705_aprs_tx_pending() -> c_int {
-    st().aprs.modulator.busy() as c_int
+    let s = st();
+    // A connected-mode frame goes out when the modem is free.
+    if !s.aprs.modulator.busy() {
+        let mut frame = [0u8; aprs::afsk::TX_MAX];
+        if let Some(n) = ax25_if::take_frame(&mut frame) {
+            s.aprs.modulator.send(&frame[..n]);
+        }
+    }
+    s.aprs.modulator.busy() as c_int
 }
 
 /// Peak deviation of the tones, Hz (default 3000, 500..=4000).
@@ -419,6 +429,7 @@ mod abi_guard {
         let srcs = [
             include_str!("lib.rs"),
             include_str!("cw_if.rs"),
+            include_str!("ax25_if.rs"),
             include_str!("wspr_if.rs"),
         ];
         let mut sig = String::new();
@@ -442,6 +453,7 @@ mod abi_guard {
         let hs = [
             include_str!("../include/open705_aprs.h"),
             include_str!("../include/open705_cw.h"),
+            include_str!("../include/open705_ax25.h"),
             include_str!("../include/open705_wspr.h"),
         ];
         for line in hs

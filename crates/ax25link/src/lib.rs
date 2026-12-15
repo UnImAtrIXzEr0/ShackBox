@@ -100,6 +100,13 @@ struct Ctl {
     pf: bool,
 }
 
+/// An empty address, for const initialisation.
+pub const BLANK: Addr = Addr {
+    call: [b' '; 6],
+    ssid: 0,
+    flag: false,
+};
+
 const NO_CTL: Ctl = Ctl {
     kind: Kind::Rr,
     cmd: false,
@@ -150,14 +157,14 @@ pub struct Link {
 
 impl Link {
     /// A link for station `local`, not listening.
-    pub fn new(local: Addr, cfg: Config) -> Link {
+    pub const fn new(local: Addr, cfg: Config) -> Link {
         Link {
             cfg,
             local,
             listening: false,
             state: State::Disconnected,
-            peer: Addr::default(),
-            digis: [Addr::default(); MAX_DIGIS],
+            peer: BLANK,
+            digis: [BLANK; MAX_DIGIS],
             n_digis: 0,
             vs: 0,
             va: 0,
@@ -185,6 +192,24 @@ impl Link {
             refusal_len: 0,
             ev: [None; EVQ],
         }
+    }
+
+    /// Change our callsign (only while disconnected). False otherwise.
+    pub fn set_call(&mut self, local: Addr) -> bool {
+        if self.state != State::Disconnected {
+            return false;
+        }
+        self.local = local;
+        true
+    }
+
+    /// Change the parameters (only while disconnected). False otherwise.
+    pub fn set_config(&mut self, cfg: Config) -> bool {
+        if self.state != State::Disconnected {
+            return false;
+        }
+        self.cfg = cfg;
+        true
     }
 
     /// Accept incoming connections to our call (a BBS does).

@@ -82,8 +82,10 @@ Done (phase 1 start), PC-tested only:
   hook or display yet. See docs/ANTENNA_ANALYZER.md.
 - `crates/ax25link`: AX.25 v2.0 connected mode for one link (SABM/UA/DISC/DM,
   windowed I frames, RR/RNR/REJ, retries, keep-alive, digipeater paths),
-  tested over a lossy simulated channel. Not done: a C interface, FRMR,
-  mod-128/v2.2, several links at once, the terminal screen and the BBS.
+  tested over a lossy simulated channel. C interface done
+  (`o705_ax25_*`, `include/open705_ax25.h`), sharing the APRS modem, and
+  tested through the real AFSK modem both ways. Not done: FRMR, mod-128/v2.2,
+  several links at once, the terminal screen and the BBS.
 - `docs/OPEN705_ISSUE.md`: draft issue, not posted yet.
 - `docs/INTEGRATION.md`: how to link into Open705 (not done yet).
 
