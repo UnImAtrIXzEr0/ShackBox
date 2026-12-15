@@ -163,6 +163,8 @@ extern volatile int radio_sub_cmd, radio_sub_reg, radio_sub_val;
 struct radio_tx_state {
     volatile int on;                    /* transmitting */
     uint32_t t0, until, ms;             /* ticks: started, ends; ms: the last one's length */
+    volatile int band;                  /* the band (radio.band) and frequency it was on */
+    volatile uint32_t hz;
     uint32_t p3;                        /* RXS, VRXS, URXS as they were */
     uint8_t fidv, didv;                 /* the PA's bias used */
     uint8_t drive;                      /* the drive used */

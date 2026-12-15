@@ -1896,6 +1896,8 @@ static int tx_poll(void)
             LOGI("TX on: %lu.%06lu MHz, mode %d, drive %02x, %d s", (unsigned long)(radio.hz / 1000000),
                  (unsigned long)(radio.hz % 1000000), radio.mode, tx_drive_of(radio.band, radio_tx_power), want);
             tx_on();
+            radio_tx.band = radio.band;     /* for its meters afterwards (the SWR page) */
+            radio_tx.hz = radio.hz;
             radio_tx.on = 1;
             radio_tx.t0 = now;
             radio_tx.until = now + (uint32_t)want * 1000u * TICKS_PER_MS;
