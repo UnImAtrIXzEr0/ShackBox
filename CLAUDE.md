@@ -143,9 +143,8 @@ Done (phase 1 start), PC-tested only:
   free link, a caller beyond the last gets DM, transmit takes the links in
   turn; tested with three callers at once). C interface done for ONE link
   (`o705_ax25_*`, `include/open705_ax25.h`), sharing the APRS modem, and
-  tested through the real AFSK modem both ways; the Switch has no C interface
-  yet (the BBS and terminal use the single link). Not done: mod-128/v2.2, the
-  terminal screen and a multi-link C interface.
+  tested through the real AFSK modem both ways; the Switch has a C interface (`open705_axsw.h`, four links, tested through the modem with two callers and one call out; the BBS and terminal still use the single link). Not done: mod-128/v2.2, the
+  terminal screen and wiring the BBS to the switch.
 - `crates/bbs` + `open705-ffi/src/bbs_if.rs`: personal mailbox on the AX.25
   link (L/R/S/K/B/H), private mail, text cleaned to printable ASCII, band
   lock (default 6 m and up; HF off until the operator adds ranges; unknown
