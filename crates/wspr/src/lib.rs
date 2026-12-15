@@ -19,6 +19,7 @@
 #![cfg_attr(not(test), no_std)]
 
 /// Channel symbols in a transmission.
+pub mod decode;
 pub mod modulator;
 
 pub const SYMBOLS: usize = 162;

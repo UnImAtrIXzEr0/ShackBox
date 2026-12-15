@@ -80,8 +80,13 @@ Done (phase 1 start), PC-tested only:
 - `crates/wspr`: type 1 message packing, FEC, interleave, 162 symbols
   (matches a published known answer), frequency modulator for the 24 kHz
   transmit path, start-time helper. C interface and `dv_wspr` done
-  (`o705_wspr_*`, transmit only); host C test passes. Not done: WSPR
-  receive, the Open705 transmit hook, 2 m frequency/T-R handling.
+  (`o705_wspr_*`, transmit only); host C test passes. Receive back end done in
+  `wspr::decode` (Fano sequential decoder from soft symbols; tested with
+  simulated noncoherent 4-FSK: decodes at about -29 dB in 2500 Hz with
+  perfect timing, never returned a wrong message in testing, noise alone
+  decoded 0 of 60; no CRC in WSPR so callers must require a repeat). Not
+  done: WSPR receive front end (audio buffer, time and frequency search,
+  tone energies), the audio tap it needs, the Open705 transmit hook, 2 m frequency/T-R handling.
 - `crates/antenna`: contained SWR sweep with the radio's own bridge (plan
   limits, state machine, analysis). C interface done (`o705_ant_*`,
   `include/open705_antenna.h`; nothing allowed until ranges are added). Not
