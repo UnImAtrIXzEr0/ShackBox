@@ -337,3 +337,12 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   `docs/INTEGRATION.md` and the README to match (not done yet).
 - Open705's 11 merged PRs so far are all va3bpf's own; its issues and PRs
   could not be read from this session (GitHub blocks automated reads).
+
+## Ideas list (after transmit is solid)
+
+- DSB and ISB (added 2026-12-15, Bruce's request): double sideband with
+  suppressed carrier (AM without the carrier), and independent sideband with
+  different audio on upper and lower. Receive ISB into the stereo headphone
+  jack, upper in one ear and lower in the other. Software only, but transmit
+  takes twice the bandwidth of SSB, so mind busy bands. Only after SSB
+  transmit, power control and the SWR cutoff are bench-tested.
