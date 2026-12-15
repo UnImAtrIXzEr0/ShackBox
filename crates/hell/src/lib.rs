@@ -14,6 +14,7 @@
 pub mod decoder;
 pub mod font;
 pub mod modulator;
+pub mod slicer;
 
 /// Pixels a second.
 pub const PIXEL_RATE: f32 = 122.5;

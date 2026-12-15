@@ -4,19 +4,16 @@
 //! and a valley follower scale it to a 0..255 grey level. Two percentile
 //! trackers (a low one for the noise floor, a high one for the tone) decide
 //! whether a signal is there, and nothing is output until the tone stands
-//! well above the floor. A clock at 122.5 pixels a second
-//! samples the level in the middle of each pixel and is nudged toward
-//! every on/off edge. Pixels are grouped seven to a column; where a column
+//! well above the floor. The grey level goes to the
+//! [`Slicer`], which finds the pixel clock and makes columns; where a column
 //! starts is not in the signal, so `slip_one` moves it a pixel until the
 //! picture reads.
 
-use crate::{PIXEL_RATE, ROWS};
+use crate::slicer::Slicer;
+use crate::ROWS;
 
 /// Envelope level below which nothing counts as a tone.
 const FLOOR: f32 = 20.0;
-/// Rate correction per unit of phase error at an edge, as a fraction of the
-/// nominal rate.
-const FREQ_GAIN: f32 = 0.02;
 const OPEN_RATIO: f32 = 5.0;
 const CLOSE_RATIO: f32 = 3.5;
 // Steps of the percentile trackers: a step up of q*u when the level is
@@ -50,15 +47,8 @@ pub struct Decoder {
     boost_decay: f32,
     settled: u32,
     warm: u32,
-    inc: f32,
-    nominal: f32,
-    p: f32,
-    was_on: bool,
-    fresh: bool,
+    slicer: Slicer,
     open: bool,
-    count: usize,
-    slip: usize,
-    col: [u8; ROWS],
 }
 
 impl Decoder {
@@ -88,23 +78,14 @@ impl Decoder {
             boost_decay: libm::expf(-1.0 / (fs * 0.3)),
             settled: 0,
             warm: (fs * 0.3) as u32,
-            inc: PIXEL_RATE / fs,
-            nominal: PIXEL_RATE / fs,
-            p: 0.0,
-            was_on: false,
-            fresh: true,
+            slicer: Slicer::new(sample_rate),
             open: false,
-            count: 0,
-            slip: 0,
-            col: [0; ROWS],
         }
     }
 
     /// Move the start of a column one pixel later.
     pub fn slip_one(&mut self) {
-        self.slip = (self.slip + 1) % ROWS;
-        self.count = self.slip;
-        self.col = [0; ROWS];
+        self.slicer.slip_one();
     }
 
     /// True while a tone stands above the noise.
@@ -190,51 +171,8 @@ impl Decoder {
                 0.0
             };
 
-            // Clock: nudge toward the edge, sample mid-pixel.
-            let on = level > 0.5;
-            if on != self.was_on {
-                self.was_on = on;
-                if self.open {
-                    let err = if self.p < 0.5 { self.p } else { self.p - 1.0 };
-                    // The first edge of a signal sets the clock outright.
-                    let gain = if self.fresh { 1.0 } else { 0.1 };
-                    self.fresh = false;
-                    self.p -= gain * err;
-                    // The sender's clock is never exactly ours: follow its
-                    // rate too, so a long blank does not drift a pixel.
-                    let fix = self.inc - FREQ_GAIN * self.nominal * err;
-                    self.inc = fix.clamp(0.98 * self.nominal, 1.02 * self.nominal);
-                    if self.p >= 1.0 {
-                        self.p -= 1.0;
-                    } else if self.p < 0.0 {
-                        self.p += 1.0;
-                    }
-                }
-            }
-            let before = self.p;
-            self.p += self.inc;
-            if self.p >= 1.0 {
-                self.p -= 1.0;
-            } else if self.p < 0.0 {
-                self.p += 1.0;
-            }
-            if before < 0.5 && self.p >= 0.5 {
-                // No pixel is read until an edge has set the clock.
-                if self.open && !self.fresh {
-                    // Row 0 is the bottom pixel and comes first.
-                    self.col[ROWS - 1 - self.count] = (level * 255.0 + 0.5) as u8;
-                    self.count += 1;
-                    if self.count == ROWS {
-                        self.count = 0;
-                        out(&self.col);
-                        self.col = [0; ROWS];
-                    }
-                } else if !self.open {
-                    self.fresh = true;
-                    self.count = self.slip;
-                    self.col = [0; ROWS];
-                }
-            }
+            // Clock and columns.
+            self.slicer.push(level, self.open, out);
         }
     }
 }
