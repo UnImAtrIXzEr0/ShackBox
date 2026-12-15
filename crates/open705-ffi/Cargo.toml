@@ -19,3 +19,4 @@ ax25link = { path = "../ax25link" }
 logbook = { path = "../logbook" }
 antenna = { path = "../antenna" }
 bbs = { path = "../bbs" }
+rtty = { path = "../rtty" }

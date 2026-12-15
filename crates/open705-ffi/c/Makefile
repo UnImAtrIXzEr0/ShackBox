@@ -3,10 +3,11 @@ OPEN705 ?= ../../../../Open705
 ROOT    := ../../..
 LIB     := $(ROOT)/target/release/libopen705_modes.a
 
-test: test_host test_wspr test_ft8
+test: test_host test_wspr test_ft8 test_rtty
 	./test_host
 	./test_wspr
 	./test_ft8
+	./test_rtty
 
 $(LIB):
 	cd $(ROOT) && cargo build --release -p open705-ffi
@@ -23,7 +24,11 @@ test_ft8: test_ft8.c ft8_mode.c ../include/open705_ft8.h ../include/open705_ft8q
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include -I$(OPEN705)/src/modes \
 		test_ft8.c ft8_mode.c $(LIB) -lm -lpthread -ldl -o $@
 
+test_rtty: test_rtty.c rtty_mode.c ../include/open705_rtty.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include -I$(OPEN705)/src/modes \
+		test_rtty.c rtty_mode.c $(LIB) -lm -lpthread -ldl -o $@
+
 clean:
-	rm -f test_host test_wspr test_ft8
+	rm -f test_host test_wspr test_ft8 test_rtty
 
 .PHONY: test clean $(LIB)

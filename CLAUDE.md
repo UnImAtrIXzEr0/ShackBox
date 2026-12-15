@@ -164,6 +164,14 @@ Done (phase 1 start), PC-tested only:
   pixels, pan, zoom, scale bar, distance, hiding crowded stations by
   priority). Equirectangular, integer, for local maps only. Not done: the
   LVGL map screen and symbols, base map tiles from the SD card.
+- `crates/rtty`: RTTY. ITA2 Baudot (US figures), FSK decoder (45.45/50/75/100
+  baud, mark and space channels plus two noise-reference channels, squelch,
+  unshift-on-space setting, any of 8/12/24/48 kHz) and a transmit modulator
+  (1 start, 5 data, 1.5 stop; LTRS/FIGS inserted; LF sent as CR LF; idles
+  on mark). C interface `open705_rtty.h` (`o705_rtty_*`, `dv_rtty` in
+  `c/rtty_mode.c`, transmit only). Tested on synthetic audio only (see
+  README for the noise figures); no real recordings, nothing on air. Not
+  done: the SSB audio tap, the screen, auto-tune, RTTY contest logging.
 - `docs/OPEN705_ISSUE.md`: draft issue, not posted yet.
 - `docs/INTEGRATION.md`: how to link into Open705 (not done yet).
 

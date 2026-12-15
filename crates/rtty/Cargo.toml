@@ -1,0 +1,10 @@
+[package]
+name = "rtty"
+description = "no_std RTTY for Open705: ITA2 Baudot, an FSK decoder and a transmit modulator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"

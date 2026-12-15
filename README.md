@@ -23,7 +23,8 @@ Open705 does not have yet.
 | `crates/bbs` | Personal packet BBS: mailbox commands, store interface, band lock, ID timer |
 | `crates/logbook` | QSO log: ADIF export and import, dupe check, POTA activation count |
 | `crates/antenna` | Contained SWR sweep using the radio's own SWR bridge: plan limits, state machine, analysis |
-| `crates/open705-ffi` | C interface (`include/open705_*.h`), the `dv_aprs`, `dv_wspr` and `dv_ft8` modes (`c/*_mode.c`), host C tests |
+| `crates/rtty` | RTTY: ITA2 Baudot tables, an FSK decoder (45.45, 50, 75, 100 baud; mark/space and two noise reference channels) and a transmit modulator for the 24 kHz path |
+| `crates/open705-ffi` | C interface (`include/open705_*.h`), the `dv_aprs`, `dv_wspr`, `dv_ft8` and `dv_rtty` modes (`c/*_mode.c`), host C tests |
 | `docs/INTEGRATION.md` | How to link it into Open705, the float-ABI rule, what to measure on the radio |
 | `docs/OPEN705_ISSUE.md` | Draft feature issue for Open705 (agree before coding, per their rules) |
 | `CLAUDE.md` | Handoff notes and the plan, for Claude Code |
@@ -87,6 +88,18 @@ cargo build --release -p open705-ffi --target armv7a-none-eabihf   # the IC-705 
   subtracted from the audio and the search repeated (one round alone gets
   69%). About 0.3 s a slot on the PC; not measured on the ARM.
   `cargo test -p ft8 --release --test real_audio -- --ignored --nocapture`
+
+### RTTY (PC)
+
+- Synthetic audio only; no real recordings yet. Text decodes exactly at
+  8, 12, 24 and 48 kHz and at 45.45, 50, 75 and 100 baud, with tones up to
+  18 Hz off and a sender clock up to 1.5% off, and with reversed polarity.
+- Noise (white, signal 45.45 baud, text 55 characters, 20 runs each):
+  0% of characters wrong at +4 dB in 2500 Hz, 11% at +2, 65% at 0, and the
+  squelch keeps noise alone from printing. Measured with
+  `cargo test -p rtty --release --test rtty -- --ignored --nocapture noise_sweep`.
+- Not tried: real receiver audio (AGC, fading, off-frequency drift), a
+  decoder that tunes itself, multiple stop-bit lengths other than 1.5.
 
 ## License
 

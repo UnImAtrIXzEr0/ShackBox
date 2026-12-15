@@ -59,7 +59,15 @@ dependencies = [
  "cw",
  "ft8",
  "logbook",
+ "rtty",
  "wspr",
+]
+
+[[package]]
+name = "rtty"
+version = "0.1.0"
+dependencies = [
+ "libm",
 ]
 
 [[package]]
