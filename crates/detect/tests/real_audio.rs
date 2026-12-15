@@ -103,7 +103,7 @@ fn survey() {
             // Hell at the detected tone.
             if let (Some(a), Some(r)) = (load("Sound_Sample_FeldHell.wav", 8000), detect("Sound_Sample_FeldHell.wav").first().copied()) {
                 for slip in 0..7 {
-                    let mut dec = hell::decoder::Decoder::new(8000, r.freq_hz as f32 + 0.0);
+                    let mut dec = hell::decoder::Decoder::with_pixel_rate(8000, r.freq_hz as f32, 245.0);
                     for _ in 0..slip {
                         dec.slip_one();
                     }
@@ -118,7 +118,7 @@ fn survey() {
                     println!("Hell tone {} slip {slip}: {cols} columns, {lit} lit", r.freq_hz);
                     if slip == 0 {
                         let mut rows = vec![String::new(); 7];
-                        let mut d2 = hell::decoder::Decoder::new(8000, r.freq_hz as f32);
+                        let mut d2 = hell::decoder::Decoder::with_pixel_rate(8000, r.freq_hz as f32, 245.0);
                         for c in a.chunks(500) {
                             d2.push(c, &mut |col| {
                                 for (i, row) in rows.iter_mut().enumerate() {
@@ -126,8 +126,12 @@ fn survey() {
                                 }
                             });
                         }
-                        for row in &rows {
-                            println!("    {}", &row[..row.len().min(110)]);
+                        for half in 0..2 {
+                            println!("  every second column, from {half}:");
+                            for row in &rows {
+                                let v: String = row.chars().skip(half).step_by(2).take(110).collect();
+                                println!("    {v}");
+                            }
                         }
                     }
                 }

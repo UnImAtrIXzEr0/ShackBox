@@ -54,6 +54,12 @@ pub struct Decoder {
 impl Decoder {
     /// `sample_rate` of 8000, 12000, 24000 or 48000 Hz; the tone at `tone_hz`.
     pub fn new(sample_rate: u32, tone_hz: f32) -> Self {
+        Self::with_pixel_rate(sample_rate, tone_hz, crate::PIXEL_RATE)
+    }
+
+    /// As [`Decoder::new`] for a sender at another pixel rate (245 a second
+    /// is seen on the air); the receive filter follows it.
+    pub fn with_pixel_rate(sample_rate: u32, tone_hz: f32, pixel_rate: f32) -> Self {
         let fs = sample_rate as f32;
         let w = 2.0 * core::f32::consts::PI * tone_hz / fs;
         Decoder {
@@ -66,7 +72,7 @@ impl Decoder {
             q1: 0.0,
             i2: 0.0,
             q2: 0.0,
-            lp: 1.0 - libm::expf(-2.0 * core::f32::consts::PI * 80.0 / fs),
+            lp: 1.0 - libm::expf(-2.0 * core::f32::consts::PI * (0.653 * pixel_rate) / fs),
             hi: 0.0,
             lo: 0.0,
             pk: 0.0,
@@ -78,7 +84,7 @@ impl Decoder {
             boost_decay: libm::expf(-1.0 / (fs * 0.3)),
             settled: 0,
             warm: (fs * 0.3) as u32,
-            slicer: Slicer::new(sample_rate),
+            slicer: Slicer::with_pixel_rate(sample_rate, pixel_rate),
             open: false,
         }
     }

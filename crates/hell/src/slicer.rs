@@ -28,7 +28,13 @@ pub struct Slicer {
 impl Slicer {
     /// For levels arriving at `sample_rate` Hz.
     pub fn new(sample_rate: u32) -> Self {
-        let nominal = PIXEL_RATE / sample_rate as f32;
+        Self::with_pixel_rate(sample_rate, PIXEL_RATE)
+    }
+
+    /// For a sender whose pixel rate is not 122.5 a second (some Hell
+    /// modes run at twice that).
+    pub fn with_pixel_rate(sample_rate: u32, pixel_rate: f32) -> Self {
+        let nominal = pixel_rate / sample_rate as f32;
         Slicer { inc: nominal, nominal, p: 0.0, was_on: false, fresh: true, count: 0, slip: 0, col: [0; ROWS] }
     }
 
