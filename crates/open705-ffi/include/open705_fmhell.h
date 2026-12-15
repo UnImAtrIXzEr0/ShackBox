@@ -8,8 +8,11 @@
  * discriminator (24 kHz, 5 units a Hz), transmit gives 3 frequency samples a
  * call (Q15 of 4000 Hz).
  *
- * The default shift of 300 Hz was chosen here; it is NOT checked against any
- * published FM Hell specification, so both ends must be set to agree.
+ * The default shift is 245 Hz, that of IZ8BLY's FSK-Hell (980 Hz black and
+ * 1225 Hz white, i.e. ink LOW: see o705_fmhell_tx_polarity and the receiver's
+ * `reverse`). This is not the MSK "FM-Hell" of IZ8BLY and ZL1BPU (phase
+ * continuous, 105 or 245 baud). Nothing was available to test against, so
+ * both ends must be set to agree.
  * Receive gives columns of seven grey pixels (top first, 0 off .. 255 on) for
  * a scrolling picture; there is no text. Where a column starts is not in the
  * signal: call o705_fmhell_rx_slip() until the picture reads. The first
@@ -37,6 +40,7 @@ int  o705_fmhell_rx_signal(void);
 int  o705_fmhell_rx_lost(void);                        /* columns dropped, ring of 20 full */
 
 int  o705_fmhell_tx_config(int shift_hz, int centre_hz); /* 0, or -1 */
+int  o705_fmhell_tx_polarity(int ink_low);             /* 0, or -1 while sending */
 int  o705_fmhell_tx_send(const char *text);            /* bytes taken (queue is 128) */
 int  o705_fmhell_tx_queued(void);
 void o705_fmhell_tx_start(void);                       /* dv_mode tx_start */

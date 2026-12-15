@@ -5,8 +5,11 @@
 //! The transmitter gives frequency samples at 24 kHz in Open705's units (Q15
 //! of 4000 Hz), 3 to a call; the receiver takes the FM discriminator at
 //! 24 kHz (5 units a Hz). The shift between ink and blank is a setting; the
-//! default of 300 Hz was chosen here and is not checked against any
-//! published FM Hell specification, so the two ends must agree on it.
+//! default of 245 Hz is the shift of IZ8BLY's FSK-Hell (980 Hz and 1225 Hz,
+//! ink low there: see `set_ink_low`). This is NOT the "FM-Hell" of IZ8BLY and
+//! ZL1BPU, which is MSK at 105 or 245 baud with a phase-continuous
+//! single-sideband signal. No FSK-Hell implementation was available to test
+//! against, so the two ends must agree on shift and polarity.
 
 use crate::modulator::Modulator;
 use crate::slicer::Slicer;
@@ -19,7 +22,7 @@ pub const UNITS_PER_HZ: f32 = 5.0;
 /// Frequency units (Q15 of 4000 Hz) a Hz.
 const Q15_PER_HZ: f32 = 32768.0 / 4000.0;
 /// Default shift between ink and blank, Hz.
-pub const DEFAULT_SHIFT_HZ: f32 = 300.0;
+pub const DEFAULT_SHIFT_HZ: f32 = 245.0;
 /// One-pole smoothing of the frequency steps, about 1.5 ms.
 const EDGE: f32 = 0.0277;
 
@@ -29,6 +32,7 @@ pub struct FmModulator {
     shift_hz: f32,
     centre_hz: f32,
     f: f32,
+    ink_low: bool,
 }
 
 impl Default for FmModulator {
@@ -39,7 +43,7 @@ impl Default for FmModulator {
 
 impl FmModulator {
     pub const fn new() -> Self {
-        FmModulator { m: Modulator::new(), shift_hz: DEFAULT_SHIFT_HZ, centre_hz: 0.0, f: 0.0 }
+        FmModulator { m: Modulator::new(), shift_hz: DEFAULT_SHIFT_HZ, centre_hz: 0.0, f: 0.0, ink_low: false }
     }
 
     /// Shift between ink and blank (20..=1000 Hz) and the middle of the two
@@ -54,6 +58,17 @@ impl FmModulator {
         true
     }
 
+    /// Which frequency is ink. The default is the upper one; IZ8BLY's
+    /// FSK-Hell sends ink (black) low (980 Hz) and blank (white) high
+    /// (1225 Hz). False, nothing changed, while sending.
+    pub fn set_ink_low(&mut self, ink_low: bool) -> bool {
+        if self.m.busy() {
+            return false;
+        }
+        self.ink_low = ink_low;
+        true
+    }
+
     pub fn send(&mut self, text: &[u8]) -> usize {
         self.m.send(text)
     }
@@ -64,7 +79,8 @@ impl FmModulator {
 
     /// Begin sending the queue and end when it is out.
     pub fn start(&mut self) {
-        self.f = (self.centre_hz - self.shift_hz / 2.0) * Q15_PER_HZ;
+        let blank = if self.ink_low { self.shift_hz / 2.0 } else { -self.shift_hz / 2.0 };
+        self.f = (self.centre_hz + blank) * Q15_PER_HZ;
         self.m.start();
         self.m.stop();
     }
@@ -81,7 +97,8 @@ impl FmModulator {
     pub fn next_sample(&mut self) -> Option<i16> {
         let on = self.m.step_key()?;
         let half = self.shift_hz / 2.0;
-        let target = (self.centre_hz + if on { half } else { -half }) * Q15_PER_HZ;
+        let up = on != self.ink_low;
+        let target = (self.centre_hz + if up { half } else { -half }) * Q15_PER_HZ;
         self.f += (target - self.f) * EDGE;
         Some(self.f.clamp(-32768.0, 32767.0) as i16)
     }

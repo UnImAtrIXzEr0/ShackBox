@@ -1,6 +1,6 @@
 /* FM Hell as an Open705 digital mode, both ways: the Rust functions in a
  * struct dv_mode. Receive takes the FM discriminator, transmit gives the
- * frequency. The shift defaults to 300 Hz (not a published value): set it
+ * frequency. The shift defaults to 245 Hz (IZ8BLY's FSK-Hell; not the MSK FM-Hell): set it
  * with o705_fmhell_rx_init / o705_fmhell_tx_config. */
 #include "modes.h"
 #include "open705_fmhell.h"

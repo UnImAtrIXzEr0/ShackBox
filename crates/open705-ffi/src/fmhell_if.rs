@@ -82,7 +82,7 @@ pub extern "C" fn o705_fmhell_rx_init(shift_hz: c_int, reverse: c_int) -> c_int 
     0
 }
 
-/// Restart the receiver with the settings so far (300 Hz, ink up, if none):
+/// Restart the receiver with the settings so far (245 Hz, ink up, if none):
 /// the mode's `rx_start`.
 #[no_mangle]
 pub extern "C" fn o705_fmhell_rx_start() {
@@ -166,6 +166,17 @@ pub extern "C" fn o705_fmhell_rx_lost() -> c_int {
 #[no_mangle]
 pub extern "C" fn o705_fmhell_tx_config(shift_hz: c_int, centre_hz: c_int) -> c_int {
     if tx().m.configure(shift_hz as f32, centre_hz as f32) {
+        0
+    } else {
+        -1
+    }
+}
+
+/// Transmit polarity: nonzero sends ink as the LOWER frequency (IZ8BLY's
+/// FSK-Hell does). Returns 0, or -1 while sending.
+#[no_mangle]
+pub extern "C" fn o705_fmhell_tx_polarity(ink_low: c_int) -> c_int {
+    if tx().m.set_ink_low(ink_low != 0) {
         0
     } else {
         -1

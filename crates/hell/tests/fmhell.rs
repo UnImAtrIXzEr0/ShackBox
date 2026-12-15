@@ -229,3 +229,27 @@ fn it_draws_nothing_from_noise_or_while_the_radio_squelch_is_closed() {
     }
     assert_eq!(cols, 0);
 }
+
+#[test]
+fn ink_low_swaps_the_two_frequencies_and_the_receiver_reverse_flag_reads_it() {
+    let mut m = FmModulator::new();
+    assert!(m.configure(245.0, 0.0));
+    assert!(m.set_ink_low(true));
+    m.send(b"E");
+    m.start();
+    assert!(!m.set_ink_low(false), "not while sending");
+    m.abort();
+    let up: Vec<i16> = transmit(TEXT, 245.0, 0.0);
+    let mut m = FmModulator::new();
+    assert!(m.configure(245.0, 0.0) && m.set_ink_low(true));
+    assert_eq!(m.send(TEXT.as_bytes()), TEXT.len());
+    m.start();
+    let low: Vec<i16> = std::iter::from_fn(|| m.next_sample()).collect();
+    // The low-ink track is the mirror of the high-ink one.
+    assert_eq!(up.len(), low.len());
+    let worst = up.iter().zip(&low).map(|(&a, &b)| (a as i32 + b as i32).abs()).max().unwrap();
+    assert!(worst < 40, "{worst}");
+    let disc = padded(discriminator(&low, 0.0, 0.0, 1), 12_000, 12_000, 122 * 5);
+    assert_eq!(reads(&mismatches(&disc, TEXT, 245.0, true)), 1);
+    assert_eq!(reads(&mismatches(&disc, TEXT, 245.0, false)), 0);
+}
