@@ -16,6 +16,7 @@
 #define ROWS_WF 7                       /* with it */
 #define ROW_H   22
 #define BAR_TAP 14                      /* the waterfall hidden: the bar to bring it back */
+#define PICK_HZ 60                      /* a tap on the waterfall: a decode this near */
 #define KEYS_X  (LV_HOR_RES - 70)
 #define BINS    96                      /* 0 to 3 kHz, 31.25 Hz each */
 #define BIN_W   4
@@ -38,7 +39,7 @@ static const uint32_t ft8_hz[] = {
 
 static struct {
     lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *call[ROWS], *msg[ROWS];
-    lv_obj_t *status, *tx_status, *freq, *mode, *wf, *mark, *scale[4], *bar;
+    lv_obj_t *status, *tx_status, *freq, *mode, *wf, *mark, *scale[4], *bar, *scale_tap;
     int top;
     void (*exit)(void);
     uint32_t seq_shown;
@@ -135,7 +136,7 @@ static void on_row(lv_event_t *e)
 
 static void layout(void);
 
-/* a tap on the waterfall hides it; on the bar left, shows it again */
+/* held on the waterfall: hidden; a tap on the bar left: shown again */
 static void on_wf_toggle(lv_event_t *e)
 {
     (void)e;
@@ -144,17 +145,52 @@ static void on_wf_toggle(lv_event_t *e)
     f.seq_shown = ft8_rx_seq() + 1;     /* the rows drawn again */
 }
 
-/* held on the waterfall: the TX offset there */
-static void on_waterfall(lv_event_t *e)
+/* the audio Hz under the touch on @o (the waterfall, or its scale) */
+static int touched_hz(lv_obj_t *o)
 {
     lv_point_t p;
     lv_area_t a;
+
+    lv_indev_get_point(lv_indev_active(), &p);
+    lv_obj_get_coords(o, &a);
+    return (int)(p.x - a.x1) * 3000 / WF_W;
+}
+
+/* a tap on the waterfall: the decode there picked (the newest of those
+ * shown whose 50 Hz is nearest, within PICK_HZ) */
+static void on_wf_pick(lv_event_t *e)
+{
+    int hz = touched_hz(f.wf), best = PICK_HZ + 1;
+    uint32_t pick = 0;
+
+    (void)e;
+    for (int r = 0; r < rows(); r++) {
+        struct ft8_line l;
+        uint32_t s = row_seq(r);
+        int d;
+
+        if (!s || ft8_rx_line(s - 1, &l))
+            continue;
+        d = hz - (l.hz + 25);           /* its middle: the 8 tones span 50 Hz */
+        d = d < 0 ? -d : d;
+        if (d < best) {
+            best = d;
+            pick = s;
+        }
+    }
+    if (pick)
+        f.sel = pick;
+    else
+        menu_ui_note("FT8: no decode there");
+}
+
+/* a tap on the waterfall's scale: the TX offset there */
+static void on_scale(lv_event_t *e)
+{
     char t[32];
 
     (void)e;
-    lv_indev_get_point(lv_indev_active(), &p);
-    lv_obj_get_coords(f.wf, &a);
-    ft8_tx_set_offset((int)(p.x - a.x1) * 3000 / WF_W);
+    ft8_tx_set_offset(touched_hz(lv_event_get_target_obj(e)));
     lv_snprintf(t, sizeof t, "FT8 TX at %d Hz", ft8_tx_offset());
     menu_ui_note(t);
 }
@@ -215,9 +251,9 @@ static void waterfall_row(void)
 static void layout(void)
 {
     int strip = wf_hidden ? BAR_TAP : 2 + WF_H + 14, y0 = f.top + strip;
-    lv_obj_t *hide_wf[6] = { f.wf, f.mark, f.scale[0], f.scale[1], f.scale[2], f.scale[3] };
+    lv_obj_t *hide_wf[7] = { f.wf, f.mark, f.scale[0], f.scale[1], f.scale[2], f.scale[3], f.scale_tap };
 
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < 7; i++)
         if (wf_hidden)
             lv_obj_add_flag(hide_wf[i], LV_OBJ_FLAG_HIDDEN);
         else
@@ -266,8 +302,8 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_canvas_set_buffer(f.wf, wf_px, WF_W, WF_H, LV_COLOR_FORMAT_RGB565);
     lv_obj_set_pos(f.wf, WF_X, top + 2);
     lv_obj_add_flag(f.wf, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(f.wf, on_wf_toggle, LV_EVENT_SHORT_CLICKED, 0);
-    lv_obj_add_event_cb(f.wf, on_waterfall, LV_EVENT_LONG_PRESSED, 0);
+    lv_obj_add_event_cb(f.wf, on_wf_pick, LV_EVENT_SHORT_CLICKED, 0);     /* a tap: who is there */
+    lv_obj_add_event_cb(f.wf, on_wf_toggle, LV_EVENT_LONG_PRESSED, 0);    /* held: hidden */
     f.bar = ui_box(root, WF_X, top + 1, WF_W, BAR_TAP - 2);
     lv_obj_set_style_bg_opa(f.bar, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(f.bar, ui_c(0x1C2A3A), 0);
@@ -283,6 +319,9 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_set_pos(l, i == 0 ? x : i == 3 ? x - lw : x - lw / 2, top + 2 + WF_H);
         f.scale[i] = l;
     }
+    f.scale_tap = ui_box(root, WF_X, top + 2 + WF_H, WF_W, 14);   /* a tap: the TX offset */
+    lv_obj_add_flag(f.scale_tap, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(f.scale_tap, on_scale, LV_EVENT_CLICKED, 0);
     f.mark = ui_box(root, WF_X, top + 2 + WF_H, 16, 3);    /* the TX offset, red, its 50 Hz */
     lv_obj_set_style_bg_opa(f.mark, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(f.mark, ui_c(UI_RED), 0);

@@ -8,8 +8,9 @@
  * who sent it (left, green for a CQ) and the message (right). MULTI turned
  * (or a touch) picks a decode, highlighted; MULTI pushed (or REPLY, or a
  * second touch) answers it. CQ calls, STOP ends a contact. A tap on the
- * waterfall hides it (a row more; a tap on the bar left shows it), a
- * touch held there sets the TX offset (the red mark). Transmit is ft8_tx.h's:
+ * waterfall picks the decode at that audio frequency; held, it hides the
+ * waterfall (a row more; a tap on the bar left shows it); a tap on its
+ * kHz scale sets the TX offset (the red mark). Transmit is ft8_tx.h's:
  * locked until the bench check. TUNE goes to the band's FT8 frequency. */
 #ifndef FT8_UI_H
 #define FT8_UI_H
