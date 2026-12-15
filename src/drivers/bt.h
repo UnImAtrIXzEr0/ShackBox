@@ -4,11 +4,21 @@
 
 #include <stdint.h>
 
+/* a device paired with the module (its 0C answers) */
+#define BT_DEVS 8
+struct bt_dev {
+    uint8_t addr[6];
+    uint8_t cls[3];             /* its class: 24 04 04 a headset (audio, major class 4) */
+    char name[24];
+};
+#define BT_IS_HEADSET(d) (((d)->cls[1] & 0x1F) == 0x04)
+
 struct bt_state {
     int on;                     /* powered, its UART on */
     int booted;                 /* it sent its start message (15) */
     int paired;                 /* entries in its paired list (0C answers) */
-    uint8_t addr[6];            /* the first of them */
+    uint8_t addr[6];            /* the one it connects: bt_prefer's if paired, else the first headset */
+    struct bt_dev dev[BT_DEVS]; /* the paired list, as it came */
     int link_events;            /* 16 / 17 frames: connections it made or lost */
     uint8_t link[16];           /* the last of them, its data */
     int link_n;
@@ -25,6 +35,10 @@ struct bt_state {
 };
 
 extern struct bt_state bt;
+/* the headset to connect (SET > Bluetooth Set; settings bt_addr), all 0:
+ * the first headset paired. Read at each start; a change takes effect at
+ * the next bt_start(). */
+extern uint8_t bt_prefer[6];
 extern volatile uint8_t radio_sub2_bt;      /* sub-CPU register 2's BT bits */
 extern volatile uint8_t radio_sub2_sent;    /* what radio.c last wrote there */
 

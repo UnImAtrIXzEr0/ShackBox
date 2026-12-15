@@ -86,6 +86,7 @@
 volatile uint8_t radio_sub2_bt;             /* radio.c ORs this into sub register 2 */
 volatile uint8_t radio_sub2_sent = 0xFF;    /* unknown until radio.c writes it */
 struct bt_state bt = { .link_auto = 1 };
+uint8_t bt_prefer[6];
 
 /* ------------------------------------------------------------ the UART */
 
@@ -352,10 +353,19 @@ static void handle(int n)
     case 0x15:                              /* it has started */
         bt.booted = 1;
         break;
-    case 0x0C:                              /* one paired entry: n, i, ?, address, class, .., name */
-        if (n >= 2 + 9 && bt.paired < 8) {
-            if (bt.paired == 0)
-                memcpy(bt.addr, frame + 2 + 3, 6);
+    case 0x0C:                              /* one paired entry: i, n, kind, address, class, 5 more, name */
+        if (n >= 2 + 9 && bt.paired < BT_DEVS) {
+            struct bt_dev *d = &bt.dev[bt.paired];
+            int len = n - 19;
+
+            memset(d, 0, sizeof *d);
+            memcpy(d->addr, frame + 2 + 3, 6);
+            if (n >= 14)
+                memcpy(d->cls, frame + 11, 3);
+            if (len > (int)sizeof d->name - 1)
+                len = (int)sizeof d->name - 1;
+            for (int i = 0; i < len; i++)   /* printable only: it goes on the screen */
+                d->name[i] = frame[19 + i] >= 0x20 && frame[19 + i] < 0x7F ? (char)frame[19 + i] : '?';
             bt.paired++;
             if (frame[3] >= frame[2])       /* the last of them [inferred] */
                 list_done = 1;
@@ -533,6 +543,32 @@ static int power_on(void)
     return wait_frame(0x15, 1500);          /* "15": it has started */
 }
 
+/* the one to connect: bt_prefer if it is paired, else the first headset,
+ * else the first of the list (as before the list was kept) */
+static void choose(void)
+{
+    static const uint8_t none[6];
+    int pick = -1;
+
+    for (int i = 0; i < bt.paired && pick < 0; i++)
+        if (memcmp(bt_prefer, none, 6) && !memcmp(bt.dev[i].addr, bt_prefer, 6))
+            pick = i;
+    for (int i = 0; i < bt.paired && pick < 0; i++)
+        if (BT_IS_HEADSET(&bt.dev[i]))
+            pick = i;
+    if (pick < 0)
+        pick = 0;
+    memcpy(bt.addr, bt.dev[pick].addr, 6);
+}
+
+static const char *chosen_name(void)
+{
+    for (int i = 0; i < bt.paired; i++)
+        if (!memcmp(bt.dev[i].addr, bt.addr, 6))
+            return bt.dev[i].name[0] ? bt.dev[i].name : "(no name)";
+    return "?";
+}
+
 /* Ask it what it has (stock steps 5..16): its version, name, address, the
  * devices paired with it; each answer waited for 0.5 s at most, as stock */
 static void start_up(void)
@@ -561,7 +597,8 @@ static void start_up(void)
 
     send1(0x01, 1);
     wait_frame(0x01, 500);
-    LOGI("BT ready: %d paired", bt.paired);
+    choose();
+    LOGI("BT ready: %d paired; connects %s", bt.paired, bt.paired ? chosen_name() : "none");
 }
 
 /* ---- idle (stock step 21, 0x20012538 on) */
@@ -643,6 +680,7 @@ static void idle(void)
 
         if (bt.paired && !bt.connected && ticks() - conn_t0 >= gap * TICKS_PER_MS) {
             asked_to = 1;
+            choose();                       /* bt_prefer may have come since (the card's settings) */
             if (!connect_headset()) {
                 LOGW("BT: no answer to the connect; again");
                 LOGW("BT: rx irqs %u bytes %u, SCSCR %04x SCFSR %04x SCFDR %04x SCLSR %04x, RXD pin %d",
