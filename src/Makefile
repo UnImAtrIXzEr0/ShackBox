@@ -84,7 +84,7 @@ MODES      := modes/m17.c modes/m17_core.c modes/m17_demod.c modes/fsk4.c modes/
 WIFI       := wifi/nwp.c wifi/wifi.c wifi/netcon.c wifi/web.c wifi/web_page.S \
               $(addprefix $(SL_SRC)/,device.c driver.c flowcont.c fs.c netapp.c netcfg.c netutil.c nonos.c \
                                      sl_socket.c wlan.c)
-APP_SRC    := app/main.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/gps_ui.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/memory.c app/memory_ui.c app/scan.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON)
+APP_SRC    := app/main.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/gps_ui.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/memory.c app/memory_ui.c app/scan.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/ft8_mode.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON)
 
 objs = $(patsubst %,$(OUT)/obj/%.o,$(basename $(1)))
 
@@ -120,6 +120,7 @@ $(OUT)/obj/$(PORT)/port.o: CFLAGS += -mfloat-abi=softfp -mfpu=vfpv3-d16
 # (tests/voc_bench_pc.c). Their tasks call portTASK_USES_FLOATING_POINT().
 FPU_CFLAGS := -mfloat-abi=softfp -mfpu=neon -ffp-contract=off -fsingle-precision-constant -Ivocoder
 $(patsubst %,$(OUT)/obj/%.o,$(basename $(VOCODER) $(MODES)) app/voc_cmd app/refcal): CFLAGS += $(FPU_CFLAGS) -Imodes
+$(OUT)/obj/app/ft8_mode.o: CFLAGS += -Imodes
 $(OUT)/obj/rtos/start.o: CFLAGS += -mfloat-abi=softfp -mfpu=neon
 $(OUT)/obj/$(PORT)/portASM.o: CFLAGS += -mfloat-abi=softfp -mfpu=neon
 

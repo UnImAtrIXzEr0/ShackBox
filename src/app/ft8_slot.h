@@ -36,6 +36,16 @@ struct ft8_lines {
     uint32_t seq;                       /* lines put so far */
 };
 
+/* the slot's number in the day (0..5759) and its parity: FT8 stations
+ * take turns, one in the even slots (:00 :30), the other in the odd */
+#define FT8_SLOT_OF(s)   ((s) / 15u)
+#define FT8_PARITY(s)    (FT8_SLOT_OF(s) & 1u)
+
+/* Who sent @text into @call (at most @size - 1 characters): "CQ [DX|POTA|NA..]
+ * CALL GRID" its CALL; "TO FROM ..." FROM. 0, or -1 (none: free text, a
+ * hashed call "<...>"). */
+int ft8_sender(const char *text, char *call, int size);
+
 void ft8_lines_put(struct ft8_lines *l, const struct ft8_line *x);
 int ft8_lines_get(const struct ft8_lines *l, uint32_t i, struct ft8_line *out);   /* 0, or -1 gone or not yet */
 

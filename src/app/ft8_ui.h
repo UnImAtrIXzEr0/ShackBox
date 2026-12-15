@@ -4,7 +4,12 @@
  * newest first: the slot (UTC mm:ss), the SNR, the message, a CQ in green.
  * Over the list, the frequency (small) and a waterfall of the receive
  * audio, 0 to 3 kHz, where FT8's signals are short bars of tones.
- * TUNE goes to the band's FT8 frequency in USB; CLEAR empties the list. */
+ * The frequency rides on the title's line. Each decode: the time, SNR,
+ * who sent it (left, green for a CQ) and the message (right). MULTI turned
+ * (or a touch) picks a decode, highlighted; MULTI pushed (or REPLY, or a
+ * second touch) answers it. CQ calls, STOP ends a contact, a touch on the
+ * waterfall sets the TX offset (the red mark). Transmit is ft8_tx.h's:
+ * locked until the bench check. TUNE goes to the band's FT8 frequency. */
 #ifndef FT8_UI_H
 #define FT8_UI_H
 
@@ -12,6 +17,8 @@
 
 void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void ft8_ui_update(void);               /* often, while the page is open */
-void ft8_ui_closed(void);               /* the page's @root deleted: decoding stops */
+void ft8_ui_closed(void);               /* the page's @root deleted: decoding (and TX) stops */
+void ft8_ui_dial(int steps);            /* MULTI turned: the decode picked */
+void ft8_ui_push(void);                 /* MULTI pushed: answer it */
 
 #endif

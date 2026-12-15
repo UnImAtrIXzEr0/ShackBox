@@ -57,6 +57,8 @@ struct settings {
     int8_t scope_ref;
     uint8_t scope_db_row;
     uint8_t scan_hold;                  /* SCAN: 1 ends on a signal; 0 goes on after it (scan.h) */
+    char ft8_call[12];                  /* FT8: our call (app/ft8_tx.h), "" none */
+    char ft8_grid[6];                   /* ... our grid, 4 characters, when the GPS has no fix */
 };
 
 /* the remote task, once the card is open: the newer good file, or the

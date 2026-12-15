@@ -4,6 +4,7 @@
 #include "task.h"
 #include "audio_spec.h"
 #include "ft8_rx.h"
+#include "ft8_tx.h"
 #include "ft8_ui.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -11,13 +12,15 @@
 #include "radio_ui.h"
 #include "theme.h"
 
-#define ROWS    6
+#define ROWS    7
 #define KEYS_X  (LV_HOR_RES - 70)
 #define BINS    96                      /* 0 to 3 kHz, 31.25 Hz each */
 #define BIN_W   4
+#define WF_X    10
 #define WF_W    (BINS * BIN_W)
 #define WF_H    36
 #define WF_MS   100                     /* a row this often */
+#define SEL_BG  0x0E6A80                /* the row picked, as MEMORY's */
 #define RGB565(r, g, b) (uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
 
 static uint16_t wf_px[WF_H * WF_W];
@@ -30,20 +33,30 @@ static const uint32_t ft8_hz[] = {
 };
 
 static struct {
-    lv_obj_t *root, *time[ROWS], *snr[ROWS], *msg[ROWS], *status, *freq, *mode, *wf;
+    lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *call[ROWS], *msg[ROWS];
+    lv_obj_t *status, *tx_status, *freq, *mode, *wf, *mark;
+    void (*exit)(void);
+    uint32_t seq_shown;
+    uint32_t sel;                       /* the decode picked (its number); 0: none */
+    int sel_shown, mark_shown;
     uint32_t hz_shown;
     int mode_shown;
     TickType_t wf_at;
     int32_t floor10;                    /* the noise's level, tenths of a dB, 0 not yet */
-    void (*exit)(void);
-    uint32_t from;                      /* CLEAR: decodes before this not shown */
-    uint32_t seq_shown;
-    char status_shown[64];
+    char status_shown[64], tx_shown[64];
 } f;
 
 static uint32_t tuned_hz(void)
 {
     return radio_want_hz ? radio_want_hz : radio.hz;
+}
+
+/* row @r's decode number (newest first), 0 none */
+static uint32_t row_seq(int r)
+{
+    uint32_t seq = ft8_rx_seq();
+
+    return seq > (uint32_t)r ? seq - (uint32_t)r : 0;
 }
 
 static void on_tune(lv_event_t *e)
@@ -64,11 +77,33 @@ static void on_tune(lv_event_t *e)
     menu_ui_note(t);
 }
 
-static void on_clear(lv_event_t *e)
+static void on_cq(lv_event_t *e)
 {
     (void)e;
-    f.from = ft8_rx_seq();
-    f.seq_shown = f.from - 1;           /* draw again */
+    ft8_tx_cq();
+}
+
+static void reply(void)
+{
+    struct ft8_line l;
+
+    if (!f.sel || ft8_rx_line(f.sel - 1, &l)) {
+        menu_ui_note("FT8: pick a call first (MULTI)");
+        return;
+    }
+    ft8_tx_answer(&l);
+}
+
+static void on_reply(lv_event_t *e)
+{
+    (void)e;
+    reply();
+}
+
+static void on_stop(lv_event_t *e)
+{
+    (void)e;
+    ft8_tx_stop();
 }
 
 static void on_return(lv_event_t *e)
@@ -78,7 +113,32 @@ static void on_return(lv_event_t *e)
         f.exit();
 }
 
-static lv_obj_t *key(int y, int h, lv_event_cb_t cb)
+static void on_row(lv_event_t *e)
+{
+    uint32_t s = row_seq((int)(intptr_t)lv_event_get_user_data(e));
+
+    if (s && s == f.sel)
+        reply();                        /* a second touch: answer it */
+    else if (s)
+        f.sel = s;
+}
+
+/* a touch on the waterfall: the TX offset there */
+static void on_waterfall(lv_event_t *e)
+{
+    lv_point_t p;
+    lv_area_t a;
+    char t[32];
+
+    (void)e;
+    lv_indev_get_point(lv_indev_active(), &p);
+    lv_obj_get_coords(f.wf, &a);
+    ft8_tx_set_offset((int)(p.x - a.x1) * 3000 / WF_W);
+    lv_snprintf(t, sizeof t, "FT8 TX at %d Hz", ft8_tx_offset());
+    menu_ui_note(t);
+}
+
+static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name, uint32_t color)
 {
     lv_obj_t *k = ui_box(f.root, KEYS_X, y, 64, h);
 
@@ -86,6 +146,8 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb)
     lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
+    if (name)
+        lv_obj_center(ui_text(k, &ui_font_bold_16, color, name));
     return k;
 }
 
@@ -130,56 +192,69 @@ static void waterfall_row(void)
 
 void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
-    int strip = 26 + WF_H + 14;         /* the frequency, the waterfall, its scale */
     static const char *const scale[4] = { "0", "1 kHz", "2 kHz", "3 kHz" };
+    int strip = 2 + WF_H + 14;          /* the waterfall and its scale */
     int h = LV_VER_RES - 23 - top - strip, rh = (h - 18) / ROWS, w = KEYS_X - 6;
-    lv_obj_t *k, *l;
+    lv_obj_t *l;
 
     memset(&f, 0, sizeof f);
     f.root = root;
     f.exit = exit;
-    f.from = ft8_rx_seq();
-    f.seq_shown = f.from - 1;
+    f.seq_shown = ft8_rx_seq() + 1;     /* draw at once */
     f.mode_shown = -1;
+    f.sel_shown = -1;
+    f.mark_shown = -1;
     if (!palette[255])
         make_palette();
     memset(wf_px, 0, sizeof wf_px);
-    f.freq = ui_text(root, &ui_font_bold_18, UI_FG, "");
-    lv_obj_align(f.freq, LV_ALIGN_TOP_LEFT, 10, top + 4);
+    /* the frequency on the title's line, left of "FT8" */
+    f.freq = ui_text(root, &ui_font_bold_16, UI_FG, "");
+    lv_obj_set_pos(f.freq, 8, 2);
     f.mode = ui_text(root, &ui_font_bold_16, UI_GREEN, "");
-    lv_obj_align(f.mode, LV_ALIGN_TOP_LEFT, 110, top + 6);
+    lv_obj_set_pos(f.mode, 92, 2);
     f.wf = lv_canvas_create(root);
     lv_canvas_set_buffer(f.wf, wf_px, WF_W, WF_H, LV_COLOR_FORMAT_RGB565);
-    lv_obj_set_pos(f.wf, 10, top + 26);
+    lv_obj_set_pos(f.wf, WF_X, top + 2);
+    lv_obj_add_flag(f.wf, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(f.wf, on_waterfall, LV_EVENT_CLICKED, 0);
     for (int i = 0; i < 4; i++) {       /* under it, each at its place: 0, 1, 2, 3 kHz */
-        int x = 10 + i * WF_W / 3, lw = lv_text_get_width(scale[i], strlen(scale[i]), &ui_font_semi_12, 0);
+        int x = WF_X + i * WF_W / 3, lw = lv_text_get_width(scale[i], strlen(scale[i]), &ui_font_semi_12, 0);
 
         l = ui_text(root, &ui_font_semi_12, UI_DIM, scale[i]);
-        lv_obj_set_pos(l, i == 0 ? x : i == 3 ? x - lw : x - lw / 2, top + 26 + WF_H);
+        lv_obj_set_pos(l, i == 0 ? x : i == 3 ? x - lw : x - lw / 2, top + 2 + WF_H);
     }
-    top += strip;
+    f.mark = ui_box(root, WF_X, top + 2 + WF_H, 16, 3);    /* the TX offset, red, its 50 Hz */
+    lv_obj_set_style_bg_opa(f.mark, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(f.mark, ui_c(UI_RED), 0);
     for (int r = 0; r < ROWS; r++) {
-        lv_obj_t *b = ui_box(root, 0, top + r * rh, w, rh);
+        int y = top + strip + r * rh;
+        lv_obj_t *b = ui_box(root, 0, y, w, rh);
 
         lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
         lv_obj_set_style_border_width(b, 1, 0);
         lv_obj_set_style_border_color(b, ui_c(UI_EDGE), 0);
-        f.time[r] = ui_text(b, &ui_font_semi_14, UI_DIM, "");
+        lv_obj_set_style_bg_color(b, ui_c(SEL_BG), 0);
+        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
+        f.row[r] = b;
+        f.time[r] = ui_text(b, &ui_font_semi_12, UI_DIM, "");
         lv_obj_align(f.time[r], LV_ALIGN_LEFT_MID, 6, 0);
-        f.snr[r] = ui_text(b, &ui_font_semi_14, UI_CYAN, "");
-        lv_obj_align(f.snr[r], LV_ALIGN_RIGHT_MID, -(w - 84), 0);
-        f.msg[r] = ui_text(b, &ui_font_bold_16, UI_FG, "");
-        lv_obj_align(f.msg[r], LV_ALIGN_LEFT_MID, 94, 0);
+        f.snr[r] = ui_text(b, &ui_font_semi_12, UI_DIM, "");
+        lv_obj_align(f.snr[r], LV_ALIGN_RIGHT_MID, -(w - 70), 0);
+        f.call[r] = ui_text(b, &ui_font_bold_16, UI_CYAN, "");    /* who sent it, left */
+        lv_obj_align(f.call[r], LV_ALIGN_LEFT_MID, 78, 0);
+        f.msg[r] = ui_text(b, &ui_font_semi_14, UI_FG, "");       /* the message, right */
+        lv_obj_align(f.msg[r], LV_ALIGN_RIGHT_MID, -6, 0);
     }
     f.status = ui_text(root, &ui_font_semi_12, UI_DIM, "");
-    lv_obj_align(f.status, LV_ALIGN_TOP_LEFT, 8, top + ROWS * rh + 2);
-    top -= strip;
-    k = key(top + 2, 44, on_tune);
-    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, "TUNE"));
-    k = key(top + 52, 44, on_clear);
-    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, "CLEAR"));
-    k = key(top + 172, UI_POPUP_RETURN_H, on_return);
-    ui_return_icon(k);
+    lv_obj_align(f.status, LV_ALIGN_TOP_LEFT, 8, top + strip + ROWS * rh + 2);
+    f.tx_status = ui_text(root, &ui_font_semi_12, UI_AMBER, "");
+    lv_obj_align(f.tx_status, LV_ALIGN_TOP_RIGHT, -(LV_HOR_RES - w), top + strip + ROWS * rh + 2);
+    key(top + 2, 36, on_cq, "CQ", UI_FG);
+    key(top + 42, 36, on_reply, "REPLY", UI_FG);
+    key(top + 82, 36, on_stop, "STOP", UI_RED);
+    key(top + 122, 36, on_tune, "TUNE", UI_FG);
+    ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0, 0));
     ft8_rx_on(1);
 }
 
@@ -194,27 +269,37 @@ static void status_text(char *t, int size)
                     (unsigned long)(s.last_ms / 1000), (unsigned long)(s.last_ms / 100 % 10));
     if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
         lv_snprintf(t, size, "FT8 is USB: press TUNE");
-    else if (!radio.squelch_open)
-        lv_snprintf(t, size, "The squelch is closed: SQL down to 0");
+    else if (!radio.squelch_open && !ft8_tx_on_air())
+        lv_snprintf(t, size, "The squelch is closed: SQL to 0");
     else if (s.state == FT8_RX_NO_TIME)
-        lv_snprintf(t, size, "No UTC time: the GPS on, with a fix");
+        lv_snprintf(t, size, "No UTC time: the GPS on");
     else if (s.state == FT8_RX_WAITING)
-        lv_snprintf(t, size, "Waiting for the next slot%s", last);
+        lv_snprintf(t, size, "Waiting for a slot%s", last);
     else if (s.state == FT8_RX_DECODING)
         lv_snprintf(t, size, "Decoding %02lu:%02lu%s", (unsigned long)(s.slot_s / 60 % 60),
                     (unsigned long)(s.slot_s % 60), last);
     else
-        lv_snprintf(t, size, "Listening %02lu:%02lu%s", (unsigned long)(s.slot_s / 60 % 60),
+        lv_snprintf(t, size, "%02lu:%02lu%s", (unsigned long)(s.slot_s / 60 % 60),
                     (unsigned long)(s.slot_s % 60), last);
+}
+
+static void set_if(lv_obj_t *o, char *shown, const char *t)
+{
+    if (strcmp(t, shown)) {
+        strcpy(shown, t);
+        lv_label_set_text(o, t);
+    }
 }
 
 void ft8_ui_update(void)
 {
     char t[64];
     uint32_t seq;
+    int sel_row = -1, x;
 
     if (!f.root)
         return;
+    ft8_tx_poll();                      /* keys at our slot's start */
     if (tuned_hz() != f.hz_shown) {
         uint32_t hz = f.hz_shown = tuned_hz();
 
@@ -230,37 +315,77 @@ void ft8_ui_update(void)
         f.wf_at = xTaskGetTickCount();
         waterfall_row();
     }
-    status_text(t, sizeof t);
-    if (strcmp(t, f.status_shown)) {
-        strcpy(f.status_shown, t);
-        lv_label_set_text(f.status, t);
+    x = ft8_tx_offset() * WF_W / 3000;
+    if (x != f.mark_shown) {
+        f.mark_shown = x;
+        lv_obj_set_x(f.mark, WF_X + x);
     }
+    status_text(t, sizeof t);
+    set_if(f.status, f.status_shown, t);
+    ft8_tx_status(t, sizeof t);
+    set_if(f.tx_status, f.tx_shown, t);
     seq = ft8_rx_seq();
-    if (seq == f.seq_shown)
+    for (int r = 0; r < ROWS; r++)
+        if (f.sel && row_seq(r) == f.sel)
+            sel_row = r;
+    if (f.sel && sel_row < 0 && seq - f.sel >= ROWS)
+        f.sel = 0;                      /* gone off the bottom */
+    if (seq == f.seq_shown && sel_row == f.sel_shown)
         return;
     f.seq_shown = seq;
+    f.sel_shown = sel_row;
     for (int r = 0; r < ROWS; r++) {    /* the newest first */
         struct ft8_line l;
-        uint32_t i = seq - 1 - (uint32_t)r;
+        uint32_t s = row_seq(r);
+        char call[FT8_CALL_MAX + 1];
+        int cq;
 
-        if (seq < (uint32_t)r + 1 || i < f.from || ft8_rx_line(i, &l)) {
+        lv_obj_set_style_bg_opa(f.row[r], r == sel_row ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        if (!s || ft8_rx_line(s - 1, &l)) {
             lv_label_set_text(f.time[r], "");
             lv_label_set_text(f.snr[r], "");
+            lv_label_set_text(f.call[r], "");
             lv_label_set_text(f.msg[r], "");
             continue;
         }
+        cq = !strncmp(l.text, "CQ ", 3);
         lv_snprintf(t, sizeof t, "%02lu:%02lu", (unsigned long)(l.slot_s / 60 % 60),
                     (unsigned long)(l.slot_s % 60));
         lv_label_set_text(f.time[r], t);
         lv_snprintf(t, sizeof t, "%+d", l.snr_db);
         lv_label_set_text(f.snr[r], t);
+        lv_label_set_text(f.call[r], ft8_sender(l.text, call, sizeof call) ? "" : call);
+        lv_obj_set_style_text_color(f.call[r], ui_c(cq ? UI_GREEN : UI_CYAN), 0);
         lv_label_set_text(f.msg[r], l.text);
-        lv_obj_set_style_text_color(f.msg[r], ui_c(!strncmp(l.text, "CQ ", 3) ? UI_GREEN : UI_FG), 0);
     }
+}
+
+void ft8_ui_dial(int steps)
+{
+    uint32_t seq = ft8_rx_seq();
+    int r = -1;
+
+    for (int i = 0; i < ROWS; i++)
+        if (f.sel && row_seq(i) == f.sel)
+            r = i;
+    r = r < 0 ? (steps > 0 ? 0 : ROWS - 1) : r + steps;     /* clockwise: down the list */
+    if (r < 0)
+        r = 0;
+    if (r > ROWS - 1)
+        r = ROWS - 1;
+    while (r > 0 && !row_seq(r))
+        r--;
+    f.sel = seq ? row_seq(r) : 0;
+}
+
+void ft8_ui_push(void)
+{
+    reply();
 }
 
 void ft8_ui_closed(void)
 {
     f.root = 0;
+    ft8_tx_stop();                      /* no transmitting with the page gone */
     ft8_rx_on(0);
 }

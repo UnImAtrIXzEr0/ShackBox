@@ -70,6 +70,7 @@
 #include "ysf.h"
 #include "nxdn.h"
 #include "dstar.h"
+#include "ft8_tx.h"
 
 #define VOC_STACK   8192                /* words: 32 KB */
 #define BENCH_MAX   3000                /* frames: 60 s of voice */
@@ -156,6 +157,8 @@ static void link_sample(int tag, int16_t s)
 /* the mode for the radio's */
 static const struct dv_mode *mode_of(int m)
 {
+    if (ft8_tx_mode() && !RADIO_MODE_DV(m))
+        return ft8_tx_mode();           /* keyed for FT8 (ft8_tx.c), in USB */
     switch (m) {
     case RADIO_M17: return &dv_m17;
     case RADIO_DMR: return &dv_dmr;

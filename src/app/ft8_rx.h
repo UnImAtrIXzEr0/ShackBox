@@ -28,6 +28,8 @@ struct ft8_rx_status {
 };
 
 void ft8_rx_status(struct ft8_rx_status *out);
+/* UTC ms of the day from the GPS; -1 not known */
+int32_t ft8_rx_utc_ms(void);
 /* the newest @n samples of the 16 kHz feed, oldest first (the waterfall) */
 void ft8_rx_audio(int16_t *out, int n);
 uint32_t ft8_rx_seq(void);              /* decodes so far (ft8_slot.h's lines) */

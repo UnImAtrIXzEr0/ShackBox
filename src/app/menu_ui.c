@@ -718,6 +718,10 @@ int menu_ui_input(const struct input_event *e)
         counts %= 4;
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_FT8) {
+        ft8_ui_dial(e->value);          /* MULTI: picks a decode */
+        return 1;
+    }
     if (e->type == INPUT_DIAL)
         return 1;                       /* the other knobs: nothing under a page */
     if (e->type != INPUT_KEY)
@@ -758,6 +762,8 @@ int menu_ui_input(const struct input_event *e)
             list_open(pg.sel);
         else if (pg.at == P_MEM)
             memory_ui_push();
+        else if (pg.at == P_FT8)
+            ft8_ui_push();              /* answer the decode picked */
         return 1;
     default:
         return 0;                       /* the others go on to the main screen */

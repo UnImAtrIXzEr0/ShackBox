@@ -45,5 +45,35 @@ int main(void)
     CHECK(host_same(y.text, "CQ NF3R FN20"));
     CHECK_EQ(ft8_lines_get(&l, FT8_LINES + 5, &y), -1);
 
+    /* who sent it */
+    {
+        char c[12];
+
+        CHECK_EQ(ft8_sender("CQ NF3R FN20", c, sizeof c), 0);
+        CHECK(host_same(c, "NF3R"));
+        CHECK_EQ(ft8_sender("CQ DX K1ABC FN42", c, sizeof c), 0);
+        CHECK(host_same(c, "K1ABC"));
+        CHECK_EQ(ft8_sender("CQ POTA W1XYZ FN31", c, sizeof c), 0);
+        CHECK(host_same(c, "W1XYZ"));
+        CHECK_EQ(ft8_sender("XV9T W4PKU FM18", c, sizeof c), 0);
+        CHECK(host_same(c, "W4PKU"));
+        CHECK_EQ(ft8_sender("KE2GVJ VE9TG RR73", c, sizeof c), 0);
+        CHECK(host_same(c, "VE9TG"));
+        CHECK_EQ(ft8_sender("ND3Z N2XSG -02", c, sizeof c), 0);
+        CHECK(host_same(c, "N2XSG"));
+        CHECK_EQ(ft8_sender("K1ABC VE3/W1XYZ R-10", c, sizeof c), 0);
+        CHECK(host_same(c, "VE3/W1XYZ"));
+        CHECK_EQ(ft8_sender("K1ABC <...> RR73", c, sizeof c), -1);  /* hashed */
+        CHECK_EQ(ft8_sender("TNX BOB 73 GL", c, sizeof c), -1);      /* free text */
+        CHECK_EQ(ft8_sender("", c, sizeof c), -1);
+        CHECK_EQ(ft8_sender("CQ", c, sizeof c), -1);
+        CHECK_EQ(ft8_sender("K1ABC W1XYZ RR73", c, 4), -1);         /* no room */
+        /* the slots' turns */
+        CHECK_EQ(FT8_PARITY(0u), 0u);
+        CHECK_EQ(FT8_PARITY(15u), 1u);
+        CHECK_EQ(FT8_PARITY(20 * 3600u + 40 * 60u + 30u), 0u);
+        CHECK_EQ(FT8_PARITY(20 * 3600u + 40 * 60u + 45u), 1u);
+    }
+
     return check_done("test_ft8_slot");
 }
