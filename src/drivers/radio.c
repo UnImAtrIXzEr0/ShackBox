@@ -1345,6 +1345,17 @@ volatile int radio_want_preamp = -1;
 volatile int radio_want_nb = -1, radio_want_nr = -1, radio_want_notch = -1;
 volatile int radio_want_fcal = -1;
 volatile int radio_want_audio = -1;
+static int audio_users;                 /* RADIO_AUDIO_*, from several tasks */
+
+void radio_audio_use(int who, int on)
+{
+    int was = on ? __atomic_fetch_or(&audio_users, who, __ATOMIC_SEQ_CST)
+                 : __atomic_fetch_and(&audio_users, ~who, __ATOMIC_SEQ_CST);
+    int now = on ? was | who : was & ~who;
+
+    if (!was != !now)
+        radio_want_audio = now != 0;
+}
 
 /* ------------------------------------------------------------ transmit */
 

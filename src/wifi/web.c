@@ -813,7 +813,7 @@ int web_send(void)
     }
     if (!!listeners != audio_on) {      /* the DSP sends the audio while someone listens */
         audio_on = !!listeners;
-        radio_want_audio = audio_on;
+        radio_audio_use(RADIO_AUDIO_WEB, audio_on);
     }
     return left;
 }
@@ -872,7 +872,7 @@ void web_stop(void)
     }
     failed = 0;
     if (audio_on)
-        radio_want_audio = audio_on = 0;
+        radio_audio_use(RADIO_AUDIO_WEB, audio_on = 0);
 }
 
 void web_lost(void)
@@ -885,7 +885,7 @@ void web_lost(void)
     failed = 0;
     ti_server_stopped = 0;
     if (audio_on)
-        radio_want_audio = audio_on = 0;
+        radio_audio_use(RADIO_AUDIO_WEB, audio_on = 0);
 }
 
 int web_browsers(void)

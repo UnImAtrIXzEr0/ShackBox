@@ -106,6 +106,11 @@ extern volatile int radio_want_fcal;
 /* ours: 1 has the DSP send the receive audio at 16 kHz for the web page
  * (src/dsp/armlink.h, the 7F word; scope_rx.h SCOPE_TAG_AUDIO), 0 stops it */
 extern volatile int radio_want_audio;
+/* Who wants that audio: the feed runs while any of them does. Not
+ * radio_want_audio directly, so one does not stop it under another. */
+#define RADIO_AUDIO_WEB 1               /* the web page (wifi/web.c) */
+#define RADIO_AUDIO_FT8 2               /* FT8 receive (app/ft8_rx.c) */
+void radio_audio_use(int who, int on);
 /* every 10 ms or so: the requests above, the DSP's status words (the
  * S-meter), the squelch */
 void radio_poll(void);
