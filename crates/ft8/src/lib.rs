@@ -21,6 +21,7 @@
 pub mod ldpc;
 pub mod message;
 pub mod modulator;
+pub mod qso;
 pub mod rx;
 pub mod tables;
 

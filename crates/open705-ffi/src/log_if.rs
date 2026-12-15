@@ -214,11 +214,15 @@ pub unsafe extern "C" fn o705_log_load(data: *const u8, len: u32) -> c_int {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// The log is one global: tests that use it take this lock.
+    pub(crate) static LOG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
     fn a_log_saved_as_adif_loads_back_the_same() {
+        let _g = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         o705_log_clear();
         unsafe { o705_log_set_call(c"W1BAW".as_ptr()) };
         let none = core::ptr::null();

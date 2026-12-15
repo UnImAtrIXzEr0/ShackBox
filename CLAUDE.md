@@ -107,8 +107,14 @@ Done (phase 1 start), PC-tested only:
   modulator done (`ft8::modulator`, Gaussian-shaped frequency samples for
   Open705's 24 kHz path, `o705_ft8_tx_*`; synthesised and decoded back by our
   own receiver). Not done: the audio tap, slot timing from the radio clock,
-  the Open705 transmit hook, any bench check of deviation and spectrum; no
-  QSO sequencing (who answers whom).
+  the Open705 transmit hook, any bench check of deviation and spectrum.
+  `ft8::qso` is the contact sequencer (CQ, grid, report, R+report, RR73, 73;
+  retries, gives up after 5 sends, ignores other stations; two sequencers
+  tested against each other with every message passed through the real
+  packing and each of the first seven lost in turn). C interface
+  `open705_ft8q.h`, with `o705_ft8q_log_done` putting the finished contact
+  in the logbook as FT8. Not done: choosing whom to answer, even/odd slot
+  choice, the FT8 screen.
 - `crates/antenna`: contained SWR sweep with the radio's own bridge (plan
   limits, state machine, analysis). C interface done (`o705_ant_*`,
   `include/open705_antenna.h`; nothing allowed until ranges are added). Not
