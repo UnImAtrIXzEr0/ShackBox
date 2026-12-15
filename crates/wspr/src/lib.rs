@@ -19,6 +19,8 @@
 #![cfg_attr(not(test), no_std)]
 
 /// Channel symbols in a transmission.
+pub mod modulator;
+
 pub const SYMBOLS: usize = 162;
 /// Symbol length in samples at [`SYMBOL_RATE_HZ`]: 8192 at 12 kHz.
 pub const SYMBOL_SAMPLES: u32 = 8192;
