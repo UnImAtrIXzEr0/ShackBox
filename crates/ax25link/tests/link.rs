@@ -264,3 +264,159 @@ fn works_through_a_digipeater_path_and_ignores_unrepeated_frames() {
     assert_eq!(ans.digis[0].call_str(), "WIDE1");
     assert!(!ans.digis[0].flag);
 }
+
+// ---- frame reject --------------------------------------------------------
+
+use aprs::ax25::{encode_frame, CmdResp, Fields, Frame};
+
+/// A frame from `from` to `to`, built by hand.
+fn raw(from: &str, to: &str, control: u8, cmd: bool, pid: Option<u8>, info: &[u8]) -> Vec<u8> {
+    let (src, dst) = (call(from), call(to));
+    let mut out = vec![0u8; 400];
+    let n = encode_frame(
+        &Fields {
+            dst: &dst,
+            src: &src,
+            digis: &[],
+            cr: if cmd { CmdResp::Command } else { CmdResp::Response },
+            control,
+            pid,
+            info,
+        },
+        &mut out,
+    )
+    .unwrap();
+    out.truncate(n);
+    out
+}
+
+/// The next frame `l` wants to send, decoded: (control, info).
+fn next_frame(l: &mut Link) -> Option<(u8, Vec<u8>)> {
+    let mut buf = [0u8; 400];
+    let n = l.poll_tx(&mut buf)?;
+    let f = Frame::decode(&buf[..n]).unwrap();
+    Some((f.control, f.info.to_vec()))
+}
+
+fn all_frames(l: &mut Link) -> Vec<(u8, Vec<u8>)> {
+    std::iter::from_fn(|| next_frame(l)).collect()
+}
+
+/// B hears `frame` from A and answers with FRMR carrying `flags`.
+fn expect_frmr(b: &mut Link, frame: &[u8], rejected_control: u8, flags: u8) {
+    b.rx_frame(frame);
+    let (control, info) = next_frame(b).expect("a reply");
+    assert_eq!(control & !0x10, 0x87, "FRMR expected, got {control:#04x}");
+    assert_eq!(info.len(), 3);
+    assert_eq!(info[0], rejected_control, "the rejected control field");
+    assert_eq!(info[2], flags, "the reason bits");
+}
+
+#[test]
+fn each_kind_of_bad_frame_is_answered_with_frmr_and_the_right_reason() {
+    // (control, pid, info, reason bits, what)
+    type Case = (u8, Option<u8>, Vec<u8>, u8, &'static str);
+    let cases: [Case; 5] = [
+        (0x01 | (5 << 5), None, vec![], 8, "RR with N(R) 5 when nothing is outstanding (Z)"),
+        (0x00, Some(0xF0), vec![b'x'; 300], 4, "I frame with too long an information field (Y)"),
+        (0x01, None, vec![b'x'], 2, "RR with an information field (X)"),
+        (0x07, None, vec![], 1, "undefined U frame (W)"),
+        (0x0D, None, vec![], 1, "SREJ, not in version 2.0 (W)"),
+    ];
+    for (control, pid, info, flags, what) in cases {
+        let (_a, mut b, _) = connected();
+        let frame = raw("W1BAW-1", "N0CALL", control, true, pid, &info);
+        expect_frmr(&mut b, &frame, control, flags);
+        println!("ok: {what}");
+    }
+}
+
+#[test]
+fn frmr_reports_our_sequence_numbers_and_the_command_bit() {
+    let (mut a, mut b, mut rng) = connected();
+    // Get b's V(S) and V(R) off zero and apart: a sends two frames, b one.
+    a.send(b"one");
+    run(&mut a, &mut b, 500, 0, &mut rng);
+    a.send(b"another");
+    run(&mut a, &mut b, 500, 0, &mut rng);
+    b.send(b"two");
+    run(&mut a, &mut b, 500, 0, &mut rng);
+    drain(&mut a);
+    drain(&mut b);
+    let bad = raw("W1BAW-1", "N0CALL", 0x01 | (6 << 5), true, None, &[]);
+    b.rx_frame(&bad);
+    let (_, info) = next_frame(&mut b).unwrap();
+    // V(R) = 2 in bits 7-5, command bit 4 set, V(S) = 1 in bits 3-1.
+    assert_eq!(info[1], (2 << 5) | 0x10 | (1 << 1));
+    // The same frame sent as a response has the command bit clear.
+    let (_a, mut b2, _) = connected();
+    let bad = raw("W1BAW-1", "N0CALL", 0x01 | (6 << 5), false, None, &[]);
+    b2.rx_frame(&bad);
+    let (_, info) = next_frame(&mut b2).unwrap();
+    assert_eq!(info[1] & 0x10, 0);
+}
+
+#[test]
+fn while_rejecting_nothing_is_taken_in_and_frmr_is_repeated() {
+    let (_a, mut b, _) = connected();
+    b.rx_frame(&raw("W1BAW-1", "N0CALL", 0x01 | (5 << 5), true, None, &[]));
+    all_frames(&mut b);
+    // A good I frame now: not delivered, FRMR again.
+    b.rx_frame(&raw("W1BAW-1", "N0CALL", 0x00, true, Some(0xF0), b"hello"));
+    assert_eq!(drain(&mut b), b"");
+    let frames = all_frames(&mut b);
+    assert!(frames.iter().any(|(c, _)| c & !0x10 == 0x87), "{frames:?}");
+}
+
+#[test]
+fn the_peer_resets_the_link_when_it_gets_frmr_and_data_flows_again() {
+    let (mut a, mut b, mut rng) = connected();
+    // a sends something b cannot accept: a frame with an impossible N(R),
+    // produced here by hand. b answers FRMR, a resets, both reconnect.
+    b.rx_frame(&raw("W1BAW-1", "N0CALL", 0x01 | (5 << 5), true, None, &[]));
+    let (control, info) = next_frame(&mut b).unwrap();
+    let frmr = raw("N0CALL", "W1BAW-1", control, false, None, &info);
+    a.rx_frame(&frmr);
+    assert_eq!(a.state(), State::Connecting, "a starts the link over");
+    run(&mut a, &mut b, 1000, 0, &mut rng);
+    assert_eq!((a.state(), b.state()), (State::Connected, State::Connected));
+    a.send(b"after the reset");
+    run(&mut a, &mut b, 1000, 0, &mut rng);
+    assert_eq!(drain(&mut b), b"after the reset");
+    // And b is no longer rejecting.
+    b.send(b"and back");
+    run(&mut a, &mut b, 1000, 0, &mut rng);
+    assert_eq!(drain(&mut a), b"and back");
+}
+
+#[test]
+fn frmr_from_a_stranger_or_without_a_link_does_nothing() {
+    let (mut a, mut b, mut rng) = connected();
+    a.rx_frame(&raw("N0XYZ", "W1BAW-1", 0x87, false, None, &[0, 0, 8]));
+    assert_eq!(a.state(), State::Connected);
+    assert!(next_frame(&mut a).is_none());
+    // A link that is not connected ignores it too.
+    let mut c = Link::new(call("K1ABC"), Config::DEFAULT);
+    c.rx_frame(&raw("N0CALL", "K1ABC", 0x87, false, None, &[0, 0, 8]));
+    assert_eq!(c.state(), State::Disconnected);
+    assert!(next_frame(&mut c).is_none());
+    run(&mut a, &mut b, 500, 0, &mut rng);
+    assert_eq!((a.state(), b.state()), (State::Connected, State::Connected));
+}
+
+#[test]
+fn good_frames_still_work_after_all_this() {
+    let (mut a, mut b, mut rng) = connected();
+    let data: Vec<u8> = (0..700u32).map(|i| (i % 200) as u8).collect();
+    let mut sent = 0;
+    let mut got = Vec::new();
+    for _ in 0..100 {
+        sent += a.send(&data[sent..]);
+        run(&mut a, &mut b, 500, 5, &mut rng);
+        got.extend(drain(&mut b));
+        if got.len() == data.len() {
+            break;
+        }
+    }
+    assert_eq!(got, data);
+}

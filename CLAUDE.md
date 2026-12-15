@@ -126,9 +126,9 @@ Done (phase 1 start), PC-tested only:
   done: the transmit hook, power control and the scope plot. See docs/ANTENNA_ANALYZER.md.
 - `crates/ax25link`: AX.25 v2.0 connected mode for one link (SABM/UA/DISC/DM,
   windowed I frames, RR/RNR/REJ, retries, keep-alive, digipeater paths),
-  tested over a lossy simulated channel. C interface done
+  FRMR (sent for a bad N(R), an undefined control field, or an information field that is too long or not allowed; a received FRMR resets the link, losing unacknowledged data); tested over a lossy simulated channel. C interface done
   (`o705_ax25_*`, `include/open705_ax25.h`), sharing the APRS modem, and
-  tested through the real AFSK modem both ways. Not done: FRMR, mod-128/v2.2,
+  tested through the real AFSK modem both ways. Not done: mod-128/v2.2,
   several links at once, the terminal screen and the BBS.
 - `crates/bbs` + `open705-ffi/src/bbs_if.rs`: personal mailbox on the AX.25
   link (L/R/S/K/B/H), private mail, text cleaned to printable ASCII, band

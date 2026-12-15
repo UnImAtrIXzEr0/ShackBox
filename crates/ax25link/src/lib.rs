@@ -14,9 +14,15 @@
 //! What is done: SABM/UA/DISC/DM, I frames with a window of up to 7, RR, RNR
 //! and REJ, flow control both ways (RNR when the receive buffer is full),
 //! go-back-N retransmission, T1 retries up to N2, T3 keep-alive, digipeater
-//! paths (reversed on an incoming connect). What is not: FRMR (a frame with
-//! an impossible N(R) is ignored), modulo-128 and version 2.2 (XID, SREJ),
-//! more than one link at a time (a second caller gets DM).
+//! paths (reversed on an incoming connect), and FRMR. A frame the link
+//! cannot accept (N(R) outside the window, an undefined control field, an
+//! information field that is too long or not allowed) is answered with FRMR
+//! and the link is held in the frame-reject condition: further I and S
+//! frames are answered with FRMR again and not taken in, until the other
+//! side resets the link with SABM or disconnects. A received FRMR resets the
+//! link from our side (SABM), which loses any data not yet acknowledged.
+//! What is not done: modulo-128 and version 2.2 (XID, SREJ), more than one
+//! link at a time (a second caller gets DM).
 //!
 //! `no_std`, no allocation: about 4.5 kB of buffers in each [`Link`].
 #![cfg_attr(not(test), no_std)]
@@ -91,6 +97,7 @@ enum Kind {
     Sabm,
     Disc,
     Ua,
+    Frmr,
 }
 
 #[derive(Clone, Copy)]
@@ -99,6 +106,12 @@ struct Ctl {
     cmd: bool,
     pf: bool,
 }
+
+/// FRMR flag bits (third information byte).
+const REJ_W: u8 = 1; // control field undefined or not implemented
+const REJ_X: u8 = 2; // information field not permitted
+const REJ_Y: u8 = 4; // information field too long
+const REJ_Z: u8 = 8; // N(R) invalid
 
 /// An empty address, for const initialisation.
 pub const BLANK: Addr = Addr {
@@ -136,6 +149,9 @@ pub struct Link {
     own_busy: bool,
     reject_sent: bool,
     ack_pending: bool,
+    /// In the frame-reject condition; `frmr` is what we told the peer.
+    in_reject: bool,
+    frmr: [u8; 3],
     t1: Option<u32>,
     t3: Option<u32>,
     // Buffers.
@@ -176,6 +192,8 @@ impl Link {
             own_busy: false,
             reject_sent: false,
             ack_pending: false,
+            in_reject: false,
+            frmr: [0; 3],
             t1: None,
             t3: None,
             win: [[0; MAX_PACLEN]; 8],
@@ -342,6 +360,7 @@ impl Link {
         self.own_busy = false;
         self.reject_sent = false;
         self.ack_pending = false;
+        self.in_reject = false;
         self.t1 = None;
         self.t3 = None;
         self.tx_head = 0;
@@ -417,6 +436,7 @@ impl Link {
             0x2F => return self.on_sabm(&f, pf), // SABM
             0x43 => return self.on_disc(&f, pf, from_peer), // DISC
             0x63 | 0x0F => return self.on_ua_dm(f.control & !0x10 == 0x63, pf, from_peer), // UA, DM
+            0x87 => return self.on_frmr(from_peer), // FRMR
             _ => {}
         }
         if !from_peer || self.state == State::Disconnected {
@@ -429,12 +449,60 @@ impl Link {
         if self.state != State::Connected {
             return;
         }
-        if f.control & 1 == 0 {
-            self.on_i(&f, pf);
-        } else if f.control & 3 == 1 {
-            self.on_s(&f, is_cmd, pf);
+        if self.in_reject {
+            // Frame-reject condition: say so again, take nothing in.
+            if f.control & 3 != 3 {
+                self.queue(Kind::Frmr, false, pf);
+            }
+            return;
         }
-        // UI, FRMR, XID, TEST: not for this layer.
+        if f.control & 1 == 0 {
+            if f.info.len() > MAX_PACLEN {
+                self.reject(&f, pf, REJ_Y);
+            } else {
+                self.on_i(&f, pf);
+            }
+        } else if f.control & 3 == 1 {
+            if !f.info.is_empty() {
+                self.reject(&f, pf, REJ_X);
+            } else if (f.control >> 2) & 3 == 3 {
+                self.reject(&f, pf, REJ_W); // SREJ: not in version 2.0
+            } else {
+                self.on_s(&f, is_cmd, pf);
+            }
+        } else {
+            // U frames. UI, XID and TEST are not for this layer; the
+            // connection ones were handled above; anything else is undefined.
+            match f.control & !0x10 {
+                0x03 | 0xAF | 0xE3 => {}
+                _ => self.reject(&f, pf, REJ_W),
+            }
+        }
+    }
+
+    /// Answer a frame we cannot accept with FRMR and enter the frame-reject
+    /// condition. `why` is the W, X, Y, Z flag bits.
+    fn reject(&mut self, f: &Frame, pf: bool, why: u8) {
+        let cmd = f.cmd_resp() != Some(CmdResp::Response);
+        self.frmr = [
+            f.control,
+            (self.vr << 5) | if cmd { 0x10 } else { 0 } | (self.vs << 1),
+            why,
+        ];
+        self.in_reject = true;
+        self.queue(Kind::Frmr, false, pf);
+    }
+
+    /// The peer rejected a frame of ours: reset the link by connecting again.
+    fn on_frmr(&mut self, from_peer: bool) {
+        if !from_peer || self.state != State::Connected {
+            return;
+        }
+        self.reset();
+        self.state = State::Connecting;
+        self.rc = 0;
+        self.queue(Kind::Sabm, true, true);
+        self.t1 = Some(self.cfg.t1_ms);
     }
 
     /// Point replies at the sender of `f` (before it is our peer).
@@ -548,6 +616,7 @@ impl Link {
         let ns = (f.control >> 1) & 7;
         let nr = (f.control >> 5) & 7;
         if !self.ack(nr) {
+            self.reject(f, pf, REJ_Z);
             return;
         }
         self.peer_busy = false; // it is sending, so it can hear us
@@ -581,8 +650,9 @@ impl Link {
     fn on_s(&mut self, f: &Frame, is_cmd: bool, pf: bool) {
         let nr = (f.control >> 5) & 7;
         let kind = (f.control >> 2) & 3;
-        if kind == 3 || !self.ack(nr) {
-            return; // SREJ (not supported) or a bad N(R)
+        if !self.ack(nr) {
+            self.reject(f, pf, REJ_Z);
+            return;
         }
         match kind {
             0 => self.peer_busy = false,
@@ -728,6 +798,7 @@ impl Link {
     fn build_ctl(&mut self, c: Ctl, out: &mut [u8]) -> Option<usize> {
         let pf = if c.pf { 0x10 } else { 0 };
         let busy = self.own_busy;
+        let frmr = self.frmr;
         let control = match c.kind {
             Kind::Rr if busy => 0x05 | pf | (self.vr << 5),
             Kind::Rr => 0x01 | pf | (self.vr << 5),
@@ -736,6 +807,7 @@ impl Link {
             Kind::Sabm => 0x2F | pf,
             Kind::Disc => 0x43 | pf,
             Kind::Ua => 0x63 | pf,
+            Kind::Frmr => 0x87 | pf,
         };
         if matches!(c.kind, Kind::Rr | Kind::Rnr | Kind::Rej) {
             self.ack_pending = false; // this carries N(R)
@@ -755,7 +827,7 @@ impl Link {
             },
             control,
             pid: None,
-            info: &[],
+            info: if c.kind == Kind::Frmr { &frmr } else { &[] },
         };
         encode_frame(&fields, out)
     }
