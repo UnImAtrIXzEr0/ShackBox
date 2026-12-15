@@ -117,6 +117,11 @@ Done (phase 1 start), PC-tested only:
   decoder AUTO/LOCK/Q settings, audio peak filter, audio scope, D-STAR
   pictures, repeater list and firmware updates over Wi-Fi, GPS track log,
   voice messages, memory auto grouping.
+- Antenna analyzer (added 2026-12-15): see docs/ANTENNA_ANALYZER.md. NanoVNA
+  third-party firmware is GPL: feature survey only, never read the code.
+  Plan: an `antenna` crate (SWR, R+jX, Smith chart geometry, cable length),
+  an external NanoVNA as the measurement head over a Wi-Fi/BT bridge, and
+  an optional low-power sweep with the radio's own SWR bridge.
 - Also: repeater directory by GPS, CHIRP/CS-705 memories, AH-705 tuner,
   transverters, spoken frequency, CI and a HIL rig (offer in the issue).
 
