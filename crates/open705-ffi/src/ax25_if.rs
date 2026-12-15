@@ -60,6 +60,16 @@ pub(crate) fn take_frame(out: &mut [u8]) -> Option<usize> {
     n
 }
 
+#[cfg(test)]
+pub(crate) fn set_busy_for_test(b: bool) {
+    st().channel_busy = b;
+}
+
+/// Is the channel marked busy (squelch open)?
+pub(crate) fn channel_busy() -> bool {
+    st().channel_busy
+}
+
 /// The link, for the BBS glue.
 pub(crate) fn link() -> &'static mut Link {
     &mut st().link
