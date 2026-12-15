@@ -224,11 +224,11 @@ pub fn fec_bits(p: Packed) -> [u8; SYMBOLS] {
     // 50 message bits, MSB first: 28 of call then 22 of grid/power; then 31
     // zeros: 81 input bits.
     let mut input = [0u8; 81];
-    for i in 0..28 {
-        input[i] = ((p.call >> (27 - i)) & 1) as u8;
+    for (i, b) in input[..28].iter_mut().enumerate() {
+        *b = ((p.call >> (27 - i)) & 1) as u8;
     }
-    for i in 0..22 {
-        input[28 + i] = ((p.grid_power >> (21 - i)) & 1) as u8;
+    for (i, b) in input[28..50].iter_mut().enumerate() {
+        *b = ((p.grid_power >> (21 - i)) & 1) as u8;
     }
     let mut coded = [0u8; SYMBOLS];
     let mut reg = 0u32;
@@ -253,8 +253,8 @@ pub fn fec_bits(p: Packed) -> [u8; SYMBOLS] {
 pub fn encode(p: Packed) -> [u8; SYMBOLS] {
     let bits = fec_bits(p);
     let mut s = [0u8; SYMBOLS];
-    for i in 0..SYMBOLS {
-        s[i] = SYNC[i] + 2 * bits[i];
+    for ((o, &sync), &b) in s.iter_mut().zip(&SYNC).zip(&bits) {
+        *o = sync + 2 * b;
     }
     s
 }
