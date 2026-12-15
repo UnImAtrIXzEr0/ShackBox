@@ -136,6 +136,27 @@ fn survey() {
                     }
                 }
             }
+            // Hell at full resolution (14 slots a column), every slip: print
+            // the picture of the slip with the most lit slots in tall columns.
+            if let Some(a) = load("Sound_Sample_FeldHell.wav", 8000) {
+                for slip in 0..14 {
+                    let mut d = hell::tall::TallDecoder::new(8000, 1000.0);
+                    for _ in 0..slip {
+                        d.slip_one();
+                    }
+                    let mut cols: Vec<[u8; 14]> = Vec::new();
+                    for c in a.chunks(500) {
+                        d.push(c, &mut |col| cols.push(*col));
+                    }
+                    if slip == 0 || slip == 7 {
+                        println!("Tall hell slip {slip}: {} columns", cols.len());
+                        for r in 0..14 {
+                            let l: String = cols.iter().take(100).map(|c| if c[r] > 127 { '#' } else { '.' }).collect();
+                            println!("    {l}");
+                        }
+                    }
+                }
+            }
             // CW at the detected pitch.
             if let Some(a) = load("CW.wav", 8000) {
                 let mut dec = cw::decoder::Decoder::new(8000, 597.0);
