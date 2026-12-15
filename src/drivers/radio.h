@@ -132,6 +132,10 @@ extern volatile int radio_want_tx, radio_want_dsp_flash;
  * radio.c sets radio_tx_end and keeps the transmitter on until the task
  * clears radio_tx_hold (all sent), TX_TAIL_MAX_MS at most. */
 extern volatile int radio_tx_hold, radio_tx_end;
+/* 1: the next transmission (in any mode, USB for FT8) through the digital
+ * modes' modulator: the ARM's frequency, FM'd onto the carrier (the SHARC's
+ * 74 word; app/ft8_tx.c). Read when the transmitter is keyed. */
+extern volatile int radio_tx_digital;
 extern int radio_tx_drive, radio_tx_power;
 extern int radio_tx_level;              /* byte 2 of the FM "58" word (stock 0x64) */
 /* MIC GAIN, percent (stock's default 50): byte 0 of the "58" word, 0..255,

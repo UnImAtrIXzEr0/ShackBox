@@ -1658,6 +1658,8 @@ static void tx_bias_of(int band, uint8_t *f, uint8_t *d)
 }
 volatile int radio_want_tx = -1;        /* seconds to transmit, 0 stop; -1 nothing asked */
 volatile int radio_tx_hold, radio_tx_end;       /* radio.h: a digital mode's terminator */
+volatile int radio_tx_digital;          /* radio.h */
+static int tx_forced;                   /* the 74 word sent for this transmission */
 #define TX_TAIL_MAX_MS 800              /* its time at most (P25: up to two LDUs, 360 ms, and a TDU) */
 volatile int radio_want_dsp_flash;      /* 1: boot the SHARC from its flash (stock's program) */
 struct radio_tx_state radio_tx;
@@ -1731,6 +1733,13 @@ static void tx_on(void)
         ;                               /* the gui task's turn (it runs above us) */
     if (sub_tx_sent != 1)
         LOGW("TX: the sub-CPU was not told");
+    if (radio_tx_digital && !RADIO_MODE_DV(radio.mode)) {
+        /* the digital modes' modulator in this mode: their rates (LINK_WORD), then
+           M17's modulator (dsp/tx.h, 74 00 00 mm), the ARM's frequency on the carrier */
+        cmd(0x73020602);
+        cmd(0x74000024);
+        tx_forced = 1;
+    }
     pin_set(4, P4_SCTXS, 1);
     delay_ms(2);
     cmd(0x00800002 | dd);
@@ -1759,6 +1768,10 @@ static void tx_off(void)
     rf_dac(RF_DAC2, 0, 0);              /* the PA's bias off first */
     rf_dac(RF_DAC2, 1, 0);
     pin_set(5, P5_TRAS, 0);
+    if (tx_forced) {                    /* the mode's own modulator again */
+        cmd(0x74000000);
+        tx_forced = 0;
+    }
     sub_tx = 0;
     delay_ms(2);
     cmd(0x00800002 | dd);
