@@ -14,6 +14,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ax25link"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+]
+
+[[package]]
 name = "cw"
 version = "0.1.0"
 dependencies = [

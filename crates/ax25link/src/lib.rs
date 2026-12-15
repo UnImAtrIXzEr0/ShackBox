@@ -1,0 +1,769 @@
+//! AX.25 connected mode (version 2.0, modulo 8) for one link at a time:
+//! the layer under a packet terminal or a BBS.
+//!
+//! Written from the AX.25 link access protocol description, not from any
+//! existing implementation. The caller owns the radio and the clock:
+//!
+//! - [`Link::rx_frame`]: a received frame (FCS removed);
+//! - [`Link::tick`]: time passing, for the T1 (retry) and T3 (keep-alive)
+//!   timers;
+//! - [`Link::poll_tx`]: the next frame to send, when the channel is free;
+//! - [`Link::connect`], [`Link::disconnect`], [`Link::send`],
+//!   [`Link::read`], [`Link::poll_event`]: the user side.
+//!
+//! What is done: SABM/UA/DISC/DM, I frames with a window of up to 7, RR, RNR
+//! and REJ, flow control both ways (RNR when the receive buffer is full),
+//! go-back-N retransmission, T1 retries up to N2, T3 keep-alive, digipeater
+//! paths (reversed on an incoming connect). What is not: FRMR (a frame with
+//! an impossible N(R) is ignored), modulo-128 and version 2.2 (XID, SREJ),
+//! more than one link at a time (a second caller gets DM).
+//!
+//! `no_std`, no allocation: about 4.5 kB of buffers in each [`Link`].
+#![cfg_attr(not(test), no_std)]
+
+use aprs::ax25::{encode_frame, Addr, CmdResp, Fields, Frame, MAX_DIGIS};
+
+/// Largest information field in one I frame.
+pub const MAX_PACLEN: usize = 256;
+const TXQ: usize = 1024;
+const RXQ: usize = 1024;
+const CTLQ: usize = 8;
+const EVQ: usize = 4;
+const PID_NONE: u8 = 0xF0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Config {
+    /// Window: I frames sent before an acknowledgement is needed (1..=7).
+    pub window: u8,
+    /// Bytes in each I frame (1..=[`MAX_PACLEN`]).
+    pub paclen: u16,
+    /// Retries before giving up.
+    pub n2: u8,
+    /// Wait for an answer before retrying, ms (1200 baud: 4000 or more).
+    pub t1_ms: u32,
+    /// Idle time before a keep-alive poll, ms.
+    pub t3_ms: u32,
+}
+
+impl Config {
+    pub const DEFAULT: Config = Config {
+        window: 4,
+        paclen: 128,
+        n2: 10,
+        t1_ms: 4000,
+        t3_ms: 180_000,
+    };
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    Disconnected,
+    /// SABM sent, waiting for UA.
+    Connecting,
+    Connected,
+    /// DISC sent, waiting for UA.
+    Disconnecting,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reason {
+    /// We asked for it.
+    Local,
+    /// The other side disconnected.
+    Remote,
+    /// The other side answered DM to our connect.
+    Refused,
+    /// No answer after N2 tries.
+    Timeout,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Event {
+    Connected { incoming: bool },
+    Disconnected(Reason),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Rr,
+    Rnr,
+    Rej,
+    Sabm,
+    Disc,
+    Ua,
+}
+
+#[derive(Clone, Copy)]
+struct Ctl {
+    kind: Kind,
+    cmd: bool,
+    pf: bool,
+}
+
+const NO_CTL: Ctl = Ctl {
+    kind: Kind::Rr,
+    cmd: false,
+    pf: false,
+};
+
+fn sub(a: u8, b: u8) -> u8 {
+    a.wrapping_sub(b) & 7
+}
+
+pub struct Link {
+    cfg: Config,
+    local: Addr,
+    listening: bool,
+    state: State,
+    peer: Addr,
+    digis: [Addr; MAX_DIGIS],
+    n_digis: usize,
+    // Sequence variables.
+    vs: u8,
+    va: u8,
+    vr: u8,
+    nxt: u8,
+    rc: u8,
+    recovery: bool,
+    peer_busy: bool,
+    own_busy: bool,
+    reject_sent: bool,
+    ack_pending: bool,
+    t1: Option<u32>,
+    t3: Option<u32>,
+    // Buffers.
+    win: [[u8; MAX_PACLEN]; 8],
+    win_len: [u16; 8],
+    txq: [u8; TXQ],
+    tx_head: usize,
+    tx_len: usize,
+    rxq: [u8; RXQ],
+    rx_head: usize,
+    rx_len: usize,
+    ctl: [Ctl; CTLQ],
+    ctl_n: usize,
+    /// A DM for a station that is not our peer, kept apart from the link.
+    refusal: [u8; 96],
+    refusal_len: usize,
+    ev: [Option<Event>; EVQ],
+}
+
+impl Link {
+    /// A link for station `local`, not listening.
+    pub fn new(local: Addr, cfg: Config) -> Link {
+        Link {
+            cfg,
+            local,
+            listening: false,
+            state: State::Disconnected,
+            peer: Addr::default(),
+            digis: [Addr::default(); MAX_DIGIS],
+            n_digis: 0,
+            vs: 0,
+            va: 0,
+            vr: 0,
+            nxt: 0,
+            rc: 0,
+            recovery: false,
+            peer_busy: false,
+            own_busy: false,
+            reject_sent: false,
+            ack_pending: false,
+            t1: None,
+            t3: None,
+            win: [[0; MAX_PACLEN]; 8],
+            win_len: [0; 8],
+            txq: [0; TXQ],
+            tx_head: 0,
+            tx_len: 0,
+            rxq: [0; RXQ],
+            rx_head: 0,
+            rx_len: 0,
+            ctl: [NO_CTL; CTLQ],
+            ctl_n: 0,
+            refusal: [0; 96],
+            refusal_len: 0,
+            ev: [None; EVQ],
+        }
+    }
+
+    /// Accept incoming connections to our call (a BBS does).
+    pub fn listen(&mut self, on: bool) {
+        self.listening = on;
+    }
+
+    pub fn state(&self) -> State {
+        self.state
+    }
+
+    /// The station on the other end (meaningful unless disconnected).
+    pub fn peer(&self) -> &Addr {
+        &self.peer
+    }
+
+    // ---- user side -------------------------------------------------------
+
+    /// Start a connection to `peer` through `digis` (none for direct).
+    /// False if a link exists or the path is too long.
+    pub fn connect(&mut self, peer: Addr, digis: &[Addr]) -> bool {
+        if self.state != State::Disconnected || digis.len() > MAX_DIGIS {
+            return false;
+        }
+        self.reset();
+        self.peer = peer;
+        self.n_digis = digis.len();
+        for (d, s) in self.digis.iter_mut().zip(digis) {
+            *d = *s;
+            d.flag = false; // not yet repeated
+        }
+        self.state = State::Connecting;
+        self.rc = 0;
+        self.queue(Kind::Sabm, true, true);
+        self.t1 = Some(self.cfg.t1_ms);
+        true
+    }
+
+    /// End the link. A connected link says DISC and waits for the answer.
+    pub fn disconnect(&mut self) {
+        match self.state {
+            State::Connected => {
+                self.state = State::Disconnecting;
+                self.rc = 0;
+                self.t3 = None;
+                self.queue(Kind::Disc, true, true);
+                self.t1 = Some(self.cfg.t1_ms);
+            }
+            State::Connecting => {
+                self.finish(Reason::Local);
+            }
+            _ => {}
+        }
+    }
+
+    /// Queue bytes to send. Returns how many were accepted (room is
+    /// limited); 0 if not connected.
+    pub fn send(&mut self, data: &[u8]) -> usize {
+        if self.state != State::Connected {
+            return 0;
+        }
+        let n = data.len().min(TXQ - self.tx_len);
+        for &b in &data[..n] {
+            self.txq[(self.tx_head + self.tx_len) % TXQ] = b;
+            self.tx_len += 1;
+        }
+        n
+    }
+
+    /// Room for more bytes in [`send`](Self::send).
+    pub fn send_room(&self) -> usize {
+        TXQ - self.tx_len
+    }
+
+    /// Bytes received, in order. Reading frees room and ends our "busy".
+    pub fn read(&mut self, out: &mut [u8]) -> usize {
+        let n = out.len().min(self.rx_len);
+        for o in out[..n].iter_mut() {
+            *o = self.rxq[self.rx_head];
+            self.rx_head = (self.rx_head + 1) % RXQ;
+        }
+        self.rx_len -= n;
+        if self.own_busy && RXQ - self.rx_len >= MAX_PACLEN {
+            self.own_busy = false;
+            if self.state == State::Connected {
+                self.queue(Kind::Rr, false, false); // tell the sender to go on
+            }
+        }
+        n
+    }
+
+    /// Bytes waiting to be read.
+    pub fn available(&self) -> usize {
+        self.rx_len
+    }
+
+    /// Everything sent has been acknowledged.
+    pub fn idle(&self) -> bool {
+        self.tx_len == 0 && self.va == self.vs
+    }
+
+    pub fn poll_event(&mut self) -> Option<Event> {
+        let e = self.ev[0]?;
+        self.ev.copy_within(1.., 0);
+        self.ev[EVQ - 1] = None;
+        Some(e)
+    }
+
+    // ---- internals -------------------------------------------------------
+
+    fn event(&mut self, e: Event) {
+        if let Some(slot) = self.ev.iter_mut().find(|s| s.is_none()) {
+            *slot = Some(e);
+        }
+    }
+
+    fn reset(&mut self) {
+        self.vs = 0;
+        self.va = 0;
+        self.vr = 0;
+        self.nxt = 0;
+        self.rc = 0;
+        self.recovery = false;
+        self.peer_busy = false;
+        self.own_busy = false;
+        self.reject_sent = false;
+        self.ack_pending = false;
+        self.t1 = None;
+        self.t3 = None;
+        self.tx_head = 0;
+        self.tx_len = 0;
+        self.ctl_n = 0;
+    }
+
+    fn finish(&mut self, why: Reason) {
+        self.state = State::Disconnected;
+        self.reset();
+        self.event(Event::Disconnected(why));
+    }
+
+    fn queue(&mut self, kind: Kind, cmd: bool, pf: bool) {
+        if self.ctl_n < CTLQ {
+            self.ctl[self.ctl_n] = Ctl { kind, cmd, pf };
+            self.ctl_n += 1;
+        }
+    }
+
+    fn outstanding(&self) -> u8 {
+        sub(self.vs, self.va)
+    }
+
+    /// Acknowledge up to `nr`. False if it is outside the window.
+    fn ack(&mut self, nr: u8) -> bool {
+        let acked = sub(nr, self.va);
+        if acked > self.outstanding() {
+            return false;
+        }
+        let sent = sub(self.nxt, self.va);
+        self.va = nr;
+        if sent < acked {
+            self.nxt = nr;
+        }
+        if acked > 0 {
+            self.rc = 0;
+        }
+        if self.va == self.vs {
+            if !self.recovery {
+                self.t1 = None;
+                if !self.peer_busy {
+                    self.t3 = Some(self.cfg.t3_ms);
+                }
+            }
+        } else if acked > 0 {
+            self.t1 = Some(self.cfg.t1_ms);
+        }
+        true
+    }
+
+    fn matches_us(&self, f: &Frame) -> bool {
+        f.dst.call == self.local.call
+            && f.dst.ssid == self.local.ssid
+            // Every digipeater in the path has repeated it.
+            && f.digis[..f.n_digis].iter().all(|d| d.flag)
+    }
+
+    // ---- frames in -------------------------------------------------------
+
+    /// A received frame (FCS removed). Frames not for us are ignored.
+    pub fn rx_frame(&mut self, bytes: &[u8]) {
+        let Some(f) = Frame::decode(bytes) else { return };
+        if !self.matches_us(&f) {
+            return;
+        }
+        let is_cmd = f.cmd_resp() != Some(CmdResp::Response);
+        let pf = f.control & 0x10 != 0;
+        let from_peer = f.src.call == self.peer.call && f.src.ssid == self.peer.ssid;
+
+        // Connection management (U frames) first.
+        match f.control & !0x10 {
+            0x2F => return self.on_sabm(&f, pf), // SABM
+            0x43 => return self.on_disc(&f, pf, from_peer), // DISC
+            0x63 | 0x0F => return self.on_ua_dm(f.control & !0x10 == 0x63, pf, from_peer), // UA, DM
+            _ => {}
+        }
+        if !from_peer || self.state == State::Disconnected {
+            // A poll from a station we are not linked to: say DM.
+            if is_cmd && pf && f.control & 0xEF != 0x03 {
+                self.refuse(&f, true);
+            }
+            return;
+        }
+        if self.state != State::Connected {
+            return;
+        }
+        if f.control & 1 == 0 {
+            self.on_i(&f, pf);
+        } else if f.control & 3 == 1 {
+            self.on_s(&f, is_cmd, pf);
+        }
+        // UI, FRMR, XID, TEST: not for this layer.
+    }
+
+    /// Point replies at the sender of `f` (before it is our peer).
+    fn reply_to(&mut self, f: &Frame) {
+        self.peer = f.src;
+        self.peer.flag = false;
+        self.n_digis = f.n_digis;
+        for i in 0..f.n_digis {
+            // Reverse the path; the replies have not yet been repeated.
+            self.digis[i] = f.digis[f.n_digis - 1 - i];
+            self.digis[i].flag = false;
+        }
+    }
+
+    fn on_sabm(&mut self, f: &Frame, pf: bool) {
+        match self.state {
+            State::Disconnected if self.listening => {
+                self.reset();
+                self.reply_to(f);
+                self.state = State::Connected;
+                self.t3 = Some(self.cfg.t3_ms);
+                self.queue(Kind::Ua, false, pf);
+                self.event(Event::Connected { incoming: true });
+            }
+            State::Connected if f.src.call == self.peer.call && f.src.ssid == self.peer.ssid => {
+                // The other side restarts the link: begin again.
+                self.reset();
+                self.state = State::Connected;
+                self.t3 = Some(self.cfg.t3_ms);
+                self.queue(Kind::Ua, false, pf);
+                self.event(Event::Connected { incoming: true });
+            }
+            _ => {
+                // Not listening, or busy with someone else: refuse. The
+                // reply goes straight back, so build it without touching
+                // the current link.
+                self.refuse(f, pf);
+            }
+        }
+    }
+
+    /// Answer `f`'s sender with DM, leaving the current link alone.
+    fn refuse(&mut self, f: &Frame, pf: bool) {
+        let mut buf = [0u8; 96];
+        let mut path = [Addr::default(); MAX_DIGIS];
+        for (i, p) in path.iter_mut().take(f.n_digis).enumerate() {
+            *p = f.digis[f.n_digis - 1 - i];
+            p.flag = false;
+        }
+        let mut src = self.local;
+        src.flag = false;
+        let mut dst = f.src;
+        dst.flag = false;
+        let fields = Fields {
+            dst: &dst,
+            src: &src,
+            digis: &path[..f.n_digis],
+            cr: CmdResp::Response,
+            control: 0x0F | if pf { 0x10 } else { 0 },
+            pid: None,
+            info: &[],
+        };
+        if let Some(n) = encode_frame(&fields, &mut buf) {
+            self.stash_refusal(&buf[..n]);
+        }
+    }
+
+    fn on_disc(&mut self, f: &Frame, pf: bool, from_peer: bool) {
+        if self.state != State::Disconnected && from_peer {
+            let reason = if self.state == State::Disconnecting {
+                Reason::Local
+            } else {
+                Reason::Remote
+            };
+            self.finish(reason); // clears the queue, keeps the peer
+            self.queue(Kind::Ua, false, pf);
+        } else {
+            self.refuse(f, pf);
+        }
+    }
+
+    fn on_ua_dm(&mut self, is_ua: bool, pf: bool, from_peer: bool) {
+        if !from_peer {
+            return;
+        }
+        match (self.state, is_ua) {
+            (State::Connecting, true) if pf => {
+                self.state = State::Connected;
+                self.rc = 0;
+                self.t1 = None;
+                self.t3 = Some(self.cfg.t3_ms);
+                self.event(Event::Connected { incoming: false });
+            }
+            (State::Connecting, false) => self.finish(Reason::Refused),
+            (State::Disconnecting, _) => self.finish(Reason::Local),
+            (State::Connected, false) => self.finish(Reason::Remote), // DM: it is gone
+            _ => {}
+        }
+    }
+
+    fn stash_refusal(&mut self, b: &[u8]) {
+        self.refusal[..b.len()].copy_from_slice(b);
+        self.refusal_len = b.len();
+    }
+
+    fn rx_space(&self) -> usize {
+        RXQ - self.rx_len
+    }
+
+    fn on_i(&mut self, f: &Frame, pf: bool) {
+        let ns = (f.control >> 1) & 7;
+        let nr = (f.control >> 5) & 7;
+        if !self.ack(nr) {
+            return;
+        }
+        self.peer_busy = false; // it is sending, so it can hear us
+        if ns == self.vr {
+            if self.own_busy || f.info.len() > self.rx_space() {
+                // No room: refuse it, the sender will try again.
+                self.own_busy = true;
+                self.queue(Kind::Rnr, false, pf);
+                return;
+            }
+            for &b in f.info {
+                self.rxq[(self.rx_head + self.rx_len) % RXQ] = b;
+                self.rx_len += 1;
+            }
+            self.vr = (self.vr + 1) & 7;
+            self.reject_sent = false;
+            if pf {
+                self.queue(Kind::Rr, false, true);
+                self.ack_pending = false;
+            } else {
+                self.ack_pending = true;
+            }
+        } else if !self.reject_sent {
+            self.reject_sent = true;
+            self.queue(Kind::Rej, false, pf);
+        } else if pf {
+            self.queue(Kind::Rr, false, true);
+        }
+    }
+
+    fn on_s(&mut self, f: &Frame, is_cmd: bool, pf: bool) {
+        let nr = (f.control >> 5) & 7;
+        let kind = (f.control >> 2) & 3;
+        if kind == 3 || !self.ack(nr) {
+            return; // SREJ (not supported) or a bad N(R)
+        }
+        match kind {
+            0 => self.peer_busy = false,
+            1 => {
+                self.peer_busy = true;
+                self.t3 = None;
+                if self.t1.is_none() {
+                    self.t1 = Some(self.cfg.t1_ms); // keep asking until it is ready
+                }
+            }
+            _ => {
+                self.peer_busy = false;
+                self.nxt = self.va; // REJ: go back and send them again
+            }
+        }
+        if is_cmd && pf {
+            self.queue(Kind::Rr, false, true);
+        } else if !is_cmd && pf && self.recovery {
+            self.recovery = false;
+            self.rc = 0;
+            if self.outstanding() > 0 {
+                self.nxt = self.va; // whatever is still unacknowledged goes again
+                self.t1 = Some(self.cfg.t1_ms);
+            } else if self.peer_busy {
+                self.t1 = Some(self.cfg.t1_ms);
+            } else {
+                self.t1 = None;
+                self.t3 = Some(self.cfg.t3_ms);
+            }
+        }
+    }
+
+    // ---- time ------------------------------------------------------------
+
+    /// `dt_ms` of time has passed.
+    pub fn tick(&mut self, dt_ms: u32) {
+        if let Some(t) = self.t3 {
+            if t <= dt_ms {
+                self.t3 = None;
+                if self.state == State::Connected && self.t1.is_none() {
+                    self.poll();
+                }
+            } else {
+                self.t3 = Some(t - dt_ms);
+            }
+        }
+        if let Some(t) = self.t1 {
+            if t <= dt_ms {
+                self.t1 = None;
+                self.t1_expired();
+            } else {
+                self.t1 = Some(t - dt_ms);
+            }
+        }
+    }
+
+    fn poll(&mut self) {
+        self.recovery = true;
+        self.queue(Kind::Rr, true, true);
+        self.t1 = Some(self.cfg.t1_ms);
+    }
+
+    fn t1_expired(&mut self) {
+        self.rc += 1;
+        if self.rc > self.cfg.n2 {
+            self.finish(Reason::Timeout);
+            return;
+        }
+        match self.state {
+            State::Connecting => {
+                self.queue(Kind::Sabm, true, true);
+                self.t1 = Some(self.cfg.t1_ms);
+            }
+            State::Disconnecting => {
+                self.queue(Kind::Disc, true, true);
+                self.t1 = Some(self.cfg.t1_ms);
+            }
+            State::Connected => self.poll(),
+            State::Disconnected => {}
+        }
+    }
+
+    // ---- frames out ------------------------------------------------------
+
+    /// True if [`poll_tx`](Self::poll_tx) has a frame.
+    pub fn has_tx(&self) -> bool {
+        self.refusal_len > 0 || self.ctl_n > 0 || self.ack_pending || self.next_i().is_some()
+    }
+
+    /// The next I frame to send: its sequence number, if there is one.
+    fn next_i(&self) -> Option<u8> {
+        if self.state != State::Connected || self.peer_busy || self.recovery {
+            return None;
+        }
+        if self.nxt != self.vs {
+            return Some(self.nxt);
+        }
+        if self.outstanding() < self.cfg.window.clamp(1, 7) && self.tx_len > 0 {
+            return Some(self.vs);
+        }
+        None
+    }
+
+    /// The next frame to send, built into `out`; its length. None when
+    /// there is nothing to send (call again after each transmission).
+    pub fn poll_tx(&mut self, out: &mut [u8]) -> Option<usize> {
+        if self.refusal_len > 0 {
+            let n = self.refusal_len;
+            if n > out.len() {
+                return None;
+            }
+            out[..n].copy_from_slice(&self.refusal[..n]);
+            self.refusal_len = 0;
+            return Some(n);
+        }
+        if self.ctl_n > 0 {
+            let c = self.ctl[0];
+            self.ctl.copy_within(1.., 0);
+            self.ctl_n -= 1;
+            return self.build_ctl(c, out);
+        }
+        if let Some(seq) = self.next_i() {
+            return self.build_i(seq, out);
+        }
+        if self.ack_pending {
+            self.ack_pending = false;
+            return self.build_ctl(
+                Ctl {
+                    kind: Kind::Rr,
+                    cmd: false,
+                    pf: false,
+                },
+                out,
+            );
+        }
+        None
+    }
+
+    fn path(&self) -> &[Addr] {
+        &self.digis[..self.n_digis]
+    }
+
+    fn build_ctl(&mut self, c: Ctl, out: &mut [u8]) -> Option<usize> {
+        let pf = if c.pf { 0x10 } else { 0 };
+        let busy = self.own_busy;
+        let control = match c.kind {
+            Kind::Rr if busy => 0x05 | pf | (self.vr << 5),
+            Kind::Rr => 0x01 | pf | (self.vr << 5),
+            Kind::Rnr => 0x05 | pf | (self.vr << 5),
+            Kind::Rej => 0x09 | pf | (self.vr << 5),
+            Kind::Sabm => 0x2F | pf,
+            Kind::Disc => 0x43 | pf,
+            Kind::Ua => 0x63 | pf,
+        };
+        if matches!(c.kind, Kind::Rr | Kind::Rnr | Kind::Rej) {
+            self.ack_pending = false; // this carries N(R)
+        }
+        let mut src = self.local;
+        src.flag = false;
+        let mut dst = self.peer;
+        dst.flag = false;
+        let fields = Fields {
+            dst: &dst,
+            src: &src,
+            digis: self.path(),
+            cr: if c.cmd {
+                CmdResp::Command
+            } else {
+                CmdResp::Response
+            },
+            control,
+            pid: None,
+            info: &[],
+        };
+        encode_frame(&fields, out)
+    }
+
+    fn build_i(&mut self, seq: u8, out: &mut [u8]) -> Option<usize> {
+        if seq == self.vs {
+            // A new frame: take its bytes from the queue.
+            let n = self.tx_len.min(self.cfg.paclen.clamp(1, MAX_PACLEN as u16) as usize);
+            for i in 0..n {
+                self.win[seq as usize][i] = self.txq[(self.tx_head + i) % TXQ];
+            }
+            self.tx_head = (self.tx_head + n) % TXQ;
+            self.tx_len -= n;
+            self.win_len[seq as usize] = n as u16;
+            self.vs = (self.vs + 1) & 7;
+        }
+        let len = self.win_len[seq as usize] as usize;
+        let control = ((seq & 7) << 1) | (self.vr << 5);
+        let mut src = self.local;
+        src.flag = false;
+        let mut dst = self.peer;
+        dst.flag = false;
+        let fields = Fields {
+            dst: &dst,
+            src: &src,
+            digis: self.path(),
+            cr: CmdResp::Command,
+            control,
+            pid: Some(PID_NONE),
+            info: &self.win[seq as usize][..len],
+        };
+        let n = encode_frame(&fields, out)?;
+        self.nxt = (seq + 1) & 7;
+        self.ack_pending = false; // N(R) went with it
+        self.t3 = None;
+        if self.t1.is_none() {
+            self.t1 = Some(self.cfg.t1_ms);
+        }
+        Some(n)
+    }
+}
