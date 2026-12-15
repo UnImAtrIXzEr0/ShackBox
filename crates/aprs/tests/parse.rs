@@ -161,3 +161,30 @@ fn station_table() {
     close(me.pos.lat, 49.075, 1e-9);
     assert!(t.iter().any(|s| s.name() == b"LEADER" && s.is_object));
 }
+
+#[test]
+fn encode_frame_round_trips_through_decode() {
+    use aprs::ax25::{encode_frame, Addr, CmdResp, Fields, Frame};
+    let (a, b) = (Addr::parse("W1BAW-1").unwrap(), Addr::parse("N0CALL").unwrap());
+    let digi = Addr::parse("WIDE1-1*").unwrap();
+    let mut buf = [0u8; 100];
+    for (cr, control, pid, info) in [
+        (CmdResp::Command, 0x3F, None, &b""[..]),
+        (CmdResp::Response, 0x73, None, &b""[..]),
+        (CmdResp::Command, 0x24, Some(0xF0), &b"hello"[..]),
+    ] {
+        let digis = [digi];
+        let f = Fields { dst: &b, src: &a, digis: &digis, cr, control, pid, info };
+        let n = encode_frame(&f, &mut buf).unwrap();
+        let d = Frame::decode(&buf[..n]).unwrap();
+        // Same stations, whatever the C bits.
+        assert_eq!((d.dst.call, d.dst.ssid), (b.call, b.ssid));
+        assert_eq!((d.src.call, d.src.ssid), (a.call, a.ssid));
+        assert_eq!((d.control, d.pid, d.info), (control, pid, info));
+        assert_eq!(d.cmd_resp(), Some(cr));
+        assert_eq!((d.n_digis, d.digis[0]), (1, digi));
+    }
+    // Too small a buffer is refused, not truncated.
+    let f = Fields { dst: &b, src: &a, digis: &[], cr: CmdResp::Command, control: 0x3F, pid: None, info: &[] };
+    assert!(encode_frame(&f, &mut buf[..10]).is_none());
+}

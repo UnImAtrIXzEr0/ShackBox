@@ -183,6 +183,67 @@ pub fn encode_ui(
     Some(n)
 }
 
+/// Command or response (the C bits of the two end addresses, AX.25 v2.x).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CmdResp {
+    /// Destination C bit set, source clear.
+    Command,
+    /// Destination C bit clear, source set.
+    Response,
+}
+
+impl<'a> Frame<'a> {
+    /// What the frame is, from the C bits: `None` for the old version 1
+    /// form (both bits equal), which acts as a command.
+    pub fn cmd_resp(&self) -> Option<CmdResp> {
+        match (self.dst.flag, self.src.flag) {
+            (true, false) => Some(CmdResp::Command),
+            (false, true) => Some(CmdResp::Response),
+            _ => None,
+        }
+    }
+}
+
+/// What to put in a frame built by [`encode_frame`].
+#[derive(Clone, Copy, Debug)]
+pub struct Fields<'a> {
+    pub dst: &'a Addr,
+    pub src: &'a Addr,
+    /// A digipeater's `flag` is its has-been-repeated bit.
+    pub digis: &'a [Addr],
+    pub cr: CmdResp,
+    /// The whole control byte.
+    pub control: u8,
+    /// Present for I and UI frames.
+    pub pid: Option<u8>,
+    pub info: &'a [u8],
+}
+
+/// Build any frame (no FCS) into `out`. Returns the length, or None if it
+/// doesn't fit.
+pub fn encode_frame(f: &Fields, out: &mut [u8]) -> Option<usize> {
+    let n = 14 + 7 * f.digis.len() + 1 + usize::from(f.pid.is_some()) + f.info.len();
+    if f.digis.len() > MAX_DIGIS || n > out.len() {
+        return None;
+    }
+    f.dst.encode(&mut out[0..7], false, f.cr == CmdResp::Command);
+    f.src
+        .encode(&mut out[7..14], f.digis.is_empty(), f.cr == CmdResp::Response);
+    for (i, d) in f.digis.iter().enumerate() {
+        let o = 14 + 7 * i;
+        d.encode(&mut out[o..o + 7], i + 1 == f.digis.len(), d.flag);
+    }
+    let mut p = 14 + 7 * f.digis.len();
+    out[p] = f.control;
+    p += 1;
+    if let Some(pid) = f.pid {
+        out[p] = pid;
+        p += 1;
+    }
+    out[p..n].copy_from_slice(f.info);
+    Some(n)
+}
+
 /// A `core::fmt::Write` over a byte slice.
 pub struct SliceWriter<'a> {
     pub buf: &'a mut [u8],
