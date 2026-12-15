@@ -15,6 +15,7 @@
 #![cfg_attr(target_os = "none", no_std)]
 
 pub mod cw_if;
+pub mod wspr_if;
 
 use aprs::ax25::{self, Addr, SliceWriter};
 use aprs::Aprs;
@@ -415,7 +416,11 @@ mod abi_guard {
     /// comment): fail the build's tests if a signature does.
     #[test]
     fn no_float_arguments_or_returns() {
-        let srcs = [include_str!("lib.rs"), include_str!("cw_if.rs")];
+        let srcs = [
+            include_str!("lib.rs"),
+            include_str!("cw_if.rs"),
+            include_str!("wspr_if.rs"),
+        ];
         let mut sig = String::new();
         let mut in_sig = false;
         for line in srcs.iter().flat_map(|s| s.lines()) {
@@ -437,6 +442,7 @@ mod abi_guard {
         let hs = [
             include_str!("../include/open705_aprs.h"),
             include_str!("../include/open705_cw.h"),
+            include_str!("../include/open705_wspr.h"),
         ];
         for line in hs
             .iter()

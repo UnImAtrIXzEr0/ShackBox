@@ -1,2 +1,3 @@
 target/
 crates/open705-ffi/c/test_host
+crates/open705-ffi/c/test_wspr
