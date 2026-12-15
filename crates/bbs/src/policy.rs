@@ -40,7 +40,7 @@ pub const HF_AUTOMATIC: [Range; 9] = [
 ];
 
 /// Most ranges the operator can set.
-pub const MAX_RANGES: usize = 12;
+pub const MAX_RANGES: usize = 16;
 
 /// May the BBS answer on `freq_hz`? Starts with the default list.
 #[derive(Clone, Copy, Debug)]

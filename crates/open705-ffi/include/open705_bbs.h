@@ -23,6 +23,7 @@ void o705_bbs_disable(void);
 void o705_bbs_set_frequency(uint32_t hz);      /* dial frequency; 0 = unknown = not allowed */
 void o705_bbs_allow_clear(void);               /* nothing allowed until added */
 int  o705_bbs_allow_add(uint32_t low_hz, uint32_t high_hz);   /* 0 or -1 */
+int  o705_bbs_allow_hf_automatic(void);   /* add the HF segments 97.221(b) names (docs/PART97.md); off by default; 0 or -1 */
 int  o705_bbs_busy(void);                      /* callers connected (0 or 1; up to 4 on the switch) */
 int  o705_bbs_use_switch(int on);              /* serve callers on open705_axsw.h's four links, one session each; only while the BBS is off; 0 or -1 */
 int  o705_bbs_allowed(void);                   /* the frequency is allowed */

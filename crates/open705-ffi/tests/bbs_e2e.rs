@@ -160,6 +160,21 @@ fn the_bbs_takes_mail_through_the_modem_and_keeps_its_rules() {
     assert_eq!(o705_bbs_allow_add(5, 1), -1);
     assert_eq!(o705_bbs_allowed(), 1);
 
+    // 6b. HF is a separate, deliberate step, and only the 97.221(b) segments.
+    o705_bbs_allow_clear();
+    assert_eq!(o705_bbs_allow_hf_automatic(), 0);
+    for (f, ok) in [(14_097_000, 1), (3_590_000, 1), (28_150_000, 1), (14_100_000, 0), (14_230_000, 0), (145_010_000, 0)] {
+        o705_bbs_set_frequency(f);
+        assert_eq!(o705_bbs_allowed(), ok, "{f}");
+    }
+    // A second call would overflow the list: refused, nothing half-added.
+    assert_eq!(o705_bbs_allow_hf_automatic(), -1);
+    o705_bbs_set_frequency(14_097_000);
+    assert_eq!(o705_bbs_allowed(), 1);
+    o705_bbs_allow_clear();
+    assert_eq!(o705_bbs_allow_add(144_100_000, 148_000_000), 0);
+    o705_bbs_set_frequency(145_010_000);
+
     // 7. An ID went out at the end of each contact: a UI frame from our call.
     let ids = r
         .ui_heard

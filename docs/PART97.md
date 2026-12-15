@@ -18,7 +18,11 @@ other countries differ. Section numbers are given so each point can be found.
     430 MHz; an operator south of Line A can add 420-430.
   Now: 50.1-54, 144.1-148, 222-225, 430-450, 902-928 MHz. Tests were added.
 * `HF_AUTOMATIC` lists the nine HF segments 97.221(b) names. It is off by
-  default and only a list the operator can load.
+  default; the operator loads it on purpose with `o705_bbs_allow_hf_automatic()`
+  or `o705_digi_allow_hf_automatic()` (call `..._allow_clear()` first for HF
+  only; a second call is refused because the list would overflow). Tested: the
+  segment ends, the 14.0995-14.1005 gap and the neighbouring data and phone
+  parts of the same bands.
 
 ## Automatic control (97.221, 97.109(d))
 

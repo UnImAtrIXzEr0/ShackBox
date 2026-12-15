@@ -11,7 +11,7 @@ use crate::ax25_if;
 use aprs::afsk::TX_MAX;
 use aprs::digi::{Digipeater, Mode};
 use aprs::ax25::Addr;
-use bbs::policy::{BandLock, Range, MAX_RANGES};
+use bbs::policy::{BandLock, Range, HF_AUTOMATIC, MAX_RANGES};
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, CStr};
 
@@ -151,6 +151,25 @@ pub extern "C" fn o705_digi_allow_add(low_hz: u32, high_hz: u32) -> c_int {
     0
 }
 
+/// Add the HF segments 47 CFR 97.221(b) names for automatically controlled
+/// data (nine of them; see docs/PART97.md). Off until the operator calls this:
+/// check that your licence class and country allow data there. Replaces nothing:
+/// call `o705_digi_allow_clear()` first to get HF only. 0, or -1 if there is
+/// no room (nothing is added then).
+#[no_mangle]
+pub extern "C" fn o705_digi_allow_hf_automatic() -> c_int {
+    let s = st();
+    if s.n_ranges + HF_AUTOMATIC.len() > MAX_RANGES {
+        return -1;
+    }
+    for r in HF_AUTOMATIC {
+        s.ranges[s.n_ranges] = r;
+        s.n_ranges += 1;
+    }
+    s.lock.set(&s.ranges[..s.n_ranges]);
+    0
+}
+
 /// 1 if a frame is waiting to be repeated.
 #[no_mangle]
 pub extern "C" fn o705_digi_pending() -> c_int {
@@ -177,7 +196,32 @@ mod tests {
     }
 
     #[test]
+    fn hf_is_allowed_only_in_the_automatic_segments_and_only_when_asked() {
+        let _g = crate::SHARED.lock().unwrap_or_else(|e| e.into_inner());
+        o705_digi_allow_clear();
+        for (f, ok) in [(14_097_000, false), (146_520_000, false)] {
+            o705_digi_set_frequency(f);
+            assert_eq!(allowed(st()), ok, "{f} with nothing allowed");
+        }
+        assert_eq!(o705_digi_allow_hf_automatic(), 0);
+        for (f, ok) in [(14_097_000, true), (7_102_000, true), (14_100_000, false), (14_200_000, false), (146_520_000, false)] {
+            o705_digi_set_frequency(f);
+            assert_eq!(allowed(st()), ok, "{f}");
+        }
+        // Asking twice must not overflow the list; it says no and keeps it.
+        assert_eq!(o705_digi_allow_hf_automatic(), -1);
+        o705_digi_set_frequency(14_097_000);
+        assert!(allowed(st()));
+        // Back to the defaults for the other test.
+        o705_digi_allow_clear();
+        for r in bbs::policy::DEFAULT_ALLOWED {
+            assert_eq!(o705_digi_allow_add(r.low_hz, r.high_hz), 0);
+        }
+    }
+
+    #[test]
     fn repeats_only_when_enabled_in_band_and_the_channel_is_free() {
+        let _g = crate::SHARED.lock().unwrap_or_else(|e| e.into_inner());
         let mut out = [0u8; TX_MAX];
         o705_digi_disable();
         o705_digi_set_frequency(144_390_000);

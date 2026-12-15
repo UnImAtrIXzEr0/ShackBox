@@ -16,7 +16,7 @@
 
 use crate::{ax25_if, axsw_if};
 use aprs::ax25::{encode_ui, Addr};
-use bbs::policy::{BandLock, IdTimer, Range, MAX_RANGES};
+use bbs::policy::{BandLock, IdTimer, Range, HF_AUTOMATIC, MAX_RANGES};
 use bbs::session::Session;
 use bbs::store::{MemStore, Message, Store};
 use bbs::{parse_call, Call};
@@ -376,6 +376,25 @@ pub extern "C" fn o705_bbs_allow_add(low_hz: u32, high_hz: u32) -> c_int {
     }
     s.ranges[s.n_ranges] = Range { low_hz, high_hz };
     s.n_ranges += 1;
+    s.lock.set(&s.ranges[..s.n_ranges]);
+    0
+}
+
+/// Add the HF segments 47 CFR 97.221(b) names for automatically controlled
+/// data (nine of them; see docs/PART97.md). Off until the operator calls this:
+/// check that your licence class and country allow data there. Replaces nothing:
+/// call `o705_bbs_allow_clear()` first to get HF only. 0, or -1 if there is
+/// no room (nothing is added then).
+#[no_mangle]
+pub extern "C" fn o705_bbs_allow_hf_automatic() -> c_int {
+    let s = st();
+    if s.n_ranges + HF_AUTOMATIC.len() > MAX_RANGES {
+        return -1;
+    }
+    for r in HF_AUTOMATIC {
+        s.ranges[s.n_ranges] = r;
+        s.n_ranges += 1;
+    }
     s.lock.set(&s.ranges[..s.n_ranges]);
     0
 }
