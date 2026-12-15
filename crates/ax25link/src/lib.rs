@@ -221,6 +221,11 @@ impl Link {
         self.state
     }
 
+    /// Our own address.
+    pub fn local(&self) -> &Addr {
+        &self.local
+    }
+
     /// The station on the other end (meaningful unless disconnected).
     pub fn peer(&self) -> &Addr {
         &self.peer

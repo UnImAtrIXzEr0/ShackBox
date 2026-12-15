@@ -1,0 +1,436 @@
+//! C interface for the personal BBS (see `include/open705_bbs.h`).
+//!
+//! The BBS runs on the AX.25 link (`ax25_if`): the link's callsign is the
+//! BBS's. `o705_bbs_poll` does everything; call it every 100 ms or so from
+//! the task that runs the modes.
+//!
+//! Safety rules built in: the BBS answers connections only while the dial
+//! frequency is inside the allowed list (6 m and up unless the operator
+//! sets others; an unknown frequency counts as not allowed), drops a
+//! caller if the frequency moves out of it, and sends a station ID at the
+//! end of each contact and at least every ten minutes while transmitting.
+//!
+//! Messages live behind `o705_bbs_store_ops` (the SD card, in the radio);
+//! with none set, 16 messages are kept in RAM and lost at power-off.
+//! Integers and pointers only; one task, never an interrupt.
+
+use crate::ax25_if;
+use aprs::ax25::{encode_ui, Addr};
+use bbs::policy::{BandLock, IdTimer, Range, MAX_RANGES};
+use bbs::session::Session;
+use bbs::store::{MemStore, Message, Store};
+use bbs::{parse_call, Call};
+use ax25link::{Event, Reason};
+use core::cell::UnsafeCell;
+use core::ffi::{c_char, c_int, c_void, CStr};
+
+// ---- the callback store ------------------------------------------------------
+
+/// A message as the C side stores it. Text fields are NUL-terminated; the
+/// body's lines end in CR (0x0D).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct O705BbsMsg {
+    pub number: u16,
+    pub read: u8,
+    pub from: [c_char; 10],
+    pub to: [c_char; 10],
+    pub subject: [c_char; 41],
+    pub body: [c_char; 513],
+}
+
+/// Where the C side keeps messages, oldest first. Every function returns 0
+/// for success and non-zero for failure, except `count`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct O705BbsStoreOps {
+    pub ctx: *mut c_void,
+    pub count: Option<unsafe extern "C" fn(ctx: *mut c_void) -> c_int>,
+    /// Message `i` into `out`.
+    pub load: Option<unsafe extern "C" fn(ctx: *mut c_void, i: c_int, out: *mut O705BbsMsg) -> c_int>,
+    /// Add `m` and set `m->number`.
+    pub add: Option<unsafe extern "C" fn(ctx: *mut c_void, m: *mut O705BbsMsg) -> c_int>,
+    pub remove: Option<unsafe extern "C" fn(ctx: *mut c_void, i: c_int) -> c_int>,
+    pub set_read: Option<unsafe extern "C" fn(ctx: *mut c_void, i: c_int) -> c_int>,
+}
+
+fn cstr_bytes(a: &[c_char]) -> &[u8] {
+    // SAFETY: c_char and u8 have the same size and layout.
+    let b = unsafe { core::slice::from_raw_parts(a.as_ptr() as *const u8, a.len()) };
+    let n = b.iter().position(|&x| x == 0).unwrap_or(b.len());
+    &b[..n]
+}
+
+fn put_cstr<const N: usize>(dst: &mut [c_char; N], src: &[u8]) {
+    let n = src.len().min(N - 1);
+    for (d, &s) in dst.iter_mut().zip(&src[..n]) {
+        *d = s as c_char;
+    }
+    dst[n] = 0;
+}
+
+fn to_c(m: &Message) -> O705BbsMsg {
+    let mut c = O705BbsMsg {
+        number: m.number,
+        read: m.read as u8,
+        from: [0; 10],
+        to: [0; 10],
+        subject: [0; 41],
+        body: [0; 513],
+    };
+    put_cstr(&mut c.from, m.from.as_bytes());
+    put_cstr(&mut c.to, m.to.as_bytes());
+    put_cstr(&mut c.subject, m.subject.as_bytes());
+    put_cstr(&mut c.body, m.body.as_bytes());
+    c
+}
+
+fn from_c(c: &O705BbsMsg) -> Message {
+    let mut m = Message::new();
+    m.number = c.number;
+    m.read = c.read != 0;
+    m.from.set(cstr_bytes(&c.from));
+    m.to.set(cstr_bytes(&c.to));
+    m.subject.set(cstr_bytes(&c.subject));
+    // The body keeps its CR line ends (Text::set would drop them).
+    for &b in cstr_bytes(&c.body) {
+        if b == b'\r' {
+            m.body.push_cr();
+        } else {
+            m.body.push(b);
+        }
+    }
+    m
+}
+
+struct CStore(O705BbsStoreOps);
+
+impl Store for CStore {
+    fn count(&self) -> usize {
+        match self.0.count {
+            Some(f) => unsafe { f(self.0.ctx) }.max(0) as usize,
+            None => 0,
+        }
+    }
+    fn load(&self, i: usize, out: &mut Message) -> bool {
+        let Some(f) = self.0.load else { return false };
+        let mut c = to_c(&Message::new());
+        if unsafe { f(self.0.ctx, i as c_int, &mut c) } != 0 {
+            return false;
+        }
+        *out = from_c(&c);
+        true
+    }
+    fn add(&mut self, m: &mut Message) -> bool {
+        let Some(f) = self.0.add else { return false };
+        let mut c = to_c(m);
+        if unsafe { f(self.0.ctx, &mut c) } != 0 {
+            return false;
+        }
+        m.number = c.number;
+        true
+    }
+    fn remove(&mut self, i: usize) -> bool {
+        self.0
+            .remove
+            .is_some_and(|f| unsafe { f(self.0.ctx, i as c_int) } == 0)
+    }
+    fn set_read(&mut self, i: usize) {
+        if let Some(f) = self.0.set_read {
+            unsafe { f(self.0.ctx, i as c_int) };
+        }
+    }
+}
+
+// ---- state ---------------------------------------------------------------
+
+const HOLD: usize = 128;
+
+struct Inner {
+    enabled: bool,
+    owner: Call,
+    session: Option<Session>,
+    lock: BandLock,
+    freq_hz: u32,
+    id: IdTimer,
+    id_pending: bool,
+    mem: MemStore<16>,
+    ops: Option<O705BbsStoreOps>,
+    /// Typed bytes the session could not take yet.
+    hold: [u8; HOLD],
+    hold_len: usize,
+    ranges: [Range; MAX_RANGES],
+    n_ranges: usize,
+}
+
+struct Global(UnsafeCell<Inner>);
+// One task only (module comment).
+unsafe impl Sync for Global {}
+
+static G: Global = Global(UnsafeCell::new(Inner {
+    enabled: false,
+    owner: Call::new(),
+    session: None,
+    lock: BandLock::new(),
+    freq_hz: 0,
+    id: IdTimer::new(),
+    id_pending: false,
+    mem: MemStore::new(),
+    ops: None,
+    hold: [0; HOLD],
+    hold_len: 0,
+    ranges: [Range { low_hz: 0, high_hz: 0 }; MAX_RANGES],
+    n_ranges: 0,
+}));
+
+fn st() -> &'static mut Inner {
+    // SAFETY: single task, no re-entry.
+    unsafe { &mut *G.0.get() }
+}
+
+/// The store in use: the C one if set, else RAM.
+fn with_store<R>(s: &mut Inner, f: impl FnOnce(&mut Session, &mut dyn Store) -> R) -> Option<R> {
+    let session = s.session.as_mut()?;
+    Some(match s.ops {
+        Some(ops) => f(session, &mut CStore(ops)),
+        None => f(session, &mut s.mem),
+    })
+}
+
+fn addr_call(a: &Addr) -> Call {
+    use core::fmt::Write;
+    struct W<'a>(&'a mut Call);
+    impl Write for W<'_> {
+        fn write_str(&mut self, s: &str) -> core::fmt::Result {
+            for &b in s.as_bytes() {
+                self.0.push(b);
+            }
+            Ok(())
+        }
+    }
+    let mut c = Call::new();
+    let _ = write!(W(&mut c), "{a}");
+    c
+}
+
+// ---- setup ---------------------------------------------------------------
+
+/// Turn the BBS on for owner `owner` ("W1BAW": who reads all the mail).
+/// The BBS's own call is the AX.25 link's (`o705_ax25_set_call`), set it
+/// first. 0, or -1 for a bad call or no AX.25 call.
+///
+/// # Safety
+/// `owner` is NUL-terminated.
+#[no_mangle]
+pub unsafe extern "C" fn o705_bbs_enable(owner: *const c_char) -> c_int {
+    if owner.is_null() {
+        return -1;
+    }
+    let Some(owner) = unsafe { CStr::from_ptr(owner) }
+        .to_str()
+        .ok()
+        .and_then(|s| parse_call(s.as_bytes()))
+    else {
+        return -1;
+    };
+    let me = addr_call(ax25_if::link().local());
+    if me.as_bytes() == b"N0CALL" || me.is_empty() {
+        return -1; // the link has no real callsign yet
+    }
+    let s = st();
+    s.owner = owner;
+    s.session = Some(Session::new(me, owner));
+    s.enabled = true;
+    0
+}
+
+/// Turn the BBS off: no more connections are accepted, a caller is
+/// disconnected.
+#[no_mangle]
+pub extern "C" fn o705_bbs_disable() {
+    let s = st();
+    s.enabled = false;
+    ax25_if::link().listen(false);
+    if let Some(sess) = s.session.as_mut() {
+        sess.end();
+    }
+    ax25_if::link().disconnect();
+}
+
+/// The dial frequency, Hz (0 if unknown, which counts as not allowed).
+#[no_mangle]
+pub extern "C" fn o705_bbs_set_frequency(hz: u32) {
+    st().freq_hz = hz;
+}
+
+/// Forget the allowed-frequency list (nothing allowed until added).
+#[no_mangle]
+pub extern "C" fn o705_bbs_allow_clear() {
+    let s = st();
+    s.n_ranges = 0;
+    s.lock.set(&[]);
+}
+
+/// Allow answering on `low_hz`..`high_hz`. The default list (no call here)
+/// is 6 m and up; adding HF is the operator's responsibility: read the
+/// rules for your licence class and country first. 0, or -1 if full or
+/// backwards.
+#[no_mangle]
+pub extern "C" fn o705_bbs_allow_add(low_hz: u32, high_hz: u32) -> c_int {
+    let s = st();
+    if s.n_ranges == MAX_RANGES || low_hz > high_hz {
+        return -1;
+    }
+    s.ranges[s.n_ranges] = Range { low_hz, high_hz };
+    s.n_ranges += 1;
+    s.lock.set(&s.ranges[..s.n_ranges]);
+    0
+}
+
+/// Use the C side's message store from now on (copied; it need not stay in
+/// scope, but `ctx` must). NULL returns to RAM. Only while nobody is
+/// connected. 0 or -1.
+///
+/// # Safety
+/// `ops` is NULL or points to a valid `o705_bbs_store_ops`.
+#[no_mangle]
+pub unsafe extern "C" fn o705_bbs_set_store(ops: *const O705BbsStoreOps) -> c_int {
+    let s = st();
+    if s.session.as_ref().is_some_and(|x| x.active()) {
+        return -1;
+    }
+    s.ops = if ops.is_null() {
+        None
+    } else {
+        Some(unsafe { *ops })
+    };
+    0
+}
+
+/// 1 while a caller is connected.
+#[no_mangle]
+pub extern "C" fn o705_bbs_busy() -> c_int {
+    st().session.as_ref().is_some_and(|x| x.active()) as c_int
+}
+
+/// 1 if the dial frequency is inside the allowed list.
+#[no_mangle]
+pub extern "C" fn o705_bbs_allowed() -> c_int {
+    let s = st();
+    (s.freq_hz != 0 && s.lock.allows(s.freq_hz)) as c_int
+}
+
+// ---- the work ----------------------------------------------------------------
+
+/// Run the BBS for `dt_ms` of time. Call every 100 ms or so.
+#[no_mangle]
+pub extern "C" fn o705_bbs_poll(dt_ms: c_int) {
+    let s = st();
+    if !s.enabled {
+        return;
+    }
+    s.id.tick(dt_ms.max(0) as u32);
+    if ax25_if::take_tx_flag() {
+        s.id.note_transmission(); // before the events: a contact's last frames count
+    }
+    let link = ax25_if::link();
+    let allowed = s.freq_hz != 0 && s.lock.allows(s.freq_hz);
+    link.listen(allowed);
+
+    while let Some(ev) = link.poll_event() {
+        match ev {
+            Event::Connected { incoming: true } => {
+                let caller = addr_call(link.peer());
+                if allowed {
+                    s.hold_len = 0;
+                    with_store(s, |sess, store| sess.start(store, caller));
+                } else {
+                    link.disconnect();
+                }
+            }
+            Event::Connected { incoming: false } => link.disconnect(), // never ours
+            Event::Disconnected(reason) => {
+                if let Some(sess) = s.session.as_mut() {
+                    sess.end();
+                }
+                s.hold_len = 0;
+                if s.id.due_at_end() && reason != Reason::Refused {
+                    s.id_pending = true;
+                }
+            }
+        }
+    }
+
+    let active = s.session.as_ref().is_some_and(|x| x.active());
+    if active && !allowed {
+        // The radio moved out of the allowed band: let go of the caller.
+        link.disconnect();
+    } else if active {
+        pump(s);
+    }
+
+    if (s.id_pending || s.id.due()) && send_id(s) {
+        s.id.id_sent();
+        s.id_pending = false;
+    }
+}
+
+/// Caller's bytes in, replies out, and bye honoured.
+fn pump(s: &mut Inner) {
+    let link = ax25_if::link();
+    // Bytes held back last time, then new ones.
+    loop {
+        if s.hold_len == 0 {
+            let n = link.read(&mut s.hold);
+            if n == 0 {
+                break;
+            }
+            s.hold_len = n;
+        }
+        let (hold, len) = (s.hold, s.hold_len);
+        let used = with_store(s, |sess, store| sess.feed(store, &hold[..len])).unwrap_or(len);
+        s.hold.copy_within(used..len, 0);
+        s.hold_len = len - used;
+        if s.hold_len > 0 {
+            break; // the session wants its output sent first
+        }
+    }
+    // Replies, as the link has room.
+    let mut buf = [0u8; 128];
+    while link.send_room() > 0 {
+        let room = link.send_room().min(buf.len());
+        let Some(sess) = s.session.as_mut() else { return };
+        let n = sess.take_output(&mut buf[..room]);
+        if n == 0 {
+            break;
+        }
+        link.send(&buf[..n]);
+    }
+    if let Some(sess) = s.session.as_ref() {
+        if sess.wants_close() && sess.output_len() == 0 && link.idle() {
+            link.disconnect();
+        }
+    }
+}
+
+/// The ID: a UI frame from our callsign saying who we are. False if the
+/// modem is busy (try again next poll).
+fn send_id(s: &mut Inner) -> bool {
+    let link = ax25_if::link();
+    let Some(dst) = Addr::parse("ID") else { return false };
+    let mut text = [0u8; 40];
+    let me = addr_call(link.local());
+    let n = {
+        let t = b"BBS ";
+        text[..t.len()].copy_from_slice(t);
+        let c = me.as_bytes();
+        text[t.len()..t.len() + c.len()].copy_from_slice(c);
+        t.len() + c.len()
+    };
+    let _ = s; // the ID timer is the caller's
+    let mut frame = [0u8; 120];
+    let Some(len) = encode_ui(&dst, link.local(), &[], &text[..n], &mut frame) else {
+        return false;
+    };
+    crate::send_raw_frame(&frame[..len])
+}

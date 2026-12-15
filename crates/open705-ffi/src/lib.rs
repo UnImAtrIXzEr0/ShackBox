@@ -15,6 +15,7 @@
 #![cfg_attr(target_os = "none", no_std)]
 
 pub mod ax25_if;
+pub mod bbs_if;
 pub mod cw_if;
 pub mod wspr_if;
 
@@ -194,6 +195,11 @@ pub unsafe extern "C" fn o705_aprs_set_path(path: *const c_char) -> c_int {
     s.path = list;
     s.n_path = n;
     0
+}
+
+/// Send a ready-made frame (no FCS) through the modem; false if busy.
+pub(crate) fn send_raw_frame(frame: &[u8]) -> bool {
+    st().aprs.modulator.send(frame)
 }
 
 fn queue(s: &mut State, info: &[u8]) -> c_int {
@@ -430,6 +436,7 @@ mod abi_guard {
             include_str!("lib.rs"),
             include_str!("cw_if.rs"),
             include_str!("ax25_if.rs"),
+            include_str!("bbs_if.rs"),
             include_str!("wspr_if.rs"),
         ];
         let mut sig = String::new();
@@ -454,6 +461,7 @@ mod abi_guard {
             include_str!("../include/open705_aprs.h"),
             include_str!("../include/open705_cw.h"),
             include_str!("../include/open705_ax25.h"),
+            include_str!("../include/open705_bbs.h"),
             include_str!("../include/open705_wspr.h"),
         ];
         for line in hs

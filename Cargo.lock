@@ -43,6 +43,7 @@ version = "0.1.0"
 dependencies = [
  "aprs",
  "ax25link",
+ "bbs",
  "cw",
  "wspr",
 ]

@@ -20,12 +20,15 @@ struct Inner {
     link: Link,
     cfg: Config,
     channel_busy: bool,
+    /// A frame went out since the BBS last asked (for its ID timer).
+    tx_flag: bool,
 }
 
 static G: Global = Global(UnsafeCell::new(Inner {
     link: Link::new(ax25link::BLANK, Config::DEFAULT),
     cfg: Config::DEFAULT,
     channel_busy: false,
+    tx_flag: false,
 }));
 
 fn st() -> &'static mut Inner {
@@ -52,7 +55,19 @@ pub(crate) fn take_frame(out: &mut [u8]) -> Option<usize> {
     if s.channel_busy {
         return None;
     }
-    s.link.poll_tx(out)
+    let n = s.link.poll_tx(out);
+    s.tx_flag |= n.is_some();
+    n
+}
+
+/// The link, for the BBS glue.
+pub(crate) fn link() -> &'static mut Link {
+    &mut st().link
+}
+
+/// Did a link frame go out since the last call?
+pub(crate) fn take_tx_flag() -> bool {
+    core::mem::take(&mut st().tx_flag)
 }
 
 /// Our callsign, "W1BAW-1". Only while disconnected. 0 or -1.

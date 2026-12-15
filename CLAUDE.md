@@ -86,6 +86,16 @@ Done (phase 1 start), PC-tested only:
   (`o705_ax25_*`, `include/open705_ax25.h`), sharing the APRS modem, and
   tested through the real AFSK modem both ways. Not done: FRMR, mod-128/v2.2,
   several links at once, the terminal screen and the BBS.
+- `crates/bbs` + `open705-ffi/src/bbs_if.rs`: personal mailbox on the AX.25
+  link (L/R/S/K/B/H), private mail, text cleaned to printable ASCII, band
+  lock (default 6 m and up; HF off until the operator adds ranges; unknown
+  frequency = not allowed), ID at the end of each contact and every 9 min.
+  Store behind a C callback interface (`o705_bbs_store_ops`) so the SD card
+  can back it; RAM store (16 messages, lost at power-off) until then.
+  Tested through the real modem with a caller. Not done: the FAT-backed
+  store (Open705's `src/fs/fat.h`, one file per message is the plan), the
+  terminal screen, forwarding over Wi-Fi. The band list is NOT checked
+  against the rule text: Bruce must read Part 97.221 before using HF.
 - `docs/OPEN705_ISSUE.md`: draft issue, not posted yet.
 - `docs/INTEGRATION.md`: how to link into Open705 (not done yet).
 
