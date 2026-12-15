@@ -384,6 +384,13 @@ static void dsp_task(void *arg)
 /* the remote task, once the card is open: what the other tasks want of it */
 static void card_ready(void)
 {
+    struct settings s;
+
+    settings_get(&s);                   /* SET > Bluetooth Set, as saved (bt_ui.c) */
+    memcpy(bt_prefer, s.bt_addr, sizeof bt_prefer);
+    radio_audio_out = s.bt_out <= 3 ? s.bt_out : 0;
+    if (s.bt_off)
+        bt_stop();
     dsp_files_load();                   /* first: the dsp task waits for it */
     ui_cmd_started();
     call_log_load();

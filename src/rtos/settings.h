@@ -59,6 +59,9 @@ struct settings {
     uint8_t scan_hold;                  /* SCAN: 1 ends on a signal; 0 goes on after it (scan.h) */
     char ft8_call[12];                  /* FT8: our call (app/ft8_tx.h), "" none */
     char ft8_grid[6];                   /* ... our grid, 4 characters, when the GPS has no fix */
+    uint8_t bt_off;                     /* SET > Bluetooth Set: 1 the module off (app/bt_ui.h) */
+    uint8_t bt_out;                     /* ... AF output, radio_audio_out: 0 auto, 1 speaker, 2 headset, 3 both */
+    uint8_t bt_addr[6];                 /* ... the headset to connect (bt_prefer), all 0 the first */
 };
 
 /* the remote task, once the card is open: the newer good file, or the
