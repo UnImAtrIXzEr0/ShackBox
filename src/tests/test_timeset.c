@@ -47,6 +47,35 @@ static void lines(void)
     CHECK(same(t, "00:50:09 +1d"));
     timeset_local(t, sizeof t, &g, 51000, 56);
     CHECK(same(t, "13:50:09 +1d"));
+    /* quarter hours (SET > Time Set's steps), as the CLOCK page's Local
+     * line shows them (world_ui.c: settings.utc_offset_q) */
+    at(12, 34, 56);
+    timeset_local(t, sizeof t, &g, 51000, 23);      /* UTC+05:45 */
+    CHECK(same(t, "18:19:56"));
+    timeset_local(t, sizeof t, &g, 51000, -14);     /* UTC-03:30 */
+    CHECK(same(t, "09:04:56"));
+    timeset_local(t, sizeof t, &g, 51000, -38);     /* UTC-09:30 */
+    CHECK(same(t, "03:04:56"));
+    at(2, 10, 0);
+    timeset_local(t, sizeof t, &g, 51000, -14);
+    CHECK(same(t, "22:40:00 -1d"));
+    at(23, 50, 9);
+    timeset_local(t, sizeof t, &g, 51000, 51);      /* UTC+12:45 */
+    CHECK(same(t, "12:35:09 +1d"));
+    timeset_local(t, sizeof t, &g, 51000, 23);
+    CHECK(same(t, "05:35:09 +1d"));
+    timeset_local(t, sizeof t, &g, 51000, -38);
+    CHECK(same(t, "14:20:09"));
+    /* a quarter hour over midnight either way, and onto it */
+    at(0, 0, 0);
+    timeset_local(t, sizeof t, &g, 51000, 1);
+    CHECK(same(t, "00:15:00"));
+    timeset_local(t, sizeof t, &g, 51000, -1);
+    CHECK(same(t, "23:45:00 -1d"));
+    at(23, 45, 30);
+    timeset_local(t, sizeof t, &g, 51000, 1);
+    CHECK(same(t, "00:00:30 +1d"));
+    at(23, 50, 9);
     timeset_sync(t, sizeof t, &g, 51000);
     CHECK(same(t, "from the GPS"));
     timeset_sync(t, sizeof t, &g, 62000);
