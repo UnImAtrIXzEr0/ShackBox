@@ -137,7 +137,7 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS  := lib fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec
+TESTS  := lib fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others
 TEST_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builtin \
                -fno-tree-loop-distribute-patterns \
                -Dmemset=lib_memset -Dmemcpy=lib_memcpy -Dmemmove=lib_memmove \
