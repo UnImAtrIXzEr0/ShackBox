@@ -301,7 +301,9 @@ static void status_text(char *t, int size)
     if (s.last_n >= 0)
         lv_snprintf(last, sizeof last, "; last %d in %lu.%lu s", s.last_n, (unsigned long)(s.last_ms / 1000),
                     (unsigned long)(s.last_ms / 100 % 10));
-    if (s.state == WSPR_RX_BUSY)
+    if (s.state == WSPR_RX_BUSY && ft8_rx_background())
+        lv_snprintf(t, size, "FT8 in background giving way...");  /* its slot's decode ending */
+    else if (s.state == WSPR_RX_BUSY)
         lv_snprintf(t, size, "FT8 is running: close it first");
     else if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
         lv_snprintf(t, size, "WSPR is USB: press TUNE");

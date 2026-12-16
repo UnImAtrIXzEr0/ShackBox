@@ -22,6 +22,9 @@
 
 void wspr_rx_sample(int16_t s);         /* the radio task: a sample of the feed */
 void wspr_rx_on(int on);                /* decode from the next slot; or stop */
+/* 1: turned on (the page open), whether or not the work area is had yet:
+ * FT8 in background (ft8_bg.h) gives way to it */
+int wspr_rx_wanted(void);
 
 enum wspr_rx_state { WSPR_RX_OFF, WSPR_RX_BUSY, WSPR_RX_NO_TASK, WSPR_RX_NO_TIME, WSPR_RX_WAITING,
                      WSPR_RX_LISTENING, WSPR_RX_DECODING };

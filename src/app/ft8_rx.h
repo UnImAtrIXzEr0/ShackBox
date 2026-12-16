@@ -8,6 +8,11 @@
  * (include/open705_rxmode.h): the task claims it when turned on and lets
  * it go when turned off; while WSPR holds it, FT8 waits (FT8_RX_BUSY).
  *
+ * Turned on by the FT8 page while it is open; with it closed, by FT8 in
+ * background (SET > Function, ft8_bg.h) on TUNE's dials, which gives the
+ * work area up to WSPR and never tells the contact's sequencer (ft8_tx.h)
+ * what it heard.
+ *
  * The time is the GPS's: without it nothing is decoded. The audio is what
  * the speaker gets before its volume, so the squelch must be open (SQL 0
  * in SSB). Receive only. */
@@ -19,7 +24,8 @@
 
 void ft8_rx_init(void);                 /* the task, once, from main */
 void ft8_rx_sample(int16_t s);          /* the radio task: a sample of the feed */
-void ft8_rx_on(int on);                 /* decode from the next slot; or stop */
+void ft8_rx_on(int on);                 /* the page: decode from the next slot; or stop */
+int ft8_rx_background(void);            /* 1: FT8 in background running (the page closed) */
 /* FT4 (7.5 s cycles, open705_ft4.h, receive only) instead of FT8, from the
  * next cycle; 0 FT8 again. Kept while the page is closed. */
 void ft8_rx_set_ft4(int on);

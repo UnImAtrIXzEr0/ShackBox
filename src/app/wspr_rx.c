@@ -257,6 +257,11 @@ static void wspr_task(void *arg)
     vTaskDelete(0);                     /* the stack back to the heap (the idle task frees it) */
 }
 
+int wspr_rx_wanted(void)
+{
+    return want;
+}
+
 /* on: the task, made if it has ended (or is ending: leave()); off: it ends */
 void wspr_rx_on(int on)
 {

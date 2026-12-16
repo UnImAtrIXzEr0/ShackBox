@@ -2,6 +2,7 @@
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "ft8_bg.h"
 #include "ft8_rx.h"
 #include "ft8_tx.h"
 #include "gps.h"
@@ -11,6 +12,8 @@
 #include "open705_ft8.h"
 #include "open705_rxmode.h"
 #include "radio.h"
+#include "settings.h"
+#include "wspr_rx.h"
 
 #undef LOG_TAG
 #define LOG_TAG "ft8"
@@ -32,6 +35,8 @@ static struct ft8_lines lines;
 static struct ft8_rx_status st = { .state = FT8_RX_OFF, .last_n = -1 };
 static TaskHandle_t task;
 static uint32_t slot_dial;              /* the dial (USB) at the slot's start, 0 not USB */
+static int for_page;                    /* the task's: 1 run for the page, 0 FT8 in background */
+static volatile int bg_on;              /* FT8 in background running (ft8_rx_background) */
 
 /* the dial now in USB (the one asked for, else the radio's), 0 in any other mode */
 static uint32_t usb_dial(void)
@@ -90,6 +95,28 @@ int32_t ft8_rx_utc_ms(void)
     return ft8_utc_ms(hh, mm, ss, at, now_ms());
 }
 
+/* what the task runs now: 1 on, the mode into *@run_ft4 (1 FT4); off 0.
+ * For the page while it is open (ft8_rx_on), else FT8 in background's
+ * (ft8_bg.h), which for_page says. */
+static int want_now(int *run_ft4)
+{
+    static struct ft8_bg_sql sql;
+    struct ft8_bg_in in;
+    struct settings s;
+    int page = want;
+
+    settings_get(&s);
+    in.setting = s.ft8_bg;
+    in.page = page;
+    in.usb = radio.mode == RADIO_USB;
+    in.dial_hz = usb_dial();
+    in.sql_shut = ft8_bg_sql(&sql, radio.squelch_open, now_ms());
+    in.other_on = wspr_rx_wanted();
+    in.owner = o705_rxmode_owner();
+    for_page = page;
+    return ft8_bg_want(page, want_ft4, ft8_bg_mode(&in), run_ft4);
+}
+
 static void set_state(enum ft8_rx_state s)
 {
     taskENTER_CRITICAL();
@@ -118,8 +145,8 @@ static void publish(int n, uint32_t slot_s)
         taskENTER_CRITICAL();
         ft8_lines_put(&lines, &l);
         taskEXIT_CRITICAL();
-        if (!ft4)
-            ft8_tx_heard(l.text, l.snr_db);  /* the contact's sequencer hears it too (FT8 only) */
+        if (!ft4 && for_page)       /* the contact's sequencer hears it too (FT8, the page's) */
+            ft8_tx_heard(l.text, l.snr_db);
     }
 }
 
@@ -139,12 +166,13 @@ static void slot_begin(uint32_t first, uint32_t slot_t, int *ours, uint32_t *end
 {
     uint32_t slot_s = slot_t / 1000u;
 
-    /* our own transmission: nothing to hear. FT4 is receive only. */
-    *ours = !ft4 && ft8_tx_ours(slot_s);
+    /* our own transmission: nothing to hear. FT4 is receive only, and
+     * so is FT8 in background. */
+    *ours = !ft4 && for_page && ft8_tx_ours(slot_s);
     slot_dial = usb_dial();
     /* a contact on: decoded at 13.2 s (the last tones end by 13.14 s), in
      * one round, so the answer is ready for the next slot's start */
-    *end = first + (!ft4 && ft8_tx_hurry() ? HURRY_N : slot_n());
+    *end = first + (!ft4 && for_page && ft8_tx_hurry() ? HURRY_N : slot_n());
     if (ft4)
         o705_ft4_start();
     else
@@ -158,7 +186,7 @@ static void slot_begin(uint32_t first, uint32_t slot_t, int *ours, uint32_t *end
 static void ft8_task(void *arg)
 {
     uint32_t first = 0, r = 0, end = 0, slot_t = 0;
-    int on = 0, listening = 0, ours = 0, held = 0;
+    int on = 0, listening = 0, ours = 0, held = 0, run_ft4 = 0;
 
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* the decoder is built hard-float (VFP, NEON) */
@@ -168,20 +196,25 @@ static void ft8_task(void *arg)
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         ft8_tx_work();                  /* CQ, answer, stop: the sequencer is this task's */
-        if (want != on || (held && want_ft4 != ft4)) {
-            on = want;
-            listening = 0;
-            radio_audio_use(RADIO_AUDIO_FT8, on);
-            set_state(on ? FT8_RX_WAITING : FT8_RX_OFF);
-            if (held) {                 /* off, or the other mode: the decoder's memory let go */
-                o705_rxmode_release(ft4 ? O705_RXMODE_FT4 : O705_RXMODE_FT8);
-                held = 0;
+        {
+            int w = want_now(&run_ft4);
+
+            if (w != on || (held && run_ft4 != ft4)) {
+                on = w;
+                listening = 0;
+                radio_audio_use(RADIO_AUDIO_FT8, on);
+                set_state(on ? FT8_RX_WAITING : FT8_RX_OFF);
+                if (held) {             /* off, or the other mode: the decoder's memory let go */
+                    o705_rxmode_release(ft4 ? O705_RXMODE_FT4 : O705_RXMODE_FT8);
+                    held = 0;
+                }
             }
+            bg_on = w && !for_page;     /* after letting go: WSPR's page says why it waits */
         }
         if (!on)
             continue;
         if (!held) {                    /* the decoder's memory: WSPR may still hold it */
-            int mode = want_ft4;
+            int mode = run_ft4;
 
             if (o705_rxmode_claim(mode ? O705_RXMODE_FT4 : O705_RXMODE_FT8)) {
                 set_state(FT8_RX_BUSY);
@@ -242,7 +275,7 @@ static void ft8_task(void *arg)
          * its first sample (the audio meanwhile kept in the ring) */
         {
             uint32_t t0 = now_ms(), took, slot_s = slot_t / 1000u;
-            int n, fast = st.last_ms > FAST_MS(slot_ms()) || (!ft4 && ft8_tx_hurry());
+            int n, fast = st.last_ms > FAST_MS(slot_ms()) || (!ft4 && for_page && ft8_tx_hurry());
 
             set_state(FT8_RX_DECODING);
             /* All rounds took 14 s a slot on the radio at the idle task's
@@ -261,17 +294,17 @@ static void ft8_task(void *arg)
             st.slots++;
             st.stack_free = (uint32_t)uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t);
             taskEXIT_CRITICAL();
-            LOGI("%s %02lu:%02lu:%02lu %d decoded in %lu ms (%s), %lu bytes of stack never used",
-                 ft4 ? "FT4" : "FT8", (unsigned long)(slot_s / 3600), (unsigned long)(slot_s / 60 % 60),
-                 (unsigned long)(slot_s % 60), n, (unsigned long)took, fast ? "one round" : "all rounds",
+            LOGI("%s%s %02lu:%02lu:%02lu %d decoded in %lu ms (%s), %lu bytes of stack never used",
+                 ft4 ? "FT4" : "FT8", for_page ? "" : " (background)", (unsigned long)(slot_s / 3600),
+                 (unsigned long)(slot_s / 60 % 60), (unsigned long)(slot_s % 60), n, (unsigned long)took, fast ? "one round" : "all rounds",
                  (unsigned long)st.stack_free);
             ft8_tx_work();
-            if (!ft4)
+            if (!ft4 && for_page)
                 ft8_tx_heard_done(slot_s);
             first = r = first + slot_n();
             slot_t = ft8_slot_next(slot_t, slot_ms());
-            if (!want || want_ft4 != ft4)
-                continue;
+            if (!want_now(&run_ft4) || run_ft4 != ft4)
+                continue;               /* the round's start lets it go */
             slot_begin(first, slot_t, &ours, &end);
         }
     }
@@ -296,6 +329,11 @@ void ft8_rx_audio(int16_t *out, int n)
 
     for (int i = 0; i < n; i++)
         out[i] = ring[(w - (uint32_t)n + (uint32_t)i) % RING_N];
+}
+
+int ft8_rx_background(void)
+{
+    return bg_on;
 }
 
 uint32_t ft8_rx_seq(void)

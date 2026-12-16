@@ -35,7 +35,9 @@
 
 void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void ft8_ui_update(void);               /* often, while the page is open */
-void ft8_ui_closed(void);               /* the page's @root deleted: decoding (and TX) stops */
+/* the page's @root deleted: its decoding (and TX) stops; FT8 in background
+ * (SET > Function, ft8_bg.h) may go on decoding, receive only */
+void ft8_ui_closed(void);
 void ft8_ui_dial(int steps);            /* MULTI turned: the decode picked */
 void ft8_ui_push(void);                 /* MULTI pushed: answer it */
 
