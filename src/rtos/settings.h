@@ -141,6 +141,13 @@ struct settings {
     /* bytes 309..311: padding, named so files saved from now hold 0 there;
      * a field added later may use them */
     uint8_t pad309[3];
+    /* SET > Function > FT8 in Background: 1 ON, FT8 / FT4 decoded with the
+     * FT8 page closed (app/ft8_bg.h); 0 OFF, the default, as files before
+     * it (312 bytes) read */
+    uint8_t ft8_bg;
+    /* bytes 313..315: padding, named so files saved from now hold 0 there;
+     * a field added later may use them */
+    uint8_t pad313[3];
 };
 
 /* the remote task, once the card is open: the newer good file, or the

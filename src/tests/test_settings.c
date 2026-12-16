@@ -218,7 +218,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, old_padding10), 307);
     CHECK_EQ((int)offsetof(struct settings, splash_off), 308);
     CHECK_EQ((int)offsetof(struct settings, pad309), 309);
-    CHECK_EQ((int)sizeof(struct settings), 312);
+    CHECK_EQ((int)offsetof(struct settings, ft8_bg), 312);
+    CHECK_EQ((int)offsetof(struct settings, pad313), 313);
+    CHECK_EQ((int)sizeof(struct settings), 316);
     {
         uint8_t old[280];
         struct settings s;
@@ -250,6 +252,7 @@ static void test_layouts(void)
         CHECK_EQ(s.rds_off, 0xFF);      /* ours, read from the file */
         CHECK_EQ(s.splash_off, 0);
         CHECK_EQ(s.pad309[0] | s.pad309[1] | s.pad309[2], 0);
+        CHECK_EQ(s.ft8_bg, 0);
     }
     /* OFF saved and read back */
     {
@@ -265,6 +268,39 @@ static void test_layouts(void)
         settings_load();
         settings_get(&s);
         CHECK_EQ(s.splash_off, 1);
+    }
+    /* the layout before ft8_bg: 312 bytes, splash_off its last field and
+     * 309..311 padding (0 in the files that have it); FT8 in Background
+     * stays OFF, the default */
+    {
+        uint8_t old[312];
+        struct settings s;
+
+        memset(old, 0xFF, sizeof old);
+        old[309] = old[310] = old[311] = 0;
+        put_file("SETTINGS.BIN", 90, old, sizeof old, 1);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.splash_off, 0xFF);   /* ours, read from the file */
+        CHECK_EQ(s.ft8_bg, 0);
+        CHECK_EQ(s.pad313[0] | s.pad313[1] | s.pad313[2], 0);
+    }
+    /* ON saved and read back */
+    {
+        struct settings s;
+
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.ft8_bg, 0);
+        s.ft8_bg = 1;
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.ft8_bg, 1);
     }
 }
 
