@@ -22,8 +22,8 @@
 //!
 //! No allocation. The struct is large (about 1 MB); put it in static memory.
 
-use crate::decode::{decode, soft_from_energies};
-use crate::{encode, SYMBOLS, SYNC};
+use crate::decode::{decode_raw, soft_from_energies};
+use crate::{encode, unpack, Packed, SYMBOLS, SYNC};
 
 /// Audio sample rate this front end expects.
 pub const SAMPLE_RATE: u32 = 12_000;
@@ -60,6 +60,19 @@ pub struct Spot {
     /// Start time relative to the nominal one second into the slot, seconds.
     pub dt_s: f32,
     /// Signal to noise in 2500 Hz, dB (estimated, like WSJT's number).
+    pub snr_db: f32,
+}
+
+/// One decoded signal before its 50 bits are read as a WSPR message (see
+/// [`Receiver::finish_raw`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RawSpot {
+    pub packed: Packed,
+    /// As [`Spot::freq_hz`].
+    pub freq_hz: f32,
+    /// As [`Spot::dt_s`].
+    pub dt_s: f32,
+    /// As [`Spot::snr_db`].
     pub snr_db: f32,
 }
 
@@ -212,6 +225,29 @@ impl Receiver {
     /// to `out`; the count is returned.
     pub fn finish(&mut self, out: &mut [Option<Spot>; MAX_SPOTS]) -> usize {
         *out = [None; MAX_SPOTS];
+        let mut raw = [None; MAX_SPOTS];
+        let n = self.finish_raw(|p| unpack(p).is_some(), &mut raw);
+        let mut k = 0;
+        for r in raw.iter().take(n).flatten() {
+            if let Some(message) = unpack(r.packed) {
+                out[k] = Some(Spot {
+                    message,
+                    freq_hz: r.freq_hz,
+                    dt_s: r.dt_s,
+                    snr_db: r.snr_db,
+                });
+                k += 1;
+            }
+        }
+        k
+    }
+
+    /// As [`Receiver::finish`], for formats that carry other contents in
+    /// WSPR's 50 bits: a decode counts when `accept` takes its bits (for
+    /// plain WSPR, when they unpack as a type 1 message; `finish` is this
+    /// with that test). The bits come back as decoded.
+    pub fn finish_raw(&mut self, accept: impl Fn(Packed) -> bool, out: &mut [Option<RawSpot>; MAX_SPOTS]) -> usize {
+        *out = [None; MAX_SPOTS];
         let last_start = self.frames.saturating_sub(4 * (SYMBOLS - 1) + 1).min(MAX_START);
         if self.frames < 4 * SYMBOLS {
             return 0;
@@ -259,8 +295,10 @@ impl Receiver {
                 if s < 0 || b < 0 || s as usize + 4 * (SYMBOLS - 1) >= self.frames || b as usize > BINS - 7 {
                     continue;
                 }
-                if let Some(spot) = self.try_decode(s as usize, b as usize, noise) {
-                    let dup = out.iter().flatten().any(|o| o.message == spot.message);
+                if let Some(spot) = self.try_decode(s as usize, b as usize, noise, &accept) {
+                    // The same bits are the same message (type 1 unpacking
+                    // is one to one).
+                    let dup = out.iter().flatten().any(|o| o.packed == spot.packed);
                     if !dup && n_out < MAX_SPOTS {
                         out[n_out] = Some(spot);
                         n_out += 1;
@@ -287,7 +325,7 @@ impl Receiver {
         (v[v.len() / 2] / core::f32::consts::LN_2).max(1e-9)
     }
 
-    fn try_decode(&self, s: usize, b: usize, noise: f32) -> Option<Spot> {
+    fn try_decode(&self, s: usize, b: usize, noise: f32, accept: &impl Fn(Packed) -> bool) -> Option<RawSpot> {
         let mut e = [[0.0f32; 4]; SYMBOLS];
         for (i, row) in e.iter_mut().enumerate() {
             let r = &self.spec[s + 4 * i];
@@ -295,14 +333,17 @@ impl Receiver {
                 *v = r[b + 2 * k];
             }
         }
-        let d = decode(&soft_from_energies(&e), STEPS)?;
+        let d = decode_raw(&soft_from_energies(&e), STEPS)?;
+        if !accept(d.packed) {
+            return None;
+        }
         // Signal: mean energy at the tone actually sent, less the noise in it.
         let sent = encode(d.packed);
         let sig = e.iter().zip(&sent).map(|(row, &t)| row[t as usize]).sum::<f32>() / SYMBOLS as f32;
         // Tone energy over noise per 1.4648 Hz bin, referred to 2500 Hz.
         let snr = 10.0 * libm::log10f(((sig - noise) / noise).max(1e-3)) - 10.0 * libm::log10f(2500.0 / 1.4648);
-        Some(Spot {
-            message: d.message,
+        Some(RawSpot {
+            packed: d.packed,
             freq_hz: 1500.0 + (b as f32 - CENTER as f32) * BIN_HZ,
             // Start of symbol 0 is frame s's window start; the nominal start
             // is 1 s in. The FIR's delay is about 16 ms and is ignored.

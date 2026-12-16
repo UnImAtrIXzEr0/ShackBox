@@ -60,6 +60,22 @@ pub struct Packed {
     pub grid_power: u32,
 }
 
+impl Packed {
+    /// The 50 message bits as sent (the first in bit 49): 28 of `call`,
+    /// then 22 of `grid_power`.
+    pub const fn bits(self) -> u64 {
+        ((self.call as u64 & 0x0FFF_FFFF) << 22) | (self.grid_power as u64 & 0x3F_FFFF)
+    }
+
+    /// The other way: the low 50 bits of `b`, the first sent in bit 49.
+    pub const fn from_bits(b: u64) -> Packed {
+        Packed {
+            call: ((b >> 22) & 0x0FFF_FFFF) as u32,
+            grid_power: (b & 0x3F_FFFF) as u32,
+        }
+    }
+}
+
 fn char_code(c: u8) -> Option<u32> {
     match c {
         b'0'..=b'9' => Some((c - b'0') as u32),

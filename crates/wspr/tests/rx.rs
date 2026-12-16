@@ -1,7 +1,7 @@
 //! The receiver against synthetic audio: a WSPR signal (or two) at a chosen
 //! start time and frequency, in white noise, 12 kHz.
-use wspr::rx::{Receiver, Spot, MAX_SPOTS};
-use wspr::symbols;
+use wspr::rx::{RawSpot, Receiver, Spot, MAX_SPOTS};
+use wspr::{encode, symbols, Packed};
 
 struct Rng(u64);
 impl Rng {
@@ -41,24 +41,29 @@ fn audio(sigs: &[Sig], seed: u64) -> Vec<i16> {
     let mut rng = Rng(seed);
     let mut x: Vec<f64> = (0..SLOT).map(|_| sigma * rng.gauss()).collect();
     for s in sigs {
-        let sym = symbols(s.call, s.grid, s.dbm).unwrap();
-        // SNR = (A^2/2) / (sigma^2 * 2500/6000)
-        let amp = (2.0 * sigma * sigma * 2500.0 / 6000.0 * 10f64.powf(s.snr_db / 10.0)).sqrt();
-        let start = (s.start * FS) as usize;
-        let mut phase = 0.0f64;
-        for (i, &t) in sym.iter().enumerate() {
-            let f = s.f0 + t as f64 * TONE_STEP;
-            for n in 0..8192 {
-                let k = start + i * 8192 + n;
-                if k >= SLOT {
-                    break;
-                }
-                x[k] += amp * phase.sin();
-                phase += 2.0 * std::f64::consts::PI * f / FS;
-            }
-        }
+        add_signal(&mut x, &symbols(s.call, s.grid, s.dbm).unwrap(), s.f0, s.start, s.snr_db);
     }
     x.iter().map(|v| v.clamp(-32767.0, 32767.0) as i16).collect()
+}
+
+/// Add the symbols `sym` to noise of 1000 rms at `snr_db` in 2500 Hz.
+fn add_signal(x: &mut [f64], sym: &[u8; 162], f0: f64, start: f64, snr_db: f64) {
+    let sigma = 1000.0;
+    // SNR = (A^2/2) / (sigma^2 * 2500/6000)
+    let amp = (2.0 * sigma * sigma * 2500.0 / 6000.0 * 10f64.powf(snr_db / 10.0)).sqrt();
+    let start = (start * FS) as usize;
+    let mut phase = 0.0f64;
+    for (i, &t) in sym.iter().enumerate() {
+        let f = f0 + t as f64 * TONE_STEP;
+        for n in 0..8192 {
+            let k = start + i * 8192 + n;
+            if k >= SLOT {
+                break;
+            }
+            x[k] += amp * phase.sin();
+            phase += 2.0 * std::f64::consts::PI * f / FS;
+        }
+    }
 }
 
 /// The receiver is about 1 MB: run on a thread with room for it.
@@ -124,6 +129,68 @@ fn several_signals_at_once_each_come_out() {
         assert!((s.freq_hz - f).abs() < 1.0, "{c} at {}", s.freq_hz);
     }
     assert_eq!(spots.len(), 3, "{spots:?}");
+}
+
+#[test]
+fn bits_that_are_not_a_wspr_message_come_out_raw_only() {
+    // 50 bits whose callsign number is past the last type 1 call, and a
+    // real message beside them.
+    let odd = Packed::from_bits(0x3_FFFF_F123_4567);
+    assert!(wspr::unpack(odd).is_none());
+    let mut rng = Rng(7);
+    let mut x: Vec<f64> = (0..SLOT).map(|_| 1000.0 * rng.gauss()).collect();
+    add_signal(&mut x, &encode(odd), 1460.0, 1.0, -18.0);
+    add_signal(&mut x, &symbols("W1BAW", "FN42", 37).unwrap(), 1540.0, 1.0, -18.0);
+    let audio: Vec<i16> = x.iter().map(|v| v.clamp(-32767.0, 32767.0) as i16).collect();
+    let (spots, raw) = std::thread::Builder::new()
+        .stack_size(16 << 20)
+        .spawn(move || {
+            let mut rx = Box::new(Receiver::new());
+            let mut run = |raw: bool| {
+                rx.start();
+                for c in audio.chunks(1000) {
+                    rx.push(c);
+                }
+                if raw {
+                    let mut out = [None; MAX_SPOTS];
+                    // Taking every decode would also take junk (beside a
+                    // strong signal, all zeros decodes): the test is the
+                    // caller's.
+                    let n = rx.finish_raw(|p| p == odd || wspr::unpack(p).is_some(), &mut out);
+                    (Vec::new(), out.iter().take(n).flatten().copied().collect::<Vec<RawSpot>>())
+                } else {
+                    let mut out = [None; MAX_SPOTS];
+                    let n = rx.finish(&mut out);
+                    (out.iter().take(n).flatten().copied().collect::<Vec<Spot>>(), Vec::new())
+                }
+            };
+            let (spots, _) = run(false);
+            let (_, raw) = run(true);
+            (spots, raw)
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    // finish: the WSPR message only, as before.
+    assert_eq!(spots.len(), 1, "{spots:?}");
+    assert_eq!(spots[0].message.call(), "W1BAW");
+    // finish_raw taking those bits too: both, with their bits and places.
+    assert_eq!(raw.len(), 2, "{raw:?}");
+    let o = raw.iter().find(|r| r.packed == odd).expect("the odd bits");
+    assert!((o.freq_hz - 1460.0).abs() < 1.0, "{}", o.freq_hz);
+    let w = raw.iter().find(|r| r.packed != odd).unwrap();
+    assert_eq!(wspr::unpack(w.packed).unwrap().call(), "W1BAW");
+    assert_eq!(w.packed, wspr::pack("W1BAW", "FN42", 37).unwrap());
+}
+
+#[test]
+fn the_fifty_bits_go_in_the_order_they_are_sent() {
+    let p = wspr::pack("W1BAW", "FN42", 37).unwrap();
+    assert_eq!(Packed::from_bits(p.bits()), p);
+    // The first bit sent is the callsign number's top bit.
+    assert_eq!(p.bits() >> 49, (p.call >> 27) as u64);
+    assert_eq!(p.bits() & 0x3F_FFFF, p.grid_power as u64);
+    assert!(p.bits() < 1 << 50);
 }
 
 #[test]

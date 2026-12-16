@@ -93,11 +93,34 @@ pub struct Decoded {
     pub steps: u32,
 }
 
+/// What the decoder found, whatever the 50 bits mean.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RawDecoded {
+    pub packed: Packed,
+    /// As [`Decoded::score`].
+    pub score: f32,
+    /// Steps the search took.
+    pub steps: u32,
+}
+
 /// Decode 162 soft values (see [`soft_from_energies`]). `max_steps` bounds
 /// the search (tens of thousands is a few milliseconds; a real signal at
 /// the edge of copy can need a few hundred thousand). `None` if the search
 /// gave up or the result is not a valid message.
 pub fn decode(soft: &[f32; SYMBOLS], max_steps: u32) -> Option<Decoded> {
+    let r = decode_raw(soft, max_steps)?;
+    Some(Decoded {
+        packed: r.packed,
+        message: unpack(r.packed)?,
+        score: r.score,
+        steps: r.steps,
+    })
+}
+
+/// As [`decode`], but the 50 bits come back whatever they mean, for formats
+/// that carry other contents on WSPR's channel (MarsChat). Nothing checks
+/// them here: the caller must.
+pub fn decode_raw(soft: &[f32; SYMBOLS], max_steps: u32) -> Option<RawDecoded> {
     // Metrics per coded bit, in code order.
     let p = perm();
     let mut m = [[0.0f32; 2]; SYMBOLS];
@@ -195,11 +218,8 @@ pub fn decode(soft: &[f32; SYMBOLS], max_steps: u32) -> Option<Decoded> {
     for &b in &bits[28..MESSAGE_BITS] {
         gp = (gp << 1) | b as u32;
     }
-    let packed = Packed { call, grid_power: gp };
-    let message = unpack(packed)?;
-    Some(Decoded {
-        packed,
-        message,
+    Some(RawDecoded {
+        packed: Packed { call, grid_power: gp },
         score: score[INPUT_BITS] / INPUT_BITS as f32,
         steps,
     })
