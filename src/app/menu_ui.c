@@ -21,10 +21,13 @@
 #include "display_ui.h"
 #include "sdcard_ui.h"
 #include "memory_ui.h"
+#include "mpad_ui.h"
 #include "scan_ui.h"
 #include "ft8_ui.h"
 #include "meter_ui.h"
 #include "swr_ui.h"
+#include "log_ui.h"
+#include "station_ui.h"
 #include "keys.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -243,7 +246,7 @@ static void on_icon_draw(lv_event_t *e)
 
 /* ------------------------------------------------------------ what the pages hold */
 
-enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI };
+enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD };
 
 struct tile_def {
     const char *name;
@@ -254,7 +257,7 @@ struct tile_def {
 static const struct tile_def menu_tiles[2][10] = {
     { { "SCOPE", I_SCOPE, A_SCOPE }, { "AUDIO", I_AUDIO, A_NONE }, { "VOICE", I_VOICE, A_NONE },
       { "METER", I_METER, A_METER }, { "SWR", I_SWR, A_SWR }, { "MEMORY", I_MEMORY, A_MEMORY },
-      { "SCAN", I_SCAN, A_SCAN }, { "MPAD", I_MPAD, A_NONE }, { "RECORD", I_RECORD, A_NONE },
+      { "SCAN", I_SCAN, A_SCAN }, { "MPAD", I_MPAD, A_MPAD }, { "RECORD", I_RECORD, A_NONE },
       { "SET", I_SET, A_SET } },
     { { "DV MEMORY", I_DVMEM, A_NONE }, { "CS", I_CS, A_NONE }, { "CD", I_CD, A_HISTORY },
       { "DV A-RPLY", I_REPLY, A_NONE }, { "DV GW", I_GW, A_NONE }, { "PICTURE", I_PICTURE, A_NONE },
@@ -280,6 +283,8 @@ static const char *const set_groups[] = {
 #define SET_OTHERS 12                   /* "Others": its page (P_OTHERS, others_ui.c) */
 #define SET_DISP 7                      /* "Display": its page (P_DISP, display_ui.c) */
 #define SET_SD 11                       /* "SD Card": its page (P_SD, sdcard_ui.c) */
+#define SET_LOG 5                       /* "QSO/RX Log": its page (P_LOG, log_ui.c) */
+#define SET_STATION 2                   /* "My Station": its page (P_STATION, station_ui.c) */
 
 /* the QUICK MENU's items */
 enum { Q_HISTORY, Q_CALL, Q_N };
@@ -287,7 +292,7 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 /* ------------------------------------------------------------ the pages */
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
-            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS };
+            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI)
 
@@ -304,6 +309,7 @@ static const struct { const char *name, *what; enum page page; } digi_modes[] = 
 /* the SET groups that open a page of their own: their EXIT is back to SET */
 static const struct { int group; enum page page; } set_pages[] = {
     { SET_WLAN, P_WLAN }, { SET_BATT, P_BATT }, { SET_BT, P_BT }, { SET_OTHERS, P_OTHERS }, { SET_DISP, P_DISP }, { SET_SD, P_SD },
+    { SET_LOG, P_LOG }, { SET_STATION, P_STATION },
 };
 
 static enum page set_page(int group)
@@ -375,6 +381,7 @@ static void act(enum act a, const char *name)
     case A_DIGI: pg.sel = pg.top = 0; want(P_DIGI); break;
     case A_METER: want(P_METER); break;
     case A_SWR: want(P_SWR); break;
+    case A_MPAD: want(P_MPAD); break;
     default:
         lv_snprintf(t, sizeof t, "%s: not yet", name);
         menu_ui_note(t);
@@ -501,6 +508,12 @@ static void build_scan(void)
     scan_ui_build(pg.root, BAR_H, mem_exit, close_all);        /* back to MENU, as MEMORY */
 }
 
+static void build_mpad(void)
+{
+    pg.root = frame(0, "MPAD");
+    mpad_ui_build(pg.root, BAR_H, mem_exit, close_all);        /* back to MENU, as MEMORY */
+}
+
 static void build_meter(void)
 {
     pg.root = frame(0, "METER");
@@ -559,6 +572,25 @@ static void build_sd(void)
 {
     pg.root = frame(0, "SD CARD");
     sdcard_ui_build(pg.root, BAR_H, wlan_exit);         /* its return: back to SET */
+}
+
+/* QSO/RX Log's VIEW: the RX HISTORY, the menu closed (as the CD tile) */
+static void log_view(void)
+{
+    close_all();
+    call_ui_history_open();
+}
+
+static void build_log(void)
+{
+    pg.root = frame(0, "QSO/RX LOG");
+    log_ui_build(pg.root, BAR_H, wlan_exit, log_view);  /* its return: back to SET */
+}
+
+static void build_station(void)
+{
+    pg.root = frame(0, "MY STATION");
+    station_ui_build(pg.root, BAR_H, wlan_exit);        /* its return: back to SET */
 }
 
 static void build_batt(void)
@@ -864,6 +896,8 @@ int menu_ui_input(const struct input_event *e)
     case KEY_EXIT:
         if (pg.at == P_TIME && pg.edit)
             pg.edit = 0;
+        else if (pg.at == P_STATION && station_ui_back())
+            ;                           /* the keyboard closed first */
         else if (pg.at == P_TIME || pg.at == P_FUNC || is_set_page(pg.at))
             want(P_SET);
         else if (pg.at == P_REF)
@@ -875,7 +909,8 @@ int menu_ui_input(const struct input_event *e)
             want(P_DIGI);
         else if (pg.at == P_GPS || pg.at == P_DIGI)
             want(P_MENU2);
-        else if (pg.at == P_MEM || pg.at == P_SCAN || pg.at == P_METER || pg.at == P_SWR)
+        else if (pg.at == P_MEM || pg.at == P_SCAN || pg.at == P_METER || pg.at == P_SWR ||
+                 pg.at == P_MPAD)
             want(P_MENU1);
         else if (pg.at == P_SET)
             want(P_MENU1);
@@ -946,6 +981,12 @@ void menu_ui_update(int dv)
             meter_ui_closed();
         if (pg.at == P_SWR)
             swr_ui_closed();
+        if (pg.at == P_MPAD)
+            mpad_ui_closed();
+        if (pg.at == P_LOG)
+            log_ui_closed();
+        if (pg.at == P_STATION)
+            station_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -987,6 +1028,12 @@ void menu_ui_update(int dv)
                 build_meter();
             else if (pg.at == P_SWR)
                 build_swr();
+            else if (pg.at == P_MPAD)
+                build_mpad();
+            else if (pg.at == P_LOG)
+                build_log();
+            else if (pg.at == P_STATION)
+                build_station();
             else
                 build_list(pg.at);
         }
@@ -1027,4 +1074,10 @@ void menu_ui_update(int dv)
         meter_ui_update();
     if (pg.at == P_SWR)
         swr_ui_update();
+    if (pg.at == P_MPAD)
+        mpad_ui_update();
+    if (pg.at == P_LOG)
+        log_ui_update();
+    if (pg.at == P_STATION)
+        station_ui_update();
 }

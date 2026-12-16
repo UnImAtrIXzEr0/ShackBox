@@ -46,6 +46,7 @@
 #include "ids.h"
 #include "call_log.h"
 #include "memory.h"
+#include "mpad.h"
 #include "sdcard.h"
 #include "call_ui.h"
 #include "dsp_files.h"
@@ -281,6 +282,7 @@ void app_switch_off(void)
         settings_save();
         wifi_file_poll();               /* a Wi-Fi change not yet on the card */
         memory_flush();                 /* a memory channel just written */
+        mpad_flush();                   /* ... or a memo */
     }
     for (int i = 0; i < LCD_W * LCD_H; i++)
         FB[i] = 0;
@@ -296,6 +298,7 @@ void app_leaving(void)
     wifi_leave_wait(3000);
     wifi_file_poll();
     memory_flush();
+    mpad_flush();
 }
 
 static void power_task(void *arg)
@@ -407,6 +410,7 @@ static void card_ready(void)
     call_log_load();
     wifi_file_load();
     memory_load();
+    mpad_load();
 }
 
 /* the remote task's turn, as the card's owner: ID lookups, the RX HISTORY */
@@ -416,6 +420,7 @@ static void card_poll(void)
     call_log_poll();
     wifi_file_poll();
     memory_poll();
+    mpad_poll();
     sdcard_poll();                      /* SET > SD Card's jobs */
 }
 
