@@ -166,6 +166,7 @@ static volatile struct {
     int swr_latch;                      /* SWR over 5:1 stopped one */
     int folded;                         /* this transmission held at MIN */
     int hi_fold, hi_trip;               /* passes in a row over 3:1, over 5:1 */
+    int fast_hi;                        /* the interrupt's samples in a row over 5:1 */
     int fault;                          /* forced off by tx_guard_watch */
     unsigned beats, seen;               /* the heartbeat, and the last one the watch saw */
     int missed;                         /* watch calls in a row without a beat */
@@ -260,6 +261,7 @@ void tx_guard_keyed(int on)
     if (on) {
         st.folded = 0;
         st.hi_fold = st.hi_trip = 0;
+        st.fast_hi = 0;
         st.keyed_ms = 0;
     }
     st.keyed = on != 0;
@@ -371,6 +373,26 @@ int tx_guard_swr(int gamma, int forl)
     return TXG_SWR_OK;
 }
 
+int tx_guard_keyed_now(void)
+{
+    return st.keyed;
+}
+
+int tx_guard_swr_fast(int gamma, int forl)
+{
+    if (!st.keyed || gamma < 0 || forl <= TX_GUARD_FORL_MIN) {
+        st.fast_hi = 0;
+        return 0;
+    }
+    st.fast_hi = gamma > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10) ? st.fast_hi + 1 : 0;
+    if (st.fast_hi < TX_GUARD_FAST_SAMPLES || st.swr_latch)
+        return 0;
+    st.swr_latch = 1;
+    st.folded = 1;
+    note_set("TX off:", tx_guard_why_text(TXG_HIGH_SWR));
+    return 1;
+}
+
 /* ---------------------------------------------------------------- power */
 
 static volatile int expert;             /* RAM only: off at every start */
@@ -447,6 +469,7 @@ void tx_guard_init(void)
 {
     expert = 0;
     st.keyed = st.ptt = st.swr_latch = st.folded = st.hi_fold = st.hi_trip = 0;
+    st.fast_hi = 0;
     st.fault = st.missed = 0;
     st.keyed_ms = 0;
     st.tot_latch = 0;

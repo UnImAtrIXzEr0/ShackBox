@@ -195,6 +195,26 @@ enum { TXG_SWR_OK, TXG_SWR_FOLD, TXG_SWR_TRIP };
 int tx_guard_swr(int gamma, int forl);
 int tx_guard_folded(void);              /* the drive held at MIN for this transmission */
 
+/* -- the SWR trip outside the tasks. tx_guard_swr() runs in the radio
+ * task, which is at priority 1, under the gui task (2): a screen that
+ * never yields starves it, and then only the heartbeat (0.3 .. 0.4 s)
+ * would stop the transmitter. So the watchdog's interrupt (rtos/
+ * watchdog.c, OSTM1, at a priority FreeRTOS never masks) also samples
+ * FORL and REFL itself every TX_GUARD_FAST_MS while keyed (radio.c
+ * radio_tx_swr_fast) and calls this. Over 5:1 on TX_GUARD_FAST_SAMPLES
+ * samples in a row (10 ms), with FORL over the floor: 1, once, and
+ * TXG_HIGH_SWR latched as tx_guard_swr's trip latches it; the caller
+ * forces the transmitter off (radio_tx_force_off(1)) and the radio task,
+ * when it runs, finishes the stop. Its own counts: the task's are not
+ * touched. No calibration (@gamma < 0): never (the task holds the drive
+ * at MIN). The interrupt only: one caller. */
+#define TX_GUARD_FAST_MS      2
+#define TX_GUARD_FAST_SAMPLES 5
+int tx_guard_swr_fast(int gamma, int forl);
+/* keyed (between tx_guard_keyed(1) and (0)): for the interrupt, before it
+ * reads the ADC */
+int tx_guard_keyed_now(void);
+
 /* -- the PA's temperature: stock's two-step protection (TX_SAFETY.md 1.3),
  * its levels in the thermistor's 10-bit counts (higher is hotter):
  *   under 371 clear; 371..530 as it was (hysteresis); 531..597 power

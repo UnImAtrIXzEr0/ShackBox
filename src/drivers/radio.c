@@ -1970,6 +1970,25 @@ void radio_tx_force_off(int irq)
     pin_set(4, P4_SCTXS, 0);
 }
 
+/* The watchdog's interrupt, every TX_GUARD_FAST_MS (tx_guard.h
+ * tx_guard_swr_fast): SWR from FORL and REFL read here, the transmitter
+ * off at once over 5:1, whatever the tasks are doing. Only while keyed:
+ * tx_poll read every ADC input before it keyed (radio_tx.an_rx), so
+ * adc_read() has them set up and does no set-up (no delay) here; it
+ * masks interrupts for each conversion, so no task's reading is cut in
+ * two. */
+void radio_tx_swr_fast(void)
+{
+    int f, r;
+
+    if (!tx_guard_keyed_now())
+        return;
+    f = (int)adc_read(2);               /* FORL */
+    r = (int)adc_read(3);               /* REFL */
+    if (tx_guard_swr_fast(radio_tx_gamma(radio.band, f, r), f))
+        radio_tx_force_off(1);
+}
+
 static void tx_on(void)
 {
     int band = radio.band, fm = radio.mode == RADIO_FM;
@@ -2042,7 +2061,7 @@ static void tx_on(void)
     }
     delay_ms(5);
     tx_guard_beat();
-    if (tx_guard_latched() == TXG_FAULT)
+    if (tx_guard_latched() != TXG_OK)
         return;                         /* forced off meanwhile: no bias (tx_poll ends it) */
     rf_dac(RF_DAC1, 1, tx_bias(band));
     tx_bias_of(band, &radio_tx.fidv, &radio_tx.didv);
@@ -2374,6 +2393,12 @@ static int tx_poll(void)
         radio_tx.until = now + 1000u * TICKS_PER_MS;
     if (tx_guard_latched() == TXG_FAULT && !tx_cut) {
         LOGW("TX cut: forced off by the watchdog (no radio task heartbeat); latched: \"tx clear\"");
+        tx_cut = 1;
+    }
+    if (tx_guard_latched() == TXG_HIGH_SWR && !tx_cut) {
+        /* the interrupt's trip (radio_tx_swr_fast): TRAS and SCTXS are
+           already off; the rest of the stop here */
+        LOGW("TX cut: SWR above 5:1 (the interrupt's check); latched: let go of PTT, then \"tx clear\"");
         tx_cut = 1;
     }
     tx_meters();

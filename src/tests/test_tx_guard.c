@@ -648,6 +648,91 @@ static void temperature(void)
     CHECK(!tx_guard_hot());
 }
 
+/* @n samples of the interrupt's check: how many trips */
+static int fast(int g, int forl, int n)
+{
+    int trips = 0;
+
+    for (int i = 0; i < n; i++)
+        trips += tx_guard_swr_fast(g, forl);
+    return trips;
+}
+
+/* The SWR trip in the watchdog's interrupt (radio.c radio_tx_swr_fast,
+ * every TX_GUARD_FAST_MS): it acts on its own samples alone, so it trips
+ * with the radio task starved (no beat, no tx_guard_swr pass at all) */
+static void swr_fast(void)
+{
+    char t[64];
+
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    /* the time it takes: 10 ms of samples over 5:1 */
+    CHECK_EQ(TX_GUARD_FAST_MS * TX_GUARD_FAST_SAMPLES, 10);
+    CHECK(100 % TX_GUARD_FAST_MS == 0);         /* the watchdog's 0.1 s in whole samples */
+
+    /* not keyed: nothing, however bad */
+    CHECK_EQ(fast(1023, FORL, 100), 0);
+    CHECK(!tx_guard_keyed_now());
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+
+    tx_guard_keyed(1);
+    CHECK(tx_guard_keyed_now());
+    /* matched, 3:1, exactly 5:1: never */
+    CHECK_EQ(fast(0, FORL, 1000), 0);
+    CHECK_EQ(fast(G(30), FORL, 1000), 0);
+    CHECK_EQ(fast(tx_guard_gamma_of(TX_GUARD_TRIP_SWR10), FORL, 1000), 0);
+    /* no calibration: the task holds it at MIN; no trip from here */
+    CHECK_EQ(fast(-1, FORL, 1000), 0);
+    /* over 5:1 but at or under the FORL floor: too little to tell */
+    CHECK_EQ(fast(1023, TX_GUARD_FORL_MIN, 1000), 0);
+    /* spikes one sample short, broken by a good one or by a low FORL */
+    for (int i = 0; i < 50; i++) {
+        CHECK_EQ(fast(G(60), FORL, TX_GUARD_FAST_SAMPLES - 1), 0);
+        CHECK_EQ(fast(G(20), FORL, 1), 0);
+        CHECK_EQ(fast(G(60), FORL, TX_GUARD_FAST_SAMPLES - 1), 0);
+        CHECK_EQ(fast(1023, TX_GUARD_FORL_MIN, 1), 0);
+    }
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    /* the radio task stops (a hung screen starves it): no beat, no
+     * tx_guard_swr; the interrupt alone trips on the SAMPLES-th sample */
+    CHECK_EQ(fast(G(60), FORL, TX_GUARD_FAST_SAMPLES - 1), 0);
+    CHECK_EQ(fast(G(60), FORL, 1), 1);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    CHECK(tx_guard_folded());
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX off:\nhigh SWR (latched)");
+    /* once: the caller forces it off once */
+    CHECK_EQ(fast(1023, FORL, 100), 0);
+    /* the task's own check does not trip it again */
+    CHECK_EQ(tx_guard_swr(1023, FORL) + tx_guard_swr(1023, FORL), 0);
+
+    /* latched until the operator clears it, with the transmitter off and
+     * the PTT let go; nothing keys meanwhile, whoever asks */
+    CHECK_EQ(tx_guard_clear(), -1);
+    tx_guard_keyed(0);
+    tx_guard_ptt(1);
+    CHECK_EQ(tx_guard_clear(), -1);
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);     /* letting go alone does not clear it */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_HIGH_SWR);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_HIGH_SWR);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+
+    /* a new transmission starts its count at 0: the last one's run does
+     * not carry over */
+    tx_guard_keyed(1);
+    CHECK_EQ(fast(G(60), FORL, TX_GUARD_FAST_SAMPLES - 1), 0);
+    tx_guard_keyed(0);
+    tx_guard_keyed(1);
+    CHECK_EQ(fast(G(60), FORL, TX_GUARD_FAST_SAMPLES - 1), 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    tx_guard_keyed(0);
+    tx_guard_init();
+}
+
 int main(void)
 {
     edges();
@@ -661,5 +746,6 @@ int main(void)
     lock_test();
     time_out();
     temperature();
+    swr_fast();
     return check_done("test_tx_guard");
 }
