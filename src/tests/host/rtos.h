@@ -40,7 +40,8 @@ typedef struct host_sem *SemaphoreHandle_t;
 
 /* ------------------------------------------------------------ the heap */
 
-#define HOST_HEAP (512 * 1024)
+#include "heap_size.h"
+#define HOST_HEAP HEAP_BYTES
 
 static size_t host_heap_used;           /* bytes taken */
 static int host_heap_blocks;            /* blocks taken */

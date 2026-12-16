@@ -1,6 +1,8 @@
 /* FreeRTOS for programs on the card: Cortex-A9 (RZ/A1H) at 384 MHz, the
  * port GCC/ARM_CA9, the tick from OSTM0 (tick.c), the GIC (irq.c). */
 #ifndef FREERTOS_CONFIG_H
+#include "heap_size.h"
+
 #define FREERTOS_CONFIG_H
 
 #define configCPU_CLOCK_HZ                      384000000UL
@@ -22,7 +24,7 @@
 #define configUSE_MALLOC_FAILED_HOOK            1
 #define configSUPPORT_DYNAMIC_ALLOCATION        1
 #define configSUPPORT_STATIC_ALLOCATION         0
-#define configTOTAL_HEAP_SIZE                   (512 * 1024)
+#define configTOTAL_HEAP_SIZE                   HEAP_BYTES
 #define configUSE_TIMERS                        1
 #define configTIMER_TASK_PRIORITY               (configMAX_PRIORITIES - 1)
 #define configTIMER_QUEUE_LENGTH                8

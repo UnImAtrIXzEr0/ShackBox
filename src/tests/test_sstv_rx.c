@@ -147,11 +147,36 @@ static void test_no_room(void)
     CHECK_EQ(host_heap_used, used);
 }
 
+/* measured on the radio (2026-12-16): with the BBS and HOME opened once
+ * (both go on running by design), 340592 bytes of the heap were in use;
+ * SSTV still opens on top of that, its picture and all */
+#define BACKGROUND_USED 340592u
+
+static void test_after_background(void)
+{
+    struct sstv_status s;
+    size_t used = host_heap_used;
+    void *f = pvPortMalloc(BACKGROUND_USED - used);
+
+    CHECK(f != 0);
+    sstv_rx_on(1);
+    CHECK_EQ(host_tasks_run(2), 1);
+    sstv_rx_status(&s);
+    CHECK(!s.no_mem);
+    CHECK(pic != 0);
+    sstv_rx_on(0);
+    CHECK_EQ(host_tasks_run(2), 0);
+    vPortFree(f);
+    CHECK_EQ(host_heap_full, 0);
+    CHECK_EQ(host_heap_used, used);
+}
+
 int main(void)
 {
     test_cycles();
     test_save();
     test_quick();
     test_no_room();
+    test_after_background();
     return check_done("sstv_rx");
 }
