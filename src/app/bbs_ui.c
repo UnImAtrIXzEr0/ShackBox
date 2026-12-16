@@ -21,7 +21,8 @@
 enum view { V_HEARD, V_CONN, V_MAIL, V_READ };
 static const char *const view_name[] = { "HEARD", "CONNECTS", "MAIL", "READ" };
 
-/* the page's copies: taken the first time it opens, kept (as the BBS's) */
+/* the page's copies: from the heap while the page is open (the BBS's own
+ * memory, bbs.c, stays: it runs with its page closed) */
 struct mem {
     struct bbs_snap snap;
     o705_bbs_msg msg;                   /* the one being read */
@@ -576,4 +577,6 @@ void bbs_ui_push(void)
 void bbs_ui_closed(void)
 {
     a.root = 0;                         /* the BBS's monitor goes on (MON switches it off) */
+    vPortFree(M);                       /* the page's copies: nothing reads them now */
+    M = 0;
 }
