@@ -657,7 +657,7 @@ static int connect_headset(void)
 static void idle(void)
 {
     uint32_t ready_t0 = ticks();
-    int was_connected = 0, asked_to = 0, lost = 0;
+    int was_connected = 0, asked_to = 0, lost = 0, unanswered = 0;
 
     conn_tries = 0;
     conn_lost = 0;                          /* a start-up: connect at once */
@@ -684,12 +684,18 @@ static void idle(void)
         if (bt.paired && !bt.connected && ticks() - conn_t0 >= gap * TICKS_PER_MS) {
             asked_to = 1;
             choose();                       /* bt_prefer may have come since (the card's settings) */
-            if (!connect_headset()) {
-                LOGW("BT: no answer to the connect; again");
-                LOGW("BT: rx irqs %u bytes %u, SCSCR %04x SCFSR %04x SCFDR %04x SCLSR %04x, RXD pin %d",
-                     bt.rx_irqs, bt.rx_bytes, SCSCR, SCFSR, SCFDR, SCLSR, !!(PPR(7) & BT_RXD));
-                LOGW("BT: port 7 PMC %04x PFC %04x PFCE %04x PFCAE %04x PIPC %04x (TxD, RxD: %04x)",
-                     PMC(7), PFC(7), PFCE(7), PFCAE(7), PIPC(7), BT_TXD | BT_RXD);
+            if (connect_headset()) {
+                unanswered = 0;
+            } else {
+                /* again every ~9 s while it does not answer: the
+                 * registers once a run of them, not three lines each */
+                LOGW("BT: no answer to the connect (%d in a row); again", ++unanswered);
+                if (unanswered == 1) {
+                    LOGW("BT: rx irqs %u bytes %u, SCSCR %04x SCFSR %04x SCFDR %04x SCLSR %04x, RXD pin %d",
+                         bt.rx_irqs, bt.rx_bytes, SCSCR, SCFSR, SCFDR, SCLSR, !!(PPR(7) & BT_RXD));
+                    LOGW("BT: port 7 PMC %04x PFC %04x PFCE %04x PFCAE %04x PIPC %04x (TxD, RxD: %04x)",
+                         PMC(7), PFC(7), PFCE(7), PFCAE(7), PIPC(7), BT_TXD | BT_RXD);
+                }
             }
             continue;
         }
