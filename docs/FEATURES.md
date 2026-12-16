@@ -9,6 +9,8 @@ deviation and spectrum).
 | FT8 transmit (CQ, reply) | transmit | built, locked until the bench check |
 | Inrico Bluetooth mic (PTT and audio) | receive/transmit | waits for it to be paired in stock firmware |
 | Independent sideband in stereo: LSB in the left ear, USB in the right | receive only | wanted, not started |
+| FT4 receive | receive only | built (crates/ft8/src/ft4.rs, open705_ft4.h) and on the radio branch ft4-mem (FT8 page, FT8/FT4 key); tested on synthesised signals only, never a real FT4 signal; decode time on the ARM not measured |
+| FT8, FT4 and WSPR receive sharing one work area, so WSPR receive fits | receive only | built (open705_rxmode.h): one 911 kB area, claimed by one mode at a time; WSPR page in MENU > DIGITAL on ft4-mem |
 
 ## Independent sideband in stereo
 
