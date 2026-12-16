@@ -34,6 +34,7 @@
 #include "ft8_rx.h"
 #include "aprs_rx.h"
 #include "hell_rx.h"
+#include "wspr_rx.h"
 #include "gps.h"
 #include "refcal.h"
 #include "radio_ui.h"
@@ -305,6 +306,7 @@ static void audio_sample(int16_t s)
     rec_sample(s);                      /* MENU > RECORD */
     sstv_rx_sample(s);                  /* MENU > DIGITAL > SSTV */
     home_sample(s);                     /* MENU > DIGITAL > HOME: DTMF (nothing until opened) */
+    wspr_rx_sample(s);
 }
 
 static void info(void)

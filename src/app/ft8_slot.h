@@ -1,12 +1,13 @@
-/* FT8's 15 s UTC slots against the receive audio (ft8_slot.c): which
- * sample a slot starts at, and the decodes kept for the screen. No RTOS
- * and no radio, for the host tests. */
+/* FT8's 15 s UTC slots (and FT4's 7.5 s ones) against the receive audio
+ * (ft8_slot.c): which sample a slot starts at, and the decodes kept for the
+ * screen. No RTOS and no radio, for the host tests. */
 #ifndef FT8_SLOT_H
 #define FT8_SLOT_H
 
 #include <stdint.h>
 
 #define FT8_SLOT_MS    15000
+#define FT4_SLOT_MS    7500             /* FT4's cycle: a day holds 11520 */
 #define FT8_LATE_MS    1000             /* a slot joined up to this late, from the audio kept */
 #define FT8_LINES      64               /* the decodes kept */
 #define FT8_TEXT       41
@@ -18,6 +19,11 @@ int32_t ft8_utc_ms(int hh, int mm, int ss, uint32_t rmc_ms, uint32_t now_ms);
 /* A slot to start now: @utc_ms is FT8_LATE_MS or less into one. Returns the
  * ms into it (0..FT8_LATE_MS), or -1: wait. */
 int ft8_slot_late(int32_t utc_ms);
+/* the same for slots of @slot_ms (FT8_SLOT_MS, FT4_SLOT_MS) */
+int ft8_slot_late_in(int32_t utc_ms, int slot_ms);
+/* the start of the slot after the one starting @start_ms (UTC ms of the
+ * day), @slot_ms long: past midnight, 0 again */
+uint32_t ft8_slot_next(uint32_t start_ms, int slot_ms);
 
 /* the slot's first sample: @w samples written so far at @rate Hz, @late_ms
  * into the slot */

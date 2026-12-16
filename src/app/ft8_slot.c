@@ -13,14 +13,24 @@ int32_t ft8_utc_ms(int hh, int mm, int ss, uint32_t rmc_ms, uint32_t now_ms)
     return (int32_t)(((uint32_t)((hh * 60 + mm) * 60 + ss) * 1000u + age) % DAY_MS);
 }
 
-int ft8_slot_late(int32_t utc_ms)
+int ft8_slot_late_in(int32_t utc_ms, int slot_ms)
 {
     int into;
 
-    if (utc_ms < 0)
+    if (utc_ms < 0 || slot_ms <= FT8_LATE_MS)
         return -1;
-    into = utc_ms % FT8_SLOT_MS;
+    into = utc_ms % slot_ms;
     return into <= FT8_LATE_MS ? into : -1;
+}
+
+int ft8_slot_late(int32_t utc_ms)
+{
+    return ft8_slot_late_in(utc_ms, FT8_SLOT_MS);
+}
+
+uint32_t ft8_slot_next(uint32_t start_ms, int slot_ms)
+{
+    return (start_ms + (uint32_t)slot_ms) % DAY_MS;
 }
 
 uint32_t ft8_slot_first(uint32_t w, int late_ms, uint32_t rate)

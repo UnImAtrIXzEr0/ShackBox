@@ -1,0 +1,366 @@
+/* The WSPR page: see wspr_ui.h */
+#include <string.h>
+#include "FreeRTOS.h"
+#include "task.h"
+#include "audio_spec.h"
+#include "menu_ui.h"
+#include "popup.h"
+#include "radio.h"
+#include "radio_ui.h"
+#include "theme.h"
+#include "wspr_rx.h"
+#include "wspr_ui.h"
+
+#define ROWS    7
+#define ROW_H   22
+#define KEYS_X  (LV_HOR_RES - 70)
+#define BINS    96                      /* 0 to 3 kHz, 31.25 Hz each */
+#define BIN_W   4
+#define WF_X    10
+#define WF_W    (BINS * BIN_W)
+#define WF_H    36
+#define WF_MS   100                     /* a row this often */
+#define BAND_LO 1400                    /* WSPR's audio, USB on its dial frequency */
+#define BAND_HI 1600
+#define SEL_BG  0x0E6A80                /* the row picked, as MEMORY's */
+#define RGB565(r, g, b) (uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
+
+static uint16_t wf_px[WF_H * WF_W];
+static uint16_t palette[256];
+
+/* the WSPR dial frequencies, USB, one a band (the band keys' ranges pick) */
+static const uint32_t wspr_hz[] = {
+    1836600, 3568600, 5287200, 7038600, 10138700, 14095600, 18104600, 21094600,
+    24924600, 28124600, 50293000, 144489000,
+};
+
+static struct {
+    lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *hz[ROWS], *call[ROWS], *grid[ROWS], *dbm[ROWS],
+        *path[ROWS];
+    lv_obj_t *status, *freq, *mode, *wf;
+    void (*exit)(void);
+    uint32_t seq_shown;
+    uint32_t sel;                       /* the spot picked (its number + 1); 0: none */
+    int sel_shown;
+    uint32_t hz_shown;
+    int mode_shown;
+    TickType_t wf_at;
+    int32_t floor10;                    /* the noise's level, tenths of a dB, 0 not yet */
+    char status_shown[80];
+} f;
+
+static uint32_t tuned_hz(void)
+{
+    return radio_want_hz ? radio_want_hz : radio.hz;
+}
+
+/* row @r's spot number + 1 (newest first), 0 none */
+static uint32_t row_seq(int r)
+{
+    uint32_t seq = wspr_rx_seq();
+
+    return seq > (uint32_t)r ? seq - (uint32_t)r : 0;
+}
+
+/* receive tuning only: the band's WSPR dial frequency, USB */
+static void on_tune(lv_event_t *e)
+{
+    uint32_t lo, hi, hz = 14095600;     /* outside the bands: 20 m, the busiest by day */
+    char t[40];
+
+    (void)e;
+    if (radio_ui_band_edges(tuned_hz(), &lo, &hi))
+        for (unsigned i = 0; i < sizeof wspr_hz / sizeof wspr_hz[0]; i++)
+            if (wspr_hz[i] >= lo && wspr_hz[i] <= hi)
+                hz = wspr_hz[i];
+    if (!radio_can_tune(hz) || !radio_mode_ok(RADIO_USB, hz))
+        return;
+    radio_request(hz, RADIO_USB);
+    lv_snprintf(t, sizeof t, "WSPR: %lu.%04lu MHz USB", (unsigned long)(hz / 1000000),
+                (unsigned long)(hz / 100 % 10000));
+    menu_ui_note(t);
+}
+
+static void on_return(lv_event_t *e)
+{
+    (void)e;
+    if (f.exit)
+        f.exit();
+}
+
+static void on_row(lv_event_t *e)
+{
+    uint32_t s = row_seq((int)(intptr_t)lv_event_get_user_data(e));
+
+    f.sel = s && s == f.sel ? 0 : s;    /* a second touch: unpicked */
+}
+
+static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name, uint32_t color)
+{
+    lv_obj_t *k = ui_box(f.root, KEYS_X, y, 64, h);
+
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
+    if (name)
+        lv_obj_center(ui_text(k, &ui_font_bold_16, color, name));
+    return k;
+}
+
+/* dark blue, blue, cyan, yellow, white (as FT8's) */
+static void make_palette(void)
+{
+    static const uint8_t stop[5][3] = { { 0, 0, 24 }, { 0, 40, 170 }, { 0, 200, 220 }, { 250, 220, 0 },
+                                        { 255, 255, 255 } };
+
+    for (int i = 0; i < 256; i++) {
+        int s = i * 4 / 256, t = i * 4 % 256;
+        const uint8_t *a = stop[s], *b = stop[s + 1];
+
+        palette[i] = RGB565(a[0] + (b[0] - a[0]) * t / 256, a[1] + (b[1] - a[1]) * t / 256,
+                            a[2] + (b[2] - a[2]) * t / 256);
+    }
+}
+
+/* a new row on top of the waterfall, the others down one */
+static void waterfall_row(void)
+{
+    static int16_t x[AUDIO_SPEC_N];
+    int16_t db[BINS];
+    int32_t sum = 0;
+
+    wspr_rx_audio(x, AUDIO_SPEC_N);
+    audio_spec(x, db, BINS);
+    for (int k = 2; k < BINS; k++)      /* not the lowest two: DC and hum */
+        sum += db[k];
+    sum /= BINS - 2;                    /* this row's mean: the floor follows it slowly */
+    f.floor10 = f.floor10 ? f.floor10 + (sum - f.floor10) / 8 : sum;
+    memmove(wf_px + WF_W, wf_px, sizeof wf_px - WF_W * sizeof wf_px[0]);
+    for (int k = 0; k < BINS; k++) {
+        int v = (db[k] - f.floor10 + 30) * 255 / 300;  /* 3 dB under the floor to 27 over */
+        uint16_t c = palette[v < 0 ? 0 : v > 255 ? 255 : v];
+
+        for (int i = 0; i < BIN_W; i++)
+            wf_px[k * BIN_W + i] = c;
+    }
+    lv_obj_invalidate(f.wf);
+}
+
+static lv_obj_t *cell(lv_obj_t *b, const lv_font_t *font, uint32_t color, lv_align_t align, int x)
+{
+    lv_obj_t *l = ui_text(b, font, color, "");
+
+    lv_obj_align(l, align, x, 0);
+    return l;
+}
+
+void wspr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
+{
+    static const char *const scale[4] = { "0", "1 kHz", "2 kHz", "3 kHz" };
+    int strip = 2 + WF_H + 14;          /* the waterfall and its scale */
+    int w = KEYS_X - 6;
+    lv_obj_t *l;
+
+    memset(&f, 0, sizeof f);
+    f.root = root;
+    f.exit = exit;
+    f.seq_shown = wspr_rx_seq() + 1;    /* draw at once */
+    f.mode_shown = -1;
+    f.sel_shown = -1;
+    if (!palette[255])
+        make_palette();
+    memset(wf_px, 0, sizeof wf_px);
+    /* the frequency on the title's line, as FT8's */
+    f.freq = ui_text(root, &ui_font_bold_16, UI_FG, "");
+    lv_obj_set_pos(f.freq, 8, 2);
+    f.mode = ui_text(root, &ui_font_bold_16, UI_GREEN, "");
+    lv_obj_set_pos(f.mode, 92, 2);
+    f.wf = lv_canvas_create(root);
+    lv_canvas_set_buffer(f.wf, wf_px, WF_W, WF_H, LV_COLOR_FORMAT_RGB565);
+    lv_obj_set_pos(f.wf, WF_X, top + 2);
+    for (int i = 0; i < 4; i++) {       /* under it, each at its place: 0, 1, 2, 3 kHz */
+        int x = WF_X + i * WF_W / 3, lw = lv_text_get_width(scale[i], strlen(scale[i]), &ui_font_semi_12, 0);
+
+        l = ui_text(root, &ui_font_semi_12, UI_DIM, scale[i]);
+        lv_obj_set_pos(l, i == 0 ? x : i == 3 ? x - lw : x - lw / 2, top + 2 + WF_H);
+    }
+    l = ui_box(root, WF_X + BAND_LO * WF_W / 3000, top + 2 + WF_H, (BAND_HI - BAND_LO) * WF_W / 3000, 3);
+    lv_obj_set_style_bg_opa(l, LV_OPA_COVER, 0);           /* WSPR's 200 Hz, green */
+    lv_obj_set_style_bg_color(l, ui_c(UI_GREEN), 0);
+    for (int r = 0; r < ROWS; r++) {
+        lv_obj_t *b = ui_box(root, 0, top + strip + r * ROW_H, w, ROW_H);
+
+        lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
+        lv_obj_set_style_border_width(b, 1, 0);
+        lv_obj_set_style_border_color(b, ui_c(UI_EDGE), 0);
+        lv_obj_set_style_bg_color(b, ui_c(SEL_BG), 0);
+        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
+        f.row[r] = b;
+        f.time[r] = cell(b, &ui_font_semi_12, UI_DIM, LV_ALIGN_LEFT_MID, 6);           /* UTC hh:mm */
+        f.snr[r] = cell(b, &ui_font_semi_12, UI_DIM, LV_ALIGN_RIGHT_MID, -(w - 78));   /* "-23 dB" */
+        f.hz[r] = cell(b, &ui_font_semi_12, UI_DIM, LV_ALIGN_RIGHT_MID, -(w - 114));   /* audio Hz */
+        f.call[r] = cell(b, &ui_font_bold_16, UI_CYAN, LV_ALIGN_LEFT_MID, 122);
+        f.grid[r] = cell(b, &ui_font_semi_14, UI_FG, LV_ALIGN_LEFT_MID, 194);
+        f.dbm[r] = cell(b, &ui_font_semi_12, UI_DIM, LV_ALIGN_LEFT_MID, 236);           /* "37 dBm" */
+        f.path[r] = cell(b, &ui_font_semi_12, UI_FG, LV_ALIGN_RIGHT_MID, -6);          /* km, bearing */
+    }
+    f.status = ui_text(root, &ui_font_semi_12, UI_DIM, "");
+    lv_obj_set_pos(f.status, 8, top + strip + ROWS * ROW_H + 2);
+    key(top + 2, 36, on_tune, "TUNE", UI_FG);
+    ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0, 0));
+    wspr_rx_on(1);
+}
+
+static void status_text(char *t, int size)
+{
+    struct wspr_rx_status s;
+    char last[40] = "";
+    unsigned long hh, mm;
+
+    wspr_rx_status(&s);
+    hh = (unsigned long)(s.slot_s / 3600), mm = (unsigned long)(s.slot_s / 60 % 60);
+    if (s.last_n >= 0)
+        lv_snprintf(last, sizeof last, "; last %d in %lu.%lu s", s.last_n, (unsigned long)(s.last_ms / 1000),
+                    (unsigned long)(s.last_ms / 100 % 10));
+    if (s.state == WSPR_RX_BUSY)
+        lv_snprintf(t, size, "FT8 is running: close it first");
+    else if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
+        lv_snprintf(t, size, "WSPR is USB: press TUNE");
+    else if (!radio.squelch_open)
+        lv_snprintf(t, size, "The squelch is closed: SQL to 0");
+    else if (s.state == WSPR_RX_NO_TASK)
+        lv_snprintf(t, size, "WSPR: no memory for its task");
+    else if (s.state == WSPR_RX_NO_TIME)
+        lv_snprintf(t, size, "No UTC time: the GPS on");
+    else if (s.state == WSPR_RX_WAITING)
+        lv_snprintf(t, size, "Next slot in %d s%s", s.wait_s, last);
+    else if (s.state == WSPR_RX_DECODING)
+        lv_snprintf(t, size, "Decoding %02lu:%02lu%s", hh, mm, last);
+    else if (s.state == WSPR_RX_LISTENING)
+        lv_snprintf(t, size, "%02lu:%02lu: %lu of 120 s%s", hh, mm, (unsigned long)s.heard_s, last);
+    else
+        t[0] = 0;
+    if (s.lost && (int)strlen(t) < size - 16)
+        lv_snprintf(t + strlen(t), size - (int)strlen(t), ", %lu missed", (unsigned long)s.lost);
+}
+
+/* the spot picked: its RF frequency (the signal's centre), time, slots */
+static void sel_text(char *t, int size, const struct wspr_spot *x)
+{
+    uint32_t hz = x->dial_hz + (uint32_t)((x->freq_dhz + 22 + 5) / 10);
+    int dt = x->dt_ds < 0 ? -x->dt_ds : x->dt_ds;
+
+    char n[24] = "once (unconfirmed)";
+
+    if (x->heard > 1)
+        lv_snprintf(n, sizeof n, "in %d slots", x->heard);
+    lv_snprintf(t, size, "%s %s: %lu.%06lu MHz, dt %c%d.%d s, %s", x->call, x->grid, (unsigned long)(hz / 1000000),
+                (unsigned long)(hz % 1000000), x->dt_ds < 0 ? '-' : '+', dt / 10, dt % 10, n);
+}
+
+void wspr_ui_update(void)
+{
+    char t[80];
+    uint32_t seq;
+    int sel_row = -1;
+
+    if (!f.root)
+        return;
+    if (tuned_hz() != f.hz_shown) {
+        uint32_t hz = f.hz_shown = tuned_hz();
+
+        lv_snprintf(t, sizeof t, "%lu.%03lu.%02lu", (unsigned long)(hz / 1000000),
+                    (unsigned long)(hz / 1000 % 1000), (unsigned long)(hz % 1000 / 10));
+        lv_label_set_text(f.freq, t);
+    }
+    if (radio.mode != f.mode_shown) {
+        f.mode_shown = radio.mode;
+        lv_label_set_text(f.mode, radio.mode == RADIO_USB ? "USB" : radio.mode == RADIO_LSB ? "LSB" : "");
+    }
+    if (xTaskGetTickCount() - f.wf_at >= pdMS_TO_TICKS(WF_MS)) {
+        f.wf_at = xTaskGetTickCount();
+        waterfall_row();
+    }
+    seq = wspr_rx_seq();
+    for (int r = 0; r < ROWS; r++)
+        if (f.sel && row_seq(r) == f.sel)
+            sel_row = r;
+    if (f.sel && sel_row < 0)
+        f.sel = 0;                      /* gone off the bottom */
+    {
+        struct wspr_spot x;
+
+        if (f.sel && !wspr_rx_spot(f.sel - 1, &x))
+            sel_text(t, sizeof t, &x);
+        else
+            status_text(t, sizeof t);
+        if (strcmp(t, f.status_shown)) {
+            strcpy(f.status_shown, t);
+            lv_label_set_text(f.status, t);
+            lv_obj_set_style_text_color(f.status, ui_c(f.sel ? UI_FG : UI_DIM), 0);
+        }
+    }
+    if (seq == f.seq_shown && sel_row == f.sel_shown)
+        return;
+    f.seq_shown = seq;
+    f.sel_shown = sel_row;
+    for (int r = 0; r < ROWS; r++) {    /* the newest first */
+        struct wspr_spot x;
+        uint32_t s = row_seq(r);
+
+        lv_obj_set_style_bg_opa(f.row[r], r == sel_row ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        if (!s || wspr_rx_spot(s - 1, &x)) {
+            lv_label_set_text(f.time[r], "");
+            lv_label_set_text(f.snr[r], "");
+            lv_label_set_text(f.hz[r], "");
+            lv_label_set_text(f.call[r], "");
+            lv_label_set_text(f.grid[r], "");
+            lv_label_set_text(f.dbm[r], "");
+            lv_label_set_text(f.path[r], "");
+            continue;
+        }
+        lv_snprintf(t, sizeof t, "%02lu:%02lu", (unsigned long)(x.slot_s / 3600),
+                    (unsigned long)(x.slot_s / 60 % 60));
+        lv_label_set_text(f.time[r], t);
+        lv_snprintf(t, sizeof t, "%+d dB", x.snr_db);
+        lv_label_set_text(f.snr[r], t);
+        lv_snprintf(t, sizeof t, "%ld", (long)((x.freq_dhz + 22 + 5) / 10));      /* the centre */
+        lv_label_set_text(f.hz[r], t);
+        lv_label_set_text(f.call[r], x.call);
+        lv_obj_set_style_text_color(f.call[r], ui_c(x.heard > 1 ? UI_CYAN : UI_DIM), 0);
+        lv_label_set_text(f.grid[r], x.grid);
+        lv_snprintf(t, sizeof t, "%d dBm", x.dbm);
+        lv_label_set_text(f.dbm[r], t);
+        if (x.km >= 0)
+            lv_snprintf(t, sizeof t, "%ld km %d\xC2\xB0", (long)x.km, x.deg);
+        else
+            t[0] = 0;
+        lv_label_set_text(f.path[r], t);
+    }
+}
+
+void wspr_ui_dial(int steps)
+{
+    uint32_t seq = wspr_rx_seq();
+    int r = -1;
+
+    for (int i = 0; i < ROWS; i++)
+        if (f.sel && row_seq(i) == f.sel)
+            r = i;
+    r = r < 0 ? (steps > 0 ? 0 : ROWS - 1) : r + steps;     /* clockwise: down the list */
+    if (r < 0)
+        r = 0;
+    if (r > ROWS - 1)
+        r = ROWS - 1;
+    while (r > 0 && !row_seq(r))
+        r--;
+    f.sel = seq ? row_seq(r) : 0;
+}
+
+void wspr_ui_closed(void)
+{
+    f.root = 0;
+    wspr_rx_on(0);
+}
