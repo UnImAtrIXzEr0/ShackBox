@@ -46,7 +46,6 @@ use aprs::ax25::{self, Addr, SliceWriter};
 use aprs::Aprs;
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, CStr};
-use core::mem::MaybeUninit;
 
 /// Transmit frequency samples per mic sample (Open705 `LINK_TX_PER`).
 pub const LINK_TX_PER: usize = 3;
@@ -65,26 +64,28 @@ struct State {
     msg_id: u16,
 }
 
-struct Global(UnsafeCell<MaybeUninit<State>>, UnsafeCell<bool>);
+struct Global(UnsafeCell<State>);
 // Open705 calls these from one task only (see the module comment).
 unsafe impl Sync for Global {}
 
-// All zeros at start, so that it stays in .bss and not in the firmware image
-// (a static with any non-zero byte, like the call "N0CALL", moves to .data):
-// the real value is written on first use.
-static G: Global = Global(UnsafeCell::new(MaybeUninit::zeroed()), UnsafeCell::new(false));
+// Built when compiling, not on first use: built at run time it was a value on
+// the caller's stack, larger than the radio's task stacks (Open705's "aprs"
+// task overflowed). Zeros where the start value can be, to keep it out of the
+// firmware image (a static with any non-zero byte moves to .data); the call
+// and path are set on first use.
+static G: Global = Global(UnsafeCell::new(initial()));
 
-fn initial() -> State {
+const fn initial() -> State {
     State {
         aprs: Aprs::new(),
         ready: false,
         call: Addr {
-            call: *b"N0CALL",
+            call: [0; 6],
             ssid: 0,
             flag: false,
         },
         path: [Addr {
-            call: [b' '; 6],
+            call: [0; 6],
             ssid: 0,
             flag: false,
         }; MAX_PATH],
@@ -95,16 +96,14 @@ fn initial() -> State {
 }
 
 fn st() -> &'static mut State {
-    // SAFETY: single task, no re-entry (module comment). The state is
-    // written before the first reference to it is made.
+    // SAFETY: single task, no re-entry (module comment).
     unsafe {
-        if !*G.1.get() {
-            (*G.0.get()).write(initial());
-            *G.1.get() = true;
-        }
-        let s = (*G.0.get()).assume_init_mut();
+        let s = &mut *G.0.get();
         if !s.ready {
             s.aprs.init();
+            if let Some(a) = Addr::parse("N0CALL") {
+                s.call = a;
+            }
             if let Some(a) = Addr::parse("WIDE1-1") {
                 s.path[0] = a;
             }
