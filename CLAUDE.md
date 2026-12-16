@@ -654,6 +654,17 @@ Licensing and release:
   transmit switch, power cap and watchdog; the mode never turns transmit
   on by itself. Add it to shackbox.app once tested on the radio.
 
+- Fox hunting / direction finding (added 2026-12-16, Bruce's request):
+  receive only. Walk or drive around; the radio logs signal strength
+  (S-meter, and the band scope's level for the tuned signal) against the
+  GPS position every second or so, and plots it on the map as coloured
+  dots (APRS map/radar code), with the strongest readings and a rough
+  best-guess location. Optional: the operator marks bearings by hand when
+  using a directional antenna, and the map draws the lines and their
+  crossing. An attenuator setting (and RF gain) so strength still changes
+  close to the transmitter. Saves the track to the card. Never transmits.
+  Add it to shackbox.app once tested on the radio.
+
 - FPGA choice in the menu (added 2026-12-16, Bruce's request; Open705's
   FPGA support is already merged into ShackBox): a setting such as
   SET > Function > FPGA: Stock / Open705 (test). Today Open705's
