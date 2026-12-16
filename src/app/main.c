@@ -45,6 +45,7 @@
 #include "call_log.h"
 #include "memory.h"
 #include "sdcard.h"
+#include "audio_ui.h"
 #include "call_ui.h"
 #include "dsp_files.h"
 #include "display.h"
@@ -255,6 +256,7 @@ static void audio_sample(int16_t s)
 {
     web_audio_sample(s);
     ft8_rx_sample(s);
+    audio_ui_sample(s);                 /* MENU > AUDIO */
 }
 
 static void info(void)
