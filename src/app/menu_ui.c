@@ -295,7 +295,8 @@ static const struct tile_def menu_tiles[2][10] = {
 };
 
 /* FUNCTION's rows */
-enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_PTT_LOCK, F_TOT, F_TXPROT, F_RDS, F_FT8_BG, F_N };
+enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_PTT_LOCK, F_TOT, F_TXPROT, F_RDS, F_FT8_BG, F_SCOPE_ID,
+       F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const char *const func_not_yet[] = {
     [F_BEEP] = "Beep Level",            /* no beep sound is made */
@@ -795,6 +796,10 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = "FT8 in Background";
         lv_snprintf(t, size, "%s", s.ft8_bg ? "ON" : "OFF");
         return 0;
+    case F_SCOPE_ID:                    /* the mode detector's guesses on the band scope (autoid.h) */
+        *name = "Mode Labels on Scope";
+        lv_snprintf(t, size, "%s", s.scope_labels ? "ON" : "OFF");
+        return 0;
     default:
         *name = i < F_N ? func_not_yet[i] : "";
         lv_snprintf(t, size, "not yet");
@@ -857,6 +862,11 @@ static void func_open(int i)
         s.ft8_bg = !s.ft8_bg;
         settings_set(&s);
         LOGI("FT8 in Background %s (SET > Function)", s.ft8_bg ? "on" : "off");
+        break;
+    case F_SCOPE_ID:
+        s.scope_labels = !s.scope_labels;
+        settings_set(&s);
+        LOGI("Mode Labels on Scope %s (SET > Function)", s.scope_labels ? "on" : "off");
         break;
     default:
         if (i < F_N) {
