@@ -284,7 +284,12 @@ static const char *const set_groups[] = {
 #define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
 
 /* FUNCTION's rows */
-enum { F_REF, F_AUTO_TS, F_APO, F_N };
+enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_N };
+/* stock's rows this firmware has nothing behind yet: greyed */
+static const char *const func_not_yet[] = {
+    [F_BEEP] = "Beep Level",            /* no beep sound is made */
+    [F_CAPTURE] = "Screen Capture",     /* the console's screenshots only */
+};
 
 /* the QUICK MENU's items */
 enum { Q_HISTORY, Q_CALL, Q_N };
@@ -624,8 +629,8 @@ static int func_row(int i, const char **name, char *t, int size)
             lv_snprintf(t, size, "OFF");
         return 0;
     default:
-        *name = "";
-        t[0] = 0;
+        *name = i < F_N ? func_not_yet[i] : "";
+        lv_snprintf(t, size, "not yet");
         return 1;
     }
 }
@@ -650,6 +655,12 @@ static void func_open(int i)
         settings_set(&s);
         break;
     default:
+        if (i < F_N) {
+            char t[40];
+
+            lv_snprintf(t, sizeof t, "%s: not yet", func_not_yet[i]);
+            menu_ui_note(t);
+        }
         break;
     }
 }
