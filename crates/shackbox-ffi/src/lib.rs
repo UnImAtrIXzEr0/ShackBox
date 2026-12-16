@@ -130,7 +130,7 @@ unsafe fn cstr<'a>(p: *const c_char) -> Option<&'a str> {
 
 /// Start receiving: reset the modem (the station table is kept).
 #[no_mangle]
-pub extern "C" fn o705_aprs_rx_start() {
+pub extern "C" fn sbx_aprs_rx_start() {
     let s = st();
     s.aprs.demod.init();
     s.aprs.hdlc.reset();
@@ -141,7 +141,7 @@ pub extern "C" fn o705_aprs_rx_start() {
 /// # Safety
 /// `x` points to `n` samples.
 #[no_mangle]
-pub unsafe extern "C" fn o705_aprs_rx_samples(x: *const i16, n: c_int) {
+pub unsafe extern "C" fn sbx_aprs_rx_samples(x: *const i16, n: c_int) {
     if x.is_null() || n <= 0 {
         return;
     }
@@ -164,9 +164,9 @@ pub unsafe extern "C" fn o705_aprs_rx_samples(x: *const i16, n: c_int) {
     });
 }
 
-/// Start transmitting what is queued (`o705_aprs_send_*`).
+/// Start transmitting what is queued (`sbx_aprs_send_*`).
 #[no_mangle]
-pub extern "C" fn o705_aprs_tx_start() {
+pub extern "C" fn sbx_aprs_tx_start() {
     st().aprs.modulator.clear_done();
 }
 
@@ -177,7 +177,7 @@ pub extern "C" fn o705_aprs_tx_start() {
 /// # Safety
 /// `out` points to `LINK_TX_PER` samples.
 #[no_mangle]
-pub unsafe extern "C" fn o705_aprs_tx_sample(_mic: i16, out: *mut i16) -> c_int {
+pub unsafe extern "C" fn sbx_aprs_tx_sample(_mic: i16, out: *mut i16) -> c_int {
     let s = st();
     let m = &mut s.aprs.modulator;
     let o = unsafe { core::slice::from_raw_parts_mut(out, LINK_TX_PER) };
@@ -193,7 +193,7 @@ pub unsafe extern "C" fn o705_aprs_tx_sample(_mic: i16, out: *mut i16) -> c_int 
 
 /// End of transmission asked for: a frame under way is finished first.
 #[no_mangle]
-pub extern "C" fn o705_aprs_tx_stop() {}
+pub extern "C" fn sbx_aprs_tx_stop() {}
 
 // ---- station setup and sending ----------------------------------------------
 
@@ -202,7 +202,7 @@ pub extern "C" fn o705_aprs_tx_stop() {}
 /// # Safety
 /// `call` is a NUL-terminated string.
 #[no_mangle]
-pub unsafe extern "C" fn o705_aprs_set_call(call: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_aprs_set_call(call: *const c_char) -> c_int {
     match unsafe { cstr(call) }.and_then(Addr::parse) {
         Some(a) => {
             st().call = a;
@@ -217,7 +217,7 @@ pub unsafe extern "C" fn o705_aprs_set_call(call: *const c_char) -> c_int {
 /// # Safety
 /// `path` is a NUL-terminated string.
 #[no_mangle]
-pub unsafe extern "C" fn o705_aprs_set_path(path: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_aprs_set_path(path: *const c_char) -> c_int {
     let Some(p) = (unsafe { cstr(path) }) else {
         return -1;
     };
@@ -267,7 +267,7 @@ fn queue(s: &mut State, info: &[u8]) -> c_int {
 /// # Safety
 /// `comment` is NULL or a NUL-terminated string.
 #[no_mangle]
-pub unsafe extern "C" fn o705_aprs_send_position(
+pub unsafe extern "C" fn sbx_aprs_send_position(
     lat_udeg: i32,
     lon_udeg: i32,
     table: c_char,
@@ -327,7 +327,7 @@ pub unsafe extern "C" fn o705_aprs_send_position(
 /// # Safety
 /// `to` and `text` are NUL-terminated strings.
 #[no_mangle]
-pub unsafe extern "C" fn o705_aprs_send_message(to: *const c_char, text: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_aprs_send_message(to: *const c_char, text: *const c_char) -> c_int {
     let (Some(to), Some(text)) = (unsafe { cstr(to) }, unsafe { cstr(text) }) else {
         return -1;
     };
@@ -352,7 +352,7 @@ pub unsafe extern "C" fn o705_aprs_send_message(to: *const c_char, text: *const 
 
 /// 1 while a frame is queued or going out: key the transmitter.
 #[no_mangle]
-pub extern "C" fn o705_aprs_tx_pending() -> c_int {
+pub extern "C" fn sbx_aprs_tx_pending() -> c_int {
     let s = st();
     // A connected-mode frame goes out when the modem is free.
     if !s.aprs.modulator.busy() {
@@ -369,13 +369,13 @@ pub extern "C" fn o705_aprs_tx_pending() -> c_int {
 
 /// Peak deviation of the tones, Hz (default 3000, 500..=4000).
 #[no_mangle]
-pub extern "C" fn o705_aprs_set_deviation(hz: c_int) {
+pub extern "C" fn sbx_aprs_set_deviation(hz: c_int) {
     st().aprs.modulator.deviation_hz = hz.clamp(500, 4000) as f32;
 }
 
 /// TXDELAY in flags (6.67 ms each; default 30 = 200 ms).
 #[no_mangle]
-pub extern "C" fn o705_aprs_set_txdelay(flags: c_int) {
+pub extern "C" fn sbx_aprs_set_txdelay(flags: c_int) {
     st().aprs.modulator.preamble_flags = flags.clamp(1, 300) as u16;
 }
 
@@ -383,13 +383,13 @@ pub extern "C" fn o705_aprs_set_txdelay(flags: c_int) {
 
 /// Called for each good frame with its TNC2 text. NULL to stop.
 #[no_mangle]
-pub extern "C" fn o705_aprs_on_frame(cb: FrameCallback) {
+pub extern "C" fn sbx_aprs_on_frame(cb: FrameCallback) {
     st().on_frame = cb;
 }
 
 /// A station on the map.
 #[repr(C)]
-pub struct O705AprsStation {
+pub struct SbxAprsStation {
     /// "W1BAW-9" or an object's name, NUL-terminated.
     pub name: [c_char; 10],
     pub lat: f64,
@@ -402,7 +402,7 @@ pub struct O705AprsStation {
     pub speed_knots: f32,
     /// NaN unknown.
     pub altitude_ft: f32,
-    /// `o705_aprs_seconds()` when last heard.
+    /// `sbx_aprs_seconds()` when last heard.
     pub heard: u32,
     pub packets: u32,
     pub is_object: u8,
@@ -410,16 +410,16 @@ pub struct O705AprsStation {
 
 /// Stations in the table.
 #[no_mangle]
-pub extern "C" fn o705_aprs_station_count() -> c_int {
+pub extern "C" fn sbx_aprs_station_count() -> c_int {
     st().aprs.stations.len() as c_int
 }
 
 /// Copy station `i` (0..count) into `out`. 0, or -1 if there is none.
 ///
 /// # Safety
-/// `out` points to an `O705AprsStation`.
+/// `out` points to an `SbxAprsStation`.
 #[no_mangle]
-pub unsafe extern "C" fn o705_aprs_station_get(i: c_int, out: *mut O705AprsStation) -> c_int {
+pub unsafe extern "C" fn sbx_aprs_station_get(i: c_int, out: *mut SbxAprsStation) -> c_int {
     if out.is_null() || i < 0 {
         return -1;
     }
@@ -430,7 +430,7 @@ pub unsafe extern "C" fn o705_aprs_station_get(i: c_int, out: *mut O705AprsStati
     for (d, &c) in name.iter_mut().zip(sn.name()) {
         *d = c as c_char;
     }
-    let o = O705AprsStation {
+    let o = SbxAprsStation {
         name,
         lat: sn.pos.lat,
         lon: sn.pos.lon,
@@ -447,14 +447,14 @@ pub unsafe extern "C" fn o705_aprs_station_get(i: c_int, out: *mut O705AprsStati
     0
 }
 
-/// The comment of the i-th heard station (as for `o705_aprs_station_get`):
+/// The comment of the i-th heard station (as for `sbx_aprs_station_get`):
 /// printable ASCII, not NUL-terminated, cut to `cap`. Returns the length
 /// written, or -1 for a bad index or buffer.
 ///
 /// # Safety
 /// `out` has room for `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_aprs_station_comment(i: c_int, out: *mut c_char, cap: u32) -> c_int {
+pub unsafe extern "C" fn sbx_aprs_station_comment(i: c_int, out: *mut c_char, cap: u32) -> c_int {
     if out.is_null() || i < 0 {
         return -1;
     }
@@ -470,19 +470,19 @@ pub unsafe extern "C" fn o705_aprs_station_comment(i: c_int, out: *mut c_char, c
 
 /// Forget every station.
 #[no_mangle]
-pub extern "C" fn o705_aprs_stations_clear() {
+pub extern "C" fn sbx_aprs_stations_clear() {
     st().aprs.stations.clear();
 }
 
 /// Seconds of receive since start: the clock `heard` uses.
 #[no_mangle]
-pub extern "C" fn o705_aprs_seconds() -> u32 {
+pub extern "C" fn sbx_aprs_seconds() -> u32 {
     st().aprs.seconds()
 }
 
 /// Frames received with a good FCS.
 #[no_mangle]
-pub extern "C" fn o705_aprs_frames_ok() -> u32 {
+pub extern "C" fn sbx_aprs_frames_ok() -> u32 {
     st().aprs.frames_ok()
 }
 
@@ -545,37 +545,37 @@ mod abi_guard {
             }
         }
         let hs = [
-            include_str!("../include/open705_aprs.h"),
-            include_str!("../include/open705_cw.h"),
-            include_str!("../include/open705_ax25.h"),
-            include_str!("../include/open705_axsw.h"),
-            include_str!("../include/open705_antenna.h"),
-            include_str!("../include/open705_smartbeacon.h"),
-            include_str!("../include/open705_digi.h"),
-            include_str!("../include/open705_log.h"),
-            include_str!("../include/open705_map.h"),
-            include_str!("../include/open705_rxmode.h"),
-            include_str!("../include/open705_wsprrx.h"),
-            include_str!("../include/open705_ft4.h"),
-            include_str!("../include/open705_ft8.h"),
-            include_str!("../include/open705_ft8q.h"),
-            include_str!("../include/open705_rtty.h"),
-            include_str!("../include/open705_hell.h"),
-            include_str!("../include/open705_hellt.h"),
-            include_str!("../include/open705_fmhell.h"),
-            include_str!("../include/open705_detect.h"),
-            include_str!("../include/open705_webmap.h"),
-            include_str!("../include/open705_mapfile.h"),
-            include_str!("../include/open705_radar.h"),
-            include_str!("../include/open705_audio.h"),
-            include_str!("../include/open705_sstv.h"),
-            include_str!("../include/open705_bbs.h"),
-            include_str!("../include/open705_wspr.h"),
+            include_str!("../include/shackbox_aprs.h"),
+            include_str!("../include/shackbox_cw.h"),
+            include_str!("../include/shackbox_ax25.h"),
+            include_str!("../include/shackbox_axsw.h"),
+            include_str!("../include/shackbox_antenna.h"),
+            include_str!("../include/shackbox_smartbeacon.h"),
+            include_str!("../include/shackbox_digi.h"),
+            include_str!("../include/shackbox_log.h"),
+            include_str!("../include/shackbox_map.h"),
+            include_str!("../include/shackbox_rxmode.h"),
+            include_str!("../include/shackbox_wsprrx.h"),
+            include_str!("../include/shackbox_ft4.h"),
+            include_str!("../include/shackbox_ft8.h"),
+            include_str!("../include/shackbox_ft8q.h"),
+            include_str!("../include/shackbox_rtty.h"),
+            include_str!("../include/shackbox_hell.h"),
+            include_str!("../include/shackbox_hellt.h"),
+            include_str!("../include/shackbox_fmhell.h"),
+            include_str!("../include/shackbox_detect.h"),
+            include_str!("../include/shackbox_webmap.h"),
+            include_str!("../include/shackbox_mapfile.h"),
+            include_str!("../include/shackbox_radar.h"),
+            include_str!("../include/shackbox_audio.h"),
+            include_str!("../include/shackbox_sstv.h"),
+            include_str!("../include/shackbox_bbs.h"),
+            include_str!("../include/shackbox_wspr.h"),
         ];
         for line in hs
             .iter()
             .flat_map(|h| h.lines())
-            .filter(|l| l.contains("o705_") && l.contains('('))
+            .filter(|l| l.contains("sbx_") && l.contains('('))
         {
             assert!(
                 !line.contains("float") && !line.contains("double"),

@@ -4,16 +4,16 @@
  *   make -C crates/shackbox-ffi/c test   (needs Open705's src/modes/modes.h) */
 #include <stdio.h>
 #include "modes.h"
-#include "open705_fmhell.h"
+#include "shackbox_fmhell.h"
 
 extern const struct dv_mode dv_fmhell;
 
 int main(void)
 {
-    if (o705_fmhell_rx_init(5, 0) == 0) return 1;       /* refused */
-    if (o705_fmhell_rx_init(300, 0)) return 2;
-    if (o705_fmhell_tx_config(300, 0)) return 3;
-    if (o705_fmhell_tx_send("HI") != 2) return 4;
+    if (sbx_fmhell_rx_init(5, 0) == 0) return 1;       /* refused */
+    if (sbx_fmhell_rx_init(300, 0)) return 2;
+    if (sbx_fmhell_tx_config(300, 0)) return 3;
+    if (sbx_fmhell_tx_send("HI") != 2) return 4;
     dv_fmhell.rx_start();
     dv_fmhell.tx_start();
 
@@ -32,7 +32,7 @@ int main(void)
     for (long i = 0; i < n; i += 500) {
         long m = n - i < 500 ? n - i : 500;
         dv_fmhell.rx_samples(disc + i, (int)m);
-        int k = o705_fmhell_rx_read(c, 8);
+        int k = sbx_fmhell_rx_read(c, 8);
         cols += k;
         for (int j = 0; j < k * 7; j++) if (c[j] > 127) lit++;
     }

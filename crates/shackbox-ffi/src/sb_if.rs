@@ -1,4 +1,4 @@
-//! C interface for SmartBeaconing (see `include/open705_smartbeacon.h`):
+//! C interface for SmartBeaconing (see `include/shackbox_smartbeacon.h`):
 //! when a moving station should send its next position. Integers only.
 
 use aprs::smartbeacon::{Params, SmartBeacon};
@@ -20,7 +20,7 @@ fn st() -> &'static mut SmartBeacon {
 /// Needs fast_speed > slow_speed > 0, 0 < fast_rate <= slow_rate. 0, or -1
 /// (nothing changes).
 #[no_mangle]
-pub extern "C" fn o705_sb_set_params(
+pub extern "C" fn sbx_sb_set_params(
     fast_speed: c_int,
     fast_rate_s: c_int,
     slow_speed: c_int,
@@ -55,7 +55,7 @@ pub extern "C" fn o705_sb_set_params(
 /// speed in tenths of km/h, `heading_deg` 0..359. Returns 1 to send a
 /// position now (it is recorded as sent), else 0.
 #[no_mangle]
-pub extern "C" fn o705_sb_update(now_s: u32, speed_kmh_x10: c_int, heading_deg: c_int) -> c_int {
+pub extern "C" fn sbx_sb_update(now_s: u32, speed_kmh_x10: c_int, heading_deg: c_int) -> c_int {
     st().update(
         now_s,
         speed_kmh_x10.max(0) as f32 / 10.0,
@@ -65,7 +65,7 @@ pub extern "C" fn o705_sb_update(now_s: u32, speed_kmh_x10: c_int, heading_deg: 
 
 /// Forget the last beacon: the next fix beacons at once.
 #[no_mangle]
-pub extern "C" fn o705_sb_reset() {
+pub extern "C" fn sbx_sb_reset() {
     st().reset();
 }
 
@@ -75,16 +75,16 @@ mod tests {
 
     #[test]
     fn parameters_are_checked_and_updates_follow_them() {
-        o705_sb_reset();
-        assert_eq!(o705_sb_set_params(60, 60, 5, 600, 15, 28, 255), 0);
-        assert_eq!(o705_sb_set_params(5, 60, 60, 600, 15, 28, 255), -1);
-        assert_eq!(o705_sb_set_params(60, 700, 5, 600, 15, 28, 255), -1);
-        assert_eq!(o705_sb_update(0, 0, 0), 1);
-        assert_eq!(o705_sb_update(100, 0, 0), 0);
-        assert_eq!(o705_sb_update(600, 0, 0), 1, "parked: the slow rate, 600 s");
+        sbx_sb_reset();
+        assert_eq!(sbx_sb_set_params(60, 60, 5, 600, 15, 28, 255), 0);
+        assert_eq!(sbx_sb_set_params(5, 60, 60, 600, 15, 28, 255), -1);
+        assert_eq!(sbx_sb_set_params(60, 700, 5, 600, 15, 28, 255), -1);
+        assert_eq!(sbx_sb_update(0, 0, 0), 1);
+        assert_eq!(sbx_sb_update(100, 0, 0), 0);
+        assert_eq!(sbx_sb_update(600, 0, 0), 1, "parked: the slow rate, 600 s");
         // Fast: every 60 s, and a heading of -90 counts as 270.
-        assert_eq!(o705_sb_update(660, 900, 90), 1);
-        assert_eq!(o705_sb_update(690, 900, -270), 0);
-        assert_eq!(o705_sb_update(720, 900, 90), 1);
+        assert_eq!(sbx_sb_update(660, 900, 90), 1);
+        assert_eq!(sbx_sb_update(690, 900, -270), 0);
+        assert_eq!(sbx_sb_update(720, 900, 90), 1);
     }
 }

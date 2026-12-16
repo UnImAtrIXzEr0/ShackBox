@@ -10,8 +10,8 @@
  * signal is too weak for the rules it says unknown (or noise), not a guess.
  * The confidence is the margin of the rules (0..100), not a probability.
  * Integers and pointers only. */
-#ifndef OPEN705_DETECT_H
-#define OPEN705_DETECT_H
+#ifndef SHACKBOX_DETECT_H
+#define SHACKBOX_DETECT_H
 
 #include <stdint.h>
 
@@ -20,25 +20,25 @@ extern "C" {
 #endif
 
 enum {
-    O705_DET_NOISE = 0,
-    O705_DET_CARRIER = 1,
-    O705_DET_CW = 2,
-    O705_DET_RTTY = 3,
-    O705_DET_AFSK1200 = 4,
-    O705_DET_HELL = 5,
-    O705_DET_FT8 = 6,
-    O705_DET_UNKNOWN = 7,
-    O705_DET_PSK31 = 8,
-    O705_DET_WSPR = 9,
-    O705_DET_PSK63 = 10,
-    O705_DET_SSTV = 11
+    SBX_DET_NOISE = 0,
+    SBX_DET_CARRIER = 1,
+    SBX_DET_CW = 2,
+    SBX_DET_RTTY = 3,
+    SBX_DET_AFSK1200 = 4,
+    SBX_DET_HELL = 5,
+    SBX_DET_FT8 = 6,
+    SBX_DET_UNKNOWN = 7,
+    SBX_DET_PSK31 = 8,
+    SBX_DET_WSPR = 9,
+    SBX_DET_PSK63 = 10,
+    SBX_DET_SSTV = 11
 };
 
-int  o705_detect_push(const int16_t *x, int n);   /* 1 when a new answer is ready */
-void o705_detect_reset(void);                     /* start the six seconds over */
+int  sbx_detect_push(const int16_t *x, int n);   /* 1 when a new answer is ready */
+void sbx_detect_reset(void);                     /* start the six seconds over */
 /* Returns the mode code, or -1 when there is no answer yet. Pointers may be NULL.
  * shift_hz is the tone spacing for RTTY and AFSK, else 0. */
-int  o705_detect_result(int *confidence, int *freq_hz, int *shift_hz);
+int  sbx_detect_result(int *confidence, int *freq_hz, int *shift_hz);
 
 #ifdef __cplusplus
 }

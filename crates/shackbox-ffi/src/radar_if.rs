@@ -1,4 +1,4 @@
-//! C interface for the APRS radar view (see `include/open705_radar.h`).
+//! C interface for the APRS radar view (see `include/shackbox_radar.h`).
 //!
 //! Your position in the middle, the heard stations at their bearing and
 //! distance, range rings, fading with age. Drawing is Open705's LVGL side.
@@ -18,11 +18,11 @@ fn radar() -> &'static mut Option<Radar> {
     unsafe { &mut *R.0.get() }
 }
 
-/// One station on the screen (same layout as `struct o705_radar_item`).
+/// One station on the screen (same layout as `struct sbx_radar_item`).
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 pub struct CItem {
-    /// Index for `o705_aprs_station_get`.
+    /// Index for `sbx_aprs_station_get`.
     pub station: u16,
     pub x: i16,
     pub y: i16,
@@ -51,7 +51,7 @@ pub struct CRing {
 
 /// Set the view. 0, or -1 for a value out of range (the old view is kept).
 #[no_mangle]
-pub extern "C" fn o705_radar_set(own_lat_e6: i32, own_lon_e6: i32, m_per_px: u32, width: u16, height: u16, fade_after_s: u32, expire_s: u32) -> c_int {
+pub extern "C" fn sbx_radar_set(own_lat_e6: i32, own_lon_e6: i32, m_per_px: u32, width: u16, height: u16, fade_after_s: u32, expire_s: u32) -> c_int {
     match Radar::new(own_lat_e6, own_lon_e6, m_per_px, width, height, fade_after_s, expire_s) {
         Some(r) => {
             *radar() = Some(r);
@@ -63,7 +63,7 @@ pub extern "C" fn o705_radar_set(own_lat_e6: i32, own_lon_e6: i32, m_per_px: u32
 
 /// Move yourself (GPS fix). 0, or -1 if out of range or no view is set.
 #[no_mangle]
-pub extern "C" fn o705_radar_set_own(own_lat_e6: i32, own_lon_e6: i32) -> c_int {
+pub extern "C" fn sbx_radar_set_own(own_lat_e6: i32, own_lon_e6: i32) -> c_int {
     let Some(r) = radar().as_mut() else {
         return -1;
     };
@@ -77,14 +77,14 @@ pub extern "C" fn o705_radar_set_own(own_lat_e6: i32, own_lon_e6: i32) -> c_int 
 }
 
 #[no_mangle]
-pub extern "C" fn o705_radar_zoom_in() {
+pub extern "C" fn sbx_radar_zoom_in() {
     if let Some(r) = radar().as_mut() {
         r.zoom_in();
     }
 }
 
 #[no_mangle]
-pub extern "C" fn o705_radar_zoom_out() {
+pub extern "C" fn sbx_radar_zoom_out() {
     if let Some(r) = radar().as_mut() {
         r.zoom_out();
     }
@@ -92,7 +92,7 @@ pub extern "C" fn o705_radar_zoom_out() {
 
 /// Metres per pixel now, or 0 if no view is set.
 #[no_mangle]
-pub extern "C" fn o705_radar_scale() -> u32 {
+pub extern "C" fn sbx_radar_scale() -> u32 {
     radar().as_ref().map_or(0, |r| r.m_per_px)
 }
 
@@ -103,7 +103,7 @@ pub extern "C" fn o705_radar_scale() -> u32 {
 /// # Safety
 /// `out` has room for `cap` entries.
 #[no_mangle]
-pub unsafe extern "C" fn o705_radar_items(now: u32, min_dist: u16, out: *mut CItem, cap: u32) -> c_int {
+pub unsafe extern "C" fn sbx_radar_items(now: u32, min_dist: u16, out: *mut CItem, cap: u32) -> c_int {
     let Some(r) = radar().as_ref() else {
         return -1;
     };
@@ -144,7 +144,7 @@ fn blank() -> Item {
 /// # Safety
 /// `out` has room for `cap` entries.
 #[no_mangle]
-pub unsafe extern "C" fn o705_radar_rings(min_gap_px: u16, out: *mut CRing, cap: u32) -> c_int {
+pub unsafe extern "C" fn sbx_radar_rings(min_gap_px: u16, out: *mut CRing, cap: u32) -> c_int {
     let Some(r) = radar().as_ref() else {
         return -1;
     };
@@ -164,9 +164,9 @@ pub unsafe extern "C" fn o705_radar_rings(min_gap_px: u16, out: *mut CRing, cap:
 /// or -1.
 ///
 /// # Safety
-/// `items` holds `n` entries as `o705_radar_items` wrote them.
+/// `items` holds `n` entries as `sbx_radar_items` wrote them.
 #[no_mangle]
-pub unsafe extern "C" fn o705_radar_hit(items: *const CItem, n: u32, x: i16, y: i16, radius_px: u16) -> c_int {
+pub unsafe extern "C" fn sbx_radar_hit(items: *const CItem, n: u32, x: i16, y: i16, radius_px: u16) -> c_int {
     if items.is_null() {
         return -1;
     }
@@ -192,7 +192,7 @@ pub unsafe extern "C" fn o705_radar_hit(items: *const CItem, n: u32, x: i16, y: 
 /// # Safety
 /// `out` has room for `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_radar_format_distance(metres: u32, out: *mut c_char, cap: u32) -> c_int {
+pub unsafe extern "C" fn sbx_radar_format_distance(metres: u32, out: *mut c_char, cap: u32) -> c_int {
     if out.is_null() {
         return -1;
     }
@@ -212,10 +212,10 @@ mod tests {
     #[test]
     fn the_c_calls_check_input_place_stations_and_pick_a_touch() {
         let _g = crate::SHARED.lock().unwrap_or_else(|e| e.into_inner());
-        assert_eq!(o705_radar_set(91_000_000, 0, 100, 320, 240, 600, 3600), -1);
-        assert_eq!(o705_radar_set(42_000_000, -71_000_000, 100, 320, 240, 600, 3600), 0);
-        assert_eq!(o705_radar_scale(), 100);
-        assert_eq!(o705_radar_set_own(95_000_000, 0), -1);
+        assert_eq!(sbx_radar_set(91_000_000, 0, 100, 320, 240, 600, 3600), -1);
+        assert_eq!(sbx_radar_set(42_000_000, -71_000_000, 100, 320, 240, 600, 3600), 0);
+        assert_eq!(sbx_radar_scale(), 100);
+        assert_eq!(sbx_radar_set_own(95_000_000, 0), -1);
         let t = &mut crate::st().aprs.stations;
         t.clear();
         t.update(b"NEAR", pos(42.01, -71.0, None), 3650, false);
@@ -223,24 +223,24 @@ mod tests {
         t.update(b"GONE", pos(42.0, -71.02, None), 1, false);
         t.update(b"FAR", pos(47.0, -71.0, None), 3650, false);
         let mut out = [CItem::default(); 8];
-        let n = unsafe { o705_radar_items(3700, 0, out.as_mut_ptr(), 8) };
+        let n = unsafe { sbx_radar_items(3700, 0, out.as_mut_ptr(), 8) };
         assert_eq!(n, 2, "far is outside the window and gone is expired");
-        assert_eq!(unsafe { o705_radar_items(10_000, 0, out.as_mut_ptr(), 8) }, 0, "all expired");
-        let n = unsafe { o705_radar_items(3700, 0, out.as_mut_ptr(), 1) };
+        assert_eq!(unsafe { sbx_radar_items(10_000, 0, out.as_mut_ptr(), 8) }, 0, "all expired");
+        let n = unsafe { sbx_radar_items(3700, 0, out.as_mut_ptr(), 1) };
         assert_eq!(n, 1, "capacity respected");
-        let n = unsafe { o705_radar_items(3700, 0, out.as_mut_ptr(), 8) } as u32;
-        let i = unsafe { o705_radar_hit(out.as_ptr(), n, out[0].x + 1, out[0].y, 6) };
+        let n = unsafe { sbx_radar_items(3700, 0, out.as_mut_ptr(), 8) } as u32;
+        let i = unsafe { sbx_radar_hit(out.as_ptr(), n, out[0].x + 1, out[0].y, 6) };
         assert_eq!(i, 0);
-        assert_eq!(unsafe { o705_radar_hit(out.as_ptr(), n, 0, 0, 3) }, -1);
+        assert_eq!(unsafe { sbx_radar_hit(out.as_ptr(), n, 0, 0, 3) }, -1);
         let mut rings = [CRing::default(); 8];
-        let k = unsafe { o705_radar_rings(40, rings.as_mut_ptr(), 8) };
+        let k = unsafe { sbx_radar_rings(40, rings.as_mut_ptr(), 8) };
         assert!(k >= 1 && rings[0].metres > 0);
         let mut b = [0 as c_char; 12];
-        let l = unsafe { o705_radar_format_distance(2500, b.as_mut_ptr(), 12) };
+        let l = unsafe { sbx_radar_format_distance(2500, b.as_mut_ptr(), 12) };
         assert_eq!(l, 6);
-        o705_radar_zoom_in();
-        assert_eq!(o705_radar_scale(), 50);
-        o705_radar_zoom_out();
+        sbx_radar_zoom_in();
+        assert_eq!(sbx_radar_scale(), 50);
+        sbx_radar_zoom_out();
         t.clear();
     }
 }

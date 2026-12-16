@@ -1,4 +1,4 @@
-//! C interface for the CW keyer and decoder (see `include/open705_cw.h`).
+//! C interface for the CW keyer and decoder (see `include/shackbox_cw.h`).
 //!
 //! Integers and pointers only, like the APRS interface (soft-float caller,
 //! hard-float library). The keyer is ticked at 1 kHz from the one task
@@ -39,7 +39,7 @@ fn st() -> &'static mut State {
 /// Speed: overall `wpm` (5..=60), `char_wpm` for Farnsworth (same as `wpm`
 /// for none), weight 25..=75 (50 standard).
 #[no_mangle]
-pub extern "C" fn o705_cw_set_speed(wpm: c_int, char_wpm: c_int, weight: c_int) {
+pub extern "C" fn sbx_cw_set_speed(wpm: c_int, char_wpm: c_int, weight: c_int) {
     st().keyer.set_speed(
         wpm.clamp(5, 60) as f32,
         char_wpm.clamp(5, 60) as f32,
@@ -54,7 +54,7 @@ pub extern "C" fn o705_cw_set_speed(wpm: c_int, char_wpm: c_int, weight: c_int) 
 /// # Safety
 /// `text` is NUL-terminated.
 #[no_mangle]
-pub unsafe extern "C" fn o705_cw_send(text: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_cw_send(text: *const c_char) -> c_int {
     if text.is_null() {
         return -1;
     }
@@ -66,54 +66,54 @@ pub unsafe extern "C" fn o705_cw_send(text: *const c_char) -> c_int {
 
 /// 1 while text is queued or going out.
 #[no_mangle]
-pub extern "C" fn o705_cw_busy() -> c_int {
+pub extern "C" fn sbx_cw_busy() -> c_int {
     st().keyer.busy() as c_int
 }
 
 /// Key up at once and drop the queue.
 #[no_mangle]
-pub extern "C" fn o705_cw_abort() {
+pub extern "C" fn sbx_cw_abort() {
     st().keyer.abort();
 }
 
 /// Advance 1 ms. Returns 1 for key down, 0 for key up: drive the key line
 /// with it. Call once per millisecond.
 #[no_mangle]
-pub extern "C" fn o705_cw_tick() -> c_int {
+pub extern "C" fn sbx_cw_tick() -> c_int {
     st().keyer.tick() as c_int
 }
 
 /// Hang time of the transmit/receive switching after the last mark, ms
 /// (default 200).
 #[no_mangle]
-pub extern "C" fn o705_cw_set_hang_ms(ms: c_int) {
+pub extern "C" fn sbx_cw_set_hang_ms(ms: c_int) {
     st().keyer.set_hang_ms(ms.clamp(0, 2000) as u32);
 }
 
 /// 1 while the transmitter should be held in transmit: the key is down,
 /// text is being sent (so it does not drop between words), or the hang
-/// time has not run out. Use it for the T/R switching; use `o705_cw_tick`'s
+/// time has not run out. Use it for the T/R switching; use `sbx_cw_tick`'s
 /// result for the key line.
 #[no_mangle]
-pub extern "C" fn o705_cw_ptt() -> c_int {
+pub extern "C" fn sbx_cw_ptt() -> c_int {
     st().keyer.ptt() as c_int
 }
 
 /// Start the decoder on audio at `sample_rate` Hz with the tone at
 /// `pitch_hz` (e.g. 8000 and 700).
 #[no_mangle]
-pub extern "C" fn o705_cw_rx_start(sample_rate: c_int, pitch_hz: c_int) {
+pub extern "C" fn sbx_cw_rx_start(sample_rate: c_int, pitch_hz: c_int) {
     let rate = sample_rate.clamp(4000, 48000) as u32;
     let pitch = pitch_hz.clamp(200, 1500) as f32;
     st().decoder = Some(Decoder::new(rate, pitch));
 }
 
-/// Feed audio. Decoded characters go to the `o705_cw_on_text` callback.
+/// Feed audio. Decoded characters go to the `sbx_cw_on_text` callback.
 ///
 /// # Safety
 /// `x` points to `n` samples.
 #[no_mangle]
-pub unsafe extern "C" fn o705_cw_rx_samples(x: *const i16, n: c_int) {
+pub unsafe extern "C" fn sbx_cw_rx_samples(x: *const i16, n: c_int) {
     if x.is_null() || n <= 0 {
         return;
     }
@@ -134,13 +134,13 @@ pub unsafe extern "C" fn o705_cw_rx_samples(x: *const i16, n: c_int) {
 
 /// Called with decoded text. NULL to stop.
 #[no_mangle]
-pub extern "C" fn o705_cw_on_text(cb: TextCallback) {
+pub extern "C" fn sbx_cw_on_text(cb: TextCallback) {
     st().on_text = cb;
 }
 
 /// The sender's speed as the decoder judges it, WPM (0 before `rx_start`).
 #[no_mangle]
-pub extern "C" fn o705_cw_rx_wpm() -> c_int {
+pub extern "C" fn sbx_cw_rx_wpm() -> c_int {
     st().decoder.as_ref().map_or(0, |d| (d.wpm() + 0.5) as c_int)
 }
 
@@ -160,17 +160,17 @@ mod tests {
 
     /// Keyed audio at `rate` from the keyer's own key states.
     fn audio_for(text: &str, rate: u32) -> Vec<i16> {
-        o705_cw_abort();
-        o705_cw_set_speed(20, 20, 50);
+        sbx_cw_abort();
+        sbx_cw_set_speed(20, 20, 50);
         let c = std::ffi::CString::new(text).unwrap();
-        assert_eq!(unsafe { o705_cw_send(c.as_ptr()) }, text.len() as c_int);
+        assert_eq!(unsafe { sbx_cw_send(c.as_ptr()) }, text.len() as c_int);
         let per = (rate / TICK_HZ) as usize;
         // Half a second of quiet first, as on air: the decoder learns the noise.
         let (mut out, mut ph) = (vec![0i16; rate as usize / 2], 0.0f32);
         let mut quiet = 0;
         while quiet < 300 {
-            let key = o705_cw_tick();
-            quiet = if o705_cw_busy() == 0 { quiet + 1 } else { 0 };
+            let key = sbx_cw_tick();
+            quiet = if sbx_cw_busy() == 0 { quiet + 1 } else { 0 };
             for _ in 0..per {
                 ph += 2.0 * core::f32::consts::PI * 700.0 / rate as f32;
                 out.push(if key == 1 { (8000.0 * ph.sin()) as i16 } else { 0 });
@@ -184,24 +184,24 @@ mod tests {
         let _g = LOCK.lock().unwrap();
         let audio = audio_for("CQ DE W1BAW", 8000);
         HEARD.lock().unwrap().clear();
-        o705_cw_on_text(Some(collect));
-        o705_cw_rx_start(8000, 700);
-        unsafe { o705_cw_rx_samples(audio.as_ptr(), audio.len() as c_int) };
+        sbx_cw_on_text(Some(collect));
+        sbx_cw_rx_start(8000, 700);
+        unsafe { sbx_cw_rx_samples(audio.as_ptr(), audio.len() as c_int) };
         assert_eq!(HEARD.lock().unwrap().trim(), "CQ DE W1BAW");
-        assert!((18..=22).contains(&o705_cw_rx_wpm()));
-        o705_cw_on_text(None);
+        assert!((18..=22).contains(&sbx_cw_rx_wpm()));
+        sbx_cw_on_text(None);
     }
 
     #[test]
     fn busy_abort_and_bad_input() {
         let _g = LOCK.lock().unwrap();
-        o705_cw_abort();
-        assert_eq!(o705_cw_busy(), 0);
-        assert_eq!(unsafe { o705_cw_send(core::ptr::null()) }, -1);
-        unsafe { o705_cw_send(c"E".as_ptr()) };
-        assert_eq!(o705_cw_busy(), 1);
-        o705_cw_abort();
-        assert_eq!(o705_cw_busy(), 0);
-        assert_eq!(o705_cw_tick(), 0);
+        sbx_cw_abort();
+        assert_eq!(sbx_cw_busy(), 0);
+        assert_eq!(unsafe { sbx_cw_send(core::ptr::null()) }, -1);
+        unsafe { sbx_cw_send(c"E".as_ptr()) };
+        assert_eq!(sbx_cw_busy(), 1);
+        sbx_cw_abort();
+        assert_eq!(sbx_cw_busy(), 0);
+        assert_eq!(sbx_cw_tick(), 0);
     }
 }

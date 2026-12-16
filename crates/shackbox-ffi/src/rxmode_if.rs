@@ -1,14 +1,14 @@
-//! One work area for the big receivers (see `include/open705_rxmode.h`).
+//! One work area for the big receivers (see `include/shackbox_rxmode.h`).
 //!
 //! FT8, FT4 and WSPR receive each need hundreds of kB (the slot's audio
 //! and spectrogram, or WSPR's two minutes of spectrogram), and only one runs
 //! at a time. So they share one static area, as large as the largest of
 //! them, not the sum: a user claims it, uses it, and releases it.
 //!
-//! - `o705_rxmode_claim(mode)` makes `mode` the area's only user and gives
+//! - `sbx_rxmode_claim(mode)` makes `mode` the area's only user and gives
 //!   it a new receiver. While another mode holds it, it fails (-1) and
 //!   changes nothing; claiming the mode that holds it again is a no-op (0).
-//! - `o705_rxmode_release(mode)` frees it, only if `mode` holds it.
+//! - `sbx_rxmode_release(mode)` frees it, only if `mode` holds it.
 //! - Every receive function checks the holder: FT8's functions do nothing
 //!   (and `finish` returns -1) unless FT8 holds the area, and so on, so two
 //!   receivers never see the same memory.
@@ -28,15 +28,15 @@ use core::mem::{ManuallyDrop, MaybeUninit};
 use core::sync::atomic::{AtomicU8, Ordering};
 
 /// No one holds the area.
-pub const O705_RXMODE_NONE: c_int = 0;
-pub const O705_RXMODE_FT8: c_int = 1;
-pub const O705_RXMODE_FT4: c_int = 2;
-pub const O705_RXMODE_WSPR: c_int = 3;
+pub const SBX_RXMODE_NONE: c_int = 0;
+pub const SBX_RXMODE_FT8: c_int = 1;
+pub const SBX_RXMODE_FT4: c_int = 2;
+pub const SBX_RXMODE_WSPR: c_int = 3;
 /// Returned by claim while another mode holds the area, and by release
 /// for a mode that does not hold it.
-pub const O705_RXMODE_BUSY: c_int = -1;
+pub const SBX_RXMODE_BUSY: c_int = -1;
 /// Not one of the modes above.
-pub const O705_RXMODE_BAD: c_int = -2;
+pub const SBX_RXMODE_BAD: c_int = -2;
 
 pub(crate) type Ft8Rx = ft8::rx::Receiver;
 pub(crate) type Ft4Rx = ft8::ft4::Receiver;
@@ -57,7 +57,7 @@ unsafe impl Sync for Shared {}
 
 /// Zero bytes: in .bss, no flash.
 static AREA: Shared = Shared(UnsafeCell::new(MaybeUninit::zeroed()));
-static OWNER: AtomicU8 = AtomicU8::new(O705_RXMODE_NONE as u8);
+static OWNER: AtomicU8 = AtomicU8::new(SBX_RXMODE_NONE as u8);
 
 fn area() -> *mut Area {
     AREA.0.get().cast()
@@ -65,7 +65,7 @@ fn area() -> *mut Area {
 
 /// The FT8 receiver, while FT8 holds the area.
 pub(crate) fn ft8() -> Option<&'static mut Ft8Rx> {
-    if OWNER.load(Ordering::Acquire) != O705_RXMODE_FT8 as u8 {
+    if OWNER.load(Ordering::Acquire) != SBX_RXMODE_FT8 as u8 {
         return None;
     }
     // SAFETY: FT8 holds the area, so it holds an FT8 receiver (made in
@@ -75,7 +75,7 @@ pub(crate) fn ft8() -> Option<&'static mut Ft8Rx> {
 
 /// The FT4 receiver, while FT4 holds the area.
 pub(crate) fn ft4() -> Option<&'static mut Ft4Rx> {
-    if OWNER.load(Ordering::Acquire) != O705_RXMODE_FT4 as u8 {
+    if OWNER.load(Ordering::Acquire) != SBX_RXMODE_FT4 as u8 {
         return None;
     }
     // SAFETY: as for `ft8`.
@@ -84,7 +84,7 @@ pub(crate) fn ft4() -> Option<&'static mut Ft4Rx> {
 
 /// The WSPR receiver, while WSPR holds the area.
 pub(crate) fn wspr() -> Option<&'static mut WsprRx> {
-    if OWNER.load(Ordering::Acquire) != O705_RXMODE_WSPR as u8 {
+    if OWNER.load(Ordering::Acquire) != SBX_RXMODE_WSPR as u8 {
         return None;
     }
     // SAFETY: as for `ft8`.
@@ -95,26 +95,26 @@ pub(crate) fn wspr() -> Option<&'static mut WsprRx> {
 /// receiver. 0; -1 another mode holds it (nothing changes); -2 not a mode.
 /// Claiming the mode that already holds it returns 0 and keeps its state.
 #[no_mangle]
-pub extern "C" fn o705_rxmode_claim(mode: c_int) -> c_int {
-    if !(O705_RXMODE_FT8..=O705_RXMODE_WSPR).contains(&mode) {
-        return O705_RXMODE_BAD;
+pub extern "C" fn sbx_rxmode_claim(mode: c_int) -> c_int {
+    if !(SBX_RXMODE_FT8..=SBX_RXMODE_WSPR).contains(&mode) {
+        return SBX_RXMODE_BAD;
     }
     let m = mode as u8;
-    match OWNER.compare_exchange(O705_RXMODE_NONE as u8, m, Ordering::AcqRel, Ordering::Acquire) {
+    match OWNER.compare_exchange(SBX_RXMODE_NONE as u8, m, Ordering::AcqRel, Ordering::Acquire) {
         Ok(_) => {}
         Err(held) if held == m => return 0,
-        Err(_) => return O705_RXMODE_BUSY,
+        Err(_) => return SBX_RXMODE_BUSY,
     }
     // SAFETY: this call just took the area, so no one else uses it; zero
     // bytes are a valid receiver of each kind (see the module comment).
     unsafe { core::ptr::write_bytes(area().cast::<u8>(), 0, core::mem::size_of::<Area>()) };
     match mode {
-        O705_RXMODE_FT8 => {
+        SBX_RXMODE_FT8 => {
             if let Some(rx) = ft8() {
                 rx.start_as(&ft8::rx::FT8);
             }
         }
-        O705_RXMODE_FT4 => {
+        SBX_RXMODE_FT4 => {
             if let Some(rx) = ft4() {
                 rx.start_as(&ft8::ft4::FT4);
             }
@@ -127,25 +127,25 @@ pub extern "C" fn o705_rxmode_claim(mode: c_int) -> c_int {
 /// Free the work area if `mode` holds it: 0, or -1 (another mode or no one
 /// holds it; nothing changes), -2 not a mode.
 #[no_mangle]
-pub extern "C" fn o705_rxmode_release(mode: c_int) -> c_int {
-    if !(O705_RXMODE_FT8..=O705_RXMODE_WSPR).contains(&mode) {
-        return O705_RXMODE_BAD;
+pub extern "C" fn sbx_rxmode_release(mode: c_int) -> c_int {
+    if !(SBX_RXMODE_FT8..=SBX_RXMODE_WSPR).contains(&mode) {
+        return SBX_RXMODE_BAD;
     }
-    match OWNER.compare_exchange(mode as u8, O705_RXMODE_NONE as u8, Ordering::AcqRel, Ordering::Acquire) {
+    match OWNER.compare_exchange(mode as u8, SBX_RXMODE_NONE as u8, Ordering::AcqRel, Ordering::Acquire) {
         Ok(_) => 0,
-        Err(_) => O705_RXMODE_BUSY,
+        Err(_) => SBX_RXMODE_BUSY,
     }
 }
 
 /// The mode holding the work area, 0 none.
 #[no_mangle]
-pub extern "C" fn o705_rxmode_owner() -> c_int {
+pub extern "C" fn sbx_rxmode_owner() -> c_int {
     OWNER.load(Ordering::Acquire) as c_int
 }
 
 /// The work area's size, bytes.
 #[no_mangle]
-pub extern "C" fn o705_rxmode_bytes() -> u32 {
+pub extern "C" fn sbx_rxmode_bytes() -> u32 {
     core::mem::size_of::<Area>() as u32
 }
 
@@ -162,8 +162,8 @@ mod tests {
     }
 
     fn free() {
-        for m in O705_RXMODE_FT8..=O705_RXMODE_WSPR {
-            o705_rxmode_release(m);
+        for m in SBX_RXMODE_FT8..=SBX_RXMODE_WSPR {
+            sbx_rxmode_release(m);
         }
     }
 
@@ -171,7 +171,7 @@ mod tests {
     fn the_area_is_the_largest_receiver_not_the_sum() {
         let sizes = [core::mem::size_of::<Ft8Rx>(), core::mem::size_of::<Ft4Rx>(), core::mem::size_of::<WsprRx>()];
         let max = *sizes.iter().max().unwrap();
-        let bytes = o705_rxmode_bytes() as usize;
+        let bytes = sbx_rxmode_bytes() as usize;
         assert!(bytes >= max && bytes < max + 64, "{bytes} for {sizes:?}");
         assert!(bytes < sizes.iter().sum::<usize>() - sizes.iter().min().unwrap());
     }
@@ -180,28 +180,28 @@ mod tests {
     fn one_holder_at_a_time() {
         let _g = lock();
         free();
-        assert_eq!(o705_rxmode_owner(), O705_RXMODE_NONE);
+        assert_eq!(sbx_rxmode_owner(), SBX_RXMODE_NONE);
         assert!(ft8().is_none() && ft4().is_none() && wspr().is_none());
 
-        assert_eq!(o705_rxmode_claim(O705_RXMODE_FT8), 0);
-        assert_eq!(o705_rxmode_owner(), O705_RXMODE_FT8);
+        assert_eq!(sbx_rxmode_claim(SBX_RXMODE_FT8), 0);
+        assert_eq!(sbx_rxmode_owner(), SBX_RXMODE_FT8);
         assert!(ft8().is_some() && ft4().is_none() && wspr().is_none());
         // Another mode is refused and nothing changes.
-        assert_eq!(o705_rxmode_claim(O705_RXMODE_WSPR), O705_RXMODE_BUSY);
-        assert_eq!(o705_rxmode_claim(O705_RXMODE_FT4), O705_RXMODE_BUSY);
-        assert_eq!(o705_rxmode_owner(), O705_RXMODE_FT8);
+        assert_eq!(sbx_rxmode_claim(SBX_RXMODE_WSPR), SBX_RXMODE_BUSY);
+        assert_eq!(sbx_rxmode_claim(SBX_RXMODE_FT4), SBX_RXMODE_BUSY);
+        assert_eq!(sbx_rxmode_owner(), SBX_RXMODE_FT8);
         // Nor can it release what it does not hold.
-        assert_eq!(o705_rxmode_release(O705_RXMODE_WSPR), O705_RXMODE_BUSY);
-        assert_eq!(o705_rxmode_owner(), O705_RXMODE_FT8);
+        assert_eq!(sbx_rxmode_release(SBX_RXMODE_WSPR), SBX_RXMODE_BUSY);
+        assert_eq!(sbx_rxmode_owner(), SBX_RXMODE_FT8);
         // The holder claiming again is fine.
-        assert_eq!(o705_rxmode_claim(O705_RXMODE_FT8), 0);
+        assert_eq!(sbx_rxmode_claim(SBX_RXMODE_FT8), 0);
 
-        assert_eq!(o705_rxmode_release(O705_RXMODE_FT8), 0);
-        assert_eq!(o705_rxmode_owner(), O705_RXMODE_NONE);
-        assert_eq!(o705_rxmode_release(O705_RXMODE_FT8), O705_RXMODE_BUSY);
-        assert_eq!(o705_rxmode_claim(O705_RXMODE_WSPR), 0);
+        assert_eq!(sbx_rxmode_release(SBX_RXMODE_FT8), 0);
+        assert_eq!(sbx_rxmode_owner(), SBX_RXMODE_NONE);
+        assert_eq!(sbx_rxmode_release(SBX_RXMODE_FT8), SBX_RXMODE_BUSY);
+        assert_eq!(sbx_rxmode_claim(SBX_RXMODE_WSPR), 0);
         assert!(wspr().is_some() && ft8().is_none());
-        assert_eq!(o705_rxmode_release(O705_RXMODE_WSPR), 0);
+        assert_eq!(sbx_rxmode_release(SBX_RXMODE_WSPR), 0);
     }
 
     #[test]
@@ -209,10 +209,10 @@ mod tests {
         let _g = lock();
         free();
         for m in [-1, 0, 4, 99, c_int::MIN] {
-            assert_eq!(o705_rxmode_claim(m), O705_RXMODE_BAD, "{m}");
-            assert_eq!(o705_rxmode_release(m), O705_RXMODE_BAD, "{m}");
+            assert_eq!(sbx_rxmode_claim(m), SBX_RXMODE_BAD, "{m}");
+            assert_eq!(sbx_rxmode_release(m), SBX_RXMODE_BAD, "{m}");
         }
-        assert_eq!(o705_rxmode_owner(), O705_RXMODE_NONE);
+        assert_eq!(sbx_rxmode_owner(), SBX_RXMODE_NONE);
     }
 
     #[test]
@@ -220,13 +220,13 @@ mod tests {
         let _g = lock();
         free();
         let wins: usize = std::thread::scope(|s| {
-            let hs: Vec<_> = (0..12).map(|i| s.spawn(move || o705_rxmode_claim(1 + i % 3) == 0)).collect();
+            let hs: Vec<_> = (0..12).map(|i| s.spawn(move || sbx_rxmode_claim(1 + i % 3) == 0)).collect();
             hs.into_iter().map(|h| h.join().unwrap() as usize).sum()
         });
         // Claims by the winner's own mode also return 0: count the winners
         // as the threads of the mode that holds it.
-        let owner = o705_rxmode_owner();
-        assert!((O705_RXMODE_FT8..=O705_RXMODE_WSPR).contains(&owner));
+        let owner = sbx_rxmode_owner();
+        assert!((SBX_RXMODE_FT8..=SBX_RXMODE_WSPR).contains(&owner));
         assert_eq!(wins, 4, "the four threads of mode {owner}");
         free();
     }
@@ -257,13 +257,13 @@ mod tests {
     /// The FT8 decodes of `audio` through the C functions, as raw spots.
     fn ft8_decode(audio: &[i16]) -> Vec<[u8; 52]> {
         use crate::ft8_if::*;
-        assert_eq!(o705_ft8_start(), 0);
-        unsafe { o705_ft8_push(audio.as_ptr(), audio.len() as u32) };
-        let n = o705_ft8_finish();
+        assert_eq!(sbx_ft8_start(), 0);
+        unsafe { sbx_ft8_push(audio.as_ptr(), audio.len() as u32) };
+        let n = sbx_ft8_finish();
         (0..n)
             .map(|i| {
                 let mut sp = core::mem::MaybeUninit::<Ft8Spot>::zeroed();
-                assert_eq!(unsafe { o705_ft8_spot(i, sp.as_mut_ptr()) }, 0);
+                assert_eq!(unsafe { sbx_ft8_spot(i, sp.as_mut_ptr()) }, 0);
                 let sp = unsafe { sp.assume_init() };
                 let mut b = [0u8; 52];
                 b[..41].copy_from_slice(&sp.text);
@@ -288,12 +288,12 @@ mod tests {
                 phase += w;
             }
         }
-        assert_eq!(o705_ft4_start(), 0);
-        unsafe { o705_ft4_push(a.as_ptr(), a.len() as u32) };
-        (0..o705_ft4_finish())
+        assert_eq!(sbx_ft4_start(), 0);
+        unsafe { sbx_ft4_push(a.as_ptr(), a.len() as u32) };
+        (0..sbx_ft4_finish())
             .map(|i| {
                 let mut sp = core::mem::MaybeUninit::<crate::ft8_if::Ft8Spot>::zeroed();
-                assert_eq!(unsafe { o705_ft4_spot(i, sp.as_mut_ptr()) }, 0);
+                assert_eq!(unsafe { sbx_ft4_spot(i, sp.as_mut_ptr()) }, 0);
                 let sp = unsafe { sp.assume_init() };
                 (sp.text.to_vec(), sp.freq_dhz, sp.dt_ds)
             })
@@ -308,36 +308,36 @@ mod tests {
             .spawn(|| {
                 free();
                 let audio = ft8_audio();
-                assert_eq!(o705_rxmode_claim(O705_RXMODE_FT8), 0);
+                assert_eq!(sbx_rxmode_claim(SBX_RXMODE_FT8), 0);
                 let first = ft8_decode(&audio);
                 assert_eq!(first.len(), 2);
-                assert_eq!(o705_rxmode_release(O705_RXMODE_FT8), 0);
+                assert_eq!(sbx_rxmode_release(SBX_RXMODE_FT8), 0);
 
                 // WSPR writes its whole receiver over the same memory.
-                assert_eq!(o705_rxmode_claim(O705_RXMODE_WSPR), 0);
-                assert_eq!(crate::wsprrx_if::o705_wsprrx_start(), 0);
+                assert_eq!(sbx_rxmode_claim(SBX_RXMODE_WSPR), 0);
+                assert_eq!(crate::wsprrx_if::sbx_wsprrx_start(), 0);
                 let noise: Vec<i16> = (0..120 * 12_000).map(|i: u32| ((i.wrapping_mul(2_654_435_761) >> 20) % 2000) as i16 - 1000).collect();
-                unsafe { crate::wsprrx_if::o705_wsprrx_push(noise.as_ptr(), noise.len() as u32) };
-                assert_eq!(crate::wsprrx_if::o705_wsprrx_seconds(), 119);
-                assert!(crate::wsprrx_if::o705_wsprrx_finish() >= 0);
+                unsafe { crate::wsprrx_if::sbx_wsprrx_push(noise.as_ptr(), noise.len() as u32) };
+                assert_eq!(crate::wsprrx_if::sbx_wsprrx_seconds(), 119);
+                assert!(crate::wsprrx_if::sbx_wsprrx_finish() >= 0);
                 // FT8 cannot use it meanwhile.
-                assert_eq!(crate::ft8_if::o705_ft8_start(), -1);
-                assert_eq!(o705_rxmode_release(O705_RXMODE_WSPR), 0);
+                assert_eq!(crate::ft8_if::sbx_ft8_start(), -1);
+                assert_eq!(sbx_rxmode_release(SBX_RXMODE_WSPR), 0);
 
                 // FT4 over the same memory, twice, the same both times.
-                assert_eq!(o705_rxmode_claim(O705_RXMODE_FT4), 0);
+                assert_eq!(sbx_rxmode_claim(SBX_RXMODE_FT4), 0);
                 let four = ft4_decode();
                 assert_eq!(four.len(), 1);
-                assert_eq!(o705_rxmode_release(O705_RXMODE_FT4), 0);
+                assert_eq!(sbx_rxmode_release(SBX_RXMODE_FT4), 0);
 
                 // FT8 again: a new receiver, the same decodes to the bit.
-                assert_eq!(o705_rxmode_claim(O705_RXMODE_FT8), 0);
+                assert_eq!(sbx_rxmode_claim(SBX_RXMODE_FT8), 0);
                 assert_eq!(ft8_decode(&audio), first);
-                assert_eq!(o705_rxmode_release(O705_RXMODE_FT8), 0);
+                assert_eq!(sbx_rxmode_release(SBX_RXMODE_FT8), 0);
 
-                assert_eq!(o705_rxmode_claim(O705_RXMODE_FT4), 0);
+                assert_eq!(sbx_rxmode_claim(SBX_RXMODE_FT4), 0);
                 assert_eq!(ft4_decode(), four);
-                assert_eq!(o705_rxmode_release(O705_RXMODE_FT4), 0);
+                assert_eq!(sbx_rxmode_release(SBX_RXMODE_FT4), 0);
             })
             .unwrap()
             .join()

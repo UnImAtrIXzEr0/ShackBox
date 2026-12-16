@@ -79,19 +79,19 @@ Done (phase 1 start), PC-tested only:
   test, wider was worse everywhere (short elements lose their timing). Not tried:
   real-radio audio (AGC, QSB, fading), a true matched filter with its own
   timing recovery. C interface done
-  (`o705_cw_*`, `include/open705_cw.h`): keyer ticked at 1 ms, decoder fed
+  (`sbx_cw_*`, `include/shackbox_cw.h`): keyer ticked at 1 ms, decoder fed
   8 kHz audio. The key-line driver is not (needs the KEY jack bench work).
 - `crates/wspr`: type 1 message packing, FEC, interleave, 162 symbols
   (matches a published known answer), frequency modulator for the 24 kHz
   transmit path, start-time helper. C interface and `dv_wspr` done
-  (`o705_wspr_*`, transmit only); host C test passes. Receive back end done in
+  (`sbx_wspr_*`, transmit only); host C test passes. Receive back end done in
   `wspr::decode` (Fano sequential decoder from soft symbols; tested with
   simulated noncoherent 4-FSK: decodes at about -29 dB in 2500 Hz with
   perfect timing, never returned a wrong message in testing, noise alone
   decoded 0 of 60; no CRC in WSPR so callers must require a repeat). Front end done
   in `wspr::rx` (12 kHz audio streams through a mixer, FIR decimator and
   FFT spectrogram; sync-pattern search; no audio is stored). C interface
-  `open705_wsprrx.h`. On synthetic white noise the whole chain decodes
+  `shackbox_wsprrx.h`. On synthetic white noise the whole chain decodes
   10 of 10 at -27 dB in 2500 Hz, 6 of 10 at -28, 2 of 10 at -29, several
   signals at once, band edges and starts from 0 to 7.6 s; the SNR
   estimate is within about 1.5 dB; noise alone decodes nothing. Uses about
@@ -116,25 +116,25 @@ Done (phase 1 start), PC-tested only:
   is normalised min-sum (same decodes as sum-product on the recordings, and
   it does not depend on the soft bits being scaled just right). About 0.3 s
   a slot on the PC; NOT measured on the ARM (the Cortex-A9 will be several
-  times slower: use `o705_ft8_finish_fast`, one round, when a reply is
+  times slower: use `sbx_ft8_finish_fast`, one round, when a reply is
   due soon after the slot ends). Needs about 750 KB of RAM. Not done: a
   slot-by-slot decode while the slot is still running, a-priori decoding,
-  multi-symbol detection. Signals starting up to 2.3 s early are searched for. C interface done (`o705_ft8_*`,
-  `include/open705_ft8.h`: receive, plus message to 79 symbols). Transmit
+  multi-symbol detection. Signals starting up to 2.3 s early are searched for. C interface done (`sbx_ft8_*`,
+  `include/shackbox_ft8.h`: receive, plus message to 79 symbols). Transmit
   modulator done (`ft8::modulator`, Gaussian-shaped frequency samples for
-  Open705's 24 kHz path, `o705_ft8_tx_*`; synthesised and decoded back by our
+  Open705's 24 kHz path, `sbx_ft8_tx_*`; synthesised and decoded back by our
   own receiver). Not done: the audio tap, slot timing from the radio clock,
   the Open705 transmit hook, any bench check of deviation and spectrum.
   `ft8::qso` is the contact sequencer (CQ, grid, report, R+report, RR73, 73;
   retries, gives up after 5 sends, ignores other stations; two sequencers
   tested against each other with every message passed through the real
   packing and each of the first seven lost in turn). C interface
-  `open705_ft8q.h`, with `o705_ft8q_log_done` putting the finished contact
+  `shackbox_ft8q.h`, with `sbx_ft8q_log_done` putting the finished contact
   in the logbook as FT8. Not done: choosing whom to answer, even/odd slot
   choice, the FT8 screen.
 - `crates/antenna`: contained SWR sweep with the radio's own bridge (plan
-  limits, state machine, analysis). C interface done (`o705_ant_*`,
-  `include/open705_antenna.h`; nothing allowed until ranges are added). Not
+  limits, state machine, analysis). C interface done (`sbx_ant_*`,
+  `include/shackbox_antenna.h`; nothing allowed until ranges are added). Not
   done: the transmit hook, power control and the scope plot. See docs/ANTENNA_ANALYZER.md.
 - `crates/ax25link`: AX.25 v2.0 connected mode for one link (SABM/UA/DISC/DM,
   windowed I frames, RR/RNR/REJ, retries, keep-alive, digipeater paths),
@@ -142,32 +142,32 @@ Done (phase 1 start), PC-tested only:
   several links at once (frames routed by source address, a new caller takes a
   free link, a caller beyond the last gets DM, transmit takes the links in
   turn; tested with three callers at once). C interface done for ONE link
-  (`o705_ax25_*`, `include/open705_ax25.h`), sharing the APRS modem, and
-  tested through the real AFSK modem both ways; the Switch has a C interface (`open705_axsw.h`, four links, tested through the modem with two callers and one call out; the BBS serves several callers on it after `o705_bbs_use_switch(1)`, tested with two callers at once; the terminal still uses the single link). Modulo 128 is done (off by default: `o705_ax25_set_extended(1)` / `o705_axsw_set_extended(1)`; SABME with fall back to SABM on DM or FRMR; tested between our own links including N(S) wrapping at 128, and through the modem; never against another vendor's station, and the modulo-128 FRMR layout is from memory of the standard). Not done: the rest of v2.2 (XID negotiation, SREJ), the
+  (`sbx_ax25_*`, `include/shackbox_ax25.h`), sharing the APRS modem, and
+  tested through the real AFSK modem both ways; the Switch has a C interface (`shackbox_axsw.h`, four links, tested through the modem with two callers and one call out; the BBS serves several callers on it after `sbx_bbs_use_switch(1)`, tested with two callers at once; the terminal still uses the single link). Modulo 128 is done (off by default: `sbx_ax25_set_extended(1)` / `sbx_axsw_set_extended(1)`; SABME with fall back to SABM on DM or FRMR; tested between our own links including N(S) wrapping at 128, and through the modem; never against another vendor's station, and the modulo-128 FRMR layout is from memory of the standard). Not done: the rest of v2.2 (XID negotiation, SREJ), the
   terminal screen and a terminal on the switch.
 - `crates/bbs` + `shackbox-ffi/src/bbs_if.rs`: personal mailbox on the AX.25
   link (L/R/S/K/B/H), private mail, text cleaned to printable ASCII, band
   lock (default 6 m and up; HF off until the operator adds ranges; unknown
   frequency = not allowed), ID at the end of each contact and every 9 min.
-  Store behind a C callback interface (`o705_bbs_store_ops`) so the SD card
+  Store behind a C callback interface (`sbx_bbs_store_ops`) so the SD card
   can back it; RAM store (16 messages, lost at power-off) until then.
   Tested through the real modem with a caller. Not done: the FAT-backed
   store (Open705's `src/fs/fat.h`, one file per message is the plan), the
   terminal screen, forwarding over Wi-Fi. The band list is NOT checked
   against the rule text: Bruce must read Part 97.221 before using HF. (2026-12-15: read through from eCFR, see docs/PART97.md; the default list was narrowed, a 97.221(b) HF list added; still a programmer's reading, not legal advice.)
 - `crates/aprs` also has SmartBeaconing (`smartbeacon.rs`, C interface
-  `open705_smartbeacon.h`) and a digipeater (`digi.rs`, fill-in and WIDEn-N,
-  30 s dedupe). The digipeater C interface (`open705_digi.h`) is off by
+  `shackbox_smartbeacon.h`) and a digipeater (`digi.rs`, fill-in and WIDEn-N,
+  30 s dedupe). The digipeater C interface (`shackbox_digi.h`) is off by
   default, band-locked like the BBS, and hooked into the APRS modem's
   receive and transmit paths. PC-tested only; nothing on air.
-- `crates/cw` keyer also has a PTT hold (`o705_cw_set_hang_ms`,
-  `o705_cw_ptt`) so the T/R relay does not chatter between characters.
+- `crates/cw` keyer also has a PTT hold (`sbx_cw_set_hang_ms`,
+  `sbx_cw_ptt`) so the T/R relay does not chatter between characters.
 - `crates/logbook`: QSO records, ADIF 3 write and read, dupe check (call,
   band, kind of mode, UTC day), POTA activation count. C interface
-  (`open705_log.h`, 256 contacts in RAM; the ARM side keeps the file on the
+  (`shackbox_log.h`, 256 contacts in RAM; the ARM side keeps the file on the
   card). Not done: the logbook screen, the SD file code, rig and WSPR/CW
   auto-logging, the ADIF band table is unchecked against the spec.
-- `crates/aprs/src/map.rs` + `open705_map.h`: map geometry (lat/lon to
+- `crates/aprs/src/map.rs` + `shackbox_map.h`: map geometry (lat/lon to
   pixels, pan, zoom, scale bar, distance, hiding crowded stations by
   priority). Equirectangular, integer, for local maps only. Not done: the
   LVGL map screen and symbols, base map tiles from the SD card.
@@ -175,7 +175,7 @@ Done (phase 1 start), PC-tested only:
   baud, mark and space channels plus two noise-reference channels, squelch,
   unshift-on-space setting, any of 8/12/24/48 kHz) and a transmit modulator
   (1 start, 5 data, 1.5 stop; LTRS/FIGS inserted; LF sent as CR LF; idles
-  on mark). C interface `open705_rtty.h` (`o705_rtty_*`, `dv_rtty` in
+  on mark). C interface `shackbox_rtty.h` (`sbx_rtty_*`, `dv_rtty` in
   `c/rtty_mode.c`, transmit only). Tested on synthetic audio only (see
   README for the noise figures); no real recordings, nothing on air. Not
   done: the SSB audio tap, the screen, auto-tune, RTTY contest logging.
@@ -243,17 +243,17 @@ Done (phase 1 start), PC-tested only:
   transmitter (122.5 pixels/s, 7 pixels a column, 7 columns a character, soft
   edges), receiver that outputs columns of seven grey pixels (envelope, peak and
   valley scaling, percentile squelch, second-order clock loop). C interface
-  `open705_hell.h` (`o705_hell_*`); audio transmit, not frequency, so no
+  `shackbox_hell.h` (`sbx_hell_*`); audio transmit, not frequency, so no
   `dv_mode`. Not done: Slow Hell, PSK Hell (FM Hell is done, below; the one that fits the
   frequency path), automatic column alignment, a noise-limit sweep, the screen,
   the SSB audio paths. The first two columns can be wrong.
-- **FM Hell** (`crates/hell/src/fm.rs`, `open705_fmhell.h`, `dv_fmhell`): the same pixel stream, ink = upper frequency. Transmit gives Q15-of-4000 Hz frequency (3 a call); receive takes the discriminator (5 units a Hz) with level scaling, a percentile signal test (spread near the expected shift) and an optional radio squelch (`allow`). The default shift is 245 Hz, that of IZ8BLY's FSK-Hell (980 Hz black / 1225 Hz white, so ink LOW there: `set_ink_low`); this is NOT the MSK "FM-Hell" (105/245 baud, phase continuous) of IZ8BLY/ZL1BPU, which is not built. Source: ZL1BPU's Hell pages (qsl.net/zl1bpu/HELL). No FSK-Hell receiver or recording was available to test against. PC-tested only (synthetic discriminator, offset, noise, 0.5% slow clock, reversed polarity); nothing on air. The pixel clock's rate gain was lowered to 0.005 for both Hell receivers after the FM test showed edge noise moving the rate 1.5% and slipping a row after a long blank. Not done: the screen, bench check, a real discriminator recording.
-- **APRS radar** (2026-12-15, from Bruce's email spec "APRS map for shackbox-modes": radar first, then a baked street map on the SD card, then the Wi-Fi page map; ideas only, the GPL DM-32UV firmware must not be read): phase 1 logic done in `crates/aprs/src/radar.rs` + `open705_radar.h` (`o705_radar_*`): azimuthal equidistant around your position from great-circle distance and bearing, so right at any range, across the date line and over the poles; fading by age to a floor then expiry; moving > recent > old for the keep-out; 1-2-5 range rings (none beyond half the Earth's circumference); tap hit test; distance text. Tested against independently computed pairs (Boston-New York 306 km, London-Paris 344 km at 148 degrees, Sydney-Auckland), date line, poles, antipodes, expiry, crowding, rings; seven mutants killed. Not done: the LVGL drawing, symbol glyphs, a fixed-position setting, anything on Open705. 
-- **Baked street map, phase 2 of the same spec** (`docs/MAP_FORMAT.md`, `crates/mapfile`, `tools/mapbake`, `open705_mapfile.h`): file format with a CRC-32, lines as zigzag varint deltas on a 16-bit grid, labels; a streaming reader (1288 bytes of `.bss`: a 256-byte read-ahead and one 1024-byte record, no allocation) that clips to the window and skips a file that does not touch it; a PC tool that bakes OpenStreetMap XML (roads in 3 classes, water, place names; own XML reading, no dependencies). Tested: the tool's output read back against the projection; a file written by hand from the document with an independent script; clipping at the area edge and at the window; a 600-point way split and rejoined; every single flipped byte and every truncation refused; 4000 random record corruptions under a good CRC give errors not panics; a far-away file read zero times; file picking; fourteen mutants killed after adding the tests that three survivors showed were needed. Not done: real OpenStreetMap data (the tests use a made-up extract; this container has no OSM extract), relations (large lakes), the FAT callbacks and LVGL drawing in Open705, symbol glyphs, timing on the radio. 
-- **Wi-Fi page, phase 3 of the same spec**: `crates/aprs/src/json.rs` + `open705_webmap.h` (`o705_webmap_stations_json`), `web/aprsmap.html` and `web/o7map.js` (JS reader of the same map files, same checks, CRC included). Tested: the JSON parsed by a test parser at every buffer size (never half a station), five mutants; `node web/test/o7map.test.js [baked file]` (golden file, every flipped byte and cut refused, a file baked from `tools/mapbake/tests/fixture.osm` with `mapbake ... --bbox 41.999 -71.001 42.011 -70.986 10`); the page screenshotted in headless Chromium with mock data. Not done: online tiles (a library and the phone's internet), the Open705 web.c endpoints (need the issue). The map spec's "done" list: phase 1 logic + tests, format documented, tool and reader round-tripping: all done on the PC; **nothing is in Open705 and nothing ran on a radio**.
-- **Audio feed fan-out** (`crates/audio`, `open705_audio.h`, `o705_audio_*`): one sample in (the shape of Open705's `scope_audio_sample`), four consumers each at its own rate (polyphase windowed-sinc, up to 8 phases, 64 taps; 12 kHz from 8/9.6/16/24/48 kHz). PC-tested (level, phase against an ideal sine, alias rejection, the detector reading CW through a 16 kHz feed); not in Open705 yet and the feed itself is unmeasured on a radio.
-- **Real-audio survey** (2026-12-15, `crates/detect/tests/real_audio.rs`, ignored, files used in place): CW decodes ("CQ DE WS1SM ... K"), RTTY-45 decodes (needs the right polarity), the detector names RTTY, PSK31 and Hell samples right, the WSPR receiver reads 4 stations from a real band recording. After fixes (search starts at 300 Hz so mains hum is not a second signal; narrow lines are followed in a 100 Hz band; a narrow four-tone line is called WSPR before the keying is judged): the CW sample is CW, and the WSPR recording is WSPR in 15 of 20 windows (the rest unknown, carrier or FT8). Longer real JT65B recordings (54 s, WSJT samples) read as unknown (and two near-silent ones as noise), so the earlier JT65 "RTTY/WSPR" answers came from looping a 5 s clip (a comb of lines), not from the detector; 300-baud packet (WSPR) and high-speed CW (carrier) were also looped clips under 6 s and are not tested on proper audio. **Feld Hell format checked against ZL1BPU's description (qsl.net/zl1bpu/HELL/Feld.htm):** 122.5 baud, 8.163 ms pixels, 14x7 field with Hell's "two pixel rule" (half-height pixels, 4.08 ms, never sent alone), 17.5 columns/s, 5 glyph columns and 2 blank, bottom to top, left to right, 980 Hz typical, raised-cosine dot shaping. The real sample's 4.08 ms runs are those half pixels. Our full-height pixels are the same timing with half-pixel resolution dropped, so it should read on real receivers, but that is unverified by any real receiver; `hell::tall::TallDecoder` reads full-resolution Hell (14 slots a column at 245 slots/s, 14 slips) and gives 14-row columns; the real sample's picture shows text in the lower half with strokes reaching the upper half, but I could not read it as text, so that is not shown to work on real audio, only on a synthesiser (random strokes, tests/tall.rs). The plain 122.5 receiver reads the sample poorly because the real signal has half-pixel timing. C interface `open705_hellt.h` (`o705_hellt_*`, receive only). Default tone: use 980 Hz.
-- **SSTV Martin M1/M2** (`crates/sstv`, `open705_sstv.h`, `o705_sstv_*`): encoder (audio samples, picture pulled line by line) and streaming decoder at 12 kHz (analytic-signal frequency, VIS with parity, sync found line by line from means over the edge, tuning corrected from the VIS and the sync tone; reports Start, Line, End, Lost). PC-tested on synthetic audio only: clean M1 and M2, transmitter rates 8/24/48 kHz, 0.2-0.4% wrong sample clock, receiver tuned -40..+60 Hz, noise down to 20 dB in 3 kHz (at 15 dB the VIS is missed), noise and wrong parity start nothing, two pictures in a row, a cut transmission ends as Lost; five mutants killed. **The format is from memory of the published Martin descriptions and has NOT been checked against any real SSTV program, recording or station**; nothing was decoded from real audio. The decoder needs about 50 ms of audio after the last line. Not done: Scottie and other modes, real recordings, slant correction beyond the per-line sync, the picture screen, SD file, the audio transmit path (SSTV transmit needs SSB audio out, which Open705 does not have).
+- **FM Hell** (`crates/hell/src/fm.rs`, `shackbox_fmhell.h`, `dv_fmhell`): the same pixel stream, ink = upper frequency. Transmit gives Q15-of-4000 Hz frequency (3 a call); receive takes the discriminator (5 units a Hz) with level scaling, a percentile signal test (spread near the expected shift) and an optional radio squelch (`allow`). The default shift is 245 Hz, that of IZ8BLY's FSK-Hell (980 Hz black / 1225 Hz white, so ink LOW there: `set_ink_low`); this is NOT the MSK "FM-Hell" (105/245 baud, phase continuous) of IZ8BLY/ZL1BPU, which is not built. Source: ZL1BPU's Hell pages (qsl.net/zl1bpu/HELL). No FSK-Hell receiver or recording was available to test against. PC-tested only (synthetic discriminator, offset, noise, 0.5% slow clock, reversed polarity); nothing on air. The pixel clock's rate gain was lowered to 0.005 for both Hell receivers after the FM test showed edge noise moving the rate 1.5% and slipping a row after a long blank. Not done: the screen, bench check, a real discriminator recording.
+- **APRS radar** (2026-12-15, from Bruce's email spec "APRS map for shackbox-modes": radar first, then a baked street map on the SD card, then the Wi-Fi page map; ideas only, the GPL DM-32UV firmware must not be read): phase 1 logic done in `crates/aprs/src/radar.rs` + `shackbox_radar.h` (`sbx_radar_*`): azimuthal equidistant around your position from great-circle distance and bearing, so right at any range, across the date line and over the poles; fading by age to a floor then expiry; moving > recent > old for the keep-out; 1-2-5 range rings (none beyond half the Earth's circumference); tap hit test; distance text. Tested against independently computed pairs (Boston-New York 306 km, London-Paris 344 km at 148 degrees, Sydney-Auckland), date line, poles, antipodes, expiry, crowding, rings; seven mutants killed. Not done: the LVGL drawing, symbol glyphs, a fixed-position setting, anything on Open705. 
+- **Baked street map, phase 2 of the same spec** (`docs/MAP_FORMAT.md`, `crates/mapfile`, `tools/mapbake`, `shackbox_mapfile.h`): file format with a CRC-32, lines as zigzag varint deltas on a 16-bit grid, labels; a streaming reader (1288 bytes of `.bss`: a 256-byte read-ahead and one 1024-byte record, no allocation) that clips to the window and skips a file that does not touch it; a PC tool that bakes OpenStreetMap XML (roads in 3 classes, water, place names; own XML reading, no dependencies). Tested: the tool's output read back against the projection; a file written by hand from the document with an independent script; clipping at the area edge and at the window; a 600-point way split and rejoined; every single flipped byte and every truncation refused; 4000 random record corruptions under a good CRC give errors not panics; a far-away file read zero times; file picking; fourteen mutants killed after adding the tests that three survivors showed were needed. Not done: real OpenStreetMap data (the tests use a made-up extract; this container has no OSM extract), relations (large lakes), the FAT callbacks and LVGL drawing in Open705, symbol glyphs, timing on the radio. 
+- **Wi-Fi page, phase 3 of the same spec**: `crates/aprs/src/json.rs` + `shackbox_webmap.h` (`sbx_webmap_stations_json`), `web/aprsmap.html` and `web/o7map.js` (JS reader of the same map files, same checks, CRC included). Tested: the JSON parsed by a test parser at every buffer size (never half a station), five mutants; `node web/test/o7map.test.js [baked file]` (golden file, every flipped byte and cut refused, a file baked from `tools/mapbake/tests/fixture.osm` with `mapbake ... --bbox 41.999 -71.001 42.011 -70.986 10`); the page screenshotted in headless Chromium with mock data. Not done: online tiles (a library and the phone's internet), the Open705 web.c endpoints (need the issue). The map spec's "done" list: phase 1 logic + tests, format documented, tool and reader round-tripping: all done on the PC; **nothing is in Open705 and nothing ran on a radio**.
+- **Audio feed fan-out** (`crates/audio`, `shackbox_audio.h`, `sbx_audio_*`): one sample in (the shape of Open705's `scope_audio_sample`), four consumers each at its own rate (polyphase windowed-sinc, up to 8 phases, 64 taps; 12 kHz from 8/9.6/16/24/48 kHz). PC-tested (level, phase against an ideal sine, alias rejection, the detector reading CW through a 16 kHz feed); not in Open705 yet and the feed itself is unmeasured on a radio.
+- **Real-audio survey** (2026-12-15, `crates/detect/tests/real_audio.rs`, ignored, files used in place): CW decodes ("CQ DE WS1SM ... K"), RTTY-45 decodes (needs the right polarity), the detector names RTTY, PSK31 and Hell samples right, the WSPR receiver reads 4 stations from a real band recording. After fixes (search starts at 300 Hz so mains hum is not a second signal; narrow lines are followed in a 100 Hz band; a narrow four-tone line is called WSPR before the keying is judged): the CW sample is CW, and the WSPR recording is WSPR in 15 of 20 windows (the rest unknown, carrier or FT8). Longer real JT65B recordings (54 s, WSJT samples) read as unknown (and two near-silent ones as noise), so the earlier JT65 "RTTY/WSPR" answers came from looping a 5 s clip (a comb of lines), not from the detector; 300-baud packet (WSPR) and high-speed CW (carrier) were also looped clips under 6 s and are not tested on proper audio. **Feld Hell format checked against ZL1BPU's description (qsl.net/zl1bpu/HELL/Feld.htm):** 122.5 baud, 8.163 ms pixels, 14x7 field with Hell's "two pixel rule" (half-height pixels, 4.08 ms, never sent alone), 17.5 columns/s, 5 glyph columns and 2 blank, bottom to top, left to right, 980 Hz typical, raised-cosine dot shaping. The real sample's 4.08 ms runs are those half pixels. Our full-height pixels are the same timing with half-pixel resolution dropped, so it should read on real receivers, but that is unverified by any real receiver; `hell::tall::TallDecoder` reads full-resolution Hell (14 slots a column at 245 slots/s, 14 slips) and gives 14-row columns; the real sample's picture shows text in the lower half with strokes reaching the upper half, but I could not read it as text, so that is not shown to work on real audio, only on a synthesiser (random strokes, tests/tall.rs). The plain 122.5 receiver reads the sample poorly because the real signal has half-pixel timing. C interface `shackbox_hellt.h` (`sbx_hellt_*`, receive only). Default tone: use 980 Hz.
+- **SSTV Martin M1/M2** (`crates/sstv`, `shackbox_sstv.h`, `sbx_sstv_*`): encoder (audio samples, picture pulled line by line) and streaming decoder at 12 kHz (analytic-signal frequency, VIS with parity, sync found line by line from means over the edge, tuning corrected from the VIS and the sync tone; reports Start, Line, End, Lost). PC-tested on synthetic audio only: clean M1 and M2, transmitter rates 8/24/48 kHz, 0.2-0.4% wrong sample clock, receiver tuned -40..+60 Hz, noise down to 20 dB in 3 kHz (at 15 dB the VIS is missed), noise and wrong parity start nothing, two pictures in a row, a cut transmission ends as Lost; five mutants killed. **The format is from memory of the published Martin descriptions and has NOT been checked against any real SSTV program, recording or station**; nothing was decoded from real audio. The decoder needs about 50 ms of audio after the last line. Not done: Scottie and other modes, real recordings, slant correction beyond the per-line sync, the picture screen, SD file, the audio transmit path (SSTV transmit needs SSB audio out, which Open705 does not have).
 - **Automatic mode detection** (`crates/detect`): first version done, PC-tested
   on synthetic signals only. Six seconds of 12 kHz audio in; out comes noise,
   carrier, CW, RTTY (with the shift), AFSK 1200, Hell, FT8, PSK31 or WSPR, with a
@@ -261,8 +261,8 @@ Done (phase 1 start), PC-tested only:
   uses a Welch spectrum, a noise floor by median, peak pairs and their
   envelopes' correlation (RTTY), the keying statistics of the strongest peak
   (CW against Hell: shortest marks 8 ms against 30 ms or more) and a gate
-  against a quiet part of the spectrum. C interface `open705_detect.h`
-  (`o705_detect_*`, 262 kB bss). It only guesses: the screen must offer, never
+  against a quiet part of the spectrum. C interface `shackbox_detect.h`
+  (`sbx_detect_*`, 262 kB bss). It only guesses: the screen must offer, never
   switch or transmit on it. SSTV (code 11) is named from the spectrum's shape only (nearly every bin in 1500..2300 Hz up, almost none outside 1400..2400): tested on a synthetic Martin-M1-shaped signal at 20 and 10 dB; at 6 dB it was missed and read as RTTY; no real recording, no SSTV receiver. Not done: QPSK31, DMR and the other
   voice modes, packet at 9600, real audio, voice recordings, two signals at once,
   slot timing for FT8/WSPR, sharing the receivers' buffers. WSPR is named in

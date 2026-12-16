@@ -1,4 +1,4 @@
-//! C interface for the mode detector (see `include/open705_detect.h`).
+//! C interface for the mode detector (see `include/shackbox_detect.h`).
 //!
 //! 12 kHz audio goes in; every six seconds a guess comes out. About 262 kB
 //! of static memory. Integers and pointers only; one task.
@@ -44,12 +44,12 @@ fn code(m: Mode) -> c_int {
 }
 
 /// Audio in (12 kHz). Returns 1 when this call finished a six second window
-/// and a new answer is ready for `o705_detect_result`, else 0.
+/// and a new answer is ready for `sbx_detect_result`, else 0.
 ///
 /// # Safety
 /// `x` points to `n` samples.
 #[no_mangle]
-pub unsafe extern "C" fn o705_detect_push(x: *const i16, n: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_detect_push(x: *const i16, n: c_int) -> c_int {
     if x.is_null() || n <= 0 {
         return 0;
     }
@@ -67,7 +67,7 @@ pub unsafe extern "C" fn o705_detect_push(x: *const i16, n: c_int) -> c_int {
 
 /// Start the six seconds over (after a frequency or mode change).
 #[no_mangle]
-pub extern "C" fn o705_detect_reset() {
+pub extern "C" fn sbx_detect_reset() {
     let s = st();
     s.d.reset();
     s.have = false;
@@ -80,7 +80,7 @@ pub extern "C" fn o705_detect_reset() {
 /// # Safety
 /// The pointers, when not null, point to an `int`.
 #[no_mangle]
-pub unsafe extern "C" fn o705_detect_result(confidence: *mut c_int, freq_hz: *mut c_int, shift_hz: *mut c_int) -> c_int {
+pub unsafe extern "C" fn sbx_detect_result(confidence: *mut c_int, freq_hz: *mut c_int, shift_hz: *mut c_int) -> c_int {
     let s = st();
     if !s.have {
         return -1;
@@ -109,9 +109,9 @@ mod tests {
     #[test]
     fn a_tone_keyed_like_morse_is_named_through_the_c_calls() {
         let _g = LOCK.lock().unwrap();
-        o705_detect_reset();
-        assert_eq!(unsafe { o705_detect_result(core::ptr::null_mut(), core::ptr::null_mut(), core::ptr::null_mut()) }, -1);
-        assert_eq!(unsafe { o705_detect_push(core::ptr::null(), 10) }, 0);
+        sbx_detect_reset();
+        assert_eq!(unsafe { sbx_detect_result(core::ptr::null_mut(), core::ptr::null_mut(), core::ptr::null_mut()) }, -1);
+        assert_eq!(unsafe { sbx_detect_push(core::ptr::null(), 10) }, 0);
         // 700 Hz keyed at 60 ms dots and 180 ms dahs: "K" and gaps repeated.
         let unit = 12 * 60; // 60 ms
         let pat = [1, 0, 3, 0, 1, 0, 0, 0, 3, 0, 1, 0, 3, 0, 0, 0, 1, 0, 1, 0, 3, 0, 0, 0];
@@ -130,11 +130,11 @@ mod tests {
         }
         let mut ready = 0;
         for c in audio.chunks(1000) {
-            ready += unsafe { o705_detect_push(c.as_ptr(), c.len() as c_int) };
+            ready += unsafe { sbx_detect_push(c.as_ptr(), c.len() as c_int) };
         }
         assert_eq!(ready, 1);
         let (mut conf, mut f, mut sh) = (0, 0, 0);
-        assert_eq!(unsafe { o705_detect_result(&mut conf, &mut f, &mut sh) }, 2, "CW");
+        assert_eq!(unsafe { sbx_detect_result(&mut conf, &mut f, &mut sh) }, 2, "CW");
         assert!((f - 700).abs() < 15 && sh == 0 && conf >= 50, "freq {f} shift {sh} conf {conf}");
     }
 }

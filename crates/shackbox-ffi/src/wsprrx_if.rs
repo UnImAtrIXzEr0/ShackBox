@@ -1,7 +1,7 @@
-//! C interface for WSPR receive (see `include/open705_wsprrx.h`).
+//! C interface for WSPR receive (see `include/shackbox_wsprrx.h`).
 //!
 //! 12 kHz audio is pushed in from the start of every even UTC minute; at
-//! the end of the slot `o705_wsprrx_finish()` decodes. The receiver (911 kB)
+//! the end of the slot `sbx_wsprrx_finish()` decodes. The receiver (911 kB)
 //! is in the receivers' shared work area (`rxmode_if`): claim it for WSPR
 //! first. Integers and pointers only; one task.
 
@@ -50,9 +50,9 @@ pub struct RxSpot {
 
 /// Begin a slot. Call at the start of an even UTC minute, then push audio
 /// from that instant. Forgets the last slot's spots. 0, or -1 if WSPR does
-/// not hold the work area (`o705_rxmode_claim`).
+/// not hold the work area (`sbx_rxmode_claim`).
 #[no_mangle]
-pub extern "C" fn o705_wsprrx_start() -> c_int {
+pub extern "C" fn sbx_wsprrx_start() -> c_int {
     let s = st();
     s.spots = [None; MAX_SPOTS];
     s.n = 0;
@@ -72,7 +72,7 @@ pub extern "C" fn o705_wsprrx_start() -> c_int {
 /// # Safety
 /// `samples` points to `n` readable values.
 #[no_mangle]
-pub unsafe extern "C" fn o705_wsprrx_push(samples: *const i16, n: u32) {
+pub unsafe extern "C" fn sbx_wsprrx_push(samples: *const i16, n: u32) {
     if samples.is_null() {
         return;
     }
@@ -82,10 +82,10 @@ pub unsafe extern "C" fn o705_wsprrx_push(samples: *const i16, n: u32) {
     }
 }
 
-/// Seconds of audio taken since `o705_wsprrx_start` (0 while WSPR does not
+/// Seconds of audio taken since `sbx_wsprrx_start` (0 while WSPR does not
 /// hold the area).
 #[no_mangle]
-pub extern "C" fn o705_wsprrx_seconds() -> u32 {
+pub extern "C" fn sbx_wsprrx_seconds() -> u32 {
     rxmode_if::wspr().map_or(0, |rx| rx.seconds())
 }
 
@@ -93,7 +93,7 @@ pub extern "C" fn o705_wsprrx_seconds() -> u32 {
 /// call from a low-priority task). Returns the number of spots, 0 if the
 /// slot was too short, -1 if WSPR does not hold the work area.
 #[no_mangle]
-pub extern "C" fn o705_wsprrx_finish() -> c_int {
+pub extern "C" fn sbx_wsprrx_finish() -> c_int {
     let s = st();
     let mut out = [None; MAX_SPOTS];
     let Some(rx) = rxmode_if::wspr() else {
@@ -112,7 +112,7 @@ pub extern "C" fn o705_wsprrx_finish() -> c_int {
 /// # Safety
 /// `out` is valid for one write.
 #[no_mangle]
-pub unsafe extern "C" fn o705_wsprrx_spot(i: c_int, out: *mut RxSpot) -> c_int {
+pub unsafe extern "C" fn sbx_wsprrx_spot(i: c_int, out: *mut RxSpot) -> c_int {
     let s = st();
     let (Some(o), true) = (unsafe { out.as_mut() }, i >= 0 && (i as usize) < s.n) else {
         return -1;
@@ -155,33 +155,33 @@ mod tests {
             .stack_size(16 << 20)
             .spawn(move || {
                 for m in 1..=3 {
-                    rxmode_if::o705_rxmode_release(m);
+                    rxmode_if::sbx_rxmode_release(m);
                 }
                 // Without the work area: nothing taken, nothing decoded.
-                assert_eq!(o705_wsprrx_start(), -1);
-                unsafe { o705_wsprrx_push(audio.as_ptr(), audio.len() as u32) };
-                assert_eq!(o705_wsprrx_seconds(), 0);
-                assert_eq!(o705_wsprrx_finish(), -1);
+                assert_eq!(sbx_wsprrx_start(), -1);
+                unsafe { sbx_wsprrx_push(audio.as_ptr(), audio.len() as u32) };
+                assert_eq!(sbx_wsprrx_seconds(), 0);
+                assert_eq!(sbx_wsprrx_finish(), -1);
 
-                assert_eq!(rxmode_if::o705_rxmode_claim(rxmode_if::O705_RXMODE_WSPR), 0);
-                assert_eq!(o705_wsprrx_start(), 0);
+                assert_eq!(rxmode_if::sbx_rxmode_claim(rxmode_if::SBX_RXMODE_WSPR), 0);
+                assert_eq!(sbx_wsprrx_start(), 0);
                 for c in audio.chunks(777) {
-                    unsafe { o705_wsprrx_push(c.as_ptr(), c.len() as u32) };
+                    unsafe { sbx_wsprrx_push(c.as_ptr(), c.len() as u32) };
                 }
                 // The last frame completes at 119.98 s; the rest is ignored.
-                assert_eq!(o705_wsprrx_seconds(), 119);
-                assert_eq!(o705_wsprrx_finish(), 1);
+                assert_eq!(sbx_wsprrx_seconds(), 119);
+                assert_eq!(sbx_wsprrx_finish(), 1);
                 let mut sp = core::mem::MaybeUninit::<RxSpot>::uninit();
-                assert_eq!(unsafe { o705_wsprrx_spot(0, sp.as_mut_ptr()) }, 0);
+                assert_eq!(unsafe { sbx_wsprrx_spot(0, sp.as_mut_ptr()) }, 0);
                 let sp = unsafe { sp.assume_init() };
                 assert_eq!(&sp.call[..6], b"W1BAW\0");
                 assert_eq!(&sp.grid, b"FN42\0");
                 assert_eq!(sp.dbm, 37);
                 assert!((sp.freq_dhz - 15_000).abs() <= 10, "{}", sp.freq_dhz);
                 assert!(sp.dt_ds.abs() <= 3, "{}", sp.dt_ds);
-                assert_eq!(unsafe { o705_wsprrx_spot(1, sp_ptr()) }, -1);
-                assert_eq!(unsafe { o705_wsprrx_spot(-1, sp_ptr()) }, -1);
-                assert_eq!(rxmode_if::o705_rxmode_release(rxmode_if::O705_RXMODE_WSPR), 0);
+                assert_eq!(unsafe { sbx_wsprrx_spot(1, sp_ptr()) }, -1);
+                assert_eq!(unsafe { sbx_wsprrx_spot(-1, sp_ptr()) }, -1);
+                assert_eq!(rxmode_if::sbx_rxmode_release(rxmode_if::SBX_RXMODE_WSPR), 0);
             })
             .unwrap()
             .join()

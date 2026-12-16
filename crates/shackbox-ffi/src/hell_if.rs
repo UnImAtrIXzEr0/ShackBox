@@ -1,4 +1,4 @@
-//! C interface for Feld Hell (see `include/open705_hell.h`).
+//! C interface for Feld Hell (see `include/shackbox_hell.h`).
 //!
 //! Receive: audio in, columns of seven grey pixels out of a ring. Transmit:
 //! text in, 24 kHz audio samples out. Open705's transmit path takes
@@ -49,7 +49,7 @@ fn tx() -> &'static mut Tx {
 /// Start (or restart) the receiver at `rate_hz` (8000, 12000, 24000 or 48000)
 /// with the tone at `tone_hz` (300..3000). Returns 0, or -1.
 #[no_mangle]
-pub extern "C" fn o705_hell_rx_init(rate_hz: c_int, tone_hz: c_int) -> c_int {
+pub extern "C" fn sbx_hell_rx_init(rate_hz: c_int, tone_hz: c_int) -> c_int {
     if !matches!(rate_hz, 8000 | 12_000 | 24_000 | 48_000) || !(300..=3000).contains(&tone_hz) || tone_hz > rate_hz / 2 - 300 {
         return -1;
     }
@@ -63,7 +63,7 @@ pub extern "C" fn o705_hell_rx_init(rate_hz: c_int, tone_hz: c_int) -> c_int {
 
 /// Move the start of a column one pixel later (call until the picture reads).
 #[no_mangle]
-pub extern "C" fn o705_hell_rx_slip() {
+pub extern "C" fn sbx_hell_rx_slip() {
     if let Some(d) = rx().dec.as_mut() {
         d.slip_one();
     }
@@ -74,7 +74,7 @@ pub extern "C" fn o705_hell_rx_slip() {
 /// # Safety
 /// `x` points to `n` samples.
 #[no_mangle]
-pub unsafe extern "C" fn o705_hell_rx_push(x: *const i16, n: c_int) {
+pub unsafe extern "C" fn sbx_hell_rx_push(x: *const i16, n: c_int) {
     if x.is_null() || n <= 0 {
         return;
     }
@@ -98,7 +98,7 @@ pub unsafe extern "C" fn o705_hell_rx_push(x: *const i16, n: c_int) {
 /// # Safety
 /// `out` points to `7 * max_cols` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_hell_rx_read(out: *mut u8, max_cols: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_hell_rx_read(out: *mut u8, max_cols: c_int) -> c_int {
     if out.is_null() || max_cols <= 0 {
         return 0;
     }
@@ -115,19 +115,19 @@ pub unsafe extern "C" fn o705_hell_rx_read(out: *mut u8, max_cols: c_int) -> c_i
 
 /// 1 while a tone stands above the noise.
 #[no_mangle]
-pub extern "C" fn o705_hell_rx_signal() -> c_int {
+pub extern "C" fn sbx_hell_rx_signal() -> c_int {
     rx().dec.as_ref().is_some_and(|d| d.signal_present()) as c_int
 }
 
 /// Columns dropped because the ring was full.
 #[no_mangle]
-pub extern "C" fn o705_hell_rx_lost() -> c_int {
+pub extern "C" fn sbx_hell_rx_lost() -> c_int {
     rx().lost.min(i32::MAX as u32) as c_int
 }
 
 /// Transmit tone, Hz (300..3000). Returns 0, or -1 while sending.
 #[no_mangle]
-pub extern "C" fn o705_hell_tx_config(tone_hz: c_int) -> c_int {
+pub extern "C" fn sbx_hell_tx_config(tone_hz: c_int) -> c_int {
     if tx().m.busy() || !(300..=3000).contains(&tone_hz) {
         return -1;
     }
@@ -141,7 +141,7 @@ pub extern "C" fn o705_hell_tx_config(tone_hz: c_int) -> c_int {
 /// # Safety
 /// `text` is a NUL-terminated string.
 #[no_mangle]
-pub unsafe extern "C" fn o705_hell_tx_send(text: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_hell_tx_send(text: *const c_char) -> c_int {
     if text.is_null() {
         return 0;
     }
@@ -150,13 +150,13 @@ pub unsafe extern "C" fn o705_hell_tx_send(text: *const c_char) -> c_int {
 
 /// Characters still waiting.
 #[no_mangle]
-pub extern "C" fn o705_hell_tx_queued() -> c_int {
+pub extern "C" fn sbx_hell_tx_queued() -> c_int {
     tx().m.queued() as c_int
 }
 
 /// Begin sending the queue and end when it is out.
 #[no_mangle]
-pub extern "C" fn o705_hell_tx_start() {
+pub extern "C" fn sbx_hell_tx_start() {
     let t = tx();
     t.m.start();
     t.m.stop();
@@ -168,7 +168,7 @@ pub extern "C" fn o705_hell_tx_start() {
 /// # Safety
 /// `out` points to `n` samples.
 #[no_mangle]
-pub unsafe extern "C" fn o705_hell_tx_audio(out: *mut i16, n: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_hell_tx_audio(out: *mut i16, n: c_int) -> c_int {
     if out.is_null() || n <= 0 {
         return 0;
     }
@@ -187,7 +187,7 @@ pub unsafe extern "C" fn o705_hell_tx_audio(out: *mut i16, n: c_int) -> c_int {
 
 /// End now.
 #[no_mangle]
-pub extern "C" fn o705_hell_tx_stop() {
+pub extern "C" fn sbx_hell_tx_stop() {
     tx().m.abort();
 }
 
@@ -200,29 +200,29 @@ mod tests {
     #[test]
     fn text_out_of_tx_comes_back_as_a_picture() {
         let _g = LOCK.lock().unwrap();
-        assert_eq!(o705_hell_rx_init(11_025, 980), -1);
-        assert_eq!(o705_hell_rx_init(12_000, 6000), -1);
-        assert_eq!(o705_hell_rx_init(12_000, 980), 0);
-        assert_eq!(o705_hell_tx_config(100), -1);
-        assert_eq!(o705_hell_tx_config(980), 0);
-        assert_eq!(unsafe { o705_hell_tx_send(c"ab".as_ptr()) }, 2);
-        o705_hell_tx_start();
+        assert_eq!(sbx_hell_rx_init(11_025, 980), -1);
+        assert_eq!(sbx_hell_rx_init(12_000, 6000), -1);
+        assert_eq!(sbx_hell_rx_init(12_000, 980), 0);
+        assert_eq!(sbx_hell_tx_config(100), -1);
+        assert_eq!(sbx_hell_tx_config(980), 0);
+        assert_eq!(unsafe { sbx_hell_tx_send(c"ab".as_ptr()) }, 2);
+        sbx_hell_tx_start();
         let mut audio = vec![0i16; 6000];
         let mut buf = [0i16; 240];
         loop {
-            let n = unsafe { o705_hell_tx_audio(buf.as_mut_ptr(), 240) } as usize;
+            let n = unsafe { sbx_hell_tx_audio(buf.as_mut_ptr(), 240) } as usize;
             audio.extend(buf[..n].iter().step_by(2));
             if n < 240 {
                 break;
             }
         }
         audio.extend(vec![0i16; 6000]);
-        assert_eq!(unsafe { o705_hell_tx_audio(buf.as_mut_ptr(), 240) }, 0);
+        assert_eq!(unsafe { sbx_hell_tx_audio(buf.as_mut_ptr(), 240) }, 0);
         let (mut cols, mut got) = (0, 0u32);
         let mut c = [0u8; 7 * 8];
         for chunk in audio.chunks(500) {
-            unsafe { o705_hell_rx_push(chunk.as_ptr(), chunk.len() as c_int) };
-            let n = unsafe { o705_hell_rx_read(c.as_mut_ptr(), 8) } as usize;
+            unsafe { sbx_hell_rx_push(chunk.as_ptr(), chunk.len() as c_int) };
+            let n = unsafe { sbx_hell_rx_read(c.as_mut_ptr(), 8) } as usize;
             cols += n;
             got += c[..n * 7].iter().filter(|&&v| v > 127).count() as u32;
         }
@@ -233,22 +233,22 @@ mod tests {
         let first_column = hell::font::glyph(b'A').unwrap().iter().filter(|&&r| r & 0b10000 != 0).count() as u32;
         assert!(cols >= 13, "{cols} columns");
         assert!(got <= want && got >= want - first_column, "{got} lit pixels, font has {want}");
-        assert_eq!(o705_hell_rx_lost(), 0);
-        assert_eq!(o705_hell_tx_queued(), 0);
+        assert_eq!(sbx_hell_rx_lost(), 0);
+        assert_eq!(sbx_hell_tx_queued(), 0);
     }
 
     #[test]
     fn null_pointers_and_stop_are_safe() {
         let _g = LOCK.lock().unwrap();
-        o705_hell_rx_init(8000, 980);
+        sbx_hell_rx_init(8000, 980);
         unsafe {
-            o705_hell_rx_push(core::ptr::null(), 4);
-            assert_eq!(o705_hell_rx_read(core::ptr::null_mut(), 4), 0);
-            assert_eq!(o705_hell_tx_send(core::ptr::null()), 0);
-            assert_eq!(o705_hell_tx_audio(core::ptr::null_mut(), 4), 0);
+            sbx_hell_rx_push(core::ptr::null(), 4);
+            assert_eq!(sbx_hell_rx_read(core::ptr::null_mut(), 4), 0);
+            assert_eq!(sbx_hell_tx_send(core::ptr::null()), 0);
+            assert_eq!(sbx_hell_tx_audio(core::ptr::null_mut(), 4), 0);
         }
-        o705_hell_tx_stop();
-        o705_hell_rx_slip();
-        assert_eq!(o705_hell_rx_signal(), 0);
+        sbx_hell_tx_stop();
+        sbx_hell_rx_slip();
+        assert_eq!(sbx_hell_rx_signal(), 0);
     }
 }

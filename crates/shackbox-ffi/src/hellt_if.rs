@@ -1,5 +1,5 @@
 //! C interface for full-resolution Feld Hell receive (see
-//! `include/open705_hellt.h`): 14 slots a column at 245 slots a second, as
+//! `include/shackbox_hellt.h`): 14 slots a column at 245 slots a second, as
 //! the real signals are sent. Receive only; audio in, columns of 14 grey
 //! slots out of a ring. Integers and pointers only; one task.
 
@@ -32,7 +32,7 @@ fn rx() -> &'static mut Rx {
 /// Start (or restart) the receiver at `rate_hz` (8000, 12000, 24000 or
 /// 48000) with the tone at `tone_hz` (300..3000). Returns 0, or -1.
 #[no_mangle]
-pub extern "C" fn o705_hellt_rx_init(rate_hz: c_int, tone_hz: c_int) -> c_int {
+pub extern "C" fn sbx_hellt_rx_init(rate_hz: c_int, tone_hz: c_int) -> c_int {
     if !matches!(rate_hz, 8000 | 12_000 | 24_000 | 48_000) || !(300..=3000).contains(&tone_hz) || tone_hz > rate_hz / 2 - 300 {
         return -1;
     }
@@ -46,7 +46,7 @@ pub extern "C" fn o705_hellt_rx_init(rate_hz: c_int, tone_hz: c_int) -> c_int {
 
 /// Move the start of a column one slot later (14 slips come back round).
 #[no_mangle]
-pub extern "C" fn o705_hellt_rx_slip() {
+pub extern "C" fn sbx_hellt_rx_slip() {
     if let Some(d) = rx().dec.as_mut() {
         d.slip_one();
     }
@@ -57,7 +57,7 @@ pub extern "C" fn o705_hellt_rx_slip() {
 /// # Safety
 /// `x` points to `n` samples.
 #[no_mangle]
-pub unsafe extern "C" fn o705_hellt_rx_push(x: *const i16, n: c_int) {
+pub unsafe extern "C" fn sbx_hellt_rx_push(x: *const i16, n: c_int) {
     if x.is_null() || n <= 0 {
         return;
     }
@@ -81,7 +81,7 @@ pub unsafe extern "C" fn o705_hellt_rx_push(x: *const i16, n: c_int) {
 /// # Safety
 /// `out` points to `14 * max_cols` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_hellt_rx_read(out: *mut u8, max_cols: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_hellt_rx_read(out: *mut u8, max_cols: c_int) -> c_int {
     if out.is_null() || max_cols <= 0 {
         return 0;
     }
@@ -98,13 +98,13 @@ pub unsafe extern "C" fn o705_hellt_rx_read(out: *mut u8, max_cols: c_int) -> c_
 
 /// 1 while a tone stands above the noise.
 #[no_mangle]
-pub extern "C" fn o705_hellt_rx_signal() -> c_int {
+pub extern "C" fn sbx_hellt_rx_signal() -> c_int {
     rx().dec.as_ref().is_some_and(|d| d.signal_present()) as c_int
 }
 
 /// Columns dropped because the ring was full.
 #[no_mangle]
-pub extern "C" fn o705_hellt_rx_lost() -> c_int {
+pub extern "C" fn sbx_hellt_rx_lost() -> c_int {
     rx().lost.min(i32::MAX as u32) as c_int
 }
 
@@ -135,23 +135,23 @@ mod tests {
     #[test]
     fn settings_are_checked_and_a_picture_comes_through_the_ring() {
         let _g = LOCK.lock().unwrap();
-        assert_eq!(o705_hellt_rx_init(11_025, 1000), -1);
-        assert_eq!(o705_hellt_rx_init(8000, 100), -1);
-        assert_eq!(o705_hellt_rx_init(8000, 1000), 0);
+        assert_eq!(sbx_hellt_rx_init(11_025, 1000), -1);
+        assert_eq!(sbx_hellt_rx_init(8000, 100), -1);
+        assert_eq!(sbx_hellt_rx_init(8000, 1000), 0);
         // A tall stroke in every column from slot 2 to slot 11.
         let cols = vec![0b0000_1111_1111_1100u16; 16];
         let a = audio(&cols);
         let mut best = 0;
         for slip in 0..14 {
-            assert_eq!(o705_hellt_rx_init(8000, 1000), 0);
+            assert_eq!(sbx_hellt_rx_init(8000, 1000), 0);
             for _ in 0..slip {
-                o705_hellt_rx_slip();
+                sbx_hellt_rx_slip();
             }
             let mut got = Vec::new();
             let mut c = [0u8; 14 * 8];
             for chunk in a.chunks(500) {
-                unsafe { o705_hellt_rx_push(chunk.as_ptr(), chunk.len() as c_int) };
-                let n = unsafe { o705_hellt_rx_read(c.as_mut_ptr(), 8) } as usize;
+                unsafe { sbx_hellt_rx_push(chunk.as_ptr(), chunk.len() as c_int) };
+                let n = unsafe { sbx_hellt_rx_read(c.as_mut_ptr(), 8) } as usize;
                 got.extend(c[..n * 14].chunks(14).map(|x| x.to_vec()));
             }
             // Columns that read the stroke in its place: lit from slot 2
@@ -160,18 +160,18 @@ mod tests {
             best = best.max(ok);
         }
         assert!(best >= 12, "{best} of 16 columns read right at the best slip");
-        assert_eq!(o705_hellt_rx_lost(), 0);
+        assert_eq!(sbx_hellt_rx_lost(), 0);
     }
 
     #[test]
     fn null_pointers_and_no_receiver_are_safe() {
         let _g = LOCK.lock().unwrap();
-        o705_hellt_rx_init(8000, 1000);
+        sbx_hellt_rx_init(8000, 1000);
         unsafe {
-            o705_hellt_rx_push(core::ptr::null(), 4);
-            assert_eq!(o705_hellt_rx_read(core::ptr::null_mut(), 4), 0);
+            sbx_hellt_rx_push(core::ptr::null(), 4);
+            assert_eq!(sbx_hellt_rx_read(core::ptr::null_mut(), 4), 0);
         }
-        o705_hellt_rx_slip();
-        assert_eq!(o705_hellt_rx_signal(), 0);
+        sbx_hellt_rx_slip();
+        assert_eq!(sbx_hellt_rx_signal(), 0);
     }
 }

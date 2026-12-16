@@ -1,8 +1,8 @@
-//! C interface for the logbook (see `include/open705_log.h`).
+//! C interface for the logbook (see `include/shackbox_log.h`).
 //!
 //! The log lives in RAM (256 contacts). The ARM side appends each record to
-//! a file on the SD card as it is made (`o705_log_record`), and reloads the
-//! file at start (`o705_log_load`). Integers and pointers only; one task.
+//! a file on the SD card as it is made (`sbx_log_record`), and reloads the
+//! file at start (`sbx_log_load`). Integers and pointers only; one task.
 
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, CStr};
@@ -54,7 +54,7 @@ fn code(r: Reject) -> c_int {
 /// # Safety
 /// `call` is NUL-terminated or null.
 #[no_mangle]
-pub unsafe extern "C" fn o705_log_set_call(call: *const c_char) {
+pub unsafe extern "C" fn sbx_log_set_call(call: *const c_char) {
     let s = st();
     let c = unsafe { text(call) };
     let n = c.len().min(s.my_call.len());
@@ -64,7 +64,7 @@ pub unsafe extern "C" fn o705_log_set_call(call: *const c_char) {
 
 /// Forget every contact (the file on the card is not touched).
 #[no_mangle]
-pub extern "C" fn o705_log_clear() {
+pub extern "C" fn sbx_log_clear() {
     st().log = Log::new();
 }
 
@@ -106,12 +106,12 @@ pub struct Entry {
 
 /// Add a contact. 0, or a negative code: -1 bad call, -2 bad date, -3 bad
 /// time, -4 no mode, -5 log full. A dupe is added (it happened); see
-/// `o705_log_is_dupe` to warn before logging it.
+/// `sbx_log_is_dupe` to warn before logging it.
 ///
 /// # Safety
 /// `e` points to a filled-in entry; its strings are NUL-terminated or null.
 #[no_mangle]
-pub unsafe extern "C" fn o705_log_add(e: *const Entry) -> c_int {
+pub unsafe extern "C" fn sbx_log_add(e: *const Entry) -> c_int {
     let Some(e) = (unsafe { e.as_ref() }) else {
         return -1;
     };
@@ -135,7 +135,7 @@ pub unsafe extern "C" fn o705_log_add(e: *const Entry) -> c_int {
 /// # Safety
 /// Strings are NUL-terminated or null.
 #[no_mangle]
-pub unsafe extern "C" fn o705_log_is_dupe(
+pub unsafe extern "C" fn sbx_log_is_dupe(
     call: *const c_char,
     date: u32,
     freq_hz: u32,
@@ -147,7 +147,7 @@ pub unsafe extern "C" fn o705_log_is_dupe(
 
 /// Contacts held.
 #[no_mangle]
-pub extern "C" fn o705_log_count() -> c_int {
+pub extern "C" fn sbx_log_count() -> c_int {
     st().log.len() as c_int
 }
 
@@ -156,7 +156,7 @@ pub extern "C" fn o705_log_count() -> c_int {
 /// # Safety
 /// `park` is NUL-terminated or null.
 #[no_mangle]
-pub unsafe extern "C" fn o705_log_unique(date: u32, park: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_log_unique(date: u32, park: *const c_char) -> c_int {
     let mut p = logbook::Field::<10>::new();
     p.set_upper(unsafe { text(park) });
     st().log.count_unique(date, p.as_bytes()) as c_int
@@ -167,7 +167,7 @@ pub unsafe extern "C" fn o705_log_unique(date: u32, park: *const c_char) -> c_in
 /// # Safety
 /// `out` has room for `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_log_header(out: *mut u8, cap: u32) -> c_int {
+pub unsafe extern "C" fn sbx_log_header(out: *mut u8, cap: u32) -> c_int {
     if out.is_null() {
         return -1;
     }
@@ -182,7 +182,7 @@ pub unsafe extern "C" fn o705_log_header(out: *mut u8, cap: u32) -> c_int {
 /// # Safety
 /// `out` has room for `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_log_record(index: u32, out: *mut u8, cap: u32) -> c_int {
+pub unsafe extern "C" fn sbx_log_record(index: u32, out: *mut u8, cap: u32) -> c_int {
     let s = st();
     let (Some(q), false) = (s.log.get(index as usize), out.is_null()) else {
         return -1;
@@ -198,7 +198,7 @@ pub unsafe extern "C" fn o705_log_record(index: u32, out: *mut u8, cap: u32) -> 
 /// # Safety
 /// `data` holds `len` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_log_load(data: *const u8, len: u32) -> c_int {
+pub unsafe extern "C" fn sbx_log_load(data: *const u8, len: u32) -> c_int {
     if data.is_null() {
         return 0;
     }
@@ -223,8 +223,8 @@ pub(crate) mod tests {
     #[test]
     fn a_log_saved_as_adif_loads_back_the_same() {
         let _g = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        o705_log_clear();
-        unsafe { o705_log_set_call(c"W1BAW".as_ptr()) };
+        sbx_log_clear();
+        unsafe { sbx_log_set_call(c"W1BAW".as_ptr()) };
         let none = core::ptr::null();
         let entry = |call: &'static core::ffi::CStr, hz, mode: &'static core::ffi::CStr| Entry {
             call: call.as_ptr(),
@@ -240,28 +240,28 @@ pub(crate) mod tests {
             their_park: none,
         };
         for e in [entry(c"K1ABC", 14_062_000, c"CW"), entry(c"N0CALL", 144_489_000, c"WSPR")] {
-            assert_eq!(unsafe { o705_log_add(&e) }, 0);
+            assert_eq!(unsafe { sbx_log_add(&e) }, 0);
         }
-        assert_eq!(unsafe { o705_log_is_dupe(c"k1abc".as_ptr(), 20261215, 14_030_000, c"cw".as_ptr()) }, 1);
-        assert_eq!(unsafe { o705_log_unique(20261215, c"K-1234".as_ptr()) }, 2);
+        assert_eq!(unsafe { sbx_log_is_dupe(c"k1abc".as_ptr(), 20261215, 14_030_000, c"cw".as_ptr()) }, 1);
+        assert_eq!(unsafe { sbx_log_unique(20261215, c"K-1234".as_ptr()) }, 2);
 
         let mut file = [0u8; 2000];
-        let mut n = unsafe { o705_log_header(file.as_mut_ptr(), 2000) } as usize;
+        let mut n = unsafe { sbx_log_header(file.as_mut_ptr(), 2000) } as usize;
         for i in 0..2 {
-            let m = unsafe { o705_log_record(i, file[n..].as_mut_ptr(), (2000 - n) as u32) };
+            let m = unsafe { sbx_log_record(i, file[n..].as_mut_ptr(), (2000 - n) as u32) };
             assert!(m > 0);
             n += m as usize;
         }
-        assert_eq!(unsafe { o705_log_record(2, file[n..].as_mut_ptr(), 500) }, -1);
-        assert_eq!(unsafe { o705_log_record(0, file.as_mut_ptr(), 10) }, -1, "too small");
+        assert_eq!(unsafe { sbx_log_record(2, file[n..].as_mut_ptr(), 500) }, -1);
+        assert_eq!(unsafe { sbx_log_record(0, file.as_mut_ptr(), 10) }, -1, "too small");
 
-        o705_log_clear();
-        assert_eq!(o705_log_count(), 0);
-        assert_eq!(unsafe { o705_log_load(file.as_ptr(), n as u32) }, 2);
-        assert_eq!(unsafe { o705_log_unique(20261215, c"K-1234".as_ptr()) }, 2);
+        sbx_log_clear();
+        assert_eq!(sbx_log_count(), 0);
+        assert_eq!(unsafe { sbx_log_load(file.as_ptr(), n as u32) }, 2);
+        assert_eq!(unsafe { sbx_log_unique(20261215, c"K-1234".as_ptr()) }, 2);
         let bad = entry(c"K1", 0, c"CW");
-        assert_eq!(unsafe { o705_log_add(&bad) }, -1);
-        assert_eq!(unsafe { o705_log_add(core::ptr::null()) }, -1);
-        o705_log_clear();
+        assert_eq!(unsafe { sbx_log_add(&bad) }, -1);
+        assert_eq!(unsafe { sbx_log_add(core::ptr::null()) }, -1);
+        sbx_log_clear();
     }
 }

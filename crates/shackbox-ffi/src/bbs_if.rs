@@ -1,7 +1,7 @@
-//! C interface for the personal BBS (see `include/open705_bbs.h`).
+//! C interface for the personal BBS (see `include/shackbox_bbs.h`).
 //!
 //! The BBS runs on the AX.25 link (`ax25_if`): the link's callsign is the
-//! BBS's. `o705_bbs_poll` does everything; call it every 100 ms or so from
+//! BBS's. `sbx_bbs_poll` does everything; call it every 100 ms or so from
 //! the task that runs the modes.
 //!
 //! Safety rules built in: the BBS answers connections only while the dial
@@ -10,7 +10,7 @@
 //! caller if the frequency moves out of it, and sends a station ID at the
 //! end of each contact and at least every ten minutes while transmitting.
 //!
-//! Messages live behind `o705_bbs_store_ops` (the SD card, in the radio);
+//! Messages live behind `sbx_bbs_store_ops` (the SD card, in the radio);
 //! with none set, 16 messages are kept in RAM and lost at power-off.
 //! Integers and pointers only; one task, never an interrupt.
 
@@ -31,7 +31,7 @@ use core::ffi::{c_char, c_int, c_void, CStr};
 /// body's lines end in CR (0x0D).
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct O705BbsMsg {
+pub struct SbxBbsMsg {
     pub number: u16,
     pub read: u8,
     pub from: [c_char; 10],
@@ -44,13 +44,13 @@ pub struct O705BbsMsg {
 /// for success and non-zero for failure, except `count`.
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct O705BbsStoreOps {
+pub struct SbxBbsStoreOps {
     pub ctx: *mut c_void,
     pub count: Option<unsafe extern "C" fn(ctx: *mut c_void) -> c_int>,
     /// Message `i` into `out`.
-    pub load: Option<unsafe extern "C" fn(ctx: *mut c_void, i: c_int, out: *mut O705BbsMsg) -> c_int>,
+    pub load: Option<unsafe extern "C" fn(ctx: *mut c_void, i: c_int, out: *mut SbxBbsMsg) -> c_int>,
     /// Add `m` and set `m->number`.
-    pub add: Option<unsafe extern "C" fn(ctx: *mut c_void, m: *mut O705BbsMsg) -> c_int>,
+    pub add: Option<unsafe extern "C" fn(ctx: *mut c_void, m: *mut SbxBbsMsg) -> c_int>,
     pub remove: Option<unsafe extern "C" fn(ctx: *mut c_void, i: c_int) -> c_int>,
     pub set_read: Option<unsafe extern "C" fn(ctx: *mut c_void, i: c_int) -> c_int>,
 }
@@ -70,8 +70,8 @@ fn put_cstr<const N: usize>(dst: &mut [c_char; N], src: &[u8]) {
     dst[n] = 0;
 }
 
-fn to_c(m: &Message) -> O705BbsMsg {
-    let mut c = O705BbsMsg {
+fn to_c(m: &Message) -> SbxBbsMsg {
+    let mut c = SbxBbsMsg {
         number: m.number,
         read: m.read as u8,
         from: [0; 10],
@@ -86,7 +86,7 @@ fn to_c(m: &Message) -> O705BbsMsg {
     c
 }
 
-fn from_c(c: &O705BbsMsg) -> Message {
+fn from_c(c: &SbxBbsMsg) -> Message {
     let mut m = Message::new();
     m.number = c.number;
     m.read = c.read != 0;
@@ -104,7 +104,7 @@ fn from_c(c: &O705BbsMsg) -> Message {
     m
 }
 
-struct CStore(O705BbsStoreOps);
+struct CStore(SbxBbsStoreOps);
 
 impl Store for CStore {
     fn count(&self) -> usize {
@@ -169,7 +169,7 @@ struct Inner {
     id: IdTimer,
     id_pending: bool,
     mem: MemStore<16>,
-    ops: Option<O705BbsStoreOps>,
+    ops: Option<SbxBbsStoreOps>,
     ranges: [Range; MAX_RANGES],
     n_ranges: usize,
 }
@@ -288,13 +288,13 @@ fn addr_call(a: &Addr) -> Call {
 // ---- setup ---------------------------------------------------------------
 
 /// Turn the BBS on for owner `owner` ("W1BAW": who reads all the mail).
-/// The BBS's own call is the AX.25 link's (`o705_ax25_set_call`), set it
+/// The BBS's own call is the AX.25 link's (`sbx_ax25_set_call`), set it
 /// first. 0, or -1 for a bad call or no AX.25 call.
 ///
 /// # Safety
 /// `owner` is NUL-terminated.
 #[no_mangle]
-pub unsafe extern "C" fn o705_bbs_enable(owner: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_bbs_enable(owner: *const c_char) -> c_int {
     if owner.is_null() {
         return -1;
     }
@@ -322,7 +322,7 @@ pub unsafe extern "C" fn o705_bbs_enable(owner: *const c_char) -> c_int {
 /// Turn the BBS off: no more connections are accepted, a caller is
 /// disconnected.
 #[no_mangle]
-pub extern "C" fn o705_bbs_disable() {
+pub extern "C" fn sbx_bbs_disable() {
     let s = st();
     s.enabled = false;
     set_listen(s, false);
@@ -337,11 +337,11 @@ pub extern "C" fn o705_bbs_disable() {
     }
 }
 
-/// Serve callers on the four-link switch (`open705_axsw.h`: set its call
+/// Serve callers on the four-link switch (`shackbox_axsw.h`: set its call
 /// and use its tick) instead of the single link, one session each. Only
 /// while the BBS is off. 0, or -1.
 #[no_mangle]
-pub extern "C" fn o705_bbs_use_switch(on: c_int) -> c_int {
+pub extern "C" fn sbx_bbs_use_switch(on: c_int) -> c_int {
     let s = st();
     if s.enabled {
         return -1;
@@ -352,13 +352,13 @@ pub extern "C" fn o705_bbs_use_switch(on: c_int) -> c_int {
 
 /// The dial frequency, Hz (0 if unknown, which counts as not allowed).
 #[no_mangle]
-pub extern "C" fn o705_bbs_set_frequency(hz: u32) {
+pub extern "C" fn sbx_bbs_set_frequency(hz: u32) {
     st().freq_hz = hz;
 }
 
 /// Forget the allowed-frequency list (nothing allowed until added).
 #[no_mangle]
-pub extern "C" fn o705_bbs_allow_clear() {
+pub extern "C" fn sbx_bbs_allow_clear() {
     let s = st();
     s.n_ranges = 0;
     s.lock.set(&[]);
@@ -369,7 +369,7 @@ pub extern "C" fn o705_bbs_allow_clear() {
 /// rules for your licence class and country first. 0, or -1 if full or
 /// backwards.
 #[no_mangle]
-pub extern "C" fn o705_bbs_allow_add(low_hz: u32, high_hz: u32) -> c_int {
+pub extern "C" fn sbx_bbs_allow_add(low_hz: u32, high_hz: u32) -> c_int {
     let s = st();
     if s.n_ranges == MAX_RANGES || low_hz > high_hz {
         return -1;
@@ -383,10 +383,10 @@ pub extern "C" fn o705_bbs_allow_add(low_hz: u32, high_hz: u32) -> c_int {
 /// Add the HF segments 47 CFR 97.221(b) names for automatically controlled
 /// data (nine of them; see docs/PART97.md). Off until the operator calls this:
 /// check that your licence class and country allow data there. Replaces nothing:
-/// call `o705_bbs_allow_clear()` first to get HF only. 0, or -1 if there is
+/// call `sbx_bbs_allow_clear()` first to get HF only. 0, or -1 if there is
 /// no room (nothing is added then).
 #[no_mangle]
-pub extern "C" fn o705_bbs_allow_hf_automatic() -> c_int {
+pub extern "C" fn sbx_bbs_allow_hf_automatic() -> c_int {
     let s = st();
     if s.n_ranges + HF_AUTOMATIC.len() > MAX_RANGES {
         return -1;
@@ -404,9 +404,9 @@ pub extern "C" fn o705_bbs_allow_hf_automatic() -> c_int {
 /// connected. 0 or -1.
 ///
 /// # Safety
-/// `ops` is NULL or points to a valid `o705_bbs_store_ops`.
+/// `ops` is NULL or points to a valid `sbx_bbs_store_ops`.
 #[no_mangle]
-pub unsafe extern "C" fn o705_bbs_set_store(ops: *const O705BbsStoreOps) -> c_int {
+pub unsafe extern "C" fn sbx_bbs_set_store(ops: *const SbxBbsStoreOps) -> c_int {
     let s = st();
     if s.slots.iter().any(|k| k.session.as_ref().is_some_and(|x| x.active())) {
         return -1;
@@ -421,13 +421,13 @@ pub unsafe extern "C" fn o705_bbs_set_store(ops: *const O705BbsStoreOps) -> c_in
 
 /// Callers connected (0 or 1 on the single link, up to 4 on the switch).
 #[no_mangle]
-pub extern "C" fn o705_bbs_busy() -> c_int {
+pub extern "C" fn sbx_bbs_busy() -> c_int {
     st().slots.iter().filter(|k| k.session.as_ref().is_some_and(|x| x.active())).count() as c_int
 }
 
 /// 1 if the dial frequency is inside the allowed list.
 #[no_mangle]
-pub extern "C" fn o705_bbs_allowed() -> c_int {
+pub extern "C" fn sbx_bbs_allowed() -> c_int {
     let s = st();
     (s.freq_hz != 0 && s.lock.allows(s.freq_hz)) as c_int
 }
@@ -436,7 +436,7 @@ pub extern "C" fn o705_bbs_allowed() -> c_int {
 
 /// Run the BBS for `dt_ms` of time. Call every 100 ms or so.
 #[no_mangle]
-pub extern "C" fn o705_bbs_poll(dt_ms: c_int) {
+pub extern "C" fn sbx_bbs_poll(dt_ms: c_int) {
     let s = st();
     if !s.enabled {
         return;

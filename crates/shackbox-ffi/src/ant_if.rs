@@ -1,4 +1,4 @@
-//! C interface for the antenna SWR sweep (see `include/open705_antenna.h`).
+//! C interface for the antenna SWR sweep (see `include/shackbox_antenna.h`).
 //!
 //! Only the logic: it tells the radio code what to do (set a frequency and
 //! transmit, or stop) and takes the SWR meter's reading. Setting the power
@@ -41,14 +41,14 @@ fn st() -> &'static mut Inner {
 
 /// Forget the allowed ranges: nothing can be swept until some are added.
 #[no_mangle]
-pub extern "C" fn o705_ant_allow_clear() {
+pub extern "C" fn sbx_ant_allow_clear() {
     st().n_allowed = 0;
 }
 
 /// Allow sweeping `low_hz`..`high_hz` (a band you may transmit in). 0, or
 /// -1 if the list is full or the range is backwards.
 #[no_mangle]
-pub extern "C" fn o705_ant_allow_add(low_hz: u32, high_hz: u32) -> c_int {
+pub extern "C" fn sbx_ant_allow_add(low_hz: u32, high_hz: u32) -> c_int {
     let s = st();
     if s.n_allowed == MAX_RANGES || low_hz > high_hz {
         return -1;
@@ -61,7 +61,7 @@ pub extern "C" fn o705_ant_allow_add(low_hz: u32, high_hz: u32) -> c_int {
 /// SWR (tenths) at or above which three readings in a row stop the sweep
 /// (default 100 = 10:1). 10..=1000.
 #[no_mangle]
-pub extern "C" fn o705_ant_set_trip(swr_x10: c_int) {
+pub extern "C" fn sbx_ant_set_trip(swr_x10: c_int) {
     st().trip_x10 = swr_x10.clamp(10, 1000) as u16;
 }
 
@@ -69,7 +69,7 @@ pub extern "C" fn o705_ant_set_trip(swr_x10: c_int) {
 /// 101), -2 not inside an allowed range, -3 more than 10 s of carrier in
 /// all (points times settle time).
 #[no_mangle]
-pub extern "C" fn o705_ant_plan(
+pub extern "C" fn sbx_ant_plan(
     start_hz: u32,
     stop_hz: u32,
     points: c_int,
@@ -93,7 +93,7 @@ pub extern "C" fn o705_ant_plan(
 
 /// Begin the planned sweep. 0, or -1 if there is no plan or one is running.
 #[no_mangle]
-pub extern "C" fn o705_ant_start() -> c_int {
+pub extern "C" fn sbx_ant_start() -> c_int {
     let s = st();
     match s.plan {
         Some(p) if s.sweep.state() != State::Running => {
@@ -106,16 +106,16 @@ pub extern "C" fn o705_ant_start() -> c_int {
 
 /// Stop now; the next tick says unkey (2).
 #[no_mangle]
-pub extern "C" fn o705_ant_abort() {
+pub extern "C" fn sbx_ant_abort() {
     st().sweep.abort();
 }
 
 /// Advance `dt_ms` with the latest SWR meter reading (tenths). Returns what
-/// to do: 0 nothing; 1 set the frequency `o705_ant_freq_hz()` and transmit
+/// to do: 0 nothing; 1 set the frequency `sbx_ant_freq_hz()` and transmit
 /// (stay keyed if already); 2 stop transmitting. Call every few ms while
-/// `o705_ant_state()` is 1, and once more after it changes to get the stop.
+/// `sbx_ant_state()` is 1, and once more after it changes to get the stop.
 #[no_mangle]
-pub extern "C" fn o705_ant_tick(dt_ms: c_int, swr_x10: c_int) -> c_int {
+pub extern "C" fn sbx_ant_tick(dt_ms: c_int, swr_x10: c_int) -> c_int {
     let s = st();
     let swr = swr_x10.clamp(0, 999) as u16;
     match s.sweep.tick(dt_ms.max(0) as u32, swr) {
@@ -130,14 +130,14 @@ pub extern "C" fn o705_ant_tick(dt_ms: c_int, swr_x10: c_int) -> c_int {
 
 /// The frequency a tick result of 1 asked for.
 #[no_mangle]
-pub extern "C" fn o705_ant_freq_hz() -> u32 {
+pub extern "C" fn sbx_ant_freq_hz() -> u32 {
     st().key_hz
 }
 
 /// 0 idle, 1 running, 2 done, 3 aborted, 4 stopped by the trip level (no
 /// antenna, or a short).
 #[no_mangle]
-pub extern "C" fn o705_ant_state() -> c_int {
+pub extern "C" fn sbx_ant_state() -> c_int {
     match st().sweep.state() {
         State::Idle => 0,
         State::Running => 1,
@@ -149,13 +149,13 @@ pub extern "C" fn o705_ant_state() -> c_int {
 
 /// Readings taken so far.
 #[no_mangle]
-pub extern "C" fn o705_ant_count() -> c_int {
+pub extern "C" fn sbx_ant_count() -> c_int {
     st().sweep.readings().len() as c_int
 }
 
 /// SWR (tenths) at point `i`, or -1 if not taken.
 #[no_mangle]
-pub extern "C" fn o705_ant_reading(i: c_int) -> c_int {
+pub extern "C" fn sbx_ant_reading(i: c_int) -> c_int {
     st().sweep
         .readings()
         .get(usize::try_from(i).unwrap_or(usize::MAX))
@@ -164,7 +164,7 @@ pub extern "C" fn o705_ant_reading(i: c_int) -> c_int {
 
 /// Frequency of point `i`, Hz; 0 if there is no plan or `i` is out of range.
 #[no_mangle]
-pub extern "C" fn o705_ant_point_hz(i: c_int) -> u32 {
+pub extern "C" fn sbx_ant_point_hz(i: c_int) -> u32 {
     match (st().plan, usize::try_from(i)) {
         (Some(p), Ok(i)) if i < p.points as usize => p.freq_hz(i),
         _ => 0,
@@ -173,7 +173,7 @@ pub extern "C" fn o705_ant_point_hz(i: c_int) -> u32 {
 
 /// What the readings so far say.
 #[repr(C)]
-pub struct O705AntSummary {
+pub struct SbxAntSummary {
     pub min_index: i32,
     pub min_hz: u32,
     /// Tenths.
@@ -190,9 +190,9 @@ pub struct O705AntSummary {
 /// Summarise the readings so far. 0, or -1 if there are none.
 ///
 /// # Safety
-/// `out` points to an `O705AntSummary`.
+/// `out` points to an `SbxAntSummary`.
 #[no_mangle]
-pub unsafe extern "C" fn o705_ant_summary(out: *mut O705AntSummary) -> c_int {
+pub unsafe extern "C" fn sbx_ant_summary(out: *mut SbxAntSummary) -> c_int {
     let s = st();
     let (Some(plan), false) = (s.plan, out.is_null()) else {
         return -1;
@@ -201,7 +201,7 @@ pub unsafe extern "C" fn o705_ant_summary(out: *mut O705AntSummary) -> c_int {
         return -1;
     };
     unsafe {
-        out.write(O705AntSummary {
+        out.write(SbxAntSummary {
             min_index: sum.min_index as i32,
             min_hz: sum.min_hz,
             min_swr_x10: sum.min_swr_x10 as i32,
@@ -216,7 +216,7 @@ pub unsafe extern "C" fn o705_ant_summary(out: *mut O705AntSummary) -> c_int {
 
 /// Most points in a sweep (for sizing arrays).
 #[no_mangle]
-pub extern "C" fn o705_ant_max_points() -> c_int {
+pub extern "C" fn sbx_ant_max_points() -> c_int {
     MAX_POINTS as c_int
 }
 
@@ -228,12 +228,12 @@ mod tests {
 
     /// Run a planned sweep against a meter like a 2 m antenna at 145 MHz.
     fn run(meter: impl Fn(u32) -> c_int) -> (Vec<c_int>, u32) {
-        assert_eq!(o705_ant_start(), 0);
+        assert_eq!(sbx_ant_start(), 0);
         let (mut cmds, mut f) = (Vec::new(), 0u32);
         for _ in 0..20_000 {
-            let c = o705_ant_tick(5, meter(f));
+            let c = sbx_ant_tick(5, meter(f));
             if c == 1 {
-                f = o705_ant_freq_hz();
+                f = sbx_ant_freq_hz();
             }
             if c != 0 {
                 cmds.push(c);
@@ -248,56 +248,56 @@ mod tests {
     #[test]
     fn nothing_is_allowed_until_ranges_are_added() {
         let _g = LOCK.lock().unwrap();
-        o705_ant_allow_clear();
-        assert_eq!(o705_ant_plan(144_000_000, 146_000_000, 21, 30), -2);
-        assert_eq!(o705_ant_allow_add(5, 1), -1);
-        assert_eq!(o705_ant_allow_add(144_000_000, 148_000_000), 0);
-        assert_eq!(o705_ant_plan(144_000_000, 146_000_000, 21, 30), 0);
-        assert_eq!(o705_ant_plan(100_000_000, 101_000_000, 21, 30), -2);
-        assert_eq!(o705_ant_plan(146_000_000, 144_000_000, 21, 30), -1);
-        assert_eq!(o705_ant_plan(144_000_000, 146_000_000, 101, 200), -3);
-        assert_eq!(o705_ant_plan(144_000_000, 146_000_000, -4, 30), -1);
+        sbx_ant_allow_clear();
+        assert_eq!(sbx_ant_plan(144_000_000, 146_000_000, 21, 30), -2);
+        assert_eq!(sbx_ant_allow_add(5, 1), -1);
+        assert_eq!(sbx_ant_allow_add(144_000_000, 148_000_000), 0);
+        assert_eq!(sbx_ant_plan(144_000_000, 146_000_000, 21, 30), 0);
+        assert_eq!(sbx_ant_plan(100_000_000, 101_000_000, 21, 30), -2);
+        assert_eq!(sbx_ant_plan(146_000_000, 144_000_000, 21, 30), -1);
+        assert_eq!(sbx_ant_plan(144_000_000, 146_000_000, 101, 200), -3);
+        assert_eq!(sbx_ant_plan(144_000_000, 146_000_000, -4, 30), -1);
     }
 
     #[test]
     fn a_sweep_and_its_summary_through_the_c_interface() {
         let _g = LOCK.lock().unwrap();
-        o705_ant_allow_clear();
-        o705_ant_allow_add(144_000_000, 148_000_000);
-        o705_ant_set_trip(100);
-        assert_eq!(o705_ant_plan(144_000_000, 146_000_000, 41, 30), 0);
+        sbx_ant_allow_clear();
+        sbx_ant_allow_add(144_000_000, 148_000_000);
+        sbx_ant_set_trip(100);
+        assert_eq!(sbx_ant_plan(144_000_000, 146_000_000, 41, 30), 0);
         let (cmds, _) = run(|f| 10 + (f.abs_diff(145_000_000) / 25_000) as c_int);
-        assert_eq!(o705_ant_state(), 2);
+        assert_eq!(sbx_ant_state(), 2);
         assert_eq!(cmds.iter().filter(|&&c| c == 1).count(), 41);
         assert_eq!(cmds.last(), Some(&2));
-        assert_eq!(o705_ant_count(), 41);
-        assert_eq!(o705_ant_reading(41), -1);
-        assert_eq!(o705_ant_point_hz(0), 144_000_000);
-        assert_eq!(o705_ant_point_hz(40), 146_000_000);
-        let mut sum = std::mem::MaybeUninit::<O705AntSummary>::uninit();
-        assert_eq!(unsafe { o705_ant_summary(sum.as_mut_ptr()) }, 0);
+        assert_eq!(sbx_ant_count(), 41);
+        assert_eq!(sbx_ant_reading(41), -1);
+        assert_eq!(sbx_ant_point_hz(0), 144_000_000);
+        assert_eq!(sbx_ant_point_hz(40), 146_000_000);
+        let mut sum = std::mem::MaybeUninit::<SbxAntSummary>::uninit();
+        assert_eq!(unsafe { sbx_ant_summary(sum.as_mut_ptr()) }, 0);
         let sum = unsafe { sum.assume_init() };
         assert!(sum.min_hz.abs_diff(145_000_000) <= 50_000);
         assert!(sum.bw_2_hz > sum.bw_15_hz && sum.bw_15_hz > 0);
         // A finished sweep can be run again; while one runs, start is refused,
         // and an abort asks for the transmitter to stop.
-        assert_eq!(o705_ant_start(), 0);
-        assert_eq!(o705_ant_start(), -1);
-        o705_ant_abort();
-        assert_eq!(o705_ant_state(), 3);
-        assert_eq!(o705_ant_tick(5, 10), 2);
-        assert_eq!(o705_ant_tick(5, 10), 0);
+        assert_eq!(sbx_ant_start(), 0);
+        assert_eq!(sbx_ant_start(), -1);
+        sbx_ant_abort();
+        assert_eq!(sbx_ant_state(), 3);
+        assert_eq!(sbx_ant_tick(5, 10), 2);
+        assert_eq!(sbx_ant_tick(5, 10), 0);
     }
 
     #[test]
     fn no_antenna_stops_the_sweep_and_asks_to_unkey() {
         let _g = LOCK.lock().unwrap();
-        o705_ant_allow_clear();
-        o705_ant_allow_add(144_000_000, 148_000_000);
-        assert_eq!(o705_ant_plan(144_000_000, 148_000_000, 81, 30), 0);
+        sbx_ant_allow_clear();
+        sbx_ant_allow_add(144_000_000, 148_000_000);
+        assert_eq!(sbx_ant_plan(144_000_000, 148_000_000, 81, 30), 0);
         let (cmds, _) = run(|_| 999);
-        assert_eq!(o705_ant_state(), 4);
+        assert_eq!(sbx_ant_state(), 4);
         assert_eq!(cmds.last(), Some(&2));
-        assert!(o705_ant_count() < 10);
+        assert!(sbx_ant_count() < 10);
     }
 }

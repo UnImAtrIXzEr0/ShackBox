@@ -1,7 +1,7 @@
-//! C interface for the baked street-map files (see `include/open705_mapfile.h`).
+//! C interface for the baked street-map files (see `include/shackbox_mapfile.h`).
 //!
 //! The file sits on the SD card; Open705 gives size and read callbacks. The
-//! map window is the one set with `o705_map_set_view`, so the street map,
+//! map window is the one set with `sbx_map_set_view`, so the street map,
 //! the stations and the radar-less map screen share it. About 1.3 kB of
 //! static memory (one read-ahead chunk and one record). Integers and
 //! pointers only; one task.
@@ -10,7 +10,7 @@ use core::cell::UnsafeCell;
 use core::ffi::{c_int, c_void};
 use mapfile::{Drawer, Error, Info, Item, Source};
 
-/// Where the bytes come from (same layout as `struct o705_mapsrc`).
+/// Where the bytes come from (same layout as `struct sbx_mapsrc`).
 #[repr(C)]
 pub struct CSource {
     pub size: Option<extern "C" fn(ctx: *mut c_void) -> u32>,
@@ -34,7 +34,7 @@ impl Source for Wrap<'_> {
     }
 }
 
-/// What a file's header says (same layout as `struct o705_mapinfo`).
+/// What a file's header says (same layout as `struct sbx_mapinfo`).
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 pub struct CInfo {
@@ -65,7 +65,7 @@ fn code(e: Error) -> c_int {
 /// # Safety
 /// `src` and `info` are valid; the callbacks work.
 #[no_mangle]
-pub unsafe extern "C" fn o705_mapfile_open(src: *const CSource, info: *mut CInfo) -> c_int {
+pub unsafe extern "C" fn sbx_mapfile_open(src: *const CSource, info: *mut CInfo) -> c_int {
     let (Some(src), Some(info)) = (unsafe { src.as_ref() }, unsafe { info.as_mut() }) else {
         return -7;
     };
@@ -105,7 +105,7 @@ fn to_info(c: &CInfo) -> Info {
 /// # Safety
 /// `infos` holds `n` entries.
 #[no_mangle]
-pub unsafe extern "C" fn o705_mapfile_pick(infos: *const CInfo, n: u32, lat_e6: i32, lon_e6: i32) -> c_int {
+pub unsafe extern "C" fn sbx_mapfile_pick(infos: *const CInfo, n: u32, lat_e6: i32, lon_e6: i32) -> c_int {
     if infos.is_null() {
         return -1;
     }
@@ -132,17 +132,17 @@ unsafe impl Sync for Global {}
 // All zeros, so it stays in .bss.
 static D: Global = Global(UnsafeCell::new(Drawer::new()));
 
-/// Draw an opened file through the window set with `o705_map_set_view`:
+/// Draw an opened file through the window set with `sbx_map_set_view`:
 /// every visible line piece (clipped, in pixels) goes to `segment`, every
 /// label inside the window to `label`. Kinds: 0 minor road, 1 major road,
 /// 2 highway, 3 water. 0, or negative as for open (-8: no map view set).
 /// A file outside the window is not read.
 ///
 /// # Safety
-/// `src` and `info` are valid, `info` as `o705_mapfile_open` filled it; the
+/// `src` and `info` are valid, `info` as `sbx_mapfile_open` filled it; the
 /// callbacks work and must not call back into this interface.
 #[no_mangle]
-pub unsafe extern "C" fn o705_mapfile_draw(src: *const CSource, info: *const CInfo, ctx: *mut c_void, segment: Option<SegmentFn>, label: Option<LabelFn>) -> c_int {
+pub unsafe extern "C" fn sbx_mapfile_draw(src: *const CSource, info: *const CInfo, ctx: *mut c_void, segment: Option<SegmentFn>, label: Option<LabelFn>) -> c_int {
     let (Some(src), Some(info)) = (unsafe { src.as_ref() }, unsafe { info.as_ref() }) else {
         return -7;
     };
@@ -207,30 +207,30 @@ mod tests {
         let mut data = F.to_vec();
         let src = CSource { size: Some(size), read: Some(read), ctx: &mut data as *mut Vec<u8> as *mut c_void };
         let mut info = CInfo::default();
-        assert_eq!(unsafe { o705_mapfile_open(core::ptr::null(), &mut info) }, -7);
-        assert_eq!(unsafe { o705_mapfile_open(&src, &mut info) }, 0);
+        assert_eq!(unsafe { sbx_mapfile_open(core::ptr::null(), &mut info) }, -7);
+        assert_eq!(unsafe { sbx_mapfile_open(&src, &mut info) }, 0);
         assert_eq!((info.records, info.step_e6), (2, 10));
         // No view yet: refused.
         *crate::map_if::view() = None;
-        assert_eq!(unsafe { o705_mapfile_draw(&src, &info, core::ptr::null_mut(), None, None) }, -8);
-        assert_eq!(crate::map_if::o705_map_set_view(42_001_000, -70_998_500, 2, 400, 400), 0);
+        assert_eq!(unsafe { sbx_mapfile_draw(&src, &info, core::ptr::null_mut(), None, None) }, -8);
+        assert_eq!(crate::map_if::sbx_map_set_view(42_001_000, -70_998_500, 2, 400, 400), 0);
         let mut seen = Seen::default();
-        let r = unsafe { o705_mapfile_draw(&src, &info, &mut seen as *mut Seen as *mut c_void, Some(on_seg), Some(on_label)) };
+        let r = unsafe { sbx_mapfile_draw(&src, &info, &mut seen as *mut Seen as *mut c_void, Some(on_seg), Some(on_label)) };
         assert_eq!(r, 0);
         assert_eq!(seen.segs.len(), 2);
         assert!(seen.segs.iter().all(|s| s.0 == 1));
         assert_eq!(seen.labels, vec![b"Pine".to_vec()]);
         // Callbacks may be absent.
-        assert_eq!(unsafe { o705_mapfile_draw(&src, &info, core::ptr::null_mut(), None, None) }, 0);
+        assert_eq!(unsafe { sbx_mapfile_draw(&src, &info, core::ptr::null_mut(), None, None) }, 0);
         // A damaged copy is refused with a code, not a panic.
         data[40] ^= 1;
-        assert_eq!(unsafe { o705_mapfile_open(&src, &mut info) }, -5);
+        assert_eq!(unsafe { sbx_mapfile_open(&src, &mut info) }, -5);
         // Picking: the file covers a point inside, not one outside; an unopened entry is skipped.
         let good = CInfo { min_lat_e6: 42_000_000, min_lon_e6: -71_000_000, max_lat_e6: 42_100_000, max_lon_e6: -70_900_000, step_e6: 10, records: 2, payload_len: 26 };
         let unopened = CInfo { records: 0, ..good };
         let list = [unopened, good];
-        assert_eq!(unsafe { o705_mapfile_pick(list.as_ptr(), 2, 42_050_000, -70_950_000) }, 1);
-        assert_eq!(unsafe { o705_mapfile_pick(list.as_ptr(), 2, 10_000_000, 10_000_000) }, -1);
+        assert_eq!(unsafe { sbx_mapfile_pick(list.as_ptr(), 2, 42_050_000, -70_950_000) }, 1);
+        assert_eq!(unsafe { sbx_mapfile_pick(list.as_ptr(), 2, 10_000_000, 10_000_000) }, -1);
         *crate::map_if::view() = None;
     }
 }

@@ -14,27 +14,27 @@ test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell
 $(LIB):
 	cd $(ROOT) && cargo build --release -p shackbox-ffi
 
-test_host: test_host.c aprs_mode.c ../include/open705_aprs.h $(LIB)
+test_host: test_host.c aprs_mode.c ../include/shackbox_aprs.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include -I$(OPEN705)/src/modes \
 		test_host.c aprs_mode.c $(LIB) -lm -lpthread -ldl -o $@
 
-test_wspr: test_wspr.c wspr_mode.c ../include/open705_wspr.h $(LIB)
+test_wspr: test_wspr.c wspr_mode.c ../include/shackbox_wspr.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include -I$(OPEN705)/src/modes \
 		test_wspr.c wspr_mode.c $(LIB) -lm -lpthread -ldl -o $@
 
-test_ft8: test_ft8.c ft8_mode.c ../include/open705_ft8.h ../include/open705_ft8q.h ../include/open705_log.h $(LIB)
+test_ft8: test_ft8.c ft8_mode.c ../include/shackbox_ft8.h ../include/shackbox_ft8q.h ../include/shackbox_log.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include -I$(OPEN705)/src/modes \
 		test_ft8.c ft8_mode.c $(LIB) -lm -lpthread -ldl -o $@
 
-test_rtty: test_rtty.c rtty_mode.c ../include/open705_rtty.h $(LIB)
+test_rtty: test_rtty.c rtty_mode.c ../include/shackbox_rtty.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include -I$(OPEN705)/src/modes \
 		test_rtty.c rtty_mode.c $(LIB) -lm -lpthread -ldl -o $@
 
-test_hell: test_hell.c ../include/open705_hell.h $(LIB)
+test_hell: test_hell.c ../include/shackbox_hell.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include -I$(OPEN705)/src/modes \
 		test_hell.c $(LIB) -lm -lpthread -ldl -o $@
 
-test_fmhell: test_fmhell.c fmhell_mode.c ../include/open705_fmhell.h $(LIB)
+test_fmhell: test_fmhell.c fmhell_mode.c ../include/shackbox_fmhell.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include -I$(OPEN705)/src/modes \
 		test_fmhell.c fmhell_mode.c $(LIB) -lm -lpthread -ldl -o $@
 

@@ -1,4 +1,4 @@
-//! C interface for SSTV Martin M1 / M2 (see `include/open705_sstv.h`).
+//! C interface for SSTV Martin M1 / M2 (see `include/shackbox_sstv.h`).
 //!
 //! Receive: 12 kHz audio in, callbacks out (start, line, end). Transmit:
 //! audio samples out, the picture asked for line by line through a callback.
@@ -58,7 +58,7 @@ fn mode_of(code: c_int) -> Option<Mode> {
 
 /// Set the receive callbacks (any may be NULL). Does not reset a picture.
 #[no_mangle]
-pub extern "C" fn o705_sstv_rx_set(start: Option<StartCb>, line: Option<LineCb>, end: Option<EndCb>) {
+pub extern "C" fn sbx_sstv_rx_set(start: Option<StartCb>, line: Option<LineCb>, end: Option<EndCb>) {
     let s = st();
     s.on_start = start;
     s.on_line = line;
@@ -67,13 +67,13 @@ pub extern "C" fn o705_sstv_rx_set(start: Option<StartCb>, line: Option<LineCb>,
 
 /// Give up any picture in progress and look for a new one.
 #[no_mangle]
-pub extern "C" fn o705_sstv_rx_reset() {
+pub extern "C" fn sbx_sstv_rx_reset() {
     st().dec.reset();
 }
 
 /// 1 while a picture is being received.
 #[no_mangle]
-pub extern "C" fn o705_sstv_rx_busy() -> c_int {
+pub extern "C" fn sbx_sstv_rx_busy() -> c_int {
     c_int::from(st().dec.busy())
 }
 
@@ -82,7 +82,7 @@ pub extern "C" fn o705_sstv_rx_busy() -> c_int {
 /// # Safety
 /// `x` must point to `n` readable samples.
 #[no_mangle]
-pub unsafe extern "C" fn o705_sstv_rx_push(x: *const i16, n: u32) {
+pub unsafe extern "C" fn sbx_sstv_rx_push(x: *const i16, n: u32) {
     if x.is_null() {
         return;
     }
@@ -128,7 +128,7 @@ impl Image for Pic {
 /// rate wanted (8000..48000); `picture(y, rgb)` fills line y with 320 pixels
 /// of R, G, B (960 bytes) when asked. 1 if started, 0 if not.
 #[no_mangle]
-pub extern "C" fn o705_sstv_tx_start(mode: c_int, rate: u32, picture: Option<PicCb>) -> c_int {
+pub extern "C" fn sbx_sstv_tx_start(mode: c_int, rate: u32, picture: Option<PicCb>) -> c_int {
     let (Some(m), Some(p)) = (mode_of(mode), picture) else {
         return 0;
     };
@@ -143,7 +143,7 @@ pub extern "C" fn o705_sstv_tx_start(mode: c_int, rate: u32, picture: Option<Pic
 /// # Safety
 /// `out` must point to `n` writable samples.
 #[no_mangle]
-pub unsafe extern "C" fn o705_sstv_tx_read(out: *mut i16, n: u32) -> u32 {
+pub unsafe extern "C" fn sbx_sstv_tx_read(out: *mut i16, n: u32) -> u32 {
     if out.is_null() {
         return 0;
     }
@@ -166,7 +166,7 @@ pub unsafe extern "C" fn o705_sstv_tx_read(out: *mut i16, n: u32) -> u32 {
 
 /// Seconds of a whole picture in `mode` (0 for an unknown mode).
 #[no_mangle]
-pub extern "C" fn o705_sstv_seconds(mode: c_int) -> u32 {
+pub extern "C" fn sbx_sstv_seconds(mode: c_int) -> u32 {
     mode_of(mode).map_or(0, Mode::picture_seconds)
 }
 
@@ -212,32 +212,32 @@ mod tests {
 
     #[test]
     fn a_picture_goes_out_and_comes_back_through_the_c_interface() {
-        assert_eq!(o705_sstv_tx_start(9, 12_000, Some(picture)), 0, "unknown mode");
-        assert_eq!(o705_sstv_tx_start(2, 12_000, None), 0, "no picture callback");
-        assert_eq!(o705_sstv_seconds(2), Mode::M2.picture_seconds());
-        assert_eq!(o705_sstv_tx_start(2, 12_000, Some(picture)), 1);
-        o705_sstv_rx_set(Some(on_start), Some(on_line), Some(on_end));
-        o705_sstv_rx_reset();
+        assert_eq!(sbx_sstv_tx_start(9, 12_000, Some(picture)), 0, "unknown mode");
+        assert_eq!(sbx_sstv_tx_start(2, 12_000, None), 0, "no picture callback");
+        assert_eq!(sbx_sstv_seconds(2), Mode::M2.picture_seconds());
+        assert_eq!(sbx_sstv_tx_start(2, 12_000, Some(picture)), 1);
+        sbx_sstv_rx_set(Some(on_start), Some(on_line), Some(on_end));
+        sbx_sstv_rx_reset();
         let mut buf = [0i16; 512];
         loop {
             // SAFETY: buf is 512 samples.
-            let n = unsafe { o705_sstv_tx_read(buf.as_mut_ptr(), 512) };
+            let n = unsafe { sbx_sstv_tx_read(buf.as_mut_ptr(), 512) };
             if n == 0 {
                 break;
             }
             // SAFETY: n samples are valid.
-            unsafe { o705_sstv_rx_push(buf.as_ptr(), n) };
+            unsafe { sbx_sstv_rx_push(buf.as_ptr(), n) };
         }
         // The tail a real transmission has.
         let tail = [0i16; 600];
         // SAFETY: 600 samples.
-        unsafe { o705_sstv_rx_push(tail.as_ptr(), 600) };
+        unsafe { sbx_sstv_rx_push(tail.as_ptr(), 600) };
         assert_eq!(STARTS.load(Relaxed), 1);
         assert_eq!(LINES.load(Relaxed), 256);
         assert_eq!(ENDS.load(Relaxed), 1);
         assert_eq!(BAD.load(Relaxed), 0);
-        assert_eq!(o705_sstv_rx_busy(), 0);
+        assert_eq!(sbx_sstv_rx_busy(), 0);
         // SAFETY: null is refused.
-        assert_eq!(unsafe { o705_sstv_tx_read(core::ptr::null_mut(), 4) }, 0);
+        assert_eq!(unsafe { sbx_sstv_tx_read(core::ptr::null_mut(), 4) }, 0);
     }
 }

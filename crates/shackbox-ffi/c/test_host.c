@@ -6,7 +6,7 @@
 #include <string.h>
 #include <math.h>
 #include "modes.h"
-#include "open705_aprs.h"
+#include "shackbox_aprs.h"
 
 extern const struct dv_mode dv_aprs;
 
@@ -22,12 +22,12 @@ static void on_frame(const char *tnc2, int len)
 
 int main(void)
 {
-    o705_aprs_on_frame(on_frame);
-    if (o705_aprs_set_call("W1BAW-9") || o705_aprs_set_path("WIDE1-1,WIDE2-1"))
+    sbx_aprs_on_frame(on_frame);
+    if (sbx_aprs_set_call("W1BAW-9") || sbx_aprs_set_path("WIDE1-1,WIDE2-1"))
         return 1;
-    if (o705_aprs_send_position(43631300, -70325000, '/', 'R', "Open705 APRS test"))
+    if (sbx_aprs_send_position(43631300, -70325000, '/', 'R', "Open705 APRS test"))
         return 2;
-    if (!o705_aprs_tx_pending())
+    if (!sbx_aprs_tx_pending())
         return 3;
 
     dv_aprs.rx_start();
@@ -46,19 +46,19 @@ int main(void)
     int16_t quiet[480] = {0};
     dv_aprs.rx_samples(quiet, 480);
 
-    printf("%ld samples sent (%.0f ms), %u frames ok\n", n, n / 24.0, o705_aprs_frames_ok());
+    printf("%ld samples sent (%.0f ms), %u frames ok\n", n, n / 24.0, sbx_aprs_frames_ok());
     if (heard != 1 || strcmp(last, "W1BAW-9>APZ705,WIDE1-1,WIDE2-1:=4337.88N/07019.50WROpen705 APRS test"))
         return 4;
 
-    o705_aprs_station s;
-    if (o705_aprs_station_count() != 1 || o705_aprs_station_get(0, &s))
+    sbx_aprs_station s;
+    if (sbx_aprs_station_count() != 1 || sbx_aprs_station_get(0, &s))
         return 5;
     printf("station %s %.5f %.5f symbol %c%c packets %u\n", s.name, s.lat, s.lon,
            s.symbol_table, s.symbol_code, s.packets);
     if (strcmp(s.name, "W1BAW-9") || fabs(s.lat - 43.6313333) > 1e-5 || fabs(s.lon + 70.325) > 1e-5)
         return 6;
 
-    int id = o705_aprs_send_message("K1ABC-7", "Hello from the 705");
+    int id = sbx_aprs_send_message("K1ABC-7", "Hello from the 705");
     printf("message queued as #%d\n", id);
     if (id != 1)
         return 7;

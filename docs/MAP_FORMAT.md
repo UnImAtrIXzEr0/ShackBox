@@ -2,7 +2,7 @@
 
 A baked street map of one area, made on a PC by `tools/mapbake` from
 OpenStreetMap data and read by `crates/mapfile` on the radio (C interface
-`open705_mapfile.h`). Several files can sit on the SD card; the smallest one
+`shackbox_mapfile.h`). Several files can sit on the SD card; the smallest one
 that covers the GPS position is used. Everything is little-endian.
 
 The data is (c) OpenStreetMap contributors, ODbL. Any screen that shows it
@@ -77,8 +77,8 @@ count that does not match.
 
 ## Drawing
 
-`o705_mapfile_draw` projects each point with the same equirectangular window
-as the station map (`o705_map_set_view`, metres per pixel), clips each
+`sbx_mapfile_draw` projects each point with the same equirectangular window
+as the station map (`sbx_map_set_view`, metres per pixel), clips each
 segment to the window (Cohen-Sutherland) and hands it to the callback in
 pixels. A file whose area does not touch the window is not read at all.
 

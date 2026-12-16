@@ -1,6 +1,6 @@
-//! C interface for WSPR transmit (see `include/open705_wspr.h`).
+//! C interface for WSPR transmit (see `include/shackbox_wspr.h`).
 //!
-//! `o705_wspr_tx_start` / `tx_sample` / `tx_stop` have the shapes of
+//! `sbx_wspr_tx_start` / `tx_sample` / `tx_stop` have the shapes of
 //! `struct dv_mode`'s transmit side. WSPR receive is not implemented: the
 //! two receive entry points exist so the struct can be filled, and ignore
 //! their input. Integers and pointers only (soft-float caller); one task
@@ -42,7 +42,7 @@ fn st() -> &'static mut State {
 /// # Safety
 /// `call` and `grid` are NUL-terminated strings.
 #[no_mangle]
-pub unsafe extern "C" fn o705_wspr_set_message(
+pub unsafe extern "C" fn sbx_wspr_set_message(
     call: *const c_char,
     grid: *const c_char,
     dbm: c_int,
@@ -69,7 +69,7 @@ pub unsafe extern "C" fn o705_wspr_set_message(
 
 /// Channel symbol `i` (0..162) of the message set, 0..=3; -1 if none.
 #[no_mangle]
-pub extern "C" fn o705_wspr_symbol(i: c_int) -> c_int {
+pub extern "C" fn sbx_wspr_symbol(i: c_int) -> c_int {
     let s = st();
     if !s.have_message || !(0..SYMBOLS as c_int).contains(&i) {
         return -1;
@@ -79,26 +79,26 @@ pub extern "C" fn o705_wspr_symbol(i: c_int) -> c_int {
 
 /// Audio offset of the tones above the dial frequency, Hz (+-3000).
 #[no_mangle]
-pub extern "C" fn o705_wspr_set_offset_hz(hz: c_int) {
+pub extern "C" fn sbx_wspr_set_offset_hz(hz: c_int) {
     st().modulator.set_offset_hz(hz);
 }
 
 /// Seconds from `unix_seconds` (UTC) to the next WSPR start: one second
 /// into an even minute. 0 if it is that second now.
 #[no_mangle]
-pub extern "C" fn o705_wspr_seconds_to_start(unix_seconds: u32) -> u32 {
+pub extern "C" fn sbx_wspr_seconds_to_start(unix_seconds: u32) -> u32 {
     modulator::seconds_to_start(unix_seconds)
 }
 
 /// Symbols sent so far in this transmission (0..=162).
 #[no_mangle]
-pub extern "C" fn o705_wspr_symbols_sent() -> c_int {
+pub extern "C" fn sbx_wspr_symbols_sent() -> c_int {
     st().modulator.symbols_sent() as c_int
 }
 
 /// 1 while a transmission is going out.
 #[no_mangle]
-pub extern "C" fn o705_wspr_tx_pending() -> c_int {
+pub extern "C" fn sbx_wspr_tx_pending() -> c_int {
     st().modulator.busy() as c_int
 }
 
@@ -106,19 +106,19 @@ pub extern "C" fn o705_wspr_tx_pending() -> c_int {
 
 /// Not implemented: WSPR receive. Does nothing.
 #[no_mangle]
-pub extern "C" fn o705_wspr_rx_start() {}
+pub extern "C" fn sbx_wspr_rx_start() {}
 
 /// Not implemented: WSPR receive. Ignores the samples.
 ///
 /// # Safety
 /// Never reads `x`.
 #[no_mangle]
-pub unsafe extern "C" fn o705_wspr_rx_samples(_x: *const i16, _n: c_int) {}
+pub unsafe extern "C" fn sbx_wspr_rx_samples(_x: *const i16, _n: c_int) {}
 
 /// Begin the transmission from symbol 0. Without a message set, nothing
 /// is sent (`tx_sample` returns 0 at once).
 #[no_mangle]
-pub extern "C" fn o705_wspr_tx_start() {
+pub extern "C" fn sbx_wspr_tx_start() {
     let s = st();
     if s.have_message {
         let syms = s.symbols;
@@ -136,7 +136,7 @@ pub extern "C" fn o705_wspr_tx_start() {
 /// # Safety
 /// `out` points to `LINK_TX_PER` samples.
 #[no_mangle]
-pub unsafe extern "C" fn o705_wspr_tx_sample(_mic: i16, out: *mut i16) -> c_int {
+pub unsafe extern "C" fn sbx_wspr_tx_sample(_mic: i16, out: *mut i16) -> c_int {
     if out.is_null() {
         return 0;
     }
@@ -154,7 +154,7 @@ pub unsafe extern "C" fn o705_wspr_tx_sample(_mic: i16, out: *mut i16) -> c_int 
 
 /// End the transmission now.
 #[no_mangle]
-pub extern "C" fn o705_wspr_tx_stop() {
+pub extern "C" fn sbx_wspr_tx_stop() {
     st().modulator.abort();
 }
 
@@ -167,31 +167,31 @@ mod tests {
     #[test]
     fn sends_the_message_and_ends() {
         let _g = LOCK.lock().unwrap();
-        o705_wspr_tx_stop();
+        sbx_wspr_tx_stop();
         // Without a message nothing goes out.
-        assert_eq!(unsafe { o705_wspr_set_message(c"W1BAW".as_ptr(), c"SN43".as_ptr(), 23) }, -1);
-        assert_eq!(unsafe { o705_wspr_set_message(c"W1BAW".as_ptr(), c"FN43".as_ptr(), 23) }, 0);
-        assert!((0..4).contains(&o705_wspr_symbol(0)));
-        assert_eq!(o705_wspr_symbol(162), -1);
-        o705_wspr_tx_start();
+        assert_eq!(unsafe { sbx_wspr_set_message(c"W1BAW".as_ptr(), c"SN43".as_ptr(), 23) }, -1);
+        assert_eq!(unsafe { sbx_wspr_set_message(c"W1BAW".as_ptr(), c"FN43".as_ptr(), 23) }, 0);
+        assert!((0..4).contains(&sbx_wspr_symbol(0)));
+        assert_eq!(sbx_wspr_symbol(162), -1);
+        sbx_wspr_tx_start();
         let mut out = [0i16; 3];
         let mut calls = 0u32;
-        while unsafe { o705_wspr_tx_sample(0, out.as_mut_ptr()) } == 1 {
+        while unsafe { sbx_wspr_tx_sample(0, out.as_mut_ptr()) } == 1 {
             calls += 1;
         }
         assert_eq!(calls * 3, modulator::TOTAL_SAMPLES);
-        assert_eq!(o705_wspr_symbols_sent(), SYMBOLS as c_int);
-        assert_eq!(o705_wspr_tx_pending(), 0);
+        assert_eq!(sbx_wspr_symbols_sent(), SYMBOLS as c_int);
+        assert_eq!(sbx_wspr_tx_pending(), 0);
     }
 
     #[test]
     fn stop_ends_it_early() {
         let _g = LOCK.lock().unwrap();
-        assert_eq!(unsafe { o705_wspr_set_message(c"K1JT".as_ptr(), c"FN20".as_ptr(), 30) }, 0);
-        o705_wspr_tx_start();
+        assert_eq!(unsafe { sbx_wspr_set_message(c"K1JT".as_ptr(), c"FN20".as_ptr(), 30) }, 0);
+        sbx_wspr_tx_start();
         let mut out = [0i16; 3];
-        assert_eq!(unsafe { o705_wspr_tx_sample(0, out.as_mut_ptr()) }, 1);
-        o705_wspr_tx_stop();
-        assert_eq!(unsafe { o705_wspr_tx_sample(0, out.as_mut_ptr()) }, 0);
+        assert_eq!(unsafe { sbx_wspr_tx_sample(0, out.as_mut_ptr()) }, 1);
+        sbx_wspr_tx_stop();
+        assert_eq!(unsafe { sbx_wspr_tx_sample(0, out.as_mut_ptr()) }, 0);
     }
 }

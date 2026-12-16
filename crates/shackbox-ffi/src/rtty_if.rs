@@ -1,4 +1,4 @@
-//! C interface for RTTY (see `include/open705_rtty.h`).
+//! C interface for RTTY (see `include/shackbox_rtty.h`).
 //!
 //! Receive: audio from the SSB path (any of 8000, 12000, 24000, 48000 Hz)
 //! is pushed in and decoded characters are read out of a small ring.
@@ -53,7 +53,7 @@ fn tx() -> &'static mut Tx {
 /// Start (or restart) the receiver. `baud_code` is 0 (45.45 baud), 1 (50), 2 (75) or 3 (100). `reverse` is 1 when space is the lower tone. Returns 0, or
 /// -1 for a value it does not take.
 #[no_mangle]
-pub extern "C" fn o705_rtty_rx_init(rate_hz: c_int, baud_code: c_int, mark_hz: c_int, shift_hz: c_int, reverse: c_int) -> c_int {
+pub extern "C" fn sbx_rtty_rx_init(rate_hz: c_int, baud_code: c_int, mark_hz: c_int, shift_hz: c_int, reverse: c_int) -> c_int {
     let Some(baud) = Baud::from_code(baud_code) else { return -1 };
     if !matches!(rate_hz, 8000 | 12_000 | 24_000 | 48_000) || mark_hz < 300 || shift_hz < 20 || mark_hz + shift_hz > rate_hz / 2 - 200 {
         return -1;
@@ -68,7 +68,7 @@ pub extern "C" fn o705_rtty_rx_init(rate_hz: c_int, baud_code: c_int, mark_hz: c
 
 /// Unshift on space (1, the usual) or not (0).
 #[no_mangle]
-pub extern "C" fn o705_rtty_rx_set_usos(on: c_int) {
+pub extern "C" fn sbx_rtty_rx_set_usos(on: c_int) {
     if let Some(d) = rx().dec.as_mut() {
         d.set_usos(on != 0);
     }
@@ -76,19 +76,19 @@ pub extern "C" fn o705_rtty_rx_set_usos(on: c_int) {
 
 /// Squelch in tenths of the noise level (80 is the default of 8.0).
 #[no_mangle]
-pub extern "C" fn o705_rtty_rx_set_squelch(tenths: c_int) {
+pub extern "C" fn sbx_rtty_rx_set_squelch(tenths: c_int) {
     if let Some(d) = rx().dec.as_mut() {
         d.set_squelch(tenths as f32 / 10.0);
     }
 }
 
-/// Audio in. Characters wait in a 256 byte ring for `o705_rtty_rx_read`;
+/// Audio in. Characters wait in a 256 byte ring for `sbx_rtty_rx_read`;
 /// when it is full the newest are dropped and counted.
 ///
 /// # Safety
 /// `x` points to `n` samples.
 #[no_mangle]
-pub unsafe extern "C" fn o705_rtty_rx_push(x: *const i16, n: c_int) {
+pub unsafe extern "C" fn sbx_rtty_rx_push(x: *const i16, n: c_int) {
     if x.is_null() || n <= 0 {
         return;
     }
@@ -111,7 +111,7 @@ pub unsafe extern "C" fn o705_rtty_rx_push(x: *const i16, n: c_int) {
 /// # Safety
 /// `out` points to `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_rtty_rx_read(out: *mut c_char, cap: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_rtty_rx_read(out: *mut c_char, cap: c_int) -> c_int {
     if out.is_null() || cap <= 0 {
         return 0;
     }
@@ -128,19 +128,19 @@ pub unsafe extern "C" fn o705_rtty_rx_read(out: *mut c_char, cap: c_int) -> c_in
 
 /// 1 while a tone pair stands above the squelch.
 #[no_mangle]
-pub extern "C" fn o705_rtty_rx_signal() -> c_int {
+pub extern "C" fn sbx_rtty_rx_signal() -> c_int {
     rx().dec.as_ref().is_some_and(|d| d.signal_present()) as c_int
 }
 
 /// Characters dropped because the ring was full.
 #[no_mangle]
-pub extern "C" fn o705_rtty_rx_lost() -> c_int {
+pub extern "C" fn sbx_rtty_rx_lost() -> c_int {
     rx().lost.min(i32::MAX as u32) as c_int
 }
 
 /// Default squelch in tenths, for a settings screen.
 #[no_mangle]
-pub extern "C" fn o705_rtty_default_squelch() -> c_int {
+pub extern "C" fn sbx_rtty_default_squelch() -> c_int {
     (DEFAULT_SQUELCH * 10.0 + 0.5) as c_int
 }
 
@@ -148,7 +148,7 @@ pub extern "C" fn o705_rtty_default_squelch() -> c_int {
 /// mark (Hz above the carrier: the offset the audio would have). Same codes
 /// as `rx_init`. Returns 0, or -1.
 #[no_mangle]
-pub extern "C" fn o705_rtty_tx_config(baud_code: c_int, mark_hz: c_int, shift_hz: c_int, reverse: c_int) -> c_int {
+pub extern "C" fn sbx_rtty_tx_config(baud_code: c_int, mark_hz: c_int, shift_hz: c_int, reverse: c_int) -> c_int {
     let Some(baud) = Baud::from_code(baud_code) else { return -1 };
     if !(0..=3900).contains(&mark_hz) || !(20..=1000).contains(&shift_hz) {
         return -1;
@@ -167,7 +167,7 @@ pub extern "C" fn o705_rtty_tx_config(baud_code: c_int, mark_hz: c_int, shift_hz
 /// # Safety
 /// `text` is a NUL-terminated string.
 #[no_mangle]
-pub unsafe extern "C" fn o705_rtty_tx_send(text: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_rtty_tx_send(text: *const c_char) -> c_int {
     if text.is_null() {
         return 0;
     }
@@ -177,14 +177,14 @@ pub unsafe extern "C" fn o705_rtty_tx_send(text: *const c_char) -> c_int {
 
 /// Characters still waiting.
 #[no_mangle]
-pub extern "C" fn o705_rtty_tx_queued() -> c_int {
+pub extern "C" fn sbx_rtty_tx_queued() -> c_int {
     tx().m.queued() as c_int
 }
 
 /// 1: stay on (idling on mark) when the queue runs dry, so text can keep
 /// coming; 0 (the default): end after the queue is sent.
 #[no_mangle]
-pub extern "C" fn o705_rtty_tx_keep_open(on: c_int) {
+pub extern "C" fn sbx_rtty_tx_keep_open(on: c_int) {
     let t = tx();
     t.keep_open = on != 0;
     if !t.keep_open && t.m.busy() {
@@ -194,7 +194,7 @@ pub extern "C" fn o705_rtty_tx_keep_open(on: c_int) {
 
 /// Begin sending the queue.
 #[no_mangle]
-pub extern "C" fn o705_rtty_tx_start() {
+pub extern "C" fn sbx_rtty_tx_start() {
     let t = tx();
     t.m.start();
     if !t.keep_open {
@@ -208,7 +208,7 @@ pub extern "C" fn o705_rtty_tx_start() {
 /// # Safety
 /// `out` points to `LINK_TX_PER` samples.
 #[no_mangle]
-pub unsafe extern "C" fn o705_rtty_tx_sample(_mic: i16, out: *mut i16) -> c_int {
+pub unsafe extern "C" fn sbx_rtty_tx_sample(_mic: i16, out: *mut i16) -> c_int {
     if out.is_null() {
         return 0;
     }
@@ -226,7 +226,7 @@ pub unsafe extern "C" fn o705_rtty_tx_sample(_mic: i16, out: *mut i16) -> c_int 
 
 /// End now.
 #[no_mangle]
-pub extern "C" fn o705_rtty_tx_stop() {
+pub extern "C" fn sbx_rtty_tx_stop() {
     tx().m.abort();
 }
 
@@ -239,23 +239,23 @@ mod tests {
     #[test]
     fn what_goes_out_of_tx_comes_back_through_rx() {
         let _g = LOCK.lock().unwrap();
-        assert_eq!(o705_rtty_rx_init(12_000, 7, 2125, 170, 0), -1);
-        assert_eq!(o705_rtty_rx_init(11_025, 0, 2125, 170, 0), -1);
-        assert_eq!(o705_rtty_rx_init(12_000, 0, 2125, 170, 0), 0);
-        assert_eq!(o705_rtty_tx_config(9, 1125, 170, 0), -1);
-        assert_eq!(o705_rtty_tx_config(0, 1125, 170, 0), 0);
-        o705_rtty_tx_keep_open(0);
+        assert_eq!(sbx_rtty_rx_init(12_000, 7, 2125, 170, 0), -1);
+        assert_eq!(sbx_rtty_rx_init(11_025, 0, 2125, 170, 0), -1);
+        assert_eq!(sbx_rtty_rx_init(12_000, 0, 2125, 170, 0), 0);
+        assert_eq!(sbx_rtty_tx_config(9, 1125, 170, 0), -1);
+        assert_eq!(sbx_rtty_tx_config(0, 1125, 170, 0), 0);
+        sbx_rtty_tx_keep_open(0);
         let text = c"CQ TEST DE W1BAW 599 K\r\n";
-        assert_eq!(unsafe { o705_rtty_tx_send(text.as_ptr()) }, 24);
-        assert_eq!(o705_rtty_tx_queued(), 24);
-        o705_rtty_tx_start();
+        assert_eq!(unsafe { sbx_rtty_tx_send(text.as_ptr()) }, 24);
+        assert_eq!(sbx_rtty_tx_queued(), 24);
+        sbx_rtty_tx_start();
         // The radio's FM modulator, 1000 Hz below the tones: carrier 1000 Hz.
         let mut audio = vec![0i16; 12_000]; // idle lead-in
         let mut phase = 0.0f64;
         let mut out = [0i16; 3];
         let mut calls = 0u32;
         let mut k = 0u32;
-        while unsafe { o705_rtty_tx_sample(0, out.as_mut_ptr()) } == 1 {
+        while unsafe { sbx_rtty_tx_sample(0, out.as_mut_ptr()) } == 1 {
             calls += 1;
             for q in out {
                 phase += 2.0 * std::f64::consts::PI * (1000.0 + q as f64 * 4000.0 / 32768.0) / 24_000.0;
@@ -269,25 +269,25 @@ mod tests {
         audio.extend(vec![0i16; 6000]);
         let mut got = Vec::new();
         for c in audio.chunks(500) {
-            unsafe { o705_rtty_rx_push(c.as_ptr(), c.len() as c_int) };
+            unsafe { sbx_rtty_rx_push(c.as_ptr(), c.len() as c_int) };
             let mut b = [0 as c_char; 64];
-            let n = unsafe { o705_rtty_rx_read(b.as_mut_ptr(), 64) };
+            let n = unsafe { sbx_rtty_rx_read(b.as_mut_ptr(), 64) };
             got.extend(b[..n as usize].iter().map(|&c| c as u8));
         }
         assert_eq!(String::from_utf8(got).unwrap(), "CQ TEST DE W1BAW 599 K\r\n");
-        assert_eq!(o705_rtty_rx_lost(), 0);
-        assert_eq!(o705_rtty_tx_queued(), 0);
+        assert_eq!(sbx_rtty_rx_lost(), 0);
+        assert_eq!(sbx_rtty_tx_queued(), 0);
     }
 
     #[test]
     fn a_full_ring_drops_and_counts_and_null_is_safe() {
         let _g = LOCK.lock().unwrap();
-        o705_rtty_rx_init(8000, 0, 2125, 170, 0);
+        sbx_rtty_rx_init(8000, 0, 2125, 170, 0);
         unsafe {
-            o705_rtty_rx_push(core::ptr::null(), 10);
-            assert_eq!(o705_rtty_rx_read(core::ptr::null_mut(), 10), 0);
-            assert_eq!(o705_rtty_tx_send(core::ptr::null()), 0);
-            assert_eq!(o705_rtty_tx_sample(0, core::ptr::null_mut()), 0);
+            sbx_rtty_rx_push(core::ptr::null(), 10);
+            assert_eq!(sbx_rtty_rx_read(core::ptr::null_mut(), 10), 0);
+            assert_eq!(sbx_rtty_tx_send(core::ptr::null()), 0);
+            assert_eq!(sbx_rtty_tx_sample(0, core::ptr::null_mut()), 0);
         }
         let s = rx();
         s.len = RING;
@@ -295,27 +295,27 @@ mod tests {
         // Fill the ring by hand, then let the decoder add one: not
         // reachable without a signal, so check the read side drains it.
         let mut b = [0 as c_char; 300];
-        assert_eq!(unsafe { o705_rtty_rx_read(b.as_mut_ptr(), 300) }, RING as c_int);
-        assert_eq!(unsafe { o705_rtty_rx_read(b.as_mut_ptr(), 300) }, 0);
+        assert_eq!(unsafe { sbx_rtty_rx_read(b.as_mut_ptr(), 300) }, RING as c_int);
+        assert_eq!(unsafe { sbx_rtty_rx_read(b.as_mut_ptr(), 300) }, 0);
     }
 
     #[test]
     fn keep_open_idles_until_ended() {
         let _g = LOCK.lock().unwrap();
-        o705_rtty_tx_stop();
-        o705_rtty_tx_config(0, 1125, 170, 0);
-        o705_rtty_tx_keep_open(1);
-        o705_rtty_tx_start();
+        sbx_rtty_tx_stop();
+        sbx_rtty_tx_config(0, 1125, 170, 0);
+        sbx_rtty_tx_keep_open(1);
+        sbx_rtty_tx_start();
         let mut out = [0i16; 3];
         for _ in 0..5000 {
-            assert_eq!(unsafe { o705_rtty_tx_sample(0, out.as_mut_ptr()) }, 1);
+            assert_eq!(unsafe { sbx_rtty_tx_sample(0, out.as_mut_ptr()) }, 1);
         }
-        o705_rtty_tx_keep_open(0);
+        sbx_rtty_tx_keep_open(0);
         let mut n = 0;
-        while unsafe { o705_rtty_tx_sample(0, out.as_mut_ptr()) } == 1 {
+        while unsafe { sbx_rtty_tx_sample(0, out.as_mut_ptr()) } == 1 {
             n += 1;
             assert!(n < 10_000);
         }
-        assert_eq!(unsafe { o705_rtty_tx_sample(0, out.as_mut_ptr()) }, 0);
+        assert_eq!(unsafe { sbx_rtty_tx_sample(0, out.as_mut_ptr()) }, 0);
     }
 }

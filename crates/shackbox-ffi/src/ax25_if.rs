@@ -1,9 +1,9 @@
-//! C interface for AX.25 connected mode (see `include/open705_ax25.h`): the
+//! C interface for AX.25 connected mode (see `include/shackbox_ax25.h`): the
 //! link under the packet terminal and the BBS.
 //!
 //! It shares the APRS modem: good frames from the demodulator are given to
 //! the link as well as to the APRS parser, and the link's frames go out
-//! through the same modulator when `o705_aprs_tx_pending()` is polled and
+//! through the same modulator when `sbx_aprs_tx_pending()` is polled and
 //! the channel is not busy. Integers and pointers only; one task, never an
 //! interrupt.
 
@@ -85,7 +85,7 @@ pub(crate) fn take_tx_flag() -> bool {
 /// # Safety
 /// `call` is NUL-terminated.
 #[no_mangle]
-pub unsafe extern "C" fn o705_ax25_set_call(call: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_ax25_set_call(call: *const c_char) -> c_int {
     match unsafe { cstr(call) }.and_then(Addr::parse) {
         Some(a) if st().link.set_call(a) => 0,
         _ => -1,
@@ -95,7 +95,7 @@ pub unsafe extern "C" fn o705_ax25_set_call(call: *const c_char) -> c_int {
 /// Window (1..7), bytes per frame (1..256), retries, T1 and T3 in ms. Only
 /// while disconnected. 0 or -1. 1200 baud wants a T1 of 4000 or more.
 #[no_mangle]
-pub extern "C" fn o705_ax25_set_params(
+pub extern "C" fn sbx_ax25_set_params(
     window: c_int,
     paclen: c_int,
     n2: c_int,
@@ -123,7 +123,7 @@ pub extern "C" fn o705_ax25_set_params(
 /// (SABME, falling back to SABM) and accepts them when called; 0 (default)
 /// is version 2.0. Only while disconnected. 0 or -1.
 #[no_mangle]
-pub extern "C" fn o705_ax25_set_extended(on: c_int) -> c_int {
+pub extern "C" fn sbx_ax25_set_extended(on: c_int) -> c_int {
     let s = st();
     let cfg = Config { extended: on != 0, ..s.cfg };
     if s.link.set_config(cfg) {
@@ -136,20 +136,20 @@ pub extern "C" fn o705_ax25_set_extended(on: c_int) -> c_int {
 
 /// 1 if the current link runs with modulo 128.
 #[no_mangle]
-pub extern "C" fn o705_ax25_extended() -> c_int {
+pub extern "C" fn sbx_ax25_extended() -> c_int {
     st().link.is_extended() as c_int
 }
 
 /// Accept incoming connections (1) or not (0).
 #[no_mangle]
-pub extern "C" fn o705_ax25_listen(on: c_int) {
+pub extern "C" fn sbx_ax25_listen(on: c_int) {
     st().link.listen(on != 0);
 }
 
 /// Tell the link the channel is busy (squelch open / carrier heard): it
 /// holds its frames until this is 0 again.
 #[no_mangle]
-pub extern "C" fn o705_ax25_set_channel_busy(busy: c_int) {
+pub extern "C" fn sbx_ax25_set_channel_busy(busy: c_int) {
     st().channel_busy = busy != 0;
 }
 
@@ -159,7 +159,7 @@ pub extern "C" fn o705_ax25_set_channel_busy(busy: c_int) {
 /// # Safety
 /// `peer` is NUL-terminated; `path` is NULL or NUL-terminated.
 #[no_mangle]
-pub unsafe extern "C" fn o705_ax25_connect(peer: *const c_char, path: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_ax25_connect(peer: *const c_char, path: *const c_char) -> c_int {
     let Some(peer) = unsafe { cstr(peer) }.and_then(Addr::parse) else {
         return -1;
     };
@@ -188,7 +188,7 @@ pub unsafe extern "C" fn o705_ax25_connect(peer: *const c_char, path: *const c_c
 
 /// End the link.
 #[no_mangle]
-pub extern "C" fn o705_ax25_disconnect() {
+pub extern "C" fn sbx_ax25_disconnect() {
     st().link.disconnect();
 }
 
@@ -198,7 +198,7 @@ pub extern "C" fn o705_ax25_disconnect() {
 /// # Safety
 /// `data` points to `n` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_ax25_send(data: *const u8, n: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_ax25_send(data: *const u8, n: c_int) -> c_int {
     if data.is_null() || n <= 0 {
         return 0;
     }
@@ -206,9 +206,9 @@ pub unsafe extern "C" fn o705_ax25_send(data: *const u8, n: c_int) -> c_int {
     st().link.send(d) as c_int
 }
 
-/// Room for more bytes in `o705_ax25_send`.
+/// Room for more bytes in `sbx_ax25_send`.
 #[no_mangle]
-pub extern "C" fn o705_ax25_send_room() -> c_int {
+pub extern "C" fn sbx_ax25_send_room() -> c_int {
     st().link.send_room() as c_int
 }
 
@@ -217,7 +217,7 @@ pub extern "C" fn o705_ax25_send_room() -> c_int {
 /// # Safety
 /// `out` points to `max` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_ax25_read(out: *mut u8, max: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_ax25_read(out: *mut u8, max: c_int) -> c_int {
     if out.is_null() || max <= 0 {
         return 0;
     }
@@ -227,13 +227,13 @@ pub unsafe extern "C" fn o705_ax25_read(out: *mut u8, max: c_int) -> c_int {
 
 /// Bytes waiting to be read.
 #[no_mangle]
-pub extern "C" fn o705_ax25_available() -> c_int {
+pub extern "C" fn sbx_ax25_available() -> c_int {
     st().link.available() as c_int
 }
 
 /// 0 disconnected, 1 connecting, 2 connected, 3 disconnecting.
 #[no_mangle]
-pub extern "C" fn o705_ax25_state() -> c_int {
+pub extern "C" fn sbx_ax25_state() -> c_int {
     match st().link.state() {
         State::Disconnected => 0,
         State::Connecting => 1,
@@ -244,14 +244,14 @@ pub extern "C" fn o705_ax25_state() -> c_int {
 
 /// 1 when everything sent has been acknowledged.
 #[no_mangle]
-pub extern "C" fn o705_ax25_idle() -> c_int {
+pub extern "C" fn sbx_ax25_idle() -> c_int {
     st().link.idle() as c_int
 }
 
 /// The next event: 0 none, 1 connected (we called), 2 connected (they
 /// called), 11 disconnected by us, 12 by them, 13 refused, 14 timed out.
 #[no_mangle]
-pub extern "C" fn o705_ax25_poll_event() -> c_int {
+pub extern "C" fn sbx_ax25_poll_event() -> c_int {
     match st().link.poll_event() {
         None => 0,
         Some(Event::Connected { incoming: false }) => 1,
@@ -269,7 +269,7 @@ pub extern "C" fn o705_ax25_poll_event() -> c_int {
 /// # Safety
 /// `out` points to `max` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_ax25_peer(out: *mut c_char, max: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_ax25_peer(out: *mut c_char, max: c_int) -> c_int {
     use core::fmt::Write;
     if out.is_null() || max < 2 || st().link.state() == State::Disconnected {
         return 0;
@@ -285,16 +285,16 @@ pub unsafe extern "C" fn o705_ax25_peer(out: *mut c_char, max: c_int) -> c_int {
 /// Time passing: call every 100 ms or so with the milliseconds since the
 /// last call.
 #[no_mangle]
-pub extern "C" fn o705_ax25_tick(dt_ms: c_int) {
+pub extern "C" fn sbx_ax25_tick(dt_ms: c_int) {
     if dt_ms > 0 {
         st().link.tick(dt_ms as u32);
     }
 }
 
 /// 1 if the link has a frame to send (it goes out through the APRS modem:
-/// poll `o705_aprs_tx_pending`).
+/// poll `sbx_aprs_tx_pending`).
 #[no_mangle]
-pub extern "C" fn o705_ax25_has_tx() -> c_int {
+pub extern "C" fn sbx_ax25_has_tx() -> c_int {
     let s = st();
     (!s.channel_busy && s.link.has_tx()) as c_int
 }

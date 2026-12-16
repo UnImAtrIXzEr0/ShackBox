@@ -27,13 +27,13 @@ sharing between the web page and a decoder. See CLAUDE.md.
 | `crates/rtty` | RTTY: ITA2 Baudot tables, an FSK decoder (45.45, 50, 75, 100 baud; mark/space and two noise reference channels) and a transmit modulator for the 24 kHz path |
 | `crates/hell` | Feld Hell (Hellschreiber): our own 5x7 font, a keyed-tone audio transmitter and a picture receiver (columns of grey pixels, with a clock loop that follows the sender's rate) |
 | `crates/hell` (`fm`) | FM Hell: the same picture, each pixel a frequency (ink up, blank down, default shift 245 Hz as in IZ8BLY's FSK-Hell; not the MSK FM-Hell); fits Open705's frequency transmit and discriminator receive paths |
-| `crates/aprs/src/radar.rs` | APRS radar view logic: stations by bearing and distance, fading, range rings, tap (`open705_radar.h`) |
-| `crates/mapfile`, `tools/mapbake` | Baked street maps for the SD card: a streaming reader (`open705_mapfile.h`) and a PC tool that bakes an OpenStreetMap extract (format in `docs/MAP_FORMAT.md`) |
-| `web/` | The radio's Wi-Fi map page (radar and baked street map, plain JS) and its map reader; `o705_webmap_stations_json` supplies the station list |
+| `crates/aprs/src/radar.rs` | APRS radar view logic: stations by bearing and distance, fading, range rings, tap (`shackbox_radar.h`) |
+| `crates/mapfile`, `tools/mapbake` | Baked street maps for the SD card: a streaming reader (`shackbox_mapfile.h`) and a PC tool that bakes an OpenStreetMap extract (format in `docs/MAP_FORMAT.md`) |
+| `web/` | The radio's Wi-Fi map page (radar and baked street map, plain JS) and its map reader; `sbx_webmap_stations_json` supplies the station list |
 | `crates/audio` | Receive audio fan-out: rate conversion (16, 9.6, 8, 24, 48 kHz to a decoder's rate) and up to four consumers behind one feed |
-| `crates/sstv` | SSTV Martin M1 and M2: encoder and a streaming decoder (analytic-signal frequency, VIS, per-line sync, tuning correction); synthetic audio only, format from memory, not checked against a real station (`open705_sstv.h`) |
+| `crates/sstv` | SSTV Martin M1 and M2: encoder and a streaming decoder (analytic-signal frequency, VIS, per-line sync, tuning correction); synthetic audio only, format from memory, not checked against a real station (`shackbox_sstv.h`) |
 | `crates/detect` | Mode detector: from six seconds of 12 kHz audio, guesses noise, carrier, CW, RTTY (with shift), AFSK 1200, Hell, FT8, PSK31 or WSPR from the spectrum, the keying and the way tone pairs alternate |
-| `crates/shackbox-ffi` | C interface (`include/open705_*.h`), the `dv_aprs`, `dv_wspr`, `dv_ft8` and `dv_rtty` modes (`c/*_mode.c`), host C tests |
+| `crates/shackbox-ffi` | C interface (`include/shackbox_*.h`), the `dv_aprs`, `dv_wspr`, `dv_ft8` and `dv_rtty` modes (`c/*_mode.c`), host C tests |
 | `docs/INTEGRATION.md` | How to link it into Open705, the float-ABI rule, what to measure on the radio |
 | `docs/OPEN705_ISSUE.md` | Draft feature issue for Open705 (agree before coding, per their rules) |
 | `CLAUDE.md` | Handoff notes and the plan, for Claude Code |

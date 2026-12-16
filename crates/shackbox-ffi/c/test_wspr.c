@@ -5,17 +5,17 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "modes.h"
-#include "open705_wspr.h"
+#include "shackbox_wspr.h"
 
 extern const struct dv_mode dv_wspr;
 
 int main(void)
 {
-    if (o705_wspr_set_message("W1BAW", "FN43", 23))
+    if (sbx_wspr_set_message("W1BAW", "FN43", 23))
         return 1;
-    if (o705_wspr_set_message("W1BAW", "FN43", 22) == 0)   /* bad power refused */
+    if (sbx_wspr_set_message("W1BAW", "FN43", 22) == 0)   /* bad power refused */
         return 2;
-    if (o705_wspr_symbol(0) < 0 || o705_wspr_symbol(162) != -1)
+    if (sbx_wspr_symbol(0) < 0 || sbx_wspr_symbol(162) != -1)
         return 3;
 
     dv_wspr.tx_start();
@@ -39,12 +39,12 @@ int main(void)
     if (got != 162 || n != 162L * 16384)
         return 4;
     for (int i = 0; i < 162; i++)
-        if (sym_seen[i] != o705_wspr_symbol(i))
+        if (sym_seen[i] != sbx_wspr_symbol(i))
             return 5;
-    if (o705_wspr_tx_pending() || dv_wspr.tx_sample(0, out))
+    if (sbx_wspr_tx_pending() || dv_wspr.tx_sample(0, out))
         return 6;
-    if (o705_wspr_seconds_to_start(1797299297u) > 120 ||
-        (1797299297u + o705_wspr_seconds_to_start(1797299297u)) % 120 != 1)
+    if (sbx_wspr_seconds_to_start(1797299297u) > 120 ||
+        (1797299297u + sbx_wspr_seconds_to_start(1797299297u)) % 120 != 1)
         return 7;
     puts("PASS");
     return 0;

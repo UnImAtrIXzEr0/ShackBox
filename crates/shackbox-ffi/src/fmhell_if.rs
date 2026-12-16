@@ -1,4 +1,4 @@
-//! C interface for FM Hell (see `include/open705_fmhell.h`).
+//! C interface for FM Hell (see `include/shackbox_fmhell.h`).
 //!
 //! Both directions fit Open705's mode paths: receive takes the FM
 //! discriminator (24 kHz, 5 units a Hz), transmit gives 3 frequency samples
@@ -70,7 +70,7 @@ fn restart(s: &mut Rx) {
 /// polarity (`reverse` nonzero: ink is the lower frequency), and restart it.
 /// Returns 0, or -1.
 #[no_mangle]
-pub extern "C" fn o705_fmhell_rx_init(shift_hz: c_int, reverse: c_int) -> c_int {
+pub extern "C" fn sbx_fmhell_rx_init(shift_hz: c_int, reverse: c_int) -> c_int {
     if !(20..=1000).contains(&shift_hz) {
         return -1;
     }
@@ -85,13 +85,13 @@ pub extern "C" fn o705_fmhell_rx_init(shift_hz: c_int, reverse: c_int) -> c_int 
 /// Restart the receiver with the settings so far (245 Hz, ink up, if none):
 /// the mode's `rx_start`.
 #[no_mangle]
-pub extern "C" fn o705_fmhell_rx_start() {
+pub extern "C" fn sbx_fmhell_rx_start() {
     restart(rx());
 }
 
 /// Move the start of a column one pixel later (call until the picture reads).
 #[no_mangle]
-pub extern "C" fn o705_fmhell_rx_slip() {
+pub extern "C" fn sbx_fmhell_rx_slip() {
     if let Some(d) = rx().dec.as_mut() {
         d.slip_one();
     }
@@ -99,7 +99,7 @@ pub extern "C" fn o705_fmhell_rx_slip() {
 
 /// The radio's squelch: 0 holds the receiver closed (1 lets it judge).
 #[no_mangle]
-pub extern "C" fn o705_fmhell_rx_allow(open: c_int) {
+pub extern "C" fn sbx_fmhell_rx_allow(open: c_int) {
     if let Some(d) = rx().dec.as_mut() {
         d.allow(open != 0);
     }
@@ -110,7 +110,7 @@ pub extern "C" fn o705_fmhell_rx_allow(open: c_int) {
 /// # Safety
 /// `x` points to `n` samples.
 #[no_mangle]
-pub unsafe extern "C" fn o705_fmhell_rx_samples(x: *const i16, n: c_int) {
+pub unsafe extern "C" fn sbx_fmhell_rx_samples(x: *const i16, n: c_int) {
     if x.is_null() || n <= 0 {
         return;
     }
@@ -134,7 +134,7 @@ pub unsafe extern "C" fn o705_fmhell_rx_samples(x: *const i16, n: c_int) {
 /// # Safety
 /// `out` points to `7 * max_cols` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_fmhell_rx_read(out: *mut u8, max_cols: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_fmhell_rx_read(out: *mut u8, max_cols: c_int) -> c_int {
     if out.is_null() || max_cols <= 0 {
         return 0;
     }
@@ -151,20 +151,20 @@ pub unsafe extern "C" fn o705_fmhell_rx_read(out: *mut u8, max_cols: c_int) -> c
 
 /// 1 while two levels about a shift apart are there.
 #[no_mangle]
-pub extern "C" fn o705_fmhell_rx_signal() -> c_int {
+pub extern "C" fn sbx_fmhell_rx_signal() -> c_int {
     rx().dec.as_ref().is_some_and(|d| d.signal_present()) as c_int
 }
 
 /// Columns dropped because the ring was full.
 #[no_mangle]
-pub extern "C" fn o705_fmhell_rx_lost() -> c_int {
+pub extern "C" fn sbx_fmhell_rx_lost() -> c_int {
     rx().lost.min(i32::MAX as u32) as c_int
 }
 
 /// Transmit shift and centre offset in Hz (see `FmModulator::configure`).
 /// Returns 0, or -1 (out of range, or sending).
 #[no_mangle]
-pub extern "C" fn o705_fmhell_tx_config(shift_hz: c_int, centre_hz: c_int) -> c_int {
+pub extern "C" fn sbx_fmhell_tx_config(shift_hz: c_int, centre_hz: c_int) -> c_int {
     if tx().m.configure(shift_hz as f32, centre_hz as f32) {
         0
     } else {
@@ -175,7 +175,7 @@ pub extern "C" fn o705_fmhell_tx_config(shift_hz: c_int, centre_hz: c_int) -> c_
 /// Transmit polarity: nonzero sends ink as the LOWER frequency (IZ8BLY's
 /// FSK-Hell does). Returns 0, or -1 while sending.
 #[no_mangle]
-pub extern "C" fn o705_fmhell_tx_polarity(ink_low: c_int) -> c_int {
+pub extern "C" fn sbx_fmhell_tx_polarity(ink_low: c_int) -> c_int {
     if tx().m.set_ink_low(ink_low != 0) {
         0
     } else {
@@ -188,7 +188,7 @@ pub extern "C" fn o705_fmhell_tx_polarity(ink_low: c_int) -> c_int {
 /// # Safety
 /// `text` is a NUL-terminated string.
 #[no_mangle]
-pub unsafe extern "C" fn o705_fmhell_tx_send(text: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_fmhell_tx_send(text: *const c_char) -> c_int {
     if text.is_null() {
         return 0;
     }
@@ -197,13 +197,13 @@ pub unsafe extern "C" fn o705_fmhell_tx_send(text: *const c_char) -> c_int {
 
 /// Characters still waiting.
 #[no_mangle]
-pub extern "C" fn o705_fmhell_tx_queued() -> c_int {
+pub extern "C" fn sbx_fmhell_tx_queued() -> c_int {
     tx().m.queued() as c_int
 }
 
 /// Begin sending the queue and end when it is out.
 #[no_mangle]
-pub extern "C" fn o705_fmhell_tx_start() {
+pub extern "C" fn sbx_fmhell_tx_start() {
     tx().m.start();
 }
 
@@ -213,7 +213,7 @@ pub extern "C" fn o705_fmhell_tx_start() {
 /// # Safety
 /// `out` points to `LINK_TX_PER` samples.
 #[no_mangle]
-pub unsafe extern "C" fn o705_fmhell_tx_sample(_mic: i16, out: *mut i16) -> c_int {
+pub unsafe extern "C" fn sbx_fmhell_tx_sample(_mic: i16, out: *mut i16) -> c_int {
     if out.is_null() {
         return 0;
     }
@@ -231,7 +231,7 @@ pub unsafe extern "C" fn o705_fmhell_tx_sample(_mic: i16, out: *mut i16) -> c_in
 
 /// End now.
 #[no_mangle]
-pub extern "C" fn o705_fmhell_tx_stop() {
+pub extern "C" fn sbx_fmhell_tx_stop() {
     tx().m.abort();
 }
 
@@ -242,13 +242,13 @@ mod tests {
     static LOCK: Mutex<()> = Mutex::new(());
 
     fn send_and_read(shift: c_int, reverse: c_int, text: &core::ffi::CStr) -> (usize, u32) {
-        assert_eq!(o705_fmhell_rx_init(shift, reverse), 0);
-        assert_eq!(o705_fmhell_tx_config(shift, 0), 0);
-        assert_eq!(unsafe { o705_fmhell_tx_send(text.as_ptr()) }, text.to_bytes().len() as c_int);
-        o705_fmhell_tx_start();
+        assert_eq!(sbx_fmhell_rx_init(shift, reverse), 0);
+        assert_eq!(sbx_fmhell_tx_config(shift, 0), 0);
+        assert_eq!(unsafe { sbx_fmhell_tx_send(text.as_ptr()) }, text.to_bytes().len() as c_int);
+        sbx_fmhell_tx_start();
         let mut disc = vec![-750i16; 12_000];
         let mut out = [0i16; 3];
-        while unsafe { o705_fmhell_tx_sample(0, out.as_mut_ptr()) } == 1 {
+        while unsafe { sbx_fmhell_tx_sample(0, out.as_mut_ptr()) } == 1 {
             // Frequency (Q15 of 4000 Hz) to discriminator units (5 a Hz).
             disc.extend(out.iter().map(|&q| (q as f32 * 4000.0 / 32768.0 * 5.0) as i16));
         }
@@ -256,8 +256,8 @@ mod tests {
         let (mut cols, mut lit) = (0, 0u32);
         let mut c = [0u8; 7 * 8];
         for chunk in disc.chunks(500) {
-            unsafe { o705_fmhell_rx_samples(chunk.as_ptr(), chunk.len() as c_int) };
-            let n = unsafe { o705_fmhell_rx_read(c.as_mut_ptr(), 8) } as usize;
+            unsafe { sbx_fmhell_rx_samples(chunk.as_ptr(), chunk.len() as c_int) };
+            let n = unsafe { sbx_fmhell_rx_read(c.as_mut_ptr(), 8) } as usize;
             cols += n;
             lit += c[..n * 7].iter().filter(|&&v| v > 127).count() as u32;
         }
@@ -267,49 +267,49 @@ mod tests {
     #[test]
     fn text_out_of_tx_comes_back_as_a_picture_and_the_settings_are_checked() {
         let _g = LOCK.lock().unwrap();
-        assert_eq!(o705_fmhell_rx_init(10, 0), -1);
-        assert_eq!(o705_fmhell_rx_init(2000, 0), -1);
-        assert_eq!(o705_fmhell_tx_config(3000, 0), -1);
+        assert_eq!(sbx_fmhell_rx_init(10, 0), -1);
+        assert_eq!(sbx_fmhell_rx_init(2000, 0), -1);
+        assert_eq!(sbx_fmhell_tx_config(3000, 0), -1);
         let (cols, lit) = send_and_read(300, 0, c"AB");
         let n = |c: u8| hell::font::glyph(c).unwrap().iter().map(|r| r.count_ones()).sum::<u32>();
         let want = n(b'A') + n(b'B');
         let first = hell::font::glyph(b'A').unwrap().iter().filter(|&&r| r & 0b10000 != 0).count() as u32;
         assert!(cols >= 13, "{cols} columns");
         assert!(lit <= want && lit >= want - first, "{lit} lit pixels, font has {want}");
-        assert_eq!(o705_fmhell_rx_lost(), 0);
-        assert_eq!(o705_fmhell_tx_queued(), 0);
+        assert_eq!(sbx_fmhell_rx_lost(), 0);
+        assert_eq!(sbx_fmhell_tx_queued(), 0);
         // Finished: no more samples.
         let mut out = [7i16; 3];
-        assert_eq!(unsafe { o705_fmhell_tx_sample(0, out.as_mut_ptr()) }, 0);
+        assert_eq!(unsafe { sbx_fmhell_tx_sample(0, out.as_mut_ptr()) }, 0);
         assert_eq!(out, [0; 3]);
     }
 
     #[test]
     fn a_closed_radio_squelch_draws_nothing_and_start_keeps_the_settings() {
         let _g = LOCK.lock().unwrap();
-        assert_eq!(o705_fmhell_rx_init(400, 1), 0);
-        o705_fmhell_rx_start();
+        assert_eq!(sbx_fmhell_rx_init(400, 1), 0);
+        sbx_fmhell_rx_start();
         assert_eq!(rx().shift_hz, 400);
         assert!(rx().reverse);
-        o705_fmhell_rx_allow(0);
+        sbx_fmhell_rx_allow(0);
         let disc: Vec<i16> = (0..24_000).map(|i| if (i / 196) % 2 == 0 { 1000 } else { -1000 }).collect();
-        unsafe { o705_fmhell_rx_samples(disc.as_ptr(), disc.len() as c_int) };
-        assert_eq!(o705_fmhell_rx_signal(), 0);
+        unsafe { sbx_fmhell_rx_samples(disc.as_ptr(), disc.len() as c_int) };
+        assert_eq!(sbx_fmhell_rx_signal(), 0);
         let mut c = [0u8; 7];
-        assert_eq!(unsafe { o705_fmhell_rx_read(c.as_mut_ptr(), 1) }, 0);
+        assert_eq!(unsafe { sbx_fmhell_rx_read(c.as_mut_ptr(), 1) }, 0);
     }
 
     #[test]
     fn null_pointers_and_stop_are_safe() {
         let _g = LOCK.lock().unwrap();
-        o705_fmhell_rx_init(300, 0);
+        sbx_fmhell_rx_init(300, 0);
         unsafe {
-            o705_fmhell_rx_samples(core::ptr::null(), 4);
-            assert_eq!(o705_fmhell_rx_read(core::ptr::null_mut(), 4), 0);
-            assert_eq!(o705_fmhell_tx_send(core::ptr::null()), 0);
-            assert_eq!(o705_fmhell_tx_sample(0, core::ptr::null_mut()), 0);
+            sbx_fmhell_rx_samples(core::ptr::null(), 4);
+            assert_eq!(sbx_fmhell_rx_read(core::ptr::null_mut(), 4), 0);
+            assert_eq!(sbx_fmhell_tx_send(core::ptr::null()), 0);
+            assert_eq!(sbx_fmhell_tx_sample(0, core::ptr::null_mut()), 0);
         }
-        o705_fmhell_tx_stop();
-        o705_fmhell_rx_slip();
+        sbx_fmhell_tx_stop();
+        sbx_fmhell_rx_slip();
     }
 }

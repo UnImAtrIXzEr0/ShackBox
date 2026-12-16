@@ -1,9 +1,9 @@
 //! C interface for several AX.25 connected-mode links at once (see
-//! `include/open705_axsw.h`), on `ax25link::switch::Switch`.
+//! `include/shackbox_axsw.h`), on `ax25link::switch::Switch`.
 //!
 //! Like the single link in `ax25_if.rs` it shares the APRS modem: good
 //! frames go to the switch as well as the APRS parser, and its frames go out
-//! through the same modulator when `o705_aprs_tx_pending()` is polled. Use
+//! through the same modulator when `sbx_aprs_tx_pending()` is polled. Use
 //! the single link OR the switch for connections, not both: both would
 //! answer the same SABM. Integers and pointers only; one task.
 
@@ -99,7 +99,7 @@ fn link_index(i: c_int) -> Option<usize> {
 
 /// Number of links.
 #[no_mangle]
-pub extern "C" fn o705_axsw_links() -> c_int {
+pub extern "C" fn sbx_axsw_links() -> c_int {
     LINKS as c_int
 }
 
@@ -109,7 +109,7 @@ pub extern "C" fn o705_axsw_links() -> c_int {
 /// # Safety
 /// `call` is NUL-terminated.
 #[no_mangle]
-pub unsafe extern "C" fn o705_axsw_set_call(call: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_axsw_set_call(call: *const c_char) -> c_int {
     match unsafe { cstr(call) }.and_then(Addr::parse) {
         Some(a) if st().sw.set_call(a) => 0,
         _ => -1,
@@ -119,7 +119,7 @@ pub unsafe extern "C" fn o705_axsw_set_call(call: *const c_char) -> c_int {
 /// Window (1..7), bytes per frame, retries, T1 and T3 in ms, for every link.
 /// Only while all are disconnected. 0 or -1.
 #[no_mangle]
-pub extern "C" fn o705_axsw_set_params(window: c_int, paclen: c_int, n2: c_int, t1_ms: c_int, t3_ms: c_int) -> c_int {
+pub extern "C" fn sbx_axsw_set_params(window: c_int, paclen: c_int, n2: c_int, t1_ms: c_int, t3_ms: c_int) -> c_int {
     let cfg = Config {
         window: window.clamp(1, 7) as u8,
         paclen: paclen.clamp(1, ax25link::MAX_PACLEN as c_int) as u16,
@@ -140,7 +140,7 @@ pub extern "C" fn o705_axsw_set_params(window: c_int, paclen: c_int, n2: c_int, 
 /// when calling (falling back to SABM) and accepts them when called; 0
 /// (default) is version 2.0. Only while all are disconnected. 0 or -1.
 #[no_mangle]
-pub extern "C" fn o705_axsw_set_extended(on: c_int) -> c_int {
+pub extern "C" fn sbx_axsw_set_extended(on: c_int) -> c_int {
     let s = st();
     let cfg = Config { extended: on != 0, ..s.cfg };
     if s.sw.set_config(cfg) {
@@ -153,13 +153,13 @@ pub extern "C" fn o705_axsw_set_extended(on: c_int) -> c_int {
 
 /// Accept incoming connections (1) or not (0).
 #[no_mangle]
-pub extern "C" fn o705_axsw_listen(on: c_int) {
+pub extern "C" fn sbx_axsw_listen(on: c_int) {
     st().sw.listen(on != 0);
 }
 
 /// The channel is busy (squelch open): hold frames until this is 0 again.
 #[no_mangle]
-pub extern "C" fn o705_axsw_set_channel_busy(busy: c_int) {
+pub extern "C" fn sbx_axsw_set_channel_busy(busy: c_int) {
     st().channel_busy = busy != 0;
 }
 
@@ -170,7 +170,7 @@ pub extern "C" fn o705_axsw_set_channel_busy(busy: c_int) {
 /// # Safety
 /// `peer` is NUL-terminated; `path` is NULL or NUL-terminated.
 #[no_mangle]
-pub unsafe extern "C" fn o705_axsw_connect(peer: *const c_char, path: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_axsw_connect(peer: *const c_char, path: *const c_char) -> c_int {
     let Some(peer) = unsafe { cstr(peer) }.and_then(Addr::parse) else {
         return -1;
     };
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn o705_axsw_connect(peer: *const c_char, path: *const c_c
 
 /// End link `i`.
 #[no_mangle]
-pub extern "C" fn o705_axsw_disconnect(i: c_int) {
+pub extern "C" fn sbx_axsw_disconnect(i: c_int) {
     if let Some(l) = link_index(i).and_then(|i| st().sw.link_mut(i)) {
         l.disconnect();
     }
@@ -205,7 +205,7 @@ pub extern "C" fn o705_axsw_disconnect(i: c_int) {
 /// # Safety
 /// `data` points to `n` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_axsw_send(i: c_int, data: *const u8, n: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_axsw_send(i: c_int, data: *const u8, n: c_int) -> c_int {
     if data.is_null() || n <= 0 {
         return 0;
     }
@@ -215,7 +215,7 @@ pub unsafe extern "C" fn o705_axsw_send(i: c_int, data: *const u8, n: c_int) -> 
 
 /// Room for more bytes on link `i`.
 #[no_mangle]
-pub extern "C" fn o705_axsw_send_room(i: c_int) -> c_int {
+pub extern "C" fn sbx_axsw_send_room(i: c_int) -> c_int {
     link_index(i).and_then(|i| st().sw.link(i)).map_or(0, |l| l.send_room() as c_int)
 }
 
@@ -224,7 +224,7 @@ pub extern "C" fn o705_axsw_send_room(i: c_int) -> c_int {
 /// # Safety
 /// `out` points to `max` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_axsw_read(i: c_int, out: *mut u8, max: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_axsw_read(i: c_int, out: *mut u8, max: c_int) -> c_int {
     if out.is_null() || max <= 0 {
         return 0;
     }
@@ -234,14 +234,14 @@ pub unsafe extern "C" fn o705_axsw_read(i: c_int, out: *mut u8, max: c_int) -> c
 
 /// Bytes waiting on link `i`.
 #[no_mangle]
-pub extern "C" fn o705_axsw_available(i: c_int) -> c_int {
+pub extern "C" fn sbx_axsw_available(i: c_int) -> c_int {
     link_index(i).and_then(|i| st().sw.link(i)).map_or(0, |l| l.available() as c_int)
 }
 
 /// 0 disconnected, 1 connecting, 2 connected, 3 disconnecting (-1 for a bad
 /// link number).
 #[no_mangle]
-pub extern "C" fn o705_axsw_state(i: c_int) -> c_int {
+pub extern "C" fn sbx_axsw_state(i: c_int) -> c_int {
     match link_index(i).and_then(|i| st().sw.link(i)).map(|l| l.state()) {
         None => -1,
         Some(State::Disconnected) => 0,
@@ -253,13 +253,13 @@ pub extern "C" fn o705_axsw_state(i: c_int) -> c_int {
 
 /// 1 when everything sent on link `i` has been acknowledged.
 #[no_mangle]
-pub extern "C" fn o705_axsw_idle(i: c_int) -> c_int {
+pub extern "C" fn sbx_axsw_idle(i: c_int) -> c_int {
     link_index(i).and_then(|i| st().sw.link(i)).is_some_and(|l| l.idle()) as c_int
 }
 
 /// Links in use (not disconnected).
 #[no_mangle]
-pub extern "C" fn o705_axsw_in_use() -> c_int {
+pub extern "C" fn sbx_axsw_in_use() -> c_int {
     st().sw.in_use() as c_int
 }
 
@@ -270,7 +270,7 @@ pub extern "C" fn o705_axsw_in_use() -> c_int {
 /// # Safety
 /// `link` is NULL or points to an int.
 #[no_mangle]
-pub unsafe extern "C" fn o705_axsw_poll_event(link: *mut c_int) -> c_int {
+pub unsafe extern "C" fn sbx_axsw_poll_event(link: *mut c_int) -> c_int {
     let Some((i, e)) = st().sw.poll_event() else { return 0 };
     if !link.is_null() {
         unsafe { *link = i as c_int };
@@ -291,7 +291,7 @@ pub unsafe extern "C" fn o705_axsw_poll_event(link: *mut c_int) -> c_int {
 /// # Safety
 /// `out` points to `max` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_axsw_peer(i: c_int, out: *mut c_char, max: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_axsw_peer(i: c_int, out: *mut c_char, max: c_int) -> c_int {
     use core::fmt::Write;
     if out.is_null() || max < 2 {
         return 0;
@@ -311,15 +311,15 @@ pub unsafe extern "C" fn o705_axsw_peer(i: c_int, out: *mut c_char, max: c_int) 
 /// Time passing: call every 100 ms or so with the milliseconds since the
 /// last call.
 #[no_mangle]
-pub extern "C" fn o705_axsw_tick(dt_ms: c_int) {
+pub extern "C" fn sbx_axsw_tick(dt_ms: c_int) {
     if dt_ms > 0 {
         st().sw.tick(dt_ms as u32);
     }
 }
 
-/// 1 if a link has a frame to send (poll `o705_aprs_tx_pending`).
+/// 1 if a link has a frame to send (poll `sbx_aprs_tx_pending`).
 #[no_mangle]
-pub extern "C" fn o705_axsw_has_tx() -> c_int {
+pub extern "C" fn sbx_axsw_has_tx() -> c_int {
     let s = st();
     (!s.channel_busy && s.sw.has_tx()) as c_int
 }

@@ -1,7 +1,7 @@
-//! C interface for FT8 receive, symbol encoding and transmit (see `include/open705_ft8.h`).
+//! C interface for FT8 receive, symbol encoding and transmit (see `include/shackbox_ft8.h`).
 //!
 //! 12 kHz audio is pushed in from the start of every 15 s slot
-//! (UTC seconds 0, 15, 30, 45); at the end of the slot `o705_ft8_finish()`
+//! (UTC seconds 0, 15, 30, 45); at the end of the slot `sbx_ft8_finish()`
 //! decodes. The receiver (750 kB) is in the receivers' shared work area
 //! (`rxmode_if`): claim it for FT8 first. Integers and pointers only; one
 //! task.
@@ -74,9 +74,9 @@ pub struct Ft8Spot {
 
 /// Begin a slot. Call at the start of a 15 s UTC slot, then push audio from
 /// that instant. Forgets the last slot's spots. 0, or -1 if FT8 does not
-/// hold the work area (`o705_rxmode_claim`).
+/// hold the work area (`sbx_rxmode_claim`).
 #[no_mangle]
-pub extern "C" fn o705_ft8_start() -> c_int {
+pub extern "C" fn sbx_ft8_start() -> c_int {
     let s = st();
     s.spots = [None; MAX_SPOTS];
     s.n = 0;
@@ -95,7 +95,7 @@ pub extern "C" fn o705_ft8_start() -> c_int {
 /// # Safety
 /// `samples` points to `n` readable values.
 #[no_mangle]
-pub unsafe extern "C" fn o705_ft8_push(samples: *const i16, n: u32) {
+pub unsafe extern "C" fn sbx_ft8_push(samples: *const i16, n: u32) {
     if samples.is_null() {
         return;
     }
@@ -105,10 +105,10 @@ pub unsafe extern "C" fn o705_ft8_push(samples: *const i16, n: u32) {
     }
 }
 
-/// Milliseconds of audio taken since `o705_ft8_start` (0 while FT8 does not
+/// Milliseconds of audio taken since `sbx_ft8_start` (0 while FT8 does not
 /// hold the area).
 #[no_mangle]
-pub extern "C" fn o705_ft8_ms() -> u32 {
+pub extern "C" fn sbx_ft8_ms() -> u32 {
     rxmode_if::ft8().map_or(0, |rx| rx.frames() as u32 * 40)
 }
 
@@ -137,15 +137,15 @@ pub(crate) fn finish_into<const A: usize, const B: usize, const C: usize, const 
 /// low-priority task. Returns the number of messages, or -1 if FT8 does not
 /// hold the work area.
 #[no_mangle]
-pub extern "C" fn o705_ft8_finish() -> c_int {
+pub extern "C" fn sbx_ft8_finish() -> c_int {
     finish_into(st(), rxmode_if::ft8(), 3)
 }
 
 /// The quick look: one round only, a third of the work and about 70% of the
 /// decodes. For when a reply must be ready soon after the slot ends. Call
-/// this or `o705_ft8_finish`, once per slot, not both. -1 as `finish`.
+/// this or `sbx_ft8_finish`, once per slot, not both. -1 as `finish`.
 #[no_mangle]
-pub extern "C" fn o705_ft8_finish_fast() -> c_int {
+pub extern "C" fn sbx_ft8_finish_fast() -> c_int {
     finish_into(st(), rxmode_if::ft8(), 1)
 }
 
@@ -154,7 +154,7 @@ pub extern "C" fn o705_ft8_finish_fast() -> c_int {
 /// # Safety
 /// `out` is valid for one write.
 #[no_mangle]
-pub unsafe extern "C" fn o705_ft8_spot(i: c_int, out: *mut Ft8Spot) -> c_int {
+pub unsafe extern "C" fn sbx_ft8_spot(i: c_int, out: *mut Ft8Spot) -> c_int {
     unsafe { spot_of(st(), i, out) }
 }
 
@@ -187,7 +187,7 @@ pub(crate) unsafe fn spot_of(s: &Rx, i: c_int, out: *mut Ft8Spot) -> c_int {
 /// # Safety
 /// `text` is a NUL-terminated string; `out` has room for 79 bytes.
 #[no_mangle]
-pub unsafe extern "C" fn o705_ft8_encode(text: *const c_char, out: *mut u8) -> c_int {
+pub unsafe extern "C" fn sbx_ft8_encode(text: *const c_char, out: *mut u8) -> c_int {
     if text.is_null() || out.is_null() {
         return -1;
     }
@@ -204,15 +204,15 @@ pub unsafe extern "C" fn o705_ft8_encode(text: *const c_char, out: *mut u8) -> c
 
 // ---- transmit -----------------------------------------------------------------
 
-/// Set the message to send, as `o705_ft8_encode` takes it. 0, or -1 if it
+/// Set the message to send, as `sbx_ft8_encode` takes it. 0, or -1 if it
 /// cannot be sent (the previous message is kept).
 ///
 /// # Safety
 /// `text` is a NUL-terminated string.
 #[no_mangle]
-pub unsafe extern "C" fn o705_ft8_set_message(text: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_ft8_set_message(text: *const c_char) -> c_int {
     let mut sym = [0u8; ft8::SYMBOLS];
-    if unsafe { o705_ft8_encode(text, sym.as_mut_ptr()) } != 0 {
+    if unsafe { sbx_ft8_encode(text, sym.as_mut_ptr()) } != 0 {
         return -1;
     }
     let s = txs();
@@ -224,33 +224,33 @@ pub unsafe extern "C" fn o705_ft8_set_message(text: *const c_char) -> c_int {
 /// Audio frequency of the lowest tone above the dial frequency, Hz
 /// (0..3000). The eight tones span 44 Hz.
 #[no_mangle]
-pub extern "C" fn o705_ft8_set_offset_hz(hz: c_int) {
+pub extern "C" fn sbx_ft8_set_offset_hz(hz: c_int) {
     txs().tx.set_offset_hz(hz);
 }
 
 /// Seconds from `unix_seconds` (UTC) to the next 15 s slot start. 0 if it
 /// is that second now. Start sending 0.5 s after the slot starts.
 #[no_mangle]
-pub extern "C" fn o705_ft8_seconds_to_slot(unix_seconds: u32) -> u32 {
+pub extern "C" fn sbx_ft8_seconds_to_slot(unix_seconds: u32) -> u32 {
     modulator::seconds_to_slot(unix_seconds)
 }
 
 /// Symbols sent so far in this transmission (0..=79).
 #[no_mangle]
-pub extern "C" fn o705_ft8_symbols_sent() -> c_int {
+pub extern "C" fn sbx_ft8_symbols_sent() -> c_int {
     txs().tx.symbols_sent() as c_int
 }
 
 /// 1 while a transmission is going out.
 #[no_mangle]
-pub extern "C" fn o705_ft8_tx_pending() -> c_int {
+pub extern "C" fn sbx_ft8_tx_pending() -> c_int {
     txs().tx.busy() as c_int
 }
 
 /// Begin the transmission from symbol 0. Without a message set, nothing
 /// is sent (`tx_sample` returns 0 at once).
 #[no_mangle]
-pub extern "C" fn o705_ft8_tx_start() {
+pub extern "C" fn sbx_ft8_tx_start() {
     let s = txs();
     if s.have_message {
         let syms = s.symbols;
@@ -267,7 +267,7 @@ pub extern "C" fn o705_ft8_tx_start() {
 /// # Safety
 /// `out` points to `LINK_TX_PER` samples.
 #[no_mangle]
-pub unsafe extern "C" fn o705_ft8_tx_sample(_mic: i16, out: *mut i16) -> c_int {
+pub unsafe extern "C" fn sbx_ft8_tx_sample(_mic: i16, out: *mut i16) -> c_int {
     if out.is_null() {
         return 0;
     }
@@ -285,7 +285,7 @@ pub unsafe extern "C" fn o705_ft8_tx_sample(_mic: i16, out: *mut i16) -> c_int {
 
 /// End the transmission now.
 #[no_mangle]
-pub extern "C" fn o705_ft8_tx_stop() {
+pub extern "C" fn sbx_ft8_tx_stop() {
     txs().tx.abort();
 }
 
@@ -298,12 +298,12 @@ mod tests {
     #[test]
     fn encode_then_receive_through_the_c_functions() {
         let mut sym = [0u8; 79];
-        assert_eq!(unsafe { o705_ft8_encode(c"CQ W1BAW FN42".as_ptr(), sym.as_mut_ptr()) }, 0);
+        assert_eq!(unsafe { sbx_ft8_encode(c"CQ W1BAW FN42".as_ptr(), sym.as_mut_ptr()) }, 0);
         assert!(sym.iter().all(|&s| s < 8));
-        assert_eq!(unsafe { o705_ft8_encode(c"THIS IS WAY TOO LONG FOR FT8".as_ptr(), sym.as_mut_ptr()) }, -1);
-        assert_eq!(unsafe { o705_ft8_encode(core::ptr::null(), sym.as_mut_ptr()) }, -1);
+        assert_eq!(unsafe { sbx_ft8_encode(c"THIS IS WAY TOO LONG FOR FT8".as_ptr(), sym.as_mut_ptr()) }, -1);
+        assert_eq!(unsafe { sbx_ft8_encode(core::ptr::null(), sym.as_mut_ptr()) }, -1);
 
-        unsafe { o705_ft8_encode(c"CQ W1BAW FN42".as_ptr(), sym.as_mut_ptr()) };
+        unsafe { sbx_ft8_encode(c"CQ W1BAW FN42".as_ptr(), sym.as_mut_ptr()) };
         let mut audio = vec![0i16; 15 * 12_000];
         let mut phase = 0.0f64;
         for (k, &t) in sym.iter().enumerate() {
@@ -318,35 +318,35 @@ mod tests {
             .stack_size(16 << 20)
             .spawn(move || {
                 for m in 1..=3 {
-                    rxmode_if::o705_rxmode_release(m);
+                    rxmode_if::sbx_rxmode_release(m);
                 }
                 // Without the work area: nothing taken, nothing decoded.
-                assert_eq!(o705_ft8_start(), -1);
-                unsafe { o705_ft8_push(audio.as_ptr(), audio.len() as u32) };
-                assert_eq!(o705_ft8_ms(), 0);
-                assert_eq!(o705_ft8_finish(), -1);
-                assert_eq!(o705_ft8_finish_fast(), -1);
+                assert_eq!(sbx_ft8_start(), -1);
+                unsafe { sbx_ft8_push(audio.as_ptr(), audio.len() as u32) };
+                assert_eq!(sbx_ft8_ms(), 0);
+                assert_eq!(sbx_ft8_finish(), -1);
+                assert_eq!(sbx_ft8_finish_fast(), -1);
 
-                assert_eq!(rxmode_if::o705_rxmode_claim(rxmode_if::O705_RXMODE_FT8), 0);
-                assert_eq!(o705_ft8_start(), 0);
+                assert_eq!(rxmode_if::sbx_rxmode_claim(rxmode_if::SBX_RXMODE_FT8), 0);
+                assert_eq!(sbx_ft8_start(), 0);
                 for c in audio.chunks(777) {
-                    unsafe { o705_ft8_push(c.as_ptr(), c.len() as u32) };
+                    unsafe { sbx_ft8_push(c.as_ptr(), c.len() as u32) };
                 }
-                assert!(o705_ft8_ms() >= 14_000);
-                assert_eq!(o705_ft8_finish(), 1);
+                assert!(sbx_ft8_ms() >= 14_000);
+                assert_eq!(sbx_ft8_finish(), 1);
                 let mut sp = core::mem::MaybeUninit::<Ft8Spot>::uninit();
-                assert_eq!(unsafe { o705_ft8_spot(0, sp.as_mut_ptr()) }, 0);
+                assert_eq!(unsafe { sbx_ft8_spot(0, sp.as_mut_ptr()) }, 0);
                 let sp = unsafe { sp.assume_init() };
                 assert_eq!(&sp.text[..14], b"CQ W1BAW FN42\0");
                 assert!((sp.freq_dhz - 10_000).abs() <= 35, "{}", sp.freq_dhz);
                 assert!(sp.dt_ds.abs() <= 1, "{}", sp.dt_ds);
                 let none = core::ptr::NonNull::<Ft8Spot>::dangling().as_ptr();
-                assert_eq!(unsafe { o705_ft8_spot(1, none) }, -1);
-                assert_eq!(unsafe { o705_ft8_spot(-1, none) }, -1);
-                assert_eq!(rxmode_if::o705_rxmode_release(rxmode_if::O705_RXMODE_FT8), 0);
+                assert_eq!(unsafe { sbx_ft8_spot(1, none) }, -1);
+                assert_eq!(unsafe { sbx_ft8_spot(-1, none) }, -1);
+                assert_eq!(rxmode_if::sbx_rxmode_release(rxmode_if::SBX_RXMODE_FT8), 0);
                 // Released: the spots stay readable, but no more decoding.
-                assert_eq!(unsafe { o705_ft8_spot(0, sp_out()) }, 0);
-                assert_eq!(o705_ft8_start(), -1);
+                assert_eq!(unsafe { sbx_ft8_spot(0, sp_out()) }, 0);
+                assert_eq!(sbx_ft8_start(), -1);
             })
             .unwrap()
             .join()
@@ -360,21 +360,21 @@ mod tests {
     #[test]
     fn transmit_sends_the_message_and_ends() {
         let _g = TX_LOCK.lock().unwrap();
-        o705_ft8_tx_stop();
-        assert_eq!(unsafe { o705_ft8_set_message(c"THIS IS WAY TOO LONG FOR FT8".as_ptr()) }, -1);
-        assert_eq!(unsafe { o705_ft8_set_message(c"CQ W1BAW FN42".as_ptr()) }, 0);
-        o705_ft8_tx_start();
-        assert_eq!(o705_ft8_tx_pending(), 1);
+        sbx_ft8_tx_stop();
+        assert_eq!(unsafe { sbx_ft8_set_message(c"THIS IS WAY TOO LONG FOR FT8".as_ptr()) }, -1);
+        assert_eq!(unsafe { sbx_ft8_set_message(c"CQ W1BAW FN42".as_ptr()) }, 0);
+        sbx_ft8_tx_start();
+        assert_eq!(sbx_ft8_tx_pending(), 1);
         let mut out = [0i16; 3];
         let mut calls = 0u32;
-        while unsafe { o705_ft8_tx_sample(0, out.as_mut_ptr()) } == 1 {
+        while unsafe { sbx_ft8_tx_sample(0, out.as_mut_ptr()) } == 1 {
             calls += 1;
         }
         assert_eq!(calls * 3, modulator::TOTAL_SAMPLES);
-        assert_eq!(o705_ft8_symbols_sent(), 79);
-        assert_eq!(o705_ft8_tx_pending(), 0);
-        o705_ft8_tx_start();
-        o705_ft8_tx_stop();
-        assert_eq!(unsafe { o705_ft8_tx_sample(0, out.as_mut_ptr()) }, 0);
+        assert_eq!(sbx_ft8_symbols_sent(), 79);
+        assert_eq!(sbx_ft8_tx_pending(), 0);
+        sbx_ft8_tx_start();
+        sbx_ft8_tx_stop();
+        assert_eq!(unsafe { sbx_ft8_tx_sample(0, out.as_mut_ptr()) }, 0);
     }
 }

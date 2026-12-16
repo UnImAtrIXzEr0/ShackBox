@@ -43,7 +43,7 @@ impl Remote {
                 samples.push(disc(self.modem.modulator.next_sample()));
             }
             samples.extend([0i16; 600]); // quiet after the frame
-            unsafe { o705_aprs_rx_samples(samples.as_ptr(), samples.len() as c_int) };
+            unsafe { sbx_aprs_rx_samples(samples.as_ptr(), samples.len() as c_int) };
             any = true;
         }
         any
@@ -52,11 +52,11 @@ impl Remote {
 
 /// The global side's frames to audio, into the remote's demodulator.
 pub fn global_transmit(r: &mut Remote) {
-    while o705_aprs_tx_pending() != 0 {
-        o705_aprs_tx_start();
+    while sbx_aprs_tx_pending() != 0 {
+        sbx_aprs_tx_start();
         let mut samples = Vec::new();
         let mut out = [0i16; 3];
-        while unsafe { o705_aprs_tx_sample(0, out.as_mut_ptr()) } != 0 {
+        while unsafe { sbx_aprs_tx_sample(0, out.as_mut_ptr()) } != 0 {
             samples.extend(out.iter().map(|&f| disc(f)));
         }
         samples.extend([0i16; 600]);
@@ -77,6 +77,6 @@ pub fn step_with(r: &mut Remote, mut before: impl FnMut()) {
     before();
     global_transmit(r);
     r.transmit();
-    o705_ax25_tick(100);
+    sbx_ax25_tick(100);
     r.link.tick(100);
 }

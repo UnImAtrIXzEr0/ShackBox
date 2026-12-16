@@ -1,10 +1,10 @@
-//! C interface for FT4 receive (see `include/open705_ft4.h`). Receive only.
+//! C interface for FT4 receive (see `include/shackbox_ft4.h`). Receive only.
 //!
 //! As FT8's (`ft8_if`), with 7.5 s cycles: 12 kHz audio is pushed in from
 //! the start of every cycle (UTC seconds 0, 7.5, 15, ...); at the end
-//! `o705_ft4_finish()` decodes. The receiver (370 kB) is in the receivers'
+//! `sbx_ft4_finish()` decodes. The receiver (370 kB) is in the receivers'
 //! shared work area (`rxmode_if`): claim it for FT4 first. The decodes have
-//! FT8's shape (`struct o705_ft8_spot`). Integers and pointers only; one
+//! FT8's shape (`struct sbx_ft8_spot`). Integers and pointers only; one
 //! task.
 
 use crate::ft8_if::{finish_into, spot_of, Ft8Spot, Rx};
@@ -26,9 +26,9 @@ fn st() -> &'static mut Rx {
 
 /// Begin a cycle. Call at the start of a 7.5 s UTC cycle, then push audio
 /// from that instant. Forgets the last cycle's decodes. 0, or -1 if FT4 does
-/// not hold the work area (`o705_rxmode_claim`).
+/// not hold the work area (`sbx_rxmode_claim`).
 #[no_mangle]
-pub extern "C" fn o705_ft4_start() -> c_int {
+pub extern "C" fn sbx_ft4_start() -> c_int {
     let s = st();
     s.spots = [None; MAX_SPOTS];
     s.n = 0;
@@ -47,7 +47,7 @@ pub extern "C" fn o705_ft4_start() -> c_int {
 /// # Safety
 /// `samples` points to `n` readable values.
 #[no_mangle]
-pub unsafe extern "C" fn o705_ft4_push(samples: *const i16, n: u32) {
+pub unsafe extern "C" fn sbx_ft4_push(samples: *const i16, n: u32) {
     if samples.is_null() {
         return;
     }
@@ -57,10 +57,10 @@ pub unsafe extern "C" fn o705_ft4_push(samples: *const i16, n: u32) {
     }
 }
 
-/// Milliseconds of audio taken since `o705_ft4_start`, in 12 ms frames (0
+/// Milliseconds of audio taken since `sbx_ft4_start`, in 12 ms frames (0
 /// while FT4 does not hold the area).
 #[no_mangle]
-pub extern "C" fn o705_ft4_ms() -> u32 {
+pub extern "C" fn sbx_ft4_ms() -> u32 {
     rxmode_if::ft4().map_or(0, |rx| rx.frames() as u32 * 12)
 }
 
@@ -68,13 +68,13 @@ pub extern "C" fn o705_ft4_ms() -> u32 {
 /// ends, from a low-priority task. The number of messages, or -1 if FT4
 /// does not hold the work area.
 #[no_mangle]
-pub extern "C" fn o705_ft4_finish() -> c_int {
+pub extern "C" fn sbx_ft4_finish() -> c_int {
     finish_into(st(), rxmode_if::ft4(), 3)
 }
 
-/// One round only. Call this or `o705_ft4_finish`, once per cycle.
+/// One round only. Call this or `sbx_ft4_finish`, once per cycle.
 #[no_mangle]
-pub extern "C" fn o705_ft4_finish_fast() -> c_int {
+pub extern "C" fn sbx_ft4_finish_fast() -> c_int {
     finish_into(st(), rxmode_if::ft4(), 1)
 }
 
@@ -83,7 +83,7 @@ pub extern "C" fn o705_ft4_finish_fast() -> c_int {
 /// # Safety
 /// `out` is valid for one write.
 #[no_mangle]
-pub unsafe extern "C" fn o705_ft4_spot(i: c_int, out: *mut Ft8Spot) -> c_int {
+pub unsafe extern "C" fn sbx_ft4_spot(i: c_int, out: *mut Ft8Spot) -> c_int {
     unsafe { spot_of(st(), i, out) }
 }
 
@@ -114,35 +114,35 @@ mod tests {
             .stack_size(16 << 20)
             .spawn(move || {
                 for m in 1..=3 {
-                    rxmode_if::o705_rxmode_release(m);
+                    rxmode_if::sbx_rxmode_release(m);
                 }
-                assert_eq!(o705_ft4_start(), -1);
-                unsafe { o705_ft4_push(audio.as_ptr(), audio.len() as u32) };
-                assert_eq!(o705_ft4_ms(), 0);
-                assert_eq!(o705_ft4_finish(), -1);
+                assert_eq!(sbx_ft4_start(), -1);
+                unsafe { sbx_ft4_push(audio.as_ptr(), audio.len() as u32) };
+                assert_eq!(sbx_ft4_ms(), 0);
+                assert_eq!(sbx_ft4_finish(), -1);
                 // FT8 holding it is no better.
-                assert_eq!(rxmode_if::o705_rxmode_claim(rxmode_if::O705_RXMODE_FT8), 0);
-                assert_eq!(rxmode_if::o705_rxmode_claim(rxmode_if::O705_RXMODE_FT4), rxmode_if::O705_RXMODE_BUSY);
-                assert_eq!(o705_ft4_start(), -1);
-                assert_eq!(rxmode_if::o705_rxmode_release(rxmode_if::O705_RXMODE_FT8), 0);
+                assert_eq!(rxmode_if::sbx_rxmode_claim(rxmode_if::SBX_RXMODE_FT8), 0);
+                assert_eq!(rxmode_if::sbx_rxmode_claim(rxmode_if::SBX_RXMODE_FT4), rxmode_if::SBX_RXMODE_BUSY);
+                assert_eq!(sbx_ft4_start(), -1);
+                assert_eq!(rxmode_if::sbx_rxmode_release(rxmode_if::SBX_RXMODE_FT8), 0);
 
-                assert_eq!(rxmode_if::o705_rxmode_claim(rxmode_if::O705_RXMODE_FT4), 0);
-                assert_eq!(o705_ft4_start(), 0);
+                assert_eq!(rxmode_if::sbx_rxmode_claim(rxmode_if::SBX_RXMODE_FT4), 0);
+                assert_eq!(sbx_ft4_start(), 0);
                 for c in audio.chunks(333) {
-                    unsafe { o705_ft4_push(c.as_ptr(), c.len() as u32) };
+                    unsafe { sbx_ft4_push(c.as_ptr(), c.len() as u32) };
                 }
-                assert!(o705_ft4_ms() >= 7_400, "{}", o705_ft4_ms());
-                assert_eq!(o705_ft4_finish(), 1);
+                assert!(sbx_ft4_ms() >= 7_400, "{}", sbx_ft4_ms());
+                assert_eq!(sbx_ft4_finish(), 1);
                 let mut sp = core::mem::MaybeUninit::<Ft8Spot>::uninit();
-                assert_eq!(unsafe { o705_ft4_spot(0, sp.as_mut_ptr()) }, 0);
+                assert_eq!(unsafe { sbx_ft4_spot(0, sp.as_mut_ptr()) }, 0);
                 let sp = unsafe { sp.assume_init() };
                 assert_eq!(&sp.text[..14], b"CQ K1ABC FN42\0");
                 assert!((sp.freq_dhz - 10_000).abs() <= 105, "{}", sp.freq_dhz);
                 assert!(sp.dt_ds.abs() <= 1, "{}", sp.dt_ds);
                 let none = core::ptr::NonNull::<Ft8Spot>::dangling().as_ptr();
-                assert_eq!(unsafe { o705_ft4_spot(1, none) }, -1);
-                assert_eq!(unsafe { o705_ft4_spot(-1, none) }, -1);
-                assert_eq!(rxmode_if::o705_rxmode_release(rxmode_if::O705_RXMODE_FT4), 0);
+                assert_eq!(unsafe { sbx_ft4_spot(1, none) }, -1);
+                assert_eq!(unsafe { sbx_ft4_spot(-1, none) }, -1);
+                assert_eq!(rxmode_if::sbx_rxmode_release(rxmode_if::SBX_RXMODE_FT4), 0);
             })
             .unwrap()
             .join()

@@ -15,8 +15,8 @@
  * spd is tenths of a knot, crs degrees true, cmt the packet's comment (printable
  * ASCII, up to 40 bytes); all three are left out when unknown. The newest
  * stations come first. */
-#ifndef OPEN705_WEBMAP_H
-#define OPEN705_WEBMAP_H
+#ifndef SHACKBOX_WEBMAP_H
+#define SHACKBOX_WEBMAP_H
 
 #include <stdint.h>
 
@@ -28,7 +28,7 @@ extern "C" {
  * Returns the length written (not NUL-terminated; always complete, valid
  * JSON: stations that do not fit are left out), 0 if even the empty list
  * does not fit, -1 for a null buffer. */
-int o705_webmap_stations_json(uint32_t now, int has_own, int32_t own_lat_e6, int32_t own_lon_e6, char *out, uint32_t cap);
+int sbx_webmap_stations_json(uint32_t now, int has_own, int32_t own_lat_e6, int32_t own_lon_e6, char *out, uint32_t cap);
 
 #ifdef __cplusplus
 }

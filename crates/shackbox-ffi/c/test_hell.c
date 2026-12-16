@@ -4,21 +4,21 @@
 #include <stdio.h>
 #include <string.h>
 #include "modes.h"
-#include "open705_hell.h"
+#include "shackbox_hell.h"
 
 int main(void)
 {
-    if (o705_hell_rx_init(11025, 980) == 0) return 1;      /* refused */
-    if (o705_hell_rx_init(12000, 980)) return 2;
-    if (o705_hell_tx_config(980)) return 3;
-    if (o705_hell_tx_send("HI") != 2) return 4;
-    o705_hell_tx_start();
+    if (sbx_hell_rx_init(11025, 980) == 0) return 1;      /* refused */
+    if (sbx_hell_rx_init(12000, 980)) return 2;
+    if (sbx_hell_tx_config(980)) return 3;
+    if (sbx_hell_tx_send("HI") != 2) return 4;
+    sbx_hell_tx_start();
 
     static int16_t audio[12000 * 6];
     long n = 6000;                                  /* half a second of silence */
     int16_t buf[240];
     int got;
-    while ((got = o705_hell_tx_audio(buf, 240)) > 0) {
+    while ((got = sbx_hell_tx_audio(buf, 240)) > 0) {
         for (int i = 0; i < got; i += 2)            /* 24 kHz to 12 kHz */
             if (n < (long)(sizeof audio / sizeof audio[0]) - 6000) audio[n++] = buf[i];
         if (got < 240) break;
@@ -28,8 +28,8 @@ int main(void)
     uint8_t c[7 * 8];
     for (long i = 0; i < n; i += 500) {
         long m = n - i < 500 ? n - i : 500;
-        o705_hell_rx_push(audio + i, (int)m);
-        int k = o705_hell_rx_read(c, 8);
+        sbx_hell_rx_push(audio + i, (int)m);
+        int k = sbx_hell_rx_read(c, 8);
         cols += k;
         for (int j = 0; j < k * 7; j++) if (c[j] > 127) lit++;
     }
