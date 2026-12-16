@@ -590,6 +590,64 @@ static void time_out(void)
     CHECK_EQ(tx_guard_tot_min(), 3);
 }
 
+static void temperature(void)
+{
+    char t[64];
+
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    /* warming up from cold: level by level, power-down at 531, off at 598 */
+    for (int c = 100; c < TX_GUARD_TEMP_DOWN; c++)
+        tx_guard_temp(c);
+    CHECK(!tx_guard_hot());
+    CHECK_EQ(tx_guard_drive_target(table_a, 100, -1), tx_guard_drive_of(table_a, TX_GUARD_POWER_MAX_PCT));
+    CHECK_EQ(tx_guard_temp(TX_GUARD_TEMP_DOWN), 2);
+    CHECK(!tx_guard_hot());
+    CHECK_EQ(tx_guard_drive_target(table_a, 100, -1), table_a[0]);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_temp(TX_GUARD_TEMP_STOP - 1), 2);
+    CHECK(!tx_guard_hot());
+    CHECK_EQ(tx_guard_temp(TX_GUARD_TEMP_STOP), 3);
+    CHECK(tx_guard_hot());
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_HOT);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_HOT);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\nPA temperature");
+    /* cooling: still inhibited down to 371, clear below it */
+    for (int c = TX_GUARD_TEMP_STOP; c >= TX_GUARD_TEMP_CLEAR; c--)
+        tx_guard_temp(c);
+    CHECK(tx_guard_hot());
+    CHECK_EQ(tx_guard_drive_target(table_a, 100, -1), table_a[0]);
+    CHECK_EQ(tx_guard_temp(TX_GUARD_TEMP_CLEAR - 1), 0);
+    CHECK(!tx_guard_hot());
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK(tx_guard_drive_target(table_a, 100, -1) > table_a[0]);
+    /* power-down alone: kept through level 1, gone below it */
+    tx_guard_temp(550);
+    tx_guard_temp(400);
+    CHECK_EQ(tx_guard_drive_target(table_a, 100, -1), table_a[0]);
+    tx_guard_temp(300);
+    CHECK(tx_guard_drive_target(table_a, 100, -1) > table_a[0]);
+    /* the clear button does not clear heat */
+    tx_guard_temp(700);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK(tx_guard_hot());
+    tx_guard_temp(300);
+    /* the sensor open or shorted: inhibited until it reads again */
+    CHECK_EQ(tx_guard_temp(TX_GUARD_TEMP_OPEN), -1);
+    CHECK(tx_guard_hot());
+    CHECK_EQ(tx_guard_temp(300), 0);
+    CHECK(!tx_guard_hot());
+    CHECK_EQ(tx_guard_temp(TX_GUARD_TEMP_SHORT), -1);
+    CHECK(tx_guard_hot());
+    CHECK_EQ(tx_guard_temp(TX_GUARD_TEMP_SHORT + 1), 0);
+    CHECK(!tx_guard_hot());
+    CHECK_EQ(tx_guard_temp(1023), -1);
+    CHECK_EQ(tx_guard_temp(0), -1);
+    tx_guard_init();
+    CHECK(!tx_guard_hot());
+}
+
 int main(void)
 {
     edges();
@@ -602,5 +660,6 @@ int main(void)
     heartbeat();
     lock_test();
     time_out();
+    temperature();
     return check_done("test_tx_guard");
 }

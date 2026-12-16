@@ -28,6 +28,7 @@ enum tx_guard_why {
     TXG_PTT_LOCK,                       /* PTT Lock on: the mic and BT PTT do nothing */
     TXG_FAULT,                          /* forced off (the radio task stopped beating): latched */
     TXG_TIME_OUT,                       /* the time-out timer stopped it: until the PTT is let go */
+    TXG_HOT,                            /* the PA's temperature (or its sensor): until it cools */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -193,6 +194,28 @@ enum { TXG_SWR_OK, TXG_SWR_FOLD, TXG_SWR_TRIP };
  * (once each), else TXG_SWR_OK */
 int tx_guard_swr(int gamma, int forl);
 int tx_guard_folded(void);              /* the drive held at MIN for this transmission */
+
+/* -- the PA's temperature: stock's two-step protection (TX_SAFETY.md 1.3),
+ * its levels in the thermistor's 10-bit counts (higher is hotter):
+ *   under 371 clear; 371..530 as it was (hysteresis); 531..597 power
+ *   down; 598 and over transmit inhibited; 983 and over or 6 and under
+ *   the sensor open or shorted: inhibited.
+ * A HOOK ONLY: where the reading is (the sub-CPU's block, THML) is not
+ * known yet (TX_SAFETY.md 4.4 says how to find it), so nothing calls
+ * tx_guard_temp() and these never act. Once it is found, the radio task
+ * feeds it every poll; keying is then refused while inhibited (TXG_HOT),
+ * and the drive held at MIN while powered down (stock scales RF POWER by
+ * a calibration byte instead; MIN is the cautious stand-in). A transmission
+ * under way must also be cut when tx_guard_hot() turns on (to be wired
+ * with the reading). */
+#define TX_GUARD_TEMP_CLEAR 371
+#define TX_GUARD_TEMP_DOWN  531
+#define TX_GUARD_TEMP_STOP  598
+#define TX_GUARD_TEMP_OPEN  983
+#define TX_GUARD_TEMP_SHORT 6
+/* a reading: the level now, 0 clear .. 3 inhibited, -1 the sensor bad */
+int tx_guard_temp(int counts);
+int tx_guard_hot(void);                 /* transmit inhibited by temperature */
 
 /* -- the screen: a new note since the last call (any task, one reader: the
  * gui task) copied into @out, 1; 0 none */

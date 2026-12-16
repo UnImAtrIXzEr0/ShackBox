@@ -12,6 +12,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_PTT_LOCK] = "PTT Lock is on",
     [TXG_FAULT] = "transmit fault (latched)",
     [TXG_TIME_OUT] = "time-out timer",
+    [TXG_HOT] = "PA temperature",
 };
 
 const char *tx_guard_why_text(int why)
@@ -170,6 +171,7 @@ static volatile struct {
     int missed;                         /* watch calls in a row without a beat */
     uint32_t keyed_ms;                  /* this transmission so far */
     int tot_latch;                      /* the time-out timer stopped one */
+    int temp_down, temp_stop;           /* stock's power-down and inhibit flags */
 } st;
 static volatile int tot_min = TX_GUARD_TOT_DEFAULT;
 static volatile int ptt_lock = 1;       /* on at power-on */
@@ -178,6 +180,8 @@ int tx_guard_latched(void)
 {
     if (st.fault)
         return TXG_FAULT;
+    if (st.temp_stop)
+        return TXG_HOT;
     if (st.swr_latch)
         return TXG_HIGH_SWR;
     if (st.tot_latch)
@@ -288,6 +292,42 @@ int tx_guard_feature(const char *what)
     return TXG_LOCKED;
 }
 
+/* ---------------------------------------------------------- temperature */
+
+int tx_guard_temp(int counts)
+{
+    int level = counts >= TX_GUARD_TEMP_STOP ? 3 : counts >= TX_GUARD_TEMP_DOWN ? 2
+                : counts >= TX_GUARD_TEMP_CLEAR ? 1 : 0;
+
+    if (counts >= TX_GUARD_TEMP_OPEN || counts <= TX_GUARD_TEMP_SHORT) {
+        if (!st.temp_stop)
+            note_set("TX inhibited:", "PA temperature sensor");
+        st.temp_stop = 1;
+        return -1;
+    }
+    switch (level) {
+    case 0:
+        st.temp_down = st.temp_stop = 0;
+        break;
+    case 1:                             /* as it was */
+        break;
+    case 2:
+        st.temp_down = 1;
+        break;
+    default:
+        if (!st.temp_stop)
+            note_set("TX inhibited:", tx_guard_why_text(TXG_HOT));
+        st.temp_down = st.temp_stop = 1;
+        break;
+    }
+    return level;
+}
+
+int tx_guard_hot(void)
+{
+    return st.temp_stop;
+}
+
 /* ------------------------------------------------------------------ SWR */
 
 int tx_guard_gamma_of(int swr_x10)
@@ -363,7 +403,7 @@ uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand)
     if (!t)
         return 0;
     cap = tx_guard_drive_of(t, TX_GUARD_POWER_MAX_PCT);
-    if (st.folded)
+    if (st.folded || st.temp_down)
         d = t[0];                       /* MIN */
     else if (by_hand >= 0)
         d = (uint8_t)(by_hand > 0xFF ? 0xFF : by_hand);
@@ -410,6 +450,7 @@ void tx_guard_init(void)
     st.fault = st.missed = 0;
     st.keyed_ms = 0;
     st.tot_latch = 0;
+    st.temp_down = st.temp_stop = 0;
     tot_min = TX_GUARD_TOT_DEFAULT;
     st.seen = st.beats;
     ptt_lock = 1;
