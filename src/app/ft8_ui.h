@@ -10,7 +10,10 @@
  * second touch) answers it. CQ calls, STOP ends a contact. A tap on the
  * waterfall picks the decode at that audio frequency; held, it hides the
  * waterfall (a row more; a tap on the bar left shows it); a tap on its
- * kHz scale sets the TX offset (the red mark). Transmit is ft8_tx.h's:
+ * kHz scale sets the TX offset (the red bracket on the waterfall; the
+ * green one is the decode picked). Over the waterfall, at their signals,
+ * the calls of the last slot's decodes (two rows of them; where they would
+ * overlap the weaker left out; gone 45 s on). Transmit is ft8_tx.h's:
  * locked until the bench check. TUNE goes to the band's FT8 frequency.
  * The rows: a red background for a message with our call in it (SET > My
  * Station's), green for a CQ; the slot's time once, on its newest row, and

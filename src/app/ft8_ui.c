@@ -34,6 +34,12 @@
 #define ME_BG   0x8C2226                /* a row with our call in it: red */
 #define CQ_BG   0x1B4A2B                /* a CQ: green */
 #define KM_W    50                      /* the km, right of the message */
+/* over the waterfall: the RX and TX brackets, the last slot's calls */
+#define EDGE    2                       /* a bracket's sides, outside the signal's 50 Hz */
+#define LABELS  16                      /* calls drawn, at most */
+#define LAB_IN  32                      /* of the last slot's decodes, the newest this many */
+#define LAB_H   13                      /* a row of calls; two of them */
+#define LAB_OLD 45                      /* s: older than the slot before last, gone */
 /* the slot bar, under the rows: E/O, the 15 s, the countdown, the decodes, GPS */
 #define SB_PAR_X   6
 #define SB_TRACK_X 26
@@ -56,12 +62,14 @@ static const uint32_t ft8_hz[] = {
 static struct {
     lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *call[ROWS], *msg[ROWS], *km[ROWS];
     lv_obj_t *status, *tx_status, *freq, *mode, *wf, *mark, *scale[4], *bar, *scale_tap;
+    lv_obj_t *over, *rx, *lab[LABELS];  /* over the waterfall: the brackets, the calls */
     lv_obj_t *sb_par, *sb_par_t, *sb_track, *sb_fill, *sb_info, *sb_sync;   /* the slot bar */
     int top;
     void (*exit)(void);
     uint32_t seq_shown;
     uint32_t sel;                       /* the decode picked (its number); 0: none */
     int sel_shown, mark_shown;
+    uint32_t lab_slot;                  /* the calls' slot (UTC s of the day); 0xFFFFFFFF none */
     uint32_t hz_shown;
     int mode_shown;
     TickType_t wf_at;
@@ -245,6 +253,88 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name, uint32_t 
     return k;
 }
 
+/* a bracket over the waterfall, sides and foot in @colour, placed later */
+static lv_obj_t *bracket(uint32_t colour)
+{
+    lv_obj_t *b = ui_box(f.over, 0, 0, 2 * EDGE + 6, WF_H);
+
+    lv_obj_set_style_border_width(b, EDGE, 0);
+    lv_obj_set_style_border_side(b, LV_BORDER_SIDE_LEFT | LV_BORDER_SIDE_RIGHT | LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_set_style_border_color(b, ui_c(colour), 0);
+    return b;
+}
+
+/* the bracket @b round the signal at @hz */
+static void bracket_at(lv_obj_t *b, int hz)
+{
+    int x, w;
+
+    ft8_bracket(hz, WF_W, EDGE, &x, &w);
+    lv_obj_set_pos(b, x, 0);
+    lv_obj_set_width(b, w);
+}
+
+/* the calls of the last slot's decodes over the waterfall, each at its
+ * signal (the one picked, @picked, first and teal, then those with our
+ * call @me in them, then the strongest);
+ * where they would overlap, two rows, then the weaker left out */
+static void labels(uint32_t picked, const char *me)
+{
+    static char call[LAB_IN][FT8_CALL_MAX + 1];
+    static int cx[LAB_IN], w[LAB_IN], rank[LAB_IN], x[LAB_IN], lane[LAB_IN], kind[LAB_IN];
+    static uint32_t num[LAB_IN];
+    uint32_t seq = ft8_rx_seq(), slot = 0xFFFFFFFFu;
+    int n = 0, shown = 0;
+
+    for (uint32_t i = seq; i > 0 && seq - i < LAB_IN; i--) {
+        struct ft8_line l;
+
+        if (ft8_rx_line(i - 1, &l) || (slot != 0xFFFFFFFFu && l.slot_s != slot))
+            break;
+        slot = l.slot_s;
+        if (ft8_sender(l.text, call[n], sizeof call[n]))
+            continue;
+        kind[n] = ft8_kind(l.text, me);
+        num[n] = i;
+        cx[n] = ft8_hz_x(l.hz + FT8_SIG_HZ / 2, WF_W);
+        w[n] = lv_text_get_width(call[n], strlen(call[n]), &ui_font_semi_12, 0) + 2;
+        rank[n] = i == picked ? 1000 : kind[n] == FT8_ME ? 500 + l.snr_db : l.snr_db;
+        n++;
+    }
+    ft8_labels(n, cx, w, rank, WF_W, 2, 3, x, lane);
+    for (int i = 0; i < n && shown < LABELS; i++) {
+        lv_obj_t *o = f.lab[shown];
+
+        if (lane[i] < 0)
+            continue;
+        lv_label_set_text(o, call[i]);
+        lv_obj_set_pos(o, x[i], lane[i] * LAB_H);
+        lv_obj_set_style_text_color(o, ui_c(num[i] == picked ? UI_FG : kind[i] == FT8_ME ? UI_RED
+                                            : kind[i] == FT8_CQ ? UI_GREEN : UI_FG), 0);
+        lv_obj_set_style_bg_color(o, num[i] == picked ? ui_c(SEL_BG) : lv_color_black(), 0);
+        lv_obj_set_style_bg_opa(o, num[i] == picked ? LV_OPA_COVER : LV_OPA_50, 0);
+        lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+        shown++;
+    }
+    for (int i = shown; i < LABELS; i++)
+        lv_obj_add_flag(f.lab[i], LV_OBJ_FLAG_HIDDEN);
+    f.lab_slot = n ? slot : 0xFFFFFFFFu;
+}
+
+/* the calls gone once their slot is old (decoding stopped) */
+static void labels_age(void)
+{
+    int32_t utc = ft8_rx_utc_ms();
+
+    if (f.lab_slot == 0xFFFFFFFFu)
+        return;
+    if (utc >= 0 && ((uint32_t)utc / 1000u + 86400u - f.lab_slot) % 86400u <= LAB_OLD)
+        return;
+    for (int i = 0; i < LABELS; i++)
+        lv_obj_add_flag(f.lab[i], LV_OBJ_FLAG_HIDDEN);
+    f.lab_slot = 0xFFFFFFFFu;
+}
+
 /* dark blue, blue, cyan, yellow, white */
 static void make_palette(void)
 {
@@ -288,7 +378,7 @@ static void waterfall_row(void)
 static void layout(void)
 {
     int strip = wf_hidden ? BAR_TAP : 2 + WF_H + 14, y0 = f.top + strip;
-    lv_obj_t *hide_wf[7] = { f.wf, f.mark, f.scale[0], f.scale[1], f.scale[2], f.scale[3], f.scale_tap };
+    lv_obj_t *hide_wf[7] = { f.wf, f.over, f.scale[0], f.scale[1], f.scale[2], f.scale[3], f.scale_tap };
 
     for (int i = 0; i < 7; i++)
         if (wf_hidden)
@@ -331,6 +421,7 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     f.mode_shown = -1;
     f.sel_shown = -1;
     f.mark_shown = -1;
+    f.lab_slot = 0xFFFFFFFFu;
     f.problem_shown = -1;
     f.par_shown = -2;
     f.fill_shown = -1;
@@ -367,9 +458,19 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     f.scale_tap = ui_box(root, WF_X, top + 2 + WF_H, WF_W, 14);   /* a tap: the TX offset */
     lv_obj_add_flag(f.scale_tap, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(f.scale_tap, on_scale, LV_EVENT_CLICKED, 0);
-    f.mark = ui_box(root, WF_X, top + 2 + WF_H, 16, 3);    /* the TX offset, red, its 50 Hz */
-    lv_obj_set_style_bg_opa(f.mark, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(f.mark, ui_c(UI_RED), 0);
+    /* over the waterfall, none of it touched (the waterfall's taps go through) */
+    f.over = ui_box(root, WF_X, top + 2, WF_W, WF_H);
+    f.rx = bracket(UI_GREEN);           /* the decode picked */
+    lv_obj_add_flag(f.rx, LV_OBJ_FLAG_HIDDEN);
+    f.mark = bracket(UI_RED);           /* the TX offset */
+    for (int i = 0; i < LABELS; i++) {
+        l = ui_text(f.over, &ui_font_semi_12, UI_FG, "");
+        lv_obj_set_style_bg_color(l, lv_color_black(), 0);
+        lv_obj_set_style_bg_opa(l, LV_OPA_50, 0);
+        lv_obj_set_style_pad_hor(l, 1, 0);
+        lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+        f.lab[i] = l;
+    }
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b = ui_box(root, 0, 0, w, rh);    /* placed by layout() */
 
@@ -524,11 +625,12 @@ void ft8_ui_update(void)
         f.wf_at = xTaskGetTickCount();
         waterfall_row();
     }
-    x = ft8_tx_offset() * WF_W / 3000;
+    x = ft8_tx_offset();
     if (x != f.mark_shown) {
         f.mark_shown = x;
-        lv_obj_set_x(f.mark, WF_X + x);
+        bracket_at(f.mark, x);
     }
+    labels_age();
     slot_bar();
     ft8_tx_status(t, sizeof t);
     set_if(f.tx_status, f.tx_shown, t);
@@ -594,6 +696,17 @@ void ft8_ui_update(void)
         lv_label_set_text(f.km[r], t);
         lv_obj_align(f.msg[r], LV_ALIGN_RIGHT_MID, km >= 0 ? -6 - KM_W : -6, 0);
     }
+    {                                   /* the RX bracket on the decode picked */
+        struct ft8_line l;
+
+        if (sel_row >= 0 && !ft8_rx_line(f.sel - 1, &l)) {
+            bracket_at(f.rx, l.hz);
+            lv_obj_clear_flag(f.rx, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(f.rx, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+    labels(sel_row >= 0 ? f.sel : 0, me);
 }
 
 void ft8_ui_dial(int steps)

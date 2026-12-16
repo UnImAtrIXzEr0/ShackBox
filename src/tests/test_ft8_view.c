@@ -95,9 +95,109 @@ static void test_rows(void)
     CHECK_EQ(ft8_msg_grid("", g), -1);
 }
 
+static void test_marks(void)
+{
+    int x, w;
+
+    /* the page's waterfall: 384 pixels for 3 kHz, 0.128 a Hz */
+    CHECK_EQ(ft8_hz_x(0, 384), 0);
+    CHECK_EQ(ft8_hz_x(1500, 384), 192);
+    CHECK_EQ(ft8_hz_x(3000, 384), 383);
+    CHECK_EQ(ft8_hz_x(-20, 384), 0);
+    /* 1500..1550 Hz is pixels 192..198; the edges 2 outside */
+    ft8_bracket(1500, 384, 2, &x, &w);
+    CHECK_EQ(x, 190);
+    CHECK_EQ(w, 10);
+    /* at either end: kept on, the same width */
+    ft8_bracket(0, 384, 2, &x, &w);
+    CHECK_EQ(x, 0);
+    CHECK_EQ(w, 10);
+    ft8_bracket(2990, 384, 2, &x, &w);
+    CHECK_EQ(x + w, 384);
+    CHECK_EQ(w, 11);                    /* 2990..3040 Hz: past the end, moved in whole */
+    ft8_bracket(1500, 30, 2, &x, &w);   /* narrow: a gap of 2 inside still */
+    CHECK_EQ(w, 6);
+    ft8_bracket(1500, 4, 2, &x, &w);    /* narrower than a bracket: all of it */
+    CHECK_EQ(x, 0);
+    CHECK_EQ(w, 4);
+}
+
+static void test_labels(void)
+{
+    int x[6], lane[6];
+
+    /* apart: each centred in the first row */
+    {
+        int cx[3] = { 100, 200, 300 }, w[3] = { 40, 40, 40 }, rank[3] = { 0, 0, 0 };
+
+        CHECK_EQ(ft8_labels(3, cx, w, rank, 384, 2, 2, x, lane), 3);
+        CHECK_EQ(x[0], 80);
+        CHECK_EQ(x[1], 180);
+        CHECK_EQ(x[2], 280);
+        CHECK_EQ(lane[0], 0);
+        CHECK_EQ(lane[1], 0);
+        CHECK_EQ(lane[2], 0);
+    }
+    /* three on top of each other: the strongest first row, the next
+     * second, the third no room; none overlaps another in its row */
+    {
+        int cx[3] = { 100, 110, 120 }, w[3] = { 40, 40, 40 }, rank[3] = { -10, 5, 0 };
+
+        CHECK_EQ(ft8_labels(3, cx, w, rank, 384, 2, 2, x, lane), 2);
+        CHECK_EQ(lane[1], 0);
+        CHECK_EQ(lane[2], 1);
+        CHECK_EQ(lane[0], -1);
+    }
+    /* the gap: 2 pixels between is enough, 1 is not */
+    {
+        int cx[2] = { 20, 62 }, w[2] = { 40, 40 }, rank[2] = { 0, 0 };
+
+        ft8_labels(2, cx, w, rank, 384, 2, 2, x, lane);
+        CHECK_EQ(lane[1], 0);           /* 0..40, 42..82 */
+        cx[1] = 61;
+        ft8_labels(2, cx, w, rank, 384, 2, 2, x, lane);
+        CHECK_EQ(lane[1], 1);
+    }
+    /* at the edges: moved in */
+    {
+        int cx[2] = { 3, 383 }, w[2] = { 40, 30 }, rank[2] = { 0, 0 };
+
+        CHECK_EQ(ft8_labels(2, cx, w, rank, 384, 1, 2, x, lane), 2);
+        CHECK_EQ(x[0], 0);
+        CHECK_EQ(x[1], 354);
+    }
+    /* the same rank: the earlier first (the newest, or the one picked) */
+    {
+        int cx[2] = { 100, 100 }, w[2] = { 40, 40 }, rank[2] = { 3, 3 };
+
+        CHECK_EQ(ft8_labels(2, cx, w, rank, 384, 1, 2, x, lane), 1);
+        CHECK_EQ(lane[0], 0);
+        CHECK_EQ(lane[1], -1);
+    }
+    /* none */
+    CHECK_EQ(ft8_labels(0, x, x, x, 384, 2, 2, x, lane), 0);
+    /* a busy band: no two in a row overlap, whatever the order */
+    {
+        int cx[6] = { 50, 70, 60, 300, 310, 55 }, w[6] = { 50, 40, 45, 60, 30, 35 };
+        int rank[6] = { 1, 6, 3, 2, 5, 4 }, ok = 1;
+
+        CHECK_EQ(ft8_labels(6, cx, w, rank, 384, 2, 2, x, lane), 4);
+        for (int i = 0; i < 6; i++)
+            for (int j = 0; j < 6; j++)
+                if (i != j && lane[i] >= 0 && lane[i] == lane[j] && x[i] < x[j] + w[j] + 2 &&
+                    x[j] < x[i] + w[i] + 2)
+                    ok = 0;
+        CHECK(ok);
+        CHECK_EQ(lane[1], 0);           /* the highest rank where it wanted */
+        CHECK_EQ(x[1], 50);
+    }
+}
+
 int main(void)
 {
     test_bar();
     test_rows();
+    test_marks();
+    test_labels();
     return check_done("test_ft8_view");
 }

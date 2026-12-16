@@ -40,4 +40,25 @@ int ft8_kind(const char *text, const char *mycall);
  * W1AW R FN31") into @grid (5 bytes): 0, or -1 none (a report, RR73, 73) */
 int ft8_msg_grid(const char *text, char *grid);
 
+/* ---- the waterfall: 0 to FT8_WF_HZ across @width pixels */
+#define FT8_WF_HZ  3000
+#define FT8_SIG_HZ 50                   /* a signal's width: 8 tones 6.25 Hz apart */
+
+/* audio @hz as a pixel of the waterfall, 0..width-1 */
+int ft8_hz_x(int hz, int width);
+
+/* a bracket round the signal whose lowest tone is @hz (its 50 Hz inside,
+ * @edge pixels each side outside it), kept on the waterfall: its left
+ * pixel into @x and its width into @w */
+void ft8_bracket(int hz, int width, int edge, int *x, int *w);
+
+/* labels over the waterfall (the calls of the last slot's decodes): @n of
+ * them, label i @w[i] pixels wide, wanted centred on pixel @cx[i]; the
+ * higher @rank first (the same: the lower i). Each in the first of @lanes
+ * rows where it is @gap pixels or more from the others, moved in from the
+ * edges: its left pixel into @x[i] and its row into @lane[i], -1 no room.
+ * Returns how many have a place. */
+int ft8_labels(int n, const int *cx, const int *w, const int *rank, int width, int lanes, int gap,
+               int *x, int *lane);
+
 #endif
