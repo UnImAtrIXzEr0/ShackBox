@@ -13,6 +13,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "call_log.h"
+#include "dv_set.h"
 #include "errors.h"
 #include "fat.h"
 #include "lib.h"
@@ -83,7 +84,12 @@ void call_log_make(const struct call *c, uint32_t hz, int sig_db, struct call_en
 
 void call_log_add(const struct call_entry *e)
 {
+    struct settings s;
+
+    settings_get(&s);
     taskENTER_CRITICAL();
+    if (s.dv_rx_latest)                 /* SET > DV Set > RX History: a caller's latest only */
+        n = dv_keep_latest(list, n, e);
     memmove(&list[1], &list[0], (CALL_LOG_N - 1) * sizeof list[0]);
     list[0] = *e;
     if (n < CALL_LOG_N)
