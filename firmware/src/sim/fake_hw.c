@@ -1,0 +1,468 @@
+/* The screen simulator's hardware (docs/SIMULATOR.md): what the screen
+ * reads of the GPS, Bluetooth, the charger, USB, Wi-Fi, the backlight and
+ * the console, as a radio on the bench would have it: the GPS with a fix
+ * and the time (sim_set_utc, sim_set_position), Bluetooth on, Wi-Fi off,
+ * USB plugged in, 7.8 V. Nothing here talks to anything. */
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include "FreeRTOS.h"
+#include "adc.h"
+#include "bt.h"
+#include "charger.h"
+#include "gps.h"
+#include "lcd.h"
+#include "log.h"
+#include "remote.h"
+#include "sd.h"
+#include "sim.h"
+#include "sublink.h"
+#include "tcp_client.h"
+#include "udp_peer.h"
+#include "usb.h"
+#include "watchdog.h"
+#include "web.h"
+#include "wifi.h"
+
+int sim_verbose;
+
+const char app_name[] = "ShackBox screen simulator (FreeRTOS V11.1.0 stand-in, LVGL 9.2.2)";
+
+/* ---------------------------------------------- the console and the log */
+
+static void out(const char *pre, const char *fmt, va_list ap)
+{
+    char s[256];
+
+    vformat(s, sizeof s, fmt, ap);
+    if (sim_verbose)
+        fprintf(stderr, "%s%s", pre, s);
+}
+
+void say(const char *fmt, ...)
+{
+    va_list ap;
+
+    va_start(ap, fmt);
+    out("", fmt, ap);
+    va_end(ap);
+}
+
+void fail(const char *fmt, ...)
+{
+    va_list ap;
+
+    va_start(ap, fmt);
+    out("error: ", fmt, ap);
+    va_end(ap);
+    if (sim_verbose)
+        fprintf(stderr, "\n");
+}
+
+void log_write(enum log_level level, const char *tag, const char *fmt, ...)
+{
+    va_list ap;
+
+    if (!sim_verbose)
+        return;
+    fprintf(stderr, "%7u.%03u %c %-6s ", (unsigned)(sim_ms / 1000), (unsigned)(sim_ms % 1000),
+            "EWID"[level & 3], tag);
+    va_start(ap, fmt);
+    out("", fmt, ap);
+    va_end(ap);
+    fprintf(stderr, "\n");
+}
+
+uint32_t parse_number(const char *s, int base, int *ok)
+{
+    uint32_t v = 0;
+    int n = 0;
+
+    for (; *s; s++, n++) {
+        int d = *s >= '0' && *s <= '9' ? *s - '0' : *s >= 'a' && *s <= 'f' ? *s - 'a' + 10 :
+                *s >= 'A' && *s <= 'F' ? *s - 'A' + 10 : 99;
+
+        if (d >= base || n >= (base == 16 ? 8 : 9)) {
+            *ok = 0;
+            return 0;
+        }
+        v = v * base + d;
+    }
+    *ok = n > 0;
+    return v;
+}
+
+int same_text(const char *a, const char *b)
+{
+    for (; *a && *b; a++, b++)
+        if ((*a | 0x20) != (*b | 0x20))
+            return 0;
+    return *a == *b;
+}
+
+int remote_busy(void)
+{
+    return 0;
+}
+
+void watchdog_feed(void)
+{
+}
+
+void rtos_recover(const char *why)
+{
+    fprintf(stderr, "sim: stopped: %s\n", why);
+    exit(3);
+}
+
+/* ------------------------------------------------------------- the card */
+
+/* sd_read and sd_write: the card image (host.c, host_card; sim_main.c) */
+static int card_in;
+
+void sim_card_present(int in)
+{
+    card_in = in;
+}
+
+int sd_card_present(void)
+{
+    return card_in;
+}
+
+int sd_init(void)
+{
+    return card_in ? 0 : -2;            /* E_NOCARD */
+}
+
+int sd_is_sdhc(void)
+{
+    return 1;
+}
+
+/* ------------------------------------------------------------- the GPS */
+
+struct gps_state gps;
+static int64_t utc0 = 1797432415;       /* 2026-12-16 14:46:55 UTC at sim_ms 0 */
+static int gps_on = 1;
+
+void sim_set_utc(int64_t unix_s)
+{
+    utc0 = unix_s - sim_ms / 1000;
+}
+
+void sim_set_position(int32_t lat_e6, int32_t lon_e6)
+{
+    gps.lat_e6 = lat_e6;
+    gps.lon_e6 = lon_e6;
+}
+
+/* days since 1970-01-01 as a date (H. Hinnant's civil_from_days) */
+static void civil(int64_t z, int *y, int *m, int *d)
+{
+    int64_t era, doe, yoe, doy, mp;
+
+    z += 719468;
+    era = (z >= 0 ? z : z - 146096) / 146097;
+    doe = z - era * 146097;
+    yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    mp = (5 * doy + 2) / 153;
+    *d = (int)(doy - (153 * mp + 2) / 5 + 1);
+    *m = (int)(mp < 10 ? mp + 3 : mp - 9);
+    *y = (int)(yoe + era * 400 + (*m <= 2));
+}
+
+/* every 100 ms: a new second, as the receiver's RMC sentence brings it */
+void sim_hw_poll(void)
+{
+    static int64_t shown = -1;
+    int64_t t = utc0 + sim_ms / 1000, s = t % 86400;
+    int y, m, d;
+
+    if (!gps_on) {
+        gps.on = gps.fix = gps.time_ok = 0;
+        return;
+    }
+    if (t == shown)
+        return;
+    shown = t;
+    civil(t / 86400, &y, &m, &d);
+    gps.on = gps.answering = 1;
+    lib_strcpy(gps.version, "SIM");
+    gps.fix = gps.time_ok = 1;
+    gps.quality = 1;
+    gps.sats = gps.n_sat = 9;
+    gps.fix_type = 3;
+    gps.hdop_x10 = 9;
+    gps.alt_dm = 250;
+    gps.hh = (int)(s / 3600), gps.mm = (int)(s / 60 % 60), gps.ss = (int)(s % 60);
+    gps.year = y, gps.month = m, gps.day = d;
+    gps.rmc_ms = sim_ms / 1000 * 1000;
+    gps.cycle++;
+    gps.best_snr = gps.best_snr_now = 44;
+    for (int i = 0; i < gps.n_sat; i++) {
+        static const uint8_t sys[9] = { 0, 0, 0, 0, 1, 1, 2, 2, 3 };
+
+        gps.sat[i] = (struct gps_sat){ (uint16_t)(sys[i] == 1 ? 65 + i : 3 + i * 4),
+                                       (uint16_t)(i * 40), sys[i], (uint8_t)(15 + i * 8 % 70),
+                                       (int8_t)(30 + i * 3 % 15), 1 };
+    }
+    gps.in_view[0] = gps.heard[0] = 4;
+    gps.in_view[1] = gps.heard[1] = 2;
+    gps.in_view[2] = gps.heard[2] = 2;
+    gps.in_view[3] = gps.heard[3] = 1;
+}
+
+void gps_set_on(int on)
+{
+    gps_on = !!on;
+    sim_hw_poll();
+}
+
+int gps_wanted(void)
+{
+    return gps_on;
+}
+
+int gps_request(const char *cmd)
+{
+    (void)cmd;
+    return 0;
+}
+
+int gps_utc_minutes(void)
+{
+    return gps.on && gps.time_ok ? gps.hh * 60 + gps.mm : -1;
+}
+
+void gps_grid(char *out)
+{
+    int64_t lon = (int64_t)gps.lon_e6 + 180000000, lat = (int64_t)gps.lat_e6 + 90000000;
+
+    if (!gps.fix) {
+        out[0] = 0;
+        return;
+    }
+    out[0] = (char)('A' + lon / 20000000);
+    out[1] = (char)('A' + lat / 10000000);
+    out[2] = (char)('0' + lon % 20000000 / 2000000);
+    out[3] = (char)('0' + lat % 10000000 / 1000000);
+    out[4] = (char)('a' + lon % 2000000 * 24 / 2000000);
+    out[5] = (char)('a' + lat % 1000000 * 24 / 1000000);
+    out[6] = 0;
+}
+
+/* ------------------------------------------------------- Bluetooth */
+
+struct bt_state bt = { .on = 1, .booted = 1 };
+uint8_t bt_prefer[6];
+
+void bt_start(void)
+{
+    bt.on = bt.booted = 1;
+}
+
+void bt_stop(void)
+{
+    bt.on = bt.booted = bt.connected = 0;
+}
+
+/* --------------------------------------------- the charger, the LCD, USB */
+
+struct charger_state charger = { .ok = 1, .enabled = 1, .source = 1, .type = 1, .input_ma = 500,
+                                 .vbat_mv = 7800, .vsys_mv = 7800, .vbus_mv = 5000 };
+
+void charger_poll(void)
+{
+    charger.polls++;
+}
+
+static unsigned backlight = 300;
+
+void lcd_backlight(unsigned level)
+{
+    backlight = level;
+}
+
+unsigned lcd_backlight_level(void)
+{
+    return backlight;
+}
+
+unsigned lcd_light(void)
+{
+    return 500;
+}
+
+void lcd_auto_backlight(int first)
+{
+    (void)first;
+    backlight = 300;
+}
+
+unsigned adc_read(int ch)
+{
+    (void)ch;
+    return 1023;                        /* the microphone's keys: none pressed */
+}
+
+const uint8_t *sublink_regs(void)
+{
+    static uint8_t regs[SUBLINK_REGS];
+
+    return regs;
+}
+
+enum usb_state usb_state(void)
+{
+    return USB_OPEN;
+}
+
+const char *usb_state_name(enum usb_state s)
+{
+    static const char *const names[] = { "no cable", "hub", "attached", "configured", "open" };
+
+    return s <= USB_OPEN ? names[s] : "?";
+}
+
+const struct usb_stats *usb_stats(void)
+{
+    static struct usb_stats s;
+
+    return &s;
+}
+
+/* ------------------------------------------------------------- Wi-Fi */
+
+static struct wifi_status wifi = { .state = WIFI_OFF, .scan_n = -1, .name = WIFI_NAME };
+
+void wifi_status(struct wifi_status *s)
+{
+    *s = wifi;
+}
+
+uint32_t wifi_address(int *on)
+{
+    if (on)
+        *on = wifi.on;
+    return 0;
+}
+
+void wifi_set_on(int on)
+{
+    wifi.on = !!on;
+    wifi.state = on ? WIFI_NO_SSID : WIFI_OFF;
+    lib_strcpy(wifi.msg, on ? "simulator: no network" : "");
+    wifi.changes++;
+}
+
+void wifi_set_network(const char *ssid, const char *pass)
+{
+    format(wifi.ssid, sizeof wifi.ssid, "%s", ssid);
+    wifi.have_pass = pass && *pass;
+    wifi.changes++;
+}
+
+void wifi_scan(void)
+{
+    static const struct wifi_net nets[] = {
+        { "SHACK", -48, 1, 6 }, { "FIELD-DAY", -63, 1, 11 }, { "guest", -77, 0, 1 },
+    };
+
+    if (!wifi.on)
+        return;
+    wifi.scan_n = (int)(sizeof nets / sizeof nets[0]);
+    for (int i = 0; i < wifi.scan_n; i++)
+        wifi.scan[i] = nets[i];
+    wifi.changes++;
+}
+
+int wifi_scanning(void)
+{
+    return 0;
+}
+
+int wifi_scan_possible(void)
+{
+    return wifi.on;
+}
+
+void wifi_set_console(int on, const char *pass)
+{
+    wifi.console_on = !!on;
+    if (pass)
+        wifi.console_has_pass = *pass != 0;
+    wifi.changes++;
+}
+
+void wifi_set_power_save(int on)
+{
+    wifi.power_save = !!on;
+    wifi.changes++;
+}
+
+void wifi_say_status(void)
+{
+    say("wifi: simulator, %s\n", wifi.on ? "on, no network" : "off");
+}
+
+/* no network: every client says so */
+void udp_peer_open(const char *host, uint32_t ip, uint16_t port, uint16_t local_port, udp_peer_rx_fn rx)
+{
+}
+
+void udp_peer_close(void)
+{
+}
+
+int udp_peer_send(const void *p, int n)
+{
+    return -1;
+}
+
+int udp_peer_idle(void)
+{
+    return 1;
+}
+
+void udp_peer_info(struct udp_peer_info *i)
+{
+    *i = (struct udp_peer_info){ .state = UDPP_NO_NET };
+}
+
+uint32_t tcp_client_start(const struct tcp_client_job *j)
+{
+    return 0;
+}
+
+enum tcp_client_state tcp_client_result(uint32_t ticket, uint8_t *in, int cap, int *in_n, int *err)
+{
+    if (in_n)
+        *in_n = 0;
+    if (err)
+        *err = 0;
+    return TCPC_NO_NET;
+}
+
+void tcp_client_cancel(uint32_t ticket)
+{
+}
+
+const char *tcp_client_name(enum tcp_client_state s)
+{
+    return s == TCPC_NO_NET ? "no network (simulator)" : "-";
+}
+
+int web_listening(void)
+{
+    return 0;
+}
+
+void web_set_hotspot(int (*json)(char *out, int size))
+{
+}
+
+void web_audio_sample(int16_t s)
+{
+}

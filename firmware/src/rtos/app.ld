@@ -6,7 +6,9 @@
  * aligned) has the top 16 KB of the 6 MB to itself: left among the rest of
  * .bss its alignment cost anything from 0 to 16 KB of padding, as the code
  * before it grew. __bss_end is its end, so start.S clears all of it (the
- * free RAM between too) and "load" (remote/transfer.c) keeps off it. */
+ * free RAM between too) and "load" (remote/transfer.c) keeps off it.
+ * The room between __bss_used and __mmu_table is printed each build and
+ * must stay RAM_MARGIN or more (Makefile, tools/ram_margin.py). */
 ENTRY(_start)
 /* LOW: the RAM under the program, unused while it runs (board.h: the boot
  * stages use it before; only the console's "load" writes there after). Not
@@ -23,7 +25,7 @@ SECTIONS {
         . = ALIGN(4);
         __bss_used = .;
     } > RAM
-    .mmu_table (ORIGIN(RAM) + LENGTH(RAM) - 0x4000) (NOLOAD) : { *lib/mmu.o(.bss.table) __bss_end = .; } > RAM
+    .mmu_table (ORIGIN(RAM) + LENGTH(RAM) - 0x4000) (NOLOAD) : { __mmu_table = .; *lib/mmu.o(.bss.table) __bss_end = .; } > RAM
     .lowram (NOLOAD) : { *(.lowram*) } > LOW
     /DISCARD/ : { *(.ARM.exidx*) *(.comment) }
 }

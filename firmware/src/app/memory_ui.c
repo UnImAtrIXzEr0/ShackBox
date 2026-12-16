@@ -94,8 +94,10 @@ static void on_write(lv_event_t *e)
     char t[40];
 
     (void)e;
-    if (!hz)
+    if (!hz) {
+        menu_ui_note("WRITE: no frequency yet");
         return;
+    }
     if (!memory_get(sel, &c))
         c.name[0] = 0;                  /* a new channel: no name yet */
     c.hz = hz;
@@ -111,8 +113,10 @@ static void on_clear(lv_event_t *e)
     struct mem_ch c;
 
     (void)e;
-    if (!memory_get(sel, &c))
+    if (!memory_get(sel, &c)) {
+        menu_ui_note("CLEAR: the channel is empty");
         return;
+    }
     if (!m.clear_armed) {
         m.clear_armed = xTaskGetTickCount() | 1;
         return;

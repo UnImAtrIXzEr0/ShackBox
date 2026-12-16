@@ -15,3 +15,6 @@ __pycache__/
 
 # the SHARC simulator the tests use, fetched by tools/sharc/upstream_sim.py
 .upstream/
+
+# the screen simulator's screenshots (docs/SIMULATOR.md)
+sim/out/

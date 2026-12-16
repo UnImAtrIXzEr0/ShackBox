@@ -23,6 +23,7 @@
 #include "bbs_ui.h"
 #include "hell_ui.h"
 #include "sstv_ui.h"
+#include "dmm_ui.h"
 #include "home_ui.h"
 #include "others_ui.h"
 #include "display_ui.h"
@@ -50,6 +51,7 @@
 #include "hotspot_ui.h"
 #include "world_ui.h"
 #include "keys.h"
+#include "menu_nav.h"
 #include "menu_ui.h"
 #include "entry.h"
 #include "popup.h"
@@ -292,37 +294,6 @@ static const struct tile_def menu_tiles[2][10] = {
       { "SET", I_SET, A_SET } },
 };
 
-/* stock's SET groups, in its order; of their settings only Function's
- * (P_FUNC, P_REF), Time Set's (P_TIME) and the groups in set_page[] are
- * here yet, each with stock's other items greyed; Battery (P_BATT) is ours */
-static const char *const set_groups[] = {
-    "Tone Control/TBW", "Function", "My Station", "DV Set", "DV Repeater Monitor Set",
-    "QSO/RX Log", "Connectors", "Display", "Time Set", "Bluetooth Set", "WLAN Set", "SD Card", "Others",
-    "Battery",                          /* not stock's: charging while on, what the charger measures */
-    "DV Modes",                         /* not stock's: DMR, YSF, P25, NXDN, M17 (P_DVM) */
-    /* not stock's: upstream's "My Station" (the DV modes' call sign and
-     * IDs, P_MYST); stock's "My Station" above is ours (P_STATION) */
-    "DV My Station",
-};
-#define N_SET ((int)(sizeof set_groups / sizeof set_groups[0]))
-
-#define SET_FUNC 1                      /* "Function": its page (P_FUNC) */
-#define SET_DVM 14                      /* "DV Modes": its list (P_DVM), a page a mode (P_DVMODE) */
-#define SET_MYST 15                     /* "DV My Station": its list (P_MYST) */
-#define SET_TIME 8                      /* "Time Set": its page (P_TIME) */
-#define SET_WLAN 10                     /* "WLAN Set": its page (P_WLAN, wifi_ui.c) */
-#define SET_BATT 13                     /* "Battery": its page (P_BATT, battery_ui.c) */
-#define SET_BT 9                       /* "Bluetooth Set": its page (P_BT, bt_ui.c) */
-#define SET_OTHERS 12                   /* "Others": its page (P_OTHERS, others_ui.c) */
-#define SET_DISP 7                      /* "Display": its page (P_DISP, display_ui.c) */
-#define SET_SD 11                       /* "SD Card": its page (P_SD, sdcard_ui.c) */
-#define SET_LOG 5                       /* "QSO/RX Log": its page (P_LOG, log_ui.c) */
-#define SET_STATION 2                   /* "My Station": its page (P_STATION, station_ui.c) */
-#define SET_CONN 6                      /* "Connectors": its page (P_CONN, conn_ui.c) */
-#define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
-#define SET_DVSET 3                     /* "DV Set": its page (P_DVSET, dv_set_ui.c) */
-#define SET_DVRPT 4                     /* "DV Repeater Monitor Set": its page (P_DVRPT, dv_rpt_ui.c) */
-
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_PTT_LOCK, F_TOT, F_TXPROT, F_RDS, F_FT8_BG, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
@@ -340,54 +311,10 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 
 /* ------------------------------------------------------------ the pages */
 
-enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
-            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC,
-            P_DVM, P_DVMODE, P_CS, P_DVMEM, P_DVSET, P_DVRPT, P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_BBS, P_HELL, P_SSTV, P_HOME, P_WSPR,
-            P_MYST, P_WORLD };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI \
                     || (p) == P_DVM || (p) == P_MYST)
 
-/* MENU > DIGITAL: the digital modes, each its page (P_NONE: not here yet) */
-static const struct { const char *name, *what; enum page page; } digi_modes[] = {
-    { "FT8", "receive; send locked", P_FT8 },
-    { "CW", "decoder", P_CW },
-    { "RTTY", "decoder", P_RTTY },
-    { "WSPR", "receive, 2 min slots", P_WSPR },
-    { "APRS", "receive, 144.390", P_APRS },
-    { "BBS", "monitor, mail; TX locked", P_BBS },
-    { "HELL", "Feld Hell receive", P_HELL },
-    { "SSTV", "Martin receive; send locked", P_SSTV },
-    { "HOME", "DTMF to Wi-Fi; receive only", P_HOME },
-    { "CLOCK", "world map, gray line, heard", P_WORLD },
-};
-#define N_DIGI ((int)(sizeof digi_modes / sizeof digi_modes[0]))
-
-/* the SET groups that open a page of their own: their EXIT is back to SET */
-static const struct { int group; enum page page; } set_pages[] = {
-    { SET_WLAN, P_WLAN }, { SET_BATT, P_BATT }, { SET_BT, P_BT }, { SET_OTHERS, P_OTHERS }, { SET_DISP, P_DISP }, { SET_SD, P_SD },
-    { SET_LOG, P_LOG }, { SET_STATION, P_STATION },
-    { SET_CONN, P_CONN },
-    { SET_TONE, P_TONE },
-    { SET_DVSET, P_DVSET },
-    { SET_DVRPT, P_DVRPT },
-};
-
-static enum page set_page(int group)
-{
-    for (unsigned i = 0; i < sizeof set_pages / sizeof set_pages[0]; i++)
-        if (set_pages[i].group == group)
-            return set_pages[i].page;
-    return P_NONE;
-}
-
-static int is_set_page(enum page p)
-{
-    for (unsigned i = 0; i < sizeof set_pages / sizeof set_pages[0]; i++)
-        if (set_pages[i].page == p && p != P_WLAN)
-            return 1;
-    return 0;
-}
 #define ROWS 4
 
 static struct {
@@ -473,27 +400,28 @@ static void on_page_no(lv_event_t *e)
     want((int)(intptr_t)lv_event_get_user_data(e) ? P_MENU2 : P_MENU1);
 }
 
-/* DV MODES back to SET, on its row */
-static void dvm_exit_to_set(void)
+/* EXIT, and every page's return key: back where menu_nav.c says, on the
+ * row the page was opened from */
+static void go_back(void)
 {
-    pg.sel = SET_DVM;
-    pg.top = SET_DVM / ROWS * ROWS;
-    want(P_SET);
+    enum page to = menu_nav_back(pg.at);
+    int row = pg.at == P_DVMODE ? pg.dv_mode : menu_nav_back_row(pg.at);
+
+    if (to == P_NONE) {
+        close_all();
+        return;
+    }
+    if (row >= 0) {
+        pg.sel = row;
+        pg.top = row / ROWS * ROWS;
+    }
+    want(to);
 }
 
 static void on_return(lv_event_t *e)
 {
     (void)e;
-    if (pg.at == P_TIME || pg.at == P_FUNC || pg.at == P_MYST)
-        want(P_SET);
-    else if (pg.at == P_DVM)
-        dvm_exit_to_set();
-    else if (pg.at == P_SET)
-        want(P_MENU1);
-    else if (pg.at == P_DIGI)
-        want(P_MENU2);
-    else
-        close_all();
+    go_back();
 }
 
 /* everything under the status bar, with a title bar */
@@ -528,204 +456,181 @@ static lv_obj_t *key(lv_obj_t *parent, int x, int y, int w, int h, lv_event_cb_t
     return k;
 }
 
-/* the GPS page's EXIT: back to the MENU page it came from */
-static void gps_exit(void)
-{
-    want(P_MENU2);
-}
-
-/* a digital mode's page's return: back to the DIGITAL list */
-static void digi_exit(void)
-{
-    want(P_DIGI);
-}
-
 static void build_gps(void)
 {
     pg.root = frame(0, "GPS");
-    gps_ui_build(pg.root, BAR_H, gps_exit);
-}
-
-/* the REF ADJUST page's return: back to FUNCTION */
-static void ref_exit(void)
-{
-    want(P_FUNC);
+    gps_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_ref(void)
 {
     pg.root = frame(0, "REF ADJUST");
-    refcal_ui_build(pg.root, BAR_H, ref_exit);
-}
-
-/* the WLAN SET page's return: back to SET */
-static void wlan_exit(void)
-{
-    want(P_SET);
+    refcal_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_wlan(void)
 {
     pg.root = frame(0, "WLAN SET");
-    wifi_ui_build(pg.root, BAR_H, wlan_exit);
-}
-
-/* MEMORY's return: back to the MENU page; a channel tuned to: closed */
-static void mem_exit(void)
-{
-    want(P_MENU1);
+    wifi_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_mem(void)
 {
     pg.root = frame(0, "MEMORY");
-    memory_ui_build(pg.root, BAR_H, mem_exit, close_all);
+    memory_ui_build(pg.root, BAR_H, go_back, close_all);
 }
 
 static void build_scan(void)
 {
     pg.root = frame(0, "SCAN");
-    scan_ui_build(pg.root, BAR_H, mem_exit, close_all);        /* back to MENU, as MEMORY */
+    scan_ui_build(pg.root, BAR_H, go_back, close_all);        /* back to MENU, as MEMORY */
 }
 
 static void build_mpad(void)
 {
     pg.root = frame(0, "MPAD");
-    mpad_ui_build(pg.root, BAR_H, mem_exit, close_all);        /* back to MENU, as MEMORY */
+    mpad_ui_build(pg.root, BAR_H, go_back, close_all);        /* back to MENU, as MEMORY */
 }
 
 static void build_meter(void)
 {
     pg.root = frame(0, "METER");
-    meter_ui_build(pg.root, BAR_H, mem_exit);           /* back to MENU, as MEMORY */
+    meter_ui_build(pg.root, BAR_H, go_back);           /* back to MENU, as MEMORY */
 }
 
 static void build_swr(void)
 {
     pg.root = frame(0, "SWR");
-    swr_ui_build(pg.root, BAR_H, mem_exit);             /* back to MENU, as MEMORY */
+    swr_ui_build(pg.root, BAR_H, go_back);             /* back to MENU, as MEMORY */
 }
 
 static void build_cw(void)
 {
     pg.root = frame(0, "CW");
-    cw_ui_build(pg.root, BAR_H, digi_exit);
+    cw_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_rtty(void)
 {
     pg.root = frame(0, "RTTY");
-    rtty_ui_build(pg.root, BAR_H, digi_exit);
+    rtty_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_aprs(void)
 {
     pg.root = frame(0, "APRS");
-    aprs_ui_build(pg.root, BAR_H, digi_exit);
+    aprs_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_wspr(void)
 {
     pg.root = frame(0, "WSPR");
-    wspr_ui_build(pg.root, BAR_H, digi_exit);   /* back to the DIGITAL list */
+    wspr_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
 }
 
 static void build_bbs(void)
 {
     pg.root = frame(0, "BBS");
-    bbs_ui_build(pg.root, BAR_H, digi_exit);
+    bbs_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_hell(void)
 {
     pg.root = frame(0, "HELL");
-    hell_ui_build(pg.root, BAR_H, digi_exit);
+    hell_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_sstv(void)
 {
     pg.root = frame(0, "SSTV");
-    sstv_ui_build(pg.root, BAR_H, digi_exit);
+    sstv_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_home(void)
 {
     pg.root = frame(0, "HOME");
-    home_ui_build(pg.root, BAR_H, digi_exit);
+    home_ui_build(pg.root, BAR_H, go_back);
+}
+
+/* MENU > DIGITAL > DMM: a Bluetooth multimeter through a Wi-Fi bridge */
+static void build_dmm(void)
+{
+    pg.root = frame(0, "DMM");
+    dmm_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > CLOCK: the world map; its return (and EXIT): the radio's screen */
 static void build_world(void)
 {
     pg.root = frame(0, "CLOCK");
-    world_ui_build(pg.root, BAR_H, close_all);
+    world_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_audio(void)
 {
     pg.root = frame(0, "AUDIO");
-    audio_ui_build(pg.root, BAR_H, mem_exit);           /* back to MENU, as MEMORY */
+    audio_ui_build(pg.root, BAR_H, go_back);           /* back to MENU, as MEMORY */
 }
 
 static void build_rec(void)
 {
     pg.root = frame(0, "RECORD");
-    rec_ui_build(pg.root, BAR_H, mem_exit);             /* back to MENU, as MEMORY */
+    rec_ui_build(pg.root, BAR_H, go_back);             /* back to MENU, as MEMORY */
 }
 
 static void build_cs(void)
 {
     pg.root = frame(0, "CS");
-    cs_ui_build(pg.root, BAR_H, gps_exit);              /* back to MENU page 2, as GPS */
+    cs_ui_build(pg.root, BAR_H, go_back);              /* back to MENU page 2, as GPS */
 }
 
 static void build_dvmem(void)
 {
     pg.root = frame(0, "DV MEMORY");
-    dvmem_ui_build(pg.root, BAR_H, gps_exit, close_all);       /* back to MENU page 2; used: closed */
+    dvmem_ui_build(pg.root, BAR_H, go_back, close_all);       /* back to MENU page 2; used: closed */
 }
 
 static void build_pic(void)
 {
     pg.root = frame(0, "PICTURE");
-    pic_ui_build(pg.root, BAR_H, gps_exit);              /* back to MENU page 2, as GPS */
+    pic_ui_build(pg.root, BAR_H, go_back);              /* back to MENU page 2, as GPS */
 }
 
 /* MENU > DV GW: the receive-only hotspot; its return: back to MENU's second page */
 static void build_hotspot(void)
 {
     pg.root = frame(0, "HOTSPOT");
-    hotspot_ui_build(pg.root, BAR_H, gps_exit);
+    hotspot_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_ft8(void)
 {
     pg.root = frame(0, "FT8");
-    ft8_ui_build(pg.root, BAR_H, digi_exit);    /* back to the DIGITAL list */
+    ft8_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
 }
 
 static void build_bt(void)
 {
     pg.root = frame(0, "BLUETOOTH SET");
-    bt_ui_build(pg.root, BAR_H, wlan_exit);             /* its return: back to SET */
+    bt_ui_build(pg.root, BAR_H, go_back);             /* its return: back to SET */
 }
 
 static void build_others(void)
 {
     pg.root = frame(0, "OTHERS");
-    others_ui_build(pg.root, BAR_H, wlan_exit);         /* its return: back to SET */
+    others_ui_build(pg.root, BAR_H, go_back);         /* its return: back to SET */
 }
 
 static void build_disp(void)
 {
     pg.root = frame(0, "DISPLAY");
-    display_ui_build(pg.root, BAR_H, wlan_exit);        /* its return: back to SET */
+    display_ui_build(pg.root, BAR_H, go_back);        /* its return: back to SET */
 }
 
 static void build_sd(void)
 {
     pg.root = frame(0, "SD CARD");
-    sdcard_ui_build(pg.root, BAR_H, wlan_exit);         /* its return: back to SET */
+    sdcard_ui_build(pg.root, BAR_H, go_back);         /* its return: back to SET */
 }
 
 /* QSO/RX Log's VIEW: the RX HISTORY, the menu closed (as the CD tile) */
@@ -738,69 +643,61 @@ static void log_view(void)
 static void build_log(void)
 {
     pg.root = frame(0, "QSO/RX LOG");
-    log_ui_build(pg.root, BAR_H, wlan_exit, log_view);  /* its return: back to SET */
+    log_ui_build(pg.root, BAR_H, go_back, log_view);  /* its return: back to SET */
 }
 
 static void build_station(void)
 {
     pg.root = frame(0, "MY STATION");
-    station_ui_build(pg.root, BAR_H, wlan_exit);        /* its return: back to SET */
+    station_ui_build(pg.root, BAR_H, go_back);        /* its return: back to SET */
 }
 
 static void build_tone(void)
 {
     pg.root = frame(0, "TONE CONTROL/TBW");
-    tone_ui_build(pg.root, BAR_H, wlan_exit);           /* its return: back to SET */
+    tone_ui_build(pg.root, BAR_H, go_back);           /* its return: back to SET */
 }
 
 static void build_conn(void)
 {
     pg.root = frame(0, "CONNECTORS");
-    conn_ui_build(pg.root, BAR_H, wlan_exit);           /* its return: back to SET */
-}
-
-/* a DV mode's page's return: back to the DV MODES list, on its row */
-static void dvmode_exit(void)
-{
-    pg.sel = pg.dv_mode;
-    pg.top = pg.dv_mode / ROWS * ROWS;
-    want(P_DVM);
+    conn_ui_build(pg.root, BAR_H, go_back);           /* its return: back to SET */
 }
 
 static void build_dvmode(void)
 {
     pg.root = frame(0, dvmode_ui_name(pg.dv_mode));
-    dvmode_ui_build(pg.root, BAR_H, pg.dv_mode, dvmode_exit);
+    dvmode_ui_build(pg.root, BAR_H, pg.dv_mode, go_back);
 }
 
 static void build_dvset(void)
 {
     pg.root = frame(0, "DV SET");
-    dv_set_ui_build(pg.root, BAR_H, wlan_exit);         /* its return: back to SET */
+    dv_set_ui_build(pg.root, BAR_H, go_back);         /* its return: back to SET */
 }
 
 static void build_dvrpt(void)
 {
     pg.root = frame(0, "DV REPEATER MONITOR");
-    dv_rpt_ui_build(pg.root, BAR_H, wlan_exit);         /* its return: back to SET */
+    dv_rpt_ui_build(pg.root, BAR_H, go_back);         /* its return: back to SET */
 }
 
 static void build_reply(void)
 {
     pg.root = frame(0, "DV AUTO REPLY");
-    dv_reply_ui_build(pg.root, BAR_H, gps_exit);        /* back to MENU page 2, as GPS */
+    dv_reply_ui_build(pg.root, BAR_H, go_back);        /* back to MENU page 2, as GPS */
 }
 
 static void build_dtmf(void)
 {
     pg.root = frame(0, "DTMF");
-    dtmf_ui_build(pg.root, BAR_H, gps_exit);            /* back to MENU page 2, as GPS */
+    dtmf_ui_build(pg.root, BAR_H, go_back);            /* back to MENU page 2, as GPS */
 }
 
 static void build_batt(void)
 {
     pg.root = frame(0, "BATTERY");
-    battery_ui_build(pg.root, BAR_H, wlan_exit);       /* its return: back to SET too */
+    battery_ui_build(pg.root, BAR_H, go_back);       /* its return: back to SET too */
 }
 
 static void build_menu(int second)
@@ -1092,6 +989,8 @@ static void list_open(int i)
             pg.edit = !pg.edit;
         else if (i == T_NTP)
             menu_ui_note("NTP Function: not yet");
+        else                            /* the clock's rows: read only */
+            menu_ui_note("From the GPS:\nnothing to set here");
         return;
     }
     if (pg.at == P_FUNC) {
@@ -1108,25 +1007,24 @@ static void list_open(int i)
         return;
     }
     if (pg.at == P_DIGI) {
-        if (digi_modes[i].page != P_NONE) {
-            want(digi_modes[i].page);
+        if (menu_digi_modes[i].page != P_NONE) {
+            want(menu_digi_modes[i].page);
         } else {
-            lv_snprintf(t, sizeof t, "%s: not yet", digi_modes[i].name);
+            lv_snprintf(t, sizeof t, "%s: not yet", menu_digi_modes[i].name);
             menu_ui_note(t);
         }
         return;
     }
     if (pg.at == P_SET) {
-        if (set_page(i) != P_NONE) {
-            want(set_page(i));
+        enum page to = menu_nav_set_page(i);
+
+        if (to != P_NONE) {
+            if (IS_LIST(to))
+                pg.sel = pg.top = 0;
+            want(to);
             return;
         }
-        if (i == SET_TIME || i == SET_FUNC || i == SET_DVM || i == SET_MYST) {
-            pg.sel = pg.top = 0;
-            want(i == SET_TIME ? P_TIME : i == SET_FUNC ? P_FUNC : i == SET_DVM ? P_DVM : P_MYST);
-            return;
-        }
-        lv_snprintf(t, sizeof t, "%s: not yet", set_groups[i]);
+        lv_snprintf(t, sizeof t, "%s: not yet", menu_set_groups[i]);
         menu_ui_note(t);
         return;
     }
@@ -1142,8 +1040,11 @@ static void on_row(lv_event_t *e)
 {
     int i = pg.top + (int)(intptr_t)lv_event_get_user_data(e);
 
-    if (i >= pg.n)
+    if (i >= pg.n) {
+        if (pg.at == P_QUICK && !pg.n)  /* its one row: "Nothing for this mode yet" */
+            menu_ui_note("QUICK: not yet in this mode");
         return;
+    }
     if (i == pg.sel) {
         list_open(i);                   /* a second touch opens it */
     } else {
@@ -1174,7 +1075,7 @@ static void build_list(enum page p)
                        : p == P_FUNC ? "FUNCTION" : p == P_DIGI ? "DIGITAL"
                        : p == P_DVM ? "DV MODES" : p == P_MYST ? "DV MY STATION" : "SET");
     pg.n = p == P_QUICK ? (pg.dv ? Q_N : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
-           : p == P_DIGI ? N_DIGI : p == P_DVM ? DVMODE_N : p == P_MYST ? MY_N : N_SET;
+           : p == P_DIGI ? MENU_DIGI_N : p == P_DVM ? DVMODE_N : p == P_MYST ? MY_N : MENU_SET_N;
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b = ui_box(pg.root, 0, BAR_H + r * rh, w, rh);
 
@@ -1269,10 +1170,10 @@ static void list_update(void)
                 my_value(t, sizeof t, i);
                 value = t;
             } else if (pg.at == P_SET) {
-                name = set_groups[i];
+                name = menu_set_groups[i];
             } else if (pg.at == P_DIGI) {
-                name = digi_modes[i].name;
-                value = digi_modes[i].what;
+                name = menu_digi_modes[i].name;
+                value = menu_digi_modes[i].what;
             } else if (pg.at == P_DVM) {
                 name = dvmode_ui_name(i);
                 dvmode_ui_summary(i, t, sizeof t);
@@ -1318,20 +1219,35 @@ void menu_ui_quick(void)
     }
 }
 
+void menu_ui_show(enum page p)
+{
+    if (p > P_NONE && p < P_N)
+        want(p);
+}
+
 int menu_ui_is_open(void)
 {
     return pg.at != P_NONE;
+}
+
+const char *menu_ui_page(void)
+{
+    return menu_nav_name(pg.at);
 }
 
 int menu_ui_input(const struct input_event *e)
 {
     if (pg.at == P_NONE)
         return 0;
-    if (ui_popup_is_open() && pg.at == P_MYST) {        /* the entry over My Station */
-        if (e->type == INPUT_KEY && e->value && e->id == KEY_EXIT)
+    /* a popup over the page (the FUNCTION key's, My Station's entry):
+     * EXIT closes it first, the page stays */
+    if (ui_popup_is_open() && e->type == INPUT_KEY && e->id == KEY_EXIT) {
+        if (e->value)
             ui_popup_close();
         return 1;
     }
+    if (ui_popup_is_open() && pg.at == P_MYST)          /* the entry: the rest is its */
+        return 1;
     if (e->type == INPUT_DIAL && e->id == DIAL_MAIN) {
         static int counts;              /* a step a detent (4 counts) */
 
@@ -1353,6 +1269,10 @@ int menu_ui_input(const struct input_event *e)
                 dvmode_ui_dial(counts / 4);
             else if (pg.at == P_PIC)
                 pic_ui_dial(counts / 4);
+            else if (pg.at == P_BT)
+                bt_ui_dial(counts / 4);         /* the paired list, past three */
+            else if (pg.at == P_DMM)
+                dmm_ui_dial(counts / 4);        /* the alarm limit picked */
             else if (IS_LIST(pg.at))
                 list_move(counts / 4);
         }
@@ -1410,42 +1330,18 @@ int menu_ui_input(const struct input_event *e)
             ;                           /* the keyboard or the RX>CS list closed first */
         else if (pg.at == P_DTMF && dtmf_ui_back())
             ;                           /* the keypad closed first */
-        else if (pg.at == P_TIME || pg.at == P_FUNC || pg.at == P_MYST || is_set_page(pg.at))
-            want(P_SET);
-        else if (pg.at == P_REF)
-            want(P_FUNC);
-        else if (pg.at == P_DVM)
-            dvm_exit_to_set();
-        else if (pg.at == P_DVMODE)
-            dvmode_exit();
-        else if (pg.at == P_WLAN) {
-            if (!wifi_ui_back())        /* the list or the keyboard first */
-                want(P_SET);
-        } else if (pg.at == P_SSTV) {
-            if (!sstv_ui_back())        /* the saved pictures first */
-                want(P_DIGI);
-        } else if (pg.at == P_FT8 || pg.at == P_CW || pg.at == P_RTTY || pg.at == P_APRS || pg.at == P_BBS ||
-                   pg.at == P_HELL || pg.at == P_HOME || pg.at == P_WSPR)
-            want(P_DIGI);
-        else if (pg.at == P_WORLD)
-            close_all();                /* the world map: straight back to the radio */
-        else if (pg.at == P_HOTSPOT) {
-            if (!hotspot_ui_back())     /* the keyboard first */
-                want(P_MENU2);
-        } else if (pg.at == P_GPS || pg.at == P_DIGI || pg.at == P_CS || pg.at == P_DVMEM ||
-                 pg.at == P_REPLY || pg.at == P_DTMF)
-            want(P_MENU2);
-        else if (pg.at == P_PIC) {
-            if (!pic_ui_back())         /* the viewer first */
-                want(P_MENU2);
-        }
-        else if (pg.at == P_MEM || pg.at == P_SCAN || pg.at == P_METER || pg.at == P_SWR ||
-                 pg.at == P_MPAD || pg.at == P_AUDIO || pg.at == P_REC)
-            want(P_MENU1);
-        else if (pg.at == P_SET)
-            want(P_MENU1);
+        else if (pg.at == P_DMM && dmm_ui_back())
+            ;                           /* the alarm limit let go first */
+        else if (pg.at == P_WLAN && wifi_ui_back())
+            ;                           /* the list or the keyboard first */
+        else if (pg.at == P_SSTV && sstv_ui_back())
+            ;                           /* the saved pictures first */
+        else if (pg.at == P_HOTSPOT && hotspot_ui_back())
+            ;                           /* the keyboard first */
+        else if (pg.at == P_PIC && pic_ui_back())
+            ;                           /* the viewer first */
         else
-            close_all();
+            go_back();                  /* menu_nav.c */
         return 1;
     case KEY_MENU:
         if (pg.at == P_QUICK || pg.at == P_SET)
@@ -1559,6 +1455,8 @@ void menu_ui_update(int dv)
             hotspot_ui_closed();
         if (pg.at == P_WORLD)
             world_ui_closed();
+        if (pg.at == P_DMM)
+            dmm_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1644,6 +1542,8 @@ void menu_ui_update(int dv)
                 build_hotspot();
             else if (pg.at == P_WORLD)
                 build_world();
+            else if (pg.at == P_DMM)
+                build_dmm();
             else
                 build_list(pg.at);
         }
@@ -1728,4 +1628,7 @@ void menu_ui_update(int dv)
         hotspot_ui_update();
     if (pg.at == P_WORLD)
         world_ui_update();
+    if (pg.at == P_DMM)
+        dmm_ui_update();
+    dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }

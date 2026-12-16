@@ -38,8 +38,10 @@ static void on_memo(lv_event_t *e)
     char t[40];
 
     p.clear_armed = 0;
-    if (!mpad_get(i, &m))
+    if (!mpad_get(i, &m)) {
+        menu_ui_note("MPAD: empty (WRITE fills it)");
         return;
+    }
     if (!radio_can_tune(m.hz) || !radio_mode_ok(m.mode, m.hz)) {
         lv_snprintf(t, sizeof t, "MPAD %d: can't tune", i + 1);
         menu_ui_note(t);
@@ -58,16 +60,20 @@ static void on_write(lv_event_t *e)
 
     (void)e;
     p.clear_armed = 0;
-    if (!hz)
+    if (!hz) {
+        menu_ui_note("WRITE: no frequency yet");
         return;
+    }
     menu_ui_note(mpad_write(hz, mode) ? "MPAD written" : "MPAD: the newest already");
 }
 
 static void on_clear(lv_event_t *e)
 {
     (void)e;
-    if (!mpad_count())
+    if (!mpad_count()) {
+        menu_ui_note("MPAD: nothing to clear");
         return;
+    }
     if (!p.clear_armed) {
         p.clear_armed = xTaskGetTickCount() | 1;
         return;

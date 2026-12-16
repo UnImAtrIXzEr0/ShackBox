@@ -4,6 +4,7 @@
 #include "call_log.h"
 #include "call_ui.h"
 #include "log_ui.h"
+#include "menu_ui.h"
 #include "popup.h"
 #include "theme.h"
 
@@ -44,8 +45,10 @@ static void on_view(lv_event_t *e)
 static void on_clear(lv_event_t *e)
 {
     (void)e;
-    if (!call_log_count())
+    if (!call_log_count()) {
+        menu_ui_note("Log: nothing to clear");
         return;
+    }
     if (!g.clear_armed) {
         g.clear_armed = xTaskGetTickCount() | 1;
         return;

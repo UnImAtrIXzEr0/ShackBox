@@ -22,6 +22,11 @@
 #include "remote.h"
 #include "usb.h"
 
+/* the FreeRTOS programs' (rtos/watchdog.c), fed by say() while the host
+ * takes what it says: a long answer to a slow link (the network console)
+ * is not a hang. BOOT.BIN has none. */
+void watchdog_feed(void) __attribute__((weak));
+
 #define MAX_ARGS   6
 #define HELP_WIDTH 30                   /* "name args" column in help */
 
@@ -88,6 +93,12 @@ static struct link {
      * for part of it. */
     int follow;
     uint32_t followed;
+    /* say() waited half a second and the host took nothing: until it
+     * takes something again, or the next command line, say() does not
+     * wait. A long answer (256 lines of "eeprom ADDR 4096") to a host
+     * that stopped reading would hold the remote task 0.5 s a say(),
+     * minutes in all, and the watchdog takes that for a hang. */
+    int stalled;
 } links[REMOTE_LINKS] = { { .ops = &usb_link } };
 static struct link *cur = &links[0];    /* where output goes */
 static struct link *xfer;               /* the link a transfer is on */
@@ -155,10 +166,15 @@ void say(const char *fmt, ...)
         int w = cur->ops->write(out + done, k - done);
 
         done += w;
-        if (w)
+        if (w) {
             t = ticks();
-        else if (ticks() - t > TICKS_PER_SEC / 2)
-            break;                      /* the host stopped reading */
+            cur->stalled = 0;
+            if (watchdog_feed)
+                watchdog_feed();        /* the host takes it: the task is alive */
+        } else if (cur->stalled || ticks() - t > TICKS_PER_SEC / 2) {
+            cur->stalled = 1;           /* the host stopped reading: what */
+            break;                      /* does not fit now is dropped */
+        }
         if (done < k)
             cur->ops->wait();
     }
@@ -415,6 +431,7 @@ static void session_changed(struct link *l, unsigned session)
         return;
     cur = l;                            /* a new session */
     l->line_len = 0;
+    l->stalled = 0;
     l->follow = 1;
     l->followed = log_oldest();         /* the log kept so far first */
     say("\n%s\n" PROMPT, cfg ? cfg->banner : "IC-705");
@@ -433,6 +450,7 @@ static void take_input(void)
         if (ch == '\r' || ch == '\n') {
             if (ch == '\n' && l->line_len == 0)
                 continue;               /* the LF of a CR LF */
+            l->stalled = 0;             /* a new command: the host may read again */
             say("\n");
             l->line[l->line_len] = 0;
             l->line_len = 0;

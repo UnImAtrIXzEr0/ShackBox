@@ -42,6 +42,7 @@
 #include "txmod.h"
 #include "ambe.h"
 #include "settings.h"
+#include "dv_area.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (320 * (RATE / 1000))     /* samples: 4 NXDN48 frames */
@@ -56,7 +57,7 @@ static int nxdn96;              /* the mode on: NXDN96, else NXDN48 */
 
 /* ---- receiving ---- */
 
-static nxdn_rx nxr;
+static nxdn_rx *const nxr = &dv_area.nxdn.rx;         /* dv_area.h */
 static nxdn_sacch_super super;  /* the SACCH superframe being gathered */
 static int active;              /* a call is played */
 static uint32_t now;            /* samples since the start */
@@ -149,7 +150,7 @@ static void on_frame(void *ctx, const nxdn_frame_t *f)
 static void rx_start(int is96)
 {
     nxdn96 = is96;
-    nxdn_rx_init(&nxr, on_frame, NULL, is96 != 0);
+    nxdn_rx_init(nxr, on_frame, NULL, is96 != 0);
     ran = -1;
     call_end();
     now = last_voice = 0;
@@ -167,10 +168,10 @@ static void nxdn96_rx_start(void)
 
 static void nxdn_rx_samples_(const int16_t *x, int n)
 {
-    nxdn_rx_samples(&nxr, x, n);
+    nxdn_rx_samples(nxr, x, n);
     now += (uint32_t)n;
-    nxdn_stats.lost = nxr.lost_sync;
-    nxdn_stats.hunts = nxr.hunts;
+    nxdn_stats.lost = nxr->lost_sync;
+    nxdn_stats.hunts = nxr->hunts;
     if (active && now - last_voice >= CALL_TIMEOUT)
         call_end();
     dv_call_tick(now / (RATE / 1000));
@@ -189,7 +190,7 @@ static uint16_t tx_src;          /* our ID (SET > My Station), at each start */
 #define VCH_AT(k) (48 + 36 * (k))
 
 static struct txmod mod;
-static ambe_encoder enc;
+static ambe_encoder *const enc = &dv_area.nxdn.enc;
 static nxdn_tx tx;
 static uint8_t syms[TX_LEAD + NXDN_PREAMBLE_SYMS + NXDN_FRAME_SYMS];   /* being sent */
 static int sym_n, sym_i;        /* how many, the next */
@@ -300,11 +301,11 @@ static void tx_start(void)
         txmod_rrc_held(&mod, RATE, 4800, 0.2f, 800.0f);
     else
         txmod_rrc_held(&mod, RATE, 2400, 0.2f, 350.0f);
-    ambe_enc_init(&enc);
+    ambe_enc_init(enc);
     memset(zero, 0, sizeof zero);
     for (int i = 0; i <= AMBE_ENC_DELAY; i++)   /* a silent frame, for underruns */
-        ambe_enc_frame(&enc, zero, silence);
-    ambe_enc_init(&enc);
+        ambe_enc_frame(enc, zero, silence);
+    ambe_enc_init(enc);
     nin = 0;
     q_rd = q_n = 0;
     for (int i = 0; i < TX_LEAD; i++)
@@ -331,7 +332,7 @@ static void encode(int16_t mic)
         uint8_t f[9];
 
         nin = 0;
-        if (ambe_enc_frame(&enc, pcm, f) && q_n < QN) {
+        if (ambe_enc_frame(enc, pcm, f) && q_n < QN) {
             memcpy(queue[(q_rd + q_n) % QN], f, 9);
             q_n++;
         }

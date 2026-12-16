@@ -155,9 +155,10 @@ def main():
         ok(not out2.exists() or not any(out2.iterdir()), "--add FPGA.BIN: no archive written")
 
         # the user's private files from a card: refused by name, as private, wherever they come from
-        for name in ("EEPR705.BIN", "EEPR706.BIN", "EEPROM.TXT", "A261216.BIN", "B270101.BIN", "SETTINGS.BIN",
-                     "SETTINGS.BAK", "SETBAK.BIN", "WIFI.TXT", "RADIO.LOG", "DMM/0001.CSV", "LOG/N0CALL.ADI",
-                     "FT8.ADIF", "REC/0001.WAV", "SSTV/0001.BMP", "BBS/MAIL.TXT", "MEMORY.CSV", "CALLLOG.BIN"):
+        for name in ("EEPR705.BIN", "EEPR706.BIN", "EEPROM.TXT", "EECHECK.TXT", "A261216.BIN", "B270101.BIN",
+                     "SETTINGS.BIN", "SETTINGS.BAK", "SETBAK.BIN", "WIFI.TXT", "RADIO.LOG", "DMM/0001.CSV",
+                     "LOG/N0CALL.ADI", "FT8.ADIF", "REC/0001.WAV", "SSTV/0001.BMP", "BBS/MAIL.TXT", "MEMORY.CSV",
+                     "CALLLOG.BIN"):
             f = write(root / "p" / name, b"mine")
             refused(good + [(name, f, True)], name, "private")
             refused(good + [("tools/" + name, f, False)], "tools/" + name, "private")

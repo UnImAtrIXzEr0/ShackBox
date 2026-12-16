@@ -58,6 +58,7 @@
 #include "rec.h"
 #include "pic.h"
 #include "sstv_rx.h"
+#include "eebackup.h"
 #include "call_ui.h"
 #include "dsp_files.h"
 #include "display.h"
@@ -75,6 +76,7 @@
 #include "netcon.h"
 #include "web.h"
 #include "bbs.h"
+#include "dmm.h"
 #include "home.h"
 #include "world_feed.h"
 #include "world_file.h"
@@ -129,7 +131,11 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
     struct input_event e;
     int turned_now = 0;
 
-    while (input_get(&e) || ui_inject_get(&e)) {       /* the panel's, then the console's */
+    for (;;) {                          /* the panel's, then the console's */
+        if (input_get(&e))
+            tx_guard_operator();        /* a hand on the radio (tx_guard.h): not the console's */
+        else if (!ui_inject_get(&e))
+            break;
         apo_last = now_ms();
         if (display_ui_input(&e))       /* it only woke the screen saver */
             continue;
@@ -320,6 +326,7 @@ static void info(void)
 {
     say("LVGL: the whole screen in %lu us; %lu rounds, the slowest %lu ms, %lu ms copying to the LCD\n",
         stats.first_us, stats.frames, stats.worst_ms, stats.flush_ms);
+    eebackup_info();                    /* the EEPROM backup this boot (eebackup.h) */
 }
 
 /* --------------------------------------------------------------- power */
@@ -431,6 +438,8 @@ static void dsp_task(void *arg)
             e = dsp_start(fpga, prog);
         started = e == DSP_OK;
     }
+    if (!started)
+        eebackup_hold = 0;              /* no radio: the EEPROM backup may start */
     if (started) {
         struct settings s;
 
@@ -451,6 +460,7 @@ static void dsp_task(void *arg)
         /* the span left, else stock's in WFM: +-25 kHz */
         radio_scope_span(s.scope_khz ? s.scope_khz : 50);
         radio_scope_fix(s.scope_fix);
+        eebackup_hold = 0;              /* the radio is up: the EEPROM backup may start */
         for (;;) {
             vTaskDelay(pdMS_TO_TICKS(10));
             radio_poll();
@@ -525,7 +535,9 @@ static void card_poll(void)
     bbs_card_poll();                    /* MENU > DIGITAL > BBS: its mail (nothing until opened) */
     sstv_rx_poll();                     /* MENU > DIGITAL > SSTV: pictures to and from the card */
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
+    dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */
     world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */
+    eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
 }
 
 
@@ -539,6 +551,7 @@ int main(void)
     irq_init();
 
     input_start();                      /* before the tasks: it reads the EEPROM */
+    eebackup_hold = 1;                  /* no EEPROM backup until the radio has started */
     xTaskCreate(gui_task, "gui", 8192, 0, 2, 0);
     xTaskCreate(power_task, "power", 512, 0, 3, 0);
     xTaskCreate(dsp_task, "dsp", 1024, 0, 1, 0);

@@ -271,6 +271,9 @@ static void guard_state(void)
         tx_guard_latched() == TXG_OK ? "no" : tx_guard_why_text(tx_guard_latched()),
         tx_guard_folded() ? "folded back to MIN" : "normal", TX_GUARD_POWER_MAX_PCT,
         tx_guard_expert() ? "on" : "off", tx_guard_ptt_lock() ? "on" : "off", tx_guard_tot_min());
+    say("automatic TX: %s; last touch %lu s ago, stops at %d min (docs/TX_WATCHDOG.md)\n",
+        tx_guard_idle_ms() >= (uint32_t)tx_guard_auto_min() * 60000u ? "stopped, touch a key" : "armed",
+        (unsigned long)(tx_guard_idle_ms() / 1000), tx_guard_auto_min());
 }
 
 /* raw drive and bias: only in expert mode, and only from USB */
@@ -524,6 +527,11 @@ int cmd_tx(int argc, char **argv)
 {
     int ok = 1;
 
+    if (argc >= 1 && !tx_guard_console_ok(argv[0], remote_local())) {
+        say("tx %s: refused; the USB console only (not Wi-Fi or Bluetooth)\n", argv[0]);
+        return CMD_OK;
+    }
+
     if (argc == 1 && same_text(argv[0], "guard")) {
         guard_state();
         return CMD_OK;
@@ -582,7 +590,7 @@ int cmd_tx(int argc, char **argv)
 
         if (!ok || sec < 1)
             return CMD_USAGE;
-        radio_want_tx = sec;
+        radio_tx_ask(sec, TXG_SRC_ASKED);
         for (int i = 0; i < 50 && !radio_tx.on; i++)
             delay_ms(10);
         say(radio_tx.on ? "transmitting, %d s\n" : "did not start (%d s asked)\n", sec);
@@ -917,6 +925,16 @@ int cmd_bt(int argc, char **argv)
             bt.rx_irqs, bt.rx_bytes);
         say("AF %d, headset AF %d (the AF knob turns the %s), MIC GAIN %d%%\n", radio.volume,
             radio.bt_volume, radio_af_is_bt() ? "headset's" : "speaker's", radio_mic_gain);
+        {
+            /* SET > Bluetooth Set's choices: its AF Output key, the headset picked
+             * (no settings here: BOOT.BIN links this file too) */
+            static const char *const outs[4] = { "AUTO", "SPK", "HEADSET", "BOTH" };
+            int k;
+
+            for (k = 0; k < 6 && !bt_prefer[k]; k++)
+                ;
+            say("AF output %s, headset picked %s\n", outs[radio_audio_out & 3], k < 6 ? "yes" : "none (the first)");
+        }
         if (bt.link_n) {
             say("last link:");
             for (int i = 0; i < bt.link_n; i++)

@@ -83,8 +83,10 @@ static void on_tune(lv_event_t *e)
         for (unsigned i = 0; i < sizeof wspr_hz / sizeof wspr_hz[0]; i++)
             if (wspr_hz[i] >= lo && wspr_hz[i] <= hi)
                 hz = wspr_hz[i];
-    if (!radio_can_tune(hz) || !radio_mode_ok(RADIO_USB, hz))
+    if (!radio_can_tune(hz) || !radio_mode_ok(RADIO_USB, hz)) {
+        menu_ui_note("WSPR: can't tune there");
         return;
+    }
     radio_request(hz, RADIO_USB);
     lv_snprintf(t, sizeof t, "WSPR: %lu.%04lu MHz USB", (unsigned long)(hz / 1000000),
                 (unsigned long)(hz / 100 % 10000));

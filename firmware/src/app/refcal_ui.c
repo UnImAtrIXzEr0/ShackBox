@@ -31,10 +31,16 @@ static void on_key(lv_event_t *e)
 {
     switch ((int)(intptr_t)lv_event_get_user_data(e)) {
     case 0:
-        refcal_start();
+        if (refcal_busy())
+            menu_ui_note("REF: running already");
+        else
+            refcal_start();
         break;
     case 1:
-        refcal_stop();
+        if (refcal_busy())
+            refcal_stop();
+        else
+            menu_ui_note("REF: nothing running");
         break;
     case 2:
         if (refcal_busy()) {

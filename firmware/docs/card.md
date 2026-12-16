@@ -320,7 +320,49 @@ remote link: `info` shows `settings: SETTINGS.BIN, started N times, saved M`.
 | `CALLLOG.BIN` | the RX HISTORY, the last 100 digital voice calls (`src/app/call_log.c`): `"IC705LOG"`, u16 version, u16 entries, u32 CRC-32, then the entries newest first. Written 10 s after a change |
 | `RPT.CSV` | the repeater list of MENU > DV MEMORY (`src/app/rpt.h`), written by you on a PC; Open705 only reads it, when the page opens, and none comes with it. A text file, one repeater a line: `NAME,CALL,GATEWAY,FREQUENCY,DUPLEX,OFFSET,MODE,GROUP,LAT,LON`, e.g. `Example,N0CALL B,N0CALL G,145.500000,-,0.600000,DV,Club,45.0,-75.0`. CALL is R1 with its module letter (`N0CALL B`), GATEWAY R2 (empty: CALL's call with G), FREQUENCY the repeater's output in MHz, DUPLEX `-`, `+` or empty, OFFSET MHz, MODE `DV` or `FM`, GROUP up to 12 characters, LAT and LON decimal degrees (optional, both or neither: for NEAR). `#` lines, blank lines and the header line are skipped; no quotes, no commas inside a field; up to 100 repeaters and 16 KB. USE sets R1/R2 (and UR CQCQCQ) and tunes the receiver: nothing transmits |
 | `WIFI.TXT` | the Wi-Fi switch and network (`src/wifi/wifi.c`): text lines `WLAN=ON` or `OFF`, `SSID=`, `PASSWORD=` (WPA/WPA2; empty for an open network), `CONSOLE=ON` or `OFF` (the command line on TCP port 7050, `src/wifi/netcon.c`, and the web page on port 80, `src/wifi/web.c`: the console, the screen as it changes, touch, keys and dials; ON if missing), `CONSOLE_PASSWORD=` (asked for first; empty: none), `NAME=` (the radio's name on the network, found as NAME.local by mDNS; IC705 if missing), `POWER_SAVE=ON` or `OFF` (802.11 power save: less current, but slower and NAME.local is not found; OFF if missing); `#` lines are comments. Edit it on a PC, or on the radio (MENU > SET > WLAN Set), which writes it again after a change. The password is stored in plain text. Nothing is written to the Wi-Fi module's own flash |
+| `EEPR705.BIN`, `EEPR706.BIN`, `EEPROM.TXT`, `EECHECK.TXT`, `A`/`B<YYMMDD>.BIN` | the backup of the radio's two EEPROMs, made by `APP.BIN` and never written back (below, *The EEPROM backup*). Private: keep them off the internet |
 
+
+### The EEPROM backup
+
+The radio's two I²C EEPROMs (IC705 and IC706, 128 KiB each) hold this
+radio's calibration (RF, touch screen) and its settings; no Icom package
+has them. `APP.BIN` keeps a copy in `\IC-705` (`src/app/eebackup.c`):
+
+| File | |
+|---|---|
+| `EEPR705.BIN`, `EEPR706.BIN` | each chip's 131072 bytes in chip address order, what an EEPROM programmer writes back. Made at start when the card has none; each chip read twice and saved only when both reads match; never overwritten (delete one and it is made again at the next start) |
+| `EEPROM.TXT` | the two sizes and CRC-32s, written with the first pair |
+| `A<YYMMDD>.BIN`, `B<YYMMDD>.BIN` | a dated copy of IC705 (`A`) or IC706 (`B`), e.g. `A261216.BIN`: once a start, when the GPS has the date, a chip that is not the same as its newest copy gets one, at most one a week a chip. Never deleted |
+| `EECHECK.TXT` | the GPS date (`YYMMDD`) of the last weekly check that found both chips saved; while it is less than 7 days old the chips are not read again. A start that makes the first pair counts as a check |
+
+It only reads (`eeprom_read()`, `src/drivers/eeprom.c`, which sends no
+write). The pins are driven by hand at about 100 kHz, some 13 s a chip,
+so it waits for the radio to start, then reads 10 ms at a time and leaves
+as long to the other tasks: the first pair takes about two minutes in the
+background (both chips, twice), a weekly check about half a minute (at
+most once a week, `EECHECK.TXT`). The log says what it did (`eebackup:
+EEPR705.BIN saved, 131072 bytes, CRC 1a2b3c4d`, `... kept`, `eebackup:
+dated copy A261216.BIN, ...`); `info` has a line on it.
+
+The files are private, as the stock backup is (`docs/install.md`, 1):
+copy them off the card, keep them in two places, do not publish them.
+Nothing serves them: the web page has no file routes, and the console's
+`ls` lists names and sizes only (but its `rm` deletes, and `eeprom` reads
+the chips: set `CONSOLE_PASSWORD` in `WIFI.TXT` when the console is on a
+network).
+
+To check them, read the chips again over the console with
+`tools/eeprom_backup/eeprom_backup.py` (`--tcp IC705.local` or `--serial
+PORT`): its `IC705_EEPROM.bin` and `IC706_EEPROM.bin` are the same bytes
+as `EEPR705.BIN` and `EEPR706.BIN` if the chips have not changed since
+(`cmp`, or `sha256sum` against its `SHA256SUMS`).
+
+Neither the firmware nor that tool restores anything: both only read.
+The way back is to write `EEPR705.BIN` to the IC705 chip and
+`EEPR706.BIN` to the IC706 chip with an I²C EEPROM programmer on the
+opened radio (each file is that chip's image from address 0); not tried
+yet. For the settings alone, try SET > SD Card > Load Setting first.
 ## Source
 
 ```

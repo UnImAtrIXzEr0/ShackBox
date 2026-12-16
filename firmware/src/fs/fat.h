@@ -15,6 +15,11 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room);
  * @data 4-byte aligned. */
 int fat_write(uint32_t dir, const char *name, const uint8_t *data, uint32_t size,
               uint16_t date, uint16_t time);
+/* @n bytes added at the end of file @name in @dir (made, empty, if there
+ * is none): a log's lines. Any alignment; slow (a sector at a time, each
+ * read back): for a few kilobytes. */
+int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, uint16_t date,
+               uint16_t time);
 /* Delete file @name from @dir; E_NOFILE if there is none. */
 int fat_delete(uint32_t dir, const char *name);
 /* Directory @name in @dir: made (one cluster; it holds what fits in it),

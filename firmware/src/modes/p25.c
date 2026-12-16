@@ -34,6 +34,7 @@
 #include "txmod.h"
 #include "imbe.h"
 #include "settings.h"
+#include "dv_area.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (360 * (RATE / 1000))     /* samples: 2 LDUs */
@@ -42,7 +43,7 @@ struct p25_stats p25_stats;
 
 /* ---- receiving ---- */
 
-static p25_demod demod;
+static p25_demod *const demod = &dv_area.p25.demod;   /* dv_area.h */
 static p25_rx prx;
 static int active;              /* a call is played */
 static int encrypted;           /* ... but it is encrypted: not heard */
@@ -179,7 +180,7 @@ static void on_dibit(void *ctx, int dibit)
 
 static void p25_rx_start(void)
 {
-    p25_demod_init(&demod, on_dibit, NULL);
+    p25_demod_init(demod, on_dibit, NULL);
     p25_rx_init(&prx, P25_NAC_ANY);
     call_end();
     encrypted = voiced = 0;
@@ -188,10 +189,10 @@ static void p25_rx_start(void)
 
 static void p25_rx_samples(const int16_t *x, int n)
 {
-    p25_demod_samples(&demod, x, n);
+    p25_demod_samples(demod, x, n);
     now += (uint32_t)n;
-    p25_stats.syncs = demod.syncs;
-    p25_stats.lost = demod.lost;
+    p25_stats.syncs = demod->syncs;
+    p25_stats.lost = demod->lost;
     if (active && now - last_ldu >= CALL_TIMEOUT)
         call_end();
     dv_call_tick(now / (RATE / 1000));
@@ -207,7 +208,7 @@ static uint32_t tx_src;          /* our ID (SET > My Station), at each start */
 #define QN 12                   /* IMBE frames queued at most */
 
 static struct txmod mod;
-static imbe_encoder enc;
+static imbe_encoder *const enc = &dv_area.p25.enc;
 static p25_lc lc;
 static p25_es tx_es;
 static uint8_t unit_d[P25_FRAME_MAX];   /* the data unit being sent, its dibits */
@@ -299,12 +300,12 @@ static void p25_tx_start(void)
     p25_lc_pack(&lc);
     memset(&tx_es, 0, sizeof tx_es);
     tx_es.algid = P25_ALGID_CLEAR;
-    imbe_enc_init(&enc);                /* a silent frame, for underruns */
+    imbe_enc_init(enc);                 /* a silent frame, for underruns */
     memset(zero, 0, sizeof zero);
-    while (!imbe_enc_frame(&enc, zero, u))
+    while (!imbe_enc_frame(enc, zero, u))
         ;
     imbe_encode_frame(u, silence);
-    imbe_enc_init(&enc);
+    imbe_enc_init(enc);
     nin = 0;
     q_rd = q_n = 0;
     unit_len = p25_tx_hdu(unit_d, TX_NAC, &tx_es, 0, TX_TGID, TX_STATUS);
@@ -327,7 +328,7 @@ static void encode(int16_t mic)
         uint8_t u[88];
 
         nin = 0;
-        if (imbe_enc_frame(&enc, pcm, u) && q_n < QN) {
+        if (imbe_enc_frame(enc, pcm, u) && q_n < QN) {
             imbe_encode_frame(u, queue[(q_rd + q_n) % QN]);
             q_n++;
         }

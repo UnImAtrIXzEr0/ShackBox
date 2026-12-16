@@ -1,0 +1,58 @@
+/* The MENU pages and the way back from each (menu_nav.c): a table with no
+ * LVGL in it, so the host test (tests/test_menu_nav.c) can walk it.
+ *
+ * menu_ui.c builds the pages; where EXIT and every page's return key go
+ * is decided here only, so the two cannot differ. From any page, EXIT
+ * pressed again and again reaches the radio's screen (P_NONE).
+ *
+ * SET's groups and MENU > DIGITAL's modes are here too: which page each
+ * row opens, and the way back. */
+#ifndef MENU_NAV_H
+#define MENU_NAV_H
+
+enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
+            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY,
+            P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC, P_DVM, P_DVMODE, P_CS,
+            P_DVMEM, P_DVSET, P_DVRPT, P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_BBS, P_HELL, P_SSTV, P_HOME,
+            P_WSPR, P_MYST, P_WORLD, P_DMM, P_N };
+
+/* SET's groups: stock's, in its order, then ours (menu_nav.c) */
+extern const char *const menu_set_groups[];
+#define MENU_SET_N 16
+#define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
+#define SET_FUNC 1                      /* "Function": its list (P_FUNC) */
+#define SET_STATION 2                   /* "My Station": its page (P_STATION, station_ui.c) */
+#define SET_DVSET 3                     /* "DV Set": its page (P_DVSET, dv_set_ui.c) */
+#define SET_DVRPT 4                     /* "DV Repeater Monitor Set": its page (P_DVRPT) */
+#define SET_LOG 5                       /* "QSO/RX Log": its page (P_LOG, log_ui.c) */
+#define SET_CONN 6                      /* "Connectors": its page (P_CONN, conn_ui.c) */
+#define SET_DISP 7                      /* "Display": its page (P_DISP, display_ui.c) */
+#define SET_TIME 8                      /* "Time Set": its list (P_TIME) */
+#define SET_BT 9                        /* "Bluetooth Set": its page (P_BT, bt_ui.c) */
+#define SET_WLAN 10                     /* "WLAN Set": its page (P_WLAN, wifi_ui.c) */
+#define SET_SD 11                       /* "SD Card": its page (P_SD, sdcard_ui.c) */
+#define SET_OTHERS 12                   /* "Others": its page (P_OTHERS, others_ui.c) */
+#define SET_BATT 13                     /* "Battery": its page (P_BATT, battery_ui.c) */
+#define SET_DVM 14                      /* "DV Modes": its list (P_DVM), a page a mode (P_DVMODE) */
+#define SET_MYST 15                     /* "DV My Station": its list (P_MYST) */
+
+/* MENU > DIGITAL: the digital modes, each its page (P_NONE: not here yet) */
+struct menu_digi {
+    const char *name, *what;
+    enum page page;
+};
+extern const struct menu_digi menu_digi_modes[];
+#define MENU_DIGI_N 11
+
+/* SET's group @group: the page or list it opens, P_NONE: none yet */
+enum page menu_nav_set_page(int group);
+/* EXIT on page @p, and its return key: the page it goes back to (P_NONE:
+ * the radio's screen). A keyboard, list or viewer over the page closes
+ * first (menu_ui.c), before this. */
+enum page menu_nav_back(enum page p);
+/* the row to pick on the list menu_nav_back(@p) goes to, -1: as it was */
+int menu_nav_back_row(enum page p);
+/* the page's name, as its title bar says ("SET", "CLOCK"); "none": P_NONE */
+const char *menu_nav_name(enum page p);
+
+#endif

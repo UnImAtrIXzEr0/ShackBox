@@ -86,12 +86,14 @@ ICOM_SHA256 = {
 }
 
 # the user's own files on a card: never packed, whatever folder they come from.
-# EEPROM backups (c/open705/eebackup.c: EEPR705/706.BIN, EEPROM.TXT, dated
-# A/B<YYMMDD>.BIN), settings, Wi-Fi password, logs, contacts, recordings and
-# pictures (README, "How it starts"). Matched on the upper-case path.
+# EEPROM backups (c/open705/eebackup.c: EEPR705/706.BIN, EEPROM.TXT,
+# EECHECK.TXT, dated A/B<YYMMDD>.BIN), settings, Wi-Fi password, logs,
+# contacts, recordings and pictures (README, "How it starts"). Matched on
+# the upper-case path.
 PRIVATE_NAMES = [
-    r"EEPR70[56]\.BIN", r"EEPROM\.TXT", r"[AB]\d{6}\.BIN", r"SETTINGS\.(BIN|BAK)", r"SETBAK\.BIN",
-    r"WIFI\.TXT", r".*\.LOG", r".*\.ADIF?", r"CALLLOG\.BIN", r"(MEMORY|MPAD|DTMF|RPT|HOME)\.CSV",
+    r"EEPR70[56]\.BIN", r"EEPROM\.TXT", r"EECHECK\.TXT", r"[AB]\d{6}\.BIN", r"SETTINGS\.(BIN|BAK)",
+    r"SETBAK\.BIN", r"WIFI\.TXT", r".*\.LOG", r".*\.ADIF?", r"CALLLOG\.BIN",
+    r"(MEMORY|MPAD|DTMF|RPT|HOME)\.CSV",
 ]
 PRIVATE_DIRS = {"DMM", "REC", "BBS", "SSTV", "PICTURE", "LOG", "LOGS"}
 

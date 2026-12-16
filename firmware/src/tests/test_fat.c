@@ -52,16 +52,22 @@ static void fill(uint32_t n, unsigned seed)
         data[i] = (uint8_t)(i * 7 + seed + (i >> 8));
 }
 
-/* \name has exactly data[0..n) */
-static int holds(const char *name, uint32_t n)
+/* @name in @dir has exactly data[0..n) */
+static int holds_in(uint32_t dir, const char *name, uint32_t n)
 {
     uint32_t cluster, size;
 
-    if (fat_find_in(0, name, 0, &cluster, &size) || size != n)
+    if (fat_find_in(dir, name, 0, &cluster, &size) || size != n)
         return 0;
     if (fat_load(cluster, size, back, sizeof back))
         return 0;
     return memcmp(back, data, n) == 0;
+}
+
+/* \name has exactly data[0..n) */
+static int holds(const char *name, uint32_t n)
+{
+    return holds_in(0, name, n);
 }
 
 static int listed;
@@ -189,6 +195,52 @@ static void test_volume(const char *file, const char *mkfs, int kbytes, const ch
         CHECK_EQ(fat_mkdir(0, "HELLO.TXT", DATE, 0, &d2), E_UNUSABLE);  /* a file's name */
         CHECK(holds("HELLO.TXT", 10));
         CHECK(fsck(file));
+    }
+
+    /* appended to: made, then grown in odd pieces over sector and
+     * cluster ends (from an odd address too); an existing file grown;
+     * a file whose size is a whole cluster; nothing broken */
+    {
+        uint32_t d, f, at = 0, pieces[] = { 1, 41, 470, 511, 512, 513, 1000, 3 * 512 + 7 };
+        uint32_t free1;
+
+        CHECK_EQ(fat_mkdir(0, "LOGS", DATE, 0, &d), 0);
+        fill(sizeof data, 6);
+        free0 = free_now();
+        for (int round = 0; round < 6; round++)
+            for (unsigned i = 0; i < sizeof pieces / sizeof pieces[0]; i++) {
+                CHECK_EQ(fat_append(d, "20261216.CSV", data + at, pieces[i], DATE, 0), 0);
+                at += pieces[i];
+            }
+        CHECK_EQ(fat_find_in(d, "20261216.CSV", 0, &f, &size), 0);
+        CHECK_EQ(size, at);
+        CHECK_EQ(fat_load(f, size, back, sizeof back), 0);
+        CHECK(memcmp(back, data, at) == 0);
+        CHECK_EQ(free_now(), free0 - clusters_of(at, bytes));
+        CHECK_EQ(fat_append(d, "20261216.CSV", data, 0, DATE, 0), 0);       /* nothing: unchanged */
+        CHECK_EQ(fat_find_in(d, "20261216.CSV", 0, &f, &size), 0);
+        CHECK_EQ(size, at);
+        CHECK_EQ(fat_append(d, "EMPTY.CSV", data, 0, DATE, 0), 0);          /* made, empty */
+        CHECK_EQ(fat_find_in(d, "EMPTY.CSV", 0, &f, &size), 0);
+        CHECK_EQ(size, 0);
+        CHECK(fsck(file));
+
+        /* a file written whole, a cluster long, then appended to (in LOGS:
+         * FAT32's root here is one sector, kept for the full-directory check) */
+        fill(sizeof data, 7);
+        CHECK_EQ(fat_write(d, "WHOLE.BIN", data, bytes, DATE, 0), 0);
+        free1 = free_now();
+        CHECK_EQ(fat_append(d, "WHOLE.BIN", data + bytes, 5, DATE, 0), 0);
+        CHECK(holds_in(d, "WHOLE.BIN", bytes + 5));
+        CHECK_EQ(free_now(), free1 - 1);
+        CHECK_EQ(fat_append(d, "WHOLE.BIN", data + bytes + 5, 2 * bytes, DATE, 0), 0);
+        CHECK(holds_in(d, "WHOLE.BIN", 3 * bytes + 5));
+        CHECK(fsck(file));
+
+        /* and after mounting afresh */
+        CHECK_EQ(fat_mount(), 0);
+        CHECK(holds_in(d, "WHOLE.BIN", 3 * bytes + 5));
+        fill(10, 4);                    /* HELLO.TXT's, for the checks below */
     }
 
     /* files until the directory is full: the error, and nothing broken */

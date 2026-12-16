@@ -1,0 +1,599 @@
+/* The screen simulator's decoders (docs/SIMULATOR.md): open705-modes'
+ * functions (include/open705_*.h), with canned answers. The app's tasks
+ * run as on the radio (sim_rtos.c) and call these, so the pages show
+ * what they would: FT8 / FT4 decodes each slot, WSPR spots, APRS
+ * stations around the GPS's position, CW and RTTY text. Hellschreiber,
+ * SSTV and transmitting give nothing.
+ *
+ * To change what is heard: the tables below (FT8_HEARD, WSPR_HEARD,
+ * APRS_HEARD, CW_TEXT, RTTY_TEXT). The receive audio (sim_audio_sample)
+ * is noise with the FT8 stations' tones in it, for the waterfalls. */
+#include <math.h>
+#include <stdio.h>
+#include "FreeRTOS.h"
+#include "gps.h"
+#include "open705_aprs.h"
+#include "open705_audio.h"
+#include "open705_cw.h"
+#include "open705_ft4.h"
+#include "open705_ft8.h"
+#include "open705_ft8q.h"
+#include "open705_hell.h"
+#include "open705_hellt.h"
+#include "open705_radar.h"
+#include "open705_rtty.h"
+#include "open705_rxmode.h"
+#include "open705_sstv.h"
+#include "open705_wsprrx.h"
+#include "sim.h"
+
+/* ---------------------------------------------- the decoders' work area */
+
+static int rxmode;
+
+int o705_rxmode_claim(int mode)
+{
+    if (mode < O705_RXMODE_FT8 || mode > O705_RXMODE_WSPR)
+        return O705_RXMODE_BAD;
+    if (rxmode && rxmode != mode)
+        return O705_RXMODE_BUSY;
+    rxmode = mode;
+    return 0;
+}
+
+int o705_rxmode_release(int mode)
+{
+    if (mode < O705_RXMODE_FT8 || mode > O705_RXMODE_WSPR)
+        return O705_RXMODE_BAD;
+    if (rxmode != mode)
+        return O705_RXMODE_BUSY;
+    rxmode = O705_RXMODE_NONE;
+    return 0;
+}
+
+int o705_rxmode_owner(void)
+{
+    return rxmode;
+}
+
+/* ------------------------------------------------------------ FT8, FT4 */
+
+/* what is heard: two sets, for even and odd slots */
+static const struct { const char *text; int16_t snr; uint16_t hz; } ft8_heard[2][8] = {
+    { { "CQ DL1ABC JO62", -8, 612 }, { "CQ JA1XYZ PM95", -17, 1240 },
+      { "K1ABC W9XYZ EN52", -12, 1480 }, { "CQ PY2ABC GG66", -14, 1875 },
+      { "CQ VK3XYZ QF22", -20, 2210 }, { "G4ABC EA7XYZ R-11", -6, 940 },
+      { "CQ ZS6ABC KG33", -15, 2530 }, { "W1AW K7XYZ DN31", 2, 1710 } },
+    { { "DL1ABC K1ABC FN42", -10, 612 }, { "CQ LU1XYZ GF05", -16, 1390 },
+      { "CQ VE3ABC FN03", -4, 1015 }, { "W9XYZ K1ABC R-09", -11, 1480 },
+      { "CQ OH2XYZ KP20", -13, 2010 }, { "CQ ZL2ABC RF70", -21, 2350 },
+      { "EA7XYZ G4ABC RR73", -7, 940 }, { "CQ 5B4XYZ KM64", -18, 760 } },
+};
+#define FT8_N (int)(sizeof ft8_heard[0] / sizeof ft8_heard[0][0])
+
+static uint32_t ft8_slots;              /* slots started, the set by it */
+
+static int ft8_spot_of(int i, struct o705_ft8_spot *out)
+{
+    int set = ft8_slots & 1;
+
+    if (i < 0 || i >= FT8_N)
+        return -1;
+    format(out->text, sizeof out->text, "%s", ft8_heard[set][i].text);
+    out->pad = 0;
+    out->snr_db = ft8_heard[set][i].snr;
+    out->freq_dhz = ft8_heard[set][i].hz * 10;
+    out->dt_ds = (int16_t)(i % 3 - 1);
+    return 0;
+}
+
+int o705_ft8_start(void)
+{
+    if (rxmode != O705_RXMODE_FT8)
+        return -1;
+    ft8_slots++;
+    return 0;
+}
+
+void o705_ft8_push(const int16_t *samples, uint32_t n)
+{
+}
+
+int o705_ft8_finish(void)
+{
+    return rxmode == O705_RXMODE_FT8 ? FT8_N : -1;
+}
+
+int o705_ft8_finish_fast(void)
+{
+    return rxmode == O705_RXMODE_FT8 ? FT8_N * 2 / 3 : -1;
+}
+
+int o705_ft8_spot(int i, struct o705_ft8_spot *out)
+{
+    return ft8_spot_of(i, out);
+}
+
+int o705_ft4_start(void)
+{
+    if (rxmode != O705_RXMODE_FT4)
+        return -1;
+    ft8_slots++;
+    return 0;
+}
+
+void o705_ft4_push(const int16_t *samples, uint32_t n)
+{
+}
+
+int o705_ft4_finish(void)
+{
+    return rxmode == O705_RXMODE_FT4 ? FT8_N / 2 : -1;
+}
+
+int o705_ft4_finish_fast(void)
+{
+    return o705_ft4_finish();
+}
+
+int o705_ft4_spot(int i, struct o705_ft8_spot *out)
+{
+    return i < FT8_N / 2 ? ft8_spot_of(i, out) : -1;
+}
+
+/* transmitting: never (the simulator has no transmitter) */
+int o705_ft8_set_message(const char *text)
+{
+    return 0;
+}
+
+void o705_ft8_set_offset_hz(int hz)
+{
+}
+
+int o705_ft8_tx_pending(void)
+{
+    return 0;
+}
+
+void o705_ft8_tx_start(void)
+{
+}
+
+int o705_ft8_tx_sample(int16_t mic, int16_t *out3)
+{
+    return 0;
+}
+
+void o705_ft8_tx_stop(void)
+{
+}
+
+/* the contact's sequencer: idle */
+static int q_state;
+
+int o705_ft8q_init(const char *call, const char *grid4)
+{
+    return 0;
+}
+
+void o705_ft8q_call_cq(void)
+{
+    q_state = 1;
+}
+
+void o705_ft8q_answer(const char *call, int snr_db)
+{
+    q_state = 2;
+}
+
+void o705_ft8q_abort(void)
+{
+    q_state = 0;
+}
+
+int o705_ft8q_hear(const char *text, int snr_db)
+{
+    return 0;
+}
+
+int o705_ft8q_next_tx(uint8_t *out, uint32_t cap)
+{
+    return 0;
+}
+
+int o705_ft8q_state(void)
+{
+    return q_state;
+}
+
+/* ---------------------------------------------------------------- WSPR */
+
+static const struct o705_wsprrx_spot wspr_heard[] = {
+    { "K1ABC", "FN42", 37, 0, 14970, 1, -18 },
+    { "G4XYZ", "IO91", 23, 0, 15210, 3, -24 },
+    { "VK2ABC", "QF56", 30, 0, 14530, -2, -27 },
+    { "W6XYZ", "CM87", 33, 0, 15460, 0, -21 },
+};
+
+int o705_wsprrx_start(void)
+{
+    return rxmode == O705_RXMODE_WSPR ? 0 : -1;
+}
+
+void o705_wsprrx_push(const int16_t *samples, uint32_t n)
+{
+}
+
+int o705_wsprrx_finish(void)
+{
+    return rxmode == O705_RXMODE_WSPR ? (int)(sizeof wspr_heard / sizeof wspr_heard[0]) : -1;
+}
+
+int o705_wsprrx_spot(int i, struct o705_wsprrx_spot *out)
+{
+    if (i < 0 || i >= (int)(sizeof wspr_heard / sizeof wspr_heard[0]))
+        return -1;
+    *out = wspr_heard[i];
+    return 0;
+}
+
+/* ---------------------------------------------------------------- APRS */
+
+/* the stations around the GPS's position: north and east of it, metres */
+static const struct { const char *name; int32_t north_m, east_m; char table, code; const char *comment; } aprs_heard[] = {
+    { "K1ABC-9", 2400, -1800, '/', '>', "mobile, 146.520 simplex" },
+    { "W1AW", -3100, 5200, '/', '-', "ARRL HQ station" },
+    { "N1XYZ-7", 900, 700, '/', '[', "walking" },
+    { "WX1ABC", -7800, -6400, '/', '_', "weather: 3C 1012 hPa" },
+    { "K1XYZ-10", 12500, 3300, '/', '&', "iGate" },
+    { "N1ABC-1", -16000, -11000, '/', '#', "digipeater WIDE2-1" },
+};
+#define APRS_N (int)(sizeof aprs_heard / sizeof aprs_heard[0])
+
+static o705_aprs_frame_cb aprs_cb;
+static int aprs_on, aprs_n;             /* heard so far: the first aprs_n */
+static uint32_t aprs_next, aprs_frames, aprs_when[APRS_N], aprs_packets[APRS_N];
+
+void o705_aprs_rx_start(void)
+{
+    aprs_on = 1;
+    if (!aprs_next)
+        aprs_next = sim_ms + 2000;
+}
+
+void o705_aprs_rx_samples(const int16_t *x, int n)
+{
+    char t[120];
+    int i;
+
+    if (!aprs_on || (int32_t)(sim_ms - aprs_next) < 0)
+        return;
+    aprs_next = sim_ms + 6000;          /* a frame every 6 s */
+    i = (int)(aprs_frames % APRS_N);
+    if (aprs_n <= i)
+        aprs_n = i + 1;
+    aprs_frames++;
+    aprs_packets[i]++;
+    aprs_when[i] = sim_ms / 1000;
+    format(t, sizeof t, "%s>APRS,WIDE1-1:!%s", aprs_heard[i].name, aprs_heard[i].comment);
+    if (aprs_cb)
+        aprs_cb(t, (int)lib_strlen(t));
+}
+
+void o705_aprs_on_frame(o705_aprs_frame_cb cb)
+{
+    aprs_cb = cb;
+}
+
+uint32_t o705_aprs_seconds(void)
+{
+    return sim_ms / 1000;
+}
+
+uint32_t o705_aprs_frames_ok(void)
+{
+    return aprs_frames;
+}
+
+int o705_aprs_station_count(void)
+{
+    return aprs_n;
+}
+
+#define M_PER_DEG 111320.0
+
+int o705_aprs_station_get(int i, o705_aprs_station *out)
+{
+    double lat = gps.lat_e6 / 1e6;
+
+    if (i < 0 || i >= aprs_n)
+        return -1;
+    *out = (o705_aprs_station){ 0 };
+    format(out->name, sizeof out->name, "%s", aprs_heard[i].name);
+    out->lat = lat + aprs_heard[i].north_m / M_PER_DEG;
+    out->lon = gps.lon_e6 / 1e6 + aprs_heard[i].east_m / (M_PER_DEG * cos(lat * M_PI / 180));
+    out->symbol_table = aprs_heard[i].table;
+    out->symbol_code = aprs_heard[i].code;
+    out->course = aprs_heard[i].code == '>' ? 45 : -1;
+    out->speed_knots = aprs_heard[i].code == '>' ? 28 : -1;
+    out->altitude_ft = NAN;
+    out->heard = aprs_when[i];
+    out->packets = aprs_packets[i];
+    return 0;
+}
+
+int o705_aprs_station_comment(int i, char *out, uint32_t cap)
+{
+    if (i < 0 || i >= aprs_n || !cap)
+        return 0;
+    return format(out, (int)cap, "%s", aprs_heard[i].comment);
+}
+
+/* the radar: a flat map about our position */
+static struct { int32_t lat, lon; uint32_t m_px; uint16_t w, h; uint32_t fade, expire; int set; } radar;
+
+int o705_radar_set(int32_t own_lat_e6, int32_t own_lon_e6, uint32_t m_per_px,
+                   uint16_t width, uint16_t height, uint32_t fade_after_s, uint32_t expire_s)
+{
+    if (!m_per_px || !width || !height)
+        return -1;
+    radar.lat = own_lat_e6, radar.lon = own_lon_e6, radar.m_px = m_per_px;
+    radar.w = width, radar.h = height, radar.fade = fade_after_s, radar.expire = expire_s;
+    radar.set = 1;
+    return 0;
+}
+
+int o705_radar_items(uint32_t now, uint16_t min_dist, struct o705_radar_item *out, uint32_t cap)
+{
+    uint32_t k = 0;
+
+    for (int i = 0; i < aprs_n && k < cap && radar.set; i++) {
+        o705_aprs_station s;
+        double north, east, d;
+        uint32_t age;
+
+        if (o705_aprs_station_get(i, &s))
+            continue;
+        age = now - s.heard;
+        if (age > radar.expire)
+            continue;
+        north = (s.lat - radar.lat / 1e6) * M_PER_DEG;
+        east = (s.lon - radar.lon / 1e6) * M_PER_DEG * cos(radar.lat / 1e6 * M_PI / 180);
+        d = sqrt(north * north + east * east);
+        out[k] = (struct o705_radar_item){ 0 };
+        out[k].station = (uint16_t)i;
+        out[k].x = (int16_t)(radar.w / 2 + east / radar.m_px);
+        out[k].y = (int16_t)(radar.h / 2 - north / radar.m_px);
+        out[k].bearing_deg = (uint16_t)((int)(atan2(east, north) * 180 / M_PI + 360) % 360);
+        out[k].dist_m = (uint32_t)d;
+        out[k].age_s = age;
+        out[k].course_deg = s.course > 0 ? (uint16_t)s.course : 0;
+        out[k].speed_dkn = s.speed_knots > 0 ? (uint16_t)(s.speed_knots * 10) : 0;
+        out[k].fade = age > radar.fade ? 128 : 255;
+        out[k].symbol_table = (uint8_t)s.symbol_table;
+        out[k].symbol_code = (uint8_t)s.symbol_code;
+        out[k].moving = s.speed_knots > 0;
+        out[k].draw = 1;
+        k++;
+    }
+    (void)min_dist;
+    return (int)k;
+}
+
+int o705_radar_rings(uint16_t min_gap_px, struct o705_radar_ring *out, uint32_t cap)
+{
+    static const uint32_t steps[] = { 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000,
+                                      200000, 500000, 1000000 };
+    uint32_t k = 0, step = 0, half;
+
+    if (!radar.set)
+        return 0;
+    for (unsigned i = 0; i < sizeof steps / sizeof steps[0] && !step; i++)
+        if (steps[i] / radar.m_px >= min_gap_px)
+            step = steps[i];
+    if (!step)
+        return 0;
+    half = (radar.w > radar.h ? radar.w : radar.h) / 2u;
+    for (uint32_t m = step; k < cap && m / radar.m_px <= half; m += step, k++)
+        out[k] = (struct o705_radar_ring){ m, (uint16_t)(m / radar.m_px), 0 };
+    return (int)k;
+}
+
+int o705_radar_format_distance(uint32_t metres, char *out, uint32_t cap)
+{
+    if (!cap)
+        return 0;
+    if (metres < 1000)
+        return format(out, (int)cap, "%u m", (unsigned)metres);
+    if (metres < 10000)
+        return format(out, (int)cap, "%u.%u km", (unsigned)(metres / 1000), (unsigned)(metres / 100 % 10));
+    return format(out, (int)cap, "%u km", (unsigned)((metres + 500) / 1000));
+}
+
+/* ------------------------------------------------------------ CW, RTTY */
+
+static const char cw_text[] = "CQ CQ CQ DE K1ABC K1ABC K1ABC PSE K   ";
+static const char rtty_text[] = "CQ CQ CQ DE W9XYZ W9XYZ W9XYZ PSE K\r\n";
+
+static o705_cw_text_cb cw_cb;
+static uint32_t cw_next, rtty_next;
+static unsigned cw_at, rtty_at;
+
+void o705_cw_rx_start(int sample_rate, int pitch_hz)
+{
+    cw_at = 0;
+    cw_next = sim_ms + 1000;
+}
+
+void o705_cw_on_text(o705_cw_text_cb cb)
+{
+    cw_cb = cb;
+}
+
+void o705_cw_rx_samples(const short *x, int n)
+{
+    char t[2] = { 0, 0 };
+
+    if (!cw_cb || (int32_t)(sim_ms - cw_next) < 0)
+        return;
+    cw_next = sim_ms + 400;             /* about 18 wpm */
+    t[0] = cw_text[cw_at++ % (sizeof cw_text - 1)];
+    cw_cb(t);
+}
+
+int o705_cw_rx_wpm(void)
+{
+    return 18;
+}
+
+int o705_rtty_rx_init(int rate_hz, int baud_code, int mark_hz, int shift_hz, int reverse)
+{
+    rtty_at = 0;
+    rtty_next = sim_ms + 1000;
+    return 0;
+}
+
+void o705_rtty_rx_set_usos(int on)
+{
+}
+
+void o705_rtty_rx_push(const int16_t *x, int n)
+{
+}
+
+int o705_rtty_rx_read(char *out, int cap)
+{
+    if (cap < 1 || (int32_t)(sim_ms - rtty_next) < 0)
+        return 0;
+    rtty_next = sim_ms + 165;           /* 45.45 baud: about 6 characters a second */
+    out[0] = rtty_text[rtty_at++ % (sizeof rtty_text - 1)];
+    return 1;
+}
+
+int o705_rtty_rx_signal(void)
+{
+    return 1;
+}
+
+/* ------------------------------------------- Hellschreiber, SSTV: quiet */
+
+int o705_hell_rx_init(int rate_hz, int tone_hz)
+{
+    return 0;
+}
+
+void o705_hell_rx_slip(void)
+{
+}
+
+void o705_hell_rx_push(const int16_t *x, int n)
+{
+}
+
+int o705_hell_rx_read(uint8_t *out, int max_cols)
+{
+    return 0;
+}
+
+int o705_hell_rx_signal(void)
+{
+    return 0;
+}
+
+int o705_hell_rx_lost(void)
+{
+    return 0;
+}
+
+int o705_hellt_rx_init(int rate_hz, int tone_hz)
+{
+    return 0;
+}
+
+void o705_hellt_rx_slip(void)
+{
+}
+
+void o705_hellt_rx_push(const int16_t *x, int n)
+{
+}
+
+int o705_hellt_rx_read(uint8_t *out, int max_cols)
+{
+    return 0;
+}
+
+int o705_hellt_rx_signal(void)
+{
+    return 0;
+}
+
+int o705_hellt_rx_lost(void)
+{
+    return 0;
+}
+
+void o705_sstv_rx_set(void (*start)(int mode), void (*line)(int y, const uint8_t *rgb),
+                      void (*end)(int lost))
+{
+}
+
+void o705_sstv_rx_reset(void)
+{
+}
+
+void o705_sstv_rx_push(const int16_t *x, uint32_t n)
+{
+}
+
+uint32_t o705_sstv_seconds(int mode)
+{
+    return 114;                         /* Scottie 1's, about */
+}
+
+/* ------------------------------------------------- the audio converter */
+
+/* no conversion: the decoders above take nothing from the sound */
+void o705_audio_set_rate(uint32_t hz)
+{
+}
+
+int o705_audio_add(uint32_t out_hz, void (*callback)(const int16_t *x, int n))
+{
+    return 0;
+}
+
+void o705_audio_feed(int16_t x)
+{
+}
+
+/* ------------------------------------------------ the receive audio */
+
+/* one sample of the 16 kHz feed: noise, and in each FT8 slot (0.5 s to
+ * 13.1 s in) the slot's stations as tones stepping by 6.25 Hz, for the
+ * FT8 page's waterfall */
+int16_t sim_audio_sample(uint32_t n, int utc_ms)
+{
+    static uint32_t rng = 1;
+    static float phase[FT8_N];
+    float s;
+    int in_slot = utc_ms >= 0 ? utc_ms % 15000 : -1;
+
+    rng = rng * 1103515245u + 12345u;
+    s = (float)((int)(rng >> 16 & 0x7FF) - 0x400);
+    if (in_slot >= 500 && in_slot < 13140) {
+        int set = utc_ms / 15000 & 1, sym = (in_slot - 500) / 160;
+
+        for (int i = 0; i < FT8_N; i++) {
+            float f = ft8_heard[set][i].hz + 6.25f * (float)((sym * 5 + i * 3) % 8);
+
+            phase[i] += 2 * (float)M_PI * f / 16000;
+            if (phase[i] > 2 * (float)M_PI)
+                phase[i] -= 2 * (float)M_PI;
+            s += (float)(1400 + ft8_heard[set][i].snr * 50) * sinf(phase[i]);
+        }
+    }
+    (void)n;
+    return (int16_t)(s > 32767 ? 32767 : s < -32768 ? -32768 : s);
+}
