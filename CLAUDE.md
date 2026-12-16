@@ -39,6 +39,15 @@ release notes and beta-tester notes must say plainly that transmit starts
 OFF and how to turn it on. Keep the default OFF through the beta period
 (the first couple of weeks after release, until enough beta testers report
 it working); Bruce decides when, or whether, the default changes.
+Next to it, a "Max transmit power" setting in percent (Bruce,
+2026-12-16): a ceiling on RF power that no feature or knob can go above,
+checked in the transmit code like the switch. Default 10% through the beta,
+because Open705's README says output above RF POWER 10% has not been
+verified to follow the setting (power control and ALC are not done). The
+user can raise it from the menu; the notes say so and warn that higher
+power is untested until power control is verified on the bench with a
+power meter. Tests: no transmit path exceeds the ceiling, and raising the
+RF POWER knob above it is clamped.
 
 Started in a Claude chat on 2026-12-14 and moved here so the work can use
 the real radio, toolchains and git. Read this first.
