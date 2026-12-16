@@ -114,11 +114,19 @@ dependencies = [
  "mapfile",
  "rtty",
  "sstv",
+ "vara",
  "wspr",
 ]
 
 [[package]]
 name = "sstv"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "vara"
 version = "0.1.0"
 dependencies = [
  "libm",

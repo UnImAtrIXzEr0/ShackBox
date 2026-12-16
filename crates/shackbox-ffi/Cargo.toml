@@ -14,6 +14,7 @@ crate-type = ["staticlib", "rlib"]
 aprs = { path = "../aprs" }
 cw = { path = "../cw" }
 wspr = { path = "../wspr" }
+vara = { path = "../vara" }
 ft8 = { path = "../ft8" }
 ax25link = { path = "../ax25link" }
 logbook = { path = "../logbook" }
