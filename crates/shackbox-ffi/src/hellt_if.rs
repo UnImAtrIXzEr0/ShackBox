@@ -1,47 +1,122 @@
-//! C interface for full-resolution Feld Hell receive (see
-//! `include/shackbox_hellt.h`): 14 slots a column at 245 slots a second, as
-//! the real signals are sent. Receive only; audio in, columns of 14 grey
-//! slots out of a ring. Integers and pointers only; one task.
+//! C interface for the Hell picture receiver (see `include/shackbox_hellt.h`):
+//! Feld Hell and FSK Hell at full resolution, 14 slots a column at 245 slots
+//! a second, from a clock of the receiver's own (`hell::picture`). Receive
+//! only; audio in, columns of 14 grey slots out of a ring. Integers and
+//! pointers only; one task.
 
 use core::cell::UnsafeCell;
 use core::ffi::c_int;
-use hell::tall::{TallDecoder, TALL_ROWS};
+use hell::picture::{Keying, PictureRx, TRIM_MAX_PPM};
+use hell::tall::TALL_ROWS;
 
 /// Columns the ring holds (about 1.1 s of picture).
 const RING: usize = 20;
 
 struct Rx {
-    dec: Option<TallDecoder>,
+    dec: Option<PictureRx>,
     ring: [[u8; TALL_ROWS]; RING],
     head: usize,
     len: usize,
     lost: u32,
+    /// Kept across a new start.
+    auto: bool,
+    trim_ppm: i32,
 }
 
 struct Global(UnsafeCell<Rx>);
 // One task only.
 unsafe impl Sync for Global {}
 
-static RX: Global = Global(UnsafeCell::new(Rx { dec: None, ring: [[0; TALL_ROWS]; RING], head: 0, len: 0, lost: 0 }));
+static RX: Global = Global(UnsafeCell::new(Rx {
+    dec: None,
+    ring: [[0; TALL_ROWS]; RING],
+    head: 0,
+    len: 0,
+    lost: 0,
+    auto: false,
+    trim_ppm: 0,
+}));
 
 fn rx() -> &'static mut Rx {
     // SAFETY: single task, no re-entry.
     unsafe { &mut *RX.0.get() }
 }
 
-/// Start (or restart) the receiver at `rate_hz` (8000, 12000, 24000 or
-/// 48000) with the tone at `tone_hz` (300..3000). Returns 0, or -1.
-#[no_mangle]
-pub extern "C" fn sbx_hellt_rx_init(rate_hz: c_int, tone_hz: c_int) -> c_int {
-    if !matches!(rate_hz, 8000 | 12_000 | 24_000 | 48_000) || !(300..=3000).contains(&tone_hz) || tone_hz > rate_hz / 2 - 300 {
-        return -1;
-    }
+fn tone_ok(rate_hz: c_int, hz: c_int) -> bool {
+    (300..=3000).contains(&hz) && hz <= rate_hz / 2 - 300
+}
+
+fn start(rate_hz: c_int, ink_hz: c_int, keying: Keying) {
     let s = rx();
-    s.dec = Some(TallDecoder::new(rate_hz as u32, tone_hz as f32));
+    let mut d = PictureRx::new(rate_hz as u32, ink_hz as f32, keying);
+    d.set_trim_ppm(s.trim_ppm);
+    d.set_auto(s.auto);
+    s.dec = Some(d);
     s.head = 0;
     s.len = 0;
     s.lost = 0;
+}
+
+/// Start (or restart) the receiver for Feld Hell at `rate_hz` (8000, 12000,
+/// 24000 or 48000) with the tone at `tone_hz` (300..3000). Returns 0, or -1.
+#[no_mangle]
+pub extern "C" fn sbx_hellt_rx_init(rate_hz: c_int, tone_hz: c_int) -> c_int {
+    if !matches!(rate_hz, 8000 | 12_000 | 24_000 | 48_000) || !tone_ok(rate_hz, tone_hz) {
+        return -1;
+    }
+    start(rate_hz, tone_hz, Keying::Tone);
     0
+}
+
+/// Start (or restart) the receiver for FSK Hell: ink on `ink_hz`, blank on
+/// `blank_hz` (both 300..3000, 20..1000 Hz apart, either way round).
+/// Returns 0, or -1.
+#[no_mangle]
+pub extern "C" fn sbx_hellt_rx_fsk(rate_hz: c_int, ink_hz: c_int, blank_hz: c_int) -> c_int {
+    let apart = (ink_hz - blank_hz).abs();
+    if !matches!(rate_hz, 8000 | 12_000 | 24_000 | 48_000)
+        || !tone_ok(rate_hz, ink_hz)
+        || !tone_ok(rate_hz, blank_hz)
+        || !(20..=1000).contains(&apart)
+    {
+        return -1;
+    }
+    start(rate_hz, ink_hz, Keying::Fsk { blank_hz: blank_hz as f32 });
+    0
+}
+
+/// Follow the blank band between the lines (column start and clock): 1 on,
+/// 0 off (the trim set by `sbx_hellt_rx_trim` again).
+#[no_mangle]
+pub extern "C" fn sbx_hellt_rx_auto(on: c_int) {
+    let s = rx();
+    s.auto = on != 0;
+    if let Some(d) = s.dec.as_mut() {
+        d.set_auto(s.auto);
+    }
+}
+
+/// The clock against 245 slots a second, ppm (+: faster), within +-20000.
+#[no_mangle]
+pub extern "C" fn sbx_hellt_rx_trim(ppm: c_int) {
+    let s = rx();
+    s.trim_ppm = ppm.clamp(-TRIM_MAX_PPM, TRIM_MAX_PPM);
+    if let Some(d) = s.dec.as_mut() {
+        d.set_trim_ppm(s.trim_ppm);
+    }
+}
+
+/// The clock trim in use, ppm (auto's own while auto is on).
+#[no_mangle]
+pub extern "C" fn sbx_hellt_rx_clock() -> c_int {
+    let s = rx();
+    s.dec.as_ref().map_or(s.trim_ppm, |d| d.trim_ppm())
+}
+
+/// 1 while auto is following text (it has seen the blank band).
+#[no_mangle]
+pub extern "C" fn sbx_hellt_rx_locked() -> c_int {
+    rx().dec.as_ref().is_some_and(|d| d.auto_locked()) as c_int
 }
 
 /// Move the start of a column one slot later (14 slips come back round).
@@ -96,7 +171,7 @@ pub unsafe extern "C" fn sbx_hellt_rx_read(out: *mut u8, max_cols: c_int) -> c_i
     n as c_int
 }
 
-/// 1 while a tone stands above the noise.
+/// 1 while a signal stands above the noise.
 #[no_mangle]
 pub extern "C" fn sbx_hellt_rx_signal() -> c_int {
     rx().dec.as_ref().is_some_and(|d| d.signal_present()) as c_int
@@ -161,6 +236,29 @@ mod tests {
         }
         assert!(best >= 12, "{best} of 16 columns read right at the best slip");
         assert_eq!(sbx_hellt_rx_lost(), 0);
+    }
+
+    #[test]
+    fn fsk_settings_are_checked_and_auto_and_trim_are_kept_across_a_start() {
+        let _g = LOCK.lock().unwrap();
+        assert_eq!(sbx_hellt_rx_fsk(8000, 980, 1225), 0);
+        assert_eq!(sbx_hellt_rx_fsk(8000, 1225, 980), 0);
+        assert_eq!(sbx_hellt_rx_fsk(8000, 980, 990), -1);
+        assert_eq!(sbx_hellt_rx_fsk(8000, 500, 2000), -1);
+        assert_eq!(sbx_hellt_rx_fsk(8000, 980, 3900), -1);
+        assert_eq!(sbx_hellt_rx_fsk(11_025, 980, 1225), -1);
+        sbx_hellt_rx_trim(99_999);
+        assert_eq!(sbx_hellt_rx_clock(), 20_000);
+        sbx_hellt_rx_trim(-3000);
+        assert_eq!(sbx_hellt_rx_init(8000, 1000), 0);
+        assert_eq!(sbx_hellt_rx_clock(), -3000);
+        sbx_hellt_rx_auto(1);
+        assert_eq!(sbx_hellt_rx_fsk(8000, 980, 1225), 0);
+        assert!(rx().dec.as_ref().unwrap().auto());
+        assert_eq!(sbx_hellt_rx_locked(), 0);
+        sbx_hellt_rx_auto(0);
+        sbx_hellt_rx_trim(0);
+        assert!(!rx().dec.as_ref().unwrap().auto());
     }
 
     #[test]
