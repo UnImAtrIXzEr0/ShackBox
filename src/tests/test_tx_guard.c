@@ -1119,10 +1119,147 @@ static void console_words(void)
     CHECK(tx_guard_console_ok(0, 0));
 }
 
+/* Japan's amateur allocations the IC-705 covers, edge to edge, written out
+ * from the MIC's use classification (令和5年総務省告示第80号, last amended
+ * 令和7年7月17日 告示第259号; MIC chart main_content/001040318.pdf) and
+ * the JARL band plan in force from 2025-07-17 (bandplan20250717.pdf), not
+ * from the table under test. The two agree on every edge here. */
+static const struct { uint32_t lo, hi; } law_jp[] = {
+    { 1800000, 1875000 }, { 1907500, 1912500 },                         /* 1.9 MHz */
+    { 3500000, 3580000 }, { 3599000, 3612000 }, { 3662000, 3687000 },   /* 3.5 MHz */
+    { 3702000, 3716000 }, { 3745000, 3770000 }, { 3791000, 3805000 },   /* 3.8 MHz */
+    { 7000000, 7200000 }, { 10100000, 10150000 }, { 14000000, 14350000 },
+    { 18068000, 18168000 }, { 21000000, 21450000 }, { 24890000, 24990000 },
+    { 28000000, 29700000 }, { 50000000, 54000000 }, { 144000000, 146000000 },
+    { 430000000, 440000000 },
+};
+#define N_JP ((int)(sizeof law_jp / sizeof law_jp[0]))
+
+/* Japan's plan chosen: its edges, its gaps, and what only the US has */
+static void jp_edges(void)
+{
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_JP, 0), 0);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    CHECK_EQ(tx_guard_n_bands_jp, N_JP);
+    for (int i = 0; i < N_JP; i++) {
+        /* a keyed carrier (CW, +-1000 Hz): inside by its width, not 1 Hz more */
+        CHECK(ok(law_jp[i].lo + 1000, RADIO_CW));
+        CHECK(!ok(law_jp[i].lo + 999, RADIO_CW));
+        CHECK(ok(law_jp[i].hi - 1000, RADIO_CW));
+        CHECK(!ok(law_jp[i].hi - 999, RADIO_CW));
+        /* the allocation itself, and 1 Hz past each edge */
+        CHECK(tx_guard_band_of(law_jp[i].lo, law_jp[i].hi) >= 0);
+        CHECK_EQ(tx_guard_band_of(law_jp[i].lo - 1, law_jp[i].lo + 10), -1);
+        CHECK_EQ(tx_guard_band_of(law_jp[i].hi - 10, law_jp[i].hi + 1), -1);
+        /* the middle, in each transmitting mode whose emission fits */
+        for (int m = RADIO_LSB; m < RADIO_MODES; m++) {
+            int32_t lo, hi;
+            uint32_t mid = law_jp[i].lo / 2 + law_jp[i].hi / 2;
+
+            if (tx_guard_emission(m, 0, mid, &lo, &hi))
+                continue;
+            CHECK_EQ(ok(mid, m), mid - law_jp[i].lo >= (uint32_t)-lo && law_jp[i].hi - mid >= (uint32_t)hi);
+        }
+        /* a gap to the next segment is not inside anything */
+        if (i + 1 < N_JP && law_jp[i + 1].lo > law_jp[i].hi + 2000)
+            CHECK(!ok(law_jp[i].hi / 2 + law_jp[i + 1].lo / 2, RADIO_CW));
+    }
+    /* 1.9 MHz's 1907.5-1912.5 segment (5 kHz): CW, not SSB while the HF
+     * sideband is unchecked (both sides: 6 kHz) */
+    CHECK(ok(1910000, RADIO_CW));
+    CHECK(!ok(1910000, RADIO_USB));
+    CHECK_EQ(tx_guard_freq(1910000, RADIO_USB, 1), TXG_OUT_OF_BAND);
+    /* what the US plan has and Japan's does not */
+    CHECK(!ok(1950000, RADIO_CW));                  /* 160 m above 1875 kHz */
+    CHECK(!ok(1890000, RADIO_CW));                  /* between Japan's two 1.9 MHz parts */
+    CHECK(!ok(3590000, RADIO_CW));
+    CHECK(!ok(3640000, RADIO_CW));
+    CHECK(!ok(3695000, RADIO_CW));
+    CHECK(!ok(3730000, RADIO_CW));
+    CHECK(!ok(3780000, RADIO_CW));
+    CHECK(!ok(3900000, RADIO_USB));                 /* US 75 m phone */
+    CHECK(!ok(7250000, RADIO_LSB));                 /* US 40 m above 7.2 */
+    CHECK(!ok(MHZ(146.520), RADIO_FM));             /* US 2 m simplex */
+    CHECK(!ok(MHZ(147.000), RADIO_FM));
+    CHECK(!ok(MHZ(146.001), RADIO_CW));
+    CHECK(!ok(MHZ(445.000), RADIO_FM));             /* US 70 cm above 440 */
+    CHECK(!ok(MHZ(440.0005), RADIO_CW));
+    /* 4630 kHz: the emergency frequency, not an amateur allocation in
+     * the use classification: refused, as in the US plan */
+    CHECK_EQ(tx_guard_freq(4630000, RADIO_CW, 0), TXG_OUT_OF_BAND);
+    /* Japan's usual ones pass: calling and FT8 frequencies */
+    CHECK(ok(MHZ(145.000), RADIO_FM));
+    CHECK(ok(MHZ(433.000), RADIO_FM));
+    CHECK(ok(MHZ(438.500), RADIO_DV));
+    CHECK(ok(MHZ(51.000), RADIO_FM));
+    CHECK_EQ(tx_guard_freq(MHZ(7.041), RADIO_USB, 1), TXG_OK);
+    CHECK_EQ(tx_guard_freq(MHZ(50.313), RADIO_USB, 1), TXG_OK);
+    CHECK(ok(MHZ(145.995), RADIO_LSB));             /* V/UHF: LSB below the carrier */
+    CHECK(!ok(MHZ(145.998), RADIO_USB));
+    /* the same in tx_guard_may_key, the radio task's question */
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_JP, 0), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.520), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(145.000), RADIO_FM, 0), TXG_OK);
+    tx_guard_init();
+}
+
+static void regions(void)
+{
+    tx_guard_init();
+    /* power-on: the US plan, as before regions; an E radio unchanged */
+    CHECK_EQ(tx_guard_region(), TXG_REGION_US);
+    CHECK(!tx_guard_radio_jp());
+    CHECK(ok(MHZ(146.520), RADIO_FM));
+    CHECK(!strcmp(tx_guard_region_name(TXG_REGION_US), "us"));
+    CHECK(!strcmp(tx_guard_region_name(TXG_REGION_JP), "jp"));
+    CHECK(!strcmp(tx_guard_region_name(TXG_REGION_N), "?"));
+    CHECK(!strcmp(tx_guard_region_name(-1), "?"));
+    /* narrowing to Japan's plan: from any link */
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_JP, 0), 0);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    CHECK(!ok(MHZ(146.520), RADIO_FM));
+    /* widening back: the USB console only, as anything that unlocks */
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 0), -1);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), 0);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_US);
+    CHECK(ok(MHZ(146.520), RADIO_FM));
+    /* no such region: refused, the plan as it was */
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_N, 1), -1);
+    CHECK_EQ(tx_guard_set_region(-1, 1), -1);
+    CHECK_EQ(tx_guard_set_region(99, 1), -1);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_US);
+    /* the US plan's edges, every one, after a trip to Japan's and back */
+    tx_guard_set_region(TXG_REGION_JP, 1);
+    tx_guard_set_region(TXG_REGION_US, 1);
+    edges();
+    /* the console's "region" word: any link (the widening is held here) */
+    CHECK(tx_guard_console_ok("region", 0));
+    /* A Japanese (J) radio: JP and nothing else until power-off, whoever
+     * asks; for the radio's own detection (none yet) to call at start */
+    tx_guard_set_radio_jp();
+    CHECK(tx_guard_radio_jp());
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), -1);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_JP, 1), 0);
+    CHECK(!ok(MHZ(146.520), RADIO_FM));
+    CHECK(!ok(MHZ(7.250), RADIO_CW));
+    /* the tests' fresh start is power-on: TX_GUARD_RADIO_JP 0 here */
+    CHECK(!TX_GUARD_RADIO_JP);
+    tx_guard_init();
+    CHECK(!tx_guard_radio_jp());
+    CHECK_EQ(tx_guard_region(), TXG_REGION_US);
+}
+
 int main(void)
 {
     console_words();
     edges();
+    jp_edges();
+    regions();
     sidebands();
     modes();
     not_amateur();
