@@ -324,7 +324,7 @@ static const char *const set_groups[] = {
 #define SET_DVRPT 4                     /* "DV Repeater Monitor Set": its page (P_DVRPT, dv_rpt_ui.c) */
 
 /* FUNCTION's rows */
-enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_PTT_LOCK, F_TOT, F_TXPROT, F_RDS, F_N };
+enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_PTT_LOCK, F_TOT, F_TXPROT, F_RDS, F_FT8_BG, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const char *const func_not_yet[] = {
     [F_BEEP] = "Beep Level",            /* no beep sound is made */
@@ -894,6 +894,10 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = "RDS";
         lv_snprintf(t, size, "%s", s.rds_off ? "OFF" : "ON");
         return 0;
+    case F_FT8_BG:                      /* FT8 / FT4 decoded with the FT8 page closed (ft8_bg.h) */
+        *name = "FT8 in Background";
+        lv_snprintf(t, size, "%s", s.ft8_bg ? "ON" : "OFF");
+        return 0;
     default:
         *name = i < F_N ? func_not_yet[i] : "";
         lv_snprintf(t, size, "not yet");
@@ -951,6 +955,11 @@ static void func_open(int i)
     case F_RDS:
         s.rds_off = !s.rds_off;
         settings_set(&s);
+        break;
+    case F_FT8_BG:
+        s.ft8_bg = !s.ft8_bg;
+        settings_set(&s);
+        LOGI("FT8 in Background %s (SET > Function)", s.ft8_bg ? "on" : "off");
         break;
     default:
         if (i < F_N) {
