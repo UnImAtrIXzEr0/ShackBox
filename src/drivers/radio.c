@@ -29,6 +29,7 @@
 #include "sublink.h"
 #include "bt.h"
 #include "call_rx.h"
+#include "codec_info.h"
 
 static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
@@ -130,8 +131,47 @@ static void ref_start(void)
 static int bt_src_sent = -1, bt_out_sent = -1;  /* bt_audio_words(), below */
 static int mic_sent = -1;               /* the MIC GAIN the 58 word last had (mic_word); -1 none */
 
+/* The audio codecs' kinds, once after each start of our SHARC program, in
+ * the log (codec_info.c): it is asked with DB000025, whose answer (type 0,
+ * 0x0001xxxx) comes in place of the S-meter; DB0001F1 then gives the
+ * S-meter back at once, not after the debug answers' 6 s. The flash's
+ * stock program does not know these words: not asked. */
+static void codec_report(void)
+{
+    char line[120];
+    uint32_t w = 0;
+    unsigned seen = radio_words_n;
+    int found = 0;
+
+    if (!dsp_from_sd)
+        return;
+    cmd(0xDB000025u);
+    for (int i = 0; i < 20 && !found; i++) {
+        status_words();
+        while (seen != radio_words_n && !found) {
+            w = radio_words[seen++ % RADIO_WORDS];
+            found = codec_info_is_answer(w);
+        }
+        if (!found)
+            delay_ms(3);
+    }
+    cmd(0xDB0001F1u);
+    if (!found) {
+        LOGW("codec: no answer to DB000025 (codec kinds unknown)");
+        return;
+    }
+    LOGI("codec: DB000025 answered %08lx", (unsigned long)w);
+    for (int which = 0; which < 2; which++) {
+        if (codec_info_text(w, which, line, sizeof line))
+            LOGW("%s", line);
+        else
+            LOGI("%s", line);
+    }
+}
+
 /* The words the stock firmware sends the SHARC after its version replies,
- * up to the receiver's first state; again after each restart.
+ * up to the receiver's first state; again after each restart; then, with
+ * our SHARC program, the codec report (codec_report()).
  *
  * The two waits are stock's (0.45 s, then 0.5 s after 020001A0). Our
  * SHARC program (DSPPROG.BIN, src/dsp) does nothing with 12 and 02 words and
@@ -158,6 +198,7 @@ static void dsp_words(void)
     words(state, sizeof state / sizeof state[0]);
     bt_src_sent = bt_out_sent = -1;     /* a new SHARC program: tell it again */
     mic_sent = -1;
+    codec_report();
 }
 
 static void tx_calibration(void);

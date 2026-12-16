@@ -55,7 +55,7 @@ DRIVERS := drivers/sd.c drivers/usb.c drivers/lcd.c drivers/power.c drivers/subl
            drivers/keys.c drivers/dials.c drivers/adc.c drivers/touch.c \
            drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c \
            drivers/scope_rx.c drivers/call_rx.c drivers/bt.c drivers/gps.c \
-           drivers/play_tx.c drivers/passband.c
+           drivers/play_tx.c drivers/passband.c drivers/codec_info.c
 FS      := fs/fat.c
 REMOTE  := remote/console.c remote/transfer.c remote/debug.c remote/card.c \
            remote/restart.c remote/dsp_cmd.c remote/tramp.S

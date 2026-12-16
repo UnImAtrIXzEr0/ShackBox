@@ -78,9 +78,22 @@ int status_command(int w)
          DB000020  main.c's backlog_max, DB000021 its frame_max,
          DB000022  board.c's twi_err + 0x10000
          DB000024  main.c's resyncs + 0x10000
-         DB000025  board.c's codec_ak + 0x10000: bit 0 the USB codec, bit 1
-                   the speaker codec an AK4951 (I2C 0x12), not the 0x18
-                   codec
+         DB000025  board.c's codec_ak + 0x10000 (codec_pick.h): the codec
+                   kinds, from the FLAG pins and the I2C probe:
+                     bit 0       the USB codec (IC301) set up as an AK4951
+                                 (I2C 0x12), not the 0x18 codec
+                     bit 1       the speaker codec (IC251) the same
+                     bit 2       the probe ran (always, in this program)
+                     bits 9..4   the USB codec: bit 4 its pin (FLAG12)
+                                 read high, 5 0x12 answered, 6 0x18
+                                 answered, 7 the pin and the probe
+                                 disagree (the probe was followed), 8 no
+                                 answer at either (the pin was), 9 an
+                                 answer at both (the pin was)
+                     bits 15..10 the speaker codec (FLAG11) the same
+                   0x10C37 on an AK4951 radio, 0x11044 on a 0x18 one when
+                   the pins and the probe agree. The ARM asks once after
+                   each start and logs it (drivers/radio.c codec_report())
          DB00005k  play_dbg[k], the words from the ARM on DCR_PLAY (main.c,
                    experiment)
          DB000060  (answers 1) main.c's play_echo on: the last word from
@@ -104,7 +117,9 @@ int status_command(int w)
                    0x40020014 (CRAT 2, PLLM 20, PLLD 2) once board.c's
                    pll_init() has the PLL running; bit 15 or 24: still in
                    bypass
-         DB0001F0  (no answer) main.c's maxima cleared */
+         DB0001F0  (no answer) main.c's maxima cleared
+         DB0001F1  (no answer) the debug answers end: the next poll gets
+                   the S-meter again (drivers/radio.c, after DB000025) */
     int k = w & 0xFF;
 
     if (k == 0x20) {
@@ -164,6 +179,10 @@ int status_command(int w)
   }
   if (w == (int)0xDB0001F0) {
     backlog_max = frame_max = 0;
+    return 1;
+  }
+  if (w == (int)0xDB0001F1) {
+    dbg_left = 0;
     return 1;
   }
   if (w == (int)0x80000000) {

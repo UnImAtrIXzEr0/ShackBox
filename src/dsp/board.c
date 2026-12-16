@@ -23,7 +23,10 @@
    both read high: with the AK4951 set-up it plays on both [HW]. (twi_last
    was 00700144 there with either set-up: not a sign of which is right.)
    codec_kinds() reads the pins the same way, and the tables have both
-   set-ups (T_IF).
+   set-ups (T_IF). Then, as each codec leaves reset, codec_probe() asks
+   the bus which of 0x12 and 0x18 answers, and follows the answer where
+   it is clear (codec_pick.c); DB000025 reports the pins, the answers and
+   the choice, and the ARM logs them (drivers/radio.c codec_report()).
 
    The devices on the SHARC's own SPI port (chip selects SCS_ADC,
    SCS_DAC, SCS_ATT on p81: the receive ADC, the transmit DAC, the
@@ -39,6 +42,7 @@
      speaker amplifier. */
 
 #include "board.h"
+#include "codec_pick.h"
 
 /* IOP registers */
 #define PMCTL     0x2000        /* PLL */
@@ -97,6 +101,9 @@ volatile int twi_last;
 #define T_PLL   5               /* the PLL to 245.76 MHz (pll_init) */
 #define T_IF    6               /* value: which codec kind the steps up to
                                    the next T_IF are for (IF_...) */
+#define T_PROBE 7               /* value CS_USB or CS_SPK: that codec's
+                                   kind from its pin and an I2C probe
+                                   (codec_probe()) */
 
 /* T_IF's values, and codec_ak's bits: an AK4951, not the 0x18 codec */
 #define AK_USB  1               /* the USB codec (FLAG12 read high) */
@@ -108,7 +115,9 @@ volatile int twi_last;
 #define IF_SPK_AK  4
 
 #define SYSCTL  0x30024
-volatile int codec_ak;          /* AK_USB | AK_SPK (status.c DB000025) */
+/* AK_USB | AK_SPK: the pins (codec_kinds()), then each codec's choice
+   once probed, with the probe's bits (codec_pick.h; status.c DB000025) */
+volatile int codec_ak;
 
 /* The PLL, the pin routing, both codecs and the SPORTs' modes: all the
    stock program's values, in its order [stock]. */
@@ -156,6 +165,7 @@ static const int init_board[] = {
   0x1C01, 0x16C000C7,
   0x1C12, 0,
   0x1C22, 0x24,
+  T_PROBE, CS_USB,              /* its kind: the pin and the bus */
   T_IF, IF_USB_18,
   TWIMADDR, 0x18,
   T_CODEC, 0x070A, T_CODEC, 0x0920, T_CODEC, 0x0E80, T_CODEC, 0x0F00,
@@ -189,6 +199,7 @@ static const int init_board[] = {
   0x1C22, 0x925000,
   0x1C11, 0x700,
   0x1C21, 0x40,
+  T_PROBE, CS_SPK,
   T_IF, IF_SPK_18,
   TWIMADDR, 0x18,
   T_CODEC, 0x0000, T_CODEC, 0x0180, T_CODEC, 0x070A, T_CODEC, 0x0920,
@@ -312,6 +323,72 @@ void board_codec(int v)
   delay(24000);
 }
 
+/* Whether a device at I2C address a acknowledges: a write of one byte,
+   the register address 0x00, and no data. That is the first half of a
+   register read on both kinds (the register pointer set, then a repeated
+   START and the read): no register is written, so it is harmless to a
+   codec of either kind in any state, set up or not, and to whatever else
+   might share the bus. Register 0x00 is Power Management 1 (00H) on the
+   AK4951 [AKM AK4951 brief, 2014/08, "Register Map"] and the Page Select
+   Register on the TLV320AIC3104 [TI SLAS510G, Table 10-6]; the AIC3104
+   answers only at 0x18 [SLAS510G 10.5.1], an absent device not at all
+   ("it receives a not-acknowledge because no device is present", ibid.).
+
+   Acknowledged: TWIMCOM without TWIMERR, and neither TWIANAK nor
+   TWIDNAK in TWIMSTAT (cleared first: board_codec()). A probe that ends
+   neither way in time is no answer; it is not counted in twi_err (the
+   set-up's writes). Then the STOP and the pause board_codec() makes. */
+static int twi_probe(int a)
+{
+  int n, irq = 0, st;
+
+  REG(TWIMADDR) = a;
+  REG(0x4428) = 0x11;           /* TWIFIFOCTL: flush the transmit FIFO */
+  REG(0x4428) = 0x10;
+  REG(TWIMSTAT) = TWIMSTAT_ERRS;
+  REG(TWIIRPTL) = 0xF0;
+  REG(TXTWI8) = 0x00;           /* the register address alone */
+  REG(TWIMCTL) = 0x41;          /* MEN, one byte (TWIDCNT, bits 13..6) */
+  for (n = 2000000; n > 0; n--) {
+    irq = REG(TWIIRPTL);
+    if (irq & 0x30)             /* TWIMCOM or TWIMERR */
+      break;
+  }
+  st = REG(TWIMSTAT);
+  REG(TWIMCTL) = 0x10;          /* STOP, as after every write */
+  REG(TWIMSTAT) = TWIMSTAT_ERRS;
+  REG(TWIIRPTL) = 0xF0;
+  delay(24000);
+  return n > 0 && (irq & 0x30) == 0x10 && (st & 0x0C) == 0;    /* ANAK, DNAK */
+}
+
+/* Codec which's kind (CS_USB, CS_SPK), once it is out of reset and the
+   TWI is routed to it: its pin (codec_ak's bit, from codec_kinds()) and
+   which of 0x12 and 0x18 acknowledge, put together by codec_pick(); its
+   bits in codec_ak (codec_pick.h, status.c DB000025). If neither answers
+   both are asked once more after a pause, in case a codec ignores its
+   first access after reset (no data sheet says so: a precaution). The
+   probe runs just after the routing, where the set-up's first write ran
+   before.
+
+   Not known: whether the two codecs are on one bus or each on its own
+   (the routing steps differ, so probably their own). If one, the USB
+   codec, out of reset by then, could answer the speaker codec's probe:
+   with two of a kind nothing changes; with one of each both addresses
+   answer (CP_BOTH) and the pin decides, as before the probe. */
+static void codec_probe(int which)
+{
+  int bit = which == CS_SPK ? AK_SPK : AK_USB;
+  int a12 = twi_probe(0x12), a18 = twi_probe(0x18);
+
+  if (!a12 && !a18) {
+    delay(100000);
+    a12 = twi_probe(0x12);
+    a18 = twi_probe(0x18);
+  }
+  codec_ak = codec_status(codec_ak, which, codec_pick(codec_ak & bit, a12, a18));
+}
+
 /* PMCTL's fields (HRM A-8) */
 #define PLLM_MASK 0x3F          /* multiplier: fVCO = 2 PLLM CLKIN */
 #define PLLD_MASK 0xC0          /* post divider: fCCLK = fVCO / PLLD */
@@ -401,6 +478,8 @@ static void run_table(const int *t)
       asm("flags = 0x2bebfee8;");
     else if (t[0] == T_PLL)
       pll_init();
+    else if (t[0] == T_PROBE)
+      codec_probe(t[1]);
     else
       REG(t[0]) = t[1];
   }
