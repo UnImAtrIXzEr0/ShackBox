@@ -638,6 +638,16 @@ Licensing and release:
   list updates over Wi-Fi. Check each against the README first: some may
   be partly done.
 
+- Emergency mode (added 2026-12-16, Bruce's request): one button turns
+  the 705 into an ARES/emergency go-kit radio. Loads the operator's net
+  frequencies (a list on the card the operator writes, nothing preset),
+  dims the screen and trims power use, shows estimated battery hours
+  left, and logs check-ins and messages with GPS time (logbook/ADIF).
+  APRS position beaconing and, later, ICS-213 forms over packet (AX.25/BBS
+  stack) with no laptop. Anything that keys up still goes through the
+  transmit switch, power cap and watchdog; the mode never turns transmit
+  on by itself. Add it to shackbox.app once tested on the radio.
+
 - FPGA choice in the menu (added 2026-12-16, Bruce's request; Open705's
   FPGA support is already merged into ShackBox): a setting such as
   SET > Function > FPGA: Stock / Open705 (test). Today Open705's
