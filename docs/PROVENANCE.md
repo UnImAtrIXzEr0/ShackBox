@@ -51,3 +51,41 @@ no position: a call's prefix to a point in its country (or call district).
 - **Approximate:** a country's label point, or a district's; a call kept
   after its holder moved is placed where it was issued. The map draws these
   dots hollow.
+
+## SSTV PD modes (`src/app/sstv_pd.c`, `src/tests/test_sstv_pd.c`)
+
+The PD-mode receiver's timings, VIS codes, picture sizes, frequencies and
+colour conversion, and the test-only encoder that checks it.
+
+- **Source:** JL Barber (N7CXI), Silicon Pixels, "Proposal for SSTV Mode
+  Specifications", presented at the Dayton SSTV forum, 20 May 2000 (the
+  PD modes' data credited there to their author, Don Rotier; the modes by
+  Don Rotier and Paul Turner). Read from the copy at
+  `https://www.darc.de/fileadmin/filemounts/distrikte/q/ortsverbaende/01/images/SSTV/Dayton_Paper.pdf`
+  (55 pages, SHA-256
+  `b3747964d8b3599c7f2236717f3e6519b57a5dd86942b7f509478efcbf616d49`),
+  read 2026-12-16. Used from it: the calibration header and VIS (1900 Hz
+  300 ms, 1200 Hz 10 ms, 1900 Hz 300 ms; start bit 1200 Hz, seven bits LSB
+  first, 1100 Hz a one and 1300 Hz a zero, even parity, stop bit 1200 Hz,
+  each 30 ms; the picture right after the stop bit); the PD VIS codes
+  (PD50 93, PD90 99, PD120 95, PD160 98, PD180 96, PD240 97, PD290 94),
+  sizes (320x256, 320x256, 640x496, 512x400, 640x496, 640x496, 800x616),
+  scan times (91.520, 170.240, 121.600, 195.584, 183.040, 244.480,
+  228.800 ms) and transmission times (49.7, 90.0, 126.1, 160.9, 187.1,
+  248.0, 288.7 s: the test checks the table gives these); the timing
+  sequence (sync 20.000 ms at 1200 Hz, porch 2.080 ms at 1500 Hz, Y of
+  the first line, R-Y and B-Y averaged over the two lines, Y of the second
+  line); 1500..2300 Hz for 0..255 (3.1372549 Hz a step); Appendix B's Y,
+  R-Y, B-Y to RGB and back (ITU-R BT.601 scaling).
+- **Licence / terms:** the paper says it presents the specifications "for
+  use or publication by anyone who finds them useful". Facts and numbers
+  only are used; no text or code from it, or from any SSTV program, was
+  copied. No GPL/LGPL SSTV source (QSSTV, slowrx, MMSSTV-derived code) was
+  read.
+- **Tables made here:** the mixer's cosine at 1700 Hz, the 31-tap
+  Hamming-windowed low-pass (1300 Hz at 12 kHz) and the arctangent table in
+  `sstv_pd.c` were computed by a short script from their formulas (given
+  in the comments); nothing else is external.
+- **Checked against:** only our own encoder in the test, written from the
+  same paper. Not against another SSTV program, a recording, or a station
+  on the air.
