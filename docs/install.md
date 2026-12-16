@@ -48,6 +48,10 @@ addresses. Follow its README, check the files with its
 
 Also save the settings the stock way: SET > SD Card > Save Setting.
 
+Once it runs, `APP.BIN` also copies the two EEPROMs to the card by itself
+(`EEPR705.BIN`, `EEPR706.BIN`; `docs/card.md`, The EEPROM backup): a
+second copy, not a replacement for the one above.
+
 Keep the backup off the card, in two places. It is private: the EEPROM
 holds this radio's calibration and the WLAN flash may hold network
 settings. Do not publish it.
