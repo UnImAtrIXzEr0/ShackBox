@@ -24,6 +24,7 @@
 #include "meter_ui.h"
 #include "swr_ui.h"
 #include "log_ui.h"
+#include "station_ui.h"
 #include "keys.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -280,6 +281,7 @@ static const char *const set_groups[] = {
 #define SET_DISP 7                      /* "Display": its page (P_DISP, display_ui.c) */
 #define SET_SD 11                       /* "SD Card": its page (P_SD, sdcard_ui.c) */
 #define SET_LOG 5                       /* "QSO/RX Log": its page (P_LOG, log_ui.c) */
+#define SET_STATION 2                   /* "My Station": its page (P_STATION, station_ui.c) */
 
 /* the QUICK MENU's items */
 enum { Q_HISTORY, Q_CALL, Q_N };
@@ -287,14 +289,14 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 /* ------------------------------------------------------------ the pages */
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
-            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_MPAD, P_LOG };
+            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_MPAD, P_LOG, P_STATION };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC)
 
 /* the SET groups that open a page of their own: their EXIT is back to SET */
 static const struct { int group; enum page page; } set_pages[] = {
     { SET_WLAN, P_WLAN }, { SET_BATT, P_BATT }, { SET_BT, P_BT }, { SET_OTHERS, P_OTHERS }, { SET_DISP, P_DISP }, { SET_SD, P_SD },
-    { SET_LOG, P_LOG },
+    { SET_LOG, P_LOG }, { SET_STATION, P_STATION },
 };
 
 static enum page set_page(int group)
@@ -543,6 +545,12 @@ static void build_log(void)
 {
     pg.root = frame(0, "QSO/RX LOG");
     log_ui_build(pg.root, BAR_H, wlan_exit, log_view);  /* its return: back to SET */
+}
+
+static void build_station(void)
+{
+    pg.root = frame(0, "MY STATION");
+    station_ui_build(pg.root, BAR_H, wlan_exit);        /* its return: back to SET */
 }
 
 static void build_batt(void)
@@ -825,6 +833,8 @@ int menu_ui_input(const struct input_event *e)
     case KEY_EXIT:
         if (pg.at == P_TIME && pg.edit)
             pg.edit = 0;
+        else if (pg.at == P_STATION && station_ui_back())
+            ;                           /* the keyboard closed first */
         else if (pg.at == P_TIME || pg.at == P_FUNC || is_set_page(pg.at))
             want(P_SET);
         else if (pg.at == P_REF)
@@ -904,6 +914,8 @@ void menu_ui_update(int dv)
             mpad_ui_closed();
         if (pg.at == P_LOG)
             log_ui_closed();
+        if (pg.at == P_STATION)
+            station_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -943,6 +955,8 @@ void menu_ui_update(int dv)
                 build_mpad();
             else if (pg.at == P_LOG)
                 build_log();
+            else if (pg.at == P_STATION)
+                build_station();
             else
                 build_list(pg.at);
         }
@@ -981,4 +995,6 @@ void menu_ui_update(int dv)
         mpad_ui_update();
     if (pg.at == P_LOG)
         log_ui_update();
+    if (pg.at == P_STATION)
+        station_ui_update();
 }
