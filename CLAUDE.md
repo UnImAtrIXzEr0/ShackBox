@@ -41,9 +41,14 @@ OFF and how to turn it on. Keep the default OFF through the beta period
 it working); Bruce decides when, or whether, the default changes.
 Next to it, a "Max transmit power" setting in percent (Bruce,
 2026-12-16): a ceiling on RF power that no feature or knob can go above,
-checked in the transmit code like the switch. Default 10% through the beta,
-because Open705's README says output above RF POWER 10% has not been
-verified to follow the setting (power control and ALC are not done). The
+checked in the transmit code like the switch. Default 1% through the beta
+(Bruce: just enough for an SDR on the bench to listen in and check the
+signal, deviation and spectrum). Open705's README also says output above RF
+POWER 10% has not been verified to follow the setting (power control and
+ALC are not done), so 1% is well inside the tested range. Check on the
+bench that 1% really gives a low, steady output (some radios have a minimum
+power floor), and that the SDR is far enough away or attenuated so its
+front end is not overloaded. The
 user can raise it from the menu; the notes say so and warn that higher
 power is untested until power control is verified on the bench with a
 power meter. Tests: no transmit path exceeds the ceiling, and raising the
