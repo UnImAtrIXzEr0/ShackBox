@@ -86,4 +86,16 @@ void aprs_rx_view(uint16_t w, uint16_t h, uint32_t m_per_px);
 uint32_t aprs_rx_seq(void);             /* the copy's number: a new one to draw */
 void aprs_rx_snap(struct aprs_snap *out);
 
+/* The positions heard, for the world map (world_feed.c): each station
+ * (not object) the library's table shows heard since the last frame,
+ * with its position, a ring of APRS_POS_N read like ft8_rx_line's while
+ * the task runs. Any task reads them. */
+#define APRS_POS_N 16
+struct aprs_pos {
+    char call[APRS_CALL];
+    int32_t lat_e6, lon_e6;             /* degrees x 10^6, north and east positive */
+};
+uint32_t aprs_rx_pos_seq(void);         /* positions put so far */
+int aprs_rx_pos(uint32_t i, struct aprs_pos *out);     /* position @i: 0, or -1 gone or not yet */
+
 #endif

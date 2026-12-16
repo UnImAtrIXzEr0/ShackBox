@@ -42,6 +42,8 @@ static SemaphoreHandle_t lock;
 static struct aprs_snap shared, build;
 static volatile uint32_t shared_seq;
 static struct aprs_paths paths;         /* the path and time of each sender's last frame */
+static struct aprs_pos pos_ring[APRS_POS_N];   /* the world map's positions (aprs_rx_pos) */
+static volatile uint32_t pos_seq;
 static uint32_t lost;
 static volatile int no_mem;             /* the task (or the lock) not made: not the room in the heap */
 
@@ -119,6 +121,52 @@ void aprs_rx_snap(struct aprs_snap *out)
     xSemaphoreTake(lock, portMAX_DELAY);
     memcpy(out, &shared, sizeof *out);
     xSemaphoreGive(lock);
+}
+
+uint32_t aprs_rx_pos_seq(void)
+{
+    return pos_seq;
+}
+
+int aprs_rx_pos(uint32_t i, struct aprs_pos *out)
+{
+    int r = -1;
+
+    taskENTER_CRITICAL();
+    if (i < pos_seq && pos_seq - i <= APRS_POS_N) {
+        *out = pos_ring[i % APRS_POS_N];
+        r = 0;
+    }
+    taskEXIT_CRITICAL();
+    return r;
+}
+
+/* the stations heard from @since (o705_aprs_seconds) on, with a position,
+ * into the ring (the task's: it calls the library) */
+static void positions(uint32_t since)
+{
+    int n = o705_aprs_station_count();
+
+    for (int i = 0; i < n && i < LIST_MAX; i++) {
+        o705_aprs_station s;
+        struct aprs_pos p;
+        int k;
+
+        if (o705_aprs_station_get(i, &s) || s.is_object || s.heard < since)
+            continue;
+        if (!(s.lat >= -90.0 && s.lat <= 90.0 && s.lon >= -180.0 && s.lon <= 180.0) ||
+            (s.lat == 0.0 && s.lon == 0.0))
+            continue;                   /* none, or not a place */
+        for (k = 0; k < APRS_CALL - 1 && s.name[k] && k < (int)sizeof s.name; k++)
+            p.call[k] = s.name[k];
+        p.call[k] = 0;
+        p.lat_e6 = (int32_t)(s.lat * 1e6);
+        p.lon_e6 = (int32_t)(s.lon * 1e6);
+        taskENTER_CRITICAL();
+        pos_ring[pos_seq % APRS_POS_N] = p;
+        pos_seq++;
+        taskEXIT_CRITICAL();
+    }
 }
 
 static uint32_t now_s(void)
@@ -272,7 +320,7 @@ static void aprs_task(void *arg)
 {
     static struct aprs_up up;
     static int16_t out[CHUNK * 3 / 2 + 2];
-    uint32_t r = 0, frames = 0;
+    uint32_t r = 0, frames = 0, pos_frames = 0, pos_since = 0;
     TickType_t snap_at = 0, hook_at = 0;
     unsigned seen_view = 0, users = 0;
     int on = 0;
@@ -316,6 +364,13 @@ static void aprs_task(void *arg)
             r += CHUNK;
             n = aprs_up_run(&up, x, CHUNK, out);
             o705_aprs_rx_samples(out, n);
+        }
+        if (o705_aprs_frames_ok() != pos_frames) {     /* a frame: its station for the world map */
+            uint32_t t = o705_aprs_seconds();
+
+            pos_frames = o705_aprs_frames_ok();
+            positions(pos_since);
+            pos_since = t;
         }
         if (!(users & APRS_RX_PAGE))
             continue;                   /* the BBS alone: no copy for the page */
