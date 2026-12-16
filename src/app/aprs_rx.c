@@ -18,7 +18,9 @@
 #define CHUNK    320                    /* 20 ms in, 30 ms (480 samples) to the modem */
 #define POLL_MS  20
 #define SNAP_MS  1000
-#define STACK    4096                   /* words: 16 kB */
+#define STACK    8192                   /* words: 32 kB: 17 kB used on a radio with no frame heard
+                                         * (the radar on); a good frame adds the library's handlers
+                                         * (one 17 kB frame), so each frame's log line says what is left */
 #define LIST_MAX 256                    /* the library's table */
 /* the radar's stations fade from 30 minutes and are gone at 2 hours */
 #define FADE_S   1800
@@ -99,7 +101,8 @@ static void frame_in(const char *tnc2, int len)
         aprs_paths_put(&paths, src, path, now_s());
     memcpy(t, tnc2, (size_t)(n > 0 ? n : 0));
     t[n > 0 ? n : 0] = 0;
-    LOGI("%s", t);
+    LOGI("%s (stack: %u bytes never used)", t,
+         (unsigned)(uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t)));
 }
 
 static void text_end(char *t, int n, int cap)
