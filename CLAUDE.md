@@ -403,3 +403,9 @@ Licensing and release:
 - Release: a ready SD card file set with no Icom code (hold POWER for
   stock). Offer the audio-chip fix to Open705 first (post only with Bruce's
   OK). Move to the ShackBox repo on Friday and bring this file.
+- Automatic UTC offset (added 2026-12-16, later): pick the time zone from
+  the GPS position and apply daylight saving by the date, so local time
+  follows the RV across zones and the DST changes. Today it is a manual
+  SET > Time Set offset (set to UTC-05:00 on 2026-12-16; change to -04:00
+  on 2027-03-08 until this is built). Needs a small zone-boundary table
+  (public domain or MIT data, listed in docs/PROVENANCE.md).
