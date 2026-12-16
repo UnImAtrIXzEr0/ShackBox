@@ -286,6 +286,58 @@ static void others(void)
     CHECK_EQ(feed(other, 70, 64, back), SSTV_RD_BAD);
 }
 
+/* the start screen's case: a picture of another size, at another place
+ * in its buffer (sstv_rd_init_to), and its size known once the header is in */
+static uint8_t screen[2 + 480 * 272 * 2] __attribute__((aligned(4)));
+
+static void other_size(void)
+{
+    static struct sstv_rd r;
+    uint32_t n = make24(60, 34);        /* an eighth of 480 x 272 each way */
+    int ok = 1;
+
+    memset(screen, 0xAA, sizeof screen);
+    sstv_rd_init_to(&r, 480, 272, 2);
+    CHECK_EQ(sstv_rd_size_is(&r, 60, 34), -1);           /* nothing read yet */
+    CHECK_EQ(sstv_rd_feed(&r, other, 70, screen), SSTV_RD_MORE);
+    CHECK_EQ(sstv_rd_size_is(&r, 60, 34), 1);
+    CHECK_EQ(sstv_rd_size_is(&r, 480, 272), 0);
+    CHECK_EQ(sstv_rd_feed(&r, other + 70, n - 70, screen), SSTV_RD_DONE);
+    CHECK(screen[0] == 0xAA && screen[1] == 0xAA);          /* nothing before @off */
+    for (int y = 0; y < 272; y++)
+        for (int x = 0; x < 480; x++) {
+            const uint8_t *p = screen + 2 + ((uint32_t)y * 480 + (uint32_t)x) * 2;
+
+            ok &= (p[0] | p[1] << 8) == sstv_565(x / 8, y / 8, 99);
+        }
+    CHECK(ok);
+
+    /* 480 x 272 itself, 16-bit 5-6-5 top first (as tools/png2bmp.py
+     * writes the start screen): every pixel as it is */
+    {
+        static uint8_t f[68 + 480 * 272 * 2];
+
+        sstv_bmp_header(f);
+        put32(f + 2, sizeof f);
+        put32(f + 18, 480);
+        put32(f + 22, (uint32_t)-272);
+        put32(f + 34, 480 * 272 * 2);
+        for (uint32_t i = 0; i < 480 * 272; i++)
+            put16(f + 68 + 2 * i, (uint16_t)(i * 2654435761u >> 16));
+        memset(screen, 0, sizeof screen);
+        sstv_rd_init_to(&r, 480, 272, 0);
+        CHECK_EQ(sstv_rd_feed(&r, f, sizeof f, screen), SSTV_RD_DONE);
+        CHECK_EQ(sstv_rd_size_is(&r, 480, 272), 1);
+        CHECK(!memcmp(screen, f + 68, 480 * 272 * 2));
+    }
+    /* wider than the reader takes: refused, size not known */
+    n = make24(4, 4);
+    put32(other + 18, SSTV_RD_W_MAX + 1);
+    sstv_rd_init_to(&r, 480, 272, 0);
+    CHECK_EQ(sstv_rd_feed(&r, other, n, screen), SSTV_RD_BAD);
+    CHECK_EQ(sstv_rd_size_is(&r, SSTV_RD_W_MAX + 1, 4), -1);
+}
+
 static void names(void)
 {
     char t[13];
@@ -328,6 +380,7 @@ int main(void)
     resampler();
     bmp();
     others();
+    other_size();
     names();
     level();
     return check_done("test_sstv_pic");

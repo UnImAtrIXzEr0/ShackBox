@@ -114,10 +114,25 @@ int sstv_rows(int sy, int src_h, int dst_h, int *d0)
 
 void sstv_rd_init(struct sstv_rd *r)
 {
+    sstv_rd_init_to(r, SSTV_W, SSTV_H, SSTV_BMP_OFF);
+}
+
+void sstv_rd_init_to(struct sstv_rd *r, int w, int h, uint32_t off)
+{
     r->at = 0;
     r->ready = 0;
     r->row = 0;
     r->fill = 0;
+    r->dst_w = w < 1 ? 1 : w > SSTV_RD_DST_W_MAX ? SSTV_RD_DST_W_MAX : w;
+    r->dst_h = h < 1 ? 1 : h;
+    r->dst_off = off;
+}
+
+int sstv_rd_size_is(const struct sstv_rd *r, int w, int h)
+{
+    if (r->ready <= 0)
+        return -1;
+    return r->w == w && r->h == h;
 }
 
 /* the header taken, or not: 0 or -1 */
@@ -162,13 +177,13 @@ static int take_head(struct sstv_rd *r)
 /* the file's row r->row, complete in line[], into the picture */
 static void place(struct sstv_rd *r, uint8_t *file)
 {
-    int sy = r->top_first ? r->row : r->h - 1 - r->row, d0, n = sstv_rows(sy, r->h, SSTV_H, &d0);
-    uint16_t px[SSTV_W];
+    int sy = r->top_first ? r->row : r->h - 1 - r->row, d0, n = sstv_rows(sy, r->h, r->dst_h, &d0);
+    uint16_t px[SSTV_RD_DST_W_MAX];
 
     if (!n)
         return;
-    for (int x = 0; x < SSTV_W; x++) {
-        uint32_t sx = (uint32_t)x * (uint32_t)r->w / SSTV_W;
+    for (int x = 0; x < r->dst_w; x++) {
+        uint32_t sx = (uint32_t)x * (uint32_t)r->w / (uint32_t)r->dst_w;
         const uint8_t *p;
 
         if (r->bpp == 24) {
@@ -182,7 +197,7 @@ static void place(struct sstv_rd *r, uint8_t *file)
         }
     }
     for (int i = 0; i < n; i++)
-        memcpy(sstv_row(file, d0 + i), px, sizeof px);
+        memcpy(file + r->dst_off + (uint32_t)(d0 + i) * (uint32_t)r->dst_w * 2, px, (uint32_t)r->dst_w * 2);
 }
 
 /* @n bytes from the file's byte r->at on, once the header is taken */

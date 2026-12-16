@@ -26,7 +26,9 @@
  * The viewer reads back any uncompressed BMP of 24 bits, or 16 bits
  * (5-5-5, or BI_BITFIELDS 5-6-5 / 5-5-5), top-first or bottom-first, up
  * to SSTV_RD_W_MAX wide, fed a piece at a time (as the card's sectors
- * come) and placed into the 320 x 256 picture by the nearest pixel. */
+ * come) and placed into the 320 x 256 picture by the nearest pixel; or
+ * into a picture of another size (sstv_rd_init_to: the start screen's
+ * 480 x 272, app/splash.c). */
 #ifndef SSTV_PIC_H
 #define SSTV_PIC_H
 
@@ -87,6 +89,7 @@ int sstv_rows(int sy, int src_h, int dst_h, int *d0);
 #define SSTV_RD_W_MAX 1024
 #define SSTV_RD_H_MAX 4096
 #define SSTV_RD_HEAD  66                /* the bytes the header needs: up to the masks' end */
+#define SSTV_RD_DST_W_MAX 480           /* the widest picture read into (the screen) */
 
 enum { SSTV_RD_MORE = 0, SSTV_RD_DONE = 1, SSTV_RD_BAD = -1 };
 
@@ -99,12 +102,22 @@ struct sstv_rd {
     uint32_t off, stride;
     int row;                            /* the file's rows done */
     uint32_t fill;                      /* bytes in line[] */
+    int dst_w, dst_h;                   /* the picture read into: its size, */
+    uint32_t dst_off;                   /* ... and its first row's byte in the buffer */
     uint8_t line[SSTV_RD_W_MAX * 3];
 };
 
+/* to read a file into SSTV's picture, laid out as SSTV_BMP_BYTES */
 void sstv_rd_init(struct sstv_rd *r);
+/* to read one into a picture @w x @h (w at most SSTV_RD_DST_W_MAX) of
+ * RGB565 rows, top first, @w * 2 bytes each, from byte @off of the buffer
+ * given to sstv_rd_feed */
+void sstv_rd_init_to(struct sstv_rd *r, int w, int h, uint32_t off);
+/* the file's size, once its header is read: 1 it is @w x @h, 0 another;
+ * -1 the header not read yet, or refused */
+int sstv_rd_size_is(const struct sstv_rd *r, int w, int h);
 /* @n bytes of the file, in order; its rows into @file (a buffer laid out
- * as SSTV_BMP_BYTES, the pixels only touched). SSTV_RD_MORE, SSTV_RD_DONE
+ * as SSTV_BMP_BYTES, or as sstv_rd_init_to said; the pixels only touched). SSTV_RD_MORE, SSTV_RD_DONE
  * when the last row is in (later bytes ignored), SSTV_RD_BAD a file not
  * taken (and every call after). */
 int sstv_rd_feed(struct sstv_rd *r, const uint8_t *p, uint32_t n, uint8_t *file);
