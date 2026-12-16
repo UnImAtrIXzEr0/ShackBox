@@ -215,7 +215,10 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, p25_id), 300);
     CHECK_EQ((int)offsetof(struct settings, nxdn_id), 304);
     CHECK_EQ((int)offsetof(struct settings, rds_off), 306);
-    CHECK_EQ((int)sizeof(struct settings), 308);
+    CHECK_EQ((int)offsetof(struct settings, old_padding10), 307);
+    CHECK_EQ((int)offsetof(struct settings, splash_off), 308);
+    CHECK_EQ((int)offsetof(struct settings, pad309), 309);
+    CHECK_EQ((int)sizeof(struct settings), 312);
     {
         uint8_t old[280];
         struct settings s;
@@ -232,6 +235,36 @@ static void test_layouts(void)
         CHECK_EQ((int)s.p25_id, 0);
         CHECK_EQ((int)s.nxdn_id, 0);
         CHECK_EQ(s.rds_off, 0);
+    }
+    /* the layout before splash_off: 308 bytes, its padding 307 anything;
+     * the start screen stays on, the default */
+    {
+        uint8_t old[308];
+        struct settings s;
+
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 80, old, sizeof old, 1);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.rds_off, 0xFF);      /* ours, read from the file */
+        CHECK_EQ(s.splash_off, 0);
+        CHECK_EQ(s.pad309[0] | s.pad309[1] | s.pad309[2], 0);
+    }
+    /* OFF saved and read back */
+    {
+        struct settings s;
+
+        restart();
+        settings_load();
+        settings_get(&s);
+        s.splash_off = 1;
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.splash_off, 1);
     }
 }
 

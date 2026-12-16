@@ -132,7 +132,15 @@ struct settings {
     uint32_t p25_id;                    /* the P25 unit ID, 1 .. 16777215 */
     uint16_t nxdn_id;                   /* 1 .. 65519 */
     uint8_t rds_off;                    /* 1: no RDS line in WFM (SET > Function); files before it: 0, on */
-    /* byte 307 is padding: a field added later starts at 308 */
+    /* byte 307 was the struct's padding after rds_off: files saved then
+     * hold whatever it had there, so it is not used */
+    uint8_t old_padding10;
+    /* SET > Display > Start screen: 1 OFF; 0 ON, the default, as files
+     * before it read (app/splash.h) */
+    uint8_t splash_off;
+    /* bytes 309..311: padding, named so files saved from now hold 0 there;
+     * a field added later may use them */
+    uint8_t pad309[3];
 };
 
 /* the remote task, once the card is open: the newer good file, or the
