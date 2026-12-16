@@ -1,7 +1,8 @@
 /* The receivers' shared work area (shackbox-modes,
  * crates/shackbox-ffi/src/rxmode_if.rs). FT8, FT4 and WSPR receive each
- * need most of a megabyte and only one runs at a time, so they share one
- * static area as large as the largest (WSPR's), not the sum.
+ * need most of a megabyte, the VARA monitor about 235 kB, and only one runs
+ * at a time, so they share one static area as large as the largest
+ * (WSPR's), not the sum.
  *
  * Claim it for a mode before using that mode's receiver, release it after.
  * While one mode holds it, a claim for another fails (SBX_RXMODE_BUSY)
@@ -25,6 +26,7 @@ extern "C" {
 #define SBX_RXMODE_FT8   1
 #define SBX_RXMODE_FT4   2
 #define SBX_RXMODE_WSPR  3
+#define SBX_RXMODE_VARA  4             /* the VARA monitor (shackbox_vara_rx.h) */
 
 #define SBX_RXMODE_BUSY  (-1)          /* another mode holds it (claim); not held by this mode (release) */
 #define SBX_RXMODE_BAD   (-2)          /* not a mode */

@@ -1,8 +1,9 @@
 //! One work area for the big receivers (see `include/shackbox_rxmode.h`).
 //!
 //! FT8, FT4 and WSPR receive each need hundreds of kB (the slot's audio
-//! and spectrogram, or WSPR's two minutes of spectrogram), and only one runs
-//! at a time. So they share one static area, as large as the largest of
+//! and spectrogram, or WSPR's two minutes of spectrogram), the VARA monitor
+//! about 235 kB (its stored frames and seed search), and only one runs at
+//! a time. So they share one static area, as large as the largest of
 //! them, not the sum: a user claims it, uses it, and releases it.
 //!
 //! - `sbx_rxmode_claim(mode)` makes `mode` the area's only user and gives
@@ -19,8 +20,9 @@
 //!
 //! A new receiver is made in place: the area is filled with zero bytes (no
 //! receiver is built on the stack and copied), which is a valid receiver
-//! of each kind (their fields are integers, floats, bools and an optional
-//! reference), and the FT8 and FT4 ones are then given their protocol.
+//! of each kind (their fields are integers, floats, bools, an optional
+//! reference, and in the VARA monitor `repr(u8)` enums whose first variant
+//! is zero), and the FT8 and FT4 ones are then given their protocol.
 
 use core::cell::UnsafeCell;
 use core::ffi::c_int;
@@ -32,6 +34,7 @@ pub const SBX_RXMODE_NONE: c_int = 0;
 pub const SBX_RXMODE_FT8: c_int = 1;
 pub const SBX_RXMODE_FT4: c_int = 2;
 pub const SBX_RXMODE_WSPR: c_int = 3;
+pub const SBX_RXMODE_VARA: c_int = 4;
 /// Returned by claim while another mode holds the area, and by release
 /// for a mode that does not hold it.
 pub const SBX_RXMODE_BUSY: c_int = -1;
@@ -41,13 +44,15 @@ pub const SBX_RXMODE_BAD: c_int = -2;
 pub(crate) type Ft8Rx = ft8::rx::Receiver;
 pub(crate) type Ft4Rx = ft8::ft4::Receiver;
 pub(crate) type WsprRx = wspr::rx::Receiver;
+pub(crate) type VaraRx = vara::Receiver;
 
-/// All three at the same address; as large and as aligned as the largest.
+/// All of them at the same address; as large and as aligned as the largest.
 #[repr(C)]
 union Area {
     ft8: ManuallyDrop<Ft8Rx>,
     ft4: ManuallyDrop<Ft4Rx>,
     wspr: ManuallyDrop<WsprRx>,
+    vara: ManuallyDrop<VaraRx>,
 }
 
 struct Shared(UnsafeCell<MaybeUninit<Area>>);
@@ -91,12 +96,21 @@ pub(crate) fn wspr() -> Option<&'static mut WsprRx> {
     Some(unsafe { &mut (*area()).wspr })
 }
 
-/// Make `mode` (FT8 1, FT4 2, WSPR 3) the work area's user, with a new
+/// The VARA monitor, while VARA holds the area.
+pub(crate) fn vara() -> Option<&'static mut VaraRx> {
+    if OWNER.load(Ordering::Acquire) != SBX_RXMODE_VARA as u8 {
+        return None;
+    }
+    // SAFETY: as for `ft8`.
+    Some(unsafe { &mut (*area()).vara })
+}
+
+/// Make `mode` (FT8 1, FT4 2, WSPR 3, VARA 4) the work area's user, with a new
 /// receiver. 0; -1 another mode holds it (nothing changes); -2 not a mode.
 /// Claiming the mode that already holds it returns 0 and keeps its state.
 #[no_mangle]
 pub extern "C" fn sbx_rxmode_claim(mode: c_int) -> c_int {
-    if !(SBX_RXMODE_FT8..=SBX_RXMODE_WSPR).contains(&mode) {
+    if !(SBX_RXMODE_FT8..=SBX_RXMODE_VARA).contains(&mode) {
         return SBX_RXMODE_BAD;
     }
     let m = mode as u8;
@@ -119,7 +133,7 @@ pub extern "C" fn sbx_rxmode_claim(mode: c_int) -> c_int {
                 rx.start_as(&ft8::ft4::FT4);
             }
         }
-        _ => {} // WSPR's zeroed receiver is its new()
+        _ => {} // WSPR's and VARA's zeroed receivers are their new()
     }
     0
 }
@@ -128,7 +142,7 @@ pub extern "C" fn sbx_rxmode_claim(mode: c_int) -> c_int {
 /// holds it; nothing changes), -2 not a mode.
 #[no_mangle]
 pub extern "C" fn sbx_rxmode_release(mode: c_int) -> c_int {
-    if !(SBX_RXMODE_FT8..=SBX_RXMODE_WSPR).contains(&mode) {
+    if !(SBX_RXMODE_FT8..=SBX_RXMODE_VARA).contains(&mode) {
         return SBX_RXMODE_BAD;
     }
     match OWNER.compare_exchange(mode as u8, SBX_RXMODE_NONE as u8, Ordering::AcqRel, Ordering::Acquire) {
@@ -162,14 +176,19 @@ mod tests {
     }
 
     fn free() {
-        for m in SBX_RXMODE_FT8..=SBX_RXMODE_WSPR {
+        for m in SBX_RXMODE_FT8..=SBX_RXMODE_VARA {
             sbx_rxmode_release(m);
         }
     }
 
     #[test]
     fn the_area_is_the_largest_receiver_not_the_sum() {
-        let sizes = [core::mem::size_of::<Ft8Rx>(), core::mem::size_of::<Ft4Rx>(), core::mem::size_of::<WsprRx>()];
+        let sizes = [
+            core::mem::size_of::<Ft8Rx>(),
+            core::mem::size_of::<Ft4Rx>(),
+            core::mem::size_of::<WsprRx>(),
+            core::mem::size_of::<VaraRx>(),
+        ];
         let max = *sizes.iter().max().unwrap();
         let bytes = sbx_rxmode_bytes() as usize;
         assert!(bytes >= max && bytes < max + 64, "{bytes} for {sizes:?}");
@@ -201,14 +220,19 @@ mod tests {
         assert_eq!(sbx_rxmode_release(SBX_RXMODE_FT8), SBX_RXMODE_BUSY);
         assert_eq!(sbx_rxmode_claim(SBX_RXMODE_WSPR), 0);
         assert!(wspr().is_some() && ft8().is_none());
+        assert!(vara().is_none());
+        assert_eq!(sbx_rxmode_claim(SBX_RXMODE_VARA), SBX_RXMODE_BUSY);
         assert_eq!(sbx_rxmode_release(SBX_RXMODE_WSPR), 0);
+        assert_eq!(sbx_rxmode_claim(SBX_RXMODE_VARA), 0);
+        assert!(vara().is_some() && wspr().is_none() && ft8().is_none());
+        assert_eq!(sbx_rxmode_release(SBX_RXMODE_VARA), 0);
     }
 
     #[test]
     fn anything_but_a_mode_is_refused() {
         let _g = lock();
         free();
-        for m in [-1, 0, 4, 99, c_int::MIN] {
+        for m in [-1, 0, 5, 99, c_int::MIN] {
             assert_eq!(sbx_rxmode_claim(m), SBX_RXMODE_BAD, "{m}");
             assert_eq!(sbx_rxmode_release(m), SBX_RXMODE_BAD, "{m}");
         }
