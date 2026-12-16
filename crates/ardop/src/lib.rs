@@ -6,6 +6,7 @@
 //! - [`station`]: call signs and grid squares packed into six bytes.
 //! - [`encode`]: frames as bytes (header, count, data, CRC, RS).
 //! - [`tx`]: the modulator, frame bytes to 12 kHz audio.
+//! - [`rx`]: the demodulator, 12 kHz audio to frames.
 //!
 //! Sources: the ARDOP specification (rev 2.0, 2017, public domain) and
 //! ardopcf (<https://github.com/pflarue/ardop>, MIT, "Copyright (c)
@@ -21,5 +22,6 @@
 pub mod encode;
 pub mod frames;
 pub mod rs;
+pub mod rx;
 pub mod station;
 pub mod tx;
