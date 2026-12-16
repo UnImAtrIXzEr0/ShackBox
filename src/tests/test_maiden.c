@@ -61,5 +61,27 @@ int main(void)
     CHECK(near_km((int32_t)maiden_geo_km(0, 0, 0, 180000000), 20015));
     CHECK(near_km((int32_t)maiden_geo_km(45000000, 90000000, -45000000, -90000000), 20015));
 
+    /* the CORDIC itself, for sun.c: sin 30 = 0.5, cos 60 = 0.5, sin -90 = -1
+     * (Q30, within 2^-20), and the angle of (1, 1) 45 degrees, its length
+     * the square root of 2 */
+    {
+        int64_t s, c, len;
+
+        maiden_sin_cos(562209904LL, &s, &c);            /* pi / 6 */
+        CHECK(s > (1 << 29) - 1024 && s < (1 << 29) + 1024);
+        maiden_sin_cos(1124419809LL, &s, &c);           /* pi / 3 */
+        CHECK(c > (1 << 29) - 1024 && c < (1 << 29) + 1024);
+        maiden_sin_cos(-1686629713LL, &s, &c);          /* -pi / 2 */
+        CHECK(s < -(1 << 30) + 1024 && c > -1024 && c < 1024);
+        maiden_sin_cos(3000000000LL, &s, &c);           /* past pi / 2: folded */
+        CHECK(c < 0 && s > 0);
+        {
+            int64_t a = maiden_to_axis(1 << 20, 1 << 20, &len);
+
+            CHECK(a > 843314857LL - 4096 && a < 843314857LL + 4096);
+        }
+        CHECK(len > 1482910 - 64 && len < 1482910 + 64);
+    }
+
     return check_done("test_maiden");
 }

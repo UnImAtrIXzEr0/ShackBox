@@ -14,8 +14,8 @@ static const int32_t atan_q30[31] = {
     2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1,
 };
 
-/* sine and cosine of @a (Q30, -pi..pi) into @s, @c (Q30) */
-static void sin_cos(int64_t a, int64_t *s, int64_t *c)
+/* see maiden.h: sine and cosine (Q30) */
+void maiden_sin_cos(int64_t a, int64_t *s, int64_t *c)
 {
     int64_t x = CORDIC_K, y = 0;
     int flip = 0;
@@ -44,9 +44,8 @@ static void sin_cos(int64_t a, int64_t *s, int64_t *c)
     *c = flip ? -x : x;
 }
 
-/* (@x, @y) turned onto the x axis, @x >= 0: its angle (Q30, -pi/2..pi/2)
- * and its length into @len (the units of x and y) */
-static int64_t to_axis(int64_t x, int64_t y, int64_t *len)
+/* see maiden.h: the angle and length of (@x, @y) */
+int64_t maiden_to_axis(int64_t x, int64_t y, int64_t *len)
 {
     int64_t a = 0;
 
@@ -115,8 +114,8 @@ static void vector(int32_t lat_e6, int32_t lon_e6, int64_t v[3])
     int64_t sa, ca, so, co;
 
     /* degrees x 10^6 to Q30 radians: pi / 180 x 2^30 / 10^6 */
-    sin_cos((int64_t)lat_e6 * 18740330 / 1000000, &sa, &ca);
-    sin_cos((int64_t)lon_e6 * 18740330 / 1000000, &so, &co);
+    maiden_sin_cos((int64_t)lat_e6 * 18740330 / 1000000, &sa, &ca);
+    maiden_sin_cos((int64_t)lon_e6 * 18740330 / 1000000, &so, &co);
     v[0] = ca * co >> 30;
     v[1] = ca * so >> 30;
     v[2] = sa;
@@ -132,10 +131,10 @@ uint32_t maiden_geo_km(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2)
     cy = (a[2] * b[0] - a[0] * b[2]) >> 30;
     cz = (a[0] * b[1] - a[1] * b[0]) >> 30;
     dot = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) >> 30;
-    to_axis(abs64(cx), cy, &xy);        /* |a x b|: sin of the angle between */
-    to_axis(xy, cz, &cross);
+    maiden_to_axis(abs64(cx), cy, &xy);        /* |a x b|: sin of the angle between */
+    maiden_to_axis(xy, cz, &cross);
     /* the angle between: atan2(sin, cos), past 90 degrees from the far side */
-    ang = dot >= 0 ? to_axis(dot, cross, 0) : PI_Q30 - to_axis(-dot, cross, 0);
+    ang = dot >= 0 ? maiden_to_axis(dot, cross, 0) : PI_Q30 - maiden_to_axis(-dot, cross, 0);
     if (ang < 0)
         ang = 0;
     return (uint32_t)((ang * EARTH_KM + (1LL << 29)) >> 30);

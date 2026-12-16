@@ -76,6 +76,8 @@
 #include "web.h"
 #include "bbs.h"
 #include "home.h"
+#include "world_feed.h"
+#include "world_file.h"
 #include "menu_ui.h"
 #include "tx_guard.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
@@ -241,6 +243,7 @@ static void gui_task(void *arg)
                 charger.enabled = !set.charge_off;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
                 dv_set_ui_apply(&set);  /* SET > DV Set's squelch and our call, to the D-STAR receiver */
+                world_feed_poll();      /* the stations heard, for the world map (world_feed.h) */
 
                 lv_label_set_text_fmt(uptime, "Uptime:  %02u:%02u:%02u",
                                       (unsigned)(s / 3600 % 100), (unsigned)(s / 60 % 60),
@@ -522,6 +525,7 @@ static void card_poll(void)
     bbs_card_poll();                    /* MENU > DIGITAL > BBS: its mail (nothing until opened) */
     sstv_rx_poll();                     /* MENU > DIGITAL > SSTV: pictures to and from the card */
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
+    world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */
 }
 
 
