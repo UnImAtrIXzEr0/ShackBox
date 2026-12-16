@@ -25,6 +25,8 @@
 #include "open705_rxmode.h"
 #include "open705_sstv.h"
 #include "open705_wsprrx.h"
+#include "dig_rx.h"
+#include "psk_gen.h"
 #include "sim.h"
 
 /* ---------------------------------------------- the decoders' work area */
@@ -570,9 +572,31 @@ void o705_audio_feed(int16_t x)
 
 /* ------------------------------------------------ the receive audio */
 
+/* while the PSK page decodes: two stations, PSK31 at 1150 Hz and PSK63 at
+ * 2700 Hz (clear of the FT8 tones below, which would read as IMD), for its
+ * waterfall and (the real decoder, app/psk_dec.c) its text */
+static float psk_stations(void)
+{
+    static struct psk_gen a, b;
+    static int made;
+    struct dig_rx_status st;
+
+    dig_rx_status(&st);
+    if (st.mode != DIG_PSK)
+        return 0;
+    if (!made) {
+        made = 1;
+        psk_gen_init(&a, 16000, 31.25, 1150, 2500,
+                     "CQ CQ CQ de W9XYZ W9XYZ W9XYZ pse k\nW9XYZ de K1ABC: tnx for the call, "
+                     "ur 599 in Boston MA. Rig IC-705 5 W, dipole. 73\n", 48);
+        psk_gen_init(&b, 16000, 62.5, 2700, 1500, "CQ PSK63 de N0CALL N0CALL k\n", 96);
+    }
+    return (float)(psk_gen_next(&a) + psk_gen_next(&b));
+}
+
 /* one sample of the 16 kHz feed: noise, and in each FT8 slot (0.5 s to
  * 13.1 s in) the slot's stations as tones stepping by 6.25 Hz, for the
- * FT8 page's waterfall */
+ * FT8 page's waterfall; PSK stations while that page decodes */
 int16_t sim_audio_sample(uint32_t n, int utc_ms)
 {
     static uint32_t rng = 1;
@@ -581,7 +605,7 @@ int16_t sim_audio_sample(uint32_t n, int utc_ms)
     int in_slot = utc_ms >= 0 ? utc_ms % 15000 : -1;
 
     rng = rng * 1103515245u + 12345u;
-    s = (float)((int)(rng >> 16 & 0x7FF) - 0x400);
+    s = (float)((int)(rng >> 16 & 0x7FF) - 0x400) + psk_stations();
     if (in_slot >= 500 && in_slot < 13140) {
         int set = utc_ms / 15000 & 1, sym = (in_slot - 500) / 160;
 
