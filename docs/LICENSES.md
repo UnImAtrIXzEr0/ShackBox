@@ -135,6 +135,30 @@ The hook (`hook/`, `hook.bin`) is our own code (MIT). It patches
 Icom's loader in three places when the user runs `make_dat.py` on their
 own package; the archive carries the tool and `hook.bin`, never a package.
 
+## The AK4951 codec set-up ("the audio fix")
+
+Commit 30e5343 ("dsp: set up AK4951 codecs, picked per codec as the stock
+program does") and the commits after it on the same code (28482b2,
+8eab54d, `src/dsp/board.c`, `src/dsp/codec_pick.c`) give radios with AKM
+AK4951 codecs their audio. How it was made:
+
+- The code was written fresh for ShackBox (the project's own account of
+  it): our C, in our structure (`board.c`'s set-up tables, `codec_pick.c`'s
+  decision, with a host test). No Icom code was copied, translated or
+  included; the SHARC program it runs in is built from `src/dsp` only.
+- Icom's update was used only as a reference for facts: which FLAG pins
+  say which codec kind, the I2C address (0x12), and the register values
+  the stock SHARC program writes to the AK4951. These were found by running
+  the stock program's set-up functions in a simulator with the pins high
+  and noting the writes (the commit names the functions by address). A
+  register address and the value that puts a chip in a given mode are
+  facts about the chip and the board, needed to make it work; the main
+  ones are named in our comments from AKM's AK4951 brief (register map).
+- The values are written as (register, value) pairs in our own tables in
+  `board.c`, in the order the stock program writes them; the comments tag
+  each such fact `[stock]`, and what was seen on a radio `[HW]`.
+- Nothing from Icom's update is in the repository or a release.
+
 ## Patents
 
 mbelib's README carries a patent notice: programs built from it may be
