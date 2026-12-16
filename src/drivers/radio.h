@@ -144,6 +144,37 @@ extern volatile int radio_tx_hold, radio_tx_end;
  * modes' modulator: the ARM's frequency, FM'd onto the carrier (the SHARC's
  * 74 word; app/ft8_tx.c). Read when the transmitter is keyed. */
 extern volatile int radio_tx_digital;
+
+/* The transmit audio's source for our SHARC program's modulators (its 7B
+ * word, src/dsp/main.c; src/dsp/TX_AUDIO.md). Groundwork, NOT bench-
+ * tested: no UI calls these, and both refuse (return -1, change nothing)
+ * unless TX_AUDIO_ARM_ENABLED is 1 at compile time. Neither keys the
+ * transmitter: PTT and its locks are as before.
+ *
+ * radio_tx_audio_source(src): RADIO_TX_AUDIO_AUTO (-1) gives the choice
+ * back (the microphone, or the headset by its PTT or audio link);
+ * otherwise the source for every transmission from now on. radio_poll()
+ * sends it. RADIO_TX_AUDIO_ARM also starts the sound ring
+ * (play_audio_start()). Returns 0, or -1 refused.
+ *
+ * radio_tx_audio_feed(s, n): 48 kHz 16-bit samples for source 4, about
+ * 20 ms ahead of the SHARC (play_audio_put()); full scale is a full-scale
+ * tone on air at the SHARC's fixed data level, |z| = 0.03 in SSB, the
+ * limiter's ceiling. Keep them coming: after 1 ms without one the SHARC
+ * fades the sound out (5 ms) and treats the next as a new start (fade
+ * in). Returns the samples taken, or -1 refused (not enabled, or source
+ * 4 not selected). */
+#ifndef TX_AUDIO_ARM_ENABLED
+#define TX_AUDIO_ARM_ENABLED 0          /* 1 only after src/dsp/TX_AUDIO.md's bench checks pass */
+#endif
+#define RADIO_TX_AUDIO_AUTO    -1
+#define RADIO_TX_AUDIO_MIC     0        /* the microphone */
+#define RADIO_TX_AUDIO_HEADSET 2        /* the USB codec's ADC slot 0: the Bluetooth headset */
+#define RADIO_TX_AUDIO_USB     3        /* its slot 1: the PC's USB sound card [inferred] */
+#define RADIO_TX_AUDIO_ARM     4        /* the ARM's sound on DCR_PLAY (radio_tx_audio_feed) */
+int radio_tx_audio_source(int src);
+int radio_tx_audio_feed(const int16_t *s, int n);
+
 extern int radio_tx_drive, radio_tx_power;
 extern int radio_tx_level;              /* byte 2 of the FM "58" word (stock 0x64) */
 /* MIC GAIN, percent (stock's default 50): byte 0 of the "58" word, 0..255,

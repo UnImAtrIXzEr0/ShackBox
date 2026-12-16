@@ -68,7 +68,18 @@
 /* The microphone's gain: its codec has 21 dB in front (board.c's set-up,
    as stock's); this is a guess, not yet set by ear [open]. */
 #define MIC_GAIN 10.0f
+/* The ARM's sound (the 7B word's source 4, txsrc.c): a fixed data level
+   instead, no MIC GAIN: its full scale a full-scale tone, |z| = PEAK in
+   SSB, the limiter's ceiling (so a single tone up to full scale is not
+   limited; multi-tone peaks above it are). */
+#define DATA_GAIN 1.0f
+static int data_src;            /* tx_source(): the ARM's sound */
 static float mic1, mic_hp;      /* the high-pass's last input, output */
+
+void tx_source(int src)
+{
+  data_src = src == 4;
+}
 
 static int test;                /* 0, 1 tone, 2 two tones */
 static float test_level;
@@ -199,10 +210,10 @@ static float audio(float mic)
     return 0.5f * test_level * (tone_a.c + tone_b.c);
   }
   /* the microphone: its codec's DC offset out (a high-pass at about
-     40 Hz), then MIC_GAIN */
+     40 Hz), then MIC_GAIN; the ARM's sound the same, at DATA_GAIN */
   mic_hp = mic - mic1 + 0.995f * mic_hp;
   mic1 = mic;
-  return MIC_GAIN * mic_hp;
+  return (data_src ? DATA_GAIN : MIC_GAIN) * mic_hp;
 }
 
 void tx_frame(int on, int mode, float mic, float *si, float *sq)

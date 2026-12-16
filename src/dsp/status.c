@@ -24,6 +24,7 @@
 #include "rx.h"
 #include "tx.h"
 #include "txlim.h"
+#include "txsrc.h"
 
 #define SM_FRAMES 480           /* frames per reading: 10 ms */
 #define SM_PER_DB 5.184f        /* 103.68 per decade of amplitude [stock] */
@@ -110,10 +111,14 @@ int status_command(int w)
                    limiting), 0x14000 -6 dB
          DB000071  the limiter's level guard hits (txlim.h) + 0x10000:
                    should stay 0x10000
+         DB000072  the transmit source 4's state (txsrc.h: 0 off, 1
+                   idle, 2 fading in, 3 live, 4 fading out) + 0x10000
          DB0001F0  (no answer) main.c's maxima cleared */
     int k = w & 0xFF;
 
-    if (k == 0x70) {
+    if (k == 0x72) {
+      dbg_word = txsrc_state() + 0x10000;
+    } else if (k == 0x70) {
       dbg_word = (int)(lim_least() * 32768.0f) + 0x10000;
     } else if (k == 0x71) {
       dbg_word = lim_guard_hits + 0x10000;

@@ -13,6 +13,9 @@ void tx_force(int w);
    transmission: 13 WIDE 100..2900 Hz, 19 MID 300..2700, 1C NAR
    500..2500 (bits 3..2 and 1..0 the edges: tx.c) */
 void tx_tbw(int w);
+/* the 7B word's source (main.c): 4, the ARM's sound, at a fixed data
+   level instead of the microphone's gain */
+void tx_source(int src);
 
 /* One 48 kHz sample of the transmit IF, into *i, *q (slots 0, 1), for
    the receiver's mode code @mode (rx.h), the microphone's sample @mic;

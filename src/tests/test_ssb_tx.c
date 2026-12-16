@@ -1,16 +1,20 @@
-/* ssb_tx: the SHARC's SSB transmitter on the host (src/dsp: tx.c and
- * txlim.c, the peak limiter; filt.c), fed with tones; its complex
- * baseband measured with a windowed DFT.
+/* ssb_tx: the SHARC's SSB transmitter on the host (src/dsp: tx.c;
+ * txlim.c, the peak limiter; txsrc.c, the ARM's sound as a source;
+ * filt.c), fed with tones; its complex baseband measured with a
+ * windowed DFT.
  *
  * The SHARC parts stay out: tx.c's only outside calls are armlink.c's
  * transmitter for the digital voice modes (link_tx_start, link_tx),
- * stubbed below. The figures printed are the ones docs quote
+ * stubbed below; main.c (the hardware's buffers, the words) is not
+ * built: what it does for source 4 is one call, txsrc_frame(), made
+ * here as it does. The figures printed are the ones docs quote
  * (src/dsp/TX_AUDIO.md). */
 #include "host.h"
 #include <math.h>
 #include <stdio.h>
 #include "../dsp/filt.c"
 #include "../dsp/txlim.c"
+#include "../dsp/txsrc.c"
 #include "../dsp/tx.c"
 
 /* the seams: the digital voice modes' transmitter (armlink.c) */
@@ -418,6 +422,232 @@ static void tbw(void)
     tx_test(0x7E000000);
 }
 
+/* ---------------------------------------------------------- source 4 */
+
+#define D TXSRC_DELAY
+#define FN TXSRC_FADE_N
+
+static double fade(int k)               /* the raised cosine, k = 0 .. FN */
+{
+    return 0.5 - 0.5 * cos(M_PI * k / FN);
+}
+
+/* the ARM's stream: a 1 kHz tone at Q15 @a, sample @n */
+static int arm_sample(int n, int a)
+{
+    return (int)lrint(a * sin(2.0 * M_PI * 1000.0 * n / 48000.0));
+}
+
+#define SRC_N 3000
+static float src_out[SRC_N];
+static int src_in[SRC_N], src_has[SRC_N], src_state[SRC_N];
+
+/* frames 0 .. SRC_N - 1 through txsrc_frame(), selected, the stream
+ * present where src_has[] says */
+static void src_run(void)
+{
+    int n;
+
+    for (n = 0; n < SRC_N; n++) {
+        src_out[n] = txsrc_frame(1, src_has[n], src_has[n] ? src_in[n] : 0);
+        src_state[n] = txsrc_state();
+    }
+}
+
+static void src_stream(int from, int to)
+{
+    int n;
+
+    for (n = 0; n < SRC_N; n++) {
+        src_has[n] = n >= from && n < to;
+        src_in[n] = src_has[n] ? arm_sample(n, 16384) : 0;
+    }
+}
+
+/* the largest |out[n] - want(n)| for n in [a, b) */
+static double src_err(int a, int b, double (*want)(int))
+{
+    double worst = 0.0;
+    int n;
+
+    for (n = a; n < b; n++)
+        if (fabs(src_out[n] - want(n)) > worst)
+            worst = fabs(src_out[n] - want(n));
+    return worst;
+}
+
+static int s_from, s_to;                /* the stream's first and last + 1 sample */
+
+static double in_at(int n)              /* the input, -1..1, delayed; 0 outside the stream */
+{
+    int k = n - D;
+
+    return k >= s_from && k < s_to ? src_in[k] / 32768.0 : 0.0;
+}
+
+static double want_live(int n)          /* faded in from s_from, out to s_to - 1 */
+{
+    int k = n - D;
+    double g = 1.0;
+
+    if (k < s_from || k >= s_to)
+        return 0.0;
+    if (k - s_from < FN)
+        g *= fade(k - s_from);
+    if (s_to - 1 - k < FN)
+        g *= fade(s_to - 1 - k);
+    return g * in_at(n);
+}
+
+/* The state machine and the fades, with txsrc_frame() alone. */
+static void source_fades(void)
+{
+    int n, ok;
+
+    /* not selected: off, silent, whatever comes */
+    CHECK_EQ(txsrc_state(), TXSRC_OFF);
+    CHECK(txsrc_frame(0, 1, 30000) == 0.0f);
+    CHECK_EQ(txsrc_state(), TXSRC_OFF);
+
+    /* selected, nothing from the ARM: idle and silent */
+    src_stream(0, 0);
+    src_run();
+    for (ok = 1, n = 0; n < SRC_N; n++)
+        ok &= src_out[n] == 0.0f && src_state[n] == TXSRC_IDLE;
+    CHECK(ok);
+
+    /* a stream from frame 100 to 2000: out TXSRC_DELAY frames late,
+     * faded in over the first FN samples and out over the last FN,
+     * exactly the input between */
+    s_from = 100;
+    s_to = 2000;
+    src_stream(s_from, s_to);
+    src_run();
+    CHECK_EQ(src_state[99], TXSRC_IDLE);
+    CHECK_EQ(src_state[100], TXSRC_FADE_IN);
+    CHECK_EQ(src_state[100 + FN - 2], TXSRC_FADE_IN);
+    CHECK_EQ(src_state[100 + FN], TXSRC_LIVE);
+    CHECK_EQ(src_state[2000 + TXSRC_STALE_N - 2], TXSRC_LIVE);    /* a gap, not yet a stop */
+    CHECK_EQ(src_state[2000 + TXSRC_STALE_N - 1], TXSRC_FADE_OUT);
+    CHECK_EQ(src_state[1999 + D - 1], TXSRC_FADE_OUT);
+    CHECK_EQ(src_state[1999 + D], TXSRC_IDLE);                    /* the last sample out */
+    CHECK(src_err(0, SRC_N, want_live) < 2e-4);
+    CHECK(src_out[100 + D] == 0.0f);                              /* both ends at 0 */
+    CHECK(src_out[1999 + D] == 0.0f);
+    CHECK(src_err(100 + D + FN, 2000 + D - FN, in_at) < 1e-6);    /* untouched between */
+    {
+        double step = 0.0;
+
+        for (n = 1; n < SRC_N; n++)
+            if (fabs(src_out[n] - src_out[n - 1]) > step)
+                step = fabs(src_out[n] - src_out[n - 1]);
+        /* no step bigger than the tone's own (0.5 x 2 pi 1000 / 48000) */
+        CHECK(step <= 0.5 * 2.0 * M_PI * 1000.0 / 48000.0 + 1e-4);
+    }
+
+    /* a gap shorter than TXSRC_STALE_N: passed as it is (zeros), no fade */
+    src_stream(0, SRC_N);
+    for (n = 1000; n < 1000 + TXSRC_STALE_N - 1; n++) {
+        src_has[n] = 0;
+        src_in[n] = 0;
+    }
+    src_run();                          /* continues from the idle state above */
+    for (ok = 1, n = 1000; n < 1000 + TXSRC_STALE_N + 10; n++)
+        ok &= src_state[n] == TXSRC_LIVE;
+    CHECK(ok);
+    for (ok = 1, n = 900 + D; n < 1100 + D; n++)
+        ok &= fabs(src_out[n] - src_in[n - D] / 32768.0) < 1e-6;
+    CHECK(ok);
+
+    /* deselected: off at once, the delay emptied; selected again it
+     * starts from silence, faded in */
+    CHECK(txsrc_frame(0, 1, 1000) == 0.0f);
+    CHECK_EQ(txsrc_state(), TXSRC_OFF);
+    s_from = 0;
+    s_to = SRC_N + D;                   /* not stopping here */
+    src_stream(0, SRC_N);
+    src_run();
+    for (ok = 1, n = 0; n < D; n++)
+        ok &= src_out[n] == 0.0f;
+    CHECK(ok);
+    CHECK(src_err(0, SRC_N, want_live) < 2e-4);
+
+    /* a burst shorter than the fades (100 samples), then a second one
+     * starting during the first's fade-out: each faded in and out on
+     * its own, never louder than its input */
+    txsrc_frame(0, 0, 0);
+    src_stream(0, 0);
+    for (n = 200; n < 300; n++) {
+        src_has[n] = 1;
+        src_in[n] = arm_sample(n, 16384);
+    }
+    for (n = 300 + TXSRC_STALE_N + 20; n < 1500; n++) {
+        src_has[n] = 1;
+        src_in[n] = arm_sample(n, 16384);
+    }
+    src_run();
+    for (ok = 1, n = 0; n < SRC_N; n++)
+        ok &= fabs(src_out[n]) <= (n >= D ? fabs(src_in[n - D] / 32768.0) + 1e-6 : 0.0);
+    CHECK(ok);
+    s_from = 200;
+    s_to = 300;
+    CHECK(src_err(0, 300 + TXSRC_STALE_N + 20 + D, want_live) < 2e-4);
+    s_from = 300 + TXSRC_STALE_N + 20;
+    s_to = 1500;
+    CHECK(src_err(300 + TXSRC_STALE_N + 20 + D, SRC_N, want_live) < 2e-4);
+    txsrc_frame(0, 0, 0);
+}
+
+/* Source 4 through tx.c in USB, as main.c does it: the fixed data
+ * level (a full-scale tone |z| = PEAK, unlimited), the stream stopping
+ * mid-transmission (|z| down to 0 and staying there, never over the
+ * ceiling). */
+static void source_tx(void)
+{
+    double peak = 0.0, tail = 0.0, ref;
+    int n, stop = N_DFT + 9600;
+    float i, q;
+
+    tx_tbw(0x22000019);
+    tx_test(0x7E000000);
+    tx_source(4);
+    lim_ceiling(0.0f);
+    tx_off();
+    lim_least();
+    txsrc_frame(0, 0, 0);
+    for (n = 0; n < stop + 4800; n++) {
+        int has = n < stop;
+        float s = txsrc_frame(1, has, has ? arm_sample(n, 32767) : 0), m;
+
+        tx_frame(1, RX_USB, s, &i, &q);
+        m = sqrtf(i * i + q * q);
+        if (m > peak)
+            peak = m;
+        if (n >= 9600 && n < 9600 + N_DFT) {
+            zr[n - 9600] = i;
+            zj[n - 9600] = -q;
+        }
+        if (n >= stop + D + 2400 && m > tail)   /* 50 ms after the fade: silence */
+            tail = m;
+    }
+    ref = amp(1000.0);
+    printf("source 4: full-scale 1 kHz from the ARM: %.2f dB on PEAK, limiter gain at least %.4f; "
+           "peak |z| / ceiling - 1 %+.1e; after the stream stops %.1e\n",
+           db(ref / PEAK), lim_least(), peak / LIM_CEIL - 1.0, tail);
+    CHECK(fabs(db(ref / PEAK)) < 0.6);
+    CHECK(peak <= LIM_CEIL * (1.0 + 1e-6));
+    CHECK(tail < 1e-6);
+    /* the microphone's gain again for the other sources */
+    tx_source(0);
+    CHECK(!data_src);
+    tx_source(3);
+    CHECK(!data_src);
+    tx_source(4);
+    CHECK(data_src);
+    tx_source(0);
+    txsrc_frame(0, 0, 0);
+}
+
 int main(void)
 {
     window_make();
@@ -426,5 +656,7 @@ int main(void)
     two_tone(700.0, 1900.0, -100.0, -100.0);
     two_tone(1000.0, 1300.0, -45.0, -55.0);
     tbw();
+    source_fades();
+    source_tx();
     return check_done("test_ssb_tx");
 }
