@@ -153,6 +153,7 @@ static const struct {
 } late[] = {
     { "tx_region", offsetof(struct settings, tx_region) },  /* 1: Japan's plan */
     { "utc_auto", offsetof(struct settings, utc_auto) },    /* 1: Auto (GPS) */
+    { "scope_labels", offsetof(struct settings, scope_labels) },    /* 1: Mode Labels on Scope ON */
 };
 #define LATE (int)(sizeof late / sizeof late[0])
 
@@ -181,7 +182,7 @@ static void test_late_fields(void)
     /* every older layout the tests know (0 bytes, then before bt_af,
      * scope3d_plain, tx_tot_min, My Station, splash_off, ft8_bg, and 316
      * bytes with 313..315 the named padding) reads each late field as 0:
-     * the US plan, UTC Offset Mode Manual */
+     * the US plan, UTC Offset Mode Manual, Mode Labels on Scope OFF */
     static const int sizes[] = { 0, 116, 272, 276, 280, 308, 312, 316 };
 
     for (int k = 0; k < (int)(sizeof sizes / sizeof sizes[0]); k++) {
@@ -200,7 +201,6 @@ static void test_late_fields(void)
                 printf("%d-byte file: %s %d\n", sizes[k], late[i].name, late_get(&s, i));
             CHECK_EQ(late_get(&s, i), 0);
         }
-        CHECK_EQ(s.pad315, 0);
     }
 
     /* the 316-byte layout before them: the fields before read from the
@@ -241,7 +241,6 @@ static void test_late_fields(void)
         }
         CHECK_EQ(s.ft8_bg, 0xFF);
         CHECK_EQ(s.utc_offset_q, -20);
-        CHECK_EQ(s.pad315, 0);
     }
 
     /* set one after another, each saved: all kept; then each cleared alone */
@@ -354,7 +353,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, ft8_bg), 312);
     CHECK_EQ((int)offsetof(struct settings, tx_region), 313);
     CHECK_EQ((int)offsetof(struct settings, utc_auto), 314);
-    CHECK_EQ((int)offsetof(struct settings, pad315), 315);
+    CHECK_EQ((int)offsetof(struct settings, scope_labels), 315);
     CHECK_EQ((int)sizeof(struct settings), 316);
     {
         uint8_t old[280];
@@ -421,7 +420,7 @@ static void test_layouts(void)
         CHECK_EQ(s.ft8_bg, 0);
         CHECK_EQ(s.tx_region, 0);       /* the US plan, as before */
         CHECK_EQ(s.utc_auto, 0);        /* Manual, as before */
-        CHECK_EQ(s.pad315, 0);
+        CHECK_EQ(s.scope_labels, 0);    /* OFF, as before */
     }
     /* ON saved and read back */
     {

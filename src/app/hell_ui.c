@@ -332,3 +332,15 @@ void hell_ui_closed(void)
     wf_px = 0;
     pic = 0;
 }
+
+void hell_ui_tune(int hz)
+{
+    tone = hell_tone(hz);
+    if (h.root)
+        restart();
+}
+
+int hell_ui_tone(void)
+{
+    return tone;
+}

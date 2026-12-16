@@ -62,6 +62,13 @@
 #include "freq.h"
 #include "ft8_rx.h"
 #include "ft8_view.h"
+#include "autoid.h"
+#include "autoid_rx.h"
+#include "cw_ui.h"
+#include "hell_ui.h"
+#include "open705_rxmode.h"
+#include "rtty_ui.h"
+#include "wspr_rx.h"
 #include "func_popup.h"
 #include "gps.h"
 #include "ts_popup.h"
@@ -114,7 +121,8 @@ static lv_obj_t *screen, *scope;       /* the layout's screen; its scope, or 0 *
 static lv_obj_t *freq_line, *freq_zeros, *freq_mark;   /* ... and its step mark */
 static int demo;
 static int span_shown = -1;             /* the span the scope shows, kHz across */
-static int ft8_spots_n = -1;            /* FT8 calls given to the scope; -1 none yet, or the demo's */
+static void aid_spot_tapped(int tap);   /* a mode label touched (scope_spots) */
+static int ft8_spots_n = -1;            /* labels given to the scope (FT8's, the modes'); -1 none yet, or the demo's */
 static int ready_shown = -1;            /* what the scope's note last said: */
 static uint32_t dsp_seq_shown;          /* the receiver ready, the DSP start-up's step */
 
@@ -1737,8 +1745,9 @@ static void setup_scope(void)
     ui_scope_on_grid_tap(scope, scope_grid_tapped);
     ui_scope_on_view_tap(scope, scope_view_tapped);
     ui_scope_on_auto_tap(scope, scope_auto_tapped);
+    ui_scope_on_spot_tap(scope, aid_spot_tapped);   /* a mode label (scope_spots) */
     span_shown = -1;                    /* its window: radio_ui_update */
-    ft8_spots_n = -1;                   /* its FT8 calls (ft8_spots) */
+    ft8_spots_n = -1;                   /* its labels (scope_spots) */
     scope_apply();                      /* its size and pictures, as last chosen */
     scope_show(scope_on);               /* as M.SCOPE / EXIT left it */
 }
@@ -2045,49 +2054,201 @@ static void demo_line(uint32_t centre)
  * heard in the last two slots on this very dial (one of the FT8 page's
  * TUNE frequencies, USB), each at its RF, dial + its audio; CQs green,
  * those with our call red, the rest cyan. Worked out again with each new
- * decode and each second (they age out), given to the scope when they
- * change. The decodes come from the FT8 page's receiver, which runs only
- * while that page is open: after it closes they show until they age. */
+ * decode and each second (they age out). The decodes come from the FT8
+ * page's receiver, which runs only while that page is open (or FT8 in
+ * background): after it closes they show until they age. Into @out (at
+ * most @max), how many. */
 #define FT8_SPOT_LINES 32               /* the newest decodes looked at */
 
-static void ft8_spots(void)
+static int ft8_spots(struct ft8_mark *out, int max)
 {
-    static uint32_t seq_seen;
-    static TickType_t at;
-    static struct ft8_mark shown[UI_SCOPE_SPOTS];
     struct ft8_line l[FT8_SPOT_LINES];
-    struct ft8_mark m[UI_SCOPE_SPOTS];
-    struct ui_spot sp[UI_SCOPE_SPOTS];
     struct settings set;
     char me[sizeof set.ft8_call];
     uint32_t seq = ft8_rx_seq(), dial = radio_want_hz ? radio_want_hz : radio.hz;
-    int n = 0, k, same;
+    int n = 0;
 
-    if (seq == seq_seen && xTaskGetTickCount() - at < pdMS_TO_TICKS(1000))
-        return;
-    seq_seen = seq;
-    at = xTaskGetTickCount();
     while (n < FT8_SPOT_LINES && seq > (uint32_t)n && !ft8_rx_line(seq - 1 - (uint32_t)n, &l[n]))
         n++;
     settings_get(&set);
     memcpy(me, set.ft8_call, sizeof me);
     me[sizeof me - 1] = 0;
-    k = ft8_marks(l, n, radio.mode == RADIO_USB, dial, ft8_rx_utc_ms(), me, m, UI_SCOPE_SPOTS);
-    same = k == ft8_spots_n;
-    for (int i = 0; i < k && same; i++)
-        same = m[i].hz == shown[i].hz && m[i].kind == shown[i].kind && m[i].rank == shown[i].rank &&
-               !strcmp(m[i].call, shown[i].call);
+    return ft8_marks(l, n, radio.mode == RADIO_USB, dial, ft8_rx_utc_ms(), me, out, max);
+}
+
+/* ---- the mode labels (SET > Function > Mode Labels on Scope, autoid.h):
+ * the mode detector (autoid_rx.c) runs while the scope is in sight and the
+ * receivers' work area is free; each answer for a signal in the passband
+ * becomes a label at its RF, amber, dimmed after AUTOID_FADE_MS, gone
+ * after AUTOID_GONE_MS. A touch on one opens its page (autoid_open). */
+#define AID_COLOUR      UI_AMBER
+#define AID_COLOUR_FADE 0x9C7434        /* amber dimmed */
+#define AID_RANK        4000            /* over FT8's calls where they collide (ft8_label_rank < 4000) */
+#define AID_RANK_FADE   500             /* ... dimmed: under the CQs */
+#define AID_NOTE_RANK   (-1000)         /* "Labels paused": under everything */
+
+static struct autoid_marks aid;
+static volatile int aid_touched;        /* a label touched: its slot + 1, for the next update */
+static char aid_busy[32];               /* the scope's note while paused, "" none */
+
+static uint32_t aid_now(void)
+{
+    return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+}
+
+static void aid_spot_tapped(int tap)
+{
+    aid_touched = tap;                  /* acted on in radio_ui_update, not in LVGL's handler */
+}
+
+/* what the detector should do now; its new answers as labels */
+static void aid_poll(void)
+{
+    static uint32_t seq_seen;
+    struct settings set;
+    struct autoid_in in;
+    struct ft8_rx_status fs;
+    struct autoid_rx_status st;
+    int run;
+
+    settings_get(&set);
+    ft8_rx_status(&fs);
+    in.setting = set.scope_labels;
+    in.scope_shown = scope && scope_on && !demo && radio.rx && !menu_ui_is_open();
+    in.radio_mode = radio.mode;
+    in.ft8_on = fs.state != FT8_RX_OFF;
+    in.wspr_on = wspr_rx_wanted();
+    in.owner = o705_rxmode_owner();
+    run = autoid_run(&in);
+    autoid_rx_want(run);
+    autoid_busy_text(&in, aid_busy, sizeof aid_busy);
+    if (run == AID_OFF || run == AID_MODE)
+        autoid_clear(&aid);
+    autoid_rx_status(&st);
+    if (st.seq != seq_seen) {
+        seq_seen = st.seq;
+        if (run != AID_OFF && autoid_mode_ok(st.mode)) {
+            int label = autoid_label(st.code, st.mode == RADIO_USB, st.dial_hz);
+            int width = label == AID_RTTY || label == AID_AFSK ? st.shift_hz : 0;
+
+            if (label != AID_NONE &&
+                autoid_in_passband(&st.side, st.freq_hz, st.freq_hz + width, st.pb_lo, st.pb_hi))
+                autoid_put(&aid, label, &st.side, st.dial_hz, st.freq_hz, st.shift_hz, aid_now());
+        }
+    }
+    autoid_expire(&aid, aid_now());
+}
+
+/* a label touched: its page, set to the signal (autoid_open). Receive
+ * pages only; the dial moves only when the signal is outside the page's
+ * tone range. */
+static void aid_open_page(int slot)
+{
+    struct autoid_side side;
+    struct autoid_open o;
+    const struct autoid_mark *m;
+
+    if (slot < 0 || slot >= AUTOID_MARKS || (m = &aid.m[slot])->label == AID_NONE)
+        return;
+    if (!radio_rx_side(&side.carrier, &side.lower, &side.bfo))
+        return;
+    autoid_open(m, radio.mode, rx_hz(), &side, cw_ui_pitch(), hell_ui_tone(), &o);
+    LOGI("mode label %d touched: page %s, tone %d, shift %d%s, dial moved %ld Hz", m->label, menu_nav_name(o.page),
+         o.tone_hz, o.shift_hz, o.reverse ? " (reverse)" : "", (long)o.move_hz);
+    if (o.page == P_NONE) {
+        if (o.note[0])
+            menu_ui_note(o.note);       /* PSK31 / PSK63: no decoder yet */
+        return;
+    }
+    if (o.move_hz)
+        radio_request((uint32_t)((int64_t)tuned() + o.move_hz), -1);
+    switch (o.page) {
+    case P_CW: cw_ui_tune(o.tone_hz); break;
+    case P_RTTY: rtty_ui_tune(o.tone_hz, o.shift_hz, o.reverse); break;
+    case P_HELL: hell_ui_tune(o.tone_hz); break;
+    case P_FT8: ft8_rx_set_ft4(o.ft4); break;
+    default: break;
+    }
+    menu_ui_show(o.page);
+    if (o.note[0])
+        menu_ui_note(o.note);
+}
+
+/* what the scope labels: FT8's calls, the mode labels, the note while
+ * they are paused; given to the scope when that changes (each new decode
+ * and each second, as the labels age) */
+#define SPOT_TEXT 20
+
+static void scope_spots(void)
+{
+    static TickType_t at;
+    static uint32_t seq_seen;
+    static struct { uint32_t hz, colour; int rank, tap; char text[SPOT_TEXT]; } shown[UI_SCOPE_SPOTS];
+    static char text[UI_SCOPE_SPOTS][SPOT_TEXT];
+    struct ft8_mark m[UI_SCOPE_SPOTS];
+    struct ui_spot sp[UI_SCOPE_SPOTS];
+    uint32_t seq = ft8_rx_seq(), now = aid_now();
+    int k, n, same, ft8_seen = 0;
+
+    if (aid_touched) {
+        int t = aid_touched;
+
+        aid_touched = 0;
+        aid_open_page(t - 1);
+    }
+    if (seq == seq_seen && xTaskGetTickCount() - at < pdMS_TO_TICKS(200) && ft8_spots_n >= 0)
+        return;
+    seq_seen = seq;
+    at = xTaskGetTickCount();
+    aid_poll();
+    k = ft8_spots(m, UI_SCOPE_SPOTS);
+    for (n = 0; n < k; n++) {
+        lv_snprintf(text[n], SPOT_TEXT, "%s", m[n].call);
+        sp[n].hz = m[n].hz;
+        sp[n].colour = m[n].kind == FT8_ME ? UI_RED : m[n].kind == FT8_CQ ? UI_GREEN : UI_CYAN;
+        sp[n].rank = m[n].rank;
+        sp[n].tap = 0;
+        ft8_seen = 1;
+    }
+    for (int i = 0; i < AUTOID_MARKS && n < UI_SCOPE_SPOTS; i++) {
+        const struct autoid_mark *a = &aid.m[i];
+        int age = autoid_age(a, now);
+
+        /* FT8's own calls there: no "FT8" over them */
+        if (age == AID_AGE_GONE || (ft8_seen && (a->label == AID_FT8 || a->label == AID_FT4Q)))
+            continue;
+        autoid_text(a->label, a->shift_hz, text[n], SPOT_TEXT);
+        sp[n].hz = a->rf_hz;
+        sp[n].colour = age == AID_AGE_FRESH ? AID_COLOUR : AID_COLOUR_FADE;
+        sp[n].rank = age == AID_AGE_FRESH ? AID_RANK : AID_RANK_FADE;
+        sp[n].tap = i + 1;
+        n++;
+    }
+    if (aid_busy[0] && n < UI_SCOPE_SPOTS) {
+        lv_snprintf(text[n], SPOT_TEXT, "%s", aid_busy);
+        sp[n].hz = rx_hz();
+        sp[n].colour = UI_DIM;
+        sp[n].rank = AID_NOTE_RANK;
+        sp[n].tap = 0;
+        n++;
+    }
+    same = n == ft8_spots_n;
+    for (int i = 0; i < n; i++) {
+        sp[i].text = text[i];
+        same = same && sp[i].hz == shown[i].hz && sp[i].colour == shown[i].colour && sp[i].rank == shown[i].rank &&
+               sp[i].tap == shown[i].tap && !strcmp(text[i], shown[i].text);
+    }
     if (same)
         return;
-    for (int i = 0; i < k; i++) {
-        shown[i] = m[i];
-        sp[i].hz = m[i].hz;
-        sp[i].text = shown[i].call;
-        sp[i].colour = m[i].kind == FT8_ME ? UI_RED : m[i].kind == FT8_CQ ? UI_GREEN : UI_CYAN;
-        sp[i].rank = m[i].rank;
+    for (int i = 0; i < n; i++) {
+        shown[i].hz = sp[i].hz;
+        shown[i].colour = sp[i].colour;
+        shown[i].rank = sp[i].rank;
+        shown[i].tap = sp[i].tap;
+        memcpy(shown[i].text, text[i], SPOT_TEXT);
     }
-    ft8_spots_n = k;
-    ui_scope_set_spots(scope, sp, k);
+    ft8_spots_n = n;
+    ui_scope_set_spots(scope, sp, n);
 }
 
 void radio_ui_update(void)
@@ -2199,10 +2360,12 @@ void radio_ui_update(void)
         }
     }
     if (scope && !demo)
-        ft8_spots();
+        scope_spots();                  /* FT8's calls, the mode labels */
+    else
+        aid_poll();                     /* no scope to label: the detector told so */
     if (scope && demo) {
         static const struct ui_spot spots[] = {
-            { 0, "DEMO", UI_AMBER, 0 },
+            { 0, "DEMO", UI_AMBER, 0, 0 },
         };
         struct ui_spot sp = spots[0];
 

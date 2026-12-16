@@ -156,3 +156,16 @@ void cw_ui_closed(void)
     c.p.root = 0;
     dig_rx_off();
 }
+
+void cw_ui_tune(int hz)
+{
+    pitch = dig_cw_pitch(hz);
+    autop = 0;
+    if (c.p.root)
+        set_pitch(pitch);
+}
+
+int cw_ui_pitch(void)
+{
+    return pitch;
+}

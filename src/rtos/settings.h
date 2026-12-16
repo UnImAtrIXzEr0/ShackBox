@@ -157,9 +157,13 @@ struct settings {
      * file that has it, and files before it (312 bytes) read 0: Manual, as
      * before. Only the choice is kept: no position or zone. */
     uint8_t utc_auto;
-    /* byte 315: padding, named so files saved from now hold 0 there; a
-     * field added later may use it */
-    uint8_t pad315;
+    /* SET > Function > Mode Labels on Scope: 1 ON, the mode detector's
+     * guesses labelled on the band scope (app/autoid.h); 0 OFF, the
+     * default. Byte 315 was named padding, 0 in every file that has it,
+     * and files before it (312 bytes) read 0: OFF. The last free byte of
+     * the 316: a field added later goes after it (the file grows, and
+     * older, shorter files read it as 0). */
+    uint8_t scope_labels;
 };
 
 /* the remote task, once the card is open: the newer good file, or the

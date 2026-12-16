@@ -1,7 +1,10 @@
 /* The receivers' shared work area (open705-modes,
  * crates/open705-ffi/src/rxmode_if.rs). FT8, FT4 and WSPR receive each
  * need most of a megabyte and only one runs at a time, so they share one
- * static area as large as the largest (WSPR's), not the sum.
+ * static area as large as the largest (WSPR's), not the sum. The mode
+ * detector (open705_detect.h, 262 kB) lives there too: it runs only while
+ * none of the others does, and its user should let go as soon as one of
+ * them is wanted.
  *
  * Claim it for a mode before using that mode's receiver, release it after.
  * While one mode holds it, a claim for another fails (O705_RXMODE_BUSY)
@@ -25,6 +28,7 @@ extern "C" {
 #define O705_RXMODE_FT8   1
 #define O705_RXMODE_FT4   2
 #define O705_RXMODE_WSPR  3
+#define O705_RXMODE_DETECT 4            /* the mode detector (open705_detect.h) */
 
 #define O705_RXMODE_BUSY  (-1)          /* another mode holds it (claim); not held by this mode (release) */
 #define O705_RXMODE_BAD   (-2)          /* not a mode */

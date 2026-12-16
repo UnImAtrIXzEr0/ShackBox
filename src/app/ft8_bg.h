@@ -8,7 +8,8 @@
  * frequencies (ft8_is_dial: FT8's, else FT4's, which says the mode), the
  * squelch not shut, and the receivers' shared work area (open705_rxmode.h)
  * left to it: while another of its users (WSPR's page) is turned on or
- * holds it, background decoding lets it go and waits. Receive only:
+ * holds it, background decoding lets it go and waits. The mode detector
+ * (the scope's mode labels, autoid_rx.h) gives the area way to it. Receive only:
  * nothing is sent, and the contact's sequencer (ft8_tx.h) is not told of
  * what it hears. */
 #ifndef FT8_BG_H
