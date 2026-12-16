@@ -87,6 +87,24 @@ static void test_bar_ft4(void)
     CHECK_EQ(b.left_s, 1);
 }
 
+/* TUNE's dial frequencies: one a band, FT8's and FT4's apart */
+static void test_dials(void)
+{
+    int n8, n4;
+    const uint32_t *t8 = ft8_dials(0, &n8), *t4 = ft8_dials(1, &n4);
+
+    CHECK_EQ(n8, 11);
+    CHECK_EQ(n4, 10);                   /* no 160 m */
+    CHECK_EQ(t8[2], 7074000u);
+    CHECK_EQ(t4[1], 7047500u);
+    CHECK(ft8_is_dial(14074000, 0));
+    CHECK(ft8_is_dial(14080000, 1));
+    CHECK(!ft8_is_dial(14080000, 0));   /* FT4's is not FT8's */
+    CHECK(!ft8_is_dial(14074000, 1));
+    CHECK(!ft8_is_dial(14074001, 0));
+    CHECK(!ft8_is_dial(0, 0));
+}
+
 static void test_rows(void)
 {
     char g[5];
@@ -234,6 +252,7 @@ int main(void)
 {
     test_bar();
     test_bar_ft4();
+    test_dials();
     test_rows();
     test_marks();
     test_labels();

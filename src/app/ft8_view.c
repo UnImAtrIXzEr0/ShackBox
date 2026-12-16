@@ -27,6 +27,36 @@ void ft8_bar_ms(int32_t utc_ms, int slot_ms, int rx_state, int on_air, int width
                 : FT8_BAR_WAIT;
 }
 
+/* the FT8 frequencies, one a band */
+static const uint32_t ft8_hz[] = {
+    1840000, 3573000, 7074000, 10136000, 14074000, 18100000, 21074000,
+    24915000, 28074000, 50313000, 144174000,
+};
+/* FT4's (no 160 m): the list asked for, NOT checked against a published
+ * table (WSJT-X's guide has none; its 2019 FT4 paper gave 3.595, 7.090 and
+ * 14.140 for the first, experimental FT4) */
+static const uint32_t ft4_hz[] = {
+    3575000, 7047500, 10140000, 14080000, 18104000, 21140000,
+    24919000, 28180000, 50318000, 144170000,
+};
+
+const uint32_t *ft8_dials(int ft4, int *n)
+{
+    *n = ft4 ? (int)(sizeof ft4_hz / sizeof ft4_hz[0]) : (int)(sizeof ft8_hz / sizeof ft8_hz[0]);
+    return ft4 ? ft4_hz : ft8_hz;
+}
+
+int ft8_is_dial(uint32_t hz, int ft4)
+{
+    int n;
+    const uint32_t *t = ft8_dials(ft4, &n);
+
+    for (int i = 0; i < n; i++)
+        if (t[i] == hz)
+            return 1;
+    return 0;
+}
+
 /* @a and @b the same text */
 static int same(const char *a, const char *b)
 {

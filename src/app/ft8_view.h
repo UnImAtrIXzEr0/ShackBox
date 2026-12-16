@@ -28,6 +28,13 @@ void ft8_bar(int32_t utc_ms, int rx_state, int on_air, int width, struct ft8_bar
  * the slot's length rounded up (8 for FT4) */
 void ft8_bar_ms(int32_t utc_ms, int slot_ms, int rx_state, int on_air, int width, struct ft8_bar *out);
 
+/* ---- the dial frequencies (USB) the page's TUNE picks from, one a band
+ * (the band keys' ranges pick): FT8's, or FT4's with @ft4; the table's
+ * length into *@n */
+const uint32_t *ft8_dials(int ft4, int *n);
+/* 1: @hz is one of them */
+int ft8_is_dial(uint32_t hz, int ft4);
+
 /* ---- the rows */
 enum ft8_kind {
     FT8_PLAIN,

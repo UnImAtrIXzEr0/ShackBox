@@ -53,19 +53,6 @@ static uint16_t wf_px[WF_H * WF_W];
 static uint16_t palette[256];
 static int wf_hidden;                  /* a tap on the waterfall hides it, more rows; kept */
 
-/* the FT8 frequencies, one a band (the band keys' ranges pick) */
-static const uint32_t ft8_hz[] = {
-    1840000, 3573000, 7074000, 10136000, 14074000, 18100000, 21074000,
-    24915000, 28074000, 50313000, 144174000,
-};
-/* FT4's (no 160 m): the list asked for, NOT checked against a published
- * table (WSJT-X's guide has none; its 2019 FT4 paper gave 3.595, 7.090 and
- * 14.140 for the first, experimental FT4) */
-static const uint32_t ft4_hz[] = {
-    3575000, 7047500, 10140000, 14080000, 18104000, 21140000,
-    24919000, 28180000, 50318000, 144170000,
-};
-
 static struct {
     lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *call[ROWS], *msg[ROWS], *km[ROWS];
     lv_obj_t *status, *tx_status, *freq, *mode, *wf, *mark, *scale[4], *bar, *scale_tap, *mode_key;
@@ -105,15 +92,14 @@ static uint32_t row_seq(int r)
 
 static void on_tune(lv_event_t *e)
 {
-    int ft4 = ft8_rx_ft4();
-    const uint32_t *tab = ft4 ? ft4_hz : ft8_hz;
-    unsigned n = ft4 ? sizeof ft4_hz / sizeof ft4_hz[0] : sizeof ft8_hz / sizeof ft8_hz[0];
+    int ft4 = ft8_rx_ft4(), n;
+    const uint32_t *tab = ft8_dials(ft4, &n);
     uint32_t lo, hi, hz = ft4 ? 7047500 : 7074000;     /* outside the bands: 40 m, the busiest at night */
     char t[40];
 
     (void)e;
     if (radio_ui_band_edges(tuned_hz(), &lo, &hi))
-        for (unsigned i = 0; i < n; i++)
+        for (int i = 0; i < n; i++)
             if (tab[i] >= lo && tab[i] <= hi)
                 hz = tab[i];
     if (!radio_can_tune(hz) || !radio_mode_ok(RADIO_USB, hz))
