@@ -33,6 +33,7 @@
 #include "dig_rx.h"
 #include "ft8_rx.h"
 #include "aprs_rx.h"
+#include "hell_rx.h"
 #include "gps.h"
 #include "refcal.h"
 #include "radio_ui.h"
@@ -287,6 +288,7 @@ static void audio_sample(int16_t s)
     ft8_rx_sample(s);
     dig_rx_sample(s);
     aprs_rx_sample(s);
+    hell_rx_sample(s);                  /* MENU > DIGITAL > HELL */
     audio_ui_sample(s);                 /* MENU > AUDIO */
     rec_sample(s);                      /* MENU > RECORD */
 }
