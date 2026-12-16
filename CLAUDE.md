@@ -28,6 +28,19 @@ keys up waits for Bruce at the bench with the dummy load. Never post to
 va3bpf/Open705 or make a release without asking. Mark each item done here
 with what was tested and what was not.
 
+**Keep testing; broken things go on the list (Bruce, 2026-12-16):** keep
+testing what is built (the nightly UI run on the radio, receive checks,
+host tests) and look for features that are not connected or not finished
+(a menu that goes nowhere, a page with no data source, a setting nothing
+reads). Every time a test on the radio finds something broken or not
+working, retest it once on its own to make sure it is real (not test
+setup), then add it to the top of the Ideas list as a "Fix:" item (what
+broke, how to repeat it, screenshot or log, build), ahead of new features,
+and fix it with a test that fails without the fix. Mark it fixed in place
+with the commit and the radio retest. Fixes are not added to the website's
+workbench list unless Bruce says so. Never transmit to test: anything that
+needs keying waits for Bruce at the bench with the dummy load.
+
 **Ideas progress on the website (Bruce, 2026-12-16):** shackbox.app has an
 "On the workbench" section (site/index.html, `#idea-list`) listing every
 idea with Planned / In progress / Added; home.js counts them. Keep it in
