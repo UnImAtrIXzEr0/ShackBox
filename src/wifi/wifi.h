@@ -76,6 +76,7 @@ struct wifi_status {
 
 void wifi_init(void);                   /* main: the task */
 void wifi_status(struct wifi_status *s);        /* any task: a copy */
+uint32_t wifi_address(int *on);         /* any task: ours (host order) while connected, else 0; *on the switch */
 
 /* any task: asks; the Wi-Fi task does it, and the card gets the change */
 void wifi_set_on(int on);

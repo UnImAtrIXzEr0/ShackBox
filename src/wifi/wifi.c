@@ -23,6 +23,7 @@
 #include "remote.h"
 #include "netcon.h"
 #include "web.h"
+#include "udp_peer.h"
 #include "nwp.h"
 #include "wifi.h"
 #include <ti/drivers/net/wifi/simplelink.h>
@@ -193,6 +194,7 @@ static void stop(int keep_power)
         running = 0;
     }
     netcon_lost();
+    udp_peer_lost();
     if (!keep_power)
         nwp_power(0);
     rx_stat_on = 0;
@@ -492,6 +494,7 @@ static void wifi_task(void *arg)
             set_power_save(cfg.power_save);
         /* serving the network console: its sl_Select is the wait */
         busy = netcon_poll(st.state == WIFI_CONNECTED);
+        busy |= udp_peer_poll(st.state == WIFI_CONNECTED);      /* the hotspot (udp_peer.h) */
         if (netcon_listening() != con_listening || netcon_client() != con_client) {
             con_listening = netcon_listening();     /* for the WLAN page */
             con_client = netcon_client();
@@ -513,6 +516,18 @@ void wifi_init(void)
         started = 1;
         xTaskCreate(wifi_task, "wifi", 2048, 0, 1, 0);
     }
+}
+
+uint32_t wifi_address(int *on)
+{
+    uint32_t ip;
+
+    taskENTER_CRITICAL();
+    ip = st.state == WIFI_CONNECTED ? st.ip : 0;
+    if (on)
+        *on = cfg.on;
+    taskEXIT_CRITICAL();
+    return ip;
 }
 
 void wifi_status(struct wifi_status *s)

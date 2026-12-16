@@ -39,7 +39,8 @@ enum hs_link {
 
 struct hs_call {
     char my[9], sfx[5], ur[9], rpt1[9], rpt2[9], msg[21];
-    char clock[12];                     /* the local time it began ("12:34:56"), "" unknown */
+    char clock[16];                     /* the local time it began ("12:34:56"), "--" unknown */
+    char utc[12];                       /* the same in UTC */
     uint32_t start_ms, dur_ms;          /* dur_ms: while it is on, so far */
     int active;
 };
@@ -53,6 +54,9 @@ struct hs_status {
     uint32_t ip;                        /* its address, host order; 0 not known */
     const char *why;                    /* the last failure; "" none */
     uint32_t retry_s;                   /* HS_WAITING, HS_NO_ADDRESS: seconds to the next try */
+    uint32_t linked_s;                  /* HS_LINKED: for how long */
+    int wifi_on;                        /* the Wi-Fi switch (the hotspot never turns it on) */
+    uint32_t my_ip;                     /* the radio's address while connected, else 0 */
     int have_last;
     struct hs_call last;                /* the last call heard, or the one now */
     int recent_n;

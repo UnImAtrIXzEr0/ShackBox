@@ -225,7 +225,7 @@ static const char *link_word(const struct hs_status *s)
     case HS_OFF:        return "not linked";
     case HS_NO_CALL:    return "Set My Call first (SET > My Station)";
     case HS_NO_REF:     return "choose a reflector";
-    case HS_NO_WIFI:    return "Wi-Fi not connected";
+    case HS_NO_WIFI:    return s->wifi_on ? "Wi-Fi not connected" : "Wi-Fi is off";
     case HS_RESOLVING:  return "finding the reflector...";
     case HS_NO_ADDRESS: return "reflector name not found";
     case HS_LINKING:    return "linking...";
@@ -257,7 +257,10 @@ void hotspot_ui_update(void)
     p.shown = s.changes;
     p.shown_s = sec;
     /* the link */
-    if (s.link == HS_LINKED || s.link == HS_LINKING)
+    if (s.link == HS_LINKED)
+        lv_snprintf(t, sizeof t, "%s  %s %c  %lu:%02lu", link_word(&s), s.ref, s.mod,
+                    (unsigned long)(s.linked_s / 60), (unsigned long)(s.linked_s % 60));
+    else if (s.link == HS_LINKING)
         lv_snprintf(t, sizeof t, "%s  %s %c", link_word(&s), s.ref, s.mod);
     else
         lv_snprintf(t, sizeof t, "%s", link_word(&s));
@@ -265,7 +268,7 @@ void hotspot_ui_update(void)
     lv_obj_set_style_text_color(p.link_val, ui_c(s.link == HS_LINKED ? UI_GREEN :
                                                  s.link == HS_NO_CALL || s.link == HS_NO_ADDRESS ? UI_AMBER : UI_FG), 0);
     if (!s.started)
-        lv_snprintf(t, sizeof t, "starting...");
+        lv_snprintf(t, sizeof t, "could not start: no memory (see the log)");
     else if (s.link == HS_WAITING || (s.link == HS_NO_ADDRESS && s.retry_s))
         lv_snprintf(t, sizeof t, "%s; again in %lu s", s.why[0] ? s.why : "failed", (unsigned long)s.retry_s);
     else if (s.ip)

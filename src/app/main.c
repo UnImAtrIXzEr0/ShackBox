@@ -61,6 +61,7 @@
 #include "usb.h"
 #include "watchdog.h"
 #include "wifi.h"
+#include "hotspot.h"
 #include "netcon.h"
 #include "web.h"
 
@@ -297,6 +298,7 @@ void app_switch_off(void)
 {
     gps_off_wait(6000);                 /* the GNSS receiver stopped and saved, as stock */
     bt_off_wait(2500);                  /* the BT module told and off first, as stock */
+    hotspot_off_wait(1000);             /* the reflector told: unlinked (if the hotspot ran) */
     wifi_off_wait(3000);                /* the Wi-Fi module stopped (sl_Stop), as stock */
     vTaskSuspendAll();                  /* nobody else draws or touches USB now */
     charger_switch_off();               /* the CHARGE LED off; the charger goes on as set */
@@ -319,6 +321,7 @@ void app_switch_off(void)
  * what was said until then */
 void app_leaving(void)
 {
+    hotspot_off_wait(1000);             /* the reflector told: unlinked */
     wifi_leave_wait(3000);
     wifi_file_poll();
     memory_flush();
