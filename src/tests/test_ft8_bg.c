@@ -73,6 +73,11 @@ static void test_mode(void)
     CHECK_EQ(ft8_bg_mode(&in), FT8_BG_FT8);
     in.owner = O705_RXMODE_WSPR;
     CHECK_EQ(ft8_bg_mode(&in), FT8_BG_OFF);
+    in.owner = O705_RXMODE_DETECT;      /* the scope's mode labels: they give way */
+    CHECK_EQ(ft8_bg_mode(&in), FT8_BG_FT8);
+    in.dial_hz = 14080000;              /* ... on an FT4 dial too */
+    CHECK_EQ(ft8_bg_mode(&in), FT8_BG_FT4);
+    in.dial_hz = 14074000;
     in.owner = 7;                       /* a user added later */
     CHECK_EQ(ft8_bg_mode(&in), FT8_BG_OFF);
     in = base();
