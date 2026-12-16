@@ -44,6 +44,13 @@ int dv_same_caller(const struct call_entry *a, const struct call_entry *b);
  * them), the others kept in order; the new count */
 int dv_keep_latest(struct call_entry *list, int n, const struct call_entry *e);
 
+/* SET > DV Repeater Monitor Set: the repeater's input, @shift
+ * (dv_rpt_shift_khz[]'s index; another: the first) from its output @hz;
+ * 0 if below 0 Hz or over 4 GHz */
+#define DV_RPT_SHIFTS 6
+extern const int dv_rpt_shift_khz[DV_RPT_SHIFTS];      /* -600, +600, -1600, +1600, -5000, +5000 */
+uint32_t dv_rpt_input(uint32_t hz, int shift);
+
 /* What the receiver works with: set by the GUI task (dv_set_apply), read
  * by the D-STAR receiver's task (dv_set_read). seq is odd while it is
  * being changed (one core: the reader tries again). */

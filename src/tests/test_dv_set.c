@@ -137,8 +137,24 @@ static void test_cfg(void)
     dv_rx_cfg.seq++;
 }
 
+static void test_rpt(void)
+{
+    CHECK_EQ(dv_rpt_input(145250000u, 0), 144650000u);
+    CHECK_EQ(dv_rpt_input(145250000u, 1), 145850000u);
+    CHECK_EQ(dv_rpt_input(439500000u, 4), 434500000u);
+    CHECK_EQ(dv_rpt_input(439500000u, 5), 444500000u);
+    CHECK_EQ(dv_rpt_input(1293000000u, 2), 1291400000u);
+    CHECK_EQ(dv_rpt_input(145250000u, 99), 144650000u);         /* out of range: the first */
+    CHECK_EQ(dv_rpt_input(145250000u, -1), 144650000u);
+    CHECK_EQ(dv_rpt_input(500000u, 0), 0u);                     /* below 0 Hz */
+    CHECK_EQ(dv_rpt_input(600000u, 0), 0u);                     /* 0 Hz */
+    CHECK_EQ(dv_rpt_input(0, 1), 0u);
+    CHECK_EQ(dv_rpt_input(3999500000u, 5), 0u);                 /* past 4 GHz */
+}
+
 int main(void)
 {
+    test_rpt();
     test_to_me();
     test_sql();
     test_caller();

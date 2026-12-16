@@ -102,6 +102,20 @@ int dv_keep_latest(struct call_entry *list, int n, const struct call_entry *e)
     return k;
 }
 
+const int dv_rpt_shift_khz[DV_RPT_SHIFTS] = { -600, 600, -1600, 1600, -5000, 5000 };
+
+uint32_t dv_rpt_input(uint32_t hz, int shift)
+{
+    int64_t in;
+
+    if (shift < 0 || shift >= DV_RPT_SHIFTS)
+        shift = 0;
+    if (!hz)
+        return 0;
+    in = (int64_t)hz + (int64_t)dv_rpt_shift_khz[shift] * 1000;
+    return in <= 0 || in > 4000000000LL ? 0 : (uint32_t)in;
+}
+
 void dv_set_apply(int dsql, const char *my)
 {
     int i = 0;
