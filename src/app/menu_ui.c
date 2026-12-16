@@ -19,6 +19,7 @@
 #include "cw_ui.h"
 #include "rtty_ui.h"
 #include "aprs_ui.h"
+#include "bbs_ui.h"
 #include "others_ui.h"
 #include "display_ui.h"
 #include "sdcard_ui.h"
@@ -313,7 +314,7 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 /* ------------------------------------------------------------ the pages */
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
-            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC };
+            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC, P_BBS };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI)
 
@@ -324,6 +325,7 @@ static const struct { const char *name, *what; enum page page; } digi_modes[] = 
     { "RTTY", "decoder", P_RTTY },
     { "WSPR", "receive: coming", P_NONE },
     { "APRS", "receive, 144.390", P_APRS },
+    { "BBS", "monitor, mail; TX locked", P_BBS },
 };
 #define N_DIGI ((int)(sizeof digi_modes / sizeof digi_modes[0]))
 
@@ -567,6 +569,12 @@ static void build_aprs(void)
 {
     pg.root = frame(0, "APRS");
     aprs_ui_build(pg.root, BAR_H, digi_exit);
+}
+
+static void build_bbs(void)
+{
+    pg.root = frame(0, "BBS");
+    bbs_ui_build(pg.root, BAR_H, digi_exit);
 }
 
 static void build_audio(void)
@@ -1022,6 +1030,10 @@ int menu_ui_input(const struct input_event *e)
         aprs_ui_dial(e->value);         /* MULTI: the list, or the radar's range */
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_BBS) {
+        bbs_ui_dial(e->value);          /* MULTI: the pick, or scrolling */
+        return 1;
+    }
     if (e->type == INPUT_DIAL)
         return 1;                       /* the other knobs: nothing under a page */
     if (e->type != INPUT_KEY)
@@ -1041,7 +1053,7 @@ int menu_ui_input(const struct input_event *e)
         else if (pg.at == P_WLAN) {
             if (!wifi_ui_back())        /* the list or the keyboard first */
                 want(P_SET);
-        } else if (pg.at == P_FT8 || pg.at == P_CW || pg.at == P_RTTY || pg.at == P_APRS)
+        } else if (pg.at == P_FT8 || pg.at == P_CW || pg.at == P_RTTY || pg.at == P_APRS || pg.at == P_BBS)
             want(P_DIGI);
         else if (pg.at == P_GPS || pg.at == P_DIGI)
             want(P_MENU2);
@@ -1069,6 +1081,8 @@ int menu_ui_input(const struct input_event *e)
             memory_ui_push();
         else if (pg.at == P_FT8)
             ft8_ui_push();              /* answer the decode picked */
+        else if (pg.at == P_BBS)
+            bbs_ui_push();              /* the message picked opened */
         return 1;
     default:
         return 0;                       /* the others go on to the main screen */
@@ -1117,6 +1131,8 @@ void menu_ui_update(int dv)
             rtty_ui_closed();
         if (pg.at == P_APRS)
             aprs_ui_closed();
+        if (pg.at == P_BBS)
+            bbs_ui_closed();
         if (pg.at == P_METER)
             meter_ui_closed();
         if (pg.at == P_SWR)
@@ -1172,6 +1188,8 @@ void menu_ui_update(int dv)
                 build_rtty();
             else if (pg.at == P_APRS)
                 build_aprs();
+            else if (pg.at == P_BBS)
+                build_bbs();
             else if (pg.at == P_METER)
                 build_meter();
             else if (pg.at == P_SWR)
@@ -1226,6 +1244,8 @@ void menu_ui_update(int dv)
         rtty_ui_update();
     if (pg.at == P_APRS)
         aprs_ui_update();
+    if (pg.at == P_BBS)
+        bbs_ui_update();
     if (pg.at == P_METER)
         meter_ui_update();
     if (pg.at == P_SWR)

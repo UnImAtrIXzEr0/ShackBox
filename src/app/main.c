@@ -63,6 +63,7 @@
 #include "wifi.h"
 #include "netcon.h"
 #include "web.h"
+#include "bbs.h"
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
@@ -454,6 +455,7 @@ static void card_poll(void)
     mpad_poll();
     sdcard_poll();                      /* SET > SD Card's jobs */
     rec_poll();                         /* MENU > RECORD: the recording to the card */
+    bbs_card_poll();                    /* MENU > DIGITAL > BBS: its mail (nothing until opened) */
 }
 
 
