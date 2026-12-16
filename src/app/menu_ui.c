@@ -50,6 +50,7 @@
 #include "hotspot_ui.h"
 #include "keys.h"
 #include "menu_ui.h"
+#include "entry.h"
 #include "popup.h"
 #include "settings.h"
 #include "theme.h"
@@ -270,7 +271,8 @@ static void on_icon_draw(lv_event_t *e)
 
 /* ------------------------------------------------------------ what the pages hold */
 
-enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD, A_AUDIO, A_RECORD, A_CS, A_DVMEM, A_REPLY, A_DTMF, A_PICTURE, A_HOTSPOT };
+enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD, A_AUDIO, A_RECORD, A_CS, A_DVMEM, A_REPLY, A_DTMF, A_PICTURE, A_HOTSPOT,
+           A_MYST };
 
 struct tile_def {
     const char *name;
@@ -297,11 +299,15 @@ static const char *const set_groups[] = {
     "QSO/RX Log", "Connectors", "Display", "Time Set", "Bluetooth Set", "WLAN Set", "SD Card", "Others",
     "Battery",                          /* not stock's: charging while on, what the charger measures */
     "DV Modes",                         /* not stock's: DMR, YSF, P25, NXDN, M17 (P_DVM) */
+    /* not stock's: upstream's "My Station" (the DV modes' call sign and
+     * IDs, P_MYST); stock's "My Station" above is ours (P_STATION) */
+    "DV My Station",
 };
 #define N_SET ((int)(sizeof set_groups / sizeof set_groups[0]))
 
 #define SET_FUNC 1                      /* "Function": its page (P_FUNC) */
 #define SET_DVM 14                      /* "DV Modes": its list (P_DVM), a page a mode (P_DVMODE) */
+#define SET_MYST 15                     /* "DV My Station": its list (P_MYST) */
 #define SET_TIME 8                      /* "Time Set": its page (P_TIME) */
 #define SET_WLAN 10                     /* "WLAN Set": its page (P_WLAN, wifi_ui.c) */
 #define SET_BATT 13                     /* "Battery": its page (P_BATT, battery_ui.c) */
@@ -317,7 +323,7 @@ static const char *const set_groups[] = {
 #define SET_DVRPT 4                     /* "DV Repeater Monitor Set": its page (P_DVRPT, dv_rpt_ui.c) */
 
 /* FUNCTION's rows */
-enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_PTT_LOCK, F_TOT, F_TXPROT, F_N };
+enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_PTT_LOCK, F_TOT, F_TXPROT, F_RDS, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const char *const func_not_yet[] = {
     [F_BEEP] = "Beep Level",            /* no beep sound is made */
@@ -335,10 +341,11 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
             P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC,
-            P_DVM, P_DVMODE, P_CS, P_DVMEM, P_DVSET, P_DVRPT, P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_BBS, P_HELL, P_SSTV, P_HOME, P_WSPR };
+            P_DVM, P_DVMODE, P_CS, P_DVMEM, P_DVSET, P_DVRPT, P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_BBS, P_HELL, P_SSTV, P_HOME, P_WSPR,
+            P_MYST };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI \
-                    || (p) == P_DVM)
+                    || (p) == P_DVM || (p) == P_MYST)
 
 /* MENU > DIGITAL: the digital modes, each its page (P_NONE: not here yet) */
 static const struct { const char *name, *what; enum page page; } digi_modes[] = {
@@ -443,6 +450,7 @@ static void act(enum act a, const char *name)
     case A_DTMF: want(P_DTMF); break;
     case A_PICTURE: want(P_PIC); break;
     case A_HOTSPOT: want(P_HOTSPOT); break;
+    case A_MYST: pg.sel = pg.top = 0; want(P_MYST); break;
     default:
         lv_snprintf(t, sizeof t, "%s: not yet", name);
         menu_ui_note(t);
@@ -474,7 +482,7 @@ static void dvm_exit_to_set(void)
 static void on_return(lv_event_t *e)
 {
     (void)e;
-    if (pg.at == P_TIME || pg.at == P_FUNC)
+    if (pg.at == P_TIME || pg.at == P_FUNC || pg.at == P_MYST)
         want(P_SET);
     else if (pg.at == P_DVM)
         dvm_exit_to_set();
@@ -513,7 +521,6 @@ static lv_obj_t *key(lv_obj_t *parent, int x, int y, int w, int h, lv_event_cb_t
     lv_obj_t *k = ui_box(parent, x, y, w, h);
 
     ui_tile_style(k, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, arg);
     return k;
@@ -874,6 +881,10 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = "TX Protection";
         lv_snprintf(t, size, "%s", tx_guard_latched() == TXG_OK ? "OK" : tx_guard_why_text(tx_guard_latched()));
         return 0;
+    case F_RDS:                         /* WFM's station name and text, top line */
+        *name = "RDS";
+        lv_snprintf(t, size, "%s", s.rds_off ? "OFF" : "ON");
+        return 0;
     default:
         *name = i < F_N ? func_not_yet[i] : "";
         lv_snprintf(t, size, "not yet");
@@ -928,6 +939,10 @@ static void func_open(int i)
         }
         break;
     }
+    case F_RDS:
+        s.rds_off = !s.rds_off;
+        settings_set(&s);
+        break;
     default:
         if (i < F_N) {
             char t[40];
@@ -936,6 +951,117 @@ static void func_open(int i)
             menu_ui_note(t);
         }
         break;
+    }
+}
+
+/* ------------------------------------------------------------ My Station */
+
+/* SET > My Station: who we are on the air, kept in the settings. The call
+ * sign (and D-STAR's note to it) goes out in D-STAR, M17 and YSF; the IDs in
+ * DMR, NXDN and P25. Not set (empty, 0): those modes do not transmit
+ * (menu_ui_tx_missing). */
+enum { MY_CALL, MY_NOTE, MY_DMR, MY_NXDN, MY_P25, MY_N };
+static const char *const my_names[MY_N] = {
+    "My Call Sign", "My Call Note (D-STAR)", "DMR ID", "NXDN ID", "P25 Unit ID",
+};
+static const uint32_t my_max[MY_N] = { 0, 0, 16776415, 65519, 16777215 };
+static int my_editing;                  /* the row whose entry is open */
+
+static uint32_t my_id(const struct settings *s, int i)
+{
+    return i == MY_DMR ? s->dmr_id : i == MY_NXDN ? s->nxdn_id : s->p25_id;
+}
+
+/* the row's value as shown: "VA3BPF", "3027527"; "-" not set */
+static void my_value(char *t, int size, int i)
+{
+    struct settings s;
+
+    settings_get(&s);
+    if (i == MY_CALL || i == MY_NOTE)
+        lv_snprintf(t, size, "%s", (i == MY_CALL ? s.my_call : s.my_note)[0]
+                    ? (i == MY_CALL ? s.my_call : s.my_note) : "-");
+    else if (my_id(&s, i))
+        lv_snprintf(t, size, "%lu", (unsigned long)my_id(&s, i));
+    else
+        lv_snprintf(t, size, "-");
+}
+
+/* the entry's ENT: the value kept, if it may be */
+static void my_done(const char *text)
+{
+    struct settings s;
+    int i = my_editing, n = 0;
+    char t[48];
+
+    settings_get(&s);
+    if (i == MY_CALL || i == MY_NOTE) {
+        char *to = i == MY_CALL ? s.my_call : s.my_note;
+        int size = i == MY_CALL ? (int)sizeof s.my_call : (int)sizeof s.my_note;
+
+        while (text[n] && n < size - 1) {
+            to[n] = text[n];
+            n++;
+        }
+        while (n > 0 && to[n - 1] == ' ')       /* no spaces at the end */
+            n--;
+        while (n < size)
+            to[n++] = 0;
+    } else {
+        uint32_t v = 0;
+
+        for (; text[n]; n++)
+            v = v * 10 + (uint32_t)(text[n] - '0');
+        if (n && (v < 1 || v > my_max[i] || n > 8)) {
+            lv_snprintf(t, sizeof t, "%s: 1 .. %lu", my_names[i], (unsigned long)my_max[i]);
+            menu_ui_note(t);
+            return;
+        }
+        if (i == MY_DMR)
+            s.dmr_id = v;
+        else if (i == MY_NXDN)
+            s.nxdn_id = (uint16_t)v;
+        else
+            s.p25_id = v;
+    }
+    settings_set(&s);
+}
+
+static void my_open(int i)
+{
+    struct settings s;
+    char t[12];
+
+    settings_get(&s);
+    my_editing = i;
+    if (i == MY_CALL || i == MY_NOTE) {
+        ui_entry_open(i == MY_CALL ? "MY CALL SIGN" : "MY CALL NOTE", UI_ENTRY_CALL,
+                      i == MY_CALL ? s.my_call : s.my_note, i == MY_CALL ? 8 : 4, my_done);
+    } else {
+        if (my_id(&s, i))
+            lv_snprintf(t, sizeof t, "%lu", (unsigned long)my_id(&s, i));
+        else
+            t[0] = 0;
+        ui_entry_open(my_names[i], UI_ENTRY_DIGITS, t, i == MY_NXDN ? 5 : 8, my_done);
+    }
+}
+
+const char *menu_ui_tx_missing(int mode)
+{
+    struct settings s;
+
+    settings_get(&s);
+    switch (mode) {
+    case RADIO_DV: case RADIO_M17: case RADIO_YSF:
+        return s.my_call[0] ? 0 : "MY CALL";
+    case RADIO_DMR:
+        return s.dmr_id ? 0 : "DMR ID";
+    case RADIO_NXDN48: case RADIO_NXDN96:
+        return s.nxdn_id ? 0 : "NXDN ID";
+    case RADIO_P25:
+        return s.p25_id ? 0 : "P25 ID";
+    default:
+        return 0;
     }
 }
 
@@ -959,6 +1085,10 @@ static void list_open(int i)
         want(P_DVMODE);
         return;
     }
+    if (pg.at == P_MYST) {
+        my_open(i);
+        return;
+    }
     if (pg.at == P_DIGI) {
         if (digi_modes[i].page != P_NONE) {
             want(digi_modes[i].page);
@@ -973,9 +1103,9 @@ static void list_open(int i)
             want(set_page(i));
             return;
         }
-        if (i == SET_TIME || i == SET_FUNC || i == SET_DVM) {
+        if (i == SET_TIME || i == SET_FUNC || i == SET_DVM || i == SET_MYST) {
             pg.sel = pg.top = 0;
-            want(i == SET_TIME ? P_TIME : i == SET_FUNC ? P_FUNC : P_DVM);
+            want(i == SET_TIME ? P_TIME : i == SET_FUNC ? P_FUNC : i == SET_DVM ? P_DVM : P_MYST);
             return;
         }
         lv_snprintf(t, sizeof t, "%s: not yet", set_groups[i]);
@@ -1024,9 +1154,9 @@ static void build_list(enum page p)
     pg.list_x = x;
     pg.root = frame(x, p == P_QUICK ? "QUICK MENU" : p == P_TIME ? "TIME SET"
                        : p == P_FUNC ? "FUNCTION" : p == P_DIGI ? "DIGITAL"
-                       : p == P_DVM ? "DV MODES" : "SET");
+                       : p == P_DVM ? "DV MODES" : p == P_MYST ? "DV MY STATION" : "SET");
     pg.n = p == P_QUICK ? (pg.dv ? Q_N : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
-           : p == P_DIGI ? N_DIGI : p == P_DVM ? DVMODE_N : N_SET;
+           : p == P_DIGI ? N_DIGI : p == P_DVM ? DVMODE_N : p == P_MYST ? MY_N : N_SET;
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b = ui_box(pg.root, 0, BAR_H + r * rh, w, rh);
 
@@ -1116,6 +1246,10 @@ static void list_update(void)
             } else if (pg.at == P_FUNC) {
                 grey = func_row(i, &name, t, sizeof t);
                 value = t;
+            } else if (pg.at == P_MYST) {
+                name = my_names[i];
+                my_value(t, sizeof t, i);
+                value = t;
             } else if (pg.at == P_SET) {
                 name = set_groups[i];
             } else if (pg.at == P_DIGI) {
@@ -1175,6 +1309,11 @@ int menu_ui_input(const struct input_event *e)
 {
     if (pg.at == P_NONE)
         return 0;
+    if (ui_popup_is_open() && pg.at == P_MYST) {        /* the entry over My Station */
+        if (e->type == INPUT_KEY && e->value && e->id == KEY_EXIT)
+            ui_popup_close();
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MAIN) {
         static int counts;              /* a step a detent (4 counts) */
 
@@ -1253,7 +1392,7 @@ int menu_ui_input(const struct input_event *e)
             ;                           /* the keyboard or the RX>CS list closed first */
         else if (pg.at == P_DTMF && dtmf_ui_back())
             ;                           /* the keypad closed first */
-        else if (pg.at == P_TIME || pg.at == P_FUNC || is_set_page(pg.at))
+        else if (pg.at == P_TIME || pg.at == P_FUNC || pg.at == P_MYST || is_set_page(pg.at))
             want(P_SET);
         else if (pg.at == P_REF)
             want(P_FUNC);

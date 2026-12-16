@@ -126,6 +126,11 @@ int status_command(int w)
                    should stay 0x10000
          DB000072  the transmit source 4's state (txsrc.h: 0 off, 1
                    idle, 2 fading in, 3 live, 4 fading out) + 0x10000
+         DB000074  rf.c's rf_rd: the last register read back (6B word)
+                   (upstream's DB000070; 70..72 are the limiter's here)
+         DB000075  SPORT4A's DMA index (IISP4A) + 0x40000000
+         DB000076  SPORT4B's (IISP4B) + 0x40000000
+         DB000077  SPCTL4 (SPORT4's control) + 0x40000000, low 30 bits
          DB0001F0  (no answer) main.c's maxima cleared
          DB0001F1  (no answer) the debug answers end: the next poll gets
                    the S-meter again (drivers/radio.c, after DB000025) */
@@ -137,6 +142,15 @@ int status_command(int w)
       dbg_word = (int)(lim_least() * 32768.0f) + 0x10000;
     } else if (k == 0x71) {
       dbg_word = lim_guard_hits + 0x10000;
+    } else if (k == 0x75) {
+      dbg_word = (REG(0x0840) & 0xFFFFF) | 0x40000000;
+    } else if (k == 0x76) {
+      dbg_word = (REG(0x0844) & 0xFFFFF) | 0x40000000;
+    } else if (k == 0x77) {
+      dbg_word = (REG(0x0800) & 0x3FFFFFFF) | 0x40000000;
+    } else if (k == 0x74) {
+      extern volatile int rf_rd;        /* rf.c */
+      dbg_word = rf_rd;
     } else if (k == 0x20) {
       dbg_word = backlog_max;
     } else if (k == 0x21) {

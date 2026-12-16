@@ -116,6 +116,23 @@ struct settings {
      * saved then hold whatever it had there, so they are not used */
     uint8_t old_padding7[3];
     uint8_t tx_tot_min;                 /* SET > Function > Time-Out Timer, minutes 1..30; 0 the default, 3 (tx_guard.h) */
+    /* bytes 277..279 were the struct's padding after tx_tot_min: files
+     * saved then hold whatever it had there, so they are not used */
+    uint8_t old_padding8[3];
+    /* SET > My Station (app/menu_ui.c): who we are on the air; empty or 0
+     * is not set, and the modes that need it do not transmit. (Upstream
+     * has these from byte 132; here they come after our own fields, so the
+     * files saved before keep their layout: my_call starts at 280.) */
+    char my_call[9];                    /* D-STAR, M17, YSF: up to 8 characters, NUL-ended */
+    char my_note[5];                    /* D-STAR's MY2 (the call sign's note): up to 4 */
+    /* bytes 294..295 are padding before dmr_id: files saved from now hold
+     * whatever it has, so they are not used */
+    uint8_t old_padding9[2];
+    uint32_t dmr_id;                    /* 1 .. 16776415 */
+    uint32_t p25_id;                    /* the P25 unit ID, 1 .. 16777215 */
+    uint16_t nxdn_id;                   /* 1 .. 65519 */
+    uint8_t rds_off;                    /* 1: no RDS line in WFM (SET > Function); files before it: 0, on */
+    /* byte 307 is padding: a field added later starts at 308 */
 };
 
 /* the remote task, once the card is open: the newer good file, or the

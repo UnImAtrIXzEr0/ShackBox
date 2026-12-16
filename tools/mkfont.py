@@ -2,14 +2,24 @@
 """Make an LVGL 9 bitmap font (lv_font_fmt_txt, 4 bits a pixel) from a TTF.
 
 lv_font_conv does the same job, but it needs a newer Node than the build
-machine has; this one needs only Pillow. No kerning, no compression.
+machine has; this one needs only Pillow and fontTools (pip install pillow
+fonttools). No kerning, no compression.
 
-    python tools/mkfont.py TTF SIZE NAME OUT.c [--chars CHARS] [--tabular]
+    python tools/mkfont.py TTF SIZE NAME OUT.c [--chars CHARS] [--tabular] [--variation NAME]
 
   --chars    the characters to include (default: printable ASCII, ± · °
              and the arrows ← → ▲ ▼ ◀ ▶)
   --tabular  every digit gets the widest digit's advance, centred in it, so a
              number keeps its width while it changes (the frequency display)
+  --variation  a named instance of a variable font ("SemiBold" of Saira-VF)
+  --tight    the line height and baseline from the glyphs given, not the
+             font's ascent and descent: Saira's ascent is far above its
+             digits, which then sat low in their line (the frequency)
+  --fallback TTF[:VARIATION]  a font for the characters the first one does
+             not have (Atkinson Hyperlegible has no arrows: Saira's)
+
+The triangles ▲ ▼ ◀ ▶, when neither font has them, are drawn here: filled,
+as high as a capital H, on the baseline.
 
 The bitmap of each glyph is its box, row by row, two pixels a byte (high
 nibble first), with no padding between rows: what lv_font_get_bitmap_fmt_txt()
@@ -17,8 +27,26 @@ reads for bpp 4, LV_FONT_FMT_TXT_PLAIN.
 """
 import argparse
 from PIL import Image, ImageDraw, ImageFont
+from fontTools.ttLib import TTFont
 
 ASCII = ''.join(chr(c) for c in range(32, 127)) + '°±·←→▲▼◀▶'
+TRIANGLES = '▲▼◀▶'
+
+
+def triangle(font, ch):
+    """A filled triangle as high as a capital H, on the baseline: as glyph()"""
+    h = font.getbbox('H', anchor='ls')
+    cap = h[3] - h[1]
+    w = cap if ch in '▲▼' else cap * 3 // 4 + 1  # pointing sideways: a little narrower
+    s = 4                                         # drawn 4x, then scaled down: smooth edges
+    im = Image.new('L', (w * s, cap * s), 0)
+    pts = {'▲': [(0, cap), (w / 2, 0), (w, cap)], '▼': [(0, 0), (w, 0), (w / 2, cap)],
+           '◀': [(w, 0), (w, cap), (0, cap / 2)], '▶': [(0, 0), (w, cap / 2), (0, cap)]}[ch]
+    ImageDraw.Draw(im).polygon([(x * s, y * s) for x, y in pts], fill=255)
+    im = im.resize((w, cap), Image.LANCZOS)
+    px = [(v * 15 + 127) // 255 for v in im.tobytes()]
+    adv = w + max(2, cap // 3)
+    return round(adv * 16), w, cap, max(1, cap // 6), 0, px
 
 
 def glyph(font, ch, ascent, tab_adv=None):
@@ -59,21 +87,44 @@ def main():
     ap.add_argument('name'); ap.add_argument('out')
     ap.add_argument('--chars', default=ASCII)
     ap.add_argument('--tabular', action='store_true')
+    ap.add_argument('--variation')
+    ap.add_argument('--tight', action='store_true')
+    ap.add_argument('--fallback')
     a = ap.parse_args()
 
     font = ImageFont.truetype(a.ttf, a.size)
+    if a.variation:
+        font.set_variation_by_name(a.variation)
+    has = TTFont(a.ttf).getBestCmap()
+    fb, fb_has = None, {}
+    if a.fallback:
+        path, _, var = a.fallback.partition(':')
+        fb = ImageFont.truetype(path, a.size)
+        if var:
+            fb.set_variation_by_name(var)
+        fb_has = TTFont(path).getBestCmap()
     ascent, descent = font.getmetrics()
     chars = sorted(set(a.chars))
     tab = max(font.getlength(d) for d in '0123456789') if a.tabular else None
 
-    bitmap, dscs = [], []
+    bitmap, dscs, kept = [], [], []
     for ch in chars:
-        adv, w, h, ox, oy, px = glyph(font, ch, ascent, tab if ch.isdigit() else None)
+        if ord(ch) in has:
+            g = glyph(font, ch, ascent, tab if ch.isdigit() else None)
+        elif fb and ord(ch) in fb_has:
+            g = glyph(fb, ch, ascent)
+        elif ch in TRIANGLES:
+            g = triangle(font, ch)
+        else:
+            continue                    # not in the font: left out (LVGL shows nothing)
+        adv, w, h, ox, oy, px = g
+        kept.append(ch)
         dscs.append((len(bitmap), adv, w, h, ox, oy, ch))
         if len(px) % 2:
             px.append(0)
         bitmap += [(px[i] << 4) | px[i + 1] for i in range(0, len(px), 2)]
 
+    chars = kept
     # contiguous runs of code points become FORMAT0_TINY ranges
     runs, start = [], 0
     for i in range(1, len(chars) + 1):
@@ -111,6 +162,10 @@ def main():
     o.append('const lv_font_t %s = {' % a.name)
     o.append('    .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt,')
     o.append('    .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,')
+    if a.tight:                         # the glyphs' own top and bottom
+        boxes = [(oy + h, -oy) for _, _, w, h, _, oy, _ in dscs if w and h]
+        ascent = max(t for t, _ in boxes)
+        descent = max(0, max(d for _, d in boxes))
     o.append('    .line_height = %d, .base_line = %d,' % (ascent + descent, descent))
     o.append('    .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1,')
     o.append('    .dsc = &font_dsc,')

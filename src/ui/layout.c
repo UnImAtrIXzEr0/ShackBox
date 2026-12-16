@@ -285,6 +285,13 @@ static void build_label(lv_obj_t *parent, const struct json *n)
     lv_obj_t *o = ui_text(parent, font(prop(n, "font"), &ui_font_semi_14),
                           colour(prop(n, "color"), UI_FG), json_str(json_get(n, "text"), ""));
 
+    if (json_get(n, "w")) {             /* a fixed width: "..." when longer */
+        lv_obj_set_width(o, json_int(json_get(n, "w"), 100));
+        /* one line high too: with the height left to the text LVGL wraps a
+         * long one onto more lines instead of the dots */
+        lv_obj_set_height(o, lv_font_get_line_height(lv_obj_get_style_text_font(o, 0)));
+        lv_label_set_long_mode(o, LV_LABEL_LONG_DOT);
+    }
     place(o, n);
     tap(o, n);
     if (json_get(n, "bind"))
@@ -297,11 +304,12 @@ static void build_label(lv_obj_t *parent, const struct json *n)
 
 static void build_chip(lv_obj_t *parent, const struct json *n)
 {
-    static const char *const looks[] = { "off", "on", "cyan", "green", "outline", "grey" };
+    static const char *const looks[] = { "off", "on", "cyan", "green", "outline", "grey", "key",
+                                         "key_on" };
     lv_obj_t *o = ui_chip_create(parent, font(prop(n, "font"), &ui_font_semi_12), 0, 0,
                                  json_int(json_get(n, "w"), 0), json_int(json_get(n, "h"), 18),
                                  json_str(json_get(n, "text"), ""));
-    int look = json_get(n, "look") ? lookup(json_get(n, "look"), looks, 6, "unknown look") : 1;
+    int look = json_get(n, "look") ? lookup(json_get(n, "look"), looks, 8, "unknown look") : 1;
 
     ui_chip_set_look(o, look < 0 ? UI_CHIP_ON : (enum ui_chip_look)look);
     if (prop(n, "radius"))
@@ -310,6 +318,10 @@ static void build_chip(lv_obj_t *parent, const struct json *n)
     tap(o, n);
     if (json_get(n, "bind"))
         bind(o, K_CHIP, n, 0, 0);
+    if (json_get(n, "id") && building->n_ids < MAX_IDS) {      /* ui_layout_find */
+        lv_strlcpy(building->ids[building->n_ids].id, json_str(json_get(n, "id"), ""), 16);
+        building->ids[building->n_ids++].obj = o;
+    }
 }
 
 static void build_softkeys(lv_obj_t *parent, const struct json *n)
@@ -322,7 +334,10 @@ static void build_softkeys(lv_obj_t *parent, const struct json *n)
         error(n, "\"keys\": a list of 1 to 8", 0);
         return;
     }
-    o = ui_softkeys_create(parent, count, on_softkey);
+    /* "slots": the keys as wide as that many across, at the right */
+    o = ui_softkeys_create_right(parent, count, json_int(json_get(n, "slots"), count), on_softkey);
+    if (json_get(n, "values") && !json_int(json_get(n, "values"), 1))
+        ui_softkeys_names_only(o);      /* "values": 0, the names alone */
     lv_obj_set_y(o, json_int(json_get(n, "y"), UI_SOFTKEYS_Y));
     for (const struct json *k = keys->child; k; k = k->next, i++) {
         const char *name = json_str(json_get(k, "name"), "");
@@ -371,6 +386,8 @@ static void build(lv_obj_t *parent, const struct json *n)
         o = ui_meter_create(parent, 0, 0);
         if (json_get(n, "w"))
             lv_obj_set_width(o, json_int(json_get(n, "w"), UI_METER_WIDTH));
+        if (json_int(json_get(n, "compact"), 0))
+            ui_meter_set_compact(o);
         bind(o, K_METER, n, 0, 0);
     } else if (same(type, "freq")) {
         o = ui_freq_create(parent, 0, 0);

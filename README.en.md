@@ -2,99 +2,116 @@
 
 [中文](README.md) · **[Installation guide](docs/install.md)** · [Support Open705](#support-open705)
 
-Open-source firmware for the Icom IC-705: the ARM application, its own
-SHARC DSP program, and the analog and digital voice modes. It starts from
-the SD card; the radio's stock firmware stays in place and starts as usual
-without the card.
+Open705 is open-source replacement firmware for the Icom IC-705. It covers
+every programmable part of the radio: the ARM application, the SHARC DSP
+program and the FPGA design. It starts from the SD card and leaves the
+radio's stock firmware untouched: without the card, or with POWER held at
+switch-on, the radio starts the stock firmware as usual.
 
-This is an independent project. It is not made, supported or endorsed by
-Icom. Using it on your radio is at your own risk.
+> Open705 is an independent project, not made, supported or endorsed by
+> Icom. Use it at your own risk.
 
 <p align="center">
-  <img src="docs/images/screen-wfm.png" width="320" alt="FM broadcast with the band scope">
-  <img src="docs/images/screen-mode.png" width="320" alt="Choosing the mode">
-  <img src="docs/images/screen-menu.png" width="320" alt="The menu">
+  <img src="docs/images/screen-wfm.png" width="400" alt="WFM broadcast: RDS, meter and band scope">
+  <img src="docs/images/screen-span.png" width="400" alt="SPAN: up to 0–32 MHz">
+  <img src="docs/images/screen-mode.png" width="400" alt="Choosing the mode">
+  <img src="docs/images/screen-menu.png" width="400" alt="The menu">
 </p>
 
-## What it does
+## Beyond the stock firmware
 
-- Receive: SSB, CW, RTTY, AM, FM, WFM broadcast, with filters, AGC, NB, NR,
-  notch, preamp/ATT, band scope and S-meter
-- Digital voice, receive and transmit: D-STAR, DMR, YSF, P25, NXDN
-  (4800/9600) and M17, with their vocoders running on the ARM
-- Transmit: FM, SSB, AM and the digital modes (into a dummy load at low
-  power while testing; SSB and AM: see Not yet)
-- Bluetooth headset audio and PTT
-- Wi-Fi: the radio's own web page (port 80): the screen, the receive
-  audio, touch, keys, dials and the console in a browser; and the command
-  line on TCP port 7050. The network is set in `WIFI.TXT` on the card, or
-  at SET > WLAN Set (see `docs/card.md`)
-- GPS: the receiver, its page (sky plot, locator, position), and the
-  status bar's clock from its time, with a UTC offset (SET > Time Set)
-- Charging while switched on, as stock; the RX/TX and CHARGE LEDs; a SET >
-  Battery page with the charger's state, the battery's voltage, the charge
-  and discharge current, and the external supply's voltage, current and
-  kind
-- Reference calibration (SET > Function > REF Adjust, against WWV or CHU);
-  the receiver's calibration read from the EEPROM
-- Touch UI (LVGL), main dial, keys and knobs
+| Feature | |
+|---|---|
+| WFM RDS | The station name (PS) and radio text (RT); can be turned off at SET > Function ¹ |
+| 0–32 MHz band scope | All of HF on one screen, any width; stock's widest is ±500 kHz ¹ |
+| 200–400 MHz receive | A range stock does not open; receive only |
+| More digital voice | DMR, YSF, P25, NXDN (4800/9600) and M17, receive and transmit; stock has D-STAR only |
+| Built-in web page | The screen, receive audio, touch, keys and dials in a browser; nothing to install |
+| Power page | SET > Battery: charger state, battery voltage, charge and discharge current, external supply |
+| Automatic reference calibration | The reference oscillator calibrated against WWV or CHU |
+| Command line | Over USB or Wi-Fi (TCP 7050): program updates, screenshots, the log, simulated input |
+| Fully open | The ARM, SHARC and FPGA parts can all be changed and built yourself |
 
-## How it starts
+¹ Needs Open705's FPGA design (see below).
 
-1. `hook/` patches the loader inside your own copy of the
-   official firmware package (`705E140.dat`), which you install with the
-   radio's own updater. Installing the official package again removes it.
-2. With the patch, a short press of POWER starts `\IC-705\BOOT.BIN` from
-   the SD card when it is there (`src/boot`); holding POWER starts the
-   stock firmware. See `docs/card.md`.
-3. `BOOT.BIN` starts `\IC-705\APP.BIN` (`src/app`), or with a
-   computer on USB stays in remote mode, where `tools/ic705_update.py`
-   sends new programs over the USB serial port.
-4. `APP.BIN` loads the FPGA from `FPGA.BIN` and the SHARC from
-   `DSPPROG.BIN` on the card.
+## Features
 
-## Not yet
+**Receive**
+- SSB, CW, RTTY, AM, FM, WFM; filters, AGC, NB, NR, notch, preamp and attenuator
+- This radio's receive calibration read from its EEPROM (V/UHF tracking filters, per-band S-meter)
 
-What is still missing; the menus and keys say "not yet" for these:
+**Transmit**
+- FM, SSB, AM and all digital modes; HF to 50 MHz, 144 MHz and 430 MHz
+- Hand-microphone and Bluetooth headset PTT; power set by RF POWER
 
-- **Bluetooth pairing**: a new device cannot be paired from Open705 yet. A
-  headset paired before under the stock firmware works as it is: it
-  connects by itself after start-up, with audio and PTT.
-- **Wi-Fi**: the web page cannot transmit yet (microphone, PTT) or hold
-  a key down; no CI-V over LAN, so the stock RS-BA1 and Icom's apps do not
-  connect.
-- **Transmit**: FM and the digital modes work. SSB (USB/LSB) and AM
-  transmit, but have only been tried on V/UHF at low power; still
-  missing: power control and ALC (whether the power follows RF POWER
-  above 10 % is not checked), transmitting on HF, a calibrated
-  microphone gain, COMP (speech compression), TBW (transmit bandwidth,
-  fixed at 300..2700 Hz) and AM over-modulation protection. CW and RTTY
-  only send a carrier while PTT is held: no key or keyer, no FSK for
-  RTTY.
-- **SET menu**: Function (REF Adjust only), Time Set, WLAN Set and our
-  own Battery; the other groups not yet.
-- **Menu functions**: AUDIO, VOICE, METER, SWR, MEMORY, SCAN, MPAD, RECORD,
-  DV MEMORY, CS, DV A-RPLY, DV GW, PICTURE, DTMF, PRESET.
-- **Keys**: SPEECH, CALL, MPAD, SCAN, TWIN PBT push, the microphone's V/M.
-- **CI-V control**, **USB audio for a computer**: none yet. USB is used
-  only to update the programs and for the command line.
-- **WFM stereo and RDS**: the stock FPGA gives mono only (see Plans).
+**Digital voice**
+- D-STAR, DMR, YSF, P25, NXDN and M17, with the vocoders running on the ARM
+- Call sign and per-mode IDs at SET > My Station
 
-## Plans
+**Display and controls**
+- The stock main-screen layout and touch control; main dial, keys and knobs
+- A stock-style bar meter: the S scale above, a switchable Po, SWR, ALC, COMP, VD or ID scale below; a compact meter with the scope enlarged
+- Spectrum and waterfall, CENTER / FIX, EXPD, SPAN
 
-Larger work than what is under Not yet:
+**Connectivity**
+- Wi-Fi: the built-in web page and TCP command line; network set at SET > WLAN Set or in `WIFI.TXT` on the card
+- Bluetooth headset: audio and PTT
+- GPS: sky plot, grid locator, position; the status bar's clock from GPS time
 
-- **Our own FPGA design**: the FPGA (Cyclone 10 LP 10CL025, IC521) is
-  loaded with the stock configuration, whose format is not published: it
-  cannot be read or changed. In WFM it gives only a 48 kHz mono signal,
-  with nothing above the 19 kHz pilot, so there can be no stereo and no
-  RDS (`docs/ic705/DSP.md`, "What SPORT4B carries in WFM"). A design of
-  our own, made with Quartus Prime Lite, could give WFM stereo and RDS,
-  wider or continuous band scope data, and a receive path set as we need.
-  It has to do all the stock design does (the ADC interface,
-  down-conversion and decimation, the band scope, the transmit path, the
-  links to the SHARC and the ARM); the first step is a map of IC521's
-  pins and the parts around it, from the service manual.
+**Power and calibration**
+- Charging while switched on; RX/TX and CHARGE LEDs
+- SET > Function > REF Adjust: reference oscillator calibration
+
+### Open705's FPGA (in testing)
+
+`fpga/` holds our own FPGA design. On the radio it already does HF receive,
+WFM (a 192 kHz composite signal to the SHARC), the wide band scope, and
+transmit on HF, 50 MHz and V/UHF at stock's output power. Put it on the
+card as `FPGATEST.BIN` to use it; if it fails to load, the stock
+`FPGA.BIN` is loaded instead, so the radio always starts.
+
+## Start-up
+
+1. `hook/` patches the loader in your own copy of the official firmware
+   package (`705E140.dat`), installed with the radio's own firmware
+   updater; installing the official package again removes it.
+2. A short press of POWER starts `\IC-705\BOOT.BIN` from the SD card when it
+   is there (`src/boot`); holding POWER starts the stock firmware. See
+   `docs/card.md`.
+3. `BOOT.BIN` starts `\IC-705\APP.BIN` (`src/app`); with a computer on USB
+   it enters remote mode, where `tools/ic705_update.py` updates the
+   programs over the USB serial port.
+4. `APP.BIN` loads the FPGA (`FPGATEST.BIN` first, else `FPGA.BIN`), then
+   the SHARC from `DSPPROG.BIN`.
+
+## Current limitations
+
+Menu items and keys not yet implemented show "not yet".
+
+| Area | Status |
+|---|---|
+| Transmit | FM and the digital modes work; every band has been checked into a dummy load at low power. SSB and AM work end to end, but ALC, microphone gain calibration, COMP, TBW (fixed at 300–2700 Hz) and AM over-modulation protection are missing. CW and RTTY only send a carrier while PTT is held: no key, keyer or FSK yet |
+| Bluetooth | New devices cannot be paired; a headset paired under the stock firmware works as it is |
+| Wi-Fi | The web page cannot transmit yet; no CI-V over LAN, so RS-BA1 and Icom's apps cannot connect |
+| CI-V, USB audio | Not yet; USB is used only for program updates and the command line |
+| SET menu | Function, Time Set, WLAN Set, My Station and Battery; the other groups not yet |
+| Menu functions | AUDIO, VOICE, METER, SWR, MEMORY, SCAN, MPAD, RECORD, DV MEMORY, CS, DV A-RPLY, DV GW, PICTURE, DTMF, PRESET |
+| Keys | SPEECH, CALL, MPAD, SCAN, TWIN PBT push, the microphone's V/M |
+| WFM stereo | The FPGA already delivers the composite signal; decoding it on the SHARC is not done yet |
+| Fonts | The UI font, Atkinson Hyperlegible, is Regular weight only for now |
+
+## Roadmap
+
+- **Open705's FPGA as the default** (`docs/fpga/PLAN.md`, steps 10–13):
+  receive tests on every band and transmit harmonics and spurs compared
+  with stock's; then our design replaces `FPGA.BIN`, with stock's kept one
+  key away. After that: WFM stereo, a continuous wide band scope and a
+  second receiver.
+- **Sub-CPU firmware** (STM32L051: the PLL, the keys and the backlight):
+  the stock program's specification and its update protocol are in
+  `docs/ic705/SUBCPU.md` and `SUBCPU_UPDATE.md`, the program's frame in
+  `src/sub/`. It keeps Icom's 8 KB loader, so it can always be flashed
+  again; not used on the radio yet.
 
 ## Building
 
@@ -136,6 +153,18 @@ The last two are made from Icom's official package, only when
 `705E140.dat` is in `firmware/` (see `docs/install.md`).
 `python3 build.py --test` also runs the host tests.
 
+Our FPGA builds on its own, on Windows only for now, with Intel's
+Quartus Prime Lite (free) in WSL's Ubuntu-22.04: download its installer
+from Intel into `private/fpga/`, then run `fpga/setup.ps1` (see
+`docs/fpga/TOOLS.md`):
+
+```sh
+python fpga\build.py trx
+```
+
+The result, `fpga/build/trx/FPGA.BIN`, goes onto the card's `\IC-705\`
+as `FPGATEST.BIN`.
+
 ## Installing
 
 **Back up the radio first**: its main flash and its two EEPROMs, which
@@ -158,6 +187,8 @@ when something goes wrong: `docs/install.md`
 | `src/modes/`, `src/vocoder/` | the digital voice modes and their vocoders |
 | `src/wifi/` | the Wi-Fi module, the web page and the network command line |
 | `src/dsp/` | the SHARC program, `DSPPROG.BIN` |
+| `src/sub/` | our own sub-CPU program (a frame, not used yet) |
+| `fpga/` | our FPGA design (SystemVerilog), the pin table, build and simulation |
 | `src/tests/` | host tests |
 | `decoder/` | reads Icom's `.dat` packages (from sq6emm) |
 | `tools/` | update over USB, builds, the SHARC tools |
@@ -170,6 +201,10 @@ when something goes wrong: `docs/install.md`
 - `docs/ic705/BOARD.md`, `IO_MAP.md`: the hardware
 - `docs/ic705/DSP_BOOT.md`, `DSP.md`: the DSP and FPGA, their start-up,
   the words between the ARM and the SHARC, and our SHARC program
+- `docs/fpga/PLAN.md`, `PINS.md`, `TOOLS.md`: our FPGA: the steps with
+  each one's measurements, the pins, the tools
+- `docs/ic705/SUBCPU.md`, `SUBCPU_UPDATE.md`: the sub-CPU and its update
+  protocol
 
 ## Support Open705
 

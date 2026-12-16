@@ -37,6 +37,15 @@ static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
 static void scope_window(uint32_t hz);  /* below, with the scope */
 
+#define SCOPE_TOP_HZ 32256000u          /* what the ADC sees: 0 .. 64.512 MHz / 2 */
+#define SCOPE_MIX_HZ 25000000u          /* from here up the front end mixes down */
+
+/* Our FPGA on trial is running (fpga/rtl/rx_scope.sv): remote/dsp_cmd.c
+ * sets it before radio_restart(), which then tells the SHARC (1A word) */
+int radio_fpga_ours;
+static int scope_force;                 /* the next window goes out anyway */
+
+
 static void words(const uint32_t *w, int n)
 {
     for (int i = 0; i < n; i++)
@@ -293,7 +302,15 @@ int radio_audio_route(void)
 
 void radio_init(void)
 {
+    /* the microphone's PTT (P5_5, MICPTT, ptt_poll()): a GPIO input, its
+     * input buffer on. It is off after reset, and nothing before us need
+     * have turned it on: without it PPR(5) reads 0 and the PTT does
+     * nothing (an IC-705E with an HM-243, issue #14) [HW] */
+    pins_gpio(5, 1u << 5);
+    pins_input(5, 1u << 5);
     dsp_words();
+    if (radio_fpga_ours)
+        cmd(0x1A000001u);               /* the SHARC: our FPGA's formats */
     rf_pins();
     rf_init();
     stock_outputs();
@@ -322,10 +339,19 @@ static const uint32_t band_from[29] = {
 };
 #define BAND_TOP 470000000u              /* the last record ends here */
 
+/* Records 0..24 (to 74.8 MHz) take the HF path: the HF band-pass and
+ * low-pass filters, RXS alone; from 25 MHz (record 17) up a local
+ * oscillator mixes it to the IF first. 25..28 are VHF and UHF. Records
+ * 19..24 (30..74.8 MHz) were read in the emulator once its sub-CPU
+ * reported the radio's diode-matrix model code (71 4d 70): with 00 00 00
+ * stock refused them (2026-12-15) [VM]. */
+#define HF_TOP_BAND 24
+
 /* HF band-pass filter: byte 1 of the 40-bit frame, record byte 17 [VM] */
-static const uint8_t hf_bpf[19] = {
+static const uint8_t hf_bpf[HF_TOP_BAND + 1] = {
     0x0E, 0x46, 0x2A, 0x62, 0x62, 0x62, 0x1C, 0x1C, 0x1C, 0x1C,
     0x54, 0x54, 0x54, 0x54, 0x38, 0x38, 0x38, 0x38, 0x38,
+    0x38, 0x38, 0xF0, 0xF0, 0xF0, 0xF0,
 };
 
 static int band_of(uint32_t hz)
@@ -344,8 +370,10 @@ int radio_can_tune(uint32_t hz)
     int b = band_of(hz);
 
     /* 19..24 (30 .. 74.8 MHz): the emulator's stock firmware refused them,
-     * so their front end is not known yet; 200 .. 400 MHz: no receiver */
-    return b >= 0 && !(b >= 19 && b <= 24) && !(b == 27 && hz >= 200000000);
+     * so their front end is not known yet. 200 .. 400 MHz, which stock does
+     * not receive, is open: band record 27's front end (the 144 MHz path),
+     * to see what comes through */
+    return b >= 0;
 }
 
 /* DAC 2 channel 2: the tuning voltage of a tracking band-pass filter in
@@ -543,11 +571,11 @@ static void vuhf_tune_dacs(uint32_t khz, uint8_t *ch2, uint8_t *ch3)
 /* P.AMP / ATT on HF, kept per band record (stock keeps it per band; its
  * records had it off below 11 MHz and P.AMP1 from there) [VM]. 0 in
  * hf_pre[] means "not chosen yet": the default. */
-static uint8_t hf_pre[19];
+static uint8_t hf_pre[HF_TOP_BAND + 1];
 
 static int preamp_of(int band)
 {
-    if (band < 0 || band > 18)
+    if (band < 0 || band > HF_TOP_BAND)
         return RADIO_PAMP1;             /* V/UHF: fixed, see front_end() */
     if (!hf_pre[band])
         return band >= 9 ? RADIO_PAMP1 : RADIO_PAMP_OFF;
@@ -560,16 +588,21 @@ static int preamp_of(int band)
  *   P.AMP2  a0 54 4c    byte 0 bits 7 and 5
  *   OFF     00 55 4c    byte 1 bit 0: the preamp bypassed
  *   ATT     10 55 0c    byte 0 bit 4 the attenuator in, byte 2 bit 6 clear
- * Byte 1's other bits are the band-pass filter, byte 2 is 54 below 1.6 MHz. */
+ * Byte 1's other bits are the band-pass filter, byte 2 is 54 below 1.6 MHz.
+ * Bytes 2..4 from 25 MHz up, per record (stock, P.AMP1/2) [VM]:
+ *   17, 18 (25..30)   4c a1 51        21, 22 (40..50)   62 21 41
+ *   19, 20 (30..40)   4c 21 51        23 (50..60)       62 91 41
+ *                                     24 (60..74.8)     61 91 41 */
 static void hf_frame(int band, int pre, uint8_t *f40)
 {
     static const uint8_t b0[RADIO_PREAMPS] = { 0xC0, 0xA0, 0x00, 0x10 };
+    uint8_t b2 = band == 0 ? 0x54 : band <= 20 ? 0x4C : band <= 23 ? 0x62 : 0x61;
 
     f40[0] = b0[pre];
     f40[1] = (uint8_t)(hf_bpf[band] | (pre >= RADIO_PAMP_OFF));
-    f40[2] = (uint8_t)((band == 0 ? 0x54 : 0x4C) & (pre == RADIO_ATT ? ~0x40 : 0xFF));
-    f40[3] = band >= 17 ? 0xA1 : 0x48;
-    f40[4] = band >= 17 ? 0x51 : 0x32;
+    f40[2] = (uint8_t)(b2 & (pre == RADIO_ATT ? ~0x40 : 0xFF));
+    f40[3] = band <= 16 ? 0x48 : band <= 18 ? 0xA1 : band <= 22 ? 0x21 : 0x91;
+    f40[4] = band <= 16 ? 0x32 : band <= 20 ? 0x51 : 0x41;
 }
 
 /* The DSP hears only "preamp in" or "out" (also for ATT): the 27 word with
@@ -588,7 +621,8 @@ static uint32_t preamp_word(int band, int pre)
  * - Six HF low-pass filters, each a relay with a set and a reset coil:
  *   LPF 0..3 set 0x80, 0x20, 0x08, 0x02 of byte 2 and reset the bit below
  *   it (0x40, 0x10, 0x04, 0x01); LPF 4, 5 the same with 0x80 / 0x20 of
- *   byte 1. Which LPF each band record uses is hf_lpf[] below.
+ *   byte 1, LPF 6 (30..74.8 MHz) 0x08 of byte 1. Which LPF each band
+ *   record uses is hf_lpf[] below.
  * - One relay between the HF and the V/UHF path: byte 0 bit 2 to HF,
  *   bit 1 to V/UHF.
  *
@@ -600,8 +634,9 @@ static uint32_t preamp_word(int band, int pre)
  * every filter and puts the path on V/UHF, so without these pulses no HF
  * filter is ever in: the HF antenna is cut off and only leakage is heard
  * (the "very low HF and AM sensitivity" of the first HF version). */
-static const uint8_t hf_lpf[19] = {
+static const uint8_t hf_lpf[HF_TOP_BAND + 1] = {
     0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5,
+    5, 6, 6, 6, 6, 6,
 };
 
 static int lpf_in = -1;                 /* the HF filter set; -1: none, path on V/UHF */
@@ -657,10 +692,14 @@ static void front_end(int band, uint32_t hz)
     uint8_t ch2 = 0xFF, ch3 = 0xFF, ch4 = 0xFF;
     int pre = preamp_of(band);
 
-    if (band <= 18) {                           /* HF: fixed band-pass filters */
+    if (band <= HF_TOP_BAND) {                  /* HF path: fixed band-pass filters */
         hf_frame(band, pre, f40);
-        if (band >= 17)
+        /* DAC 2 channel 4 from 25 MHz up: a3 on 28.5; on 50.1 bd, 55 c4,
+         * 70.2 b6 (65 kept 55's); ff from 30 to 50 MHz [VM] */
+        if (band >= 17 && band <= 18)
             ch4 = 0xA3;
+        else if (band >= 23)
+            ch4 = hz < 54000000 ? 0xBD : hz < 68000000 ? 0xC4 : 0xB6;
         rf_rx_path(0, 0);
     } else {                                    /* VHF (25..27) and UHF (28) */
         f40[0] = 0x10;
@@ -686,7 +725,7 @@ static void front_end(int band, uint32_t hz)
 
         rf_frame(RF_FRAME40, f40);
         rf_frame(RF_FRAME24, f24);
-        switch_relays(band <= 18 ? hf_lpf[band] : -1, f24);
+        switch_relays(band <= HF_TOP_BAND ? hf_lpf[band] : -1, f24);
         for (int c = 0; c < 8; c++)
             rf_dac(RF_DAC1, c, dac1[c]);
         for (int c = 0; c < 8; c++)
@@ -709,8 +748,9 @@ static void front_end(int band, uint32_t hz)
  * 14.1036 MHz, and for each filter and AGC (DSP.md "Mode", "Filter
  * passband", "AGC"; WFM from "WFM broadcast receiving") [VM].
  *   - The 02 word's low nibble says the demodulator group, with bit 2 set
- *     on HF: SSB 4, AM 5, CW/FM/RTTY 6; FM on 144 MHz is 2, so without
- *     bit 2 above 30 MHz [inferred, but for FM].
+ *     below 25 MHz: SSB 4, AM 5, CW/FM/RTTY 6. From 25 MHz up (where the
+ *     local oscillator mixes) without it: USB 020001A0 on 28.5 and 50.1,
+ *     020001A4 on 7.1, FM 020001A2 on 144 MHz [VM, 2026-12-15].
  *   - 00 40 dd 06: dd is the demodulator (SSB 01, CW/AM/FM 03, RTTY 09)
  *     with NB 0x40, NR 0x20, auto notch 0x10. WFM sends none.
  *   - 20 / 21: the filter's passband, FIL1..3. 22: the mode code twice and
@@ -767,15 +807,15 @@ static int dv_ready(int mode)
 
 int radio_mode_ok(int mode, uint32_t hz)
 {
-    int b = band_of(hz);
-
     if (mode < 0 || mode >= RADIO_MODES || !radio_can_tune(hz))
         return 0;
     if (mode == RADIO_CWR)
         return 0;                       /* its mode code is not known yet */
     if (RADIO_MODE_DV(mode))
         return dv_ready(mode);
-    return mode == RADIO_WFM ? b == 25 && hz >= 76000000 && hz <= 108000000 : 1;
+    /* every mode anywhere the radio tunes (WFM too, which stock keeps to the
+     * broadcast band): the dial keeps the mode across the bands */
+    return 1;
 }
 
 /* Each mode keeps its filter and its AGC, as the stock firmware does; 0 is
@@ -806,7 +846,7 @@ static int agc_of(int mode)
 int radio_func_ok(int func, int mode)
 {
     if (func == RADIO_FUNC_PREAMP)
-        return radio.band >= 0 && radio.band <= 18;     /* V/UHF: not known yet */
+        return radio.band >= 0 && radio.band <= HF_TOP_BAND;   /* V/UHF: not known yet */
     if (RADIO_MODE_DV(mode))
         return 0;                       /* none of the rest: the DSP's receiver does it all */
     switch (func) {
@@ -892,8 +932,8 @@ static void mode_words(int mode, int band)
 {
     int group = modes[mode].group, f = filter_of(mode);
 
-    if (band > 18 && mode != RADIO_WFM)
-        group &= 3;                     /* above 30 MHz: no HF bit */
+    if (band >= 17 && mode != RADIO_WFM)
+        group &= 3;                     /* from 25 MHz up: no HF bit */
     cmd(0x01845E51);                    /* muted while the DSP changes */
     cmd(0x020001A0 | (uint32_t)group);
     if (modes[mode].dem)
@@ -983,6 +1023,8 @@ int radio_set(uint32_t shown, int mode)
     radio.rx = 1;
     radio.hz = shown;
     sub_hz = hz;
+    if (radio.scope_khz > radio_scope_max_khz())     /* stock's FPGA: the scope */
+        radio_scope_span(radio_scope_max_khz());     /* to what it has */
     return 0;
 }
 
@@ -1063,6 +1105,9 @@ void radio_preamp(int p)
 int radio_restart(uint32_t hz, int mode)
 {
     dsp_words();
+    if (radio_fpga_ours)
+        cmd(0x1A000001u);               /* the SHARC: our FPGA's formats */
+    scope_force = 1;
     radio.rx = 0;                       /* radio_set: every mode word again */
     radio.smeter = -1;
     if (radio_set(hz, mode) < 0)
@@ -1335,19 +1380,90 @@ static int ceil_10log2(int f)
  * while the station is in it and moves a whole span when it leaves. */
 uint32_t radio_scope_centre(uint32_t hz)
 {
-    uint32_t span = (uint32_t)radio.scope_khz * 1000;
+    uint32_t span = (uint32_t)radio.scope_khz * 1000, c = hz;
 
-    if (!radio.scope_fix || !span)
-        return hz;
-    return hz / span * span + span / 2;
+    if (radio.scope_fix && radio.scope_hi > radio.scope_lo)
+        c = radio.scope_lo + (radio.scope_hi - radio.scope_lo) / 2;  /* edges by hand */
+    else if (radio.scope_fix && span)
+        c = hz / span * span + span / 2;
+    /* Our FPGA's scope sees what the ADC sees, 0 .. 32.256 MHz: a window
+     * reaching past either end is pushed back in whole, the station off its
+     * centre (CENTER too; the screen marks it, ui/scope.c). From 25 MHz up
+     * the front end mixes the band down, and the ADC sees a station at
+     * 25 170 192 Hz + its part below 1 MHz (adc_hz): the window is pushed
+     * in there, in the ADC's terms. How wide the front end's IF lets
+     * through there is to be seen on the screen. */
+    if (radio_fpga_ours && span) {
+        int64_t d = hz < SCOPE_MIX_HZ ? 0 : (int64_t)(25170192u + hz % 1000000u) - hz;
+        int64_t a = (int64_t)c + d, half = span / 2;
+
+        if (span >= SCOPE_TOP_HZ)
+            a = SCOPE_TOP_HZ / 2;
+        else if (a < half)
+            a = half;
+        else if (a > (int64_t)SCOPE_TOP_HZ - half)
+            a = (int64_t)SCOPE_TOP_HZ - half;
+        c = (uint32_t)(a - d);
+    }
+    return c;
 }
 
+/* Our FPGA's scope (fpga/rtl/scope_set.sv; the SHARC takes 18 and 19 too,
+ * src/dsp/scope.c), our own words:
+ *   16/17 hhhhhh  the window's centre as the ADC sees it, Hz, 25 bits
+ *   18 ss RRRR    the decimation R: samples at 64.512 MHz / R, R chosen so
+ *                 the span is at most 1 / 1.25 of that; ss the bits the
+ *                 CIC drops, the top bit of R^4 less 6 (fpga/model/scope.py)
+ *   19 nnnnnn     the span, 100 Hz
+ * The ADC sees a station below 25 MHz where it is; from 25 MHz up at
+ * 25 170 192 Hz + its part below 1 MHz (the sub-CPU's FP word, DSP.md),
+ * which the window follows. */
+static uint32_t adc_hz(uint32_t hz, uint32_t tuned)
+{
+    if (tuned < SCOPE_MIX_HZ)
+        return hz;
+    return 25170192u + tuned % 1000000u + (hz - tuned);
+}
+
+static void scope_ours_rate(int khz)
+{
+    uint32_t span = (uint32_t)khz * 1000;
+    uint32_t r = (uint32_t)(64512000ull * 4 / 5 / span), n = 0;
+    uint64_t r4;
+
+    if (r < 1)
+        r = 1;
+    if (r > 16384)
+        r = 16384;
+    r4 = (uint64_t)r * r * r * r;
+    while ((1ull << n) < r4)
+        n++;                            /* the top bit of R^4 */
+    cmd(0x18000000u | (uint32_t)(n > 6 ? n - 6 : 0) << 16 | r);
+    cmd(0x19000000u | (span / 100 & 0xFFFFFF));
+}
+
+static void scope_ours_centre(uint32_t centre, uint32_t tuned, int force)
+{
+    static uint32_t sent = 0xFFFFFFFFu;
+    uint32_t a = adc_hz(centre, tuned) & 0x1FFFFFF;
+
+    if (a == sent && !force)
+        return;
+    cmd(0x16000000u | a);               /* bit 24 of the Hz in the 17's bit 0 */
+    sent = a;
+}
+
+/* The window: stock's 12 word (its centre less the tuned frequency); with
+ * our FPGA also its centre as the ADC sees it (scope_ours_centre) */
 static void scope_window(uint32_t hz)
 {
     static int32_t sent = -1;           /* none yet: 12000000 at boot was 0 */
     int32_t off = (int32_t)(radio_scope_centre(hz) - hz);
 
     radio.scope_centre = radio_scope_centre(hz);
+    if (radio_fpga_ours)
+        scope_ours_centre(radio.scope_centre, hz, scope_force);
+    scope_force = 0;
     if (off == sent)
         return;
     cmd(0x12000000u | ((uint32_t)off & 0xFFFFFF));
@@ -1362,23 +1478,36 @@ void radio_scope_fix(int fix)
         scope_window(radio_rx_hz(radio.hz));
 }
 
+/* The widest span, kHz: stock's FPGA 1000 (the 30 word's field is 10
+ * bits: a wider span spilt into the tag, and the SHARC's sweeps stopped
+ * until it restarted, seen with 4096). Ours the whole 0 .. 32.256 MHz the
+ * ADC sees (radio_scope_centre). */
+int radio_scope_max_khz(void)
+{
+    return radio_fpga_ours ? (int)(SCOPE_TOP_HZ / 1000) : 1000;
+}
+
 void radio_scope_span(int khz)
 {
     static int tag;
-    int f;
+    int f, k10;
 
-    /* the field is 10 bits: a wider span spills into the tag, and the
-     * SHARC's sweeps stop until it restarts (seen with 4096) */
-    if (khz < 1 || khz > 1000)
+    if (khz < 1)
         return;
-    f = khz < 3 ? 511 : 1536 / khz;
+    if (khz > radio_scope_max_khz())
+        khz = radio_scope_max_khz();
+    radio.scope_lo = radio.scope_hi = 0;        /* a span: FIX by spans again */
+    k10 = khz > 1000 ? 1000 : khz;      /* the 30 and 31 words: stock's at most */
+    f = k10 < 3 ? 511 : 1536 / k10;
     if (f < 1)
         f = 1;
     tag = (tag + 1) & 15;
-    cmd(0x30000004u | (uint32_t)tag << 20 | (uint32_t)khz << 8);
+    cmd(0x30000004u | (uint32_t)tag << 20 | (uint32_t)k10 << 8);
     cmd(0x31000000u | (uint32_t)(f == 1) << 16 | (uint32_t)(18 + ceil_10log2(f)) << 9 | (uint32_t)f);
+    if (radio_fpga_ours)
+        scope_ours_rate(khz);
     tag = (tag + 1) & 15;
-    cmd(0x30000000u | (uint32_t)tag << 20 | (uint32_t)khz << 8);
+    cmd(0x30000000u | (uint32_t)tag << 20 | (uint32_t)k10 << 8);
     scope_expect_tag(tag);
     radio.scope_khz = khz;
     if (radio.rx)
@@ -1393,6 +1522,17 @@ void radio_scope_span(int khz)
  * it asks for; ours stays 3F, all), and the sub then sends the front
  * unit's oscillator again (USART1, FP_STB) [VM, 433 MHz, 2026-12-11]. */
 volatile int radio_sub_cmd = -1, radio_sub_reg = -1, radio_sub_val;
+
+/* The sub-CPU sends the frequency on FP_* only when it changes, and so
+ * does radio_sub_apply(). An FPGA just configured (our own on trial,
+ * fpga/rtl/fp_freq.sv) has not heard it yet: so 1 Hz up once, then the
+ * frequency again, and it gets two words, the last the right one. */
+static volatile int sub_resend;
+
+void radio_sub_resend(void)
+{
+    sub_resend = 1;
+}
 
 void radio_sub_apply(void)
 {
@@ -1432,6 +1572,10 @@ void radio_sub_apply(void)
             sublink_write(12, &all, 1);
         }
     }
+    if (sub_resend) {                   /* 1 Hz up now, back on the next call */
+        sub_resend = 0;
+        v = ++hz;
+    }
     if (hz == sub_sent)
         return;
     for (int i = 4; i >= 0; i--) {
@@ -1451,6 +1595,7 @@ volatile int radio_want_volume = -1;
 volatile int radio_want_bt_volume = -1;
 volatile int radio_want_rf_gain = -1;
 volatile int radio_want_scope_khz = -1;
+volatile uint32_t radio_want_scope_lo, radio_want_scope_hi;
 volatile int radio_want_scope_fix = -1;
 volatile int radio_want_rit_on = -1;
 volatile int radio_want_rit = RADIO_RIT_NONE;
@@ -1493,8 +1638,11 @@ void radio_audio_use(int who, int on)
  *        again (radio_set's), DAC 1 channel 1 0.
  *
  * The 40-bit frame for transmit: on HF byte 0 0 (no preamp), byte 1 bit 0
- * (bypassed), byte 2 bit 7 set and bit 6 clear; on V/UHF byte 4 bits 7
- * and 2 set, 6 and 1 clear (4A -> 8C, 7A -> BC).
+ * (bypassed), byte 2 bit 7 set and bit 6 clear; from 25 MHz up also byte 4
+ * bit 7 set and bit 6 clear (28.5 MHz: c0 38 4c a1 51 -> 00 39 8c a1 91,
+ * stock in the emulator with UNLK high, 2026-12-15; without it 28 MHz gave
+ * no RF on stock's FPGA); on V/UHF byte 4 bits 7 and 2 set, 6 and 1 clear
+ * (4A -> 8C, 7A -> BC).
  *
  * On 145 and 433 MHz the emulator's stock firmware stopped after the
  * 40-bit frame: no SCTXS, no TX word; it waits there for something the
@@ -1767,6 +1915,7 @@ static int tx_open;                     /* keyed by PTT: no end of its own */
 static uint32_t tot_at, tot_frac;       /* the time-out timer's last poll (ticks), and the rest */
 #define TX_TAIL_MAX_MS 800              /* its time at most (P25: up to two LDUs, 360 ms, and a TDU) */
 volatile int radio_want_dsp_flash;      /* 1: boot the SHARC from its flash (stock's program) */
+volatile int radio_hold, radio_held;    /* radio.h: the DSP link left alone */
 struct radio_tx_state radio_tx;
 
 #define P5_TRAS   (1u << 0)
@@ -1787,14 +1936,16 @@ static uint32_t group_of(int mode, int band)
 {
     uint32_t group = modes[mode].group;
 
-    if (band > 18 && mode != RADIO_WFM)
-        group &= 3;
+    if (band >= 17 && mode != RADIO_WFM)
+        group &= 3;                     /* as mode_words() */
     return group;
 }
 
-static uint8_t tx_bias(int band)        /* DAC 1 channel 1 while transmitting */
+/* DAC 1 channel 1 while transmitting: 61 on HF and 70 MHz, 76 on 50 MHz
+ * (stock, 50.1 / 70.2 MHz) [VM], 6C VHF, 6A UHF */
+static uint8_t tx_bias(int band)
 {
-    return band <= 18 ? 0x61 : band == 28 ? 0x6A : 0x6C;
+    return band == 23 ? 0x76 : band <= HF_TOP_BAND ? 0x61 : band == 28 ? 0x6A : 0x6C;
 }
 
 /* Off NOW, from anywhere (an interrupt, an abort, the way to BOOT.BIN,
@@ -1828,10 +1979,12 @@ static void tx_on(void)
     tx_ever = 1;
 
     memcpy(f40, rx_f40, sizeof f40);
-    if (band <= 18) {
+    if (band <= HF_TOP_BAND) {
         f40[0] = 0;
         f40[1] |= 1;
         f40[2] = (uint8_t)((f40[2] & ~0x40) | 0x80);
+        if (band >= 17)                 /* 25..74.8 MHz: the mixing path to TX */
+            f40[4] = (uint8_t)((f40[4] & ~0x40) | 0x80);
     } else {
         f40[4] = (uint8_t)((f40[4] & ~0x42) | 0x84);
     }
@@ -1847,7 +2000,7 @@ static void tx_on(void)
     cmd(0x45800000);
     sub_tx = 1;                         /* the sub-CPU: transmit (radio_sub_apply) */
     rf_frame(RF_FRAME40, f40);
-    if (band > 18) {
+    if (band > HF_TOP_BAND) {
         static const uint8_t f24[3] = { 0x40, 0, 0 };
 
         rf_frame(RF_FRAME24, f24);
@@ -1878,7 +2031,7 @@ static void tx_on(void)
     pin_set(4, P4_SCTXS, 1);
     delay_ms(2);
     cmd(0x00800002 | dd);
-    if (band <= 18) {
+    if (band <= HF_TOP_BAND) {
         relay_frame(rx_f24, 0x0200, 5);
         cmd(0x00800412 | dd);
         delay_ms(5);
@@ -1922,12 +2075,12 @@ static void tx_off(void)
     if (fm && !dsp_from_sd)
         cmd(0x58000000);                /* stock's; ours keeps its MIC GAIN (mic_word) */
     memcpy(f40, rx_f40, sizeof f40);
-    if (band <= 18) {
+    if (band <= HF_TOP_BAND) {
         f40[0] = 0;
         f40[1] |= 1;                    /* the preamp still bypassed */
     }
     rf_frame(RF_FRAME40, f40);
-    if (band <= 18)
+    if (band <= HF_TOP_BAND)
         relay_frame(rx_f24, 0x0100, 11);
     rf_frame(RF_FRAME24, rx_f24);
     pin_set(3, P3_RXS_ALL, 0);
@@ -1994,12 +2147,127 @@ static int ptt_poll(uint32_t now)
     return -1;
 }
 
+/* What the mode would send that is not set (app/menu_ui.c, SET > My
+ * Station: "MY CALL", "DMR ID" ...), 0 if nothing; 0 as a pointer: no
+ * check (BOOT.BIN). A transmission asked for then is not started. */
+const char *(*radio_tx_check)(int mode);
+volatile const char *radio_tx_refused;  /* the last thing missing */
+volatile unsigned radio_tx_refusals;    /* times a transmission was refused */
+volatile int radio_tx_refused_band;     /* 1: refused for the frequency, radio_tx_refused says why */
+
+/* 1 if this radio has a transmit path at @hz. From 200 to 400 MHz it has
+ * none: the VHF transmit chain has a fixed 144..148 MHz band-pass before
+ * the PA (service manual p76) and UHF's is 430..450 MHz, neither switched
+ * by us. On 222 MHz (FM, 10 %, dummy load) the carrier came out about 38
+ * dB under 145.5 MHz's with a spur 540 kHz off only 6 dB under it, and the
+ * PA drew 0.28 A against 0.86 A: no drive reaches it [HW, 2026-12-15].
+ * Receiving there is fine. */
+static int tx_path_at(uint32_t hz)
+{
+    return hz < 200000000u || hz >= 400000000u;
+}
+
+/* The PA's protection, ours (stock's ARM does its own; we found no
+ * circuit that does it for us): every poll while transmitting (10 ms),
+ * from the meters tx_meters just read.
+ *
+ * - The reflected power: over PROTECT_REFL_MW the drive steps down an
+ *   eighth a poll (over PROTECT_HARD_MW it is halved: from 10 W into an
+ *   open or a short down to about 1 W in a few polls, not 10 to 20),
+ *   and back up a step a poll once under
+ *   PROTECT_BACK_MW, to what RF POWER asks. A high SWR alone never ends
+ *   a transmission: an antenna tuner needs a carrier into the mismatch
+ *   to tune, and gets it, folded back to about 1 W; tuned, the power
+ *   comes back by itself.
+ * - The PA's current (IDL): over PROTECT_FOLD_MA the drive steps down the
+ *   same way; over PROTECT_TRIP_MA for PROTECT_POLLS polls running the
+ *   transmission ends (radio_tx_tripped says so).
+ * The limits are ours, not stock's (not known yet). Without the SWR or
+ * Po calibration in the EEPROM, |G| over SWR 2.5 folds back instead. */
+#define PROTECT_REFL_MW  1000           /* reflected power: fold back over this */
+#define PROTECT_HARD_MW  2000           /* ... over this, the drive halved at once */
+#define PROTECT_BACK_MW  700            /* ... and back up under this */
+#define PROTECT_FOLD_G   438            /* no Po table: |G| x 1023 at SWR 2.5 */
+#define PROTECT_BACK_G   341            /* ... and SWR 2.0 */
+#define PROTECT_FOLD_MA  2600
+#define PROTECT_TRIP_MA  3200
+#define PROTECT_POLLS    3
+
+volatile const char *radio_tx_tripped;  /* "PA 3.5 A": the last stop */
+volatile int radio_tx_fold;             /* RADIO_FOLD_*: the power held under RF POWER's, and why */
+volatile int radio_tx_fold_swr;         /* ... the SWR x 10 then (-1 none) */
+volatile int radio_tx_fold_ma;          /* ... and the PA's current */
+volatile int radio_tx_swr = -1;         /* the SWR x 10 at the last poll, -1 none (too little power, no calibration) */
+volatile unsigned radio_tx_trips;       /* stops, for the screen's note */
+static char tripped[24];
+
+/* 1: stop now (radio_tx_tripped says why). *@drive: the drive the
+ * protection allows from the one now; it does not set it: tx_poll() sets
+ * the lower of this and tx_guard_slew()'s (tx_guard.h), so neither can
+ * raise the drive over what the other allows */
+static int tx_protect(uint8_t *drive)
+{
+    static int ma_over, folding;
+    int band = radio.band, g = radio_tx_gamma(band, radio_tx.now[0], radio_tx.now[1]);
+    int ma = radio_tx_id_ma(radio_tx.now[2]), po = radio_tx_po_mw(band, radio_tx.now[0]);
+    int target = tx_drive_of(band, radio_tx_power), d = radio_tx.drive, high, low, hard = 0;
+
+    *drive = radio_tx.drive;
+    if (radio_tx.ms_on == 0)            /* a new transmission */
+        ma_over = folding = 0;
+    radio_tx.ms_on++;
+    ma_over = ma >= PROTECT_TRIP_MA ? ma_over + 1 : 0;
+    if (ma_over >= PROTECT_POLLS) {
+        format(tripped, sizeof tripped, "PA %d.%d A", ma / 1000, ma % 1000 / 100);
+        radio_tx_tripped = tripped;
+        radio_tx_trips++;
+        LOGW("TX stopped: %s (FORL %d REFL %d IDL %d, drive %02x)", tripped, radio_tx.now[0],
+             radio_tx.now[1], radio_tx.now[2], d);
+        return 1;
+    }
+    if (g < 0) {                        /* no SWR calibration: the current alone */
+        high = 0, low = 1;
+    } else if (po >= 0) {               /* the reflected power, mW: Po |G|^2 */
+        int refl = (int)((int64_t)po * g * g / (1023 * 1023));
+
+        high = refl > PROTECT_REFL_MW, low = refl < PROTECT_BACK_MW;
+        hard = refl > PROTECT_HARD_MW;
+    } else {
+        high = g >= PROTECT_FOLD_G, low = g < PROTECT_BACK_G;
+    }
+    if (hard || high || ma >= PROTECT_FOLD_MA)      /* why, for the screen */
+        radio_tx_fold = hard || high ? RADIO_FOLD_SWR : RADIO_FOLD_CURRENT;
+    radio_tx_fold_swr = radio_tx_swr_x10(g);
+    radio_tx_fold_ma = ma;
+    radio_tx_swr = radio_tx.now[0] > 20 ? radio_tx_fold_swr : -1;
+    if (hard)
+        d /= 2;                         /* far over: halved */
+    else if (high || ma >= PROTECT_FOLD_MA)
+        d -= d / 8 > 0 ? d / 8 : 1;     /* fold back */
+    else if (low && d < target)
+        d++;                            /* and back */
+    if (d > target)
+        d = target;                     /* RF POWER turned down meanwhile */
+    if (d < 0)
+        d = 0;
+    if (d != radio_tx.drive) {
+        if (d < radio_tx.drive && !folding)
+            LOGW("TX: folding back (SWR %d/10, Po %d mW, %d mA)", radio_tx_swr_x10(g), po, ma);
+        folding = d < target;
+    }
+    *drive = (uint8_t)d;
+    if (d >= target)
+        radio_tx_fold = RADIO_FOLD_NONE;        /* all of RF POWER's again */
+    return 0;
+}
+
 /* radio_poll()'s part: 1 while transmitting (the rest waits) */
 static int tx_poll(void)
 {
     int want = radio_want_tx;
     uint32_t now = ticks();
     int ptt = ptt_poll(now);
+    uint8_t protect_drive;
     static int by_ptt;
 
     tx_guard_ptt(ptt_down);
@@ -2025,11 +2293,26 @@ static int tx_poll(void)
     }
     if (want >= 0) {
         int why = TXG_OK;
+        const char *missing = want > 0 && radio_tx_check ? radio_tx_check(radio.mode) : 0;
 
         radio_want_tx = -1;
-        if (want > 0 && !radio_tx.on && radio.rx) {
-            /* every keying path comes here: the band plan and the latches
-               first (tx_guard.h) */
+        /* every keying path comes here. Both sets of checks hold, each
+           can only refuse: the transmit path and SET > My Station
+           (upstream's), then the band plan and the latches (tx_guard.h) */
+        if (want > 0 && !radio_tx.on && !tx_path_at(radio.hz)) {
+            radio_tx_refused = "200-400 MHz: receive only";
+            radio_tx_refused_band = 1;
+            radio_tx_refusals++;
+            why = TXG_OUT_OF_BAND;
+            LOGW("TX refused: no transmit path at %lu.%06lu MHz", (unsigned long)(radio.hz / 1000000),
+                 (unsigned long)(radio.hz % 1000000));
+        } else if (missing && !radio_tx.on) {  /* who we are not set: no transmission */
+            radio_tx_refused = missing;
+            radio_tx_refused_band = 0;
+            radio_tx_refusals++;
+            why = TXG_LOCKED;
+            LOGW("TX refused: no %s (SET > DV My Station)", missing);
+        } else if (want > 0 && !radio_tx.on && radio.rx) {
             why = tx_guard_may_key(!by_ptt ? TXG_SRC_ASKED : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
                                    radio.hz, radio.mode, radio_tx_digital);
             if (why != TXG_OK)
@@ -2059,6 +2342,7 @@ static int tx_poll(void)
             tx_on();
             radio_tx.band = radio.band;     /* for its meters afterwards (the SWR page) */
             radio_tx.hz = radio.hz;
+            radio_tx.ms_on = 0;         /* tx_protect: a new one */
             radio_tx.on = 1;
             radio_tx.t0 = now;
             radio_tx.until = now + (uint32_t)want * 1000u * TICKS_PER_MS;
@@ -2117,13 +2401,22 @@ static int tx_poll(void)
             tx_cut = 1;
         }
     }
+    /* the PA's protection (upstream's): the drive it would allow, and a
+       stop on the PA's current */
+    if (tx_protect(&protect_drive) && !tx_cut)
+        tx_cut = 1;
     if (tx_cut) {                       /* a guard stopped it: no tail */
         radio_tx.until = now;
         radio_tx_hold = 0;
     }
-    if (!tx_cut) {  /* the drive toward its target, one step a poll (tx_guard_slew) */
+    if (!tx_cut) {
+        /* the drive toward its target, one step a poll (tx_guard_slew),
+           and never above what the PA's protection allows: the lower of
+           the two wins */
         uint8_t d = tx_guard_slew(radio_tx.drive, tx_drive_of(radio.band, radio_tx_power));
 
+        if (protect_drive < d)
+            d = protect_drive;
         if (d != radio_tx.drive) {
             rf_dac(RF_DAC1, 0, d);
             radio_tx.drive = d;
@@ -2135,7 +2428,7 @@ static int tx_poll(void)
         status_words();                 /* what the DSP says meanwhile (radio_words) */
     if (radio_tx_end && !radio_tx_hold)
         radio_tx.until = now;           /* the terminator sent */
-    if ((int32_t)(now - radio_tx.until) < 0)
+    if ((int32_t)(now - radio_tx.until) < 0 && !tx_cut)
         return 1;
     if (radio_tx_hold && !radio_tx_end && !tx_cut) {    /* a digital mode: its terminator first */
         radio_tx_end = 1;
@@ -2149,6 +2442,8 @@ static int tx_poll(void)
     tx_off();
     radio_tx.on = 0;
     tx_guard_keyed(0);
+    radio_tx_fold = RADIO_FOLD_NONE;
+    radio_tx_swr = -1;
     radio_tx.ms = (now - radio_tx.t0) / TICKS_PER_MS;
     LOGI("TX off after %lu ms: FORL %d max %d, REFL %d max %d, IDL %d max %d (idle %d %d %d)",
          (unsigned long)radio_tx.ms, radio_tx.now[0], radio_tx.max[0], radio_tx.now[1], radio_tx.max[1],
@@ -2171,6 +2466,11 @@ void radio_poll(void)
     static unsigned done;
     int v = radio_want_volume, rf = radio_want_rf_gain, span = radio_want_scope_khz;
 
+    if (radio_hold && !radio_tx.on) {   /* an FPGA on trial: the link is not ours */
+        radio_held = 1;
+        return;
+    }
+    radio_held = 0;
     if (tx_poll())
         return;                         /* transmitting: the rest after */
 
@@ -2196,8 +2496,24 @@ void radio_poll(void)
     bt_audio_words();
     if (rf >= 0 && rf != radio.rf_gain)
         radio_rf_gain(rf);
-    if (span > 0 && span != radio.scope_khz)
-        radio_scope_span(span);
+    if (radio_want_scope_hi) {          /* FIX edges by hand: the span between */
+        uint32_t lo = radio_want_scope_lo, hi = radio_want_scope_hi;
+
+        radio_want_scope_hi = 0;
+        if (hi > lo && hi - lo >= 1000) {
+            radio.scope_fix = 1;
+            radio_scope_span((int)((hi - lo) / 1000));
+            radio.scope_lo = lo;
+            radio.scope_hi = hi;
+            if (radio.rx)
+                scope_window(radio_rx_hz(radio.hz));
+        }
+    }
+    if (span > 0) {                     /* once: a span held to the most */
+        radio_want_scope_khz = -1;      /* (radio_scope_max_khz) is not asked */
+        if (span != radio.scope_khz)    /* for again and again */
+            radio_scope_span(span);
+    }
     if ((v = radio_want_scope_fix) >= 0) {
         radio_want_scope_fix = -1;
         radio_scope_fix(v);

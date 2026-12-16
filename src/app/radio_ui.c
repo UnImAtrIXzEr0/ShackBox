@@ -33,7 +33,8 @@
  *                  band, HF only), NB, NR, NOTCH OFF/AUTO; in the digital
  *                  voice modes P.AMP, CALL OFF/LINE/CARD (who is calling,
  *                  call_ui.h) and the RX HISTORY
- *   SPAN soft key  the scope's next span
+ *   SPAN soft key  the scope's next span; held: the SPAN popup (any width,
+ *                  MULTI turns it; FIX edges by keypad), the key again closes it
  *   CENT/FIX soft key, the scope header's CENTER chip: the window on
  *                  the station, or fixed and moved a span at a time
  *
@@ -65,6 +66,7 @@
 #include "meter.h"
 #include "menu_ui.h"
 #include "mode_popup.h"
+#include "span_popup.h"
 #include "multi_popup.h"
 #include "popup.h"
 #include "radio.h"
@@ -81,16 +83,25 @@
 #include "tx_guard.h"
 #include "bt.h"
 #include "usb.h"
+#include "warn.h"
 #include "wifi.h"
+#include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 
 #define FM_LO   76000000
 #define FM_HI   108000000
 /* The scope's spans, kHz across, as the stock SPAN key steps through them
- * (+-2.5k .. +-500k, then round again) [VM, WFM] */
-static const int spans[] = { 5, 10, 20, 50, 100, 200, 500, 1000 };
+ * (+-2.5k .. +-500k, then round again) [VM, WFM]; with our FPGA on (it
+ * sees the whole 0 .. 32.256 MHz, drivers/radio.c) on to +-1M .. +-10M and
+ * FULL, the whole of it */
+#define SPAN_FULL 32256
+static const int spans[] = { 5, 10, 20, 50, 100, 200, 500, 1000,
+                             2000, 5000, 10000, 20000, SPAN_FULL };
 #define N_SPANS ((int)(sizeof spans / sizeof spans[0]))
 
 static lv_obj_t *screen, *scope;       /* the layout's screen; its scope, or 0 */
+/* the one-line frequency (EXPD) and its dim leading zeros, a label of their
+ * own just left of it, as the large digits' (freq.c) */
+static lv_obj_t *freq_line, *freq_zeros, *freq_mark;   /* ... and its step mark */
 static int demo;
 static int span_shown = -1;             /* the span the scope shows, kHz across */
 static int ready_shown = -1;            /* what the scope's note last said: */
@@ -347,10 +358,10 @@ static void rit_by(int clicks)
 
 /* The next frequency the receiver covers from @hz going up (@up) or down;
  * 0 at the ends. Between the parts it covers it jumps the gap: 30 MHz to
- * 74.8, 200 to 400 MHz. */
+ * 74.8 (drivers/radio.c radio_can_tune). */
 static uint32_t covered(uint32_t hz, int up)
 {
-    static const uint32_t gap[][2] = { { 30000000, 74800000 }, { 200000000, 400000000 } };
+    static const uint32_t gap[][2] = { { 30000000, 74800000 } };
 
     if (radio_can_tune(hz))
         return hz;
@@ -370,9 +381,10 @@ static int dial_auto_ts(void)
 }
 
 /* @cycles detents of the MAIN dial. With TS off and MAIN Dial Auto TS on,
- * it goes ten times faster when the detents come less than 40 ms apart. The frequency stays on the
- * step's grid; if the mode cannot go on where it lands (WFM past 108 MHz),
- * the band's own mode takes over. */
+ * it goes ten times faster when the detents come less than 40 ms apart. The
+ * frequency stays on the step's grid, the mode the same (drivers/radio.c
+ * radio_mode_ok: every mode anywhere; the band keys are what change it);
+ * should radio_mode_ok refuse it there, the band's own mode takes over. */
 static void tune_by(int cycles)
 {
     static TickType_t last;
@@ -614,6 +626,7 @@ static void multi_adjust(int k, int steps)
     s.multi_saved = 1;
     settings_set(&s);
     radio_mic_gain = s.mic_gain;        /* to the DSP (radio.c, mic_word) */
+    radio_tx_power = s.rf_power;        /* the drive (radio.c tx_drive_of, issue #14) */
     multi_values();
 }
 
@@ -633,9 +646,9 @@ static struct ui_mode_item modes[RADIO_MODES] = {
     { "DV", "D-STAR", false }, { "DMR", 0, false }, { "YSF", "C4FM", false }, { "P25", 0, false },
     { "M17", 0, false }, { "NXDN-N", "4800", false }, { "NXDN", "9600", false },
 };
-static struct ui_filter_item filters[] = {
-    { "FIL1", 0, false }, { "FIL2", 0, false }, { "FIL3", 0, false },
-};
+/* the three filters: known by their widths alone (the DSP's, any width
+ * it is given), not numbered */
+static struct ui_filter_item filters[3];
 
 /* each mode's FIL1..3 widths, Hz, from the passbands the stock screen showed
  * (DSP.md "Filter passband") [VM]; WFM has none */
@@ -872,6 +885,168 @@ static void on_freq(lv_event_t *e)
     }
 }
 
+/* in "7.074.00", the index of the digit a tuning step of @step Hz moves
+ * (its highest: 8.33 kHz the 1 kHz digit), as freq.c; -1 none (under 10 Hz) */
+static int step_digit(const char *text, uint32_t step)
+{
+    static const uint32_t steps[] = { 1000000, 100000, 10000, 1000, 100, 10 };
+    int k = -1, dot1, dot2;
+
+    for (int i = 5; i >= 0; i--)
+        if (step >= steps[i])
+            k = i;
+    if (k < 0 || step > 9999999)
+        return -1;
+    for (dot1 = 0; text[dot1] && text[dot1] != '.'; dot1++)
+        ;
+    for (dot2 = dot1 + 1; text[dot2] && text[dot2] != '.'; dot2++)
+        ;
+    return k == 0 ? dot1 - 1 : k <= 3 ? dot1 + k : dot2 + k - 3;
+}
+
+/* "1.1 W" from mW */
+static void watts(char *t, int size, int mw)
+{
+    lv_snprintf(t, size, "%d.%d W", mw / 1000, mw % 1000 / 100);
+}
+
+/* The PA's protection on the screen (ui/warn.c): while it holds the power
+ * under RF POWER's, a bubble says why and what is left ("SWR 3.2: power
+ * reduced", "10 W -> 1.1 W") and a tag says "SWR" or "PA", until a second
+ * after it lets go; a transmission it ended, three seconds. A high SWR at
+ * a power too low to fold back (SWR_WARN for 0.3 s, until under
+ * SWR_CLEAR) is said too: the antenna may be off. */
+#define SWR_WARN  30
+#define SWR_CLEAR 25
+volatile int radio_ui_warn_test;
+
+/* an SWR x 10 as shown: "3.2", "23" from 10 up, ">99" for a total
+ * reflection (radio_tx_swr_x10's 999: too much to work out), "?" none */
+static const char *swr_text(int swr)
+{
+    static char t[8];
+
+    if (swr < 0)
+        return "?";
+    if (swr >= 999)
+        return ">99";
+    if (swr >= 100)
+        lv_snprintf(t, sizeof t, "%d", (swr + 5) / 10);
+    else
+        lv_snprintf(t, sizeof t, "%d.%d", swr / 10, swr % 10);
+    return t;
+}
+
+/* the warning's tag: "SWR 3.2" (@swr x 10), or with @swr -2 the PA's
+ * current, "PA 2.8A" */
+static const char *swr_tag(int swr, int ma)
+{
+    static char t[16];
+
+    if (swr == -2)
+        lv_snprintf(t, sizeof t, "PA %d.%dA", ma / 1000, ma % 1000 / 100);
+    else
+        lv_snprintf(t, sizeof t, "SWR %s", swr_text(swr));
+    return t;
+}
+
+static void tx_warning(void)
+{
+    static unsigned trips;
+    static TickType_t until;            /* the bubble stays till then */
+    static TickType_t high_since;       /* the SWR over SWR_WARN since, 0 not */
+    static int high;                    /* ... said */
+    TickType_t now = xTaskGetTickCount();
+    char a[40], b[40], w1[12], w2[12];
+    int swr = radio_tx.on ? radio_tx_swr : -1;
+
+    if (swr >= SWR_WARN) {
+        if (!high_since)
+            high_since = now;
+        if (now - high_since >= pdMS_TO_TICKS(300))
+            high = 1;
+    } else {
+        high_since = 0;
+        if (swr < SWR_CLEAR)
+            high = 0;
+    }
+
+    if (radio_ui_warn_test) {           /* "ui warn": made-up figures */
+        radio_ui_warn_test = 0;
+        ui_warn_show("SWR 3.2: power reduced", "10.0 W  ->  1.1 W", "SWR 3.2");
+        until = now + pdMS_TO_TICKS(5000);
+        return;
+    }
+    if (radio_tx_trips != trips) {
+        trips = radio_tx_trips;
+        lv_snprintf(a, sizeof a, "TX stopped: %s", (const char *)radio_tx_tripped);
+        ui_warn_show(a, "the PA drew too much", "PA");
+        until = now + pdMS_TO_TICKS(3000);
+        return;
+    }
+    if (radio_tx_fold != RADIO_FOLD_NONE && radio_tx.on) {
+        int swr = radio_tx_fold_swr, ma = radio_tx_fold_ma, po = radio_tx_po_mw(radio.band, radio_tx.now[0]);
+
+        if (radio_tx_fold == RADIO_FOLD_SWR) {
+            lv_snprintf(a, sizeof a, "SWR %s: power reduced", swr_text(swr));
+        } else {
+            lv_snprintf(a, sizeof a, "PA %d.%d A: power reduced", ma / 1000, ma % 1000 / 100);
+        }
+        watts(w1, sizeof w1, radio_tx_power * 100);         /* RF POWER of 10 W */
+        if (po >= 0) {
+            watts(w2, sizeof w2, po);
+            lv_snprintf(b, sizeof b, "%s  ->  %s", w1, w2);
+        } else {
+            lv_snprintf(b, sizeof b, "under the %s asked for", w1);
+        }
+        ui_warn_show(a, b, swr_tag(radio_tx_fold == RADIO_FOLD_SWR ? swr : -2, ma));
+        until = now + pdMS_TO_TICKS(1000);
+        return;
+    }
+    if (high) {                         /* high, but the power too low to fold back */
+        int po = radio_tx_po_mw(radio.band, radio_tx.now[0]);
+
+        lv_snprintf(a, sizeof a, "SWR %s: check the antenna", swr_text(swr));
+        if (po >= 0) {
+            watts(w2, sizeof w2, po);
+            lv_snprintf(b, sizeof b, "%s: low enough, not reduced", w2);
+        } else {
+            lv_snprintf(b, sizeof b, "low power: not reduced");
+        }
+        ui_warn_show(a, b, swr_tag(swr, 0));
+        until = now + pdMS_TO_TICKS(1000);
+        return;
+    }
+    if (until && (int32_t)(now - until) >= 0) {
+        until = 0;
+        ui_warn_hide();
+    }
+}
+
+/* the filter chip's picture: a passband (a trapezoid) at its left, in
+ * the chip's text colour */
+static void draw_filter_icon(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_target(e);
+    lv_draw_line_dsc_t d;
+    lv_area_t a;
+    int x, y;
+    static const int8_t pt[4][2] = { { 0, 9 }, { 4, 0 }, { 12, 0 }, { 16, 9 } };
+
+    lv_obj_get_coords(o, &a);
+    x = a.x1 + 8;
+    y = (a.y1 + a.y2) / 2 - 4;
+    lv_draw_line_dsc_init(&d);
+    d.color = lv_obj_get_style_text_color(o, 0);
+    d.width = 2;
+    d.round_start = d.round_end = 1;
+    for (int i = 0; i < 3; i++) {
+        d.p1.x = x + pt[i][0], d.p1.y = y + pt[i][1];
+        d.p2.x = x + pt[i + 1][0], d.p2.y = y + pt[i + 1][1];
+        lv_draw_line(lv_event_get_layer(e), &d);
+    }
+}
+
 /* the same on the one-line frequency (EXPD), "438.500.00": up to the
  * first dot the MHz, up to the second the kHz */
 static void on_freq_line(lv_event_t *e)
@@ -1043,6 +1218,51 @@ static void scope_next_view(void)
     scope_apply();
 }
 
+/* ------------------------------------------------------------ RDS */
+
+/* the station's name (@ps) or its text, trimmed, into @buf; "" when not
+ * in WFM, none yet, or SET > Function > RDS is OFF. The RDS task writes
+ * them as groups come: a copy, so that a line is not read half-written. */
+static const char *rds_text(int ps, char *buf, int size)
+{
+    struct settings s;
+    const char *src = ps ? rds.ps : rds.rt;
+    int a = 0, z, n;
+
+    settings_get(&s);
+    if (s.rds_off || radio.mode != RADIO_WFM || !radio.rx || (ps && !rds.ps_have))
+        return "";
+    for (n = 0; n < (ps ? 8 : 64) && src[n]; n++)
+        ;
+    while (a < n && src[a] == ' ')
+        a++;
+    z = n;
+    while (z > a && src[z - 1] == ' ')
+        z--;
+    if (z - a > size - 1)
+        z = a + size - 1;
+    memcpy(buf, src + a, (size_t)(z - a));
+    buf[z - a] = 0;
+    return buf;
+}
+
+/* the text, where the layout puts it (after the name's fixed width),
+ * ending before RIT when that shows */
+static void rds_place(void)
+{
+    lv_obj_t *rt = ui_layout_find("rds_rt");
+    int x, w;
+
+    if (!rt)
+        return;
+    x = lv_obj_get_x(rt);
+    w = (rit_on_now() ? 392 : 474) - x;
+    if (w < 20)
+        w = 20;
+    if (lv_obj_get_width(rt) != w)
+        lv_obj_set_width(rt, w);
+}
+
 /* ------------------------------------------------------------ the layout's names */
 
 /* what "bind" may name: the values shown */
@@ -1051,19 +1271,21 @@ enum { B_STATUS, B_SMETER, B_FREQ, B_BAND_MODE, B_FILTER, B_OTHER_VFO, B_OTHER, 
        B_METER, B_TX_ROW, B_M_PO, B_M_SWR, B_M_ID, B_M_VD, B_M_ALC,
        B_VFO, B_TAG_PAMP, B_TAG_NB, B_TAG_NR, B_TAG_ATT, B_TAG_AGC, B_TAG_SPLIT,
        B_FREQ_TEXT, B_S_TEXT, B_SCOPE_NORMAL, B_SCOPE_EXPD, B_KEY_SCOPE_VIEW, B_BAND, B_MODE_NAME,
-       B_COUNT };
+       B_RDS_PS, B_RDS_RT, B_COUNT };
 static const char *const binds[B_COUNT] = {
     "status", "smeter", "freq", "band_mode", "filter", "other_vfo", "other", "step", "rit",
     "key_mode", "key_filter", "key_agc", "key_nbnr", "key_span", "key_vfo", "key_scope",
     "meter", "tx_row", "m_po", "m_swr", "m_id", "m_vd", "m_alc",
     "vfo", "tag_pamp", "tag_nb", "tag_nr", "tag_att", "tag_agc", "tag_split",
     "freq_text", "s_text", "scope_normal", "scope_expd", "key_scope_view", "band", "mode_name",
+    "rds_ps", "rds_rt",
 };
 
 /* what "tap" (and a soft key's "hold") may name */
-enum { A_MODE, A_FILTER, A_SPAN, A_AGC, A_FUNC, A_SCOPE_MODE, A_SCOPE_EXPD, A_SCOPE_VIEW, A_COUNT };
+enum { A_MODE, A_FILTER, A_SPAN, A_AGC, A_FUNC, A_SCOPE_MODE, A_SCOPE_EXPD, A_SCOPE_VIEW,
+       A_SPAN_PANEL, A_COUNT };
 static const char *const actions[A_COUNT] = { "mode", "filter", "span", "agc", "func", "scope_mode",
-                                              "scope_expd", "scope_view" };
+                                              "scope_expd", "scope_view", "span_panel" };
 
 /* the scope's span, kHz across: the one asked for, else the one sent */
 static int span_khz(void)
@@ -1071,12 +1293,19 @@ static int span_khz(void)
     return radio_want_scope_khz > 0 ? radio_want_scope_khz : radio.scope_khz;
 }
 
-/* "±2.5k", "±500k": half the span, as the stock key and scope show it */
+/* "±2.5k", "±500k", "±2.5M", "FULL": half the span, as the stock key and
+ * scope show it */
 static const char *span_text(int khz)
 {
     static char text[12];
 
-    if (khz % 2)
+    if (khz >= SPAN_FULL)
+        lv_snprintf(text, sizeof text, "FULL");
+    else if (khz >= 2000 && khz % 2000)
+        lv_snprintf(text, sizeof text, "\xC2\xB1%d.%dM", khz / 2000, khz % 2000 / 200);
+    else if (khz >= 2000)
+        lv_snprintf(text, sizeof text, "\xC2\xB1%dM", khz / 2000);
+    else if (khz % 2)
         lv_snprintf(text, sizeof text, "\xC2\xB1%d.5k", khz / 2);
     else
         lv_snprintf(text, sizeof text, "\xC2\xB1%dk", khz / 2);
@@ -1086,11 +1315,65 @@ static const char *span_text(int khz)
 /* the SPAN key: the next span, after the widest the narrowest */
 static void next_span(void)
 {
-    int khz = span_khz(), i;
+    int khz = span_khz(), i, n = 0;
 
-    for (i = 0; i < N_SPANS && spans[i] != khz; i++)
+    while (n < N_SPANS && spans[n] <= radio_scope_max_khz())
+        n++;                            /* the spans there are now */
+
+    for (i = 0; i < n && spans[i] != khz; i++)
         ;
-    radio_want_scope_khz = spans[i < N_SPANS - 1 ? i + 1 : 0];
+    radio_want_scope_khz = spans[i < n - 1 ? i + 1 : 0];
+}
+
+/* ------------------------------------------------------------- SPAN popup */
+
+/* what the SPAN popup shows: the span, the widest there is, CENTER/FIX,
+ * and in FIX the window's edges (set by hand, else where it is) */
+static struct ui_span_view span_view(void)
+{
+    struct ui_span_view v;
+    uint32_t c = radio_scope_centre(rx_hz()), half;
+
+    v.khz = span_khz();
+    v.max_khz = radio_scope_max_khz();
+    v.fix = (radio_want_scope_fix >= 0 ? radio_want_scope_fix : radio.scope_fix) != 0;
+    half = (uint32_t)v.khz * 500;
+    v.lo = radio.scope_hi ? radio.scope_lo : c > half ? c - half : 0;
+    v.hi = radio.scope_hi ? radio.scope_hi : c + half;
+    return v;
+}
+
+static void span_chosen(int khz)
+{
+    radio_want_scope_khz = khz;
+}
+
+static void span_fix(bool on)
+{
+    radio_want_scope_fix = on;
+}
+
+/* an edge from the keypad: with the other one as it is, the window */
+static void span_edge(int which, uint32_t hz)
+{
+    struct ui_span_view v = span_view();
+
+    if (which)
+        v.hi = hz;
+    else
+        v.lo = hz;
+    if (v.hi > v.lo) {
+        radio_want_scope_lo = v.lo;
+        radio_want_scope_hi = v.hi;     /* last: radio_poll() takes both */
+    }
+}
+
+static void open_span_popup(void)
+{
+    static const struct ui_span_cbs cbs = { span_chosen, span_fix, span_edge };
+    struct ui_span_view v = span_view();
+
+    ui_span_popup_open(spans, SPAN_FULL, &v, &cbs);
 }
 
 /* the meters now: while transmitting what the ADC and the sub-CPU read
@@ -1171,6 +1454,7 @@ static void get(int bind, struct ui_value *v)
     switch (bind) {
     case B_STATUS:
         status = (struct ui_status){
+            .tx = radio_tx.on != 0,
             .volts_x10 = radio_vd_mv < 0 ? -1 : (radio_vd_mv + 50) / 100,
             .minutes = local_minutes(),
         };
@@ -1196,6 +1480,9 @@ static void get(int bind, struct ui_value *v)
     }
     case B_VFO:      v->text = "VFO A"; break;
     case B_BAND:     v->text = keys[radio_ui_band_key(tuned())].name; break;
+    case B_RDS_PS: case B_RDS_RT:       /* WFM's RDS (modes/rds.c), unless SET > Function says OFF */
+        v->text = rds_text(bind == B_RDS_PS, text, sizeof text);
+        break;
     case B_MODE_NAME: v->text = mode_names[tuned_mode()]; break;
     case B_FREQ_TEXT: {                 /* the one-line frequency (EXPD): "438.500.00" */
         uint32_t hz = tuned();
@@ -1203,6 +1490,32 @@ static void get(int bind, struct ui_value *v)
         lv_snprintf(text, sizeof text, "%lu.%03lu.%02lu", (unsigned long)(hz / 1000000),
                     (unsigned long)(hz / 1000 % 1000), (unsigned long)(hz % 1000 / 10));
         v->text = text;
+        if (freq_zeros) {               /* "0" / "00" before it, up to three MHz digits */
+            const lv_font_t *f = lv_obj_get_style_text_font(freq_line, 0);
+            const char *z = hz >= 100000000 ? "" : hz >= 10000000 ? "0" : "00";
+
+            if (lv_strcmp(lv_label_get_text(freq_zeros), z))
+                lv_label_set_text(freq_zeros, z);
+            /* the line's right end does not move (top_right in the layout),
+             * even before its new text is laid out: from there back over
+             * the figures, then the zeros */
+            int x = lv_obj_get_x(freq_line) + lv_obj_get_width(freq_line)
+                    - lv_text_get_width(text, lv_strlen(text), f, 0);
+            int at = step_digit(text, step_of(tuned_mode()));
+
+            lv_obj_set_pos(freq_zeros, x - lv_text_get_width(z, lv_strlen(z), f, 0),
+                           lv_obj_get_y(freq_line));
+            /* the step mark over its digit, as on the large frequency */
+            if (at < 0) {
+                lv_obj_add_flag(freq_mark, LV_OBJ_FLAG_HIDDEN);
+            } else {
+                x += lv_text_get_width(text, at, f, 0) + ui_freq_digit_middle(f, text[at])
+                     - UI_FREQ_MARK_W / 2;      /* over the digit's middle as drawn */
+                lv_obj_set_pos(freq_mark, x, lv_obj_get_y(freq_line) + ui_freq_digit_top(f)
+                               - UI_FREQ_MARK_H - UI_FREQ_MARK_GAP);
+                lv_obj_remove_flag(freq_mark, LV_OBJ_FLAG_HIDDEN);
+            }
+        }
         break;
     }
     case B_S_TEXT: {                    /* the signal in figures (EXPD): "S7", "S9+20" */
@@ -1251,12 +1564,8 @@ static void get(int bind, struct ui_value *v)
             v->enabled = false;
             break;
         }
-        if (bind == B_FILTER)
-            lv_snprintf(text, sizeof text, "FIL%d %s", filter_now() + 1,
-                        bw_text(filter_bw[radio.mode][filter_now()]));
-        else
-            lv_snprintf(text, sizeof text, "FIL%d", filter_now() + 1);
-        v->text = text;
+        /* its width: "2.4k" (the chip draws a passband before it) */
+        v->text = bw_text(filter_bw[radio.mode][filter_now()]);
         break;
     case B_KEY_AGC: {
         static const char *const agc_names[3] = { "FAST", "MID", "SLOW" };
@@ -1337,8 +1646,13 @@ static void get(int bind, struct ui_value *v)
 static void act(int action)
 {
     if (action == A_SPAN) {
-        next_span();
+        if (ui_span_popup_is_open())    /* the key again: the popup closed */
+            ui_popup_close();
+        else
+            next_span();
         radio_ui_update();              /* the key and the scope now, not at the next tenth */
+    } else if (action == A_SPAN_PANEL) {
+        open_span_popup();
     } else if (action == A_AGC) {
         next_agc();
         radio_ui_update();
@@ -1372,12 +1686,20 @@ static void setup_scope(void)
     lv_obj_t *f;
 
     ready_shown = -1;                   /* a new scope: its note again */
+    freq_line = freq_zeros = freq_mark = 0;    /* the old screen's are gone */
+    if ((f = ui_layout_find("filter_chip"))) {     /* a passband before the width */
+        lv_obj_set_style_pad_left(f, 20, 0);
+        lv_obj_add_event_cb(f, draw_filter_icon, LV_EVENT_DRAW_MAIN_END, 0);
+    }
     if ((f = ui_layout_find("freq"))) {
         lv_obj_add_flag(f, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(f, on_freq, LV_EVENT_SHORT_CLICKED, 0);    /* not after a hold */
         lv_obj_add_event_cb(f, on_freq, LV_EVENT_LONG_PRESSED, 0);
     }
     if ((f = ui_layout_find("freq_line"))) {   /* the scope enlarged: the same */
+        freq_line = f;
+        freq_zeros = ui_text(lv_obj_get_parent(f), lv_obj_get_style_text_font(f, 0), 0x343E4E, "");
+        freq_mark = ui_freq_mark_create(lv_obj_get_parent(f));
         lv_obj_add_flag(f, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_ext_click_area(f, 6);
         lv_obj_add_event_cb(f, on_freq_line, LV_EVENT_SHORT_CLICKED, 0);
@@ -1614,6 +1936,8 @@ int radio_ui_input(const struct input_event *e)
             counts %= 4;
         } else if (e->id == DIAL_AF) {
             knob_turn(e->value);
+        } else if (e->id == DIAL_MULTI && ui_span_popup_is_open()) {
+            ui_span_popup_turn(e->value);       /* the SPAN popup's width */
         } else if (e->id == DIAL_MULTI && scope_adj && scope_on && !ui_multi_popup_is_open()) {
             scope_scale_turn(e->value); /* the scope's REF or grid, picked in its header */
         } else if (e->id == DIAL_MULTI && rit_on_now() && !ui_multi_popup_is_open()) {
@@ -1625,6 +1949,11 @@ int radio_ui_input(const struct input_event *e)
         }
         return 1;
     case INPUT_KEY:
+        if (e->id == KEY_MULTI_PUSH && ui_span_popup_is_open()) {
+            if (e->value)
+                ui_span_popup_push();   /* the width: 1-2-5 or fine */
+            return 1;
+        }
         /* MULTI with RIT on: held 1 s clears RIT (stock's CLR, done in
          * radio_ui_update while it is held); shorter, on release, as below */
         if (e->id == KEY_MULTI_PUSH && rit_on_now() && !ui_multi_popup_is_open()) {
@@ -1679,14 +2008,50 @@ void radio_ui_update(void)
 {
     uint32_t hz = tuned();
 
+    {                                   /* another station: RDS starts again */
+        static uint32_t rds_hz;
+
+        if (radio.hz != rds_hz) {
+            rds_hz = radio.hz;
+            rds_clear();
+        }
+    }
+    /* the scope's size as the settings say, like the panels round it
+     * (B_SCOPE_NORMAL / B_SCOPE_EXPD): set once at start-up only, it kept
+     * the normal size when the settings came in after it, and the
+     * enlarged view had a gap over the scope until EXPD was pressed twice
+     * [HW]. Nothing happens while it is right (ui_scope_set_view). */
+    scope_apply();
+
     if (!screen)
         return;
     scan_ui_poll();                     /* a scan running: on to its next channel */
+    {                                   /* a transmission refused: who we are not set, or the band */
+        static unsigned refusals;
+
+        if (radio_tx_refusals != refusals) {
+            char t[48];
+
+            refusals = radio_tx_refusals;
+            if (radio_tx_refused_band)
+                lv_snprintf(t, sizeof t, "%s", (const char *)radio_tx_refused);
+            else
+                lv_snprintf(t, sizeof t, "No %s: SET > DV My Station", (const char *)radio_tx_refused);
+            menu_ui_note(t);
+        }
+    }
+    tx_warning();
+    if (ui_span_popup_is_open()) {      /* the span and edges as they are now */
+        struct ui_span_view v = span_view();
+
+        ui_span_popup_refresh(&v);
+    }
     if (multi_held && xTaskGetTickCount() - multi_down >= pdMS_TO_TICKS(1000)) {
         multi_held = 0;                 /* CLR: RIT to 0 */
         radio_want_rit = 0;
     }
     ui_layout_update();
+    rds_place();
     /* until the receiver is set up, the scope says how the DSP's start-up
      * goes: the step under way, or the one that failed */
     if (scope && !demo && (radio.rx != ready_shown ||
@@ -1714,7 +2079,7 @@ void radio_ui_update(void)
         static int fix_shown = -1;
         int khz = span_khz() ? span_khz() : 1000, fix = radio.scope_fix;
         uint32_t rx = rx_hz();          /* the marker and the window: the receiver's (RIT) */
-        uint32_t centre = fix ? radio_scope_centre(rx) : rx;
+        uint32_t centre = radio_scope_centre(rx);   /* CENTER: rx, unless pushed in */
 
         if (khz != span_shown || fix != fix_shown || (fix && centre != centre_shown)) {
             if (span_shown > 0 && !demo && radio.rx)

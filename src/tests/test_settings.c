@@ -204,6 +204,35 @@ static void test_layouts(void)
         settings_get(&s);
         CHECK_EQ(s.tx_tot_min, 0);
     }
+    /* upstream's SET > My Station and RDS fields, after ours (settings.h):
+     * where they are, and the layout before them, 280 bytes (277..279
+     * padding, anything), leaves them not set, RDS on */
+    CHECK_EQ((int)offsetof(struct settings, old_padding8), 277);
+    CHECK_EQ((int)offsetof(struct settings, my_call), 280);
+    CHECK_EQ((int)offsetof(struct settings, my_note), 289);
+    CHECK_EQ((int)offsetof(struct settings, old_padding9), 294);
+    CHECK_EQ((int)offsetof(struct settings, dmr_id), 296);
+    CHECK_EQ((int)offsetof(struct settings, p25_id), 300);
+    CHECK_EQ((int)offsetof(struct settings, nxdn_id), 304);
+    CHECK_EQ((int)offsetof(struct settings, rds_off), 306);
+    CHECK_EQ((int)sizeof(struct settings), 308);
+    {
+        uint8_t old[280];
+        struct settings s;
+
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 70, old, sizeof old, 1);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.tx_tot_min, 0xFF);   /* ours, read from the file */
+        CHECK_EQ(s.my_call[0], 0);
+        CHECK_EQ(s.my_note[0], 0);
+        CHECK_EQ((int)s.dmr_id, 0);
+        CHECK_EQ((int)s.p25_id, 0);
+        CHECK_EQ((int)s.nxdn_id, 0);
+        CHECK_EQ(s.rds_off, 0);
+    }
 }
 
 /* a change goes to the card SETTINGS_SAVE_DELAY_MS after the last one, once */

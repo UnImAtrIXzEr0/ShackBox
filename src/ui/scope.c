@@ -35,6 +35,7 @@
 #define RGB565(r, g, b) (uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
 
 #define C_BG     0x000000
+#define C_FRAME  0x4A5058               /* the frame round the spectrum and waterfall */
 #define C_GRID   0x404040
 #define C_FILL   0xCDCDDE               /* the sweep */
 #define C_TOP    0xF4F4FF               /* its top pixel */
@@ -51,7 +52,7 @@ static uint16_t wf_px[W * MAXR] __attribute__((aligned(4)));
 static struct scope3d hist3d;
 
 struct scope {
-    lv_obj_t *spec, *wf, *note, *marker_wf, *spot[UI_SCOPE_SPOTS], *flag;
+    lv_obj_t *spec, *wf, *frame, *note, *marker_wf, *spot[UI_SCOPE_SPOTS], *flag;
     lv_obj_t *mode, *grid, *edge[2], *axis[COLS - 1], *tick[COLS - 1];
     void (*mode_cb)(void);
     void (*grid_cb)(void);
@@ -275,10 +276,15 @@ static void place_spots(struct scope *s)
     }
 }
 
-/* "50k", "2.5k", "500" */
+/* "3.2M", "16M", "50k", "2.5k", "500" */
 static void khz_text(char *buf, int size, uint32_t hz)
 {
-    if (hz >= 1000 && hz % 1000)
+    if (hz >= 1000000 && hz % 1000000)
+        lv_snprintf(buf, size, "%lu.%luM", (unsigned long)(hz / 1000000),
+                    (unsigned long)(hz % 1000000 / 100000));
+    else if (hz >= 1000000)
+        lv_snprintf(buf, size, "%luM", (unsigned long)(hz / 1000000));
+    else if (hz >= 1000 && hz % 1000)
         lv_snprintf(buf, size, "%lu.%luk", (unsigned long)(hz / 1000), (unsigned long)(hz % 1000 / 100));
     else if (hz >= 1000)
         lv_snprintf(buf, size, "%luk", (unsigned long)(hz / 1000));
@@ -311,10 +317,15 @@ static void mhz_text(char *buf, int size, uint32_t hz, int d)
 static void place_labels(struct scope *s)
 {
     uint32_t step = s->span / COLS, lo = s->centre - s->span / 2;
-    int d = step >= 10000 ? 2 : step >= 1000 ? 3 : 4;
+    int d = step >= 1000000 ? 1 : step >= 10000 ? 2 : step >= 1000 ? 3 : 4;
+    /* CENTER, but the window pushed off the station by the edge of what
+     * the ADC sees (0 .. 32.256 MHz, drivers/radio.c): the station's side
+     * shown by an arrow, the corners the edges' frequencies as in FIX */
+    bool pushed = !s->fixed && s->span && s->tuned != s->centre;
     char a[16], b[24];
 
-    lv_label_set_text(s->mode, s->fixed ? "FIX" : "CENTER");
+    lv_label_set_text(s->mode, s->fixed ? "FIX" : !pushed ? "CENTER"
+                      : s->tuned < s->centre ? "<CENTER" : "CENTER>");
     khz_text(a, sizeof a, step);
     if (s->adjusting == UI_SCOPE_ADJ_REF)
         lv_snprintf(b, sizeof b, "REF %s%ddB", s->ref > 0 ? "+" : "", s->ref);
@@ -334,7 +345,7 @@ static void place_labels(struct scope *s)
     if (!s->span) {
         lv_label_set_text(s->edge[0], "");
         lv_label_set_text(s->edge[1], "");
-    } else if (s->fixed) {                      /* the edges, as stock in FIX */
+    } else if (s->fixed || pushed) {            /* the edges, as stock in FIX */
         mhz_text(a, sizeof a, lo, 3);
         lv_label_set_text(s->edge[0], a);
         mhz_text(a, sizeof a, lo + s->span, 3);
@@ -411,7 +422,7 @@ static lv_obj_t *canvas(lv_obj_t *parent, int y, uint16_t *px, int h)
 
 static lv_obj_t *label(lv_obj_t *parent, uint32_t colour, const char *text)
 {
-    return ui_text(parent, &ui_font_semi_12, colour, text);
+    return ui_text(parent, &ui_font_semi_10, colour, text);   /* small, as stock's */
 }
 
 /* Size and place everything for s->y/h/expd_y, s->expd and s->show: the
@@ -453,6 +464,8 @@ static void relayout(lv_obj_t *o, struct scope *s)
         lv_obj_add_flag(s->wf, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_y(s->marker_wf, WY);
     lv_obj_set_height(s->marker_wf, WH ? WH : 1);
+    lv_obj_set_pos(s->frame, 0, 0);     /* round it all: the header, the pictures, the frequencies */
+    lv_obj_set_height(s->frame, HH + SH + WH + UI_SCOPE_AXIS_H);
     lv_obj_set_y(s->edge[0], SY);
     lv_obj_align(s->edge[1], LV_ALIGN_TOP_RIGHT, -3, SY);
     for (int k = 0; k < COLS - 1; k++) {
@@ -520,6 +533,19 @@ lv_obj_t *ui_scope_create(lv_obj_t *parent, int y)
     lv_obj_set_pos(s->edge[0], 3, SY);
     s->edge[1] = label(o, UI_FG, "");
     lv_obj_align(s->edge[1], LV_ALIGN_TOP_RIGHT, -3, SY);
+    /* a frame round the whole scope (header, spectrum, waterfall, the
+     * frequencies under them), as stock's */
+    s->frame = ui_box(o, 0, SY, W, 1);
+    lv_obj_set_style_border_width(s->frame, 1, 0);
+    lv_obj_set_style_border_color(s->frame, ui_c(C_FRAME), 0);
+    lv_obj_remove_flag(s->frame, LV_OBJ_FLAG_CLICKABLE);
+    {                                   /* ... and a line between the header and the spectrum */
+        lv_obj_t *l = ui_box(o, 0, SY - 1, W, 1);
+
+        lv_obj_set_style_bg_opa(l, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(l, ui_c(C_FRAME), 0);
+        lv_obj_remove_flag(l, LV_OBJ_FLAG_CLICKABLE);
+    }
     s->marker_wf = ui_box(o, 0, WY, 1, WH);
     lv_obj_set_style_bg_opa(s->marker_wf, LV_OPA_COVER, 0);
     lv_obj_add_flag(s->marker_wf, LV_OBJ_FLAG_HIDDEN);
@@ -548,7 +574,7 @@ lv_obj_t *ui_scope_create(lv_obj_t *parent, int y)
     lv_obj_set_style_radius(s->flag, 2, 0);
     lv_obj_set_style_pad_hor(s->flag, 3, 0);
     lv_obj_add_flag(s->flag, LV_OBJ_FLAG_HIDDEN);
-    s->note = ui_text(o, &ui_font_semi_14, 0xB4C8FF, "");
+    s->note = ui_text(o, &ui_font_semi_12, 0xB4C8FF, "");
     for (int i = 0; i < W * MAXR; i++)
         wf_px[i] = s->lut[0];
     place_labels(s);
@@ -607,6 +633,7 @@ void ui_scope_set_tuning(lv_obj_t *o, uint32_t hz)
         return;
     s->tuned = hz;
     place_marker(s);
+    place_labels(s);                    /* CENTER: pushed or not */
     draw_spectrum(s);
 }
 
