@@ -17,6 +17,7 @@
 #include "menu_ui.h"
 #include "popup.h"
 #include "settings.h"
+#include "tz_clock.h"
 #include "theme.h"
 
 #define SKY_W   232                     /* the left half */
@@ -387,11 +388,7 @@ void gps_ui_update(void)
         lv_label_set_text(g.hdop, "--");
     }
     if (gps.on && gps.time_ok) {
-        struct settings s;
-        int m;
-
-        settings_get(&s);
-        m = ((gps.hh * 60 + gps.mm + s.utc_offset_q * 15) % 1440 + 1440) % 1440;
+        int m = ((gps.hh * 60 + gps.mm + tz_clock_offset_q() * 15) % 1440 + 1440) % 1440;
         lv_label_set_text_fmt(g.utc, "%02d:%02d:%02d", gps.hh, gps.mm, gps.ss);
         lv_label_set_text_fmt(g.local, "%02d:%02d:%02d", m / 60, m % 60, gps.ss);
     } else {

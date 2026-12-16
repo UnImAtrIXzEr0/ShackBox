@@ -145,6 +145,139 @@ static void test_damaged(void)
     CHECK_EQ(starts(), 9);
 }
 
+/* the fields in what was the named padding after ft8_bg (313..315): each
+ * one byte, 0 its default */
+static const struct {
+    const char *name;
+    size_t at;
+} late[] = {
+    { "tx_region", offsetof(struct settings, tx_region) },  /* 1: Japan's plan */
+    { "utc_auto", offsetof(struct settings, utc_auto) },    /* 1: Auto (GPS) */
+};
+#define LATE (int)(sizeof late / sizeof late[0])
+
+static uint8_t late_get(const struct settings *s, int i)
+{
+    return ((const uint8_t *)s)[late[i].at];
+}
+
+/* a 316-byte file as saved before any of the late fields: every byte
+ * 0xFF (so the earlier fields read back as the file has them) but 313..315,
+ * the named padding, 0; utc_offset_q UTC-05:00 */
+static void put_before_late(uint32_t count)
+{
+    uint8_t old[316];
+
+    memset(old, 0xFF, sizeof old);
+    CHECK_EQ((int)offsetof(struct settings, utc_offset_q), 121);
+    old[121] = (uint8_t)-20;
+    old[313] = old[314] = old[315] = 0;
+    put_file("SETTINGS.BIN", count, old, sizeof old, 1);
+    put_file("SETTINGS.BAK", 0, "", 0, 0);
+}
+
+static void test_late_fields(void)
+{
+    /* every older layout the tests know (0 bytes, then before bt_af,
+     * scope3d_plain, tx_tot_min, My Station, splash_off, ft8_bg, and 316
+     * bytes with 313..315 the named padding) reads each late field as 0:
+     * the US plan, UTC Offset Mode Manual */
+    static const int sizes[] = { 0, 116, 272, 276, 280, 308, 312, 316 };
+
+    for (int k = 0; k < (int)(sizeof sizes / sizeof sizes[0]); k++) {
+        uint8_t old[316];
+        struct settings s;
+
+        memset(old, 0xFF, sizeof old);
+        old[313] = old[314] = old[315] = 0;
+        put_file("SETTINGS.BIN", 200 + k, old, sizes[k], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        for (int i = 0; i < LATE; i++) {
+            if (late_get(&s, i) != 0)
+                printf("%d-byte file: %s %d\n", sizes[k], late[i].name, late_get(&s, i));
+            CHECK_EQ(late_get(&s, i), 0);
+        }
+        CHECK_EQ(s.pad315, 0);
+    }
+
+    /* the 316-byte layout before them: the fields before read from the
+     * file, the manual UTC offset kept */
+    {
+        struct settings s;
+
+        put_before_late(300);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(from, 0);
+        CHECK_EQ(s.ft8_bg, 0xFF);       /* ours, read from the file */
+        CHECK_EQ(s.utc_offset_q, -20);
+        for (int i = 0; i < LATE; i++)
+            CHECK_EQ(late_get(&s, i), 0);
+    }
+
+    /* each set alone, saved and read back: the others stay 0, the fields
+     * before as they were */
+    for (int i = 0; i < LATE; i++) {
+        struct settings s;
+
+        put_before_late(310 + 10 * i);
+        restart();
+        settings_load();
+        settings_get(&s);
+        ((uint8_t *)&s)[late[i].at] = 1;
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        for (int j = 0; j < LATE; j++) {
+            if (late_get(&s, j) != (j == i))
+                printf("%s set: %s %d\n", late[i].name, late[j].name, late_get(&s, j));
+            CHECK_EQ(late_get(&s, j), j == i);
+        }
+        CHECK_EQ(s.ft8_bg, 0xFF);
+        CHECK_EQ(s.utc_offset_q, -20);
+        CHECK_EQ(s.pad315, 0);
+    }
+
+    /* set one after another, each saved: all kept; then each cleared alone */
+    {
+        struct settings s;
+
+        put_before_late(400);
+        restart();
+        settings_load();
+        for (int i = 0; i < LATE; i++) {
+            settings_get(&s);
+            ((uint8_t *)&s)[late[i].at] = 1;
+            settings_set(&s);
+            CHECK_EQ(settings_save(), 0);
+            restart();
+            settings_load();
+        }
+        settings_get(&s);
+        for (int i = 0; i < LATE; i++)
+            CHECK_EQ(late_get(&s, i), 1);
+        for (int i = 0; i < LATE; i++) {
+            settings_get(&s);
+            ((uint8_t *)&s)[late[i].at] = 0;
+            settings_set(&s);
+            CHECK_EQ(settings_save(), 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            for (int j = 0; j < LATE; j++)
+                CHECK_EQ(late_get(&s, j), j > i);
+        }
+        CHECK_EQ(s.ft8_bg, 0xFF);
+        CHECK_EQ(s.utc_offset_q, -20);
+    }
+}
+
 static void test_layouts(void)
 {
     /* a newer layout: one more field, whatever the size now */
@@ -220,7 +353,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, pad309), 309);
     CHECK_EQ((int)offsetof(struct settings, ft8_bg), 312);
     CHECK_EQ((int)offsetof(struct settings, tx_region), 313);
-    CHECK_EQ((int)offsetof(struct settings, pad314), 314);
+    CHECK_EQ((int)offsetof(struct settings, utc_auto), 314);
+    CHECK_EQ((int)offsetof(struct settings, pad315), 315);
     CHECK_EQ((int)sizeof(struct settings), 316);
     {
         uint8_t old[280];
@@ -286,7 +420,8 @@ static void test_layouts(void)
         CHECK_EQ(s.splash_off, 0xFF);   /* ours, read from the file */
         CHECK_EQ(s.ft8_bg, 0);
         CHECK_EQ(s.tx_region, 0);       /* the US plan, as before */
-        CHECK_EQ(s.pad314[0] | s.pad314[1], 0);
+        CHECK_EQ(s.utc_auto, 0);        /* Manual, as before */
+        CHECK_EQ(s.pad315, 0);
     }
     /* ON saved and read back */
     {
@@ -304,36 +439,7 @@ static void test_layouts(void)
         settings_get(&s);
         CHECK_EQ(s.ft8_bg, 1);
     }
-    /* the layout before tx_region: 316 bytes, 313..315 named padding (0);
-     * the US plan, as before */
-    {
-        uint8_t old[316];
-        struct settings s;
-
-        memset(old, 0xFF, sizeof old);
-        old[313] = old[314] = old[315] = 0;
-        put_file("SETTINGS.BIN", 95, old, sizeof old, 1);
-        restart();
-        settings_load();
-        settings_get(&s);
-        CHECK_EQ(s.ft8_bg, 0xFF);       /* ours, read from the file */
-        CHECK_EQ(s.tx_region, 0);
-    }
-    /* Japan's plan saved and read back */
-    {
-        struct settings s;
-
-        restart();
-        settings_load();
-        settings_get(&s);
-        s.tx_region = 1;
-        settings_set(&s);
-        CHECK_EQ(settings_save(), 0);
-        restart();
-        settings_load();
-        settings_get(&s);
-        CHECK_EQ(s.tx_region, 1);
-    }
+    test_late_fields();
 }
 
 /* a change goes to the card SETTINGS_SAVE_DELAY_MS after the last one, once */

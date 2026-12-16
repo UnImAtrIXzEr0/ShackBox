@@ -34,7 +34,7 @@ Keys marked "not yet" or "locked" give a short note when touched. As of
 | SET | MENU > SET (either page); MENU key on QUICK | right column, bottom | MENU 1 | none: every group opens something |
 | QUICK MENU | QUICK key (again: closed) | right column | radio | in non-DV modes: one row, "not yet in this mode" |
 | FUNCTION | SET > Function | right column | SET (Function row) | Beep Level, Screen Capture (greyed, "not yet") |
-| TIME SET | SET > Time Set | right column | SET (Time Set row); while editing: stops editing | NTP ("not yet"); clock rows are read-only (note) |
+| TIME SET | SET > Time Set | right column | SET (Time Set row); while editing: stops editing | NTP ("not yet"); UTC Offset Mode switches Manual / Auto (GPS) in place; UTC Offset is set with the MAIN dial in Manual only (a note in Auto); Time Zone and the clock rows are read-only (note) |
 | DV MODES | SET > DV Modes | right column | SET (DV Modes row) | |
 | DV MY STATION | SET > DV My Station | right column | SET (its row); entry open: closes it | |
 | DIGITAL | MENU 2 > DIGITAL | right column | MENU 2 | |

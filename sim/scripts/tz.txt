@@ -1,0 +1,72 @@
+# The automatic UTC offset (docs/SIMULATOR.md): SET > Time Set and the
+# CLOCK page in Manual (UTC-05:00), then Auto (GPS) in Boston in winter
+# and in summer, in Phoenix, and at sea, as PNGs in sim/out/.
+#
+#   src/build/sim/shackbox-sim sim/scripts/tz.txt
+
+utc 2026-12-16 14:46:55
+pos 42.3601 -71.0589
+wait 1000
+
+# SET > Time Set: MENU's last tile, SET's 9th row
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 32
+wait 300
+ui key MULTI_push
+wait 500
+
+# Manual: UTC Offset (the 2nd row) to UTC-05:00, 20 quarter hours down
+ui dial MAIN 4
+wait 300
+ui key MULTI_push
+wait 300
+ui dial MAIN -80
+wait 300
+ui key MULTI_push
+wait 1000
+shot tz_01_manual.png
+
+# Auto (GPS): UTC Offset Mode, the 1st row; Boston in December: EST
+ui dial MAIN -4
+wait 300
+ui key MULTI_push
+wait 1500
+shot tz_02_auto_boston_winter.png
+
+# the same place in July: EDT, from the date alone
+utc 2027-07-01 16:00:00
+wait 1500
+shot tz_03_auto_boston_summer.png
+
+# driven to Phoenix: MST all year
+pos 33.4484 -112.0740
+wait 1500
+shot tz_04_auto_phoenix.png
+
+# out at sea in the mid-Atlantic: the nautical offset, approximate
+pos 30.0 -40.0
+wait 1500
+shot tz_05_auto_sea.png
+
+# the CLOCK page (MENU 2 > DIGITAL, the row above DMM), back in Boston
+pos 42.3601 -71.0589
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 500
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 36
+wait 300
+ui key MULTI_push
+wait 2000
+shot tz_06_clock_auto.png

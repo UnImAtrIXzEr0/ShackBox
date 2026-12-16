@@ -151,9 +151,15 @@ struct settings {
      * (312 bytes) read 0: the US plan, as before. A J radio is held to
      * Japan's plan whatever this says. */
     uint8_t tx_region;
-    /* bytes 314..315: padding, named so files saved from now hold 0 there;
-     * a field added later may use them */
-    uint8_t pad314[2];
+    /* SET > Time Set > UTC Offset Mode: 1 Auto (GPS), the time zone and its
+     * DST from the GPS position (app/tz_clock.h); anything else Manual,
+     * utc_offset_q, the default. Byte 314 was named padding, 0 in every
+     * file that has it, and files before it (312 bytes) read 0: Manual, as
+     * before. Only the choice is kept: no position or zone. */
+    uint8_t utc_auto;
+    /* byte 315: padding, named so files saved from now hold 0 there; a
+     * field added later may use it */
+    uint8_t pad315;
 };
 
 /* the remote task, once the card is open: the newer good file, or the

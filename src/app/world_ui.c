@@ -9,6 +9,7 @@
 #include "sun.h"
 #include "theme.h"
 #include "timeset.h"
+#include "tz_clock.h"
 #include "world_feed.h"
 #include "world_file.h"
 #include "world_map.h"
@@ -40,7 +41,7 @@ static uint16_t pal[4][WMAP_COLOURS], pal_grid[4][WMAP_COLOURS];    /* by SUN_DA
 
 static struct {
     lv_obj_t *root, *map, *note;
-    lv_obj_t *utc, *date, *local, *grid, *sun_l, *hs, *hs_ref, *dx, *dx_call;
+    lv_obj_t *utc, *date, *local, *zone, *grid, *sun_l, *hs, *hs_ref, *dx, *dx_call;
     lv_obj_t *count[WST_SRC_N], *dv;
     void (*exit)(void);
     int top;
@@ -247,12 +248,13 @@ void world_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_label_set_text(line(y, &ui_font_semi_12, UI_DIM), "UTC");
     w.utc = line(y + 12, &ui_font_bold_18, UI_FG);
     w.date = line(y + 34, &ui_font_semi_12, UI_DIM);
-    w.local = line(y + 50, &ui_font_semi_12, UI_FG);
-    w.grid = line(y + 66, &ui_font_semi_12, UI_FG);
-    w.sun_l = line(y + 82, &ui_font_semi_12, UI_FG);
-    lv_label_set_text(line(y + 102, &ui_font_semi_12, UI_DIM), "HOTSPOT");
-    w.hs = line(y + 116, &ui_font_semi_12, UI_FG);
-    w.hs_ref = line(y + 130, &ui_font_semi_12, UI_DIM);
+    w.local = line(y + 48, &ui_font_semi_12, UI_FG);
+    w.zone = line(y + 62, &ui_font_semi_12, UI_DIM);     /* where the offset comes from (tz_clock.h) */
+    w.grid = line(y + 76, &ui_font_semi_12, UI_FG);
+    w.sun_l = line(y + 90, &ui_font_semi_12, UI_FG);
+    lv_label_set_text(line(y + 106, &ui_font_semi_12, UI_DIM), "HOTSPOT");
+    w.hs = line(y + 120, &ui_font_semi_12, UI_FG);
+    w.hs_ref = line(y + 134, &ui_font_semi_12, UI_DIM);
     w.dx = line(y + 150, &ui_font_semi_12, UI_FG);        /* clear of the return key */
     w.dx_call = line(y + 164, &ui_font_semi_12, UI_DIM);
 
@@ -327,9 +329,11 @@ static void texts(uint32_t now_ms)
     lv_label_set_text(w.utc, t);
     timeset_date(t, sizeof t, &gps, now_ms);
     lv_label_set_text(w.date, t);
-    timeset_local(u, sizeof u, &gps, now_ms, set.utc_offset_q);
+    timeset_local(u, sizeof u, &gps, now_ms, tz_clock_offset_q());
     lv_snprintf(t, sizeof t, "Local %s", u);
     lv_label_set_text(w.local, t);
+    tz_clock_short(t, sizeof t);
+    lv_label_set_text(w.zone, t);
     if (gps.on && gps.fix) {
         gps_grid(u);
         lv_snprintf(t, sizeof t, "%s GPS", u);

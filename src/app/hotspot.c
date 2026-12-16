@@ -33,6 +33,7 @@
 #include "call_rx.h"
 #include "gps.h"
 #include "timeset.h"
+#include "tz_clock.h"
 #include "station.h"
 #include "udp_peer.h"
 #include "wifi.h"
@@ -152,8 +153,6 @@ static void post_fields(void)
 
 static void copy_call(struct hs_call *c, uint32_t now)
 {
-    struct settings s;
-
     memcpy(c->my, ds.call.my, sizeof c->my);
     memcpy(c->sfx, ds.call.sfx, sizeof c->sfx);
     memcpy(c->ur, ds.call.ur, sizeof c->ur);
@@ -162,8 +161,7 @@ static void copy_call(struct hs_call *c, uint32_t now)
     memcpy(c->msg, ds.call.msg, sizeof c->msg);
     c->dur_ms = now - c->start_ms;
     if (!c->clock[0]) {
-        settings_get(&s);
-        timeset_local(c->clock, sizeof c->clock, &gps, now, s.utc_offset_q);
+        timeset_local(c->clock, sizeof c->clock, &gps, now, tz_clock_offset_q());
         timeset_utc(c->utc, sizeof c->utc, &gps, now);
     }
 }
