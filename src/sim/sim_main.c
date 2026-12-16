@@ -126,6 +126,7 @@ static void card_ready(void)
     radio_want_passband = 1;
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);
+    tx_guard_set_region(s.tx_region, 1);
     dvmode_ui_load(&s);
     splash_load();
     ui_cmd_started();

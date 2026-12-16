@@ -145,9 +145,15 @@ struct settings {
      * FT8 page closed (app/ft8_bg.h); 0 OFF, the default, as files before
      * it (312 bytes) read */
     uint8_t ft8_bg;
-    /* bytes 313..315: padding, named so files saved from now hold 0 there;
+    /* the transmit band plan's region (drivers/tx_guard.h TXG_REGION_*):
+     * 0 the US plan, the default; 1 Japan's ("tx region"). Byte 313 was
+     * named padding, 0 in every file that has it, and files before it
+     * (312 bytes) read 0: the US plan, as before. A J radio is held to
+     * Japan's plan whatever this says. */
+    uint8_t tx_region;
+    /* bytes 314..315: padding, named so files saved from now hold 0 there;
      * a field added later may use them */
-    uint8_t pad313[3];
+    uint8_t pad314[2];
 };
 
 /* the remote task, once the card is open: the newer good file, or the
