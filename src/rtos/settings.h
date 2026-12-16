@@ -68,6 +68,14 @@ struct settings {
     uint8_t ssb_lpf;                    /* ... SSB RX LPF, Hz / 100, 0 OFF */
     uint8_t dial_fast_off;              /* SET > Function > MAIN Dial Auto TS: 1 OFF; 0 ON, as at first */
     uint8_t apo_min;                    /* ... Auto Power OFF, minutes: 0 OFF, 30, 60, 90, 120 (app/apo.h) */
+    /* MENU > CS: D-STAR's call signs (app/dv_cs.h), each as the radio
+     * header holds it, space padded, no NUL at the end; byte 0 a NUL: not
+     * set (all 0, the default). Only kept: nothing transmits with them yet */
+    char dv_ur[8];                      /* UR; not set: CQCQCQ */
+    char dv_r1[8];                      /* R1, the access repeater + module; not set: DIRECT */
+    char dv_r2[8];                      /* R2, its gateway (G); not set: DIRECT, or blank with R1 */
+    char dv_my[8];                      /* MY; not set: ft8_call when it fits in 8 */
+    char dv_note[4];                    /* MY's note (MY2) */
 };
 
 /* the remote task, once the card is open: the newer good file, or the
