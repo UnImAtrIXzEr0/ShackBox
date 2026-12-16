@@ -19,6 +19,11 @@
  *                             little-endian samples, from AUDIO_BACK ago
  *                             (the DSP sends it while someone listens:
  *                             radio_want_audio)
+ *   GET  /hotspot             the D-STAR hotspot's page (hotspot_page.html),
+ *                             read only; before the hotspot has started
+ *                             (web_set_hotspot), a line saying so
+ *   GET  /hotspot.json?p=PW   its state (app/hotspot_json.h), from the
+ *                             hotspot's own copy; 404 before it started
  *
  * Each event stream is a browser: a console link of its own (the log kept
  * so far first, then what comes) and a screen viewer of its own. A third
@@ -64,6 +69,10 @@
 #define AUDIO_BACK 1600                 /* a new listener starts 100 ms back */
 
 extern const char web_page[], web_page_end[];
+extern const char hotspot_page[], hotspot_page_end[];
+static const char hotspot_none[] =
+    "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>IC-705 hotspot</title></head>"
+    "<body>Hotspot not started: open MENU &gt; DV GW on the radio</body></html>";
 
 enum conn_state {
     C_FREE,
@@ -121,6 +130,7 @@ static uint32_t failed_at;
 static int ti_server_stopped;
 static char password[WIFI_PASS_MAX + 1];
 static int (*input)(char *line);
+static int (*hotspot_json)(char *out, int size);     /* 0: the hotspot not started */
 static int audio_on;                    /* asked of the DSP */
 
 /* the receive audio: the radio task writes (web_audio_sample), the Wi-Fi
@@ -254,6 +264,15 @@ static void reply_start(struct conn *c, const char *status, const char *type, lo
 static void reply_short(struct conn *c, const char *status)
 {
     reply_start(c, status, 0, 0);
+}
+
+/* an HTML page kept in APP.BIN */
+static void reply_page(struct conn *c, const char *page, long len)
+{
+    reply_start(c, "200 OK", "text/html; charset=utf-8", len);
+    c->body = B_PAGE;
+    c->src = (const uint8_t *)page;
+    c->src_left = (uint32_t)len;
 }
 
 /* Of the tiles drawn since the last look, those that look different from
@@ -604,14 +623,32 @@ static void serve(struct conn *c, char *body, int body_len)
     if ((q = strchr(path, '?')))
         *q++ = 0;
     if (!strcmp(path, "/") || !strcmp(path, "/index.html")) {
-        reply_start(c, "200 OK", "text/html; charset=utf-8", web_page_end - web_page);
-        c->body = B_PAGE;
-        c->src = (const uint8_t *)web_page;
-        c->src_left = web_page_end - web_page;
+        reply_page(c, web_page, web_page_end - web_page);
+        return;
+    }
+    if (!strcmp(path, "/hotspot")) {
+        if (hotspot_json)
+            reply_page(c, hotspot_page, hotspot_page_end - hotspot_page);
+        else
+            reply_page(c, hotspot_none, sizeof hotspot_none - 1);
         return;
     }
     if (password[0] && (!param(q, "p", pass, sizeof pass) || strcmp(pass, password))) {
         reply_short(c, "403 Forbidden");
+        return;
+    }
+    if (!strcmp(path, "/hotspot.json")) {
+        /* built where the request was: it is read, and REQ_MAX is enough */
+        int n = hotspot_json ? hotspot_json(c->req, sizeof c->req) : -1;
+
+        if (n <= 0) {
+            reply_short(c, "404 Not Found");
+            return;
+        }
+        reply_start(c, "200 OK", "application/json", n);
+        c->body = B_PAGE;
+        c->src = (const uint8_t *)c->req;
+        c->src_left = (uint32_t)n;
         return;
     }
     if (!strcmp(path, "/stream")) {
@@ -714,6 +751,16 @@ static void request_in(struct conn *c)
 void web_set_input(int (*fn)(char *line))
 {
     input = fn;
+}
+
+void web_set_hotspot(int (*json)(char *out, int size))
+{
+    hotspot_json = json;
+}
+
+int web_listening(void)
+{
+    return listen_sd >= 0;
 }
 
 void web_config(const char *pass)

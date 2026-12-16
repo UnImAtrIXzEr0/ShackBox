@@ -319,7 +319,18 @@ void hotspot_ui_update(void)
         }
         lv_label_set_text(p.recent[i], t);
     }
-    lv_label_set_text(p.web, "");
+    /* the web page: only with Wi-Fi on, connected and the server up */
+    if (!s.wifi_on)
+        lv_snprintf(t, sizeof t, "Wi-Fi is off");
+    else if (!s.my_ip)
+        lv_snprintf(t, sizeof t, "Wi-Fi not connected");
+    else if (!s.web)
+        lv_snprintf(t, sizeof t, "Web page: needs CONSOLE on (WIFI.TXT)");
+    else
+        lv_snprintf(t, sizeof t, "Web: http://%lu.%lu.%lu.%lu/hotspot", (unsigned long)(s.my_ip >> 24),
+                    (unsigned long)(s.my_ip >> 16 & 255), (unsigned long)(s.my_ip >> 8 & 255),
+                    (unsigned long)(s.my_ip & 255));
+    lv_label_set_text(p.web, t);
 }
 
 void hotspot_ui_closed(void)

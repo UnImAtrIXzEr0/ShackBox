@@ -35,6 +35,8 @@
 #include "station.h"
 #include "udp_peer.h"
 #include "wifi.h"
+#include "web.h"
+#include "hotspot_json.h"
 #include "dextra.h"
 #include "dvstream.h"
 #include "hotspot.h"
@@ -355,6 +357,14 @@ static void switch_off(uint32_t now)
     dvs_drop(&ds, now);
 }
 
+/* the Wi-Fi task: /hotspot.json, from the copy the task made (shown) */
+static struct hs_status web_copy;       /* the Wi-Fi task's: not on its stack */
+static int web_json(char *out, int size)
+{
+    hotspot_status(&web_copy);
+    return hs_json(out, size, &web_copy);
+}
+
 static void hotspot_task(void *arg)
 {
     enum hs_link was = HS_OFF;
@@ -406,6 +416,7 @@ static void hotspot_task(void *arg)
             work.link = link_state(&u);
         work.ip = u.ip;
         work.my_ip = wifi_address(&work.wifi_on);
+        work.web = work.my_ip && web_listening();
         work.why = lk.why ? lk.why : "";
         work.retry_s = lk.state == DXL_WAITING && (int32_t)(lk.retry_at - now) > 0 ? (lk.retry_at - now + 999) / 1000
                        : u.retry_ms / 1000;
@@ -454,6 +465,7 @@ void hotspot_open(void)
         LOGW("no room for the hotspot task");
         return;
     }
+    web_set_hotspot(web_json);          /* /hotspot from now on, if the web server runs */
     LOGI("started; heap free %lu bytes", (unsigned long)xPortGetFreeHeapSize());
 }
 
@@ -535,11 +547,6 @@ const char *hotspot_set_host(const char *host)
 
 /* ------------------------------------------------------------ the console */
 
-static const char *const link_names[] = {
-    "off", "no My Call", "no reflector", "Wi-Fi not connected", "finding the reflector",
-    "reflector name not found", "linking", "linked", "waiting to try again",
-};
-
 int cmd_hotspot(int argc, char **argv)
 {
     struct hs_status s;
@@ -554,7 +561,7 @@ int cmd_hotspot(int argc, char **argv)
             (unsigned long)xPortGetFreeHeapSize());
         return CMD_OK;
     }
-    say("hotspot: LINK %s, %s; %s %c via %s", s.link_on ? "on" : "off", link_names[s.link], s.ref, s.mod,
+    say("hotspot: LINK %s, %s; %s %c via %s", s.link_on ? "on" : "off", hs_link_name(s.link), s.ref, s.mod,
         s.host[0] ? s.host : "-");
     if (s.ip)
         say(" (%lu.%lu.%lu.%lu)", (unsigned long)(s.ip >> 24), (unsigned long)(s.ip >> 16 & 255),

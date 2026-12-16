@@ -19,7 +19,13 @@ extern const struct remote_link web_links[WEB_BROWSERS];
  * not one. The app gives it (ui_cmd.c). */
 void web_set_input(int (*input)(char *line));
 
+/* the hotspot (app/hotspot.c), once started: its state as JSON into @out
+ * (@size bytes), run in the Wi-Fi task; its length, or -1. From then on
+ * /hotspot is its page, /hotspot.json that. */
+void web_set_hotspot(int (*json)(char *out, int size));
+
 int web_browsers(void);                 /* how many have the page open */
+int web_listening(void);                /* any task: the server is up (CONSOLE on, connected) */
 /* the receive audio, a 16 kHz sample (scope_rx.h scope_audio_sample: the
  * radio task) */
 void web_audio_sample(int16_t s);
