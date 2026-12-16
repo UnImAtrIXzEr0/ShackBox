@@ -18,6 +18,7 @@
 #define CHUNK    320                    /* 20 ms in, 30 ms (480 samples) to the modem */
 #define POLL_MS  20
 #define SNAP_MS  1000
+#define HOOK_MS  100                    /* aprs_rx_hook's poll */
 #define STACK    8192                   /* words: 32 kB: 17 kB used on a radio with no frame heard
                                          * (the radar on); a good frame adds the library's handlers
                                          * (one 17 kB frame), so each frame's log line says what is left */
@@ -30,7 +31,8 @@
 
 static int16_t ring[RING_N];
 static volatile uint32_t ring_w;
-static volatile int want;
+static volatile unsigned want;          /* APRS_RX_* bits: who wants it */
+static const struct aprs_rx_hook *volatile hook;
 static volatile uint16_t view_w = 400, view_h = 200;
 static volatile uint32_t view_scale = 1000;
 static volatile unsigned view_seq;
@@ -57,12 +59,24 @@ void aprs_rx_sample(int16_t s)
 
 static void start(void);
 
-/* the task is made the first time the page asks: none until APRS is used */
-void aprs_rx_on(int on)
+/* the task is made the first time a user asks: none until APRS or the BBS is used */
+void aprs_rx_use(unsigned who, int on)
 {
     if (on)
         start();
-    want = on;
+    taskENTER_CRITICAL();
+    want = on ? want | who : want & ~who;
+    taskEXIT_CRITICAL();
+}
+
+void aprs_rx_on(int on)
+{
+    aprs_rx_use(APRS_RX_PAGE, on);
+}
+
+void aprs_rx_hook(const struct aprs_rx_hook *h)
+{
+    hook = h;
 }
 
 void aprs_rx_view(uint16_t w, uint16_t h, uint32_t m_per_px)
@@ -108,6 +122,8 @@ static void frame_in(const char *tnc2, int len)
     t[n > 0 ? n : 0] = 0;
     LOGI("%s (stack: %u bytes never used)", t,
          (unsigned)(uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t)));
+    if (hook && hook->frame)
+        hook->frame(tnc2, len);
 }
 
 static void text_end(char *t, int n, int cap)
@@ -225,8 +241,8 @@ static void aprs_task(void *arg)
     static struct aprs_up up;
     static int16_t out[CHUNK * 3 / 2 + 2];
     uint32_t r = 0, frames = 0;
-    TickType_t snap_at = 0;
-    unsigned seen_view = 0;
+    TickType_t snap_at = 0, hook_at = 0;
+    unsigned seen_view = 0, users = 0;
     int on = 0;
 
     (void)arg;
@@ -234,13 +250,20 @@ static void aprs_task(void *arg)
     o705_aprs_on_frame(frame_in);
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
-        if (want != on) {
-            on = want;
-            radio_audio_use(RADIO_AUDIO_APRS, on);
-            r = ring_w;
-            aprs_up_init(&up);
-            o705_aprs_rx_start();
+        if (hook && hook->poll && xTaskGetTickCount() - hook_at >= pdMS_TO_TICKS(HOOK_MS)) {
+            hook_at = xTaskGetTickCount();
+            hook->poll();
+        }
+        if (want != users) {
+            users = want;
             snap_at = 0;                /* a copy at once */
+            if (!!users != on) {        /* the first user, or the last gone */
+                on = !!users;
+                radio_audio_use(RADIO_AUDIO_APRS, on);
+                r = ring_w;
+                aprs_up_init(&up);
+                o705_aprs_rx_start();
+            }
         }
         if (!on)
             continue;
@@ -259,6 +282,8 @@ static void aprs_task(void *arg)
             n = aprs_up_run(&up, x, CHUNK, out);
             o705_aprs_rx_samples(out, n);
         }
+        if (!(users & APRS_RX_PAGE))
+            continue;                   /* the BBS alone: no copy for the page */
         if (!snap_at || o705_aprs_frames_ok() != frames || view_seq != seen_view ||
             xTaskGetTickCount() - snap_at >= pdMS_TO_TICKS(SNAP_MS)) {
             frames = o705_aprs_frames_ok();

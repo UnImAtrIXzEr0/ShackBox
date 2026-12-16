@@ -102,6 +102,7 @@ struct settings {
     char hs_ref[7];                     /* the DExtra reflector, "XRF012"; "" none */
     uint8_t hs_mod;                     /* its module, 'A'..'Z'; 0: 'A' */
     char hs_host[40];                   /* its host, a name or IPv4; "": the reflector's xreflector.net name */
+    uint8_t bbs_ssid;                   /* MENU > DIGITAL > BBS: its call's SSID + 1; 0 the default, -1 (app/bbs.h) */
 };
 
 /* the remote task, once the card is open: the newer good file, or the

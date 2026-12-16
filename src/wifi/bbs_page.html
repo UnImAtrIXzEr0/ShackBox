@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open705 BBS</title>
+<style>
+body{background:#0b0f15;color:#e8edf3;font:14px system-ui,sans-serif;margin:12px;max-width:960px}
+h1{font-size:18px;margin:0 0 6px}h2{font-size:15px;margin:16px 0 4px;color:#40ceec}
+.d{color:#788494}.a{color:#ffb840}.g{color:#60dc8c}
+table{border-collapse:collapse;width:100%}td,th{padding:2px 6px;text-align:left;border-bottom:1px solid #1e2632;vertical-align:top}
+th{color:#788494;font-weight:normal}td.l{font-family:monospace;word-break:break-all}
+tr.m{cursor:pointer}tr.m:hover{background:#16202c}
+pre{background:#111721;padding:8px;white-space:pre-wrap;word-break:break-word}
+</style></head><body>
+<h1>Open705 BBS <span class="d" id="st"></span></h1>
+<div id="who"></div><div id="band"></div>
+<div class="a">BBS OFF: TX locked (bench check first). This page only reads.</div>
+<h2>Connect requests to the BBS call</h2><table id="tries"></table>
+<h2>Mail <span class="d" id="card"></span></h2><table id="mail"></table><pre id="msg" hidden></pre>
+<h2>Heard (newest first)</h2><table id="heard"></table>
+<script>
+let pw=sessionStorage.getItem('pw')||'';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const when=(u,a)=>u?u+'z':a<60?a+'s':a<3600?(a/60|0)+'m':(a/3600|0)+'h';
+async function get(u){
+  for(;;){
+    const r=await fetch(u+(u.includes('?')?'&':'?')+'p='+encodeURIComponent(pw));
+    if(r.status===403){const p=prompt('IC-705 console password:');if(p===null)throw 'no password';pw=p;sessionStorage.setItem('pw',pw);continue;}
+    if(!r.ok)throw 'HTTP '+r.status;
+    return r.json();
+  }
+}
+function rows(id,head,list,f){
+  $(id).innerHTML='<tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+
+    (list.length?list.map(f).join(''):'<tr><td class="d" colspan="'+head.length+'">none</td></tr>');
+}
+async function msg(n){
+  try{const m=await get('/bbs/msg?n='+n),p=$('msg');p.hidden=false;
+    p.textContent='#'+m.n+'  from '+m.from+'  to '+m.to+'\n'+(m.subject||'(no subject)')+'\n\n'+m.body.replace(/\r/g,'\n');
+  }catch(e){$('st').textContent='('+e+')';}
+}
+async function tick(){
+  try{
+    const s=await get('/bbs.json');
+    if(!s.started){document.body.textContent='BBS not started: open it on the radio (MENU > DIGITAL > BBS).';return;}
+    $('st').textContent=(s.listening?'monitor on, ':'monitor off, ')+s.frames+' frames';
+    $('who').innerHTML=s.call?'BBS call <b>'+esc(s.call)+'</b>':
+      '<span class="a">'+(s.call_state==-2?'My Call is not an AX.25 call':'Set My Call first (SET &gt; My Station)')+'</span>';
+    $('band').innerHTML=(s.hz?(s.hz/1e6).toFixed(3)+' MHz: ':'')+'<span class="'+(s.allowed?'g':'a')+'">'+esc(s.band)+'</span>';
+    $('card').textContent=s.card=='ok'?'(\\IC-705\\BBS'+(s.bad_files?', '+s.bad_files+' files skipped':'')+')':
+      s.card=='none'?'(no card: RAM only)':s.card=='reading'?'(reading the card)':'(card error '+s.card_err+')';
+    rows('tries',['when','caller','frames','the BBS'],s.tries,t=>'<tr><td>'+when(t.utc,t.age)+'</td><td>'+esc(t.from)+
+      '</td><td>'+(t.count|0)+'</td><td>'+(t.answer?'<span class="a">would have answered</span>':'band locked: no answer')+'</td></tr>');
+    rows('mail',['#','from','to','subject'],s.mail,m=>'<tr class="m" onclick="msg('+(m.n|0)+')"><td>'+(m.n|0)+
+      (m.read?'':' <span class="a">new</span>')+'</td><td>'+esc(m.from)+'</td><td>'+esc(m.to)+'</td><td>'+esc(m.subject)+'</td></tr>');
+    rows('heard',['when','frame'],s.heard,h=>'<tr><td>'+when(h.utc,h.age)+'</td><td class="l'+(h.to_us?' a':'')+'">'+esc(h.line)+'</td></tr>');
+  }catch(e){$('st').textContent='('+e+')';}
+  setTimeout(tick,3000);
+}
+tick();
+</script></body></html>
