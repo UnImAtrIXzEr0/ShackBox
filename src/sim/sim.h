@@ -1,0 +1,39 @@
+/* The screen simulator's own parts (docs/SIMULATOR.md) */
+#ifndef SIM_H
+#define SIM_H
+
+#include <stdint.h>
+
+extern uint32_t sim_ms;                 /* the clock, ms (sim_rtos.c) */
+void sim_tasks_run(void);               /* each task whose time has come, to its next wait */
+
+/* the fake radio (fake_radio.c) */
+void sim_radio_start(void);             /* the dsp task's start: where the radio was left */
+void sim_radio_poll(void);              /* every 10 ms, as the dsp task's loop */
+int sim_audio_on(void);                 /* some page wants the receive audio */
+
+/* the fake hardware (fake_hw.c) */
+extern int sim_verbose;                 /* say(), fail(), the log onto stderr */
+void sim_card_present(int in);
+void sim_set_utc(int64_t unix_s);       /* the UTC time now, seconds since 1970 */
+void sim_set_position(int32_t lat_e6, int32_t lon_e6);
+void sim_hw_poll(void);                 /* every 100 ms: the GPS's second */
+
+/* the canned decodes (fake_modes.c): a sample of the 16 kHz receive audio,
+ * @utc_ms the UTC ms of the day (-1 unknown) */
+int16_t sim_audio_sample(uint32_t n, int utc_ms);
+
+/* the main loop (sim_main.c) */
+extern uint16_t *sim_fb;                /* the frame buffer, RGB565, LCD_W x LCD_H */
+void sim_step(void);                    /* 5 ms of the radio */
+void sim_run(uint32_t ms);              /* that many ms of it */
+int sim_command(char *line);            /* a script line: 0, or -1 (said why) */
+int sim_shot(const char *name);         /* a PNG into the output folder: 0, or -1 */
+
+/* PNG of the frame buffer (png.c): 0, or -1 */
+int sim_png_write(const char *file, const uint16_t *fb, int w, int h);
+
+/* the window (sdl_window.c, with SDL2): until it is closed */
+int sim_window(int scale);
+
+#endif

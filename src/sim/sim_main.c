@@ -1,0 +1,499 @@
+/* The screen simulator (docs/SIMULATOR.md): the radio's UI code on the PC,
+ * 480 x 272 RGB565 as on the radio, for screenshots of UI work.
+ *
+ *   shackbox-sim [options] [SCRIPT ...]
+ *
+ *   SCRIPT          lines as the radio's console takes them ("ui key MENU",
+ *                   "ui touch X Y [MS]", "ui dial MAIN 3"), and "wait MS",
+ *                   "shot NAME.png", "utc ...", "pos ...", "radio HZ [MODE]",
+ *                   "scope KHZ [FIX|CENTER]" (sim_command)
+ *   -o DIR          where shots go (default: sim/out in the repository)
+ *   -c DIR          the SD card's files (default: sim/card)
+ *   -w, --window    a window (with SDL2): the mouse touches, the keys are
+ *                   the radio's (docs/SIMULATOR.md), after the scripts
+ *   -s N            the window N times the size (default 2)
+ *   -v              the log and the console's answers on stderr
+ *
+ * This file is app/main.c's gui task, the remote task's card work and the
+ * dsp task's loop, on one thread: sim_step() is 5 ms of the radio. */
+#define _GNU_SOURCE
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+#include "FreeRTOS.h"
+#include "task.h"
+#include "board.h"
+#include "host.h"
+#include "input.h"
+#include "lv_port.h"
+#include "remote.h"
+#include "settings.h"
+#include "sim.h"
+#include "radio.h"
+#include "bt.h"
+#include "aprs_rx.h"
+#include "apo.h"
+#include "audio_ui.h"
+#include "bbs.h"
+#include "call_log.h"
+#include "call_ui.h"
+#include "dig_rx.h"
+#include "display.h"
+#include "display_ui.h"
+#include "dtmf.h"
+#include "dv_set_ui.h"
+#include "dvmode_ui.h"
+#include "ft8_rx.h"
+#include "hell_rx.h"
+#include "home.h"
+#include "ids.h"
+#include "memory.h"
+#include "menu_ui.h"
+#include "mpad.h"
+#include "passband.h"
+#include "pic.h"
+#include "radio_ui.h"
+#include "rec.h"
+#include "rpt_file.h"
+#include "sdcard.h"
+#include "splash.h"
+#include "sstv_rx.h"
+#include "tx_guard.h"
+#include "ui_cmd.h"
+#include "world_feed.h"
+#include "world_file.h"
+#include "wspr_rx.h"
+
+uint16_t *sim_fb;
+static char out_dir[512] = "sim/out";
+
+/* ------------------------------------------------------------- the card */
+
+/* @dir's files (its IC-705\ and the rest) and the repository's card/
+ * WORLD.MAP on a FAT32 image made with mkfs.fat and mtools, as the host
+ * tests make theirs (tests/test_fat.c); the card is in RAM (host.c's
+ * sd_read, sd_write) and nothing goes back to the folder */
+static void card_load(const char *dir, const char *root)
+{
+    char img[] = "/tmp/shackbox-sim-XXXXXX", cmd[2048];
+    int fd = mkstemp(img);
+    uint8_t *image = 0;
+    long size = 0;
+    FILE *f;
+
+    if (fd < 0)
+        return;
+    close(fd);
+    snprintf(cmd, sizeof cmd,
+             "rm -f %s && mkfs.fat -C -F 32 -s 1 %s 66000 >/dev/null && export MTOOLS_SKIP_CHECK=1 && "
+             "mmd -i %s ::IC-705 && (cd '%s' 2>/dev/null && [ -n \"$(ls -A)\" ] && mcopy -s -i %s * :: || true) && "
+             "(mdir -i %s ::IC-705/WORLD.MAP >/dev/null 2>&1 || mcopy -i %s '%s/card/WORLD.MAP' ::IC-705/ 2>/dev/null || true)",
+             img, img, img, dir, img, img, img, root);
+    if (system(cmd) != 0 || !(f = fopen(img, "rb"))) {
+        fprintf(stderr, "sim: no card (mkfs.fat and mtools make it: apt install dosfstools mtools)\n");
+        unlink(img);
+        return;
+    }
+    fseek(f, 0, SEEK_END);
+    size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (size > 0 && (image = malloc((size_t)size)) && fread(image, 1, (size_t)size, f) == (size_t)size) {
+        host_card(image, (uint32_t)size);
+        sim_card_present(1);
+    }
+    fclose(f);
+    unlink(img);
+}
+
+/* app/main.c's card_ready(): the remote task, once the card is open */
+static void card_ready(void)
+{
+    struct settings s;
+
+    settings_get(&s);
+    memcpy(bt_prefer, s.bt_addr, sizeof bt_prefer);
+    radio_audio_out = s.bt_out <= 3 ? s.bt_out : 0;
+    if (s.bt_off)
+        bt_stop();
+    display_load(s.lcd_light, s.saver_min);
+    radio_ssb_hpf = passband_hpf_hz(s.ssb_hpf);
+    radio_ssb_lpf = passband_lpf_hz(s.ssb_lpf);
+    radio_want_passband = 1;
+    apo_load(s.apo_min);
+    tx_guard_set_tot(s.tx_tot_min);
+    dvmode_ui_load(&s);
+    splash_load();
+    ui_cmd_started();
+    call_log_load();
+    memory_load();
+    mpad_load();
+    dtmf_load();
+}
+
+/* app/main.c's card_poll(): the remote task's turn with the card */
+static void card_poll(void)
+{
+    settings_poll();
+    ids_poll();
+    call_log_poll();
+    memory_poll();
+    mpad_poll();
+    rpt_file_poll();
+    dtmf_poll();
+    sdcard_poll();
+    rec_poll();
+    pic_poll();
+    bbs_card_poll();
+    sstv_rx_poll();
+    home_card_poll();
+    world_file_poll();
+}
+
+/* ------------------------------------------------------------ the loop */
+
+/* app/main.c's audio_sample(): the receive audio to whoever takes it */
+static void audio_sample(int16_t s)
+{
+    ft8_rx_sample(s);
+    dig_rx_sample(s);
+    aprs_rx_sample(s);
+    hell_rx_sample(s);
+    audio_ui_sample(s);
+    rec_sample(s);
+    sstv_rx_sample(s);
+    home_sample(s);
+    wspr_rx_sample(s);
+}
+
+/* app/main.c's show_input(), without the debugging screen */
+static void inputs(void)
+{
+    struct input_event e;
+
+    while (ui_inject_get(&e)) {
+        if (display_ui_input(&e))
+            continue;
+        radio_ui_input(&e);
+        if (e.type == INPUT_TOUCH)
+            lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
+    }
+}
+
+/* every 100 ms, as the gui task's */
+static void tenth(void)
+{
+    struct settings set;
+    char t[64];
+
+    sim_hw_poll();
+    display_ui_tick();
+    splash_poll();
+    settings_get(&set);
+    dv_set_ui_apply(&set);
+    world_feed_poll();
+    switch (ui_request) {
+    case UI_REQ_MAIN:   radio_ui_show(); break;
+    case UI_REQ_DEMO:   radio_ui_demo(1); break;
+    case UI_REQ_NODEMO: radio_ui_demo(0); break;
+    case UI_REQ_HISTORY: radio_ui_show(); call_ui_history_open(); break;
+    }
+    ui_request = UI_REQ_NONE;
+    if (ui_layout_state == UI_LAYOUT_WANTED) {
+        radio_ui_layout(ui_layout_text[0] ? ui_layout_text : 0, ui_layout_result,
+                        sizeof ui_layout_result);
+        ui_layout_state = UI_LAYOUT_DONE;
+    }
+    if (radio_ui_shown())
+        radio_ui_update();
+    if (tx_guard_note(t, sizeof t))
+        menu_ui_note(t);
+}
+
+void sim_step(void)
+{
+    inputs();
+    lv_timer_handler();
+    if (sim_ms % 10 == 0)
+        sim_radio_poll();
+    if (sim_ms % 20 == 0)
+        card_poll();
+    if (sim_ms % 100 == 0)
+        tenth();
+    if (sim_audio_on()) {               /* 16 kHz: 80 samples in 5 ms */
+        int32_t utc = ft8_rx_utc_ms();
+
+        for (uint32_t i = 0; i < 80; i++)
+            audio_sample(sim_audio_sample(i, utc < 0 ? -1 : (int)(utc + i / 16)));
+    }
+    sim_tasks_run();
+    sim_ms += 5;
+}
+
+void sim_run(uint32_t ms)
+{
+    for (uint32_t until = sim_ms + ms; (int32_t)(sim_ms - until) < 0; )
+        sim_step();
+}
+
+/* --------------------------------------------------------- the script */
+
+int sim_shot(const char *name)
+{
+    char path[1024];
+
+    lv_refr_now(0);
+    if (name[0] == '/')
+        snprintf(path, sizeof path, "%s", name);
+    else
+        snprintf(path, sizeof path, "%s/%s", out_dir, name);
+    if (sim_png_write(path, sim_fb, LCD_W, LCD_H)) {
+        fprintf(stderr, "sim: %s: %s\n", path, strerror(errno));
+        return -1;
+    }
+    printf("shot %s\n", path);
+    return 0;
+}
+
+static int split(char *s, char **argv, int max)
+{
+    int n = 0;
+
+    while (*s && n < max) {
+        while (*s == ' ' || *s == '\t')
+            *s++ = 0;
+        if (!*s)
+            break;
+        argv[n++] = s;
+        while (*s && *s != ' ' && *s != '\t')
+            s++;
+    }
+    return n;
+}
+
+/* "ui touch X Y MS": held for MS of the radio's time, as the panel would */
+static int touch_held(char **argv)
+{
+    char line[64];
+
+    snprintf(line, sizeof line, "touch down %s %s", argv[1], argv[2]);
+    if (!ui_remote_input(line))
+        return -1;
+    sim_run((uint32_t)atoi(argv[3]));
+    snprintf(line, sizeof line, "touch up %s %s", argv[1], argv[2]);
+    ui_remote_input(line);
+    return 0;
+}
+
+int sim_command(char *line)
+{
+    char *argv[12], *p;
+    int argc;
+
+    for (p = line; *p; p++)
+        if (*p == '\r' || *p == '\n' || *p == '#') {
+            *p = 0;
+            break;
+        }
+    if (!(argc = split(line, argv, 12)))
+        return 0;
+    if (same_text(argv[0], "wait") && argc == 2) {
+        sim_run((uint32_t)atoi(argv[1]));
+        return 0;
+    }
+    if (same_text(argv[0], "shot") && argc == 2)
+        return sim_shot(argv[1]);
+    if (same_text(argv[0], "utc") && argc == 3) {     /* utc 2026-12-16 14:46:55 */
+        struct tm tm = { 0 };
+
+        if (sscanf(argv[1], "%d-%d-%d", &tm.tm_year, &tm.tm_mon, &tm.tm_mday) != 3 ||
+            sscanf(argv[2], "%d:%d:%d", &tm.tm_hour, &tm.tm_min, &tm.tm_sec) != 3)
+            goto usage;
+        tm.tm_year -= 1900;
+        tm.tm_mon -= 1;
+        sim_set_utc((int64_t)timegm(&tm));
+        sim_hw_poll();
+        return 0;
+    }
+    if (same_text(argv[0], "pos") && argc == 3) {     /* pos 41.714 -72.727 */
+        sim_set_position((int32_t)(atof(argv[1]) * 1e6), (int32_t)(atof(argv[2]) * 1e6));
+        return 0;
+    }
+    if (same_text(argv[0], "radio") && (argc == 2 || argc == 3)) {  /* radio 7074000 USB */
+        static const char *const modes[RADIO_MODES] = {
+            "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM",
+            "DV", "DMR", "YSF", "P25", "M17", "NXDN48", "NXDN96",
+        };
+        int mode = -1;
+
+        for (int m = 0; argc == 3 && m < RADIO_MODES; m++)
+            if (same_text(argv[2], modes[m]))
+                mode = m;
+        if (atol(argv[1]) <= 0 || (argc == 3 && mode < 0))
+            goto usage;
+        radio_request((uint32_t)atol(argv[1]), mode);
+        sim_run(20);
+        return 0;
+    }
+    if (same_text(argv[0], "scope") && (argc == 2 || argc == 3)) {  /* scope 1000 FIX */
+        if (atoi(argv[1]) <= 0)
+            goto usage;
+        radio_want_scope_khz = atoi(argv[1]);
+        if (argc == 3)
+            radio_want_scope_fix = same_text(argv[2], "FIX");
+        sim_run(20);
+        return 0;
+    }
+    if (same_text(argv[0], "echo")) {
+        for (int i = 1; i < argc; i++)
+            printf("%s%s", argv[i], i + 1 < argc ? " " : "\n");
+        return 0;
+    }
+    if (same_text(argv[0], "ui") && argc == 5 && same_text(argv[1], "touch"))
+        return touch_held(argv + 1) ? (fprintf(stderr, "sim: ui touch X Y MS: X, Y on the screen\n"), -1) : 0;
+    /* the radio's own commands (app/ui_cmd.c): ui, call, ft8 ... */
+    for (int i = 0; i < ui_n_commands; i++)
+        if (same_text(argv[0], ui_commands[i].name)) {
+            /* its answer onto stderr with -v, as the console would show it */
+            if (argc - 1 < ui_commands[i].min_args ||
+                ui_commands[i].run(argc - 1, argv + 1) == CMD_USAGE) {
+                fprintf(stderr, "sim: usage: %s %s\n", ui_commands[i].name, ui_commands[i].args);
+                return -1;
+            }
+            sim_step();                 /* the gui task takes it */
+            return 0;
+        }
+usage:
+    fprintf(stderr, "sim: not understood: %s (docs/SIMULATOR.md, Scripts)\n", argv[0]);
+    return -1;
+}
+
+static int run_script(const char *file)
+{
+    char line[512];
+    int n = 0, bad = 0;
+    FILE *f = fopen(file, "r");
+
+    if (!f) {
+        fprintf(stderr, "sim: %s: %s\n", file, strerror(errno));
+        return -1;
+    }
+    while (fgets(line, sizeof line, f)) {
+        n++;
+        if (sim_command(line)) {
+            fprintf(stderr, "sim: %s:%d: stopped\n", file, n);
+            bad = 1;
+            break;
+        }
+    }
+    fclose(f);
+    return bad ? -1 : 0;
+}
+
+/* ----------------------------------------------------------------- main */
+
+/* the repository: three up from src/build/sim/shackbox-sim */
+static void find_root(char *root, size_t n)
+{
+    ssize_t k = readlink("/proc/self/exe", root, n - 1);
+
+    if (k <= 0) {
+        snprintf(root, n, ".");
+        return;
+    }
+    root[k] = 0;
+    for (int up = 0; up < 4; up++) {
+        char *slash = strrchr(root, '/');
+
+        if (slash)
+            *slash = 0;
+    }
+}
+
+static void mkdirs(const char *dir)
+{
+    char p[512];
+
+    snprintf(p, sizeof p, "%s", dir);
+    for (char *s = p + 1; *s; s++)
+        if (*s == '/') {
+            *s = 0;
+            mkdir(p, 0755);
+            *s = '/';
+        }
+    mkdir(p, 0755);
+}
+
+static void usage(void)
+{
+    fprintf(stderr, "usage: shackbox-sim [-o DIR] [-c CARD] [-w] [-s SCALE] [-v] [SCRIPT ...]\n"
+                    "  (docs/SIMULATOR.md)\n");
+    exit(2);
+}
+
+int main(int argc, char **argv)
+{
+    char root[512], card[600];
+    const char *scripts[16];
+    int n_scripts = 0, window = 0, scale = 2, bad = 0;
+
+    find_root(root, sizeof root);
+    snprintf(out_dir, sizeof out_dir, "%s/sim/out", root);
+    snprintf(card, sizeof card, "%s/sim/card", root);
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "-o") && i + 1 < argc)
+            snprintf(out_dir, sizeof out_dir, "%s", argv[++i]);
+        else if (!strcmp(argv[i], "-c") && i + 1 < argc)
+            snprintf(card, sizeof card, "%s", argv[++i]);
+        else if (!strcmp(argv[i], "-s") && i + 1 < argc)
+            scale = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "-w") || !strcmp(argv[i], "--window"))
+            window = 1;
+        else if (!strcmp(argv[i], "-v"))
+            sim_verbose = 1;
+        else if (argv[i][0] == '-' || n_scripts == 16)
+            usage();
+        else
+            scripts[n_scripts++] = argv[i];
+    }
+    if (scale < 1 || scale > 8)
+        usage();
+    mkdirs(out_dir);
+
+    /* the frame buffer where the radio has it (board.h, RAM_FB): lv_port.c
+     * as it is draws into it */
+    sim_fb = mmap((void *)RAM_FB, LCD_W * LCD_H * 2, PROT_READ | PROT_WRITE,
+                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    if (sim_fb != (void *)RAM_FB) {
+        fprintf(stderr, "sim: the frame buffer's address 0x%08lx is taken\n", (unsigned long)RAM_FB);
+        return 1;
+    }
+    sim_set_position(41714000, -72727000);      /* FN31pr */
+
+    /* the remote task's start: the card, the settings, the files */
+    card_load(card, root);
+    card_open();
+    settings_load();
+    card_ready();
+    /* the gui task's: the main screen first */
+    lv_port_init();
+    radio_ui_create();
+    radio_ui_show();
+    lv_refr_now(0);
+    /* the other tasks, the radio where it was left */
+    pic_init();
+    ft8_rx_init();
+    sim_radio_start();
+    sim_run(500);                       /* the first frames, the layout from the card */
+
+    for (int i = 0; i < n_scripts && !bad; i++)
+        bad = run_script(scripts[i]) != 0;
+    if (window && !bad)
+        bad = sim_window(scale) != 0;
+    else if (!n_scripts && !window)
+        fprintf(stderr, "sim: nothing to do: give a script, or -w for the window\n");
+    return bad;
+}
