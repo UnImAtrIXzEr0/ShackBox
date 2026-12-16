@@ -43,7 +43,9 @@
  *
  * The scope shows the SHARC's sweeps (drivers/scope_rx.c) around the
  * station, a waterfall line per sweep; "ui demo" on the console draws
- * made-up lines instead, to check the drawing.
+ * made-up lines instead, to check the drawing. Tuned in USB to one of the
+ * FT8 page's TUNE frequencies, it shows the calls of the FT8/FT4 decodes
+ * made on that dial in the last slots, each at its RF (ft8_spots).
  *
  * Where things are on the screen is the layout file's (src/ui/layout):
  * this file gives it the values it may show, by name ("bind": "freq"),
