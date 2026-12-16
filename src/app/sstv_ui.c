@@ -179,6 +179,9 @@ void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     frame = ui_box(root, PIC_X - 2, PIC_Y - 2, PIC_W + 4, PIC_H + 4);
     ui_panel_style(frame, 0, UI_PANEL, UI_PANEL, UI_EDGE);
     v.empty = ui_text(frame, &ui_font_semi_14, UI_DIM, "");
+    lv_obj_set_width(v.empty, PIC_W - 16);    /* a long note wraps inside the frame */
+    lv_label_set_long_mode(v.empty, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_align(v.empty, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_center(v.empty);
     v.image = lv_image_create(root);
     lv_obj_set_pos(v.image, PIC_X, PIC_Y);
