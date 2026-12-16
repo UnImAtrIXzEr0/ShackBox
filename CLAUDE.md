@@ -22,6 +22,16 @@ keys up waits for Bruce at the bench with the dummy load. Never post to
 va3bpf/Open705 or make a release without asking. Mark each item done here
 with what was tested and what was not.
 
+**Transmit off by default (Bruce, 2026-12-16):** keep building every
+transmit feature, but ShackBox ships with transmit disabled: one master
+"Transmit enable" setting, OFF by default and OFF again after a fresh
+install or a settings reset. While it is off, nothing keys the radio (PTT,
+FT8/WSPR/CW/RTTY/APRS/BBS/digipeater, web-page PTT, antenna sweep); the
+screen shows that transmit is off instead of keying. Only the operator turns
+it on, on the radio itself. The SWR trip and the watchdog still apply when
+it is on. Tests must check that every transmit path is blocked while it is
+off.
+
 Started in a Claude chat on 2026-12-14 and moved here so the work can use
 the real radio, toolchains and git. Read this first.
 
