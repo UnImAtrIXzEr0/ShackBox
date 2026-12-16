@@ -488,7 +488,8 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   `c/open705/eebackup.c` into the ShackBox app (see c/open705/README.md:
   call `eebackup_poll()` from the card poll); on start, if the card has no
   backup, it saves EEPR705.BIN and EEPR706.BIN to \IC-705 (read twice,
-  never overwritten). Host-tested only; confirm on the real radio that the
+  never overwritten), and once a boot with the GPS date it adds a dated
+  copy (A/B<YYMMDD>.BIN) of a chip that changed, at most once a week. Host-tested only; confirm on the real radio that the
   files appear and match tools/eeprom_backup's copy.
 - Also must pass: the SWR trip in the transmit path and the transmit
   watchdog, dummy-load transmit tests, a backup-and-restore guide, and a bug
