@@ -47,6 +47,7 @@
 #include "call_log.h"
 #include "memory.h"
 #include "mpad.h"
+#include "rpt_file.h"
 #include "sdcard.h"
 #include "audio_ui.h"
 #include "rec.h"
@@ -454,6 +455,7 @@ static void card_poll(void)
     wifi_file_poll();
     memory_poll();
     mpad_poll();
+    rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */
     sdcard_poll();                      /* SET > SD Card's jobs */
     rec_poll();                         /* MENU > RECORD: the recording to the card */
 }

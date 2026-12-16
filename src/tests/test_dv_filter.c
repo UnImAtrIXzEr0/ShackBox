@@ -92,7 +92,10 @@ static void settings_fields(void)
     struct dv_filter f = any(), g;
 
     CHECK_EQ((int)offsetof(struct settings, dv_dmr_tg), 168);
-    CHECK_EQ((int)sizeof(struct settings), 180);
+    /* the filters end at byte 178 (179 is padding): fields added later go
+     * after them, so files saved with them keep them where they were */
+    CHECK_EQ((int)offsetof(struct settings, dv_m17_can), 178);
+    CHECK_EQ((int)(sizeof(struct settings) >= 180), 1);
     memset(&s, 0, sizeof s);            /* an older file: none of them */
     g = any();
     g.dmr_cc = 9;

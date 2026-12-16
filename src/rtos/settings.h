@@ -82,6 +82,15 @@ struct settings {
     uint8_t dv_m17_can;                 /* M17: the CAN + 1; 0 any */
     /* byte 179 is padding: files saved from now hold whatever it has, so a
      * field added later starts at 180 */
+    uint8_t pad179;                     /* byte 179: see above */
+    /* MENU > CS: D-STAR's call signs (app/dv_cs.h), each as the radio
+     * header holds it, space padded, no NUL at the end; byte 0 a NUL: not
+     * set (all 0, the default). Only kept: nothing transmits with them yet */
+    char dv_ur[8];                      /* UR; not set: CQCQCQ */
+    char dv_r1[8];                      /* R1, the access repeater + module; not set: DIRECT */
+    char dv_r2[8];                      /* R2, its gateway (G); not set: DIRECT, or blank with R1 */
+    char dv_my[8];                      /* MY; not set: ft8_call when it fits in 8 */
+    char dv_note[4];                    /* MY's note (MY2) */
 };
 
 /* the remote task, once the card is open: the newer good file, or the
