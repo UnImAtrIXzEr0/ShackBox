@@ -71,6 +71,8 @@
 #include "netcon.h"
 #include "web.h"
 #include "bbs.h"
+#include "menu_ui.h"
+#include "tx_guard.h"
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
@@ -266,6 +268,12 @@ static void gui_task(void *arg)
             }
             if (radio_ui_shown())
                 radio_ui_update();
+            {   /* a transmit refused or stopped by a safeguard (tx_guard.h) */
+                char t[64];
+
+                if (tx_guard_note(t, sizeof t))
+                    menu_ui_note(t);
+            }
             if (radio.hz != fm_hz || radio.volume != fm_volume) {
                 fm_hz = radio.hz;
                 fm_volume = radio.volume;

@@ -29,6 +29,7 @@
 #include "sublink.h"
 #include "bt.h"
 #include "call_rx.h"
+#include "tx_guard.h"
 
 static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
@@ -1679,6 +1680,8 @@ volatile int radio_want_tx = -1;        /* seconds to transmit, 0 stop; -1 nothi
 volatile int radio_tx_hold, radio_tx_end;       /* radio.h: a digital mode's terminator */
 volatile int radio_tx_digital;          /* radio.h */
 static int tx_forced;                   /* the 74 word sent for this transmission */
+static int tx_digital;                  /* radio_tx_digital as it was at key-up */
+static int tx_cut;                      /* a safeguard (tx_guard.h) ends it now, no tail */
 #define TX_TAIL_MAX_MS 800              /* its time at most (P25: up to two LDUs, 360 ms, and a TDU) */
 volatile int radio_want_dsp_flash;      /* 1: boot the SHARC from its flash (stock's program) */
 struct radio_tx_state radio_tx;
@@ -1900,10 +1903,24 @@ static int tx_poll(void)
             radio_restart(radio.hz, radio.mode);
     }
     if (want >= 0) {
+        int why = TXG_OK;
+
         radio_want_tx = -1;
         if (want > 0 && !radio_tx.on && radio.rx) {
+            /* every keying path comes here: the band plan and the latches
+               first (tx_guard.h) */
+            why = tx_guard_may_key(!by_ptt ? TXG_SRC_ASKED : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
+                                   radio.hz, radio.mode, radio_tx_digital);
+            if (why != TXG_OK)
+                LOGW("TX refused: %s (%lu.%06lu MHz, mode %d, %s)", tx_guard_why_text(why),
+                     (unsigned long)(radio.hz / 1000000), (unsigned long)(radio.hz % 1000000), radio.mode,
+                     !by_ptt ? "asked" : ptt_src == 2 ? "BT PTT" : "mic PTT");
+        }
+        if (want > 0 && !radio_tx.on && radio.rx && why == TXG_OK) {
             if (want > 30 && !by_ptt)
                 want = 30;
+            tx_digital = radio_tx_digital;
+            tx_cut = 0;
             for (int i = 0; i < 3; i++)
                 radio_tx.max[i] = 0;
             radio_tx.alcl_max = 0, radio_tx.alcl_min = 0x3FFF;
@@ -1934,6 +1951,19 @@ static int tx_poll(void)
         return 0;
     }
     tx_meters();
+    {   /* still inside the band plan (the frequency waits while transmitting,
+           so this is the belt to those braces) */
+        int why = tx_guard_freq(radio.hz, radio.mode, tx_digital);
+
+        if (why != TXG_OK && !tx_cut) {
+            LOGW("TX cut: %s", tx_guard_why_text(why));
+            tx_cut = 1;
+        }
+    }
+    if (tx_cut) {                       /* a guard stopped it: no tail */
+        radio_tx.until = now;
+        radio_tx_hold = 0;
+    }
     if (radio_mic_gain != mic_sent && (radio.mode == RADIO_FM || dsp_from_sd))
         mic_word();                     /* MIC GAIN turned while transmitting */
     if (radio_status_on)
@@ -1942,12 +1972,13 @@ static int tx_poll(void)
         radio_tx.until = now;           /* the terminator sent */
     if ((int32_t)(now - radio_tx.until) < 0)
         return 1;
-    if (radio_tx_hold && !radio_tx_end) {       /* a digital mode: its terminator first */
+    if (radio_tx_hold && !radio_tx_end && !tx_cut) {    /* a digital mode: its terminator first */
         radio_tx_end = 1;
         radio_tx.until = now + TX_TAIL_MAX_MS * TICKS_PER_MS;
         return 1;
     }
     radio_tx_end = 0;
+    tx_cut = 0;
     memcpy(radio_tx.sub_tx, sublink_regs() + 0x20, sizeof radio_tx.sub_tx);
     tx_off();
     radio_tx.on = 0;

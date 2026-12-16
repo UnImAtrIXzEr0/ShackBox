@@ -78,6 +78,7 @@
 #include "smeter.h"
 #include "status_bar.h"
 #include "theme.h"
+#include "tx_guard.h"
 #include "bt.h"
 #include "usb.h"
 #include "wifi.h"
@@ -1460,9 +1461,12 @@ static int not_yet(enum key k)
     return 1;
 }
 
-static int no_transmit(void)           /* transmit is locked for now */
+/* a key that would transmit: locked until it exists and is bench-checked;
+ * tx_guard makes the note (shown by main.c) and the log line */
+static int no_transmit(const char *what)
 {
-    menu_ui_note("No transmit yet");
+    tx_guard_feature(what);
+    LOGW("TX refused: %s %s", what, tx_guard_why_text(TXG_LOCKED));
     return 1;
 }
 
@@ -1504,9 +1508,9 @@ static int key_exit(void)               /* a popup closed; none open: the scope 
 }
 
 /* -- the keys beside the screen and on top */
-static int key_auto_tune(void) { return no_transmit(); }        /* an external tuner's tuning */
-static int key_xfc(void) { return no_transmit(); }              /* listening on the TX frequency */
-static int key_vox(void) { return no_transmit(); }              /* VOX on / off */
+static int key_auto_tune(void) { return no_transmit("AUTO TUNE"); }        /* an external tuner's tuning */
+static int key_xfc(void) { return no_transmit("XFC"); }              /* listening on the TX frequency */
+static int key_vox(void) { return no_transmit("VOX"); }              /* VOX on / off */
 static int key_speech(void) { return not_yet(KEY_SPEECH); }     /* the frequency and mode spoken */
 static int key_call(void) { return not_yet(KEY_CALL); }         /* the call channel */
 static int key_mpad(void) { return not_yet(KEY_MPAD); }         /* a memo pad entry */

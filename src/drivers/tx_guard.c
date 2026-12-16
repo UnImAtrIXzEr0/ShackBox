@@ -1,0 +1,181 @@
+/* Transmit safeguards: see tx_guard.h. No hardware here. */
+#include "lib.h"
+#include "radio.h"
+#include "tx_guard.h"
+
+static const char *const why_text[TXG_WHY_N] = {
+    [TXG_OK] = "ok",
+    [TXG_OUT_OF_BAND] = "outside the amateur band",
+    [TXG_NO_MODE] = "no transmit in this mode",
+    [TXG_LOCKED] = "locked until bench-checked",
+};
+
+const char *tx_guard_why_text(int why)
+{
+    return why >= 0 && why < TXG_WHY_N && why_text[why] ? why_text[why] : "?";
+}
+
+/* -------------------------------------------------------- the band plan */
+
+/* US amateur allocations the IC-705 transmits on (160 m .. 70 cm), from
+ * 47 CFR 97.301(a)-(d) and 97.303 as read on eCFR 2026-12-01 (a
+ * programmer's reading, not legal advice). The union over the licence
+ * classes: the class is not known here. Left out on purpose:
+ *   - 2200 m, 630 m: below the radio's 160 m filter, and 97.303(g).
+ *   - 60 m: five channels (97.303(h)) of 2.8 kHz each, plus the
+ *     5351.5-5366.5 kHz segment at 9.15 W ERP (97.313(i)), an ERP that
+ *     depends on the antenna. Refused here until it is done properly.
+ *   - 4 m (70 MHz): no US allocation.
+ *   - 1.25 m and up: the IC-705 does not transmit there.
+ *   - 420-430 MHz: see TX_GUARD_70CM_FROM_420 (Line A).
+ *   - 4630 kHz (Alaska emergency, 97.401(c)): not amateur service. */
+const struct tx_guard_band tx_guard_bands[] = {
+    {   1800000,   2000000, "160 m" },
+    {   3500000,   4000000, "80 m" },
+    {   7000000,   7300000, "40 m" },
+    {  10100000,  10150000, "30 m" },
+    {  14000000,  14350000, "20 m" },
+    {  18068000,  18168000, "17 m" },
+    {  21000000,  21450000, "15 m" },
+    {  24890000,  24990000, "12 m" },
+    {  28000000,  29700000, "10 m" },
+    {  50000000,  54000000, "6 m" },
+    { 144000000, 148000000, "2 m" },
+#if TX_GUARD_70CM_FROM_420
+    { 420000000, 450000000, "70 cm" },
+#else
+    { 430000000, 450000000, "70 cm" },
+#endif
+};
+const int tx_guard_n_bands = (int)(sizeof tx_guard_bands / sizeof tx_guard_bands[0]);
+
+/* Each mode's emission around the frequency shown, Hz. Wider than the
+ * signal (dsp/tx.c) so a small error stays inside:
+ *   SSB: 300..2700 Hz audio on one side, taken as 0..3000;
+ *   CW, RTTY: a keyed carrier on the frequency; +-1000 Hz, room for the
+ *     keying's sidebands and for a later CW offset by the pitch (<= 900);
+ *   AM: 3 kHz audio both sides, +-5000;
+ *   FM and the digital voice modes: 5 kHz deviation, 3 kHz audio
+ *     (Carson: 16 kHz), +-8000; DMR/P25/NXDN/YSF/M17/D-STAR fit in that;
+ *   the digital modulator in a non-DV mode (FT8): the tones 300..2650 Hz
+ *     above the carrier in USB, taken as SSB. */
+#define SSB_W   3000
+#define CW_W    1000
+#define AM_W    5000
+#define FM_W    8000
+#define HF_TOP  30000000u
+
+int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *hi)
+{
+    int both = !TX_GUARD_HF_SIDEBAND_CHECKED && hz < HF_TOP;
+
+    if (digital && !RADIO_MODE_DV(mode) && mode != RADIO_WFM)
+        mode = mode == RADIO_LSB ? RADIO_LSB : RADIO_USB;
+    switch (mode) {
+    case RADIO_USB:
+        *lo = both ? -SSB_W : 0;
+        *hi = SSB_W;
+        return 0;
+    case RADIO_LSB:
+        *lo = -SSB_W;
+        *hi = both ? SSB_W : 0;
+        return 0;
+    case RADIO_CW:
+    case RADIO_CWR:
+    case RADIO_RTTY:
+        *lo = -CW_W;
+        *hi = CW_W;
+        return 0;
+    case RADIO_AM:
+        *lo = -AM_W;
+        *hi = AM_W;
+        return 0;
+    case RADIO_WFM:
+        *lo = *hi = 0;
+        return -1;                      /* broadcast receive only */
+    default:
+        if (mode == RADIO_FM || RADIO_MODE_DV(mode)) {
+            *lo = -FM_W;
+            *hi = FM_W;
+            return 0;
+        }
+        *lo = *hi = 0;
+        return -1;                      /* not a mode */
+    }
+}
+
+int tx_guard_band_of(uint32_t lo, uint32_t hi)
+{
+    if (lo > hi)
+        return -1;
+    for (int i = 0; i < tx_guard_n_bands; i++)
+        if (lo >= tx_guard_bands[i].lo && hi <= tx_guard_bands[i].hi)
+            return i;
+    return -1;
+}
+
+int tx_guard_freq(uint32_t hz, int mode, int digital)
+{
+    int32_t lo, hi;
+
+    if (tx_guard_emission(mode, digital, hz, &lo, &hi))
+        return TXG_NO_MODE;
+    /* the edges as unsigned Hz, without wrapping */
+    if (hz < (uint32_t)-lo || hz > 0xFFFFFFFFu - (uint32_t)hi)
+        return TXG_OUT_OF_BAND;
+    if (tx_guard_band_of(hz - (uint32_t)-lo, hz + (uint32_t)hi) < 0)
+        return TXG_OUT_OF_BAND;
+    return TXG_OK;
+}
+
+/* ------------------------------------------------------------ the notes */
+
+static struct {
+    volatile unsigned seq, shown;       /* written by anyone, the gui task reads */
+    char text[64];
+} note;
+
+static void note_set(const char *head, const char *why)
+{
+    format(note.text, sizeof note.text, "%s\n%s", head, why);
+    __asm__ volatile("" ::: "memory");
+    note.seq++;
+}
+
+int tx_guard_note(char *out, int size)
+{
+    unsigned s = note.seq;
+
+    if (s == note.shown || size <= 0)
+        return 0;
+    note.shown = s;
+    format(out, size, "%s", note.text);
+    return 1;
+}
+
+/* --------------------------------------------------------------- keying */
+
+int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
+{
+    int why = tx_guard_freq(hz, mode, digital);
+
+    (void)src;
+    if (why != TXG_OK)
+        note_set("TX refused:", tx_guard_why_text(why));
+    return why;
+}
+
+int tx_guard_feature(const char *what)
+{
+    char t[40];
+
+    format(t, sizeof t, "%s:", what);
+    note_set(t, tx_guard_why_text(TXG_LOCKED));
+    return TXG_LOCKED;
+}
+
+void tx_guard_init(void)
+{
+    note.seq = note.shown = 0;
+    note.text[0] = 0;
+}
