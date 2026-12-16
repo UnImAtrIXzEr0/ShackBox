@@ -19,7 +19,6 @@
 #include <ucontext.h>
 #include "FreeRTOS.h"
 #include "host.h"
-#include <string.h>
 
 typedef uint32_t StackType_t;
 typedef long BaseType_t;
@@ -136,7 +135,7 @@ static inline BaseType_t xTaskCreate(TaskFunction_t fn, const char *name, uint32
         vPortFree(stack);
         return -1;
     }
-    memset(t, 0, sizeof *t);
+    *t = (struct host_task){ 0 };
     t->fn = fn;
     t->arg = arg;
     t->stack = stack;

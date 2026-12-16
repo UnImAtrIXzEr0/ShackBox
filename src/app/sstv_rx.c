@@ -1,5 +1,4 @@
 /* SSTV receive: see sstv_rx.h */
-#include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
 #include "semphr.h"
@@ -230,6 +229,22 @@ static void stop_decoding(void)
     LOGI("stopped, %lu bytes of stack never used", (unsigned long)st.stack_free);
 }
 
+/* off, the picture given back, and still not wanted: the task ends. Its
+ * handle let go first (in the critical section that reads the request),
+ * so that sstv_rx_on makes a new one from then on. The lock stays: the
+ * card's jobs (the remote task) take it at any time. */
+static int leave(void)
+{
+    int bye;
+
+    taskENTER_CRITICAL();
+    bye = !want.on;
+    if (bye)
+        task = 0;
+    taskEXIT_CRITICAL();
+    return bye;
+}
+
 static void sstv_task(void *arg)
 {
     uint32_t gen = 0, cleared = 0, r = 0;
@@ -273,7 +288,9 @@ static void sstv_task(void *arg)
             }
         }
         if (!on) {
-            give_memory();
+            give_memory();              /* once no save waits for it */
+            if (!pic && leave())
+                break;
             continue;
         }
         try_clear();
@@ -314,27 +331,31 @@ static void sstv_task(void *arg)
             }
         }
     }
+    vTaskDelete(0);                     /* the stack back to the heap (the idle task frees it) */
 }
 
 /* ------------------------------------------------------------ the gui's side */
 
+/* on: the task, made if it has ended (or is ending: leave()); off: it
+ * stops, gives the picture back and ends */
 void sstv_rx_on(int on)
 {
-    if (on && !lock && !(lock = xSemaphoreCreateMutex())) {
+    int make;
+
+    if (on && !lock && !(lock = xSemaphoreCreateMutex())) {     /* once: kept */
         LOGE("no room for the lock");
         return;
     }
-    if (on && !task && xTaskCreate(sstv_task, "sstv", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
-        task = 0;                       /* as dig and aprs: time-sliced with ft8 */
-        LOGE("no room for the decoder task");
-        return;
-    }
-    if (!task)
-        return;
     taskENTER_CRITICAL();
     want.on = on;
     want.gen++;
+    make = on && !task;
     taskEXIT_CRITICAL();
+    if (make && xTaskCreate(sstv_task, "sstv", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
+        task = 0;                       /* as dig and aprs: time-sliced with ft8 */
+        want.on = 0;
+        LOGE("no room for the decoder task");
+    }
 }
 
 void sstv_rx_clear(void)
