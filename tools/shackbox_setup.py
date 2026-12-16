@@ -27,7 +27,9 @@ firmware package (705E140.dat, from Icom's website):
          \IC-705\Firmware\705E140.dat                         (your package, to go back)
          \IC-705\SHA256SUMS.txt
      It asks before replacing a file that is already there and different,
-     never touches any other file, and reads every file back to check it.
+     never touches any other file (your EEPROM backups, SETTINGS.BIN,
+     WIFI.TXT, logs and recordings above all), never deletes anything,
+     and reads every file back to check it.
 
 It writes nothing outside the card folder you choose, apart from a private
 temporary folder for make_dat.py's output, which it deletes. FPGA.BIN and
@@ -72,6 +74,21 @@ FPGA_PART = ("FPGA.BIN", 0x180000, 0x200000)  # tools/dsp_split.py PARTS
 CARD_FILES = ("BOOT.BIN", "APP.BIN", "DSPPROG.BIN", "WORLD.MAP")
 MAX_CARD = 32 * 1000 ** 3                # the IC-705 takes microSD/SDHC cards up to 32 GB
 HOOK_DAT = {False: ("hook.bin", "705SDB40.dat"), True: ("hook_diag.bin", "705SDB4D.dat")}
+
+
+# the user's own files on the card (the same list as tools/release.py's):
+# shackbox-setup never writes, replaces or deletes them
+PRIVATE_NAMES = [
+    r"EEPR70[56]\.BIN", r"EEPROM\.TXT", r"[AB]\d{6}\.BIN", r"SETTINGS\.(BIN|BAK)", r"SETBAK\.BIN",
+    r"WIFI\.TXT", r".*\.LOG", r".*\.ADIF?", r"CALLLOG\.BIN", r"(MEMORY|MPAD|DTMF|RPT|HOME)\.CSV",
+]
+PRIVATE_DIRS = {"DMM", "REC", "BBS", "SSTV", "PICTURE", "LOG", "LOGS"}
+
+
+def is_private(rel):
+    """True if @rel (a path on the card) is one of the user's private files."""
+    parts = rel.replace("\\", "/").upper().split("/")
+    return any(re.fullmatch(p, parts[-1]) for p in PRIVATE_NAMES) or bool(PRIVATE_DIRS & set(parts[:-1]))
 
 
 class SetupError(Exception):
@@ -411,6 +428,9 @@ def plan(root, files):
     """[(relative path, bytes, state)] with state new / same / replace."""
     out = []
     for rel, data in files:
+        if is_private(rel):
+            raise SetupError("refusing to write %s: it is the user's private file (EEPROM backup, settings, "
+                             "Wi-Fi, logs, recordings), never touched" % rel)
         p = inside(root, rel)
         if not p.exists():
             state = "new"
@@ -427,6 +447,8 @@ def write_card(root, steps, log):
     for rel, data, state in steps:
         if state == "same":
             continue
+        if is_private(rel):
+            raise SetupError("refusing to write %s: the user's private file" % rel)
         p = inside(root, rel)
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = inside(root, rel + ".part")
