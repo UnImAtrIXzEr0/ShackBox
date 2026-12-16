@@ -31,6 +31,14 @@ screen shows that transmit is off instead of keying. Only the operator turns
 it on, on the radio itself. The SWR trip and the watchdog still apply when
 it is on. Tests must check that every transmit path is blocked while it is
 off.
+Bruce's clarification: the switch is a normal menu item (for example
+SET > Function > Transmit: OFF/ON) that any user can turn on from the
+menu; no hidden build lock. The menu only sets the value: the transmit
+code itself checks it before keying, so no feature can get around it. The
+release notes and beta-tester notes must say plainly that transmit starts
+OFF and how to turn it on. Keep the default OFF through the beta period
+(the first couple of weeks after release, until enough beta testers report
+it working); Bruce decides when, or whether, the default changes.
 
 Started in a Claude chat on 2026-12-14 and moved here so the work can use
 the real radio, toolchains and git. Read this first.
