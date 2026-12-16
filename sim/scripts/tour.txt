@@ -1,0 +1,83 @@
+# A tour of the screens (docs/SIMULATOR.md): the main screen, MENU,
+# DIGITAL, FT8, CLOCK, SET > Display and SET > Time Set, as PNGs in
+# sim/out/.
+#
+#   src/build/sim/shackbox-sim sim/scripts/tour.txt
+#
+# Lines as the radio's console takes them (ui key, ui touch, ui dial), and
+# the simulator's own (utc, radio, scope, wait, shot). A list moves a row
+# for 4 counts of the MAIN dial (a detent); MULTI push opens the row.
+
+utc 2026-12-16 16:49:00
+radio 7072400 USB
+scope 1000 FIX
+wait 1000
+# the scope as 3D: EXPD/SET held steps SP+WF, SPEC, WF, 3D (kept in SETTINGS)
+ui touch 432 255 1200
+wait 300
+ui touch 432 255 1200
+wait 300
+ui touch 432 255 1200
+wait 3000
+shot 01_main.png
+
+# MENU, its two pages
+ui key MENU
+wait 300
+shot 02_menu.png
+ui touch 287 247
+wait 300
+shot 03_menu2.png
+
+# DIGITAL: the list
+ui touch 331 180
+wait 300
+shot 04_digital.png
+
+# FT8: two slots of decodes (the canned ones, sim/fake_modes.c)
+ui touch 200 72
+wait 32000
+shot 05_ft8.png
+
+# CLOCK: the last row of DIGITAL (EXIT leaves FT8 for the list)
+ui key EXIT
+wait 300
+ui dial MAIN 36
+wait 300
+ui key MULTI_push
+wait 2000
+shot 06_clock.png
+
+# SET > Display: EXIT from CLOCK is straight back to the main screen (a
+# second EXIT there would take the scope away, as stock); SET is MENU's
+# last tile; Display its 8th row
+ui key EXIT
+wait 300
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+shot 07_set.png
+ui dial MAIN 28
+wait 300
+ui key MULTI_push
+wait 500
+shot 08_set_display.png
+
+# SET > Time Set, the row after
+ui key EXIT
+wait 300
+ui dial MAIN 4
+wait 300
+ui key MULTI_push
+wait 500
+shot 09_timeset.png
+
+# back to the main screen: Time Set, SET, MENU
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 500
+shot 10_main_again.png
