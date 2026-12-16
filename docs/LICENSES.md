@@ -4,7 +4,8 @@ The inventory behind a release. `NOTICE.md` lists Open705's sources;
 `docs/PROVENANCE.md` the data files; this page covers everything that ends
 up in the files on the card, under which licence, and what each licence
 asks of a binary release. `THIRD_PARTY_NOTICES.txt` at the top of the
-repository holds the notice texts and goes into every release archive.
+repository holds the notice texts and goes into every release archive
+(`tools/release.py`).
 
 Checked on 2026-12-16 against branch `release-lic` (from `merge-v040`
 d283ba7), LVGL v9.2.2, FreeRTOS V11.1.0, SimpleLink at `ea2fbe6`, the
@@ -125,7 +126,10 @@ What this means for a release:
 
 The radio keeps Icom's firmware; ShackBox starts from the card only after
 the hook is installed, and holding POWER at switch-on starts the stock
-firmware.
+firmware. `tools/release.py` refuses to build an archive if any input is
+one of the files above: by name, by the Icom package header (`D\0wU`), by
+the shape of a DSP/FPGA flash image, or by the SHA-256 of Icom's E140
+`FPGA.BIN` and `DSPPROG.BIN` (`tools/test_release.py` checks each refusal).
 
 The hook (`hook/`, `hook.bin`) is our own code (MIT). It patches
 Icom's loader in three places when the user runs `make_dat.py` on their
