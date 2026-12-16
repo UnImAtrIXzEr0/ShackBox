@@ -1,0 +1,180 @@
+// The web installer against shackbox-setup, on your own Icom packages:
+//
+//   node tools/site_test/test_site_real.mjs --zip ShackBox-X.Y.Z.zip PACKAGE.dat [705J140.dat ...]
+//
+// For each package: runs firmware/tools/shackbox_setup.py (this checkout's,
+// with the release zip's card files and hook.bin) into a temporary folder,
+// runs the page's own modules (site/js/) on the same inputs, and compares
+// every file of \IC-705\ byte for byte. It also checks the page's zip
+// (python's zipfile reads it back) and its folder writer (into memory).
+// A Japanese package is run as shackbox-setup --japanese-untested runs it.
+//
+// The packages are read from where you keep them and never copied anywhere
+// but the temporary folder, which is deleted. Local only: not run by CI.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { build } from '../../site/js/pipeline.js';
+import { zipParts, concat, planCard, writeCard } from '../../site/js/card.js';
+import { MemoryDir } from './memfs.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const TOP = path.resolve(HERE, '..', '..');
+const FW = path.join(TOP, 'firmware');
+
+function unzip(file) {
+  const b = fs.readFileSync(file);
+  let e = b.length - 22;
+  while (b.readUInt32LE(e) !== 0x06054b50) e--;
+  const n = b.readUInt16LE(e + 10);
+  let c = b.readUInt32LE(e + 16);
+  const out = {};
+  for (let i = 0; i < n; i++) {
+    const method = b.readUInt16LE(c + 10), csize = b.readUInt32LE(c + 20);
+    const nlen = b.readUInt16LE(c + 28), xlen = b.readUInt16LE(c + 30), clen = b.readUInt16LE(c + 32);
+    const name = b.toString('utf8', c + 46, c + 46 + nlen);
+    const lh = b.readUInt32LE(c + 42);
+    const start = lh + 30 + b.readUInt16LE(lh + 26) + b.readUInt16LE(lh + 28);
+    const raw = b.subarray(start, start + csize);
+    out[name.replace(/^[^/]+\//, '')] = method === 8 ? zlib.inflateRawSync(raw) : Buffer.from(raw);
+    c += 46 + nlen + xlen + clen;
+  }
+  return out;
+}
+
+function put(p, data) {
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, data);
+}
+
+function walk(dir, base = dir) {
+  let out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) out = out.concat(walk(p, base));
+    else out.push(path.relative(base, p).split(path.sep).join('/'));
+  }
+  return out.sort();
+}
+
+const args = process.argv.slice(2);
+const zi = args.indexOf('--zip');
+if (zi < 0 || args.length < 3) {
+  console.error('usage: node tools/site_test/test_site_real.mjs --zip ShackBox-X.Y.Z.zip PACKAGE.dat [...]');
+  process.exit(1);
+}
+const zipFile = args[zi + 1];
+const packages = args.filter((_, i) => i !== zi && i !== zi + 1);
+const rel = unzip(zipFile);
+const release = { files: {}, hook: new Uint8Array(rel['tools/hook/hook.bin']), version: 'test' };
+for (const n of ['BOOT.BIN', 'APP.BIN', 'DSPPROG.BIN', 'WORLD.MAP']) {
+  if (rel['IC-705/' + n]) release.files[n] = new Uint8Array(rel['IC-705/' + n]);
+}
+
+let checks = 0, failed = 0;
+const ok = (cond, what) => { checks++; if (!cond) { failed++; console.log('FAIL: ' + what); } else console.log('ok:   ' + what); };
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'site-real-'));
+try {
+  // a release folder as the zip lays it out, with this checkout's setup, decoder and make_dat.py
+  const base = path.join(tmp, 'release');
+  put(path.join(base, 'shackbox-setup.py'), fs.readFileSync(path.join(FW, 'tools', 'shackbox_setup.py')));
+  put(path.join(base, 'tools', 'dsp_split.py'), fs.readFileSync(path.join(FW, 'tools', 'dsp_split.py')));
+  for (const f of ['ic705_decode.py', 'ic705_codec.py', 'extract_streams.py', 'LICENSE']) {
+    put(path.join(base, 'tools', 'decoder', f), fs.readFileSync(path.join(FW, 'decoder', f)));
+  }
+  put(path.join(base, 'tools', 'hook', 'make_dat.py'), fs.readFileSync(path.join(FW, 'hook', 'make_dat.py')));
+  put(path.join(base, 'tools', 'hook', 'hook.bin'), release.hook);
+  for (const [n, d] of Object.entries(release.files)) put(path.join(base, 'IC-705', n), d);
+  put(path.join(base, 'SHA256SUMS.txt'), rel['SHA256SUMS.txt']);
+
+  for (const pkg of packages) {
+    if (!fs.existsSync(pkg)) { console.log(`skip: ${pkg} is not here`); continue; }
+    const name = path.basename(pkg);
+    const japanese = /^705J/i.test(name);
+    console.log(`\n== ${name}${japanese ? ' (as --japanese-untested)' : ''}`);
+    const card = path.join(tmp, 'card-' + name);
+    fs.mkdirSync(card);
+    const t0 = Date.now();
+    const run = spawnSync('python3', [path.join(base, 'shackbox-setup.py'), '--package', pkg, '--card', card,
+      '--any-folder', '--yes', ...(japanese ? ['--japanese-untested'] : [])],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const py = run.stdout + run.stderr;
+    const pyLine = py.split('\n').find((l) => l.includes('make_dat.py:') || l.includes('stopped:'));
+    console.log(`shackbox_setup.py: exit ${run.status}, ${((Date.now() - t0) / 1000).toFixed(1)} s; ${pyLine ? pyLine.trim() : ''}`);
+
+    const data = new Uint8Array(fs.readFileSync(pkg));
+    const t1 = Date.now();
+    const lines = [];
+    let r, jsError = null;
+    try {
+      r = await build({ name, data, release, opts: { japaneseUntested: japanese }, log: (l) => lines.push(l) });
+    } catch (e) {
+      jsError = e;
+    }
+    console.log(`web installer: ${((Date.now() - t1) / 1000).toFixed(1)} s; ` +
+      (jsError ? 'stopped: ' + jsError.message : lines.find((l) => l.includes('make_dat:')).trim()));
+
+    // FPGA.BIN, by shackbox_setup.make_fpga itself, whatever happens after it
+    const pyFpga = execFileSync('python3', ['-c', `
+import sys; sys.path.insert(0, sys.argv[1]); sys.argv[0] = sys.argv[1] + "/shackbox-setup.py"
+import importlib.util
+spec = importlib.util.spec_from_file_location("S", sys.argv[1] + "/shackbox-setup.py"); S = importlib.util.module_from_spec(spec); spec.loader.exec_module(S)
+t = S.find_tools(S.Path(sys.argv[1]))
+data, info = S.check_package(sys.argv[2], t, japanese_untested=True)
+sys.stdout.buffer.write(S.make_fpga(data, info, t)[0])`, base, pkg], { maxBuffer: 1 << 24 });
+    const { makeFpga, checkPackage } = await import('../../site/js/ic705.js');
+    const jsInfo = await checkPackage(name, data, { japaneseUntested: true });
+    const jsFpga = (await makeFpga(data, jsInfo)).fpga;
+    ok(Buffer.compare(pyFpga, Buffer.from(jsFpga)) === 0, `FPGA.BIN: byte-identical to shackbox_setup.make_fpga's (${jsFpga.length} bytes, tag ${(await makeFpga(data, jsInfo)).tag})`);
+
+    if (run.status !== 0) {
+      const pyWhy = (py.match(/stopped: ([\s\S]*)$/) || [, ''])[1].trim();
+      ok(jsError !== null, 'shackbox-setup refused this package; the web installer refuses it too');
+      const lastPy = pyWhy.split('\n').pop().trim();
+      ok(jsError && jsError.message.includes(lastPy), `the same reason: "${lastPy}"`);
+      continue;
+    }
+    ok(jsError === null, 'shackbox-setup made the card; the web installer makes it too');
+    if (jsError) continue;
+
+    const pyFiles = walk(card).filter((f) => f.startsWith('IC-705/'));
+    const jsFiles = r.files.map(([f]) => f).sort();
+    ok(JSON.stringify(pyFiles) === JSON.stringify(jsFiles), `same files: ${jsFiles.join(', ')}`);
+    for (const [f, d] of r.files) {
+      const p = path.join(card, f);
+      const same = fs.existsSync(p) && Buffer.compare(fs.readFileSync(p), Buffer.from(d)) === 0;
+      ok(same, `${f}: byte-identical (${d.length} bytes)`);
+    }
+
+    // the zip, read back by python's zipfile
+    const zipPath = path.join(tmp, name + '.zip');
+    fs.writeFileSync(zipPath, concat(zipParts(r.files)));
+    const zcheck = execFileSync('python3', ['-I', '-c', `
+import sys, zipfile, os
+z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None
+for i in z.infolist():
+    want = open(os.path.join(sys.argv[2], i.filename), 'rb').read()
+    assert z.read(i) == want, i.filename
+print(len(z.infolist()))`, zipPath, card], { encoding: 'utf8' }).trim();
+    ok(Number(zcheck) === r.files.length, `the page's zip: python reads ${zcheck} files, each byte-identical to setup's`);
+
+    // the folder writer, into memory, with a private file already on the card
+    const mem = new MemoryDir('');
+    await (await (await mem.getDirectoryHandle('IC-705', { create: true })).getFileHandle('EEPR705.BIN', { create: true }))
+      .createWritable().then(async (w) => { await w.write(new Uint8Array([1, 2, 3])); await w.close(); });
+    const steps = await planCard(mem, r.files);
+    await writeCard(mem, steps);
+    let all = true;
+    for (const [f, d] of r.files) all = all && Buffer.compare(Buffer.from(mem.read(f)), fs.readFileSync(path.join(card, f))) === 0;
+    ok(all, 'the folder writer: every file byte-identical to setup\'s');
+    ok(Buffer.from(mem.read('IC-705/EEPR705.BIN')).equals(Buffer.from([1, 2, 3])), 'the folder writer: EEPR705.BIN untouched');
+  }
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+console.log(`\ntest_site_real: ${checks} checks, ${failed} failed`);
+process.exit(failed ? 2 : 0);
