@@ -15,7 +15,8 @@ Fetches what it needs the first time. The compilers go into
 FreeRTOS and LVGL go into src/third_party/ (src/Makefile fetches them).
 
 Then builds BOOT.BIN and APP.BIN (src/Makefile) and DSPPROG.BIN, and puts
-them in build/card/IC-705/, ready to copy to the card. With an official
+them in build/card/IC-705/, ready to copy to the card, with the world
+map page's WORLD.MAP (card/, committed). With an official
 package in firmware/ (705E140.dat, see docs/install.md) it also makes
 FPGA.BIN and the patched package 705SDB40.dat (build/card/IC-705/Firmware/).
 
@@ -150,6 +151,9 @@ def build_linux(args):
     CARD.mkdir(parents=True)
     for f in ("BOOT.BIN", "app/APP.BIN", "dsp/DSPPROG.BIN"):
         shutil.copy2(REPO / "src" / "build" / f, CARD)
+    # data files made once and committed (docs/PROVENANCE.md): the world map
+    for f in ("WORLD.MAP",):
+        shutil.copy2(REPO / "card" / f, CARD)
 
     package = find_package()
     if package:
