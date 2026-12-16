@@ -30,6 +30,7 @@
 #include "power.h"
 #include "radio.h"
 #include "bt.h"
+#include "dig_rx.h"
 #include "ft8_rx.h"
 #include "gps.h"
 #include "refcal.h"
@@ -255,6 +256,7 @@ static void audio_sample(int16_t s)
 {
     web_audio_sample(s);
     ft8_rx_sample(s);
+    dig_rx_sample(s);
 }
 
 static void info(void)

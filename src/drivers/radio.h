@@ -110,6 +110,8 @@ extern volatile int radio_want_audio;
  * radio_want_audio directly, so one does not stop it under another. */
 #define RADIO_AUDIO_WEB 1               /* the web page (wifi/web.c) */
 #define RADIO_AUDIO_FT8 2               /* FT8 receive (app/ft8_rx.c) */
+#define RADIO_AUDIO_CW  4               /* CW receive (app/dig_rx.c) */
+#define RADIO_AUDIO_RTTY 8              /* RTTY receive (app/dig_rx.c) */
 void radio_audio_use(int who, int on);
 /* every 10 ms or so: the requests above, the DSP's status words (the
  * S-meter), the squelch */
