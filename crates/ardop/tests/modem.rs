@@ -409,3 +409,41 @@ fn fmt(v: Option<f64>) -> String {
     v.map_or("-".into(), |x| format!("{x:.0}"))
 }
 
+
+/// Host CPU per frame for the modulator and demodulator; prints a table.
+/// `cargo test -p ardop --release --test modem timing -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn timing() {
+    use std::time::Instant;
+    let mut rng = Rng(10);
+    println!("frame                 air s   tx ms   rx ms   rx % of real time");
+    for t in [0xF0u8, 0x32, 0x48, 0x4C, 0x50, 0x60, 0x64, 0x74] {
+        let mut e = Encoded::new();
+        if ardop::frames::is_data(t) {
+            let n = ardop::frames::info(t).unwrap().capacity();
+            e.data(t, SID, &rng.bytes(n)).unwrap();
+        } else if t == 0x32 {
+            let a = ardop::station::StationId::parse(b"W1BAW").unwrap();
+            let b = ardop::station::StationId::parse(b"KN6KB").unwrap();
+            e.con_req(ardop::frames::BandwidthSetting::from_con_req(t).unwrap(), &a, &b);
+        } else {
+            e.control(t, SID).unwrap();
+        }
+        let reps = 20;
+        let t0 = Instant::now();
+        let mut sig = vec![];
+        for _ in 0..reps {
+            sig = render(&e, 240);
+        }
+        let tx = t0.elapsed().as_secs_f64() / reps as f64;
+        let audio = channel(&sig, 1200, 1200, Some(20.0), &mut rng);
+        let t0 = Instant::now();
+        for _ in 0..reps {
+            assert_eq!(receive(&audio, &[SID]).len(), 1);
+        }
+        let rx = t0.elapsed().as_secs_f64() / reps as f64;
+        let air = audio.len() as f64 / 12000.0;
+        println!("{:20} {:6.2} {:7.2} {:7.2} {:8.2}", ardop::frames::name(t), air, tx * 1e3, rx * 1e3, 100.0 * rx / air);
+    }
+}

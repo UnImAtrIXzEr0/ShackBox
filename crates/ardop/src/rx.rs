@@ -25,7 +25,7 @@
 //! computes it (`Update4FSKConstellation`, `UpdatePhaseConstellation`).
 
 use crate::encode::{self, MAX_DATA};
-use crate::frames::{self, FrameInfo, Modulation};
+use crate::frames::{self, Modulation};
 use crate::tx::{psk_freq, FSK100, FSK50, RATE};
 use core::f32::consts::PI;
 use libm::{atan2f, cosf, log10f, sinf, sqrtf};
@@ -112,7 +112,7 @@ impl RxFrame {
     const fn new() -> Self {
         RxFrame {
             frame_type: 0,
-            session: 0xFF,
+            session: 0,
             ok: false,
             data: [0; MAX_DATA],
             len: 0,
@@ -184,11 +184,11 @@ pub struct Demodulator {
     lead_mag: f32,
     lead_z: C,
     hdr: [[f32; 4]; 10],
-    sessions: [u8; 3],
-    nsess: usize,
+    /// Session IDs accepted besides 0xFF.
+    extra: [u8; 2],
+    nextra: usize,
     frame_type: u8,
     session: u8,
-    info: Option<FrameInfo>,
     per: usize,
     bytes: [[u8; MAX_CAR_BYTES]; 8],
     psk_prev: [C; 8],
@@ -230,7 +230,7 @@ impl Demodulator {
             last_bin: 0,
             search_from: 0,
             snr_db: 0,
-            tuning_bins: 32,
+            tuning_bins: 0,
             st: St::Search,
             pos: 0,
             nsym: 0,
@@ -243,11 +243,10 @@ impl Demodulator {
             lead_mag: 0.0,
             lead_z: C::ZERO,
             hdr: [[0.0; 4]; 10],
-            sessions: [0xFF; 3],
-            nsess: 1,
+            extra: [0; 2],
+            nextra: 0,
             frame_type: 0,
-            session: 0xFF,
-            info: None,
+            session: 0,
             per: 0,
             bytes: [[0; MAX_CAR_BYTES]; 8],
             psk_prev: [C::ZERO; 8],
@@ -300,12 +299,12 @@ impl Demodulator {
     /// Session IDs whose frames to accept, besides 0xFF (always): the
     /// current session and, if any, a pending or previous one.
     pub fn set_sessions(&mut self, ids: &[u8]) {
-        self.sessions = [0xFF; 3];
-        self.nsess = 1;
+        self.extra = [0; 2];
+        self.nextra = 0;
         for &id in ids.iter().take(2) {
             if id != 0xFF {
-                self.sessions[self.nsess] = id;
-                self.nsess += 1;
+                self.extra[self.nextra] = id;
+                self.nextra += 1;
             }
         }
     }
@@ -358,7 +357,7 @@ impl Demodulator {
             St::Leader => 240 + EL as usize,
             St::Header => 240,
             St::Fsk => {
-                let b = self.info.map_or(50, |i| i.baud) as usize;
+                let b = frames::info(self.frame_type).map_or(50, |i| i.baud) as usize;
                 RATE as usize / b
             }
             _ => 120,
@@ -428,7 +427,9 @@ impl Demodulator {
             return;
         }
         let mut best = (0.0f32, 0i32);
-        let r = self.tuning_bins.min(BINS as i32 - 4);
+        // 0: not set, the full 200 Hz.
+        let bins = if self.tuning_bins == 0 { 32 } else { self.tuning_bins };
+        let r = bins.min(BINS as i32 - 4);
         for c in -r..=r {
             let a = p[(c - 4 + BINS as i32) as usize];
             let b = p[(c + 4 + BINS as i32) as usize];
@@ -662,7 +663,6 @@ impl Demodulator {
             self.st = St::Search;
             return;
         };
-        self.info = Some(info);
         self.per = info.bytes_per_carrier(t);
         self.count = 0;
         self.out.rs_fixed = 0;
@@ -724,8 +724,8 @@ impl Demodulator {
             if d1 < best1.0 {
                 best1 = (d1, t);
             }
-            for (s, b2) in best2.iter_mut().enumerate().take(self.nsess) {
-                let d2 = dist(5, t ^ self.sessions[s], p);
+            for (s, b2) in best2.iter_mut().enumerate().take(1 + self.nextra) {
+                let d2 = dist(5, t ^ self.session_id(s), p);
                 if d2 < b2.0 {
                     *b2 = (d2, t);
                 }
@@ -733,7 +733,7 @@ impl Demodulator {
         }
         // Prefer the session with the closest second byte.
         let mut pick: Option<(f32, u8, u8)> = None;
-        for (s, b2) in best2.iter().enumerate().take(self.nsess) {
+        for (s, b2) in best2.iter().enumerate().take(1 + self.nextra) {
             if b2.1 != best1.1 {
                 continue;
             }
@@ -744,14 +744,23 @@ impl Demodulator {
                 0.3
             };
             if (best1.0 < limit || b2.0 < limit) && pick.is_none_or(|p| b2.0 < p.0) {
-                pick = Some((b2.0, t, self.sessions[s]));
+                pick = Some((b2.0, t, self.session_id(s)));
             }
         }
         pick.map(|(_, t, s)| (t, s))
     }
 
+    /// Accepted session `s`: 0xFF, then the extra ones.
+    fn session_id(&self, s: usize) -> u8 {
+        if s == 0 {
+            0xFF
+        } else {
+            self.extra.get(s - 1).copied().unwrap_or(0xFF)
+        }
+    }
+
     fn fsk_symbol(&mut self, on_frame: &mut dyn FnMut(&RxFrame)) {
-        let Some(info) = self.info else { return };
+        let Some(info) = frames::info(self.frame_type) else { return };
         let (len, tones) = if info.baud == 50 { (240, &FSK50) } else { (120, &FSK100) };
         let e = self.tone_energies(len, tones);
         let s = argmax(&e);
@@ -768,7 +777,7 @@ impl Demodulator {
     }
 
     fn psk_symbol(&mut self, on_frame: &mut dyn FnMut(&RxFrame)) {
-        let Some(info) = self.info else { return };
+        let Some(info) = frames::info(self.frame_type) else { return };
         let n = info.carriers as usize;
         let mut c = [C::ZERO; 8];
         let win = self.win120;
@@ -844,7 +853,7 @@ impl Demodulator {
 
     /// The data is in: check it and pass the frame on.
     fn finish(&mut self, on_frame: &mut dyn FnMut(&RxFrame), quality: u8) {
-        let Some(info) = self.info else {
+        let Some(info) = frames::info(self.frame_type) else {
             self.st = St::Search;
             return;
         };
