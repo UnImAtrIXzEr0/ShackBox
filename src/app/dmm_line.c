@@ -48,17 +48,12 @@ const char *dmm_fam_unit(int fam)
 
 const char *dmm_err_name(int err)
 {
-    switch (err) {
-    case DMM_OK: return "ok";
-    case DMM_E_EMPTY: return "nothing came";
-    case DMM_E_TRUNC: return "line cut short";
-    case DMM_E_LONG: return "line too long";
-    case DMM_E_PREFIX: return "not a DMM1 line";
-    case DMM_E_BYTE: return "not ASCII";
-    case DMM_E_MISSING: return "a field missing";
-    case DMM_E_VALUE: return "a field not readable";
-    default: return "?";
-    }
+    static const char *const names[] = {
+        "ok", "nothing came", "line cut short", "line too long", "not a DMM1 line", "not ASCII",
+        "a field missing", "a field not readable",
+    };
+
+    return err <= 0 && -err < (int)(sizeof names / sizeof names[0]) ? names[-err] : "?";
 }
 
 void dmm_flags_text(char *out, int size, int flags, char sep)
@@ -286,14 +281,22 @@ static int u64_text(char *out, uint64_t x)
     return k;
 }
 
+static uint64_t p10(int n)
+{
+    uint64_t x = 1;
+
+    while (n-- > 0)
+        x *= 10;
+    return x;
+}
+
 void dmm_show(char *out, int size, int64_t nano, int fam)
 {
-    static const uint64_t p10[] = { 1, 10, 100, 1000, 1000000, 1000000000 };
+    static const char *const fmt[] = { "%s%s", "%s%s.%01lu", "%s%s.%02lu", "%s%s.%03lu" };
     const char *unit = dmm_fam_unit(fam);
-    uint64_t a, whole, frac, div;
-    int shift = 0, dec;                 /* @shift: the shown unit is 10^shift of the base */
-    char t[48];
-    int k = 0;
+    uint64_t a, whole;
+    int exp = 0, low = 99, dec;
+    char t[24];
 
     if (size <= 0)
         return;
@@ -302,62 +305,23 @@ void dmm_show(char *out, int size, int64_t nano, int fam)
         return;
     }
     a = nano < 0 ? (uint64_t)-(nano + 1) + 1 : (uint64_t)nano;
-    switch (fam) {
-    case DMM_FAM_V:
-        if (a < (uint64_t)DMM_NANO)
-            shift = -3, unit = "mV";
-        break;
-    case DMM_FAM_A:
-        if (a < (uint64_t)DMM_NANO / 1000)
-            shift = -6, unit = "uA";
-        else if (a < (uint64_t)DMM_NANO)
-            shift = -3, unit = "mA";
-        break;
-    case DMM_FAM_OHM:
-        if (a >= (uint64_t)DMM_NANO * 1000000)
-            shift = 6, unit = "Mohm";
-        else if (a >= (uint64_t)DMM_NANO * 1000)
-            shift = 3, unit = "kohm";
-        break;
-    case DMM_FAM_CAP:
-        if (a < (uint64_t)DMM_NANO)
-            shift = -3, unit = "nF";
-        else if (a >= (uint64_t)DMM_NANO * 1000)
-            shift = 3, unit = "mF";
-        break;
-    case DMM_FAM_HZ:
-        if (a >= (uint64_t)DMM_NANO * 1000000)
-            shift = 6, unit = "MHz";
-        else if (a >= (uint64_t)DMM_NANO * 1000)
-            shift = 3, unit = "kHz";
-        break;
-    }
-    /* a in nano-units of the shown unit */
-    if (shift > 0)
-        a /= p10[shift == 3 ? 3 : 4];
-    else if (shift < 0)
-        a *= p10[shift == -3 ? 3 : 4];
+    /* the family's unit: the biggest the value reaches one of, else the smallest */
+    for (int i = 0; i < DMM_U_N; i++)
+        if (units[i].fam == fam && units[i].exp < low)
+            low = units[i].exp, unit = units[i].name;
+    exp = low < 99 ? low : 0;
+    for (int i = 0; i < DMM_U_N; i++)
+        if (units[i].fam == fam && units[i].exp > exp && a >= p10(9 + units[i].exp))
+            exp = units[i].exp, unit = units[i].name;
+    a = exp >= 0 ? a / p10(exp) : a * p10(-exp);       /* nano-units of the unit shown */
     whole = a / (uint64_t)DMM_NANO;
     dec = whole >= 1000 ? 0 : whole >= 100 ? 1 : whole >= 10 ? 2 : 3;
-    div = (uint64_t)DMM_NANO / (dec == 0 ? 1 : dec == 1 ? 10 : dec == 2 ? 100 : 1000);
-    a = (a + div / 2) / div;            /* rounded to @dec places */
-    whole = a / (dec == 0 ? 1 : dec == 1 ? 10 : dec == 2 ? 100 : 1000);
-    frac = a % (dec == 0 ? 1 : dec == 1 ? 10 : dec == 2 ? 100 : 1000);
-    if (nano < 0 && a)
-        t[k++] = '-';
-    k += u64_text(t + k, whole);
-    if (dec) {
-        char f[8];
-        int fl = u64_text(f, frac);
-
-        t[k++] = '.';
-        for (int i = fl; i < dec; i++)
-            t[k++] = '0';
-        memcpy(t + k, f, (unsigned)fl);
-        k += fl;
-    }
-    t[k] = 0;
-    format(out, size, unit[0] ? "%s %s" : "%s", t, unit);
+    a = (a + p10(9 - dec) / 2) / p10(9 - dec);          /* rounded to @dec places */
+    u64_text(t, a / p10(dec));
+    whole = a % p10(dec);
+    format(out, size, fmt[dec], nano < 0 && a ? "-" : "", t, (unsigned long)whole);
+    if (unit[0])
+        format(out + strlen(out), size - (int)strlen(out), " %s", unit);
 }
 
 /* ------------------------------------------------------------ DMM.TXT */
