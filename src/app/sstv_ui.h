@@ -1,0 +1,36 @@
+/* The SSTV receive page (sstv_ui.c), for MENU's DIGITAL list. While it is
+ * open the radio decodes Martin M1 / M2 pictures from the receive audio
+ * (sstv_rx.h); the format is not yet checked on a real signal, and the
+ * page says so.
+ *
+ *   14.230.00 USB               SSTV
+ *   +----------------------+  RECEIVING                  [  SAVE   ]
+ *   |                      |  Martin M1                  [AUTO SAVE]
+ *   |  the picture, 320 x  |  Line 123 of 256            [   ON    ]
+ *   |  256 shown 240 x 192 |  Audio -23 dB  [=====    ]  [  CLEAR  ]
+ *   |  as its lines come   |  SSTV0003.BMP               [  VIEW   ]
+ *   |                      |  what the card did          [TX locked]
+ *   +----------------------+  Martin M1/M2; not yet ...  [ return  ]
+ *                             TX locked (bench check first)
+ *   the squelch, the mode, or what is going on
+ *
+ * SAVE writes the picture to \IC-705\SSTV\SSTVnnnn.BMP (sstv_pic.h has
+ * the format); AUTO SAVE does so at each picture's end; CLEAR blanks it
+ * and the decoder looks anew. VIEW shows the saved pictures, the newest
+ * first (an unsaved picture is dropped: VIEW twice); MULTI or a touch on
+ * the picture steps to the next, VIEW (or EXIT) is back to receiving.
+ * MULTI does nothing else: the decoder has no slant or tuning knob.
+ * Sending is not here: TX is locked until the receive side is checked on
+ * the bench (and the radio has no SSB audio transmit path yet). */
+#ifndef SSTV_UI_H
+#define SSTV_UI_H
+
+#include "lvgl.h"
+
+void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void));
+void sstv_ui_update(void);              /* often, while the page is open */
+void sstv_ui_closed(void);              /* the page's @root deleted: decoding stops */
+void sstv_ui_dial(int steps);           /* MULTI turned: the next saved picture, when viewing */
+int sstv_ui_back(void);                 /* EXIT: 1 if it left the saved pictures */
+
+#endif
