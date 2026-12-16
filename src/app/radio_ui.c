@@ -971,9 +971,26 @@ static void scope_apply(void)
     if (!scope)
         return;
     ui_scope_set_view(scope, scope_expd(), scope_view());
+    {
+        struct settings s;
+
+        settings_get(&s);
+        ui_scope_set_auto(scope, !s.scope3d_plain);
+    }
     scope_scale_saved(&ref, &db_row);
     ui_scope_set_scale(scope, ref, db_row);
     ui_scope_set_adjusting(scope, scope_on ? scope_adj : UI_SCOPE_ADJ_NONE);
+}
+
+/* the 3D view's AUTO / PEAK chip: the auto look on or off, kept */
+static void scope_auto_tapped(void)
+{
+    struct settings s;
+
+    settings_get(&s);
+    s.scope3d_plain = !s.scope3d_plain;
+    settings_set(&s);
+    scope_apply();
 }
 
 static void scope_grid_tapped(void)
@@ -1369,6 +1386,7 @@ static void setup_scope(void)
         return;
     ui_scope_on_mode_tap(scope, scope_mode_tapped);
     ui_scope_on_grid_tap(scope, scope_grid_tapped);
+    ui_scope_on_auto_tap(scope, scope_auto_tapped);
     span_shown = -1;                    /* its window: radio_ui_update */
     scope_apply();                      /* its size and pictures, as last chosen */
     scope_show(scope_on);               /* as M.SCOPE / EXIT left it */

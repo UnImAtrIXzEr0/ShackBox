@@ -69,6 +69,13 @@ void ui_scope_on_grid_tap(lv_obj_t *scope, void (*cb)(void));
 /* The scale (ui/scope_scale.h): REF @ref_db, -20..20, and @db_row the
  * grid's dB a row (0: 10). Every view; the lines from then on. */
 void ui_scope_set_scale(lv_obj_t *scope, int ref_db, int db_row);
+/* The 3D view's auto look (scope3d.h): the levels over each line's
+ * noise floor (REF and the grid's dB on top), the floor dark, and a
+ * yellow peak trace over the front; off, the levels as the other views
+ * have them. The header's left chip reads AUTO with it in 3D; a touch
+ * on the chip in the 3D view calls @cb (ui_scope_on_auto_tap). */
+void ui_scope_set_auto(lv_obj_t *scope, bool on);
+void ui_scope_on_auto_tap(lv_obj_t *scope, void (*cb)(void));
 /* What the MULTI knob sets now, shown highlighted in the header in place
  * of the grid text: UI_SCOPE_ADJ_* */
 enum { UI_SCOPE_ADJ_NONE, UI_SCOPE_ADJ_REF, UI_SCOPE_ADJ_ROW };

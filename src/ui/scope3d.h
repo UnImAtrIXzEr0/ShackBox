@@ -16,17 +16,51 @@
 #define S3D_COLS  240                   /* each sweep's columns */
 #define S3D_MAXW  480                   /* the widest picture */
 
+/* The auto look (scope3d_auto_*): each line's noise floor, its
+ * S3D_FLOOR_PCT percentile (a histogram of the 256 levels, no sort),
+ * smoothed over about S3D_FLOOR_LINES lines; the levels drawn relative to
+ * it, the floor S3D_FLOOR_BASE up from the bottom; and the colours dark
+ * near it (scope3d_auto_lut), so the noise is a dark floor, not a blue
+ * carpet. The peak trace: the front's highest level of each column,
+ * held S3D_PEAK_HOLD lines (about 1 s at the radio's 10 lines a second),
+ * then sinking S3D_PEAK_DECAY a line. */
+#define S3D_FLOOR_PCT   20
+#define S3D_FLOOR_LINES 8               /* a power of 2 */
+#define S3D_FLOOR_BASE  8
+#define S3D_PEAK_HOLD   10
+#define S3D_PEAK_DECAY  4
+#define S3D_PEAK_OVER   24              /* the trace drawn this far over the floor and up (about 5.6 dB) */
+
 struct scope3d {
     uint8_t line[S3D_LINES][S3D_COLS];  /* a ring of sweeps, levels 0..255 */
     int newest;                         /* the newest one's index */
     int count;                          /* how many there are, 0..S3D_LINES */
+    uint8_t peak[S3D_COLS];             /* the peak trace (scope3d_push) */
+    uint8_t hold[S3D_COLS];             /* lines left before it sinks */
+    int floor16;                        /* the smoothed floor x 16; -1 none yet */
 };
 
 /* none kept */
 void scope3d_clear(struct scope3d *d);
 /* a new sweep of @n levels (any n): each of its columns keeps the highest
- * level of the part of the sweep it covers, so a narrow signal stays */
+ * level of the part of the sweep it covers, so a narrow signal stays;
+ * the peak trace follows it */
 void scope3d_push(struct scope3d *d, const uint8_t *levels, int n);
+/* the level that @pct % of @l[0..n) are at or under (0..255; 0 for n 0) */
+int scope3d_percentile(const uint8_t *l, int n, int pct);
+/* the floor of a new line @l[0..n), smoothed over the lines before (the
+ * first one taken as it is); scope3d_clear starts again */
+int scope3d_auto_floor(struct scope3d *d, const uint8_t *l, int n);
+/* @level relative to @floor: the floor at S3D_FLOOR_BASE, clipped 0..255 */
+static inline int scope3d_auto_level(int level, int floor)
+{
+    int v = level - floor + S3D_FLOOR_BASE;
+
+    return v < 0 ? 0 : v > 255 ? 255 : v;
+}
+/* @lut darkened near the bottom, for the auto look: a sixth bright at
+ * the floor and under, full from 48 levels (11 dB) over it; into @out[256] */
+void scope3d_auto_lut(const uint16_t *lut, uint16_t *out);
 /* The picture, @w x @h pixels (w <= S3D_MAXW) at @px with @stride pixels a
  * row: @bg, then the sweeps in @lut's colours (level -> RGB565), darker
  * the further back. @marker_x: the station's column at the front (-1:
@@ -42,6 +76,8 @@ struct scope3d_marks {
      * edges; pb_x1 <= pb_x0: none): a lane of lighter surface from the
      * front to the back, at least a pixel wide at every depth */
     int pb_x0, pb_x1;
+    int peak_min;                       /* the front peak trace where it is this level or over, 0: none */
+    uint16_t peak_c;                    /* ... its colour */
 };
 /* scope3d_draw with the marks */
 void scope3d_draw_marks(const struct scope3d *d, uint16_t *px, int stride, int w, int h,

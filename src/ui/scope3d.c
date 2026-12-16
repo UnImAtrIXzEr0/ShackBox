@@ -41,6 +41,64 @@ void scope3d_clear(struct scope3d *d)
 {
     d->newest = 0;
     d->count = 0;
+    d->floor16 = -1;
+    for (int c = 0; c < S3D_COLS; c++)
+        d->peak[c] = d->hold[c] = 0;
+}
+
+int scope3d_percentile(const uint8_t *l, int n, int pct)
+{
+    uint16_t hist[256];
+    int want = n * pct / 100, sum = 0, v = 0;
+
+    for (int i = 0; i < 256; i++)
+        hist[i] = 0;
+    for (int i = 0; i < n; i++)
+        hist[l[i]]++;
+    /* the first level with more than want at or under it */
+    while (v < 255 && (sum += hist[v]) <= want)
+        v++;
+    return n > 0 ? v : 0;
+}
+
+int scope3d_auto_floor(struct scope3d *d, const uint8_t *l, int n)
+{
+    int f = scope3d_percentile(l, n, S3D_FLOOR_PCT) * 16;
+
+    if (d->floor16 < 0)
+        d->floor16 = f;
+    else                                /* a step of 1/S3D_FLOOR_LINES towards it */
+        d->floor16 += (f - d->floor16) / S3D_FLOOR_LINES;
+    return (d->floor16 + 8) >> 4;
+}
+
+void scope3d_auto_lut(const uint16_t *lut, uint16_t *out)
+{
+    for (int i = 0; i < 256; i++) {
+        /* the floor and under it at 1/6, full 48 levels (11 dB) over it */
+        int f = i <= S3D_FLOOR_BASE ? 40 : 40 + 216 * (i - S3D_FLOOR_BASE) / 48;
+
+        out[i] = shade(lut[i], f > 256 ? 256 : f);
+    }
+}
+
+/* the peak trace after a new front line */
+static void peaks(struct scope3d *d)
+{
+    const uint8_t *l = d->line[d->newest];
+
+    for (int c = 0; c < S3D_COLS; c++) {
+        if (l[c] >= d->peak[c]) {
+            d->peak[c] = l[c];
+            d->hold[c] = S3D_PEAK_HOLD;
+        } else if (d->hold[c]) {
+            d->hold[c]--;
+        } else {
+            int v = d->peak[c] - S3D_PEAK_DECAY;
+
+            d->peak[c] = (uint8_t)(v > l[c] ? v : l[c]);
+        }
+    }
 }
 
 void scope3d_push(struct scope3d *d, const uint8_t *levels, int n)
@@ -63,6 +121,7 @@ void scope3d_push(struct scope3d *d, const uint8_t *levels, int n)
                 m = levels[k];
         l[c] = (uint8_t)m;
     }
+    peaks(d);
 }
 
 /* the front's full-scale height, pixels */
@@ -164,7 +223,7 @@ int scope3d_lane(int vfo_x, int lo_hz, int hi_hz, uint32_t span_hz, int w, int *
 void scope3d_draw(const struct scope3d *d, uint16_t *px, int stride, int w, int h,
                   const uint16_t *lut, uint16_t bg, int marker_x, uint16_t marker)
 {
-    struct scope3d_marks m = { marker_x, marker, 0, 0 };
+    struct scope3d_marks m = { marker_x, marker, 0, 0, 0, 0 };
 
     scope3d_draw_marks(d, px, stride, w, h, lut, bg, &m);
 }
@@ -206,5 +265,25 @@ void scope3d_draw_marks(const struct scope3d *d, uint16_t *px, int stride, int w
 
         for (int k = 0; k < K; k++)
             strip(&v, horizon, z + (z2 - z) * k / K, a, b, k, K, fog + (fog2 - fog) * k / K);
+    }
+
+    /* the peak trace over the front where it stands out of the noise,
+     * joined column to column */
+    if (m->peak_min > 0 && n) {
+        int prev = -1;
+
+        for (int x = 0; x < w; x++) {
+            int l = d->peak[x * S3D_COLS / w], y = v.front - l * v.amp / 255;
+            int y0 = prev < 0 || prev > y ? y : prev, y1 = prev > y ? prev : y;
+
+            if (l < m->peak_min) {
+                prev = -1;
+                continue;
+            }
+
+            for (int yy = y0; yy <= y1; yy++)
+                px[yy * stride + x] = m->peak_c;
+            prev = y;
+        }
     }
 }

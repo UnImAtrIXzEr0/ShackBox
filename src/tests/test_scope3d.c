@@ -64,10 +64,8 @@ static void save_h(const char *name, int h)
 }
 
 /* a band of noise with a few stations, one drifting with time @t */
-static void band(int t, unsigned *seed)
+static void band_raw(int t, unsigned *seed, uint8_t *l)
 {
-    uint8_t l[475];
-
     for (int i = 0; i < 475; i++) {
         int v;
 
@@ -79,15 +77,24 @@ static void band(int t, unsigned *seed)
             v = 150 + (int)(*seed >> 20 & 15);          /* a drifting signal */
         if (i > 330 && i < 345 && t % 12 < 6)
             v = 190;                                    /* one that keys on and off */
+        if (i > 400 && i < 405)
+            v += 20;                                    /* a weak one, about 5 dB up */
         l[i] = (uint8_t)v;
     }
+}
+
+static void band(int t, unsigned *seed)
+{
+    uint8_t l[475];
+
+    band_raw(t, seed, l);
     scope3d_push(&d, l, 475);
 }
 
 /* The receive passband's lane: its columns, then its pixels */
 static void lane(void)
 {
-    struct scope3d_marks m = { -1, MARK, 0, 0 };
+    struct scope3d_marks m = { -1, MARK, 0, 0, 0, 0 };
     uint16_t keep[256];
     int x0 = -1, x1 = -1;
 
@@ -160,6 +167,110 @@ static void lane(void)
     CHECK_EQ(at(210, H - 1), 0);
     for (int i = 0; i < 256; i++)
         lut[i] = keep[i];
+}
+
+/* The auto look: the floor, the levels over it, its colours */
+static void auto_floor(void)
+{
+    uint8_t l[475];
+    uint16_t dark[256];
+    int f;
+
+    /* the percentile: 0..99 in any order, 20 % at or under 20 */
+    for (int i = 0; i < 100; i++)
+        l[i] = (uint8_t)(i * 37 % 100);
+    CHECK_EQ(scope3d_percentile(l, 100, 20), 20);
+    CHECK_EQ(scope3d_percentile(l, 100, 0), 0);
+    CHECK_EQ(scope3d_percentile(l, 100, 100), 255);     /* past the last: the top */
+    CHECK_EQ(scope3d_percentile(l, 0, 20), 0);
+    /* noise at 60 with a fifth of the band full of strong stations: the
+     * floor stays the noise's */
+    for (int i = 0; i < 475; i++)
+        l[i] = (uint8_t)(i % 5 == 0 ? 220 : 60 + i % 3);
+    CHECK_EQ(scope3d_percentile(l, 475, S3D_FLOOR_PCT), 60);
+
+    /* smoothed: the first line as it is, then a jump of the noise from 60
+     * to 100 is followed, not at once */
+    scope3d_clear(&d);
+    CHECK_EQ(d.floor16, -1);
+    for (int i = 0; i < 475; i++)
+        l[i] = 60;
+    CHECK_EQ(scope3d_auto_floor(&d, l, 475), 60);
+    for (int i = 0; i < 475; i++)
+        l[i] = 100;
+    f = scope3d_auto_floor(&d, l, 475);
+    CHECK(f > 60 && f < 70);
+    for (int k = 0; k < 6 * S3D_FLOOR_LINES; k++)
+        f = scope3d_auto_floor(&d, l, 475);
+    CHECK(f >= 99 && f <= 100);
+
+    /* the levels over it: the floor at S3D_FLOOR_BASE, under it 0, clipped */
+    CHECK_EQ(scope3d_auto_level(100, 100), S3D_FLOOR_BASE);
+    CHECK_EQ(scope3d_auto_level(130, 100), S3D_FLOOR_BASE + 30);
+    CHECK_EQ(scope3d_auto_level(10, 100), 0);
+    CHECK_EQ(scope3d_auto_level(255, 0), 255);
+
+    /* the colours: a sixth at the floor, rising, whole 11 dB over it */
+    scope3d_auto_lut(lut, dark);
+    CHECK_EQ(dark[0], shade(lut[0], 40));
+    CHECK_EQ(dark[S3D_FLOOR_BASE], shade(lut[S3D_FLOOR_BASE], 40));
+    CHECK_EQ(dark[S3D_FLOOR_BASE + 24], shade(lut[S3D_FLOOR_BASE + 24], 40 + 216 / 2));
+    CHECK_EQ(dark[S3D_FLOOR_BASE + 48], lut[S3D_FLOOR_BASE + 48]);
+    CHECK_EQ(dark[255], lut[255]);
+}
+
+/* The front's peak trace: held, then sinking; drawn over the front */
+static void peak_trace(void)
+{
+    uint8_t l[S3D_COLS] = { 0 };
+    struct scope3d_marks m = { -1, MARK, 0, 0, 1, 0xFFE0 };
+    int c = 60, x = c * W / S3D_COLS;
+
+    scope3d_clear(&d);
+    l[c] = 200;
+    scope3d_push(&d, l, S3D_COLS);
+    CHECK_EQ(d.peak[c], 200);
+    l[c] = 0;
+    for (int k = 0; k < S3D_PEAK_HOLD; k++)
+        scope3d_push(&d, l, S3D_COLS);
+    CHECK_EQ(d.peak[c], 200);                           /* held about a second */
+    scope3d_push(&d, l, S3D_COLS);
+    CHECK_EQ(d.peak[c], 200 - S3D_PEAK_DECAY);          /* then sinking */
+    scope3d_push(&d, l, S3D_COLS);
+    CHECK_EQ(d.peak[c], 200 - 2 * S3D_PEAK_DECAY);
+    l[c] = 150;                                         /* not under the line now */
+    for (int k = 0; k < 40; k++)
+        scope3d_push(&d, l, S3D_COLS);
+    CHECK_EQ(d.peak[c], 150);
+    CHECK_EQ(d.peak[c + 1], 0);
+
+    /* drawn: over the front at its level, joined down to its neighbours */
+    for (int i = 0; i < S3D_COLS; i++)                  /* the rest at 10 */
+        l[i] = i == c ? 0 : 10;
+    scope3d_push(&d, l, S3D_COLS);
+    scope3d_draw_marks(&d, px, W, W, H, lut, BG, &m);
+    CHECK_EQ(at(x, scope3d_front_y(H, 150)), 0xFFE0);
+    CHECK_EQ(at(x, scope3d_front_y(H, 80)), 0xFFE0);     /* the join from the left */
+    CHECK_EQ(at(x + 20, scope3d_front_y(H, 10)), 0xFFE0);
+    /* only where it reaches peak_min: the station's peak, not the rest */
+    m.peak_min = 100;
+    scope3d_draw_marks(&d, px, W, W, H, lut, BG, &m);
+    CHECK_EQ(at(x, scope3d_front_y(H, 150)), 0xFFE0);
+    CHECK(at(x, scope3d_front_y(H, 80)) != 0xFFE0);
+    CHECK(at(x + 20, scope3d_front_y(H, 10)) != 0xFFE0);
+    /* none: no yellow anywhere */
+    m.peak_min = 0;
+    scope3d_draw_marks(&d, px, W, W, H, lut, BG, &m);
+    {
+        int n = 0;
+
+        for (int i = 0; i < W * H; i++)
+            n += px[i] == 0xFFE0;
+        CHECK_EQ(n, 0);
+    }
+    /* cleared with the sweeps */
+    scope3d_clear(&d);
+    CHECK_EQ(d.peak[c], 0);
 }
 
 int main(void)
@@ -316,6 +427,8 @@ int main(void)
     CHECK_EQ(at(W / 2, H - 1), shade(lut[(S3D_LINES * 3 + 4) % 200], 256 * SIDE >> 8));
 
     lane();
+    auto_floor();
+    peak_trace();
 
     /* a picture to look at: a band with stations, the waterfall's colours */
     {
@@ -343,11 +456,36 @@ int main(void)
         save_h("band", H);
         /* the main screen's size (54 rows), with USB's 2.4 kHz lane in 50 kHz */
         {
-            struct scope3d_marks m = { 240, 0xFFFF, 0, 0 };
+            struct scope3d_marks m = { 240, 0xFFFF, 0, 0, 0, 0 };
 
             scope3d_lane(240, 300, 2700, 50000, W, &m.pb_x0, &m.pb_x1);
             scope3d_draw_marks(&d, px, W, W, 54, lut, 0, &m);
             save_h("band_lane", 54);
+        }
+        /* the same with the auto look: over each line's floor, the dark
+         * colours, the peak trace (as scope.c does it) */
+        {
+            struct scope3d_marks m = { 240, 0xFFFF, 0, 0, S3D_FLOOR_BASE + S3D_PEAK_OVER, 0xFEC4 };
+            uint16_t dark[256];
+            unsigned seed2 = 1;
+
+            scope3d_auto_lut(lut, dark);
+            scope3d_lane(240, 300, 2700, 50000, W, &m.pb_x0, &m.pb_x1);
+            scope3d_clear(&d);
+            for (int t = 0; t < 120; t++) {
+                uint8_t raw[475], rel[475];
+                int f;
+
+                band_raw(t, &seed2, raw);
+                f = scope3d_auto_floor(&d, raw, 475);
+                for (int i = 0; i < 475; i++)
+                    rel[i] = (uint8_t)scope3d_auto_level(raw[i], f);
+                scope3d_push(&d, rel, 475);
+            }
+            scope3d_draw_marks(&d, px, W, W, 54, dark, 0, &m);
+            save_h("band_auto", 54);
+            scope3d_draw_marks(&d, px, W, W, H, dark, 0, &m);
+            save_h("band_auto_tall", H);
         }
     }
 
