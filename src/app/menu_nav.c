@@ -80,7 +80,13 @@ enum page menu_nav_back(enum page p)
 
 int menu_nav_back_row(enum page p)
 {
-    return p == P_DVM ? SET_DVM : -1;
+    enum page to = menu_nav_back(p);
+
+    if (to == P_SET)
+        return set_group_of(p);
+    if (to == P_DIGI)
+        return digi_row_of(p);
+    return -1;                          /* MENU's tiles, the radio, or as it was (P_REF, P_DVMODE) */
 }
 
 const char *menu_nav_name(enum page p)

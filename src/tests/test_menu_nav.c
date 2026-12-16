@@ -81,6 +81,25 @@ static void every_page_opens(void)
     }
 }
 
+/* back on a list, the row the page was opened from is picked (SET's
+ * Time Set row after TIME SET, not SET's first row) */
+static void back_on_its_row(void)
+{
+    for (int g = 0; g < MENU_SET_N; g++)
+        CHECK_EQ(menu_nav_back_row(menu_nav_set_page(g)), g);
+    for (int i = 0; i < MENU_DIGI_N; i++)
+        if (menu_digi_modes[i].page != P_WORLD)
+            CHECK_EQ(menu_nav_back_row(menu_digi_modes[i].page), i);
+    CHECK_EQ(menu_nav_back_row(P_TIME), SET_TIME);
+    CHECK_EQ(menu_nav_back_row(P_FUNC), SET_FUNC);
+    CHECK_EQ(menu_nav_back_row(P_MYST), SET_MYST);
+    CHECK_EQ(menu_nav_back_row(P_DVM), SET_DVM);
+    CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
+    CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
+    CHECK_EQ(menu_nav_back_row(P_MEM), -1);         /* to MENU: tiles, no row */
+    CHECK_EQ(menu_nav_back_row(P_NONE), -1);
+}
+
 static void names(void)
 {
     CHECK_STR(menu_nav_name(P_NONE), "none");
@@ -101,7 +120,7 @@ int main(void)
     reaches_the_radio();
     back_to_where_it_came_from();
     every_page_opens();
+    back_on_its_row();
     names();
-    CHECK_EQ(menu_nav_back_row(P_DVM), SET_DVM);
     return check_done("test_menu_nav");
 }
