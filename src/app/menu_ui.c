@@ -34,6 +34,7 @@
 #include "tone_ui.h"
 #include "audio_ui.h"
 #include "rec_ui.h"
+#include "dv_set_ui.h"
 #include "keys.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -294,6 +295,7 @@ static const char *const set_groups[] = {
 #define SET_STATION 2                   /* "My Station": its page (P_STATION, station_ui.c) */
 #define SET_CONN 6                      /* "Connectors": its page (P_CONN, conn_ui.c) */
 #define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
+#define SET_DVSET 3                     /* "DV Set": its page (P_DVSET, dv_set_ui.c) */
 
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_N };
@@ -313,7 +315,7 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 /* ------------------------------------------------------------ the pages */
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
-            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC };
+            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC, P_DVSET };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI)
 
@@ -333,6 +335,7 @@ static const struct { int group; enum page page; } set_pages[] = {
     { SET_LOG, P_LOG }, { SET_STATION, P_STATION },
     { SET_CONN, P_CONN },
     { SET_TONE, P_TONE },
+    { SET_DVSET, P_DVSET },
 };
 
 static enum page set_page(int group)
@@ -640,6 +643,12 @@ static void build_conn(void)
 {
     pg.root = frame(0, "CONNECTORS");
     conn_ui_build(pg.root, BAR_H, wlan_exit);           /* its return: back to SET */
+}
+
+static void build_dvset(void)
+{
+    pg.root = frame(0, "DV SET");
+    dv_set_ui_build(pg.root, BAR_H, wlan_exit);         /* its return: back to SET */
 }
 
 static void build_batt(void)
@@ -1131,6 +1140,8 @@ void menu_ui_update(int dv)
             audio_ui_closed();
         if (pg.at == P_REC)
             rec_ui_closed();
+        if (pg.at == P_DVSET)
+            dv_set_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1186,6 +1197,8 @@ void menu_ui_update(int dv)
                 build_audio();
             else if (pg.at == P_REC)
                 build_rec();
+            else if (pg.at == P_DVSET)
+                build_dvset();
             else
                 build_list(pg.at);
         }
@@ -1240,4 +1253,6 @@ void menu_ui_update(int dv)
         audio_ui_update();
     if (pg.at == P_REC)
         rec_ui_update();
+    if (pg.at == P_DVSET)
+        dv_set_ui_update();
 }

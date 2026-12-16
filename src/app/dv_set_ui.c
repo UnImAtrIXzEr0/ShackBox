@@ -1,0 +1,228 @@
+/* The DV SET page: see dv_set_ui.h */
+#include <stdint.h>
+#include "FreeRTOS.h"
+#include "task.h"
+#include "dv_set.h"
+#include "dv_set_ui.h"
+#include "lib.h"
+#include "menu_ui.h"
+#include "popup.h"
+#include "settings.h"
+#include "theme.h"
+
+#define LBL_X   14
+#define VAL_X   150
+#define KEY_W   70
+#define KEY_H   26
+
+/* stock's items with nothing behind them yet, and why */
+static const char *const not_yet[][2] = {
+    { "Standby Beep", "not yet (no beep sound is made)" },
+    { "RX>CS Speed", "not yet (no RX>CS list here)" },
+    { "DV Auto Detect", "not yet (FM is not told apart in DV)" },
+    { "DV Fast Data", "not yet (voice frames only)" },
+};
+
+static struct {
+    lv_obj_t *root;
+    lv_obj_t *k_sql[3], *k_hist[2], *my, *seen;
+    void (*exit)(void);
+    int sql_shown, hist_shown, my_sql_shown;
+    char my_shown[16];
+    uint32_t seen_sum;                  /* what the "Received" line was drawn from */
+} d;
+
+void dv_set_ui_my(const struct settings *s, char *out, int size)
+{
+    int n = (int)sizeof s->ft8_call;
+
+    if (size <= 0)
+        return;
+    if (n > size - 1)
+        n = size - 1;
+    memcpy(out, s->ft8_call, (size_t)n);
+    out[n] = 0;
+}
+
+void dv_set_ui_apply(const struct settings *s)
+{
+    char my[16];
+
+    dv_set_ui_my(s, my, sizeof my);
+    dv_set_apply(s->dv_dsql, my);
+}
+
+/* ------------------------------------------------------------ the page */
+
+static void on_return(lv_event_t *e)
+{
+    (void)e;
+    if (d.exit)
+        d.exit();
+}
+
+static void on_sql(lv_event_t *e)
+{
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    struct settings s;
+
+    if (i >= DV_DSQL_N) {
+        menu_ui_note("Code squelch: not yet");
+        return;
+    }
+    settings_get(&s);
+    s.dv_dsql = (uint8_t)i;
+    settings_set(&s);
+    dv_set_ui_apply(&s);                /* at once, not at the next second */
+}
+
+static void on_hist(lv_event_t *e)
+{
+    struct settings s;
+
+    settings_get(&s);
+    s.dv_rx_latest = (uint8_t)(intptr_t)lv_event_get_user_data(e);
+    settings_set(&s);
+}
+
+static lv_obj_t *key(int x, int y, lv_event_cb_t cb, intptr_t id, const char *name)
+{
+    lv_obj_t *k = ui_box(d.root, x, y, KEY_W, KEY_H);
+
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, (void *)id);
+    if (name)
+        lv_obj_center(ui_text(k, &ui_font_semi_14, UI_FG, name));
+    return k;
+}
+
+static lv_obj_t *label(int x, int y, const lv_font_t *font, uint32_t colour, const char *t)
+{
+    lv_obj_t *l = ui_text(d.root, font, colour, t);
+
+    lv_obj_set_pos(l, x, y);
+    return l;
+}
+
+void dv_set_ui_build(lv_obj_t *root, int top, void (*exit)(void))
+{
+    int y = top + 6;
+    lv_obj_t *k;
+
+    d.root = root;
+    d.exit = exit;
+    d.sql_shown = d.hist_shown = -1;
+    d.my_sql_shown = -1;                /* the MY line drawn the first time */
+    d.seen_sum = ~0u;
+
+    label(LBL_X, y + 5, &ui_font_semi_14, UI_DIM, "Digital SQL");
+    d.k_sql[0] = key(VAL_X, y, on_sql, DV_DSQL_OFF, "OFF");
+    d.k_sql[1] = key(VAL_X + 76, y, on_sql, DV_DSQL_CSQL, "CSQL");
+    k = d.k_sql[2] = ui_box(root, VAL_X + 152, y, KEY_W, KEY_H);
+    ui_tile_style(k, UI_TILE_OFF);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, on_sql, LV_EVENT_CLICKED, (void *)(intptr_t)DV_DSQL_N);
+    lv_obj_center(ui_text(k, &ui_font_semi_14, UI_FAINT, "CODE"));
+    label(VAL_X + 228, y + 6, &ui_font_semi_12, UI_FAINT, "not yet");
+    y += 32;
+
+    label(LBL_X, y, &ui_font_semi_14, UI_DIM, "MY call");
+    d.my = label(VAL_X, y, &ui_font_semi_14, UI_FG, "");
+    y += 24;
+
+    label(LBL_X, y + 5, &ui_font_semi_14, UI_DIM, "RX History");
+    d.k_hist[0] = key(VAL_X, y, on_hist, 0, "ALL");
+    d.k_hist[1] = key(VAL_X + 76, y, on_hist, 1, "LATEST");
+    label(VAL_X + 152, y + 6, &ui_font_semi_12, UI_DIM, "one line a caller");
+    y += 32;
+
+    label(LBL_X, y, &ui_font_semi_14, UI_DIM, "Received");
+    d.seen = label(VAL_X, y + 1, &ui_font_semi_12, UI_FG, "");
+    y += 22;
+
+    for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += 18) {
+        label(LBL_X, y, &ui_font_semi_14, UI_FAINT, not_yet[i][0]);
+        label(VAL_X, y + 1, &ui_font_semi_12, UI_FAINT, not_yet[i][1]);
+    }
+    y += 4;
+    label(LBL_X, y, &ui_font_semi_12, UI_FAINT, "BK, EMR, DV Data TX, TX Call Sign, Auto Reply:");
+    label(LBL_X, y + 15, &ui_font_semi_12, UI_AMBER, "TX locked (bench check first)");
+
+    k = ui_box(root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
+               UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, on_return, LV_EVENT_CLICKED, 0);
+    ui_return_icon(k);
+    dv_set_ui_update();
+}
+
+static void pick_style(lv_obj_t *k, int on)
+{
+    lv_obj_set_style_bg_color(k, ui_c(on ? 0x0E6A80 : 0x1C2533), 0);
+}
+
+static int same(const char *a, const char *b)
+{
+    for (; *a && *a == *b; a++, b++)
+        ;
+    return *a == *b;
+}
+
+void dv_set_ui_update(void)
+{
+    struct settings s;
+    char my[16], t[96];
+    uint32_t sum;
+    int f1;
+
+    if (!d.root)
+        return;
+    settings_get(&s);
+    if (s.dv_dsql != d.sql_shown) {
+        d.sql_shown = s.dv_dsql;
+        for (int i = 0; i < DV_DSQL_N; i++)
+            pick_style(d.k_sql[i], s.dv_dsql == i);
+    }
+    if (s.dv_rx_latest != d.hist_shown) {
+        d.hist_shown = s.dv_rx_latest;
+        pick_style(d.k_hist[0], !s.dv_rx_latest);
+        pick_style(d.k_hist[1], s.dv_rx_latest != 0);
+    }
+    dv_set_ui_my(&s, my, sizeof my);
+    if (!same(my, d.my_shown) || s.dv_dsql != d.my_sql_shown) {
+        memcpy(d.my_shown, my, sizeof my);
+        d.my_sql_shown = s.dv_dsql;
+        if (my[0])
+            format(t, sizeof t, "%s  (SET > My Station)", my);
+        else
+            format(t, sizeof t, s.dv_dsql ? "none: CSQL keeps all quiet"
+                                          : "none (SET > My Station)");
+        lv_label_set_text(d.my, t);
+        lv_obj_set_style_text_color(d.my, ui_c(my[0] ? UI_FG : s.dv_dsql ? UI_AMBER : UI_DIM), 0);
+    }
+    f1 = dv_rx_seen.flag1;
+    sum = dv_rx_seen.headers * 31u + (uint32_t)f1 * 7u + dv_rx_seen.bk * 131u + dv_rx_seen.emr * 1031u +
+          dv_rx_seen.muted_calls * 10007u;
+    if (sum != d.seen_sum) {
+        d.seen_sum = sum;
+        if (!dv_rx_seen.headers)
+            format(t, sizeof t, "no D-STAR header yet");
+        else
+            format(t, sizeof t, "headers %lu, last %s; BK %lu, EMR %lu, kept quiet %lu",
+                   (unsigned long)dv_rx_seen.headers,
+                   (f1 & DV_FLAG_BK) && (f1 & DV_FLAG_EMR) ? "BK+EMR" : f1 & DV_FLAG_BK ? "BK"
+                   : f1 & DV_FLAG_EMR ? "EMR" : "normal",
+                   (unsigned long)dv_rx_seen.bk, (unsigned long)dv_rx_seen.emr,
+                   (unsigned long)dv_rx_seen.muted_calls);
+        lv_label_set_text(d.seen, t);
+    }
+}
+
+void dv_set_ui_closed(void)
+{
+    d.root = 0;
+}

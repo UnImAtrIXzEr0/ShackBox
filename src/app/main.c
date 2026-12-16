@@ -54,6 +54,7 @@
 #include "dsp_files.h"
 #include "display.h"
 #include "display_ui.h"
+#include "dv_set_ui.h"
 #include "apo.h"
 #include "passband.h"
 #include "settings.h"
@@ -223,6 +224,7 @@ static void gui_task(void *arg)
                 settings_get(&set);     /* charging while on, as SET (or "charger") says */
                 charger.enabled = !set.charge_off;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+                dv_set_ui_apply(&set);  /* SET > DV Set's squelch and our call, to the D-STAR receiver */
 
                 lv_label_set_text_fmt(uptime, "Uptime:  %02u:%02u:%02u",
                                       (unsigned)(s / 3600 % 100), (unsigned)(s / 60 % 60),
