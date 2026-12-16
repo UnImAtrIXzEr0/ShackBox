@@ -253,9 +253,8 @@ void world_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_label_set_text(line(y + 102, &ui_font_semi_12, UI_DIM), "HOTSPOT");
     w.hs = line(y + 116, &ui_font_semi_12, UI_FG);
     w.hs_ref = line(y + 130, &ui_font_semi_12, UI_DIM);
-    lv_label_set_text(line(y + 150, &ui_font_semi_12, UI_DIM), "FARTHEST, 1 h");
-    w.dx = line(y + 164, &ui_font_semi_12, UI_FG);
-    w.dx_call = line(y + 178, &ui_font_semi_12, UI_DIM);
+    w.dx = line(y + 150, &ui_font_semi_12, UI_FG);        /* clear of the return key */
+    w.dx_call = line(y + 164, &ui_font_semi_12, UI_DIM);
 
     /* under the map: the stations by source, the last digital voice calls */
     for (int i = 0; i < WST_SRC_N; i++) {
@@ -378,11 +377,12 @@ static void texts(uint32_t now_ms)
             }
         }
         if (far) {
-            lv_snprintf(t, sizeof t, "%lu km %s", (unsigned long)best, src_name[far->src]);
+            lv_snprintf(t, sizeof t, "DX 1h %lu km", (unsigned long)best);
             lv_label_set_text(w.dx, t);
-            lv_label_set_text(w.dx_call, far->call);
+            lv_snprintf(t, sizeof t, "%s %s", far->call, src_name[far->src]);
+            lv_label_set_text(w.dx_call, t);
         } else {
-            lv_label_set_text(w.dx, w.have_me ? "-" : "no grid");
+            lv_label_set_text(w.dx, w.have_me ? "DX 1h -" : "DX 1h: no grid");
             lv_label_set_text(w.dx_call, "");
         }
     }
