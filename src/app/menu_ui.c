@@ -6,6 +6,7 @@
  * look (theme.h). The tiles' pictures are ours: a few lines each. */
 #include "FreeRTOS.h"
 #include "task.h"
+#include "apo.h"
 #include "call_ui.h"
 #include "dials.h"
 #include "gps_ui.h"
@@ -283,7 +284,7 @@ static const char *const set_groups[] = {
 #define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
 
 /* FUNCTION's rows */
-enum { F_REF, F_AUTO_TS, F_N };
+enum { F_REF, F_AUTO_TS, F_APO, F_N };
 
 /* the QUICK MENU's items */
 enum { Q_HISTORY, Q_CALL, Q_N };
@@ -615,6 +616,13 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = "MAIN Dial Auto TS";
         lv_snprintf(t, size, "%s", s.dial_fast_off ? "OFF" : "ON");
         return 0;
+    case F_APO:                         /* no input that long: off, as the POWER key (apo.h) */
+        *name = "Auto Power OFF";
+        if (apo_min)
+            lv_snprintf(t, size, "%d min", apo_min);
+        else
+            lv_snprintf(t, size, "OFF");
+        return 0;
     default:
         *name = "";
         t[0] = 0;
@@ -634,6 +642,11 @@ static void func_open(int i)
         break;
     case F_AUTO_TS:
         s.dial_fast_off = !s.dial_fast_off;
+        settings_set(&s);
+        break;
+    case F_APO:
+        apo_min = apo_next(apo_min);
+        s.apo_min = (uint8_t)apo_min;
         settings_set(&s);
         break;
     default:

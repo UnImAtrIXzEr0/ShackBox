@@ -49,6 +49,7 @@
 #include "dsp_files.h"
 #include "display.h"
 #include "display_ui.h"
+#include "apo.h"
 #include "passband.h"
 #include "settings.h"
 #include "sublink.h"
@@ -89,6 +90,16 @@ static lv_obj_t *label(lv_obj_t *parent, int x, int y, const lv_font_t *font, ui
 /* The inputs: keys and touch into the log, every one onto the debugging
  * screen (@key: the last key or touch, @dials: the dials' totals), touch to
  * LVGL, dials and keys to the main screen when it shows (radio_ui.c) */
+/* SET > Function > Auto Power OFF (apo.h): the last input, task ms (the
+ * gui task); 1 asks power_task for the POWER key's power-off */
+static uint32_t apo_last;
+static volatile int apo_off;
+
+static uint32_t now_ms(void)
+{
+    return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+}
+
 static void show_input(lv_obj_t *key, lv_obj_t *dials)
 {
     static int turned[DIAL_COUNT];
@@ -96,6 +107,7 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
     int turned_now = 0;
 
     while (input_get(&e) || ui_inject_get(&e)) {       /* the panel's, then the console's */
+        apo_last = now_ms();
         if (display_ui_input(&e))       /* it only woke the screen saver */
             continue;
         radio_ui_input(&e);
@@ -188,6 +200,12 @@ static void gui_task(void *arg)
         if (xTaskGetTickCount() - last >= pdMS_TO_TICKS(100)) {
             last += pdMS_TO_TICKS(100);
             display_ui_tick();          /* the backlight, as SET > Display says */
+            if (radio_tx.on || !apo_min)    /* never while transmitting; counted from when set */
+                apo_last = now_ms();
+            else if (apo_due(apo_min, apo_last, now_ms()) && !apo_off) {
+                log_write(LOG_INFO, "power", "Auto Power OFF: %d min with no input", apo_min);
+                apo_off = 1;
+            }
             if (sublink_stats()->received != received) {
                 received = sublink_stats()->received;
                 lv_label_set_text_fmt(link, "Sub-CPU link: %u/%u frames acknowledged, %u received",
@@ -310,6 +328,8 @@ static void power_task(void *arg)
             held = xTaskGetTickCount();
         else if (xTaskGetTickCount() - held >= pdMS_TO_TICKS(1000))
             app_switch_off();
+        if (apo_off)                    /* SET > Function > Auto Power OFF: as the key */
+            app_switch_off();
     }
 }
 
@@ -402,6 +422,7 @@ static void card_ready(void)
     radio_ssb_hpf = passband_hpf_hz(s.ssb_hpf);     /* SET > Tone Control/TBW (tone_ui.c) */
     radio_ssb_lpf = passband_lpf_hz(s.ssb_lpf);
     radio_want_passband = 1;
+    apo_load(s.apo_min);                /* SET > Function > Auto Power OFF (apo.h) */
     dsp_files_load();                   /* first: the dsp task waits for it */
     ui_cmd_started();
     call_log_load();
