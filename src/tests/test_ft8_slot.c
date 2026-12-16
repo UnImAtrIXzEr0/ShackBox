@@ -25,6 +25,32 @@ int main(void)
     CHECK_EQ(ft8_slot_late(15000 * 7 + 14999), -1);
     CHECK_EQ(ft8_slot_late(86400000 - 1), -1);
 
+    /* FT4's 7.5 s cycles: joined in the first second of each, including
+     * the ones on a half second; FT8's own slots are FT4 cycles too */
+    CHECK_EQ(ft8_slot_late_in(7500, FT4_SLOT_MS), 0);
+    CHECK_EQ(ft8_slot_late_in(7500 + 400, FT4_SLOT_MS), 400);
+    CHECK_EQ(ft8_slot_late_in(15000 * 7 + 7500 + 1000, FT4_SLOT_MS), 1000);
+    CHECK_EQ(ft8_slot_late_in(15000 * 7 + 7500 + 1001, FT4_SLOT_MS), -1);
+    CHECK_EQ(ft8_slot_late_in(7499, FT4_SLOT_MS), -1);
+    CHECK_EQ(ft8_slot_late_in(7500 + 400, FT8_SLOT_MS), -1);   /* not an FT8 slot */
+    CHECK_EQ(ft8_slot_late_in(-1, FT4_SLOT_MS), -1);
+    CHECK_EQ(ft8_slot_late_in(0, 0), -1);                       /* no such slot */
+    for (int32_t t = 0; t < 120000; t += 250)                   /* the same as FT8's at 15 s */
+        CHECK_EQ(ft8_slot_late_in(t, FT8_SLOT_MS), ft8_slot_late(t));
+    {
+        int starts = 0;
+
+        for (int32_t t = 0; t < 60000; t += 100)                /* eight cycles a minute */
+            starts += ft8_slot_late_in(t, FT4_SLOT_MS) == 0;
+        CHECK_EQ(starts, 8);
+    }
+    /* the next slot's start, across midnight */
+    CHECK_EQ(ft8_slot_next(0, FT4_SLOT_MS), 7500u);
+    CHECK_EQ(ft8_slot_next(7500, FT4_SLOT_MS), 15000u);
+    CHECK_EQ(ft8_slot_next(86400000 - 7500, FT4_SLOT_MS), 0u);
+    CHECK_EQ(ft8_slot_next(86400000 - 15000, FT8_SLOT_MS), 0u);
+    CHECK_EQ(86400000 % FT4_SLOT_MS, 0);
+
     /* its first sample, back from the newest */
     CHECK_EQ(ft8_slot_first(100000, 250, 16000), 96000u);
     CHECK_EQ(ft8_slot_first(100000, 0, 16000), 100000u);
