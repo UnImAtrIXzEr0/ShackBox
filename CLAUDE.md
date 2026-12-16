@@ -591,6 +591,18 @@ Licensing and release:
   card files (zip, or straight to the SD card in Chrome/Edge). Must give
   byte-identical output to shackbox-setup. No Icom file is ever hosted or
   sent anywhere. Switching Pages on is a public step: Bruce's OK first.
+  Built (branch web-installer, not pushed): site/ (index.html, js/); tests
+  in tools/site_test/ (made-up packages: 118 checks; local, real
+  705E140.dat: every file of \IC-705\ byte-identical to shackbox_setup.py's,
+  and in headless Chromium: offline after load, the zip, the folder writer).
+  tools/site_card.py fills site/card/ from a release zip (no binaries
+  committed yet). .github/workflows/pages.yml publishes site/ through
+  Actions once Pages' source is "GitHub Actions" and the repository variable
+  SHACKBOX_PAGES is on. Not tried: a card made by it on a radio, or a real
+  SD card (tested on the browser's private file system). Found: Open705's
+  make_dat.py (so shackbox-setup --japanese-untested too) refuses
+  705J140.dat at its re-check: J has no aux part, and its
+  "omitted_zero_placeholder" is not True. The page does the same.
 
 ## Release must-pass (before ShackBox goes public)
 
