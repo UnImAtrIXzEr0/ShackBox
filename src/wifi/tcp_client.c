@@ -2,6 +2,7 @@
 #define LOG_TAG "tcp"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "heap_room.h"
 #include "lib.h"
 #include "log.h"
 #include "nwp.h"
@@ -50,7 +51,7 @@ int tcp_client_start(const struct tcp_client_job *j)
 {
     int ok = 0;
 
-    if (!buf && !(buf = pvPortMalloc(sizeof *buf))) {
+    if (!buf && (!heap_room(sizeof *buf) || !(buf = pvPortMalloc(sizeof *buf)))) {
         LOGE("no memory for the buffers");
         return 0;
     }

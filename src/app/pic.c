@@ -2,6 +2,7 @@
 #define LOG_TAG "pic"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "heap_room.h"
 #include "errors.h"
 #include "fat.h"
 #include "gps.h"
@@ -377,7 +378,7 @@ static void start_capture(void)
         note(E_DIRFULL, "Data heard, not kept: no names left (RAW99999)");
         return;
     }
-    if (!(block = pvPortMalloc(BLOCK))) {
+    if (!heap_room(BLOCK) || !(block = pvPortMalloc(BLOCK))) {
         note(E_BUSY, "Data heard, not kept: no memory for it");
         return;
     }
@@ -617,7 +618,7 @@ static void view_jpg(const char *name, uint32_t cluster, uint32_t size)
         view_failed(name, size < 4 ? "empty" : "over 1 MB", 0);
         return;
     }
-    if (!(work = pvPortMalloc(POOL + LBA_N * 4 + 512))) {
+    if (!heap_room(POOL + LBA_N * 4 + 512) || !(work = pvPortMalloc(POOL + LBA_N * 4 + 512))) {
         view_failed(name, "no memory to decode it", E_BUSY);
         return;
     }
@@ -645,7 +646,7 @@ static void view_jpg(const char *name, uint32_t cluster, uint32_t size)
         view_failed(name, "over 2048 x 2048", 0);
         return;
     }
-    if (!(pixels = pvPortMalloc((size_t)ow * (size_t)oh * 2))) {
+    if (!heap_room((size_t)ow * (size_t)oh * 2) || !(pixels = pvPortMalloc((size_t)ow * (size_t)oh * 2))) {
         vPortFree(work);
         view_failed(name, "no memory to show it", E_BUSY);
         return;

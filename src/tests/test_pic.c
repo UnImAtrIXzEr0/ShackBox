@@ -11,11 +11,13 @@
 #define portTICK_PERIOD_MS 1
 typedef uint32_t StackType_t;
 #define uxTaskGetStackHighWaterMark(t) 100u
-static int heap_used, heap_fail;
+static int heap_used, heap_fail, heap_full;
 static void *pvPortMalloc(size_t n)
 {
-    if (heap_fail)
+    if (heap_fail) {
+        heap_full++;                    /* the malloc-failed hook's case: the radio stops */
         return 0;
+    }
     heap_used++;
     return malloc(n);
 }
@@ -23,6 +25,18 @@ static void vPortFree(void *p)
 {
     heap_used--;
     free(p);
+}
+/* heap_room.h's view of it: none left while heap_fail */
+typedef struct {
+    size_t xAvailableHeapSpaceInBytes, xSizeOfLargestFreeBlockInBytes;
+} HeapStats_t;
+static size_t xPortGetFreeHeapSize(void)
+{
+    return heap_fail ? 0 : 512 * 1024;
+}
+static void vPortGetHeapStats(HeapStats_t *s)
+{
+    s->xAvailableHeapSpaceInBytes = s->xSizeOfLargestFreeBlockInBytes = xPortGetFreeHeapSize();
 }
 void watchdog_feed(void) {}
 
@@ -428,6 +442,7 @@ static void test_capture(void)
     pic_status(&s);
     CHECK(s.error);
     CHECK(has(s.note, "no memory"));
+    CHECK_EQ(heap_full, 0);             /* refused before pvPortMalloc */
     CHECK_EQ(load("RAW00005.BIN", &size), -1);
 
     /* no card: not kept, no harm */

@@ -2,6 +2,7 @@
 #define LOG_TAG "rpt"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "heap_room.h"
 #include "fat.h"
 #include "lib.h"
 #include "log.h"
@@ -61,10 +62,10 @@ static int load(void)
         LOGW("%s: past %d bytes", RPT_FILE, RPT_FILE_MAX);
         return RPT_F_BIG;
     }
-    if (!list && !(list = pvPortMalloc(sizeof *list * RPT_N)))
+    if (!list && (!heap_room(sizeof *list * RPT_N) || !(list = pvPortMalloc(sizeof *list * RPT_N))))
         return RPT_F_NOMEM;
     room = (size + 511) / 512 * 512;    /* whole sectors are read */
-    if (!(text = pvPortMalloc(room + 1)))
+    if (!heap_room(room + 1) || !(text = pvPortMalloc(room + 1)))
         return RPT_F_NOMEM;
     if (size && fat_load(cluster, size, (uint8_t *)text, room)) {
         vPortFree(text);
