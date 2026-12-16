@@ -68,6 +68,11 @@ struct settings {
     uint8_t ssb_lpf;                    /* ... SSB RX LPF, Hz / 100, 0 OFF */
     uint8_t dial_fast_off;              /* SET > Function > MAIN Dial Auto TS: 1 OFF; 0 ON, as at first */
     uint8_t apo_min;                    /* ... Auto Power OFF, minutes: 0 OFF, 30, 60, 90, 120 (app/apo.h) */
+    /* MENU > HOTSPOT (app/hotspot.h), receive only. LINK itself is not
+     * kept: the link is made only when LINK is pressed */
+    char hs_ref[7];                     /* the DExtra reflector, "XRF012"; "" none */
+    uint8_t hs_mod;                     /* its module, 'A'..'Z'; 0: 'A' */
+    char hs_host[40];                   /* its host, a name or IPv4; "": the reflector's xreflector.net name */
 };
 
 /* the remote task, once the card is open: the newer good file, or the
