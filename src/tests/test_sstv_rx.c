@@ -21,6 +21,15 @@ void o705_sstv_rx_reset(void) {}
 void o705_sstv_rx_push(const int16_t *x, uint32_t n) {}
 uint32_t o705_sstv_seconds(int mode) { return 114; }
 
+/* sstv_pd.c's (tested in test_sstv_pd.c): only the memory counts here */
+void sstv_pd_init(struct sstv_pd *d, const struct sstv_pd_cb *cb) {}
+void sstv_pd_reset(struct sstv_pd *d) {}
+int sstv_pd_busy(const struct sstv_pd *d) { return 0; }
+void sstv_pd_push(struct sstv_pd *d, const int16_t *x, uint32_t n) {}
+const struct sstv_pd_mode *sstv_pd_mode(int vis) { return 0; }
+int sstv_pd_rows(int vis) { return 0; }
+int sstv_pd_tenths(int vis) { return 0; }
+
 /* sstv_pic.c's (tested in test_sstv_pic.c; its <string.h> and lib.h do not
  * go together on the host) */
 void sstv_rs_reset(struct sstv_rs *r) {}
@@ -35,8 +44,9 @@ int sstv_db10(uint32_t ms) { return 0; }
 
 #define LOCK sizeof(struct host_sem)    /* the mutex: made at the first open, kept */
 #define PIC  ((size_t)SSTV_BMP_BYTES)
+#define PD   sizeof(struct sstv_pd)     /* the PD receiver, taken and given back with the picture */
 
-/* opened and closed: the task and the picture gone each time */
+/* opened and closed: the task, the picture and the PD receiver gone each time */
 static void test_cycles(void)
 {
     size_t used = host_heap_used;
@@ -45,7 +55,8 @@ static void test_cycles(void)
     for (int i = 0; i < 3; i++) {
         sstv_rx_on(1);
         CHECK_EQ(host_tasks_run(3), 1);
-        CHECK_EQ(host_heap_used, used + LOCK + PIC + STACK * sizeof(StackType_t) + sizeof(struct host_task));
+        CHECK_EQ(host_heap_used, used + LOCK + PIC + PD + STACK * sizeof(StackType_t) + sizeof(struct host_task));
+        CHECK(pd != 0);
         CHECK(sstv_rx_pixels() != 0);
         CHECK_EQ(audio_users, RADIO_AUDIO_SSTV);
         sstv_rx_on(0);
@@ -54,6 +65,7 @@ static void test_cycles(void)
         CHECK_EQ(host_heap_blocks, blocks + 1);
         CHECK_EQ(audio_users, 0);
         CHECK(!pic);
+        CHECK(!pd);
         CHECK_EQ(task, 0);
     }
     CHECK_EQ(host_heap_full, 0);
@@ -115,7 +127,7 @@ static void test_no_room(void)
     struct sstv_status s;
     size_t used = host_heap_used;
     int made = host_tasks_made;
-    void *f = fill_to(HEAP_TASK(STACK) + PIC + HEAP_MARGIN - 1);
+    void *f = fill_to(HEAP_TASK(STACK) + PIC + PD + HEAP_MARGIN - 1);
 
     sstv_rx_on(1);
     CHECK_EQ(host_tasks_made, made);
@@ -126,11 +138,12 @@ static void test_no_room(void)
     vPortFree(f);
     sstv_rx_on(1);                      /* the task made; then the heap taken */
     CHECK_EQ(host_tasks_made, made + 1);
-    f = fill_to(PIC + HEAP_MARGIN - 1);
+    f = fill_to(PIC + PD + HEAP_MARGIN - 1);     /* the picture's room, not the PD receiver's too */
     CHECK_EQ(host_tasks_run(2), 1);
     sstv_rx_status(&s);
     CHECK(s.no_mem);
     CHECK(!pic);
+    CHECK(!pd);
     CHECK(!sstv_rx_pixels());
     sstv_rx_on(0);
     CHECK_EQ(host_tasks_run(2), 0);
@@ -149,7 +162,7 @@ static void test_no_room(void)
 
 /* measured on the radio (2026-12-16): with the BBS and HOME opened once
  * (both go on running by design), 340592 bytes of the heap were in use;
- * SSTV still opens on top of that, its picture and all */
+ * SSTV still opens on top of that, its picture, the PD receiver and all */
 #define BACKGROUND_USED 340592u
 
 static void test_after_background(void)
@@ -164,6 +177,7 @@ static void test_after_background(void)
     sstv_rx_status(&s);
     CHECK(!s.no_mem);
     CHECK(pic != 0);
+    CHECK(pd != 0);
     sstv_rx_on(0);
     CHECK_EQ(host_tasks_run(2), 0);
     vPortFree(f);
