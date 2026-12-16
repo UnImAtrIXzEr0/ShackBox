@@ -9,11 +9,17 @@
  * card, in remote mode, with why on its screen: a corrected APP.BIN can be
  * sent and started without touching the radio.
  *
+ * Transmit: each tick also watches the radio task's heartbeat while it
+ * transmits (tx_guard_watch) and forces the transmitter off if it stops;
+ * recover_main() turns it off first of all.
+ *
  * Not caught: a hang with interrupts off. */
 #include "board.h"
 #include "irq.h"
 #include "lib.h"
 #include "mmu.h"
+#include "radio.h"
+#include "tx_guard.h"
 #include "remote.h"
 #include "usb.h"
 #include "watchdog.h"
@@ -43,6 +49,8 @@ static void watchdog_tick(void)
 {
     char why[48];
 
+    if (tx_guard_watch())               /* keyed, and the radio task stopped beating */
+        radio_tx_force_off(1);
     if (fed != seen) {
         seen = fed;
         starving = 0;
@@ -75,6 +83,7 @@ void __attribute__((noreturn)) recover_main(const char *why)
     char text[REMOTE_WHY_SIZE];
     uint32_t n = 0;
 
+    radio_tx_force_off(0);              /* before anything else */
     while (n < sizeof text - 1 && why[n]) { /* @why may be on the old stack */
         text[n] = why[n];
         n++;

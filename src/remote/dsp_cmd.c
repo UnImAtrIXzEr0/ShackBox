@@ -265,10 +265,10 @@ int cmd_dsp(int argc, char **argv)
 /* "tx guard": the safeguards' state (drivers/tx_guard.h) */
 static void guard_state(void)
 {
-    say("guard: latched %s; drive %s; ceiling %d%% RF POWER; expert %s\n",
+    say("guard: latched %s; drive %s; ceiling %d%% RF POWER; expert %s; PTT lock %s\n",
         tx_guard_latched() == TXG_OK ? "no" : tx_guard_why_text(tx_guard_latched()),
         tx_guard_folded() ? "folded back to MIN" : "normal", TX_GUARD_POWER_MAX_PCT,
-        tx_guard_expert() ? "on" : "off");
+        tx_guard_expert() ? "on" : "off", tx_guard_ptt_lock() ? "on" : "off");
 }
 
 /* raw drive and bias: only in expert mode, and only from USB */
@@ -304,6 +304,16 @@ int cmd_tx(int argc, char **argv)
             say("tx clear: %s cleared\n", tx_guard_why_text(was));
         else
             say("tx clear: nothing latched\n");
+        return CMD_OK;
+    }
+    if (argc >= 1 && argc <= 2 && same_text(argv[0], "lock")) {     /* PTT Lock */
+        if (argc == 2 && same_text(argv[1], "on"))
+            tx_guard_set_ptt_lock(1);
+        else if (argc == 2 && same_text(argv[1], "off"))
+            say("PTT Lock goes off on the screen only: SET > Function > PTT Lock\n");
+        else if (argc == 2)
+            return CMD_USAGE;
+        say("PTT Lock %s\n", tx_guard_ptt_lock() ? "on: the mic and BT PTT key nothing" : "off");
         return CMD_OK;
     }
     if (argc == 2 && same_text(argv[0], "expert")) {

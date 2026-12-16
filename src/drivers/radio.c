@@ -1667,6 +1667,7 @@ volatile int radio_tx_digital;          /* radio.h */
 static int tx_forced;                   /* the 74 word sent for this transmission */
 static int tx_digital;                  /* radio_tx_digital as it was at key-up */
 static int tx_cut;                      /* a safeguard (tx_guard.h) ends it now, no tail */
+static volatile int tx_ever;            /* keyed at least once since the start */
 #define TX_TAIL_MAX_MS 800              /* its time at most (P25: up to two LDUs, 360 ms, and a TDU) */
 volatile int radio_want_dsp_flash;      /* 1: boot the SHARC from its flash (stock's program) */
 struct radio_tx_state radio_tx;
@@ -1699,11 +1700,35 @@ static uint8_t tx_bias(int band)        /* DAC 1 channel 1 while transmitting */
     return band <= 18 ? 0x61 : band == 28 ? 0x6A : 0x6C;
 }
 
+/* Off NOW, from anywhere (an interrupt, an abort, the way to BOOT.BIN,
+ * switching off): no delays, no RTOS, no log. The PA's bias and the
+ * drive first, as tx_off(), then TRAS (P5_0, T/R) and SCTXS (P4_9, the
+ * sub-CPU's transmit line). @irq: from an interrupt that may have come
+ * in the middle of a DAC word (rf_busy): then TRAS and SCTXS only, which
+ * take the transmit path away, and the radio task's tx_off() finishes
+ * (it sees TXG_FAULT). Nothing if this program never keyed. The DSP's
+ * and the sub-CPU's words are not sent: the radio task (tx_off) or the
+ * next program's start does that. */
+void radio_tx_force_off(int irq)
+{
+    if (!tx_ever)
+        return;
+    if (!irq || !rf_busy()) {
+        rf_dac(RF_DAC2, 0, 0);          /* the PA's bias */
+        rf_dac(RF_DAC2, 1, 0);
+        rf_dac(RF_DAC1, 0, 0);          /* the drive */
+    }
+    pin_set(5, P5_TRAS, 0);
+    pin_set(4, P4_SCTXS, 0);
+}
+
 static void tx_on(void)
 {
     int band = radio.band, fm = radio.mode == RADIO_FM;
     uint32_t dd = rx_func_byte() << 8;
     uint8_t f40[5];
+
+    tx_ever = 1;
 
     memcpy(f40, rx_f40, sizeof f40);
     if (band <= 18) {
@@ -1745,6 +1770,7 @@ static void tx_on(void)
         ;                               /* the gui task's turn (it runs above us) */
     if (sub_tx_sent != 1)
         LOGW("TX: the sub-CPU was not told");
+    tx_guard_beat();                    /* the wait above was the long part */
     if (radio_tx_digital && !RADIO_MODE_DV(radio.mode)) {
         /* the digital modes' modulator in this mode: their rates (LINK_WORD), then
            M17's modulator (dsp/tx.h, 74 00 00 mm), the ARM's frequency on the carrier */
@@ -1765,6 +1791,9 @@ static void tx_on(void)
         cmd(0x00800412 | dd);
     }
     delay_ms(5);
+    tx_guard_beat();
+    if (tx_guard_latched() == TXG_FAULT)
+        return;                         /* forced off meanwhile: no bias (tx_poll ends it) */
     rf_dac(RF_DAC1, 1, tx_bias(band));
     tx_bias_of(band, &radio_tx.fidv, &radio_tx.didv);
     rf_dac(RF_DAC2, 0, radio_tx.fidv);  /* the PA's bias, last */
@@ -1878,6 +1907,7 @@ static int tx_poll(void)
     static int by_ptt;
 
     tx_guard_ptt(ptt_down);
+    tx_guard_beat();                    /* the transmit owner is alive (tx_guard_watch) */
 
     if (ptt == 1 && want < 0 && !radio_tx.on) {
         want = PTT_MAX_S;
@@ -1946,6 +1976,10 @@ static int tx_poll(void)
         }
         return 0;
     }
+    if (tx_guard_latched() == TXG_FAULT && !tx_cut) {
+        LOGW("TX cut: forced off by the watchdog (no radio task heartbeat); latched: \"tx clear\"");
+        tx_cut = 1;
+    }
     tx_meters();
     {   /* SWR from this pass's FORL and REFL: fold back, or off (tx_guard.h) */
         int f = radio_tx.now[0], r = radio_tx.now[1], g = radio_tx_gamma(radio.band, f, r);
@@ -1975,7 +2009,7 @@ static int tx_poll(void)
         radio_tx.until = now;
         radio_tx_hold = 0;
     }
-    {   /* the drive toward its target, one step a poll (tx_guard_slew) */
+    if (!tx_cut) {  /* the drive toward its target, one step a poll (tx_guard_slew) */
         uint8_t d = tx_guard_slew(radio_tx.drive, tx_drive_of(radio.band, radio_tx_power));
 
         if (d != radio_tx.drive) {

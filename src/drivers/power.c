@@ -3,6 +3,7 @@
 #include "board.h"
 #include "lcd.h"
 #include "power.h"
+#include "radio.h"
 
 #define STBCR1   REG8(0xFCFE0020)       /* bits 7:6 = STBY, DEEP */
 #define DSCTR    REG8(0xFCFF1802)       /* deep-standby control: EBUSKEEPE, RAMBOOT */
@@ -45,6 +46,7 @@ void power_led(int on)
 
 void power_off(void)
 {
+    radio_tx_force_off(0);              /* never switch off transmitting */
     power_led(0);
     while (power_key())                 /* let go first, or that press wakes us */
         ;

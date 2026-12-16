@@ -183,6 +183,9 @@ struct radio_tx_state {
     uint8_t sub_rx[24], sub_tx[24];     /* the sub-CPU's readings (its block from 0x20) before, at the end */
 };
 extern struct radio_tx_state radio_tx;
+/* the transmitter off at once, from anywhere (watchdog, abort, restart,
+ * power-off); @irq 1 from an interrupt (radio.c) */
+void radio_tx_force_off(int irq);
 /* read the DSP's status words (S-meter, squelch); 0 by default, see radio.c */
 extern volatile int radio_status_on;
 /* the last status words, for the console: radio_words_n counts them all */

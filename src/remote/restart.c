@@ -9,6 +9,7 @@
  * "restart", which works over the network as well). */
 #include "board.h"
 #include "mmu.h"
+#include "radio.h"
 #include "remote.h"
 #include "usb.h"
 
@@ -31,6 +32,7 @@ static void boot_again(const char *why, uint32_t magic)
 {
     int n = 0;
 
+    radio_tx_force_off(0);              /* the next program starts receiving */
     const struct header *h = load_file("BOOT.BIN", STAGE, STAGE_MAX, BOOT_MAX);
     void (*tramp)(const void *, void *, uint32_t, uint32_t) = (void *)TRAMP;
 

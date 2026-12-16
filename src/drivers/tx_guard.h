@@ -25,6 +25,8 @@ enum tx_guard_why {
     TXG_NO_MODE,                        /* a mode that never transmits (WFM) */
     TXG_LOCKED,                         /* a feature that is locked until bench-checked */
     TXG_HIGH_SWR,                       /* SWR over 5:1 stopped the last one: latched */
+    TXG_PTT_LOCK,                       /* PTT Lock on: the mic and BT PTT do nothing */
+    TXG_FAULT,                          /* forced off (the radio task stopped beating): latched */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -84,6 +86,23 @@ void tx_guard_ptt(int held);
 int tx_guard_clear(void);
 /* why transmit is latched off now, TXG_OK if it is not */
 int tx_guard_latched(void);
+
+/* PTT Lock: on at every power-on (never saved), so the microphone's and a
+ * Bluetooth headset's PTT key nothing until the operator turns it off on
+ * the screen (SET > Function > PTT Lock). The console may turn it on, not
+ * off. Console "tx on" and FT8 are not PTTs and are not held by it. */
+int tx_guard_ptt_lock(void);
+void tx_guard_set_ptt_lock(int on);
+
+/* The transmit owner's heartbeat. The radio task beats at every poll
+ * (radio.c tx_poll, about every 10 ms, and inside tx_on); the watchdog's
+ * interrupt (rtos/watchdog.c, every 0.1 s, never masked) calls
+ * tx_guard_watch(), which answers 1 when the transmitter is keyed and no
+ * beat came for TX_GUARD_WATCH_TICKS calls in a row: the caller forces
+ * the transmitter off (radio_tx_force_off) and TXG_FAULT is latched. */
+#define TX_GUARD_WATCH_TICKS 3          /* off 0.3 .. 0.4 s after the last beat */
+void tx_guard_beat(void);
+int tx_guard_watch(void);
 
 /* the screen's AUTO TUNE, XFC, VOX: always TXG_LOCKED until they exist and
  * are bench-checked (the note is made); @what names it */

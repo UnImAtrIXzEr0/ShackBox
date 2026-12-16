@@ -9,6 +9,8 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_NO_MODE] = "no transmit in this mode",
     [TXG_LOCKED] = "locked until bench-checked",
     [TXG_HIGH_SWR] = "high SWR (latched)",
+    [TXG_PTT_LOCK] = "PTT Lock is on",
+    [TXG_FAULT] = "transmit fault (latched)",
 };
 
 const char *tx_guard_why_text(int why)
@@ -162,20 +164,56 @@ static volatile struct {
     int swr_latch;                      /* SWR over 5:1 stopped one */
     int folded;                         /* this transmission held at MIN */
     int hi_fold, hi_trip;               /* passes in a row over 3:1, over 5:1 */
+    int fault;                          /* forced off by tx_guard_watch */
+    unsigned beats, seen;               /* the heartbeat, and the last one the watch saw */
+    int missed;                         /* watch calls in a row without a beat */
 } st;
+static volatile int ptt_lock = 1;       /* on at power-on */
 
 int tx_guard_latched(void)
 {
+    if (st.fault)
+        return TXG_FAULT;
     if (st.swr_latch)
         return TXG_HIGH_SWR;
     return TXG_OK;
 }
 
+int tx_guard_ptt_lock(void)
+{
+    return ptt_lock;
+}
+
+void tx_guard_set_ptt_lock(int on)
+{
+    ptt_lock = on != 0;
+}
+
+void tx_guard_beat(void)
+{
+    st.beats++;
+}
+
+int tx_guard_watch(void)
+{
+    unsigned b = st.beats;
+
+    if (!st.keyed || b != st.seen) {
+        st.seen = b;
+        st.missed = 0;
+        return 0;
+    }
+    if (++st.missed < TX_GUARD_WATCH_TICKS || st.fault)
+        return 0;
+    st.fault = 1;
+    note_set("TX off:", tx_guard_why_text(TXG_FAULT));
+    return 1;
+}
+
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
 {
-    int why = tx_guard_latched();
+    int why = (src == TXG_SRC_MIC || src == TXG_SRC_BT) && ptt_lock ? TXG_PTT_LOCK : tx_guard_latched();
 
-    (void)src;
     if (why == TXG_OK)
         why = tx_guard_freq(hz, mode, digital);
     if (why != TXG_OK)
@@ -190,6 +228,7 @@ void tx_guard_keyed(int on)
         st.hi_fold = st.hi_trip = 0;
     }
     st.keyed = on != 0;
+    st.beats++;
 }
 
 void tx_guard_ptt(int held)
@@ -202,6 +241,7 @@ int tx_guard_clear(void)
     if (st.keyed || st.ptt)
         return -1;
     st.swr_latch = 0;
+    st.fault = 0;
     return 0;
 }
 
@@ -333,6 +373,9 @@ void tx_guard_init(void)
 {
     expert = 0;
     st.keyed = st.ptt = st.swr_latch = st.folded = st.hi_fold = st.hi_trip = 0;
+    st.fault = st.missed = 0;
+    st.seen = st.beats;
+    ptt_lock = 1;
     note.seq = note.shown = 0;
     note.text[0] = 0;
 }

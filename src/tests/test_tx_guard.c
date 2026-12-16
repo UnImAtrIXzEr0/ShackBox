@@ -175,6 +175,7 @@ static void keying(void)
     char t[64];
 
     tx_guard_init();
+    tx_guard_set_ptt_lock(0);
     CHECK(!tx_guard_note(t, sizeof t));
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
     CHECK(!tx_guard_note(t, sizeof t));                 /* nothing to say */
@@ -302,6 +303,7 @@ static void swr(void)
     char t[64];
 
     tx_guard_init();
+    tx_guard_set_ptt_lock(0);
     /* the thresholds against SWR worked out independently: 3:1 is |G| 1/2,
      * 5:1 is 2/3 */
     CHECK_EQ(tx_guard_gamma_of(TX_GUARD_FOLD_SWR10), 1023 / 2);
@@ -424,6 +426,93 @@ static void swr(void)
     tx_guard_keyed(0);
 }
 
+static void heartbeat(void)
+{
+    char t[64];
+    int fired = 0;
+
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    /* receiving: no beats for ever is fine */
+    for (int i = 0; i < 1000; i++)
+        fired += tx_guard_watch();
+    CHECK_EQ(fired, 0);
+
+    /* keyed and beating every poll (10 ms; the watch every 100 ms) */
+    tx_guard_keyed(1);
+    for (int i = 0; i < 1000; i++) {
+        tx_guard_beat();
+        if (i % 10 == 9)
+            fired += tx_guard_watch();
+    }
+    CHECK_EQ(fired, 0);
+    /* a slow beat, one every other watch: still alive */
+    CHECK(TX_GUARD_WATCH_TICKS > 2);
+    for (int i = 0; i < 100; i++) {
+        tx_guard_beat();
+        fired += tx_guard_watch();
+        fired += tx_guard_watch();
+    }
+    CHECK_EQ(fired, 0);
+
+    /* the beat stops: the next watch still sees the last beat; then off on
+     * exactly the WATCH_TICKS-th watch with nothing new, once */
+    tx_guard_beat();
+    fired += tx_guard_watch();
+    for (int i = 0; i < TX_GUARD_WATCH_TICKS - 1; i++)
+        fired += tx_guard_watch();
+    CHECK_EQ(fired, 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    fired += tx_guard_watch();
+    CHECK_EQ(fired, 1);
+    CHECK_EQ(tx_guard_latched(), TXG_FAULT);
+    for (int i = 0; i < 20; i++)
+        fired += tx_guard_watch();
+    CHECK_EQ(fired, 1);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX off:\ntransmit fault (latched)");
+
+    /* latched: nothing keys until cleared, with the transmitter off */
+    CHECK_EQ(tx_guard_clear(), -1);
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_FAULT);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_FAULT);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+
+    /* key-up counts as a beat: a watch right after keying does not fire
+     * on the beats it has not seen yet */
+    for (int i = 0; i < 5; i++)
+        tx_guard_watch();                   /* receiving: the watch idles */
+    tx_guard_keyed(1);
+    fired = 0;
+    for (int i = 0; i < TX_GUARD_WATCH_TICKS - 1; i++)
+        fired += tx_guard_watch();
+    CHECK_EQ(fired, 0);
+    tx_guard_keyed(0);
+}
+
+static void lock_test(void)
+{
+    char t[64];
+
+    tx_guard_init();
+    CHECK(tx_guard_ptt_lock());                 /* on at power-on */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_PTT_LOCK);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\nPTT Lock is on");
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BT, MHZ(146.52), RADIO_FM, 0), TXG_PTT_LOCK);
+    /* not a PTT: the band plan alone */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(151.0), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BT, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(151.0), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    tx_guard_init();                            /* the next power-on */
+    CHECK(tx_guard_ptt_lock());
+}
+
 int main(void)
 {
     edges();
@@ -433,5 +522,7 @@ int main(void)
     keying();
     power();
     swr();
+    heartbeat();
+    lock_test();
     return check_done("test_tx_guard");
 }

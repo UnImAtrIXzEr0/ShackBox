@@ -25,6 +25,13 @@
 
 #define PSR(n)      REG32(0xFCFE3100 + 4 * (n))
 
+static volatile int busy;               /* rf_busy() */
+
+int rf_busy(void)
+{
+    return busy;
+}
+
 #define P6_DATA     (1u << 0)
 #define P6_CLOCK    (1u << 1)
 
@@ -103,11 +110,13 @@ void rf_frame(int which, const uint8_t *b)
 {
     uint32_t s = strobe[which];
 
+    busy++;
     bits(b, which == RF_FRAME40 ? 40 : 24);
     PSR(6) = s << 16 | s;               /* latch */
     settle();
     PSR(6) = s << 16;
     settle();
+    busy--;
 }
 
 void rf_dac(int which, int channel, uint8_t value)
@@ -119,9 +128,11 @@ void rf_dac(int which, int channel, uint8_t value)
         rev |= (value >> i & 1) << (7 - i);
     b[0] = (uint8_t)((channel + 1) | rev << 4);
     b[1] = rev >> 4;
+    busy++;
     PSR(6) = s << 16;                   /* chip select */
     settle();
     bits(b, 12);
     PSR(6) = s << 16 | s;
     settle();
+    busy--;
 }
