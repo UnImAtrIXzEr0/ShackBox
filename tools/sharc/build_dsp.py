@@ -61,7 +61,7 @@ LDFLAGS = [f"-mstack-size={STACK_WORDS:#x}", f"-mheap-size={HEAP_WORDS:#x}"]
 RT = SRC / "rt"                 # our C runtime
 RT_SOURCES = ["start.c", "exit.c", "divsi3.c"]
 RUNTIMES = ("ours", "toolchain")
-RUNTIME = "toolchain"           # the default; --runtime or $SHACKBOX_SHARC_RT choose
+RUNTIME = "ours"                # the default; --runtime or $SHACKBOX_SHARC_RT choose
 
 
 def run(cmd, cwd=None, stdout=None):
