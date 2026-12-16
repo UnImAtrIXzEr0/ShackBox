@@ -47,7 +47,10 @@ lv_obj_t *dig_page_line(struct dig_page *p, uint32_t colour);   /* a marker down
 void dig_page_line_at(const struct dig_page *p, lv_obj_t *line, int hz);
 void dig_page_set(lv_obj_t *o, char *shown, const char *t);     /* a label, if it changed */
 /* the status line's first word: the radio in a mode the page cannot use,
- * or the squelch closed; 0 neither */
-const char *dig_page_radio_problem(int rtty);
+ * or the squelch closed; 0 neither. @page: DIG_PAGE_* */
+#define DIG_PAGE_CW   0
+#define DIG_PAGE_RTTY 1
+#define DIG_PAGE_PSK  2
+const char *dig_page_radio_problem(int page);
 
 #endif

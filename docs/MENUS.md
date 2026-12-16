@@ -91,13 +91,14 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | FT8 | 0 | right column | DIGITAL | CQ / REPLY TX-locked (note) |
 | CW | 1 | right column | DIGITAL | |
 | RTTY | 2 | right column | DIGITAL | |
-| WSPR | 3 | right column | DIGITAL | |
-| APRS | 4 | right column | DIGITAL | |
-| BBS | 5 | right column | DIGITAL | "BBS OFF" TX-locked |
-| HELL | 6 | right column | DIGITAL | TX-locked text |
-| SSTV | 7 | right column | DIGITAL; saved pictures first | "TX locked" tile |
-| HOME | 8 | bottom right | DIGITAL | |
-| CLOCK | 9 | bottom right | the radio (straight back, by design) | |
+| PSK | 3 | right column | DIGITAL (also opened tuned by `psk_ui_open_tuned`) | |
+| WSPR | 4 | right column | DIGITAL | |
+| APRS | 5 | right column | DIGITAL | |
+| BBS | 6 | right column | DIGITAL | "BBS OFF" TX-locked |
+| HELL | 7 | right column | DIGITAL | TX-locked text |
+| SSTV | 8 | right column | DIGITAL; saved pictures first | "TX locked" tile |
+| HOME | 9 | bottom right | DIGITAL | |
+| CLOCK | 10 | bottom right | the radio (straight back, by design) | |
 | DMM | 10 | bottom right | DIGITAL; a picked alarm limit let go first | |
 
 ## Keys on the radio's screen

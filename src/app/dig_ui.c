@@ -226,13 +226,15 @@ void dig_page_set(lv_obj_t *o, char *shown, const char *t)
     }
 }
 
-const char *dig_page_radio_problem(int rtty)
+const char *dig_page_radio_problem(int page)
 {
     int m = radio.mode;
 
-    if (rtty ? m != RADIO_RTTY && m != RADIO_USB && m != RADIO_LSB
-             : m != RADIO_CW && m != RADIO_CWR && m != RADIO_USB && m != RADIO_LSB)
-        return rtty ? "RTTY: the radio in RTTY, USB or LSB" : "CW: the radio in CW or SSB";
+    if (page == DIG_PAGE_PSK ? m != RADIO_USB && m != RADIO_LSB
+        : page == DIG_PAGE_RTTY ? m != RADIO_RTTY && m != RADIO_USB && m != RADIO_LSB
+        : m != RADIO_CW && m != RADIO_CWR && m != RADIO_USB && m != RADIO_LSB)
+        return page == DIG_PAGE_PSK ? "PSK: the radio in USB or LSB"
+             : page == DIG_PAGE_RTTY ? "RTTY: the radio in RTTY, USB or LSB" : "CW: the radio in CW or SSB";
     if (!radio.squelch_open)
         return "The squelch is closed: no audio to decode (SQL to 0)";
     return 0;
