@@ -125,6 +125,19 @@ static int frequency(const char *s, uint32_t *hz)
     return *hz != 0 && mhz <= 1000;
 }
 
+int memory_parse_hz(const char *s, uint32_t *hz)
+{
+    return frequency(s, hz);
+}
+
+int memory_parse_mode(const char *s)
+{
+    for (int m = 0; m < RADIO_MODES; m++)
+        if (same_name(s, names[m]))
+            return m;
+    return -1;
+}
+
 /* @f without the spaces around it, in place */
 static char *trim(char *f)
 {
@@ -166,10 +179,7 @@ static int parse_line(char *line, struct mem_ch *out_list)
         return -1;
     memset(&c, 0, sizeof c);
     c.hz = hz;
-    c.mode = -1;
-    for (int m = 0; m < RADIO_MODES; m++)
-        if (same_name(f[2], names[m]))
-            c.mode = (int8_t)m;
+    c.mode = (int8_t)memory_parse_mode(f[2]);
     if (c.mode < 0)
         return -1;
     if (k == 4) {

@@ -37,6 +37,11 @@ void memory_put(int ch, const struct mem_ch *c);
 uint32_t memory_seq(void);              /* changes with the channels */
 const char *memory_mode_name(int mode); /* "FM"; "?" for none */
 
+/* one field of the text: a frequency (as CH,FREQUENCY above) into @hz: 1,
+ * or 0 if it is not one; a mode's name (case ignored): RADIO_*, or -1 */
+int memory_parse_hz(const char *s, uint32_t *hz);
+int memory_parse_mode(const char *s);
+
 /* the text: @list (MEM_N, emptied first) from @text; the channels found.
  * @bad, if not 0, counts the lines skipped. */
 int memory_parse(const char *text, struct mem_ch *list, int *bad);

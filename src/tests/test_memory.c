@@ -92,6 +92,22 @@ static void test_parse(void)
     CHECK_EQ(got[0].hz, 147000000u);
 }
 
+/* the fields on their own, for other files (mpad.c) */
+static void test_fields(void)
+{
+    uint32_t hz = 0;
+
+    CHECK_EQ(memory_parse_hz("7.074", &hz), 1);
+    CHECK_EQ(hz, 7074000u);
+    CHECK_EQ(memory_parse_hz("145230000", &hz), 1);
+    CHECK_EQ(hz, 145230000u);
+    CHECK_EQ(memory_parse_hz("1.2345678", &hz), 0);
+    CHECK_EQ(memory_parse_hz("", &hz), 0);
+    CHECK_EQ(memory_parse_mode("cw-r"), RADIO_CWR);
+    CHECK_EQ(memory_parse_mode("NXDN-N"), RADIO_NXDN48);
+    CHECK_EQ(memory_parse_mode("XX"), -1);
+}
+
 /* format, then parse: the same channels */
 static void test_round_trip(void)
 {
@@ -157,6 +173,7 @@ static void test_card(void)
 int main(void)
 {
     test_parse();
+    test_fields();
     test_round_trip();
     test_card();
     return check_done("test_memory");
