@@ -1,0 +1,435 @@
+#!/usr/bin/env python3
+"""Host test of tools/shackbox_setup.py (shackbox-setup in the release).
+
+    python3 tools/test_shackbox_setup.py
+
+Made-up packages and card files only, in a temporary folder: no Icom file
+is read or needed. The made-up package has Icom's container layout (header,
+MD5 checksums, the autokey byte transform, LZSS) so the real decoder runs
+on it, with made-up contents. Prints "test_shackbox_setup: N checks, M
+failed" as tools/test_release.py does.
+"""
+import argparse
+import contextlib
+import hashlib
+import io
+import os
+import random
+import struct
+import sys
+import tempfile
+from collections import namedtuple
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import shackbox_setup as S  # noqa: E402
+
+REPO = HERE.parent
+sys.path.insert(0, str(REPO / "decoder"))
+import ic705_decode as D  # noqa: E402
+
+checks = failed = 0
+
+
+def ok(cond, what):
+    global checks, failed
+    checks += 1
+    if not cond:
+        failed += 1
+        print("FAIL: " + what)
+
+
+def write(path, data):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return path
+
+
+# ------------------------------------------------------------------ a made-up package
+
+MAIN = 0x20000          # a small main domain: the real one is 0x9C0000
+
+
+def lzss_literal(data):
+    """LZSS with every byte a literal: the decoder's format, no compression."""
+    out = bytearray()
+    for i in range(0, len(data), 8):
+        chunk = data[i:i + 8]
+        out.append(0xFF)
+        out += chunk
+    return bytes(out)
+
+
+def fake_bootstrap(rng):
+    boot = bytearray(rng.getrandbits(8) for _ in range(S.BOOT))
+    boot[0x88:0x8C] = struct.pack("<I", 0x9BC)
+    boot[0x4944:0x4948] = struct.pack("<I", 0xEBFFFF2A)
+    boot[0x49BC:0x49C4] = b"\xff" * 8
+    boot[S.HOOK_AT:] = b"\xff" * (S.BOOT - S.HOOK_AT)
+    boot[0x4F00:0x4F10] = b"SX4075 V0.10-000"
+    return boot
+
+
+def fake_image(fpga):
+    """A made-up 2 MiB DSP/FPGA flash image holding @fpga as the bitstream."""
+    img = bytearray(b"\xff" * S.FLASH_IMAGE)
+    img[0x40000:0x40008] = b"30601120"
+    img[0x40008:0x40108] = bytes(range(256))
+    img[0x180000:0x180008] = b"30001010"
+    img[0x180008:0x180008 + len(fpga)] = fpga
+    return bytes(img)
+
+
+def seal(header, body, iv, dsp_stream, wlan, dsp_target):
+    """Icom's container around a made-up main @body, DSP stream and WLAN bytes."""
+    main_stored, _ = D.feedback_encode(bytes(body), 0x64, iv)
+    div = 0x37
+    dsp_stored, _ = D.feedback_encode(dsp_stream, 0x64, div)
+    h = bytearray(header)
+    struct.pack_into("<I", h, 0x38, len(main_stored))
+    struct.pack_into("<IIII", h, 0x44, 0, 0, 0, 0)
+    struct.pack_into("<II", h, 0x54, len(dsp_stored), dsp_target)
+    struct.pack_into("<II", h, 0x5C, len(wlan), len(wlan))
+    out = bytearray(h) + main_stored + hashlib.md5(main_stored).digest() + bytes(16)
+    out += dsp_stored + hashlib.md5(dsp_stored).digest() + wlan + hashlib.md5(wlan).digest() + b"@u"
+    return bytes(out)
+
+
+Fake = namedtuple("Fake", "data body iv dsp_stream wlan header dsp_target")
+
+
+def fake_package(region="E", seed=1, fpga=b"\x5a\x3c" * 900, main=MAIN):
+    rng = random.Random(seed)
+    header = bytearray(0x64)
+    header[:4] = S.PACKAGE_MAGIC
+    header[4:16] = b"4.52-%s001.00" % region.encode()
+    body = fake_bootstrap(rng) + bytearray(rng.getrandbits(8) for _ in range(main - S.BOOT))
+    iv = 0x42
+    dsp_stream = lzss_literal(fake_image(fpga))
+    wlan = bytes(rng.getrandbits(8) for _ in range(4096))
+    data = seal(header, body, iv, dsp_stream, wlan, S.FLASH_IMAGE)
+    return Fake(data, body, iv, dsp_stream, wlan, header, S.FLASH_IMAGE)
+
+
+def apply_hook(fake, hook, stray=None, body_change=None, header_change=False):
+    """What make_dat.py does, on a made-up package; with faults on request."""
+    body = bytearray(fake.body)
+    body[0x88:0x8C] = struct.pack("<I", 0x9C4)
+    body[0x49BC:0x49C4] = struct.pack("<II", 0xE51FF004, 0x18005000)
+    body[0x4944:0x4948] = struct.pack("<I", 0xEB00001C)
+    body[S.HOOK_AT:S.HOOK_AT + len(hook)] = hook
+    if stray is not None:
+        body[stray] ^= 1
+    if body_change is not None:
+        body[body_change] ^= 1
+    header = bytearray(fake.header)
+    if header_change:
+        header[0x30] ^= 1
+    return seal(header, body, fake.iv, fake.dsp_stream, fake.wlan, fake.dsp_target)
+
+
+# ------------------------------------------------------------------ the run, with made-up parts
+
+def layout(root, hook=b"\xe1\xa0\x00\x00" * 40):
+    """A release folder: made-up card files, SHA256SUMS.txt, the real decoder, a made-up hook.bin."""
+    files = {
+        "BOOT.BIN": b"IC705SDB" + bytes(300),
+        "APP.BIN": b"IC705SDB" + b"app" * 200,
+        "DSPPROG.BIN": b"\xa5" + bytes(200),
+        "WORLD.MAP": b"SBWMAP1\n" + bytes(64),
+    }
+    rel = root / "release"
+    for n, d in files.items():
+        write(rel / "IC-705" / n, d)
+    write(rel / "SHA256SUMS.txt", "".join("%s  IC-705/%s\n" % (hashlib.sha256(d).hexdigest(), n)
+                                          for n, d in files.items()).encode())
+    write(rel / "tools/hook/hook.bin", hook)
+    write(rel / "tools/hook/hook_diag.bin", hook + b"\x00\x00\xa0\xe1")
+    tools = dict(decoder=REPO / "decoder", make_dat=REPO / "hook" / "make_dat.py",
+                 hook_dir=rel / "tools/hook", dsp_split=HERE / "dsp_split.py",
+                 card=rel / "IC-705", sums=rel / "SHA256SUMS.txt", top=rel)
+    return tools, files
+
+
+def fat32(folder):
+    return "FAT32", folder
+
+
+class Usage:
+    def __init__(self, total=16 * 10 ** 9, free=15 * 10 ** 9):
+        self.total, self.free = total, free
+
+    def __call__(self, path):
+        return self
+
+
+def args(**kw):
+    a = dict(package=None, card=None, dry_run=False, yes=False, splash=None, diag=False,
+             japanese_untested=False, no_stock_copy=False, any_folder=False, gui=False)
+    a.update(kw)
+    return argparse.Namespace(**a)
+
+
+class QuietUi(S.Ui):
+    def __init__(self, answer=False):
+        super().__init__(False)
+        self.answer, self.asked = answer, []
+
+    def log(self, text=""):
+        self.lines.append(text)
+
+    def confirm(self, question):
+        self.asked.append(question)
+        return self.answer
+
+
+def everything(root):
+    return sorted(str(p.relative_to(root)) for p in Path(root).rglob("*"))
+
+
+def main():
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        fpga = b"\x5a\x3c" * 900
+        fake = fake_package(fpga=fpga)
+        pkg = write(root / "pkgs/705E140.dat", fake.data)
+        tools, files = layout(root)
+        hook = (tools["hook_dir"] / "hook.bin").read_bytes()
+        known = {hashlib.sha256(fake.data).hexdigest(): dict(
+            name="705E140.dat", region="E", version="1.40", size=len(fake.data),
+            fpga_sha256=hashlib.sha256(fpga).hexdigest(), fpga_size=len(fpga))}
+        stock = hashlib.md5(bytes(fake.body[:S.BOOT])).hexdigest()
+
+        def runner(package, hook_path, out, tools_):
+            write(out, apply_hook(fake, Path(hook_path).read_bytes()))
+            return "%s: hook %d bytes" % (out, Path(hook_path).stat().st_size)
+
+        saved_md5 = S.STOCK_BOOTSTRAP_MD5
+        S.STOCK_BOOTSTRAP_MD5 = stock
+
+        def go(a, ui=None, detect=fat32, usage=Usage(), known_=known):
+            ui = ui or QuietUi()
+            try:
+                status = S.run(a, ui, tools=tools, known=known_, runner=runner, detect=detect, usage=usage)
+                return status, "\n".join(ui.lines), ui
+            except S.SetupError as e:
+                return 2, str(e), ui
+
+        # ---- the package
+        ok(S.package_region("x.dat", b"D\x00wU4.52-E001.00") == "E", "region E from the header")
+        ok(S.package_region("x.dat", b"D\x00wU4.52-J001.00") == "J", "region J from the header")
+        ok(S.package_region("705J140.dat", b"D\x00wU????????????") == "J", "region J from the name")
+        data, info = S.check_package(pkg, tools, known=known)
+        ok(info["tested"] and info["name"] == "705E140.dat", "a known package passes: %s" % info)
+        for what, blob, expect in [
+                ("too small", b"D\x00wU" + bytes(1000), "bytes; Icom's IC-705 package is about 12 MB"),
+                ("not a package", b"PK\x03\x04" + bytes(2 * 1024 * 1024), "not an Icom IC-705 update package"),
+                ("damaged", fake.data[:5000] + bytes([fake.data[5000] ^ 1]) + fake.data[5001:], "damaged"),
+                ("unknown version", fake.data, "not a package version ShackBox setup knows")]:
+            p = write(root / "bad" / (what.replace(" ", "_") + ".dat"), blob)
+            try:
+                S.check_package(p, tools, known=known if what != "unknown version" else {})
+                ok(False, "%s: refused" % what)
+            except S.SetupError as e:
+                ok(expect in str(e), "%s: refused with '%s': %s" % (what, expect, e))
+        try:
+            S.check_package(root / "nothing.dat", tools, known=known)
+            ok(False, "a missing package: refused")
+        except S.SetupError as e:
+            ok("no such file" in str(e), "a missing package: %s" % e)
+
+        # Japanese: only with --japanese-untested, and said to be untested
+        jfake = fake_package(region="J", seed=2, fpga=fpga)
+        jpkg = write(root / "pkgs/705J140.dat", jfake.data)
+        saved_main = S.MAIN_SIZE
+        S.MAIN_SIZE = MAIN
+        S.STOCK_BOOTSTRAP_MD5 = hashlib.md5(bytes(jfake.body[:S.BOOT])).hexdigest()
+        try:
+            S.check_package(jpkg, tools, known=known)
+            ok(False, "J without --japanese-untested: refused")
+        except S.SetupError as e:
+            ok("--japanese-untested" in str(e) and "NEVER" in str(e), "J refused, names the flag: %s" % e)
+        _, jinfo = S.check_package(jpkg, tools, japanese_untested=True, known=known)
+        ok(jinfo["region"] == "J" and jinfo["tested"] is False, "J with the flag: accepted as untested")
+        jf, _ = S.make_fpga(jfake.data, jinfo, tools)
+        ok(jf == fpga, "J: FPGA.BIN made (no known hash to check)")
+        S.MAIN_SIZE = saved_main
+        S.STOCK_BOOTSTRAP_MD5 = stock
+        try:
+            S.check_package(jpkg, tools, japanese_untested=True, known=known)
+            ok(False, "J of another layout: refused even with the flag")
+        except S.SetupError as e:
+            ok("not a package version" in str(e), "J of another layout: %s" % e)
+
+        # ---- FPGA.BIN
+        f, tag = S.make_fpga(fake.data, info, tools)
+        ok(f == fpga and tag == "30001010", "FPGA.BIN cut from the made-up package (%d bytes, %s)" % (len(f), tag))
+        try:
+            S.make_fpga(fake.data, dict(info, fpga_sha256="0" * 64), tools)
+            ok(False, "FPGA.BIN with an unexpected hash: refused")
+        except S.SetupError as e:
+            ok("not the expected one" in str(e), "FPGA.BIN with an unexpected hash: %s" % e)
+
+        # ---- the hook package's check
+        good = apply_hook(fake, hook)
+        ok(S.check_hook_package(fake.data, good, hook, tools) == [], "a good hook package passes: %s"
+           % S.check_hook_package(fake.data, good, hook, tools))
+        for what, new, h, expect in [
+                ("a stray bootstrap byte", apply_hook(fake, hook, stray=0x1234), hook, "outside the hook's places"),
+                ("the firmware changed", apply_hook(fake, hook, body_change=0x18000), hook, "after the bootstrap"),
+                ("the header changed", apply_hook(fake, hook, header_change=True), hook, "outside the bootstrap's domain"),
+                ("another hook", good, hook[:-4] + b"\x00\x00\x00\x00", "not this release's hook.bin"),
+                ("a different size", good + b"\x00", hook, "size differs"),
+                ("a broken checksum", good[:0x200] + bytes([good[0x200] ^ 1]) + good[0x201:], hook, "checksums")]:
+            why = S.check_hook_package(fake.data, new, h, tools)
+            ok(any(expect in w for w in why), "%s: caught ('%s'): %s" % (what, expect, why))
+        ok(any("not the stock one" in w for w in S.check_hook_package(fake.data, good, hook, tools,
+                                                                       stock_md5="0" * 32)),
+           "a package without the stock bootstrap: caught")
+
+        def bad_runner(package, hook_path, out, tools_):
+            write(out, apply_hook(fake, Path(hook_path).read_bytes(), stray=0x100))
+            return "x"
+        try:
+            S.make_hook_package(pkg, fake.data, tools, runner=bad_runner)
+            ok(False, "a bad hook package from make_dat: refused")
+        except S.SetupError as e:
+            ok("failed its check" in str(e), "a bad hook package from make_dat: %s" % e)
+
+        # ---- the card
+        card = root / "card"
+        card.mkdir()
+        ok(S.check_card(card, detect=fat32, usage=Usage()) == [], "FAT32, 16 GB: no warnings")
+        w = S.check_card(card, detect=fat32, usage=Usage(total=64 * 10 ** 9))
+        ok(any("32 GB" in x for x in w), "64 GB card: warned: %s" % w)
+        w = S.check_card(card, detect=lambda f: ("vfat", f), usage=Usage())
+        ok(any("FAT32 or FAT16 cannot be told apart" in x for x in w), "vfat: warned")
+        for fs, expect in [("exFAT", "Format the card FAT32"), ("NTFS", "Format the card FAT32"),
+                           ("ext4", "Format the card FAT32"), (None, "cannot tell the file system")]:
+            try:
+                S.check_card(card, detect=lambda f, fs=fs: (fs, f), usage=Usage())
+                ok(False, "%s: refused" % fs)
+            except S.SetupError as e:
+                ok(expect in str(e), "%s: refused: %s" % (fs, e))
+        try:
+            S.check_card(card, detect=lambda f: ("FAT32", os.path.abspath(os.sep)), usage=Usage())
+            ok(False, "the system disk: refused")
+        except S.SetupError as e:
+            ok("system disk" in str(e), "the system disk: refused: %s" % e)
+        try:
+            S.check_card(root / "nope", detect=fat32, usage=Usage())
+            ok(False, "a missing card folder: refused")
+        except S.SetupError as e:
+            ok("no such folder" in str(e), "a missing card folder: %s" % e)
+        ok(S.check_card(card, any_folder=True, detect=lambda f: ("ext4", "/"), usage=Usage()) != [],
+           "--any-folder: passes, with a warning")
+        for rel in ("../outside.txt", "IC-705/../../outside.txt"):
+            try:
+                S.inside(card, rel)
+                ok(False, "%s: refused" % rel)
+            except S.SetupError:
+                ok(True, "")
+        ok(S.inside(card, "IC-705/APP.BIN") == Path(os.path.realpath(str(card))) / "IC-705" / "APP.BIN",
+           "a path inside the card: allowed")
+
+        # ---- a whole run
+        before = everything(root)
+        status, out, _ = go(args(package=str(pkg), card=str(card), dry_run=True))
+        ok(status == 0 and "nothing written" in out, "dry run: passes (%s) %s" % (status, out[-300:]))
+        ok(everything(root) == before, "dry run: nothing written anywhere")
+
+        siblings = sorted(os.listdir(root))
+        status, out, _ = go(args(package=str(pkg), card=str(card)))
+        ok(status == 0, "a run: done (%s): %s" % (status, out[-500:]))
+        ok(sorted(os.listdir(root)) == siblings, "a run: nothing written next to the card folder")
+        ic = card / "IC-705"
+        want = {"BOOT.BIN", "APP.BIN", "DSPPROG.BIN", "WORLD.MAP", "FPGA.BIN", "SHA256SUMS.txt",
+                "Firmware", "Firmware/705SDB40.dat", "Firmware/705E140.dat"}
+        got = {p.relative_to(ic).as_posix() for p in ic.rglob("*")}
+        ok(got == want, "the card's files: %s" % sorted(got ^ want))
+        ok(sorted(os.listdir(card)) == ["IC-705"], "only \\IC-705\\ at the card's top")
+        ok((ic / "FPGA.BIN").read_bytes() == fpga, "FPGA.BIN on the card")
+        ok((ic / "Firmware/705E140.dat").read_bytes() == fake.data, "the stock package on the card, to go back")
+        ok(S.check_hook_package(fake.data, (ic / "Firmware/705SDB40.dat").read_bytes(), hook, tools) == [],
+           "705SDB40.dat on the card passes the check")
+        for n, blob in files.items():
+            ok((ic / n).read_bytes() == blob, "%s on the card" % n)
+        sums = S.read_sums(ic / "SHA256SUMS.txt")
+        ok(len(sums) == 7 and all(hashlib.sha256((ic / n).read_bytes()).hexdigest() == h for n, h in sums.items()),
+           "SHA256SUMS.txt lists every file, and each matches: %s" % sorted(sums))
+        ok(not list(card.rglob("*.part")), "no .part files left")
+        ok("SET > SD Card > Firmware Update" in out and "HOLDING POWER" in out, "next steps printed")
+
+        # again: everything the same, nothing to ask
+        write(ic / "SETTINGS.BIN", b"mine")
+        ui = QuietUi()
+        status, out, ui = go(args(package=str(pkg), card=str(card)), ui=ui)
+        ok(status == 0 and not ui.asked, "a second run: nothing to replace, nothing asked")
+        # a different file on the card: asked; no -> nothing written
+        write(ic / "BOOT.BIN", b"IC705SDB old")
+        status, out, ui = go(args(package=str(pkg), card=str(card)), ui=QuietUi(answer=False))
+        ok(status == 2 and ui.asked and "BOOT.BIN" in ui.asked[0], "a file to replace: asked first")
+        ok((ic / "BOOT.BIN").read_bytes() == b"IC705SDB old", "answered no: BOOT.BIN left as it was")
+        status, out, ui = go(args(package=str(pkg), card=str(card)), ui=QuietUi(answer=True))
+        ok(status == 0 and (ic / "BOOT.BIN").read_bytes() == files["BOOT.BIN"], "answered yes: replaced")
+        write(ic / "BOOT.BIN", b"IC705SDB old")
+        status, out, ui = go(args(package=str(pkg), card=str(card), yes=True))
+        ok(status == 0 and not ui.asked and (ic / "BOOT.BIN").read_bytes() == files["BOOT.BIN"],
+           "--yes: replaced without asking")
+        ok((ic / "SETTINGS.BIN").read_bytes() == b"mine", "other files on the card are left alone")
+
+        # the card given as its IC-705 folder; --diag; --no-stock-copy; --splash
+        card2 = root / "card2"
+        (card2 / "IC-705").mkdir(parents=True)
+        bmp = write(root / "splash.bmp", b"BM" + bytes(100))
+        status, out, _ = go(args(package=str(pkg), card=str(card2 / "IC-705"), diag=True, no_stock_copy=True,
+                                 splash=str(bmp)))
+        got = {p.relative_to(card2).as_posix() for p in card2.rglob("*") if p.is_file()}
+        ok(status == 0 and "IC-705/Firmware/705SDB4D.dat" in got and "IC-705/SPLASH.BMP" in got
+           and "IC-705/Firmware/705E140.dat" not in got and not (card2 / "IC-705" / "IC-705").exists(),
+           "--diag, --no-stock-copy, --splash, card given as IC-705: %s %s" % (status, sorted(got)))
+        notbmp = write(root / "splash.png", b"\x89PNG")
+        status, out, _ = go(args(package=str(pkg), card=str(card2), splash=str(notbmp), yes=True))
+        ok(status == 2 and "not a BMP" in out, "a SPLASH.BMP that is not a BMP: refused")
+
+        # refusals stop before the card is touched
+        card3 = root / "card3"
+        card3.mkdir()
+        status, out, _ = go(args(package=str(pkg), card=str(card3)), detect=lambda f: ("exFAT", f))
+        ok(status == 2 and "exFAT" in out and not any(card3.iterdir()), "exFAT card: refused, nothing written")
+        status, out, _ = go(args(package=str(pkg), card=str(card3)), known_={})
+        ok(status == 2 and not any(card3.iterdir()), "unknown package: refused, nothing written")
+        status, out, _ = go(args(package=str(pkg), card=str(card3)), usage=Usage(free=1000))
+        ok(status == 2 and "free" in out and not any(card3.iterdir()), "card full: refused, nothing written")
+        good_app = (tools["card"] / "APP.BIN").read_bytes()
+        write(tools["card"] / "APP.BIN", good_app + b"x")
+        status, out, _ = go(args(package=str(pkg), card=str(card3)))
+        ok(status == 2 and "SHA256SUMS" in out and not any(card3.iterdir()),
+           "a damaged release file: refused, nothing written")
+        write(tools["card"] / "APP.BIN", good_app)
+        (tools["hook_dir"] / "hook.bin").rename(tools["hook_dir"] / "hook.away")
+        status, out, _ = go(args(package=str(pkg), card=str(card3)))
+        ok(status == 2 and "hook.bin is missing" in out, "no hook.bin: refused")
+        (tools["hook_dir"] / "hook.away").rename(tools["hook_dir"] / "hook.bin")
+        status, out, _ = go(args(card=str(card3)))
+        ok(status == 2 and "no package given" in out, "no package, not interactive: refused")
+
+        # main() with the usual arguments, quietly
+        with contextlib.redirect_stdout(io.StringIO()):
+            status = S.main(["--package", str(pkg), "--card", str(card3), "--dry-run"], tools=tools,
+                            known=known, runner=runner, detect=fat32, usage=Usage())
+        ok(status == 0, "main --dry-run: status 0 (%s)" % status)
+
+        # the real tools are found next to the script, in the repository's layout
+        t = S.find_tools()
+        ok((t["decoder"] / "ic705_decode.py").is_file() and t["make_dat"].is_file(), "find_tools: the repository")
+        S.STOCK_BOOTSTRAP_MD5 = saved_md5
+
+    print("test_shackbox_setup: %d checks, %d failed" % (checks, failed))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
