@@ -2,6 +2,7 @@
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "heap_room.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
@@ -253,7 +254,7 @@ static void picture(void)
         set_text(v.empty, "");
     }
     if (!v.px)
-        set_text(v.empty, v.s.no_mem ? "No memory for the picture" : "");
+        set_text(v.empty, v.s.no_mem ? HEAP_NO_ROOM : "");
     if (v.px && v.s.seq != v.seq) {
         v.seq = v.s.seq;
         lv_obj_invalidate(v.image);

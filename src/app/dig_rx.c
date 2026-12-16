@@ -6,6 +6,7 @@
 #include "dig_rx.h"
 #include "dig_text.h"
 #include "dig_tune.h"
+#include "heap_room.h"
 #include "log.h"
 #include "open705_cw.h"
 #include "open705_rtty.h"
@@ -212,10 +213,18 @@ static void ask(int mode, int pitch, const struct dig_rtty_cfg *rc)
     want.gen++;
     make = mode != DIG_OFF && !task;
     taskEXIT_CRITICAL();
-    if (make && xTaskCreate(dig_task, "dig", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
-        task = 0;
-        want.mode = DIG_OFF;
-        LOGE("no room for the decoder task");
+    if (make) {
+        int ok = heap_room(HEAP_TASK(STACK)) &&
+                 xTaskCreate(dig_task, "dig", STACK, 0, tskIDLE_PRIORITY + 1, &task) == pdPASS;
+
+        if (!ok) {
+            task = 0;
+            want.mode = DIG_OFF;
+            LOGE("no room for the decoder task (%u bytes free)", (unsigned)xPortGetFreeHeapSize());
+        }
+        taskENTER_CRITICAL();
+        st.no_mem = !ok;
+        taskEXIT_CRITICAL();
     }
 }
 

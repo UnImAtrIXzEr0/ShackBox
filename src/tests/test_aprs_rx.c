@@ -98,13 +98,44 @@ static void test_bbs(void)
     aprs_rx_on(1);                      /* the page again: the same task */
     aprs_rx_on(0);
     CHECK_EQ(host_tasks_run(2), 1);
-    CHECK_EQ(host_tasks_made, 5);
+    CHECK_EQ(host_tasks_made, 6);
+}
+
+/* the heap filled until @left bytes are free: the block that does it */
+static void *fill_to(size_t left)
+{
+    return pvPortMalloc(xPortGetFreeHeapSize() - left);
+}
+
+/* not the room for the task: refused and said so, nothing taken, the
+ * malloc-failed hook never reached; with the room: made */
+static void test_no_room(void)
+{
+    size_t used = host_heap_used;
+    int made = host_tasks_made;
+    void *f = fill_to(HEAP_TASK(STACK) + HEAP_MARGIN - 1);
+
+    aprs_rx_on(1);
+    CHECK_EQ(host_tasks_made, made);
+    CHECK(aprs_rx_no_mem());
+    CHECK_EQ(host_tasks_run(2), 0);
+    aprs_rx_on(0);
+    vPortFree(f);
+    CHECK_EQ(host_heap_full, 0);
+    CHECK_EQ(host_heap_used, used);
+    aprs_rx_on(1);
+    CHECK(!aprs_rx_no_mem());
+    CHECK_EQ(host_tasks_run(2), 1);
+    aprs_rx_on(0);
+    CHECK_EQ(host_tasks_run(2), 0);
+    CHECK_EQ(host_heap_used, used);
 }
 
 int main(void)
 {
     test_page();
     test_users();
+    test_no_room();
     test_bbs();
     return check_done("aprs_rx");
 }

@@ -4,6 +4,7 @@
 #include "task.h"
 #include "ft8_rx.h"
 #include "gps.h"
+#include "heap_room.h"
 #include "log.h"
 #include "radio.h"
 #include "settings.h"
@@ -265,10 +266,11 @@ void wspr_rx_on(int on)
     want = on;
     make = on && !task;
     taskEXIT_CRITICAL();
-    if (make && xTaskCreate(wspr_task, "wspr", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {   /* as ft8: time-sliced */
+    if (make && (!heap_room(HEAP_TASK(STACK)) ||
+                 xTaskCreate(wspr_task, "wspr", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS)) {  /* as ft8: time-sliced */
         task = 0;
         want = 0;
-        LOGE("no memory for the task");
+        LOGE("no room for the task (%u bytes free)", (unsigned)xPortGetFreeHeapSize());
         set_state(WSPR_RX_NO_TASK);
     }
 }

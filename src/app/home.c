@@ -5,6 +5,7 @@
 #include "dig_half.h"
 #include "dtmf_det.h"
 #include "fat.h"
+#include "heap_room.h"
 #include "home.h"
 #include "home_seq.h"
 #include "http_req.h"
@@ -69,7 +70,7 @@ void home_open(void)
 
     if (L)
         return;
-    if (!(l = pvPortMalloc(sizeof *l))) {
+    if (!heap_room(sizeof *l) || !(l = pvPortMalloc(sizeof *l))) {
         LOGE("no memory (%u bytes)", (unsigned)sizeof *l);
         return;
     }
@@ -89,12 +90,21 @@ static void home_task(void *arg);
 
 static int start_task(void)
 {
-    if (!task && xTaskCreate(home_task, "home", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
+    int ok = 1;
+
+    if (!task && (!heap_room(HEAP_TASK(STACK)) ||
+                  xTaskCreate(home_task, "home", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS)) {
         task = 0;
-        LOGE("no room for the task");
-        return 0;
+        ok = 0;
+        LOGE("no room for the task (%u bytes free)", (unsigned)xPortGetFreeHeapSize());
     }
-    return 1;
+    taskENTER_CRITICAL();
+    if (L->st.no_mem != !ok) {
+        L->st.no_mem = !ok;
+        L->st.seq++;
+    }
+    taskEXIT_CRITICAL();
+    return ok;
 }
 
 void home_set_on(int on)
@@ -185,7 +195,7 @@ void home_card_poll(void)
         card_done(l, HOME_CARD_MISSING);
         return;
     }
-    if (size > HOME_FILE_MAX || !(text = pvPortMalloc(TEXT_ROOM))) {
+    if (size > HOME_FILE_MAX || !heap_room(TEXT_ROOM + sizeof *c) || !(text = pvPortMalloc(TEXT_ROOM))) {
         LOGW("%s: %lu bytes, too big (or no memory)", HOME_FILE, (unsigned long)size);
         card_done(l, HOME_CARD_ERROR);
         return;

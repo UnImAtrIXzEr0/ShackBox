@@ -101,10 +101,57 @@ static void test_quick(void)
     CHECK_EQ(audio_users, 0);
 }
 
+/* the heap filled until @left bytes are free: the block that does it */
+static void *fill_to(size_t left)
+{
+    return pvPortMalloc(xPortGetFreeHeapSize() - left);
+}
+
+/* not the room for the task and its picture: refused and said so (no_mem),
+ * nothing taken; the task made but then not the room for the picture: the
+ * same, the malloc-failed hook never reached; with the room: both */
+static void test_no_room(void)
+{
+    struct sstv_status s;
+    size_t used = host_heap_used;
+    int made = host_tasks_made;
+    void *f = fill_to(HEAP_TASK(STACK) + PIC + HEAP_MARGIN - 1);
+
+    sstv_rx_on(1);
+    CHECK_EQ(host_tasks_made, made);
+    sstv_rx_status(&s);
+    CHECK(s.no_mem);
+    CHECK_EQ(host_tasks_run(2), 0);
+    sstv_rx_on(0);
+    vPortFree(f);
+    sstv_rx_on(1);                      /* the task made; then the heap taken */
+    CHECK_EQ(host_tasks_made, made + 1);
+    f = fill_to(PIC + HEAP_MARGIN - 1);
+    CHECK_EQ(host_tasks_run(2), 1);
+    sstv_rx_status(&s);
+    CHECK(s.no_mem);
+    CHECK(!pic);
+    CHECK(!sstv_rx_pixels());
+    sstv_rx_on(0);
+    CHECK_EQ(host_tasks_run(2), 0);
+    vPortFree(f);
+    CHECK_EQ(host_heap_full, 0);
+    CHECK_EQ(host_heap_used, used);
+    sstv_rx_on(1);
+    CHECK_EQ(host_tasks_run(2), 1);
+    sstv_rx_status(&s);
+    CHECK(!s.no_mem);
+    CHECK(pic != 0);
+    sstv_rx_on(0);
+    CHECK_EQ(host_tasks_run(2), 0);
+    CHECK_EQ(host_heap_used, used);
+}
+
 int main(void)
 {
     test_cycles();
     test_save();
     test_quick();
+    test_no_room();
     return check_done("sstv_rx");
 }

@@ -37,6 +37,7 @@ struct home_status {
     uint32_t locked_s;                  /* the lockout's seconds left; 0 none */
     int wrong;                          /* wrong PINs in a row */
     int busy;                           /* an action under way */
+    int no_mem;                         /* the task not made: not the room in the heap */
     char heard[28];                     /* the last digits heard, the PIN's as 'x' */
     char last[HOME_TEXT];               /* the last action and what came of it */
     char hist[HOME_HIST][HOME_TEXT];    /* the attempts, newest first */

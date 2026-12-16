@@ -74,9 +74,47 @@ static void test_quick(void)
     CHECK_EQ(audio_users, 0);
 }
 
+/* the heap filled until @left bytes are free: the block that does it */
+static void *fill_to(size_t left)
+{
+    return pvPortMalloc(xPortGetFreeHeapSize() - left);
+}
+
+/* not the room for the task: refused and said so (no_mem), nothing taken,
+ * the malloc-failed hook never reached; with the room: made */
+static void test_no_room(void)
+{
+    struct hell_rx_status s;
+    size_t used = host_heap_used;
+    int made = host_tasks_made;
+    void *f = fill_to(HEAP_TASK(STACK) + HEAP_MARGIN - 1);
+
+    hell_rx_start(HELL_FELD, 980);
+    CHECK_EQ(host_tasks_made, made);
+    hell_rx_status(&s);
+    CHECK(s.no_mem);
+    CHECK_EQ(host_tasks_run(2), 0);
+    CHECK_EQ(audio_users, 0);
+    vPortFree(f);
+    host_heap_largest = STACK * sizeof(StackType_t);   /* room enough, but cut up */
+    hell_rx_start(HELL_FELD, 980);
+    CHECK_EQ(host_tasks_made, made);
+    host_heap_largest = (size_t)-1;
+    CHECK_EQ(host_heap_full, 0);
+    CHECK_EQ(host_heap_used, used);
+    hell_rx_start(HELL_FELD, 980);
+    hell_rx_status(&s);
+    CHECK(!s.no_mem);
+    CHECK_EQ(host_tasks_run(2), 1);
+    hell_rx_off();
+    CHECK_EQ(host_tasks_run(2), 0);
+    CHECK_EQ(host_heap_used, used);
+}
+
 int main(void)
 {
     test_cycles();
     test_quick();
+    test_no_room();
     return check_done("hell_rx");
 }

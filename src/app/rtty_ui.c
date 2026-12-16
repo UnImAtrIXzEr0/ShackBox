@@ -3,6 +3,7 @@
 #include "dig_rx.h"
 #include "dig_tune.h"
 #include "dig_ui.h"
+#include "heap_room.h"
 #include "rtty_ui.h"
 #include "theme.h"
 
@@ -145,6 +146,8 @@ void rtty_ui_update(void)
     problem = dig_page_radio_problem(1);
     if (problem)
         lv_snprintf(t, sizeof t, "%s", problem);
+    else if (s.no_mem)
+        lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
     else if (s.mode != DIG_RTTY)
         lv_snprintf(t, sizeof t, "Starting the decoder");
     else if (s.bad)

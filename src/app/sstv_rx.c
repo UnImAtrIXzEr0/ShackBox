@@ -5,6 +5,7 @@
 #include "errors.h"
 #include "fat.h"
 #include "gps.h"
+#include "heap_room.h"
 #include "lib.h"
 #include "log.h"
 #include "open705_sstv.h"
@@ -31,6 +32,7 @@
 #define STACK   2048
 #define DATE    0x5B87                  /* 2025-12-07: without the GPS's date (as rec.c) */
 #define LBA_N   512                     /* VIEW: a file of this many clusters at most */
+#define LOCK_BYTES 256                  /* a mutex from the heap, and more */
 
 static int16_t ring[RING_N];
 static volatile uint32_t ring_w;
@@ -158,7 +160,7 @@ static void on_end(int lost)
 /* the picture's buffer from the heap, once each time the page opens */
 static void take_memory(void)
 {
-    if (!pic && (pic = pvPortMalloc(SSTV_BMP_BYTES)) != 0) {
+    if (!pic && heap_room(SSTV_BMP_BYTES) && (pic = pvPortMalloc(SSTV_BMP_BYTES)) != 0) {
         sstv_bmp_blank(pic);
         LOGI("%u bytes of heap for the picture, %u left", (unsigned)SSTV_BMP_BYTES,
              (unsigned)xPortGetFreeHeapSize());
@@ -342,8 +344,11 @@ void sstv_rx_on(int on)
 {
     int make;
 
-    if (on && !lock && !(lock = xSemaphoreCreateMutex())) {     /* once: kept */
+    if (on && !lock && (!heap_room(LOCK_BYTES) || !(lock = xSemaphoreCreateMutex()))) {    /* once: kept */
         LOGE("no room for the lock");
+        taskENTER_CRITICAL();
+        st.no_mem = 1;
+        taskEXIT_CRITICAL();
         return;
     }
     taskENTER_CRITICAL();
@@ -351,10 +356,14 @@ void sstv_rx_on(int on)
     want.gen++;
     make = on && !task;
     taskEXIT_CRITICAL();
-    if (make && xTaskCreate(sstv_task, "sstv", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
+    if (make && (!heap_room(HEAP_TASK(STACK) + SSTV_BMP_BYTES) ||
+                 xTaskCreate(sstv_task, "sstv", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS)) {
         task = 0;                       /* as dig and aprs: time-sliced with ft8 */
+        LOGE("no room for the decoder and its picture (%u bytes free)", (unsigned)xPortGetFreeHeapSize());
+        taskENTER_CRITICAL();
         want.on = 0;
-        LOGE("no room for the decoder task");
+        st.no_mem = 1;
+        taskEXIT_CRITICAL();
     }
 }
 

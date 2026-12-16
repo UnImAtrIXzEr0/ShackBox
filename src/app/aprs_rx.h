@@ -69,6 +69,7 @@ void aprs_rx_on(int on);                /* the APRS page: aprs_rx_use(APRS_RX_PA
 #define APRS_RX_PAGE 1u                 /* the APRS page (its copy is made only for it) */
 #define APRS_RX_BBS  2u                 /* the BBS's monitor (bbs.h) */
 void aprs_rx_use(unsigned who, int on);
+int aprs_rx_no_mem(void);               /* the last use found not the room in the heap for the task */
 /* A listener in the aprs task (one, set once: the BBS). @frame gets each
  * good frame's TNC2 text (@len bytes, NUL-ended) inside the library's
  * frame callback, on top of its ~17 kB frame: it must be small on the

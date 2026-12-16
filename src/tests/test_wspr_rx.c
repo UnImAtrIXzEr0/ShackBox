@@ -119,10 +119,66 @@ static void test_quick(void)
     CHECK_EQ(area, O705_RXMODE_NONE);
 }
 
+/* the heap filled until @left bytes are free: the block that does it */
+static void *fill_to(size_t left)
+{
+    return pvPortMalloc(xPortGetFreeHeapSize() - left);
+}
+
+/* heap_room: the margin left after the block, and the block in the
+ * largest free one */
+static void test_heap_room(void)
+{
+    void *f = fill_to(1000 + HEAP_MARGIN);
+
+    CHECK(heap_room(1000));
+    CHECK(!heap_room(1001));
+    host_heap_largest = 1000 + 63;
+    CHECK(!heap_room(1000));
+    host_heap_largest = 1000 + 64;
+    CHECK(heap_room(1000));
+    host_heap_largest = (size_t)-1;
+    vPortFree(f);
+    CHECK_EQ(host_heap_full, 0);
+}
+
+/* not the room for the task: refused and said so, nothing taken, the
+ * malloc-failed hook never reached; with the room: made */
+static void test_no_room(void)
+{
+    size_t used = host_heap_used;
+    int made = host_tasks_made;
+    void *f = fill_to(HEAP_TASK(STACK) + HEAP_MARGIN - 1);
+
+    wspr_rx_on(1);
+    CHECK_EQ(host_tasks_made, made);
+    CHECK_EQ(st.state, WSPR_RX_NO_TASK);
+    CHECK_EQ(want, 0);
+    CHECK_EQ(host_tasks_run(2), 0);
+    wspr_rx_on(0);
+    vPortFree(f);
+    host_heap_largest = STACK * sizeof(StackType_t);   /* room enough, but cut up */
+    wspr_rx_on(1);
+    CHECK_EQ(host_tasks_made, made);
+    CHECK_EQ(st.state, WSPR_RX_NO_TASK);
+    wspr_rx_on(0);
+    host_heap_largest = (size_t)-1;
+    CHECK_EQ(host_heap_full, 0);
+    CHECK_EQ(host_heap_used, used);
+    wspr_rx_on(1);
+    CHECK_EQ(host_tasks_made, made + 1);
+    CHECK_EQ(host_tasks_run(2), 1);
+    wspr_rx_on(0);
+    CHECK_EQ(host_tasks_run(2), 0);
+    CHECK_EQ(host_heap_used, used);
+}
+
 int main(void)
 {
     test_cycles();
     test_reopen();
     test_quick();
+    test_heap_room();
+    test_no_room();
     return check_done("wspr_rx");
 }

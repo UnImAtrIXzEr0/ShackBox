@@ -48,7 +48,7 @@ struct sstv_file {
 
 struct sstv_status {
     int on;                             /* the task decoding */
-    int no_mem;                         /* no heap for the picture */
+    int no_mem;                         /* not the room in the heap for the task or the picture */
     int state;                          /* SSTV_S_* */
     int mode;                           /* 1 Martin M1, 2 M2; 0 none yet */
     int seconds;                        /* a whole picture of the mode takes; 0 unknown */

@@ -3,6 +3,7 @@
 #include "task.h"
 #include "bbs.h"
 #include "bbs_ui.h"
+#include "heap_room.h"
 #include "lib.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -263,10 +264,10 @@ void bbs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     a.root = root;
     a.exit = exit;
     bbs_start();                        /* the first time: everything starts */
-    if (!M && (M = pvPortMalloc(sizeof *M)))
+    if (!M && heap_room(sizeof *M) && (M = pvPortMalloc(sizeof *M)))
         memset(M, 0, sizeof *M);
     if (!M || !bbs_started()) {
-        l = ui_text(root, &ui_font_bold_16, UI_AMBER, "BBS: no memory to start");
+        l = ui_text(root, &ui_font_bold_16, UI_AMBER, HEAP_NO_ROOM);
         lv_obj_center(l);
         ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0, 0));
         a.root = 0;

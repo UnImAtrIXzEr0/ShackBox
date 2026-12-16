@@ -34,6 +34,7 @@ struct dig_rx_status {
     int wpm;                            /* CW: the sender's speed as judged; 0 none */
     int signal;                         /* RTTY: a tone pair over the squelch */
     int bad;                            /* RTTY: the decoder refused the settings */
+    int no_mem;                         /* the task not made: not the room in the heap */
     uint32_t lost;                      /* audio dropped: the task fell behind, samples */
     uint32_t stack_free;                /* the task's stack never used, bytes */
 };

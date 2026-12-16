@@ -9,6 +9,7 @@
 #include "bbs_card.h"
 #include "errors.h"
 #include "gps.h"
+#include "heap_room.h"
 #include "lib.h"
 #include "log.h"
 #include "open705_bbs.h"
@@ -190,11 +191,11 @@ void bbs_start(void)
 
     if (L)
         return;
-    if (!lock && !(lock = xSemaphoreCreateMutex())) {
+    if (!lock && (!heap_room(256) || !(lock = xSemaphoreCreateMutex()))) {
         LOGW("no memory");
         return;
     }
-    if (!(l = pvPortMalloc(sizeof *l))) {
+    if (!heap_room(sizeof *l) || !(l = pvPortMalloc(sizeof *l))) {
         LOGW("no memory (%u bytes)", (unsigned)sizeof *l);
         return;
     }

@@ -5,6 +5,7 @@
 #include "semphr.h"
 #include "aprs_rx.h"
 #include "gps.h"
+#include "heap_room.h"
 #include "log.h"
 #include "open705_aprs.h"
 #include "open705_radar.h"
@@ -42,6 +43,7 @@ static struct aprs_snap shared, build;
 static volatile uint32_t shared_seq;
 static struct aprs_paths paths;         /* the path and time of each sender's last frame */
 static uint32_t lost;
+static volatile int no_mem;             /* the task (or the lock) not made: not the room in the heap */
 
 /* the snapshot's scratch: all the task's */
 static struct o705_radar_item items[LIST_MAX];
@@ -65,8 +67,9 @@ void aprs_rx_use(unsigned who, int on)
 {
     int make;
 
-    if (on && !lock && !(lock = xSemaphoreCreateMutex())) {    /* once: kept (aprs_rx_snap) */
+    if (on && !lock && (!heap_room(256) || !(lock = xSemaphoreCreateMutex()))) {    /* once: kept (aprs_rx_snap) */
         LOGW("no memory for the lock");
+        no_mem = 1;
         return;
     }
     taskENTER_CRITICAL();
@@ -75,6 +78,11 @@ void aprs_rx_use(unsigned who, int on)
     taskEXIT_CRITICAL();
     if (make)
         start();
+}
+
+int aprs_rx_no_mem(void)
+{
+    return no_mem;
 }
 
 void aprs_rx_on(int on)
@@ -324,8 +332,10 @@ static void aprs_task(void *arg)
 
 static void start(void)
 {
-    if (xTaskCreate(aprs_task, "aprs", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
+    no_mem = !heap_room(HEAP_TASK(STACK)) ||
+             xTaskCreate(aprs_task, "aprs", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS;
+    if (no_mem) {
         task = 0;                       /* as ft8: time-sliced */
-        LOGW("no memory for the task");
+        LOGW("no room for the task (%u bytes free)", (unsigned)xPortGetFreeHeapSize());
     }
 }

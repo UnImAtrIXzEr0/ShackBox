@@ -35,6 +35,7 @@ struct hell_rx_status {
     int tone;                           /* Hz, as the receiver has it */
     int signal;                         /* the receiver hears a tone over the noise */
     int bad;                            /* the receiver refused the settings */
+    int no_mem;                         /* the task not made: not the room in the heap */
     uint32_t lost;                      /* audio dropped: the task fell behind, samples */
     uint32_t cols_lost;                 /* columns dropped (the library's ring, or the page's queue) */
     uint32_t stack_free;                /* the task's stack never used, bytes */

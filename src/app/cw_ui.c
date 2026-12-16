@@ -4,6 +4,7 @@
 #include "dig_rx.h"
 #include "dig_tune.h"
 #include "dig_ui.h"
+#include "heap_room.h"
 #include "theme.h"
 
 #define SPAN_HZ  1500                   /* across the waterfall */
@@ -131,6 +132,8 @@ void cw_ui_update(void)
     problem = dig_page_radio_problem(0);
     if (problem)
         lv_snprintf(t, sizeof t, "%s", problem);
+    else if (s.no_mem)
+        lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
     else if (s.mode != DIG_CW)
         lv_snprintf(t, sizeof t, "Starting the decoder");
     else if (autop)
