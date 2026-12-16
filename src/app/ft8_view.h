@@ -25,4 +25,19 @@ struct ft8_bar {
  * receiver in @rx_state (enum ft8_rx_state), @on_air transmitting */
 void ft8_bar(int32_t utc_ms, int rx_state, int on_air, int width, struct ft8_bar *out);
 
+/* ---- the rows */
+enum ft8_kind {
+    FT8_PLAIN,
+    FT8_CQ,                             /* a CQ: green */
+    FT8_ME,                             /* our call in it (to us, or ours): red */
+};
+
+/* what @text is to us, our call @mycall ("" none: never FT8_ME); a call
+ * in <> (hashed, the decoder knew it) counts */
+int ft8_kind(const char *text, const char *mycall);
+
+/* the locator @text ends with ("CQ W1AW FN31", "N0CALL W1AW FN31", "N0CALL
+ * W1AW R FN31") into @grid (5 bytes): 0, or -1 none (a report, RR73, 73) */
+int ft8_msg_grid(const char *text, char *grid);
+
 #endif

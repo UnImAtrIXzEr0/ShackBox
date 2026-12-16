@@ -28,8 +28,7 @@ uint32_t ft8_slot_first(uint32_t w, int late_ms, uint32_t rate)
     return w - (uint32_t)late_ms * (rate / 1000u);
 }
 
-/* the @n-th word of @t (from 0) into @w; its length, 0 none */
-static int word(const char *t, int n, char *w, int size)
+int ft8_word(const char *t, int n, char *w, int size)
 {
     int len = 0;
 
@@ -72,17 +71,17 @@ int ft8_sender(const char *text, char *call, int size)
     char w[16];
     int n = 1;
 
-    if (!word(text, 0, w, sizeof w))
+    if (!ft8_word(text, 0, w, sizeof w))
         return -1;
     if (w[0] == 'C' && w[1] == 'Q' && !w[2]) {
-        if (!word(text, 1, w, sizeof w))
+        if (!ft8_word(text, 1, w, sizeof w))
             return -1;
         if (!is_call(w))                /* CQ DX, CQ POTA, CQ 123: the call after */
             n = 2;
         else
             n = 1;
     }
-    if (!word(text, n, w, sizeof w) || !is_call(w))
+    if (!ft8_word(text, n, w, sizeof w) || !is_call(w))
         return -1;
     if ((int)strlen(w) >= size)
         return -1;

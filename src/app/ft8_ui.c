@@ -7,10 +7,13 @@
 #include "ft8_tx.h"
 #include "ft8_ui.h"
 #include "ft8_view.h"
+#include "gps.h"
+#include "maiden.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
 #include "radio_ui.h"
+#include "settings.h"
 #include "theme.h"
 
 #define ROWS    8                       /* the most rows: the waterfall hidden */
@@ -28,6 +31,9 @@
 #define WF_H    36
 #define WF_MS   100                     /* a row this often */
 #define SEL_BG  0x0E6A80                /* the row picked, as MEMORY's */
+#define ME_BG   0x8C2226                /* a row with our call in it: red */
+#define CQ_BG   0x1B4A2B                /* a CQ: green */
+#define KM_W    50                      /* the km, right of the message */
 /* the slot bar, under the rows: E/O, the 15 s, the countdown, the decodes, GPS */
 #define SB_PAR_X   6
 #define SB_TRACK_X 26
@@ -48,7 +54,7 @@ static const uint32_t ft8_hz[] = {
 };
 
 static struct {
-    lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *call[ROWS], *msg[ROWS];
+    lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *call[ROWS], *msg[ROWS], *km[ROWS];
     lv_obj_t *status, *tx_status, *freq, *mode, *wf, *mark, *scale[4], *bar, *scale_tap;
     lv_obj_t *sb_par, *sb_par_t, *sb_track, *sb_fill, *sb_info, *sb_sync;   /* the slot bar */
     int top;
@@ -147,6 +153,25 @@ static void on_row(lv_event_t *e)
 }
 
 static void layout(void);
+
+/* our locator for the distances: the GPS's (6 characters) with a fix,
+ * else SET > My Station's (@s: 4); "" none */
+static void my_grid(const struct settings *s, char *g)
+{
+    gps_grid(g);
+    if (g[0])
+        return;
+    memcpy(g, s->ft8_grid, sizeof s->ft8_grid);
+    g[sizeof s->ft8_grid - 1] = 0;
+}
+
+/* worked before: the hook for a logbook (none yet: ADIF on the card, then
+ * the calls in it); a call worked is drawn dim */
+static int worked_before(const char *call)
+{
+    (void)call;
+    return 0;
+}
 
 /* held on the waterfall: hidden; a tap on the bar left: shown again */
 static void on_wf_toggle(lv_event_t *e)
@@ -363,6 +388,8 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_align(f.call[r], LV_ALIGN_LEFT_MID, 78, 0);
         f.msg[r] = ui_text(b, &ui_font_semi_14, UI_FG, "");       /* the message, right */
         lv_obj_align(f.msg[r], LV_ALIGN_RIGHT_MID, -6, 0);
+        f.km[r] = ui_text(b, &ui_font_semi_12, UI_DIM, "");       /* how far, at its end */
+        lv_obj_align(f.km[r], LV_ALIGN_RIGHT_MID, -6, 0);
     }
     f.status = ui_text(root, &ui_font_semi_12, UI_AMBER, "");   /* why nothing is decoded */
     lv_obj_align(f.status, LV_ALIGN_TOP_LEFT, 8, top + strip + ROWS_WF * rh + 2);
@@ -474,8 +501,9 @@ static void slot_bar(void)
 
 void ft8_ui_update(void)
 {
-    char t[64];
-    uint32_t seq;
+    char t[64], me[FT8_CALL_MAX + 1], grid[8];
+    struct settings set;
+    uint32_t seq, prev_slot = 0xFFFFFFFFu;
     int sel_row = -1, x;
 
     if (!f.root)
@@ -514,29 +542,57 @@ void ft8_ui_update(void)
         return;
     f.seq_shown = seq;
     f.sel_shown = sel_row;
+    settings_get(&set);
+    memcpy(me, set.ft8_call, sizeof set.ft8_call);
+    me[sizeof set.ft8_call - 1] = 0;
+    my_grid(&set, grid);
     for (int r = 0; r < rows(); r++) {    /* the newest first */
-        struct ft8_line l;
+        struct ft8_line l, next;
         uint32_t s = row_seq(r);
-        char call[FT8_CALL_MAX + 1];
-        int cq;
+        char call[FT8_CALL_MAX + 1], g[5];
+        int kind, have_call, km = -1, last;
 
-        lv_obj_set_style_bg_opa(f.row[r], r == sel_row ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         if (!s || ft8_rx_line(s - 1, &l)) {
+            lv_obj_set_style_bg_opa(f.row[r], r == sel_row ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+            lv_obj_set_style_border_color(f.row[r], ui_c(UI_EDGE), 0);
             lv_label_set_text(f.time[r], "");
             lv_label_set_text(f.snr[r], "");
             lv_label_set_text(f.call[r], "");
             lv_label_set_text(f.msg[r], "");
+            lv_label_set_text(f.km[r], "");
+            prev_slot = 0xFFFFFFFFu;
             continue;
         }
-        cq = !strncmp(l.text, "CQ ", 3);
-        lv_snprintf(t, sizeof t, "%02lu:%02lu", (unsigned long)(l.slot_s / 60 % 60),
-                    (unsigned long)(l.slot_s % 60));
+        kind = ft8_kind(l.text, me);
+        have_call = !ft8_sender(l.text, call, sizeof call);
+        lv_obj_set_style_bg_opa(f.row[r], r == sel_row || kind != FT8_PLAIN ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        lv_obj_set_style_bg_color(f.row[r], ui_c(r == sel_row ? SEL_BG : kind == FT8_ME ? ME_BG : CQ_BG), 0);
+        /* the slot's time once, on its first (newest) row; a line under its last */
+        if (l.slot_s != prev_slot)
+            lv_snprintf(t, sizeof t, "%02lu:%02lu", (unsigned long)(l.slot_s / 60 % 60),
+                        (unsigned long)(l.slot_s % 60));
+        else
+            t[0] = 0;
         lv_label_set_text(f.time[r], t);
+        prev_slot = l.slot_s;
+        last = r == rows() - 1 || !row_seq(r + 1) || ft8_rx_line(row_seq(r + 1) - 1, &next) ||
+               next.slot_s != l.slot_s;
+        lv_obj_set_style_border_color(f.row[r], ui_c(last && r < rows() - 1 ? UI_DIM : UI_EDGE), 0);
         lv_snprintf(t, sizeof t, "%+d", l.snr_db);
         lv_label_set_text(f.snr[r], t);
-        lv_label_set_text(f.call[r], ft8_sender(l.text, call, sizeof call) ? "" : call);
-        lv_obj_set_style_text_color(f.call[r], ui_c(cq ? UI_GREEN : UI_CYAN), 0);
+        lv_label_set_text(f.call[r], have_call ? call : "");
+        lv_obj_set_style_text_color(f.call[r], ui_c(have_call && worked_before(call) ? UI_DIM
+                                                    : kind == FT8_ME ? UI_FG
+                                                    : kind == FT8_CQ ? UI_GREEN : UI_CYAN), 0);
         lv_label_set_text(f.msg[r], l.text);
+        if (grid[0] && !ft8_msg_grid(l.text, g))
+            km = maiden_km(grid, g);
+        if (km >= 0)
+            lv_snprintf(t, sizeof t, "%ldkm", (long)km);
+        else
+            t[0] = 0;
+        lv_label_set_text(f.km[r], t);
+        lv_obj_align(f.msg[r], LV_ALIGN_RIGHT_MID, km >= 0 ? -6 - KM_W : -6, 0);
     }
 }
 
