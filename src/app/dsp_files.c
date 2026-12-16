@@ -15,8 +15,10 @@
 #define FPGA_ROOM  (512 * 1024)         /* the flash keeps 0x80000 for it */
 #define PROG_ROOM  (256 * 1024)         /* and 0x40000 for the program */
 
-static uint8_t fpga_data[FPGA_ROOM] __attribute__((aligned(4)));
-static uint8_t prog_data[PROG_ROOM] __attribute__((aligned(4)));
+/* read from the card before they are used, so in the RAM under the program
+ * (app.ld .lowram, not cleared at start), out of the 6 MB it has */
+static uint8_t fpga_data[FPGA_ROOM] __attribute__((section(".lowram"), aligned(4)));
+static uint8_t prog_data[PROG_ROOM] __attribute__((section(".lowram"), aligned(4)));
 static struct dsp_image fpga = { fpga_data, 0 }, prog = { prog_data, 0 };
 static volatile int done;               /* dsp_files_load() has run */
 
