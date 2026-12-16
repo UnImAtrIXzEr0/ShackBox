@@ -84,6 +84,11 @@ int dv_same_caller(const struct call_entry *a, const struct call_entry *b)
     return a->have_ids && b->have_ids && a->src == b->src;
 }
 
+int dv_reply_due(const struct call_entry *e, const char *my)
+{
+    return e && e->mode == CALL_DSTAR && dv_to_me(e->text[CALL_T_DST], my);
+}
+
 int dv_keep_latest(struct call_entry *list, int n, const struct call_entry *e)
 {
     int k = 0;

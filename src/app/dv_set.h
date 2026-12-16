@@ -40,6 +40,10 @@ int dv_sql_open(int dsql, const char *ur, const char *my, int flag1);
  * the source ID (DMR, P25, NXDN). 0 when either has neither. */
 int dv_same_caller(const struct call_entry *a, const struct call_entry *b);
 
+/* MENU > DV A-RPLY: 1 if @e is a D-STAR call addressed to us (its UR is
+ * @my, dv_to_me): one auto reply would have answered */
+int dv_reply_due(const struct call_entry *e, const char *my);
+
 /* RX HISTORY, latest only: @e's caller's entries out of @list (@n of
  * them), the others kept in order; the new count */
 int dv_keep_latest(struct call_entry *list, int n, const struct call_entry *e);

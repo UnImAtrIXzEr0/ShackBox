@@ -36,6 +36,7 @@
 #include "rec_ui.h"
 #include "dv_set_ui.h"
 #include "dv_rpt_ui.h"
+#include "dv_reply_ui.h"
 #include "keys.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -255,7 +256,7 @@ static void on_icon_draw(lv_event_t *e)
 
 /* ------------------------------------------------------------ what the pages hold */
 
-enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD, A_AUDIO, A_RECORD };
+enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD, A_AUDIO, A_RECORD, A_REPLY };
 
 struct tile_def {
     const char *name;
@@ -269,7 +270,7 @@ static const struct tile_def menu_tiles[2][10] = {
       { "SCAN", I_SCAN, A_SCAN }, { "MPAD", I_MPAD, A_MPAD }, { "RECORD", I_RECORD, A_RECORD },
       { "SET", I_SET, A_SET } },
     { { "DV MEMORY", I_DVMEM, A_NONE }, { "CS", I_CS, A_NONE }, { "CD", I_CD, A_HISTORY },
-      { "DV A-RPLY", I_REPLY, A_NONE }, { "DV GW", I_GW, A_NONE }, { "PICTURE", I_PICTURE, A_NONE },
+      { "DV A-RPLY", I_REPLY, A_REPLY }, { "DV GW", I_GW, A_NONE }, { "PICTURE", I_PICTURE, A_NONE },
       { "GPS", I_GPS, A_GPS }, { "DTMF", I_DTMF, A_NONE }, { "DIGITAL", I_PRESET, A_DIGI },
       { "SET", I_SET, A_SET } },
 };
@@ -317,7 +318,7 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 /* ------------------------------------------------------------ the pages */
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
-            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC, P_DVSET, P_DVRPT };
+            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC, P_DVSET, P_DVRPT, P_REPLY };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI)
 
@@ -413,6 +414,7 @@ static void act(enum act a, const char *name)
     case A_MPAD: want(P_MPAD); break;
     case A_AUDIO: want(P_AUDIO); break;
     case A_RECORD: want(P_REC); break;
+    case A_REPLY: want(P_REPLY); break;
     default:
         lv_snprintf(t, sizeof t, "%s: not yet", name);
         menu_ui_note(t);
@@ -658,6 +660,12 @@ static void build_dvrpt(void)
 {
     pg.root = frame(0, "DV REPEATER MONITOR");
     dv_rpt_ui_build(pg.root, BAR_H, wlan_exit);         /* its return: back to SET */
+}
+
+static void build_reply(void)
+{
+    pg.root = frame(0, "DV AUTO REPLY");
+    dv_reply_ui_build(pg.root, BAR_H, gps_exit);        /* back to MENU page 2, as GPS */
 }
 
 static void build_batt(void)
@@ -1061,7 +1069,7 @@ int menu_ui_input(const struct input_event *e)
                 want(P_SET);
         } else if (pg.at == P_FT8 || pg.at == P_CW || pg.at == P_RTTY || pg.at == P_APRS)
             want(P_DIGI);
-        else if (pg.at == P_GPS || pg.at == P_DIGI)
+        else if (pg.at == P_GPS || pg.at == P_DIGI || pg.at == P_REPLY)
             want(P_MENU2);
         else if (pg.at == P_MEM || pg.at == P_SCAN || pg.at == P_METER || pg.at == P_SWR ||
                  pg.at == P_MPAD || pg.at == P_AUDIO || pg.at == P_REC)
@@ -1153,6 +1161,8 @@ void menu_ui_update(int dv)
             dv_set_ui_closed();
         if (pg.at == P_DVRPT)
             dv_rpt_ui_closed();         /* back to the output */
+        if (pg.at == P_REPLY)
+            dv_reply_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1212,6 +1222,8 @@ void menu_ui_update(int dv)
                 build_dvset();
             else if (pg.at == P_DVRPT)
                 build_dvrpt();
+            else if (pg.at == P_REPLY)
+                build_reply();
             else
                 build_list(pg.at);
         }
@@ -1270,4 +1282,6 @@ void menu_ui_update(int dv)
         dv_set_ui_update();
     if (pg.at == P_DVRPT)
         dv_rpt_ui_update();
+    if (pg.at == P_REPLY)
+        dv_reply_ui_update();
 }

@@ -137,6 +137,22 @@ static void test_cfg(void)
     dv_rx_cfg.seq++;
 }
 
+static void test_reply(void)
+{
+    struct call_entry a = entry(CALL_DSTAR, "W1AW", 0, 1), b = a, c = entry(CALL_YSF, "W1AW", 0, 2);
+
+    text(a.text[CALL_T_DST], "N0CALL  ");
+    text(b.text[CALL_T_DST], "CQCQCQ");
+    text(c.text[CALL_T_DST], "N0CALL");
+    CHECK_EQ(dv_reply_due(&a, "N0CALL"), 1);
+    CHECK_EQ(dv_reply_due(&a, "N0CALL/P"), 1);
+    CHECK_EQ(dv_reply_due(&a, "W1AW"), 0);
+    CHECK_EQ(dv_reply_due(&b, "N0CALL"), 0);
+    CHECK_EQ(dv_reply_due(&c, "N0CALL"), 0);    /* D-STAR's only */
+    CHECK_EQ(dv_reply_due(&a, ""), 0);
+    CHECK_EQ(dv_reply_due(0, "N0CALL"), 0);
+}
+
 static void test_rpt(void)
 {
     CHECK_EQ(dv_rpt_input(145250000u, 0), 144650000u);
@@ -155,6 +171,7 @@ static void test_rpt(void)
 int main(void)
 {
     test_rpt();
+    test_reply();
     test_to_me();
     test_sql();
     test_caller();
