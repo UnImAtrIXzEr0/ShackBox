@@ -74,3 +74,19 @@ amateur allocations from 1.9 MHz to 430 MHz.
   licensed in Japan. The segments by emission within each band, the
   500 Hz limit in 1907.5-1912.5 kHz, the 2 kHz limit in 10.12-10.15 MHz
   and the J model's power limits are not modelled.
+
+## SHARC C runtime constants (`src/dsp/rt`)
+
+Not a data file, but the only outside constants in DSPPROG.BIN's runtime:
+the MODE1 bit masks in `crt0.s` (RND32 bit 16 set; bits 0-7, 10, 13-15,
+21-24 cleared), the fixed register values (M5 = M13 = 0, M6 = M14 = 1,
+M7 = M15 = -1, L registers 0), the stack layout (I7 the stack pointer at
+the top word, I6 the frame pointer) and the call sequence.
+
+- **Source:** Analog Devices, *SHARC Processor Programming Reference*,
+  rev 2.4 (82-000500-01), Table A-1 and the Register Listing; *ADSP-21000
+  Family C Tools Manual*, 3rd ed. (1995), sections 3.2.7, 4.2.1 and 4.2.3.
+  Facts about the hardware and the compiler's interface, taken from the
+  documents, not code; the full list is in `src/dsp/rt/README.md`.
+- **Not used:** the sharc-toolchain's own runtime sources (no licence);
+  only their symbol names and section names and sizes were looked at.
