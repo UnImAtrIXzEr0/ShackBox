@@ -99,6 +99,29 @@ plans change.
   SHARC tests pull a simulator from nemanjan00/ic-705 (no license; use as a
   tool only, never copy code).
 
+## Open705 news (develop adfb8e0, read 2026-12-16)
+
+- **Its own FPGA** (PR #16, commit 992620c): an open SystemVerilog design for
+  the Cyclone 10 LP (fpga/, docs/fpga/PLAN.md), written from scratch, stock's
+  bitstream never read. Receive on HF and WFM, the band scope and the TX DAC
+  path through it; `FPGATEST.BIN` on the card starts it, stock's FPGA if it
+  fails. Not the default yet (their steps 10-13: band-by-band receive tests,
+  transmit harmonics and spurs against stock). With it: a 0-32 MHz band
+  scope, WFM RDS, and later WFM stereo, a continuous wide scope and a second
+  receiver. The earlier note "FPGA is Icom's stock bitstream (can't change
+  it)" is out of date.
+- Transmit from 25 MHz up (28 and 50 MHz), 200-400 MHz receive only, RF
+  POWER sets the power, hand-mic PTT, SET > My Station.
+- **PA protection** (PR #28, ce31492): reflected power over 1 W folds the
+  drive back (halved at once over 2 W); PA current over 2.6 A folds back,
+  over 3.2 A ends the transmission; a bubble shows the SWR. Check this
+  against our planned SWR trip before writing a second one: build on it
+  (and add the hard trip-and-latch if still wanted) rather than duplicate.
+- Sub-CPU (STM32L051: PLL, keys, backlight) spec and update protocol
+  documented (docs/ic705/SUBCPU*.md), frame in src/sub, not used yet.
+- New UI: stock-style meter, raised keys, Atkinson Hyperlegible font (SIL
+  OFL). Merge these before the menu/theme redesign.
+
 ## Rules for this repo
 
 - Every mode is a `no_std`, allocation-free crate with host tests. Pure
