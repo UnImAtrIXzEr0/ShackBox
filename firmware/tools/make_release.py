@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+r"""Package the easy-install release: dist/ShackBox-<version>.zip.
+
+    python3 tools/make_release.py --version 0.4.0
+
+Builds nothing: run `python3 build.py --test` first, and build the hooks
+(`sh hook/build.sh`, `DIAG=1 sh hook/build.sh`). The archive is what a
+user unzips and runs shackbox-setup from (docs/INSTALL.md):
+
+    IC-705/BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP   ShackBox's card files (tools/release.py's checks)
+    IC-705/SPLASH.BMP                                  only with --splash (your own picture)
+    shackbox-setup.py, shackbox-setup.bat              makes FPGA.BIN and 705SDB40.dat from the
+                                                       user's own Icom package and lays out the card
+    tools/dsp_split.py, tools/decoder/ (with LICENSE)  what shackbox-setup uses, and the manual way
+    tools/hook/make_dat.py, hook.bin, hook_diag.bin    the hook package tool and our hooks
+    tools/ic705_update.py, tools/eeprom_backup.py      updating over USB/Wi-Fi, the EEPROM backup
+    INSTALL.md, INSTALL.txt, images/                   the guide (docs/INSTALL.md of the repository)
+    THIRD_PARTY_NOTICES.txt, LICENSE.txt, SHA256SUMS.txt
+
+No Icom code or data, ever: every file goes through tools/release.py's
+refusals (Icom's names, the package header, a DSP/FPGA flash image, the
+SHA-256 of Icom's FPGA.BIN and DSPPROG.BIN), and the card files through its
+card checks. Any refusal: no archive is written.
+
+    --card DIR, --add FILE, --splash BMP   as tools/release.py
+    --self-check                           run tools/test_make_release.py
+
+Exit status: 0 written, 1 usage, 2 refused.
+"""
+import argparse
+import hashlib
+import io
+import re
+import sys
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import release  # noqa: E402
+
+REPO = release.REPO                      # firmware/
+TOP = REPO.parent                        # the ShackBox repository
+
+SETUP = REPO / "tools" / "shackbox_setup.py"
+# more files for the user's computer, besides release.TOOLS
+EXTRA_TOOLS = {
+    "tools/hook/hook_diag.bin": REPO / "hook" / "hook_diag.bin",
+    "tools/ic705_update.py": REPO / "tools" / "ic705_update.py",
+    "tools/eeprom_backup.py": TOP / "tools" / "eeprom_backup" / "eeprom_backup.py",
+}
+INSTALL_MD = TOP / "docs" / "INSTALL.md"
+DOCS_DIR = TOP / "docs"
+
+BAT = ("@echo off\r\n"
+       "rem ShackBox setup for Windows: double-click, or run from a command prompt.\r\n"
+       "rem Needs Python 3 from python.org (tick \"Add python.exe to PATH\").\r\n"
+       "py -3 \"%~dp0shackbox-setup.py\" %* 2>nul || python \"%~dp0shackbox-setup.py\" %*\r\n"
+       "pause\r\n")
+IMAGE = re.compile(r"\]\((images/[A-Za-z0-9_.\-/]+\.(?:png|jpg))\)")
+
+
+def images_of(md):
+    """The pictures INSTALL.md shows, in order, each once."""
+    seen = []
+    for m in IMAGE.findall(md):
+        if m not in seen:
+            seen.append(m)
+    return seen
+
+
+def to_text(md):
+    """INSTALL.txt: INSTALL.md for a plain text editor (pictures and links written out)."""
+    t = re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", r"[picture: \2: \1]", md)
+    t = re.sub(r"(?<!!)\[([^\]]+)\]\((https?://[^)]+)\)", r"\1 (\2)", t)
+    t = re.sub(r"(?<!!)\[([^\]]+)\]\(#[^)]+\)", r"\1", t)
+    t = re.sub(r"(?<!!)\[([^\]]+)\]\(([^)]+)\)", r"\1 (\2)", t)
+    t = re.sub(r"<img [^>]*src=\"([^\"]+)\"[^>]*alt=\"([^\"]*)\"[^>]*>", r"[picture: \1: \2]", t)
+    t = t.replace("**", "").replace("`", "")
+    return t.replace("\r\n", "\n").replace("\n", "\r\n")
+
+
+def collect(a):
+    """[(name in the archive, source path, is a card file)] of everything but the made texts."""
+    items = release.collect(a)                     # card files, release.TOOLS, release.DOCS
+    items.append(("shackbox-setup.py", SETUP, False))
+    items += [(n, p, False) for n, p in EXTRA_TOOLS.items()]
+    items.append(("INSTALL.md", INSTALL_MD, False))
+    if INSTALL_MD.is_file():
+        for img in images_of(INSTALL_MD.read_text(encoding="utf-8")):
+            items.append((img, DOCS_DIR / img, False))
+    return items
+
+
+def check(items):
+    """release.check (Icom's files, card files, hook size), plus the diagnostic hook's size."""
+    problems = release.check(items)
+    for name, path, _ in items:
+        if name == "tools/hook/hook_diag.bin" and path.is_file() and path.stat().st_size > release.HOOK_MAX:
+            problems.append("%s: %d bytes, more than the hook's room (%d)" % (name, path.stat().st_size,
+                                                                              release.HOOK_MAX))
+    if not any(n == "INSTALL.md" for n, _, _ in items):
+        problems.append("INSTALL.md: missing")
+    return problems
+
+
+def write_zip(out, version, items):
+    files = []
+    for n, p, is_card in items:
+        data = p.read_bytes()
+        if n == "INSTALL.md":
+            md = data.decode("utf-8").replace("{version}", version)
+            data = md.encode("utf-8")
+            files.append(("INSTALL.txt", to_text(md).encode("utf-8")))
+        files.append(("IC-705/" + n if is_card else n, data))
+    files.append(("shackbox-setup.bat", BAT.encode()))
+    # the made files go through the same refusals as the copied ones
+    for n, d in files:
+        why = release.icom_reasons(n, d)
+        if why:
+            raise SystemExit("make_release: %s: %s" % (n, "; ".join(why)))
+    files.sort(key=lambda f: (not f[0].startswith(("INSTALL", "shackbox-setup")), f[0]))
+    sums = "".join("%s  %s\n" % (hashlib.sha256(d).hexdigest(), n) for n, d in files)
+    files.append(("SHA256SUMS.txt", sums.encode()))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, d in files:
+            info = zipfile.ZipInfo("ShackBox-%s/%s" % (version, n), release.ZIP_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = (0o755 if n.endswith(".py") else 0o644) << 16
+            z.writestr(info, d)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.name + ".part")
+    tmp.write_bytes(buf.getvalue())
+    tmp.replace(out)
+    return files
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--version", help="the release's version, e.g. 0.4.0")
+    ap.add_argument("--card", help="take the card files from this folder")
+    ap.add_argument("--add", action="append", help="one more card file")
+    ap.add_argument("--splash", help="SPLASH.BMP to include (your own picture)")
+    ap.add_argument("--out", default=str(REPO / "dist"), help="where the archive goes (dist/)")
+    ap.add_argument("--self-check", action="store_true", help="run tools/test_make_release.py")
+    a = ap.parse_args(argv)
+    if a.self_check:
+        import test_make_release
+        return test_make_release.main()
+    if not a.version or not release.VERSION.fullmatch(a.version):
+        print("make_release: --version X.Y.Z is needed", file=sys.stderr)
+        return 1
+    items = collect(a)
+    problems = check(items)
+    if problems:
+        print("make_release: refused, no archive written:", file=sys.stderr)
+        for p in problems:
+            print("  " + p, file=sys.stderr)
+        return 2
+    out = Path(a.out) / ("ShackBox-%s.zip" % a.version)
+    files = write_zip(out, a.version, items)
+    print("%s: %d files" % (out, len(files)))
+    for n, d in files:
+        print("  %-40s %9d bytes" % (n, len(d)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
