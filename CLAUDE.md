@@ -639,7 +639,13 @@ Licensing and release:
   be partly done.
 
 - Emergency mode (added 2026-12-16, Bruce's request): one button turns
-  the 705 into an ARES/emergency go-kit radio. Loads the operator's net
+  the 705 into an ARES/emergency go-kit radio. Bruce: start it by pressing
+  a key quickly 4 or 5 times (the count a setting), like a phone's
+  emergency SOS, the POWER key if possible. Check first whether POWER
+  presses reach ShackBox while it runs (the sub-CPU handles keys and
+  power) and that it can't clash with power-off or hold-POWER-for-stock;
+  if not, use another key. Show a short "Emergency mode" screen with a
+  cancel before anything changes, so a pocket press is harmless. Loads the operator's net
   frequencies (a list on the card the operator writes, nothing preset),
   dims the screen and trims power use, shows estimated battery hours
   left, and logs check-ins and messages with GPS time (logbook/ADIF).
