@@ -1,6 +1,6 @@
 # ardop
 
-ARDOP (Amateur Radio Digital Open Protocol) for Shackbox: `no_std`, no heap.
+ARDOP (Amateur Radio Digital Open Protocol) for ShackBox: `no_std`, no heap.
 
 Status and test results are in the crate documentation (`src/lib.rs`) and in
 `docs/FEATURES.md` at the top of the repository. It has been tested against

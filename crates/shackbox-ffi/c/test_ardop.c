@@ -1,4 +1,4 @@
-/* Host check of the ARDOP C interface the way the Shackbox firmware would
+/* Host check of the ARDOP C interface the way the ShackBox firmware would
  * call it: place a call and take the ConReq audio; with nobody answering
  * the call fails after five tries. Then be the called station, hear that
  * ConReq and answer it with a ConAck.

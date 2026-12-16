@@ -1,6 +1,6 @@
 [package]
 name = "ardop"
-description = "no_std ARDOP modem for Shackbox: frame coding, 4FSK/PSK/QAM modulator and demodulator, ARQ state machine"
+description = "no_std ARDOP modem for ShackBox: frame coding, 4FSK/PSK/QAM modulator and demodulator, ARQ state machine"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

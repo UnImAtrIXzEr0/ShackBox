@@ -1,4 +1,4 @@
-//! ARDOP (Amateur Radio Digital Open Protocol) for Shackbox.
+//! ARDOP (Amateur Radio Digital Open Protocol) for ShackBox.
 //!
 //! - [`frames`]: frame type codes and parameters, the frame-type header,
 //!   CRC-16 and CRC-8, session IDs, bandwidth negotiation.

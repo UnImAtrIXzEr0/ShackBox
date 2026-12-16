@@ -1,4 +1,4 @@
-/* ARDOP ARQ for Shackbox (shackbox-modes, crates/ardop and
+/* ARDOP ARQ for ShackBox (shackbox-modes, crates/ardop and
  * crates/shackbox-ffi/src/ardop_if.rs).
  *
  * One ARQ session at a time: connect to or be called by another ARDOP
