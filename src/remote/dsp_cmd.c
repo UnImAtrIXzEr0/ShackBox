@@ -920,6 +920,16 @@ int cmd_bt(int argc, char **argv)
             bt.rx_irqs, bt.rx_bytes);
         say("AF %d, headset AF %d (the AF knob turns the %s), MIC GAIN %d%%\n", radio.volume,
             radio.bt_volume, radio_af_is_bt() ? "headset's" : "speaker's", radio_mic_gain);
+        {
+            /* SET > Bluetooth Set's choices: its AF Output key, the headset picked
+             * (no settings here: BOOT.BIN links this file too) */
+            static const char *const outs[4] = { "AUTO", "SPK", "HEADSET", "BOTH" };
+            int k;
+
+            for (k = 0; k < 6 && !bt_prefer[k]; k++)
+                ;
+            say("AF output %s, headset picked %s\n", outs[radio_audio_out & 3], k < 6 ? "yes" : "none (the first)");
+        }
         if (bt.link_n) {
             say("last link:");
             for (int i = 0; i < bt.link_n; i++)

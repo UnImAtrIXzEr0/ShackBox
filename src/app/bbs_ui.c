@@ -245,8 +245,12 @@ static void on_row(lv_event_t *e)
     int r = a.first + (int)(intptr_t)lv_event_get_user_data(e);
     const struct bbs_head *h;
 
-    if (view != V_MAIL || !(h = mail_row(r)))
+    if (view != V_MAIL) {
+        menu_ui_note("Rows open in the MAIL view");
         return;
+    }
+    if (!(h = mail_row(r)))
+        return;                         /* an empty row */
     if (h->number == a.sel)
         open_msg();                     /* a second touch opens it */
     else

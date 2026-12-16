@@ -72,6 +72,10 @@ static void pick(int i)
 
 static void zoom(int steps)
 {
+    if (!radar_on) {                    /* the list has no scale: say so */
+        menu_ui_note("IN / OUT: the RADAR's range");
+        return;
+    }
     scale = aprs_scale_step(scale, steps);
     aprs_rx_view(RADAR_W, RADAR_H, scale);
 }

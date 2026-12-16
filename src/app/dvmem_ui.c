@@ -175,8 +175,10 @@ static void on_use(lv_event_t *e)
 static void on_group(lv_event_t *e)
 {
     (void)e;
-    if (rpt_file_state() != RPT_F_OK)
+    if (rpt_file_state() != RPT_F_OK) {
+        menu_ui_note("GROUP: no RPT.CSV read");
         return;
+    }
     if (!groups_n) {
         menu_ui_note("No groups in RPT.CSV");
         return;
@@ -192,8 +194,10 @@ static void on_near(lv_event_t *e)
     const struct rpt *list = rpt_file_list(&n);
 
     (void)e;
-    if (rpt_file_state() != RPT_F_OK)
+    if (rpt_file_state() != RPT_F_OK) {
+        menu_ui_note("NEAR: no RPT.CSV read");
         return;
+    }
     if (!near && !gps.fix) {
         menu_ui_note("NEAR: no GPS fix");
         return;

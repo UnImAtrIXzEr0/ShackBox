@@ -25,6 +25,8 @@
 #include "keys.h"
 #include "call_log.h"
 #include "call_ui.h"
+#include "menu_ui.h"
+#include "popup.h"
 #include "voc_cmd.h"
 #include "hotspot.h"
 #include "radio.h"
@@ -190,6 +192,10 @@ static int cmd_ui(int argc, char **argv)
         if (!cmd_inject(argc, argv))
             return CMD_USAGE;
         say("ok\n");
+        return CMD_OK;
+    }
+    if (same_text(argv[0], "page") && argc == 1) {    /* what is open, for tests */
+        say("page %s%s\n", menu_ui_page(), ui_popup_is_open() ? ", popup" : "");
         return CMD_OK;
     }
     if (same_text(argv[0], "warn")) {
@@ -418,8 +424,8 @@ static int cmd_wifi(int argc, char **argv)
 }
 
 const struct remote_command ui_commands[] = {
-    { "ui", "main|debug|demo|nodemo|history|reload [NAME]|default|warn|touch X Y [MS]|key NAME|dial NAME N", 1,
-      "the screen; made-up scope data; the layout file; inputs as if from the panel", cmd_ui },
+    { "ui", "main|debug|demo|nodemo|history|reload [NAME]|default|warn|page|touch X Y [MS]|key NAME|dial NAME N", 1,
+      "the screen; made-up scope data; the layout file; the MENU page open; inputs as if from the panel", cmd_ui },
     { "call", "[show OFF|LINE|CARD]", 0, "the digital voice call now, or the last (drivers/call_rx.c); how it shows", cmd_call },
     { "refcal", "[start|stop|meas]", 0, "the reference's calibration; meas: a carrier near here, measured (refcal.c)", cmd_refcal },
     { "smeter", "", 0, "the S-meter: the DSP's field, stock's S value, dB over S9 (radio.c)", cmd_smeter },

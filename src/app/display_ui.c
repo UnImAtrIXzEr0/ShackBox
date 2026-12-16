@@ -99,6 +99,10 @@ static void on_light(lv_event_t *e)
             pct = (display_pct(lcd_backlight_level()) + STEP / 2) / STEP * STEP;
         else
             pct += k == K_UP ? STEP : -STEP;
+        if (display_backlight >= 0 && (pct < 0 || pct > 100)) {
+            menu_ui_note(pct > 100 ? "Backlight: at 100%" : "Backlight: at 0%");
+            return;
+        }
         display_backlight = pct < 0 ? 0 : pct > 100 ? 100 : pct;
     }
     save();

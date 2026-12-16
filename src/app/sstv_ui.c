@@ -132,6 +132,8 @@ static void on_picture(lv_event_t *e)
     (void)e;
     if (v.viewing)
         show_file(v.sel + 1 < v.s.n ? v.sel + 1 : 0);
+    else
+        menu_ui_note("VIEW: the saved pictures");
 }
 
 static void on_return(lv_event_t *e)
