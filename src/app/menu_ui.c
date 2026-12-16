@@ -23,6 +23,7 @@
 #include "bbs_ui.h"
 #include "hell_ui.h"
 #include "sstv_ui.h"
+#include "dmm_ui.h"
 #include "home_ui.h"
 #include "others_ui.h"
 #include "display_ui.h"
@@ -343,7 +344,7 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
             P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC,
             P_DVM, P_DVMODE, P_CS, P_DVMEM, P_DVSET, P_DVRPT, P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_BBS, P_HELL, P_SSTV, P_HOME, P_WSPR,
-            P_MYST, P_WORLD };
+            P_MYST, P_WORLD, P_DMM };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI \
                     || (p) == P_DVM || (p) == P_MYST)
@@ -360,6 +361,7 @@ static const struct { const char *name, *what; enum page page; } digi_modes[] = 
     { "SSTV", "Martin receive; send locked", P_SSTV },
     { "HOME", "DTMF to Wi-Fi; receive only", P_HOME },
     { "CLOCK", "world map, gray line, heard", P_WORLD },
+    { "DMM", "multimeter via Wi-Fi bridge", P_DMM },
 };
 #define N_DIGI ((int)(sizeof digi_modes / sizeof digi_modes[0]))
 
@@ -652,6 +654,13 @@ static void build_home(void)
 {
     pg.root = frame(0, "HOME");
     home_ui_build(pg.root, BAR_H, digi_exit);
+}
+
+/* MENU > DIGITAL > DMM: a Bluetooth multimeter through a Wi-Fi bridge */
+static void build_dmm(void)
+{
+    pg.root = frame(0, "DMM");
+    dmm_ui_build(pg.root, BAR_H, digi_exit);
 }
 
 /* MENU > DIGITAL > CLOCK: the world map; its return (and EXIT): the radio's screen */
@@ -1353,6 +1362,8 @@ int menu_ui_input(const struct input_event *e)
                 dvmode_ui_dial(counts / 4);
             else if (pg.at == P_PIC)
                 pic_ui_dial(counts / 4);
+            else if (pg.at == P_DMM)
+                dmm_ui_dial(counts / 4);        /* the alarm limit picked */
             else if (IS_LIST(pg.at))
                 list_move(counts / 4);
         }
@@ -1410,6 +1421,8 @@ int menu_ui_input(const struct input_event *e)
             ;                           /* the keyboard or the RX>CS list closed first */
         else if (pg.at == P_DTMF && dtmf_ui_back())
             ;                           /* the keypad closed first */
+        else if (pg.at == P_DMM && dmm_ui_back())
+            ;                           /* the alarm limit let go first */
         else if (pg.at == P_TIME || pg.at == P_FUNC || pg.at == P_MYST || is_set_page(pg.at))
             want(P_SET);
         else if (pg.at == P_REF)
@@ -1425,7 +1438,7 @@ int menu_ui_input(const struct input_event *e)
             if (!sstv_ui_back())        /* the saved pictures first */
                 want(P_DIGI);
         } else if (pg.at == P_FT8 || pg.at == P_CW || pg.at == P_RTTY || pg.at == P_APRS || pg.at == P_BBS ||
-                   pg.at == P_HELL || pg.at == P_HOME || pg.at == P_WSPR)
+                   pg.at == P_HELL || pg.at == P_HOME || pg.at == P_WSPR || pg.at == P_DMM)
             want(P_DIGI);
         else if (pg.at == P_WORLD)
             close_all();                /* the world map: straight back to the radio */
@@ -1559,6 +1572,8 @@ void menu_ui_update(int dv)
             hotspot_ui_closed();
         if (pg.at == P_WORLD)
             world_ui_closed();
+        if (pg.at == P_DMM)
+            dmm_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1644,6 +1659,8 @@ void menu_ui_update(int dv)
                 build_hotspot();
             else if (pg.at == P_WORLD)
                 build_world();
+            else if (pg.at == P_DMM)
+                build_dmm();
             else
                 build_list(pg.at);
         }
@@ -1728,4 +1745,7 @@ void menu_ui_update(int dv)
         hotspot_ui_update();
     if (pg.at == P_WORLD)
         world_ui_update();
+    if (pg.at == P_DMM)
+        dmm_ui_update();
+    dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }
