@@ -1,0 +1,171 @@
+/* The RTTY receive page: see rtty_ui.h */
+#include <string.h>
+#include "dig_rx.h"
+#include "dig_tune.h"
+#include "dig_ui.h"
+#include "rtty_ui.h"
+#include "theme.h"
+
+#define SPAN_HZ  3000                   /* across the waterfall */
+#define STEP_HZ  10                     /* a MULTI step */
+#define SNAP     4                      /* a touch: the signal this many bins either side */
+#define SNAP_MIN10 60                   /* .. 6 dB over the floor */
+#define KEY_H    34
+#define KEY_DY   37
+
+/* kept while the radio is on (not saved): as last left. 2125 Hz mark,
+ * 170 Hz shift, space above: the amateur custom, in LSB */
+static int mark = 2125, shift_i, baud_i, rev, usos = 1;
+
+static struct {
+    struct dig_page p;
+    lv_obj_t *mark_line, *space_line, *shift_val, *baud_val, *rev_val, *uos_val;
+    int mark_shown, space_shown, keys_shown, sig_shown;
+} r;
+
+static void start(void)
+{
+    struct dig_rtty_cfg cfg;
+
+    mark = dig_rtty_mark(mark, dig_shift_hz[shift_i], rev);
+    cfg.baud = baud_i;
+    cfg.mark_hz = mark;
+    cfg.shift_hz = dig_shift_hz[shift_i];
+    cfg.reverse = rev;
+    cfg.usos = usos;
+    dig_rx_rtty(&cfg);
+}
+
+static void on_shift(lv_event_t *e)
+{
+    (void)e;
+    shift_i = (shift_i + 1) % DIG_SHIFTS;
+    start();
+}
+
+static void on_baud(lv_event_t *e)
+{
+    (void)e;
+    baud_i = (baud_i + 1) % DIG_BAUDS;
+    start();
+}
+
+static void on_rev(lv_event_t *e)
+{
+    (void)e;
+    rev = !rev;
+    start();
+}
+
+static void on_uos(lv_event_t *e)
+{
+    (void)e;
+    usos = !usos;
+    start();
+}
+
+static void on_clear(lv_event_t *e)
+{
+    (void)e;
+    dig_rx_clear();
+}
+
+/* a touch on the waterfall: the mark on the signal there */
+static void on_wf(lv_event_t *e)
+{
+    int bin = DIG_HZ_BIN(dig_page_touch_hz(&r.p));
+
+    (void)e;
+    bin = dig_snap(r.p.db, r.p.bins, bin, SNAP, r.p.floor10, SNAP_MIN10);
+    mark = DIG_BIN_HZ(bin);
+    start();
+}
+
+void rtty_ui_build(lv_obj_t *root, int top, void (*exit)(void))
+{
+    static const char *const scale[4] = { "0", "1 kHz", "2 kHz", "3 kHz" };
+
+    memset(&r, 0, sizeof r);
+    dig_page_build(&r.p, root, top, exit, SPAN_HZ, scale, DIG_RTTY_LO);
+    lv_obj_add_event_cb(r.p.wf, on_wf, LV_EVENT_CLICKED, 0);
+    r.space_line = dig_page_line(&r.p, UI_CYAN);
+    r.mark_line = dig_page_line(&r.p, UI_AMBER);
+    dig_page_key(&r.p, top + 2, KEY_H, on_shift, "SHIFT", &r.shift_val);
+    dig_page_key(&r.p, top + 2 + KEY_DY, KEY_H, on_baud, "BAUD", &r.baud_val);
+    dig_page_key(&r.p, top + 2 + 2 * KEY_DY, KEY_H, on_rev, "REV", &r.rev_val);
+    dig_page_key(&r.p, top + 2 + 3 * KEY_DY, KEY_H, on_uos, "UOS", &r.uos_val);
+    dig_page_key(&r.p, top + 2 + 4 * KEY_DY, KEY_H, on_clear, "CLEAR", 0);
+    dig_page_return(&r.p, top + 190);
+    r.mark_shown = r.space_shown = r.keys_shown = r.sig_shown = -1;
+    start();
+}
+
+static void on_off(lv_obj_t *l, int on)
+{
+    lv_label_set_text(l, on ? "ON" : "OFF");
+    lv_obj_set_style_text_color(l, ui_c(on ? UI_CYAN : UI_DIM), 0);
+}
+
+void rtty_ui_update(void)
+{
+    struct dig_rx_status s;
+    const char *problem;
+    int space = dig_space_hz(mark, dig_shift_hz[shift_i], rev);
+    int keys = ((shift_i * DIG_BAUDS + baud_i) * 2 + rev) * 2 + usos;
+    char t[96];
+    int sig;
+
+    if (!r.p.root)
+        return;
+    dig_page_update(&r.p);
+    dig_rx_status(&s);
+    if (mark != r.mark_shown) {
+        r.mark_shown = mark;
+        dig_page_line_at(&r.p, r.mark_line, mark);
+    }
+    if (space != r.space_shown) {
+        r.space_shown = space;
+        dig_page_line_at(&r.p, r.space_line, space);
+    }
+    if (keys != r.keys_shown) {
+        r.keys_shown = keys;
+        lv_label_set_text_fmt(r.shift_val, "%d", dig_shift_hz[shift_i]);
+        lv_label_set_text(r.baud_val, dig_baud_name[baud_i]);
+        on_off(r.rev_val, rev);
+        on_off(r.uos_val, usos);
+    }
+    sig = s.mode == DIG_RTTY && s.signal;
+    lv_snprintf(t, sizeof t, "%s Bd    mark %d Hz    space %d Hz    %s", dig_baud_name[baud_i], mark,
+                space, sig ? "SIGNAL" : "");
+    dig_page_set(r.p.info, r.p.info_shown, t);
+    if (sig != r.sig_shown) {
+        r.sig_shown = sig;
+        lv_obj_set_style_text_color(r.p.info, ui_c(sig ? UI_GREEN : UI_FG), 0);
+    }
+    problem = dig_page_radio_problem(1);
+    if (problem)
+        lv_snprintf(t, sizeof t, "%s", problem);
+    else if (s.mode != DIG_RTTY)
+        lv_snprintf(t, sizeof t, "Starting the decoder");
+    else if (s.bad)
+        lv_snprintf(t, sizeof t, "The decoder refused these tones: move the mark");
+    else if (!s.signal)
+        lv_snprintf(t, sizeof t, "No tone pair: touch the mark on the waterfall, or MULTI");
+    else
+        lv_snprintf(t, sizeof t, "Tones heard. No text? Try REV, another shift or baud");
+    dig_page_set(r.p.status, r.p.status_shown, t);
+}
+
+void rtty_ui_dial(int steps)
+{
+    if (!r.p.root)
+        return;
+    mark += steps * STEP_HZ;
+    start();
+}
+
+void rtty_ui_closed(void)
+{
+    r.p.root = 0;
+    dig_rx_off();
+}
