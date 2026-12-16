@@ -45,8 +45,21 @@
 #define PMCTL1    0x2001
 #define TWIMADDR  0x441C        /* TWI (I2C) master: the device address */
 #define TWIMCTL   0x4414        /*   control: start, byte count */
+#define TWIMSTAT  0x4418        /*   master status (below) */
 #define TWIIRPTL  0x4420        /*   status: bit 4 MCOM, the write is done */
 #define TXTWI8    0x4480        /*   transmit FIFO, a byte */
+/* TWIMSTAT's error bits, each sticky until a 1 is written to it (W1C):
+   bit 1 TWILOST (arbitration lost), 2 TWIANAK (address not acknowledged),
+   3 TWIDNAK (data not acknowledged), 4 TWIRERR, 5 TWIWERR (buffer read,
+   write error). Bits 0 and 6..8 (in progress, SDA and SCL sense, bus
+   busy) are read only. TWIMSTAT is at 0x4418. [ADSP-214xx SHARC Processor
+   Hardware Reference, rev 0.3 (82-000469-01), Appendix A "Registers
+   Reference", "Master Status Register (TWIMSTAT)": Figure A-150 and
+   Table A-141, pp. A-260..A-262; the address in the TWI register list,
+   p. A-296. TWIIRPTL's bit 5 TWIMERR: "the conditions surrounding the
+   error are indicated by the master status register (TWIMSTAT)", Table
+   A-144, p. A-266.] */
+#define TWIMSTAT_ERRS 0x3E
 #define IISP4B    0x0844        /* SPORT4B DMA index: the next word's offset */
 
 int buf_a[NBUF];
@@ -266,13 +279,21 @@ void delay(int n)
 
 /* One register write to the codec on the TWI (address already in TWIMADDR):
    v = register << 8 | data. Waits for MCOM with a time-out, counted in
-   twi_err; then the stock program's pause. */
+   twi_err; then the stock program's pause.
+
+   TWIMSTAT's error bits are cleared first: they stay set until cleared,
+   so without that one NAK early on (an absent codec, or a write before a
+   codec was ready) showed in every later write's twi_last. With either
+   set-up twi_last was 00700144 on an AK4951 radio [HW]: TWIMERR in
+   TWIIRPTL and TWIANAK in TWIMSTAT, though the writes worked; stale bits
+   would explain it [inferred]. Now twi_last is the last write's own. */
 void board_codec(int v)
 {
   int n;
 
   REG(0x4428) = 0x11;           /* TWIFIFOCTL: flush the transmit FIFO */
   REG(0x4428) = 0x10;
+  REG(TWIMSTAT) = TWIMSTAT_ERRS;        /* W1C: the sticky errors cleared */
   REG(TWIIRPTL) = 0xF0;
   REG(TXTWI8) = v >> 8;
   REG(TXTWI8) = v & 0xFF;
@@ -286,7 +307,7 @@ void board_codec(int v)
                                    without it the bus stayed busy, SDA
                                    low, and later writes went nowhere
                                    [HW] */
-  twi_last = REG(TWIIRPTL) << 16 | (REG(0x4418) & 0xFFFF);   /* TWIMSTAT */
+  twi_last = REG(TWIIRPTL) << 16 | (REG(TWIMSTAT) & 0xFFFF);
   REG(TWIIRPTL) = 0xF0;         /* clear MCOM, MERR, TXINT, RXINT */
   delay(24000);
 }
