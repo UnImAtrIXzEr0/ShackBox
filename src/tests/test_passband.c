@@ -114,10 +114,36 @@ static void radio_side(void)
     rf(0x2042D088u, 1, 2125, -1275, 1125);
 }
 
+/* TBW: the 22 word's low byte; the edges as the SHARC reads them */
+static void tbw(void)
+{
+    int lo, hi;
+
+    /* stock's three bytes [VM] */
+    CHECK_EQ(passband_tbw_word(0x22000013u, PASSBAND_TBW_WIDE), 0x22000013u);
+    CHECK_EQ(passband_tbw_word(0x22000013u, PASSBAND_TBW_MID), 0x22000019u);
+    CHECK_EQ(passband_tbw_word(0x22010113u, PASSBAND_TBW_NAR), 0x2201011Cu);
+    CHECK_EQ(passband_tbw_word(0x22010113u, 7), 0x22010119u);      /* not valid: MID */
+    CHECK_EQ(passband_tbw_word(0x22010113u, -1), 0x22010119u);
+    passband_tbw_edges(0x22000013u, &lo, &hi);
+    CHECK_EQ(lo, 100);
+    CHECK_EQ(hi, 2900);
+    passband_tbw_edges(0x22000019u, &lo, &hi);
+    CHECK_EQ(lo, 300);
+    CHECK_EQ(hi, 2700);
+    passband_tbw_edges(0x2200001Cu, &lo, &hi);
+    CHECK_EQ(lo, 500);
+    CHECK_EQ(hi, 2500);
+    passband_tbw_edges(0x22000000u, &lo, &hi);  /* no bit 4: MID */
+    CHECK_EQ(lo, 300);
+    CHECK_EQ(hi, 2700);
+}
+
 int main(void)
 {
     words();
     radio_side();
     steps();
+    tbw();
     return check_done("test_passband");
 }

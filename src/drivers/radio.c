@@ -23,6 +23,7 @@
 #include "log.h"
 #include "pins.h"
 #include "passband.h"
+#include "play_tx.h"
 #include "radio.h"
 #include "rf.h"
 #include "scope_rx.h"
@@ -180,9 +181,43 @@ volatile int radio_sub_readings = 1;
  * microphone was not heard even in FM [HW, the user, 2026-12-12]. */
 static int ptt_src = -1;
 
+/* radio_tx_audio_source(): the source asked for, -1 none (then the
+ * microphone or the headset, as above). Never anything else while
+ * TX_AUDIO_ARM_ENABLED is 0. */
+static volatile int tx_audio_src = -1;
+
+int radio_tx_audio_source(int src)
+{
+#if TX_AUDIO_ARM_ENABLED
+    if (src != RADIO_TX_AUDIO_AUTO && src != RADIO_TX_AUDIO_MIC && src != RADIO_TX_AUDIO_HEADSET
+        && src != RADIO_TX_AUDIO_USB && src != RADIO_TX_AUDIO_ARM)
+        return -1;
+    if (src == RADIO_TX_AUDIO_ARM && tx_audio_src != RADIO_TX_AUDIO_ARM)
+        play_audio_start();             /* the ring zeroed, sound from now */
+    tx_audio_src = src;                 /* radio_poll() sends 7B (bt_audio_words) */
+    return 0;
+#else
+    (void)src;
+    return -1;
+#endif
+}
+
+int radio_tx_audio_feed(const int16_t *s, int n)
+{
+#if TX_AUDIO_ARM_ENABLED
+    if (tx_audio_src != RADIO_TX_AUDIO_ARM)
+        return -1;
+    return play_audio_put(s, n);
+#else
+    (void)s;
+    (void)n;
+    return -1;
+#endif
+}
+
 static void bt_audio_words(void)
 {
-    int src = ptt_src >= 0 ? ptt_src : bt.audio ? 2 : 0;
+    int src = tx_audio_src >= 0 ? tx_audio_src : ptt_src >= 0 ? ptt_src : bt.audio ? 2 : 0;
     int out = radio_audio_out ? radio_audio_out : bt.audio ? 2 : 1;
 
     if (!bt.audio && out == 2)
@@ -190,7 +225,8 @@ static void bt_audio_words(void)
     if (src != bt_src_sent) {
         cmd(0x7B000000u | (uint32_t)src);
         bt_src_sent = src;
-        LOGI("TX audio from the %s", src ? "Bluetooth headset" : "microphone");
+        LOGI("TX audio from the %s", src == 4 ? "ARM" : src == 3 ? "USB codec (PC)"
+             : src ? "Bluetooth headset" : "microphone");
     }
     if (out != bt_out_sent) {
         cmd(0x77000000u | (uint32_t)out);
@@ -778,18 +814,25 @@ static uint32_t func_word(int mode)
 volatile int radio_ssb_hpf, radio_ssb_lpf;
 volatile int radio_want_passband;
 uint32_t radio_passband;
+/* SSB's TX bandwidth (passband.h PASSBAND_TBW_...), in the 22 word's low
+ * byte; MID, the 300..2700 Hz our SHARC program always sent, until a UI
+ * sets it (none does yet) */
+volatile int radio_ssb_tbw = PASSBAND_TBW_MID;
 
 /* the filter's 20/21 word (in SSB with the HPF / LPF), then 22 (FM-N for
- * FM's FIL2 and FIL3) */
+ * FM's FIL2 and FIL3; in SSB with the TBW) */
 static void filter_words(int mode, int f)
 {
     uint32_t w = modes[mode].filter[f];
+    uint32_t code = f && modes[mode].code_narrow ? modes[mode].code_narrow : modes[mode].code;
 
-    if (mode == RADIO_LSB || mode == RADIO_USB)
+    if (mode == RADIO_LSB || mode == RADIO_USB) {
         w = passband_word(w, radio_ssb_hpf, radio_ssb_lpf);
+        code = passband_tbw_word(code, radio_ssb_tbw);
+    }
     cmd(w);
     radio_passband = w;
-    cmd(f && modes[mode].code_narrow ? modes[mode].code_narrow : modes[mode].code);
+    cmd(code);
 }
 
 int radio_rx_passband(int *lo, int *hi)

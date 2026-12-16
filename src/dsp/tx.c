@@ -23,11 +23,16 @@
    - AM: a 3 kHz low-pass; z = PEAK (1 + m a) / 2: the carrier at half
      the peak, 100 % at |a| = 1.
    - USB, LSB: the Weaver method, as ssb.c's receiver in reverse: the
-     audio shifted down by fa = 1500 Hz, low-passed to 1200 Hz (I and Q),
-     then up by fa: the upper sideband, audio f at +f, 300..2700 Hz of
-     the audio. LSB is its conjugate, audio f at -f. (Shifting down by
+     audio shifted down by fa, low-passed to half the passband (I and
+     Q), then up by fa: the upper sideband, audio f at +f, lo..hi of the
+     audio, fa = (lo + hi) / 2, lo and hi by the TBW (tx_tbw(): MID
+     300..2700, fa 1500, the low-pass 1200 Hz, unless the ARM says
+     otherwise). LSB is its conjugate, audio f at -f. (Shifting down by
      fa instead, as before, put f at f - 3000 Hz: the lower sideband but
-     upside down, 1 kHz at -2 kHz [HackRF, 2026-12-12].) Peak PEAK.
+     upside down, 1 kHz at -2 kHz [HackRF, 2026-12-12].) A full-scale
+     tone gives |z| = PEAK; then the peak limiter (txlim.c) keeps |z| at
+     most its ceiling, LIM_CEIL = PEAK unless the bench word below sets
+     another.
    - CW, CW-R, RTTY, RTTY-R: a carrier (key down for as long as the
      transmit bit is on; RTTY's mark), level FM_LEVEL.
    - The digital voice modes: the ARM's frequency (armlink.c link_tx()),
@@ -42,6 +47,10 @@
      7E 03 LLLL   in any mode, the transmit IF itself: e^(j 2 pi f t)
                   at level L, f the tone's (7D), to measure the
                   transmitter's passband with its power meter
+     7E 10 LLLL   (not a signal) SSB's limiter ceiling, |z| at most
+                  LLLL / 32768 of full scale, up to LIM_CEIL_MAX;
+                  7E 10 0000 back to LIM_CEIL (txlim.h). For the
+                  bench's two-tone test only: the ARM never sends it.
      7D ffffff    the tone, Hz (signed 24 bits: below the carrier for
                   7E 03) */
 
@@ -49,6 +58,7 @@
 #include "rx.h"
 #include "filt.h"
 #include "armlink.h"
+#include "txlim.h"
 
 #define PI 3.14159265f
 #define FM_LEVEL 0.25f
@@ -58,7 +68,18 @@
 /* The microphone's gain: its codec has 21 dB in front (board.c's set-up,
    as stock's); this is a guess, not yet set by ear [open]. */
 #define MIC_GAIN 10.0f
+/* The ARM's sound (the 7B word's source 4, txsrc.c): a fixed data level
+   instead, no MIC GAIN: its full scale a full-scale tone, |z| = PEAK in
+   SSB, the limiter's ceiling (so a single tone up to full scale is not
+   limited; multi-tone peaks above it are). */
+#define DATA_GAIN 1.0f
+static int data_src;            /* tx_source(): the ARM's sound */
 static float mic1, mic_hp;      /* the high-pass's last input, output */
+
+void tx_source(int src)
+{
+  data_src = src == 4;
+}
 
 static int test;                /* 0, 1 tone, 2 two tones */
 static float test_level;
@@ -81,6 +102,10 @@ static int dv;                  /* a digital voice mode transmits */
 
 void tx_test(int w)
 {
+  if (((w >> 16) & 0xFF) == 0x10) {     /* the limiter's ceiling */
+    lim_ceiling((float)(w & 0xFFFF) / 32768.0f);
+    return;
+  }
   test = (w >> 16) & 0xFF;
   test_level = (float)(short)(w & 0xFFFF) / 32768.0f;
   nco_set(&tone_b, 1900.0f);
@@ -102,15 +127,48 @@ void tx_tone(int w)
   nco_set(&tone_a, (float)w);
 }
 
+/* SSB's TX bandwidth (TBW): the 22 word's low byte, which stock's ARM
+   sends with the mode [VM: WIDE 13, MID 19, NAR 1C; docs/ic705/DSP.md,
+   "NB and NR levels, TBW, COMP"]. Read as bits 3..2 the low edge's
+   index in 100, 200, 300, 500 Hz and bits 1..0 the high edge's in 2500,
+   2700, 2800, 2900 Hz [inferred there: the IC-705's TBW menu offers
+   those edges, and its defaults WIDE 100-2900, MID 300-2700, NAR
+   500-2500 are what the three bytes give; the menu itself was not
+   opened]. A byte without bit 4, or none yet: MID, the 300-2700 Hz this
+   transmitter always had. Taken at each transmission's start.
+   Host-measured (src/tests/test_ssb_tx.c): the edges within 0.01 dB of
+   the centre, -6 dB some 30 Hz outside them, 80 dB down from 1.31 times
+   the low-pass's cut-off about fa. A Weaver limit: audio f's image is
+   2 lo from the passband's edge at baseband, so the lowest audio of a
+   wide TBW is poorly kept off the other sideband: WIDE's 100 Hz -35 dBc,
+   200 Hz -50 dBc (MID's 300 Hz -94 dBc); from lo + 250 Hz up all three
+   are about -80 dBc. */
+static const float tbw_lo[4] = { 100.0f, 200.0f, 300.0f, 500.0f };
+static const float tbw_hi[4] = { 2500.0f, 2700.0f, 2800.0f, 2900.0f };
+static float ssb_lo = 300.0f, ssb_hi = 2700.0f;
+
+void tx_tbw(int w)
+{
+  int b = w & 0xFF;
+
+  if ((b & 0xF0) != 0x10)
+    b = 0x19;                   /* MID */
+  ssb_lo = tbw_lo[(b >> 2) & 3];
+  ssb_hi = tbw_hi[b & 3];
+}
+
 /* The set-up for @mode, at the start of a transmission */
 static void tx_reset(int mode)
 {
+  float fa = 0.5f * (ssb_lo + ssb_hi);  /* SSB: the passband's centre */
+
   mode_now = mode;
   lp_design(&lp_a, 3000.0f);
-  lp_design(&lp_i, 1200.0f);
+  lp_design(&lp_i, 0.5f * (ssb_hi - ssb_lo));
   lp_copy(&lp_q, &lp_i);
-  nco_set(&down, -1500.0f);
-  nco_set(&up, 1500.0f);
+  nco_set(&down, -fa);
+  nco_set(&up, fa);
+  lim_reset();
   pre1 = 0.0f;
   phase = 0.0f;
   dev = (mode == RX_FMN ? 2500.0f : 5000.0f) / FS;
@@ -152,10 +210,10 @@ static float audio(float mic)
     return 0.5f * test_level * (tone_a.c + tone_b.c);
   }
   /* the microphone: its codec's DC offset out (a high-pass at about
-     40 Hz), then MIC_GAIN */
+     40 Hz), then MIC_GAIN; the ARM's sound the same, at DATA_GAIN */
   mic_hp = mic - mic1 + 0.995f * mic_hp;
   mic1 = mic;
-  return MIC_GAIN * mic_hp;
+  return (data_src ? DATA_GAIN : MIC_GAIN) * mic_hp;
 }
 
 void tx_frame(int on, int mode, float mic, float *si, float *sq)
@@ -169,6 +227,8 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
   if (on ? ramp < RAMP_N : ramp > 0) {
     ramp += on ? 1 : -1;
     env = 0.5f - 0.5f * cos_(PI * (float)ramp / (float)RAMP_N);
+    if (ramp == RAMP_N)
+      env = 1.0f;               /* cos_(PI) is -1 only to 2e-5: not over 1 */
   }
   a = audio(mic);               /* always: the high-pass settled at the start */
   if (ramp == 0) {
@@ -200,6 +260,7 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
     p = zi * up.c - zq * up.s;  /* then up by fa: USB */
     zq = 2.0f * PEAK * (zi * up.s + zq * up.c);
     zi = 2.0f * PEAK * p;
+    lim_run(&zi, &zq);          /* |z| at most the ceiling (txlim.c) */
     if (mode_now == RX_LSB)
       zq = -zq;                 /* LSB: USB's conjugate */
     break;

@@ -32,6 +32,8 @@
                 the ARM's frequency to tx.c (their protocols and
                 vocoders run on the ARM, src/modes)
        tx.c     the transmitter's modulators
+       txlim.c  SSB's peak limiter
+       txsrc.c  the transmit source 4: the ARM's sound, faded
        fcal.c   the carrier's IQ for the ARM's reference calibration
 
    g21k's C: int and float are 32 bits, C89 (declarations first). */
@@ -45,6 +47,7 @@
 #include "status.h"
 #include "armlink.h"
 #include "fcal.h"
+#include "txsrc.h"
 
 /* Read by tools/sharc/test_dsp_boot.py through the build's symbol dump:
    keep their names. */
@@ -152,6 +155,7 @@ static void receiver_word(int w)
   if (top == 0x22) {
     int mode = (w >> 8) & 0xFF;
 
+    tx_tbw(w);                  /* tt: the transmitter's (tx.c) */
     if (mode != setup.mode) {
       setup.mode = mode;
       setup_changed = 1;
@@ -229,23 +233,32 @@ static int mic_at;              /* the frame now in buf_m and buf_u */
 
 /* The transmit audio's source, the word 7B 00 00 ss: 0 the microphone
    (buf_m slot 1), 2 and 3 the USB codec's ADC (buf_u slot 0, 1: the
-   Bluetooth headset and the PC). The 7C probe shows the same choice. */
+   Bluetooth headset and the PC), 4 the ARM's sound on DCR_PLAY (tag 1,
+   play_take()) through txsrc.c's delay and fades (arm_src); 1, 5..7 the
+   microphone. The 7C probe shows the same choice. */
 static int tx_src;
+static float arm_src;           /* this frame's sample of source 4 (txsrc.c) */
+static int to_word(float x);
 
 static int src_word(void)
 {
-  return tx_src >= 2 ? buf_u[mic_at + (tx_src & 1)] : buf_m[mic_at + 1];
+  if (tx_src == TXSRC_ARM)
+    return to_word(arm_src);
+  return tx_src == 2 || tx_src == 3 ? buf_u[mic_at + (tx_src & 1)] : buf_m[mic_at + 1];
 }
 
 /* The source's level, before tx.c's MIC_GAIN: MIC GAIN (mic_level), and
    for the Bluetooth headset the word 76 00 gg gg against the microphone,
    gggg / 256 (0.1 gave FM too little deviation [HW, the user]; the ARM
-   does not send it: 1, as stock's one MIC GAIN for both) */
+   does not send it: 1, as stock's one MIC GAIN for both). The ARM's
+   sound: 1, a fixed level (tx.c DATA_GAIN in place of MIC_GAIN). */
 static float bt_gain = 1.0f;
 
 static float src_gain(void)
 {
-  return (tx_src >= 2 ? bt_gain : 1.0f) * mic_level;
+  if (tx_src == TXSRC_ARM)
+    return 1.0f;
+  return (tx_src == 2 || tx_src == 3 ? bt_gain : 1.0f) * mic_level;
 }
 
 /* Where the receive audio goes, the word 77 00 00 0o: bit 0 the speaker,
@@ -295,9 +308,10 @@ static void command(int w)
     REG(iop_addr) = iop_hi << 24 | (w & 0xFFFFFF);
   else if (top == 0x78)
     board_codec(w & 0xFFFF);    /* ours, debugging: a codec register */
-  else if (top == 0x7B)
-    tx_src = w & 3;             /* ours: the transmit audio's source */
-  else if (top == 0x74)
+  else if (top == 0x7B) {       /* ours: the transmit audio's source */
+    tx_src = w & 7;
+    tx_source(tx_src);
+  } else if (top == 0x74)
     tx_force(w);                /* ours, a test (tx.h) */
   else if (top == 0x75)
     loopback = w & 1;           /* ours, a test: the transmitter into the receiver */
@@ -406,6 +420,8 @@ static void play_take(int rd)
   } else {
     play_dbg[1] = 0;
   }
+  /* the transmit source 4: the sound, faded and delayed (txsrc.c) */
+  arm_src = txsrc_frame(tx_src == TXSRC_ARM, ((w >> 8) & 0xFF) == 1, play_dbg[1]);
 }
 
 /* The audio a frame plays: the machine's (a), or in a digital mode with
