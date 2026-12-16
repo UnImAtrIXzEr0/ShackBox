@@ -34,9 +34,10 @@ recordings; "radio" means it has run on an IC-705.
 | AX.25 connected mode, packet BBS | `ax25link`, `bbs` | PC only, over simulated lossy channels and through our own AFSK modem; never against another vendor's station. |
 | Feld Hell, FM Hell | `hell` | PC, synthetic. A real Feld Hell recording showed shapes but was not read as text. |
 | SSTV Martin M1/M2 | `sstv` | PC, synthetic only. The format is from memory of the published descriptions and has not been checked against a real station or program. |
+| ARDOP (ARQ, 200 to 2000 Hz) | `ardop` | PC, synthetic: our modem and ARQ against themselves only. Never tried against ardopcf, Winlink or any other ARDOP station, so interoperation is unverified (the Reed-Solomon conventions are assumed). No 600 baud FM frames. |
 | Mode detector | `detect` | PC, synthetic; a short survey on real samples. It only guesses: the screen may offer a mode, never switch or transmit on it. |
 
-Receiving SSB modes (FT8, FT4, WSPR, CW, RTTY, Hell, SSTV, the detector)
+Receiving SSB modes (FT8, FT4, WSPR, CW, RTTY, Hell, SSTV, ARDOP, the detector)
 needs receive audio on the ARM; `audio` fans one audio feed out to several
 decoders at their own rates. FT8, FT4 and WSPR receive share one work area
 (`shackbox_rxmode.h`), claimed by one mode at a time.
@@ -53,6 +54,7 @@ decoders at their own rates. FT8, FT4 and WSPR receive share one work area
 | CW keyer | `cw` | Timing done; the key-line driver is not. Locked. |
 | Packet BBS, AX.25 | `bbs`, `ax25link` | Built; band-locked (default 6 m and up; HF off until the operator adds ranges), sends station ID. Locked. |
 | Feld Hell, SSTV | `hell`, `sstv` | Make audio, but the firmware has no audio transmit path yet. |
+| ARDOP ARQ | `ardop` | Makes 12 kHz audio frames and says when to key; needs the SSB audio transmit path and PTT control the firmware does not have. Locked. |
 | Antenna SWR sweep | `antenna` | Logic only (plan limits, state machine, analysis); refuses everything until bands are added. |
 
 ### Other

@@ -18,6 +18,27 @@
 //!
 //! `no_std`, no allocation; tested on a PC with `cargo test`. Nothing here
 //! has been tried against another ARDOP station or program.
+//!
+//! # Status
+//!
+//! Built: every ARDOP v1 frame type except the 600 baud FM ones; the ARQ
+//! session (connect with bandwidth negotiation, data with ACK/NAK and gear
+//! shifting, IDLE, BREAK, DISC/END, timeout). Tested only with our own
+//! modulator, demodulator and ARQ against each other: all frame types round
+//! trip with tuning off by up to 200 Hz, any start time and a sample clock
+//! 100 ppm off; two stations exchange data both ways over simulated noisy,
+//! lossy audio. White noise, S/N in 3 kHz at which 90% of frames decode
+//! (20 frames a step, 30 Hz off tune): 4FSK.200.50S -5 dB, 4FSK.500.100
+//! -4, 4PSK.200 -4, 8PSK.200 1, 16QAM.200 2, 4PSK.500 -1, 8PSK.500 4,
+//! 16QAM.500 5, 4PSK.1000 2, 8PSK.1000 8, 16QAM.1000 9, 4PSK.2000 5,
+//! 8PSK.2000 11, 16QAM.2000 12; DataACK half the time at -9 dB.
+//! `cargo test -p ardop --release --test modem noise_sweep -- --ignored --nocapture`
+//! prints that table; `... timing ...` the CPU time per frame.
+//!
+//! Not checked: interoperation with ardopcf, ARDOP_Win, Winlink or any real
+//! station (the Reed-Solomon conventions are assumed), real radio audio,
+//! fading channels. Not built: 600 baud FM frames, FEC (unconnected) mode,
+//! the ten-minute ID frame, ConRejBusy, the host command protocol.
 #![cfg_attr(not(test), no_std)]
 
 pub mod arq;
