@@ -484,6 +484,12 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   fallback (hold POWER) all checked. Confirmed by a Japanese beta tester on
   a real Japanese radio, with their backup made first. Japanese menus and
   card fonts ship with it.
+- EEPROM backup at start (added 2026-12-16, Bruce's request): wire
+  `c/open705/eebackup.c` into the ShackBox app (see c/open705/README.md:
+  call `eebackup_poll()` from the card poll); on start, if the card has no
+  backup, it saves EEPR705.BIN and EEPR706.BIN to \IC-705 (read twice,
+  never overwritten). Host-tested only; confirm on the real radio that the
+  files appear and match tools/eeprom_backup's copy.
 - Also must pass: the SWR trip in the transmit path and the transmit
   watchdog, dummy-load transmit tests, a backup-and-restore guide, and a bug
   report template.
