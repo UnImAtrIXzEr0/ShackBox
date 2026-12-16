@@ -11,6 +11,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_HIGH_SWR] = "high SWR (latched)",
     [TXG_PTT_LOCK] = "PTT Lock is on",
     [TXG_FAULT] = "transmit fault (latched)",
+    [TXG_TIME_OUT] = "time-out timer",
 };
 
 const char *tx_guard_why_text(int why)
@@ -167,7 +168,10 @@ static volatile struct {
     int fault;                          /* forced off by tx_guard_watch */
     unsigned beats, seen;               /* the heartbeat, and the last one the watch saw */
     int missed;                         /* watch calls in a row without a beat */
+    uint32_t keyed_ms;                  /* this transmission so far */
+    int tot_latch;                      /* the time-out timer stopped one */
 } st;
+static volatile int tot_min = TX_GUARD_TOT_DEFAULT;
 static volatile int ptt_lock = 1;       /* on at power-on */
 
 int tx_guard_latched(void)
@@ -176,6 +180,8 @@ int tx_guard_latched(void)
         return TXG_FAULT;
     if (st.swr_latch)
         return TXG_HIGH_SWR;
+    if (st.tot_latch)
+        return TXG_TIME_OUT;
     return TXG_OK;
 }
 
@@ -187,6 +193,30 @@ int tx_guard_ptt_lock(void)
 void tx_guard_set_ptt_lock(int on)
 {
     ptt_lock = on != 0;
+}
+
+int tx_guard_tot_min(void)
+{
+    return tot_min;
+}
+
+void tx_guard_set_tot(int min)
+{
+    tot_min = min <= 0 ? TX_GUARD_TOT_DEFAULT : min > TX_GUARD_TOT_MAX ? TX_GUARD_TOT_MAX : min;
+}
+
+int tx_guard_elapse(uint32_t ms)
+{
+    if (!st.keyed)
+        return TXG_OK;
+    st.keyed_ms = st.keyed_ms + ms < st.keyed_ms ? 0xFFFFFFFFu : st.keyed_ms + ms;
+    if (st.keyed_ms < (uint32_t)tot_min * 60000u)
+        return TXG_OK;
+    if (!st.tot_latch) {
+        st.tot_latch = 1;
+        note_set("TX off:", tx_guard_why_text(TXG_TIME_OUT));
+    }
+    return TXG_TIME_OUT;
 }
 
 void tx_guard_beat(void)
@@ -226,6 +256,7 @@ void tx_guard_keyed(int on)
     if (on) {
         st.folded = 0;
         st.hi_fold = st.hi_trip = 0;
+        st.keyed_ms = 0;
     }
     st.keyed = on != 0;
     st.beats++;
@@ -234,6 +265,8 @@ void tx_guard_keyed(int on)
 void tx_guard_ptt(int held)
 {
     st.ptt = held != 0;
+    if (!held && !st.keyed)
+        st.tot_latch = 0;               /* as stock's: let go, and it may key again */
 }
 
 int tx_guard_clear(void)
@@ -242,6 +275,7 @@ int tx_guard_clear(void)
         return -1;
     st.swr_latch = 0;
     st.fault = 0;
+    st.tot_latch = 0;
     return 0;
 }
 
@@ -374,6 +408,9 @@ void tx_guard_init(void)
     expert = 0;
     st.keyed = st.ptt = st.swr_latch = st.folded = st.hi_fold = st.hi_trip = 0;
     st.fault = st.missed = 0;
+    st.keyed_ms = 0;
+    st.tot_latch = 0;
+    tot_min = TX_GUARD_TOT_DEFAULT;
     st.seen = st.beats;
     ptt_lock = 1;
     note.seq = note.shown = 0;

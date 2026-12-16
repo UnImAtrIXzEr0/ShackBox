@@ -513,6 +513,83 @@ static void lock_test(void)
     CHECK(tx_guard_ptt_lock());
 }
 
+/* @ms in polls of 10 ms; the first poll that answered TXG_TIME_OUT, in ms
+ * (0: none) */
+static uint32_t run_for(uint32_t ms)
+{
+    uint32_t at = 0;
+
+    for (uint32_t t = 10; t <= ms; t += 10)
+        if (tx_guard_elapse(10) == TXG_TIME_OUT && !at)
+            at = t;
+    return at;
+}
+
+static void time_out(void)
+{
+    char t[64];
+
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_tot_min(), 3);            /* stock's default */
+    tx_guard_set_tot(0);
+    CHECK_EQ(tx_guard_tot_min(), 3);
+    tx_guard_set_tot(45);
+    CHECK_EQ(tx_guard_tot_min(), 30);
+    tx_guard_set_tot(-2);
+    CHECK_EQ(tx_guard_tot_min(), 3);
+
+    /* not keyed: time does not count */
+    CHECK_EQ(run_for(10 * 60000), 0);
+
+    /* each length: off at exactly its minutes, not before */
+    for (int m = 1; m <= 30; m += m < 5 ? 1 : 5) {
+        tx_guard_set_tot(m);
+        tx_guard_ptt(1);
+        tx_guard_keyed(1);
+        CHECK_EQ(run_for((uint32_t)m * 60000 + 5000), (uint32_t)m * 60000);
+        CHECK_EQ(tx_guard_latched(), TXG_TIME_OUT);
+        tx_guard_keyed(0);
+        /* still held: no keying, from the PTT or anything else */
+        tx_guard_ptt(1);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_TIME_OUT);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_TIME_OUT);
+        /* let go: free again, with no key or console needed */
+        tx_guard_ptt(0);
+        CHECK_EQ(tx_guard_latched(), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    }
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\ntime-out timer");
+
+    /* the count starts again at each key-up: short ones never add up */
+    tx_guard_set_tot(1);
+    for (int i = 0; i < 10; i++) {
+        tx_guard_keyed(1);
+        CHECK_EQ(run_for(50000), 0);
+        tx_guard_keyed(0);
+    }
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    /* a letting-go while still keyed (the tail) does not clear it early */
+    tx_guard_keyed(1);
+    tx_guard_ptt(1);
+    CHECK_EQ(run_for(61000), 60000);
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_latched(), TXG_TIME_OUT);
+    tx_guard_keyed(0);
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    /* big steps: no wrap */
+    tx_guard_set_tot(30);
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_elapse(0xFFFFFFF0u), TXG_TIME_OUT);
+    CHECK_EQ(tx_guard_elapse(0x100), TXG_TIME_OUT);
+    tx_guard_keyed(0);
+    tx_guard_ptt(0);
+    tx_guard_init();
+    CHECK_EQ(tx_guard_tot_min(), 3);
+}
+
 int main(void)
 {
     edges();
@@ -524,5 +601,6 @@ int main(void)
     swr();
     heartbeat();
     lock_test();
+    time_out();
     return check_done("test_tx_guard");
 }

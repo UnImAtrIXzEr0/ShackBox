@@ -103,6 +103,7 @@ struct settings {
     uint8_t hs_mod;                     /* its module, 'A'..'Z'; 0: 'A' */
     char hs_host[40];                   /* its host, a name or IPv4; "": the reflector's xreflector.net name */
     uint8_t bbs_ssid;                   /* MENU > DIGITAL > BBS: its call's SSID + 1; 0 the default, -1 (app/bbs.h) */
+    uint8_t tx_tot_min;                 /* SET > Function > Time-Out Timer, minutes 1..30; 0 the default, 3 (tx_guard.h) */
 };
 
 /* the remote task, once the card is open: the newer good file, or the

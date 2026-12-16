@@ -1668,6 +1668,8 @@ static int tx_forced;                   /* the 74 word sent for this transmissio
 static int tx_digital;                  /* radio_tx_digital as it was at key-up */
 static int tx_cut;                      /* a safeguard (tx_guard.h) ends it now, no tail */
 static volatile int tx_ever;            /* keyed at least once since the start */
+static int tx_open;                     /* keyed by PTT: no end of its own */
+static uint32_t tot_at, tot_frac;       /* the time-out timer's last poll (ticks), and the rest */
 #define TX_TAIL_MAX_MS 800              /* its time at most (P25: up to two LDUs, 360 ms, and a TDU) */
 volatile int radio_want_dsp_flash;      /* 1: boot the SHARC from its flash (stock's program) */
 struct radio_tx_state radio_tx;
@@ -1874,10 +1876,9 @@ static void tx_meters(void)
 /* The microphone's PTT: P5_5 (MICPTT), high while pressed [SM p85, VM;
  * low at rest on the user's radio, HW]. Taken as pressed or released
  * once it reads the same for PTT_DEBOUNCE_MS; a transmission by PTT lasts
- * while it is held, PTT_MAX_S at most (the time-out timer). */
+ * while it is held, the time-out timer's minutes at most (tx_guard.h). */
 #define P5_MICPTT       (1u << 5)
 #define PTT_DEBOUNCE_MS 20
-#define PTT_MAX_S       180
 
 static int ptt_down;                    /* the PTT held, debounced (ptt_poll) */
 
@@ -1910,7 +1911,7 @@ static int tx_poll(void)
     tx_guard_beat();                    /* the transmit owner is alive (tx_guard_watch) */
 
     if (ptt == 1 && want < 0 && !radio_tx.on) {
-        want = PTT_MAX_S;
+        want = 1;                       /* kept going while held (tx_open) */
         by_ptt = 1;
         ptt_src = (PPR(5) & P5_MICPTT) ? 0 : 2; /* whose PTT: whose audio */
         bt_audio_words();
@@ -1946,6 +1947,7 @@ static int tx_poll(void)
                 want = 30;
             tx_digital = radio_tx_digital;
             tx_cut = 0;
+            tx_open = by_ptt;           /* until let go; the TOT (tx_guard_elapse) ends it */
             for (int i = 0; i < 3; i++)
                 radio_tx.max[i] = 0;
             radio_tx.alcl_max = 0, radio_tx.alcl_min = 0x3FFF;
@@ -1957,6 +1959,8 @@ static int tx_poll(void)
             LOGI("TX on: %lu.%06lu MHz, mode %d, drive %02x, %d s", (unsigned long)(radio.hz / 1000000),
                  (unsigned long)(radio.hz % 1000000), radio.mode, tx_drive_of(radio.band, radio_tx_power), want);
             tx_guard_keyed(1);
+            tot_at = ticks();
+            tot_frac = 0;
             tx_on();
             radio_tx.band = radio.band;     /* for its meters afterwards (the SWR page) */
             radio_tx.hz = radio.hz;
@@ -1965,6 +1969,7 @@ static int tx_poll(void)
             radio_tx.until = now + (uint32_t)want * 1000u * TICKS_PER_MS;
         } else if (want == 0 && radio_tx.on) {
             radio_tx.until = now;
+            tx_open = 0;
         }
     }
     if (!radio_tx.on) {
@@ -1976,6 +1981,18 @@ static int tx_poll(void)
         }
         return 0;
     }
+    {   /* the time-out timer: ms since the last poll (ticks() wraps in 12 min) */
+        uint32_t d = now - tot_at + tot_frac;
+
+        tot_at = now;
+        tot_frac = d % TICKS_PER_MS;
+        if (tx_guard_elapse(d / TICKS_PER_MS) == TXG_TIME_OUT && !tx_cut) {
+            LOGW("TX cut: time-out timer, %d min; let go of the PTT to transmit again", tx_guard_tot_min());
+            tx_cut = 1;
+        }
+    }
+    if (tx_open && !tx_cut)             /* by PTT: on while held */
+        radio_tx.until = now + 1000u * TICKS_PER_MS;
     if (tx_guard_latched() == TXG_FAULT && !tx_cut) {
         LOGW("TX cut: forced off by the watchdog (no radio task heartbeat); latched: \"tx clear\"");
         tx_cut = 1;
@@ -2032,6 +2049,7 @@ static int tx_poll(void)
     }
     radio_tx_end = 0;
     tx_cut = 0;
+    tx_open = 0;
     memcpy(radio_tx.sub_tx, sublink_regs() + 0x20, sizeof radio_tx.sub_tx);
     tx_off();
     radio_tx.on = 0;

@@ -265,10 +265,10 @@ int cmd_dsp(int argc, char **argv)
 /* "tx guard": the safeguards' state (drivers/tx_guard.h) */
 static void guard_state(void)
 {
-    say("guard: latched %s; drive %s; ceiling %d%% RF POWER; expert %s; PTT lock %s\n",
+    say("guard: latched %s; drive %s; ceiling %d%% RF POWER; expert %s; PTT lock %s; TOT %d min\n",
         tx_guard_latched() == TXG_OK ? "no" : tx_guard_why_text(tx_guard_latched()),
         tx_guard_folded() ? "folded back to MIN" : "normal", TX_GUARD_POWER_MAX_PCT,
-        tx_guard_expert() ? "on" : "off", tx_guard_ptt_lock() ? "on" : "off");
+        tx_guard_expert() ? "on" : "off", tx_guard_ptt_lock() ? "on" : "off", tx_guard_tot_min());
 }
 
 /* raw drive and bias: only in expert mode, and only from USB */
@@ -314,6 +314,18 @@ int cmd_tx(int argc, char **argv)
         else if (argc == 2)
             return CMD_USAGE;
         say("PTT Lock %s\n", tx_guard_ptt_lock() ? "on: the mic and BT PTT key nothing" : "off");
+        return CMD_OK;
+    }
+    if (argc >= 1 && argc <= 2 && same_text(argv[0], "tot")) {      /* the time-out timer */
+        if (argc == 2) {
+            int m = parse_number(argv[1], 10, &ok);
+
+            if (!ok || m < 1 || m > TX_GUARD_TOT_MAX)
+                return CMD_USAGE;
+            tx_guard_set_tot(m);
+            say("(until the next start: SET > Function > Time-Out Timer keeps it)\n");
+        }
+        say("time-out timer %d min\n", tx_guard_tot_min());
         return CMD_OK;
     }
     if (argc == 2 && same_text(argv[0], "expert")) {

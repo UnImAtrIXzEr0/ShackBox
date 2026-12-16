@@ -27,6 +27,7 @@ enum tx_guard_why {
     TXG_HIGH_SWR,                       /* SWR over 5:1 stopped the last one: latched */
     TXG_PTT_LOCK,                       /* PTT Lock on: the mic and BT PTT do nothing */
     TXG_FAULT,                          /* forced off (the radio task stopped beating): latched */
+    TXG_TIME_OUT,                       /* the time-out timer stopped it: until the PTT is let go */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -100,6 +101,21 @@ void tx_guard_set_ptt_lock(int on);
  * tx_guard_watch(), which answers 1 when the transmitter is keyed and no
  * beat came for TX_GUARD_WATCH_TICKS calls in a row: the caller forces
  * the transmitter off (radio_tx_force_off) and TXG_FAULT is latched. */
+/* The time-out timer, as stock's (TX_SAFETY.md 1.8): a transmission
+ * that lasts tx_guard_tot_min() minutes is stopped, and keying stays
+ * refused (TXG_TIME_OUT) until the PTT is let go. 1..30 minutes, 3 by
+ * default; SET > Function > Time-Out Timer keeps it in the settings.
+ * Console "tx on" (30 s) and FT8 (14 s) have shorter limits of their
+ * own. */
+#define TX_GUARD_TOT_DEFAULT 3
+#define TX_GUARD_TOT_MAX     30
+int tx_guard_tot_min(void);
+/* @min 1..30 (0: the default; above 30: 30) */
+void tx_guard_set_tot(int min);
+/* The radio task, every poll while keyed: @ms since the last call. TXG_OK,
+ * or TXG_TIME_OUT once the time is up (and from then on while keyed). */
+int tx_guard_elapse(uint32_t ms);
+
 #define TX_GUARD_WATCH_TICKS 3          /* off 0.3 .. 0.4 s after the last beat */
 void tx_guard_beat(void);
 int tx_guard_watch(void);

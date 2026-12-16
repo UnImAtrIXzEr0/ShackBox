@@ -459,7 +459,8 @@ static void card_ready(void)
     radio_ssb_hpf = passband_hpf_hz(s.ssb_hpf);     /* SET > Tone Control/TBW (tone_ui.c) */
     radio_ssb_lpf = passband_lpf_hz(s.ssb_lpf);
     radio_want_passband = 1;
-    apo_load(s.apo_min);                /* SET > Function > Auto Power OFF (apo.h) */
+    apo_load(s.apo_min);
+    tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer (tx_guard.h) */                /* SET > Function > Auto Power OFF (apo.h) */
     dvmode_ui_load(&s);                 /* SET > DV Modes: the receive filters (dvmode_ui.h) */
     dsp_files_load();                   /* first: the dsp task waits for it */
     ui_cmd_started();

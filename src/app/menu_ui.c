@@ -314,7 +314,7 @@ static const char *const set_groups[] = {
 #define SET_DVRPT 4                     /* "DV Repeater Monitor Set": its page (P_DVRPT, dv_rpt_ui.c) */
 
 /* FUNCTION's rows */
-enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_PTT_LOCK, F_TXPROT, F_N };
+enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_PTT_LOCK, F_TOT, F_TXPROT, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const char *const func_not_yet[] = {
     [F_BEEP] = "Beep Level",            /* no beep sound is made */
@@ -843,6 +843,10 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = "PTT Lock";
         lv_snprintf(t, size, "%s", tx_guard_ptt_lock() ? "ON" : "OFF");
         return 0;
+    case F_TOT:                         /* the time-out timer, minutes (tx_guard.h) */
+        *name = "Time-Out Timer";
+        lv_snprintf(t, size, "%d min", tx_guard_tot_min());
+        return 0;
     case F_TXPROT:                      /* a safeguard's latch (tx_guard.h): a touch clears it */
         *name = "TX Protection";
         lv_snprintf(t, size, "%s", tx_guard_latched() == TXG_OK ? "OK" : tx_guard_why_text(tx_guard_latched()));
@@ -877,6 +881,17 @@ static void func_open(int i)
         tx_guard_set_ptt_lock(!tx_guard_ptt_lock());
         LOGW("PTT Lock %s (SET > Function)", tx_guard_ptt_lock() ? "on" : "off");
         break;
+    case F_TOT: {                       /* the next of 1 2 3 5 10 15 20 30, round */
+        static const uint8_t steps[] = { 1, 2, 3, 5, 10, 15, 20, 30 };
+        int k = 0;
+
+        while (k < (int)sizeof steps && steps[k] <= tx_guard_tot_min())
+            k++;
+        tx_guard_set_tot(k < (int)sizeof steps ? steps[k] : steps[0]);
+        s.tx_tot_min = (uint8_t)tx_guard_tot_min();
+        settings_set(&s);
+        break;
+    }
     case F_TXPROT: {
         int was = tx_guard_latched();
 
