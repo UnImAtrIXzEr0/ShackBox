@@ -4,7 +4,10 @@
  *
  * Receiving: the discriminator at 24 kHz into nxdn_core.c (10 samples a
  * symbol NXDN48, 5 NXDN96), which finds the frames and decodes them; the
- * calls without filters (RAN, a unit called): every call is played.
+ * calls without a filter on the unit called, through SET > DV Modes' RAN
+ * (dv_filter.h; 0, the default, any): every call of that RAN is played.
+ *   - A frame whose SACCH holds another RAN is dropped; with a RAN set, a
+ *     call starts only on a SACCH of it (a FACCH1 has no RAN).
  *   - A frame counts when its LICH's parity holds, or, in a call, when it
  *     carries voice (coasting through a bad LICH).
  *   - A call starts with a frame whose SACCH or FACCH1 CRC holds: the
@@ -35,6 +38,7 @@
 #include "nxdn.h"
 #include "nxdn_core.h"
 #include "dv_call.h"
+#include "dv_filter.h"
 #include "txmod.h"
 #include "ambe.h"
 
@@ -64,6 +68,7 @@ static void call_begin(void)
         active = 1;
         last_voice = now;
         nxdn_stats.calls++;
+        dvf_heard_pass(DVF_NXDN, 1);
         dv_call_begin(nxdn96 ? DV_MODE_NXDN96 : DV_MODE_NXDN48);
     }
 }
@@ -90,6 +95,7 @@ static void message(const uint8_t *msg, int len)
     } else {
         /* the VCALL: its call type 0 broadcast, 1 group, 4 individual */
         call_begin();
+        dvf_heard_ids(DVF_NXDN, type == 1, src, dst);
         dv_call_ids(type == 1 ? DV_F_GROUP : type == 0 ? DV_F_ALL : 0, src, dst, ran < 0 ? 0 : ran, 0);
     }
 }
@@ -104,6 +110,15 @@ static void on_frame(void *ctx, const nxdn_frame_t *f)
         nxdn_stats.lich_bad++;
         if (!active || !f->halves)
             return;
+    }
+    if (f->sacch_ok) {
+        dvf_heard_code(DVF_NXDN, f->sacch_sr & 0x3F);
+        if (!dvf_nxdn_ok(&dv_filter, f->sacch_sr & 0x3F)) {
+            dvf_heard_pass(DVF_NXDN, 0);
+            return;                     /* another RAN */
+        }
+    } else if (!active && dv_filter.nxdn_ran > 0) {
+        return;                         /* a RAN set: a call starts on its SACCH */
     }
     if (f->sacch_ok) {
         ran = f->sacch_sr & 0x3F;
