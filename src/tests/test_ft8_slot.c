@@ -5,7 +5,7 @@
 int main(void)
 {
     struct ft8_lines l = { 0 };
-    struct ft8_line x = { "CQ NF3R FN20", -7, 541, 0 }, y;
+    struct ft8_line x = { .text = "CQ NF3R FN20", .snr_db = -7, .hz = 541 }, y;
 
     /* the RMC's time plus how long ago it came */
     CHECK_EQ(ft8_utc_ms(20, 19, 0, 5000, 5250), ((20 * 60 + 19) * 60) * 1000 + 250);
@@ -60,6 +60,8 @@ int main(void)
     CHECK_EQ(ft8_lines_get(&l, 0, &y), -1);
     for (int i = 0; i < FT8_LINES + 5; i++) {
         x.slot_s = (uint32_t)i;
+        x.dial_hz = 7074000u + (uint32_t)i;
+        x.ft4 = (uint8_t)(i & 1);
         ft8_lines_put(&l, &x);
     }
     CHECK_EQ(l.seq, (uint32_t)FT8_LINES + 5);
@@ -69,6 +71,8 @@ int main(void)
     CHECK_EQ(ft8_lines_get(&l, FT8_LINES + 4, &y), 0);
     CHECK_EQ(y.slot_s, (uint32_t)FT8_LINES + 4);
     CHECK(host_same(y.text, "CQ NF3R FN20"));
+    CHECK_EQ(y.dial_hz, 7074000u + FT8_LINES + 4);      /* the dial and the mode kept with it */
+    CHECK_EQ(y.ft4, (FT8_LINES + 4) & 1);
     CHECK_EQ(ft8_lines_get(&l, FT8_LINES + 5, &y), -1);
 
     /* who sent it */

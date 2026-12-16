@@ -31,6 +31,15 @@ static int ft4;                         /* the mode the task runs: FT4, else FT8
 static struct ft8_lines lines;
 static struct ft8_rx_status st = { .state = FT8_RX_OFF, .last_n = -1 };
 static TaskHandle_t task;
+static uint32_t slot_dial;              /* the dial (USB) at the slot's start, 0 not USB */
+
+/* the dial now in USB (the one asked for, else the radio's), 0 in any other mode */
+static uint32_t usb_dial(void)
+{
+    if (radio.mode != RADIO_USB)
+        return 0;
+    return radio_want_hz ? radio_want_hz : radio.hz;
+}
 
 void ft8_rx_sample(int16_t s)
 {
@@ -91,6 +100,8 @@ static void set_state(enum ft8_rx_state s)
 /* the slot's decodes to the list */
 static void publish(int n, uint32_t slot_s)
 {
+    uint32_t dial = usb_dial() == slot_dial ? slot_dial : 0;    /* moved during the slot: not known */
+
     for (int i = 0; i < n; i++) {
         struct o705_ft8_spot sp;
         struct ft8_line l;
@@ -102,6 +113,8 @@ static void publish(int n, uint32_t slot_s)
         l.snr_db = sp.snr_db;
         l.hz = (uint16_t)(sp.freq_dhz / 10);
         l.slot_s = slot_s;
+        l.ft4 = (uint8_t)ft4;
+        l.dial_hz = dial;
         taskENTER_CRITICAL();
         ft8_lines_put(&lines, &l);
         taskEXIT_CRITICAL();
@@ -128,6 +141,7 @@ static void slot_begin(uint32_t first, uint32_t slot_t, int *ours, uint32_t *end
 
     /* our own transmission: nothing to hear. FT4 is receive only. */
     *ours = !ft4 && ft8_tx_ours(slot_s);
+    slot_dial = usb_dial();
     /* a contact on: decoded at 13.2 s (the last tones end by 13.14 s), in
      * one round, so the answer is ready for the next slot's start */
     *end = first + (!ft4 && ft8_tx_hurry() ? HURRY_N : slot_n());

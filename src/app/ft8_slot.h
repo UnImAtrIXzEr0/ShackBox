@@ -33,7 +33,11 @@ struct ft8_line {
     char text[FT8_TEXT];
     int16_t snr_db;
     uint16_t hz;                        /* audio Hz of the lowest tone */
+    uint8_t ft4;                        /* 1: an FT4 decode (7.5 s cycles), 0 FT8 */
     uint32_t slot_s;                    /* the slot's start, UTC seconds of the day */
+    /* the dial (USB) all through the slot, Hz: the signal is at RF dial +
+     * hz; 0 the dial moved during the slot (not known) */
+    uint32_t dial_hz;
 };
 
 /* the decodes: a ring, line i of all those ever put while i > seq - FT8_LINES */
