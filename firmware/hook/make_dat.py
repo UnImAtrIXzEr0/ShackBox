@@ -94,13 +94,17 @@ def main():
     raw[0x9C0064:0x9C0074] = hashlib.md5(stored).digest()
     out.write_bytes(raw)
 
-    with tempfile.TemporaryDirectory() as d:     # decode it back: container, IV, images
-        m = decode_file(out, Path(d) / "x")
-        why = container_refusal(m["container_checks"], package_sha256)
-        if why:
-            sys.exit(f"make_dat: {why}")
-        if (Path(d) / "x" / "bootstrap.bin").read_bytes() != bytes(boot):
-            sys.exit("make_dat: decoded bootstrap differs")
+    try:
+        with tempfile.TemporaryDirectory() as d:     # decode it back: container, IV, images
+            m = decode_file(out, Path(d) / "x")
+            why = container_refusal(m["container_checks"], package_sha256)
+            if why:
+                sys.exit(f"make_dat: {why}")
+            if (Path(d) / "x" / "bootstrap.bin").read_bytes() != bytes(boot):
+                sys.exit("make_dat: decoded bootstrap differs")
+    except BaseException:
+        out.unlink(missing_ok=True)              # never leave a refused package where it could be used
+        raise
     print(f"{out}: hook {len(hook)} bytes, md5 {hashlib.md5(raw).hexdigest()}, "
           f"sha256 {hashlib.sha256(raw).hexdigest()}")
 
