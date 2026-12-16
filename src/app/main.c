@@ -321,6 +321,7 @@ static void info(void)
 {
     say("LVGL: the whole screen in %lu us; %lu rounds, the slowest %lu ms, %lu ms copying to the LCD\n",
         stats.first_us, stats.frames, stats.worst_ms, stats.flush_ms);
+    eebackup_info();                    /* the EEPROM backup this boot (eebackup.h) */
 }
 
 /* --------------------------------------------------------------- power */
