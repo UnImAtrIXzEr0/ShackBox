@@ -398,3 +398,24 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   default if it is bad. Ship the default and Wires-X-style looks as themes
   made with the same tool.
 
+## Release must-pass (before ShackBox goes public)
+
+- **Japanese IC-705 compatibility** (added 2026-12-16, Bruce: must pass, not
+  just an idea). Facts from Open705's docs/install.md (develop, read
+  2026-12-16): the hook is built from the user's own Icom package and "Only
+  `705E140.dat` has been installed on a real radio this way"; Japanese
+  radios use `705J140.dat`. (The backup tool it points to,
+  Curium-3391/ic705-backup-firmware, supports 705J140 but needs a port for
+  705E140, so the gap runs both ways.) To pass: the hook builds from
+  705J140.dat and its self-check passes; boot, FPGA load (FPGA.BIN taken
+  from the J package) and SHARC load work; band limits and region tables
+  are right for Japan (one build if they come from the radio's own
+  settings, else a documented J build); EEPROM calibration reads correctly;
+  receive, transmit at low power into a dummy load, and stock firmware
+  fallback (hold POWER) all checked. Confirmed by a Japanese beta tester on
+  a real Japanese radio, with their backup made first. Japanese menus and
+  card fonts ship with it.
+- Also must pass: the SWR trip in the transmit path and the transmit
+  watchdog, dummy-load transmit tests, a backup-and-restore guide, and a bug
+  report template.
+
