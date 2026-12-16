@@ -355,4 +355,30 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   drawn on top. Uses the grid-to-position logic the map and radar already
   need. Draw or source the base map under an MIT-compatible or public-domain
   licence and list it in docs/PROVENANCE.md.
+- Modular SD card layout (added 2026-12-16, Bruce's request, wanted before
+  the public release): everything a user can see, swap or keep lives in one
+  organised folder tree on the card, so packs are just dropped in. Proposed:
+  `\ShackBox\config\` (settings), `lang\` (one text file per language:
+  en, ja, fr...; all UI strings come from it, none hard-coded), `fonts\`
+  (fonts load from the card, not flash; Japanese needs a large CJK font),
+  `icons\<pack>\` (default pack plus user packs, picked in a setting; a
+  Wires-X-like look is fine but draw our own icons, never Yaesu's or
+  Icom's), `splash\`, `logs\` (all ADIF logs in one place), `maps\`
+  (world map and baked street maps), `bbs\`, `sstv\`, `recordings\`.
+  Each pack folder carries a small manifest (name, version, author,
+  licence); a bad or missing pack falls back to the built-in default
+  without crashing. The Wi-Fi page lets the user browse, download, edit
+  and upload these files (logs especially) without pulling the card.
+- Japanese menus (added 2026-12-16): Japan is likely a big share of users;
+  plan the language file and card fonts above early. Check how Open705
+  handles US/EU/Japanese band limits: if they come from the radio's own
+  region settings, one build serves all; otherwise document per-region
+  builds.
+- Web page audio and PTT (added 2026-12-16): the remote receive audio
+  already exists; a transmit/PTT button on the page later must sit behind
+  a password, drop transmit when the connection or heartbeat is lost, and
+  go through the same SWR trip and transmit watchdog as everything else.
+- Release prep (added 2026-12-16): a backup-and-restore guide and a bug
+  report template ready on day one; one ready-made card image (no Icom code,
+  stock firmware stays on the radio).
 
