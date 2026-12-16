@@ -13,7 +13,15 @@
  * GPIO, open drain: a pin is let go (input, the pull-up takes it high) or
  * pulled low.
  *
- * Read only: nothing here sends a write. */
+ * Read only: nothing here sends a write.
+ *
+ * One reader at a time: the pins are driven by hand, so two tasks inside
+ * a read at once would clock each other's bits into the chips (a time
+ * slice can switch between them mid-byte). Mixed that way, a chip could
+ * take its address phase from one read and bytes from the other as data:
+ * a write. So eeprom_read() holds eeprom_lock() for the whole of it:
+ * APP.BIN's is a FreeRTOS mutex (rtos/locks.c); BOOT.BIN, one task, has
+ * these that do nothing. */
 #include "board.h"
 #include "eeprom.h"
 #include "i2c.h"
@@ -22,6 +30,9 @@
 #define STRIPE  64
 
 static struct i2c_bus bus = { 1u << 0, 1u << 1, 0 };     /* P1_0 SCL, P1_1 SDA */
+
+__attribute__((weak)) void eeprom_lock(void) {}
+__attribute__((weak)) void eeprom_unlock(void) {}
 
 /* @n bytes from chip @chip, its address @at, within one stripe */
 static int read_chip(int chip, uint32_t at, uint8_t *buf, int n)
@@ -33,6 +44,9 @@ static int read_chip(int chip, uint32_t at, uint8_t *buf, int n)
 
 int eeprom_read(uint32_t addr, uint8_t *buf, int n)
 {
+    int r = 0;
+
+    eeprom_lock();
     while (n > 0) {
         int chip = addr >> 6 & 1;
         uint32_t at = (addr >> 7) << 6 | (addr & (STRIPE - 1));
@@ -40,9 +54,12 @@ int eeprom_read(uint32_t addr, uint8_t *buf, int n)
 
         if (part > n)
             part = n;
-        if (addr + part > EEPROM_SIZE || read_chip(chip, at, buf, part))
-            return -1;
+        if (addr + part > EEPROM_SIZE || read_chip(chip, at, buf, part)) {
+            r = -1;
+            break;
+        }
         addr += part, buf += part, n -= part;
     }
-    return 0;
+    eeprom_unlock();
+    return r;
 }
