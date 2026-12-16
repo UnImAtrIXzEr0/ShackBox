@@ -36,4 +36,19 @@ uint32_t passband_word(uint32_t w, int hpf, int lpf);
 /* the edges, Hz, of a 20 or 21 word: 1; else 0 */
 int passband_edges(uint32_t w, int *lo, int *hi);
 
+/* SSB's TX bandwidth (TBW): the low byte of the 22 word (the mode),
+ * as stock's ARM sends it [VM: docs/ic705/DSP.md, "NB and NR levels,
+ * TBW, COMP"]: WIDE 13, MID 19, NAR 1C. Our SHARC program reads bits
+ * 3..2 as the low edge (100, 200, 300, 500 Hz) and bits 1..0 as the
+ * high one (2500, 2700, 2800, 2900 Hz): WIDE 100..2900, MID 300..2700,
+ * NAR 500..2500 (src/dsp/tx.c tx_tbw; the edges [inferred], stock's
+ * defaults as recalled, its TBW menu not opened). */
+#define PASSBAND_TBW_WIDE 0
+#define PASSBAND_TBW_MID  1             /* the default: what Open705's SSB always sent */
+#define PASSBAND_TBW_NAR  2
+/* the 22 word @w with @tbw's byte; @tbw not valid: MID */
+uint32_t passband_tbw_word(uint32_t w, int tbw);
+/* the edges, Hz, a 22 word's TBW byte gives (as tx.c reads it) */
+void passband_tbw_edges(uint32_t w, int *lo, int *hi);
+
 #endif

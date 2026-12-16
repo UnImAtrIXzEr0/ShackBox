@@ -778,18 +778,25 @@ static uint32_t func_word(int mode)
 volatile int radio_ssb_hpf, radio_ssb_lpf;
 volatile int radio_want_passband;
 uint32_t radio_passband;
+/* SSB's TX bandwidth (passband.h PASSBAND_TBW_...), in the 22 word's low
+ * byte; MID, the 300..2700 Hz our SHARC program always sent, until a UI
+ * sets it (none does yet) */
+volatile int radio_ssb_tbw = PASSBAND_TBW_MID;
 
 /* the filter's 20/21 word (in SSB with the HPF / LPF), then 22 (FM-N for
- * FM's FIL2 and FIL3) */
+ * FM's FIL2 and FIL3; in SSB with the TBW) */
 static void filter_words(int mode, int f)
 {
     uint32_t w = modes[mode].filter[f];
+    uint32_t code = f && modes[mode].code_narrow ? modes[mode].code_narrow : modes[mode].code;
 
-    if (mode == RADIO_LSB || mode == RADIO_USB)
+    if (mode == RADIO_LSB || mode == RADIO_USB) {
         w = passband_word(w, radio_ssb_hpf, radio_ssb_lpf);
+        code = passband_tbw_word(code, radio_ssb_tbw);
+    }
     cmd(w);
     radio_passband = w;
-    cmd(f && modes[mode].code_narrow ? modes[mode].code_narrow : modes[mode].code);
+    cmd(code);
 }
 
 static void mode_words(int mode, int band)

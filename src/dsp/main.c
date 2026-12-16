@@ -152,6 +152,7 @@ static void receiver_word(int w)
   if (top == 0x22) {
     int mode = (w >> 8) & 0xFF;
 
+    tx_tbw(w);                  /* tt: the transmitter's (tx.c) */
     if (mode != setup.mode) {
       setup.mode = mode;
       setup_changed = 1;

@@ -307,6 +307,117 @@ static void two_tone(double f1, double f2, double im3_max, double im5_max)
     }
 }
 
+/* ---------------------------------------------------------- TBW */
+
+/* the test tone (7E 01, level 0.5: |z| half the ceiling) at @f in
+ * @mode: its amplitude at +f (USB) or -f (LSB), and the opposite
+ * sideband's into *opp */
+static double tone_at(int mode, double f, double *opp)
+{
+    double s = mode == RX_LSB ? -1.0 : 1.0;
+
+    tx_test(0x7E014000);
+    tx_tone((int)f);
+    tx_run(mode, 0.0, 0.0, 0.0, 0.0, 4800);
+    if (opp)
+        *opp = amp(-s * f);
+    return amp(s * f);
+}
+
+/* where the response crosses -6 dB between @in (passing) and @out (Hz) */
+static double edge_6db(double in, double out, double ref)
+{
+    int k;
+
+    for (k = 0; k < 9; k++) {
+        double m = 0.5 * (in + out);
+
+        if (db(tone_at(RX_USB, m, 0) / ref) > -6.0)
+            in = m;
+        else
+            out = m;
+    }
+    return 0.5 * (in + out);
+}
+
+/* Each TBW byte: the passband's edges within 1 dB of its centre, flat
+ * between them, the -6 dB points, the stopbands and the opposite
+ * sideband. The edges' low-pass is filt.c's: 0.5 dB ripple, 80 dB down
+ * from 1.31 times its cut-off, (hi - lo) / 2, about the centre. */
+static void tbw_sweep(int byte, double lo, double hi)
+{
+    double fa = 0.5 * (lo + hi), cut = 0.5 * (hi - lo), ref, f, opp, worst_flat = 0.0;
+    double worst_opp = 0.0, worst_opp_f = 0.0, worst_opp_in = 0.0, e_lo, e_hi;
+    double a_lo, a_hi, stop_hi, stop_lo, stop_far, at_lo, at_hi, opp_lo, opp_100;
+
+    tx_tbw(0x22000000 | byte);
+    ref = tone_at(RX_USB, fa, 0);
+    CHECK(fabs(db(ref / (0.5 * PEAK))) < 0.6);
+    a_lo = db(tone_at(RX_USB, lo, &opp_lo) / ref);
+    tone_at(RX_USB, lo + 100.0, &opp_100);
+    a_hi = db(tone_at(RX_USB, hi, 0) / ref);
+    CHECK(fabs(a_lo) <= 1.0);
+    CHECK(fabs(a_hi) <= 1.0);
+    for (f = lo; f <= hi + 1.0; f += 100.0) {
+        double a = db(tone_at(RX_USB, f, &opp) / ref), o = db(opp / ref);
+
+        if (fabs(a) > worst_flat)
+            worst_flat = fabs(a);
+        if (o > worst_opp || worst_opp == 0.0) {
+            worst_opp = o;
+            worst_opp_f = f;
+        }
+        if (f >= lo + 250.0 && (o > worst_opp_in || worst_opp_in == 0.0))
+            worst_opp_in = o;
+    }
+    CHECK(worst_flat <= 0.6);
+    e_lo = edge_6db(lo, lo - 400.0 < 10.0 ? 10.0 : lo - 400.0, ref);
+    e_hi = edge_6db(hi, hi + 400.0, ref);
+    CHECK(e_lo < lo && e_lo > lo - 100.0);
+    CHECK(e_hi > hi && e_hi < hi + 100.0);
+    /* the low-pass at 1.35 times its cut-off: its stopband */
+    at_hi = fa + 1.35 * cut;
+    stop_hi = db(tone_at(RX_USB, at_hi, 0) / ref);
+    CHECK(stop_hi < -75.0);
+    at_lo = fa - 1.35 * cut;
+    stop_lo = at_lo >= 20.0 ? db(tone_at(RX_USB, at_lo, 0) / ref) : 0.0;
+    if (at_lo >= 20.0)
+        CHECK(stop_lo < -75.0);
+    stop_far = db(tone_at(RX_USB, hi + 500.0, 0) / ref);
+    CHECK(stop_far < -60.0);
+    CHECK(worst_opp_in < -60.0);
+    printf("TBW %02X %.0f..%.0f Hz: %+.2f dB at %.0f, %+.2f dB at %.0f, flat to %.2f dB; "
+           "-6 dB at %.0f and %.0f Hz; %.1f dB at %.0f Hz, %.1f dB at %.0f Hz (hi + 500)",
+           byte, lo, hi, a_lo, lo, a_hi, hi, worst_flat, e_lo, e_hi, stop_hi, at_hi, stop_far, hi + 500.0);
+    if (at_lo >= 20.0)
+        printf(", %.1f dB at %.0f Hz", stop_lo, at_lo);
+    printf("; opposite sideband %.1f dBc at %.0f Hz, %.1f at %.0f, worst %.1f dBc (at %.0f Hz), %.1f dBc from %.0f Hz up\n",
+           db(opp_lo / ref), lo, db(opp_100 / ref), lo + 100.0,
+           worst_opp, worst_opp_f, worst_opp_in, lo + 250.0);
+}
+
+static void tbw(void)
+{
+    double opp, a, ref;
+
+    tbw_sweep(0x13, 100.0, 2900.0);     /* WIDE */
+    tbw_sweep(0x19, 300.0, 2700.0);     /* MID */
+    tbw_sweep(0x1C, 500.0, 2500.0);     /* NAR */
+    /* LSB: the same, mirrored */
+    tx_tbw(0x2201011C);
+    ref = tone_at(RX_LSB, 1500.0, 0);
+    a = tone_at(RX_LSB, 1000.0, &opp);
+    CHECK(fabs(db(a / ref)) < 0.6);
+    CHECK(db(opp / ref) < -60.0);
+    CHECK(db(tone_at(RX_LSB, 3000.0, 0) / ref) < -60.0);   /* NAR: 3 kHz out */
+    /* no TBW byte yet, or one without bit 4: MID, as before */
+    tx_tbw(0x22000000);
+    CHECK(fabs(db(tone_at(RX_USB, 300.0, 0) / ref)) <= 1.0);
+    CHECK(db(tone_at(RX_USB, 3200.0, 0) / ref) < -60.0);
+    tx_tbw(0x22000019);
+    tx_test(0x7E000000);
+}
+
 int main(void)
 {
     window_make();
@@ -314,5 +425,6 @@ int main(void)
     limiter_random();
     two_tone(700.0, 1900.0, -100.0, -100.0);
     two_tone(1000.0, 1300.0, -45.0, -55.0);
+    tbw();
     return check_done("test_ssb_tx");
 }

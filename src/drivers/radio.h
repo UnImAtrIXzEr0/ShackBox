@@ -210,6 +210,11 @@ uint32_t radio_scope_centre(uint32_t hz);
 extern volatile int radio_ssb_hpf, radio_ssb_lpf;
 extern volatile int radio_want_passband;
 extern uint32_t radio_passband;
+/* SSB's TX bandwidth, passband.h's PASSBAND_TBW_WIDE / MID / NAR (default
+ * MID), sent in the 22 word with the mode; set it, then
+ * radio_want_passband = 1 to send it now (in USB / LSB). Our SHARC
+ * program takes it at the next transmission's start (src/dsp/tx.c). */
+extern volatile int radio_ssb_tbw;
 
 /* the reference oscillator's trim, 0..0x1FF (radio.c, REFV) */
 extern int radio_ref;

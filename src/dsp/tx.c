@@ -23,9 +23,11 @@
    - AM: a 3 kHz low-pass; z = PEAK (1 + m a) / 2: the carrier at half
      the peak, 100 % at |a| = 1.
    - USB, LSB: the Weaver method, as ssb.c's receiver in reverse: the
-     audio shifted down by fa = 1500 Hz, low-passed to 1200 Hz (I and Q),
-     then up by fa: the upper sideband, audio f at +f, 300..2700 Hz of
-     the audio. LSB is its conjugate, audio f at -f. (Shifting down by
+     audio shifted down by fa, low-passed to half the passband (I and
+     Q), then up by fa: the upper sideband, audio f at +f, lo..hi of the
+     audio, fa = (lo + hi) / 2, lo and hi by the TBW (tx_tbw(): MID
+     300..2700, fa 1500, the low-pass 1200 Hz, unless the ARM says
+     otherwise). LSB is its conjugate, audio f at -f. (Shifting down by
      fa instead, as before, put f at f - 3000 Hz: the lower sideband but
      upside down, 1 kHz at -2 kHz [HackRF, 2026-12-12].) A full-scale
      tone gives |z| = PEAK; then the peak limiter (txlim.c) keeps |z| at
@@ -114,15 +116,47 @@ void tx_tone(int w)
   nco_set(&tone_a, (float)w);
 }
 
+/* SSB's TX bandwidth (TBW): the 22 word's low byte, which stock's ARM
+   sends with the mode [VM: WIDE 13, MID 19, NAR 1C; docs/ic705/DSP.md,
+   "NB and NR levels, TBW, COMP"]. Read as bits 3..2 the low edge's
+   index in 100, 200, 300, 500 Hz and bits 1..0 the high edge's in 2500,
+   2700, 2800, 2900 Hz [inferred there: the IC-705's TBW menu offers
+   those edges, and its defaults WIDE 100-2900, MID 300-2700, NAR
+   500-2500 are what the three bytes give; the menu itself was not
+   opened]. A byte without bit 4, or none yet: MID, the 300-2700 Hz this
+   transmitter always had. Taken at each transmission's start.
+   Host-measured (src/tests/test_ssb_tx.c): the edges within 0.01 dB of
+   the centre, -6 dB some 30 Hz outside them, 80 dB down from 1.31 times
+   the low-pass's cut-off about fa. A Weaver limit: audio f's image is
+   2 lo from the passband's edge at baseband, so the lowest audio of a
+   wide TBW is poorly kept off the other sideband: WIDE's 100 Hz -35 dBc,
+   200 Hz -50 dBc (MID's 300 Hz -94 dBc); from lo + 250 Hz up all three
+   are about -80 dBc. */
+static const float tbw_lo[4] = { 100.0f, 200.0f, 300.0f, 500.0f };
+static const float tbw_hi[4] = { 2500.0f, 2700.0f, 2800.0f, 2900.0f };
+static float ssb_lo = 300.0f, ssb_hi = 2700.0f;
+
+void tx_tbw(int w)
+{
+  int b = w & 0xFF;
+
+  if ((b & 0xF0) != 0x10)
+    b = 0x19;                   /* MID */
+  ssb_lo = tbw_lo[(b >> 2) & 3];
+  ssb_hi = tbw_hi[b & 3];
+}
+
 /* The set-up for @mode, at the start of a transmission */
 static void tx_reset(int mode)
 {
+  float fa = 0.5f * (ssb_lo + ssb_hi);  /* SSB: the passband's centre */
+
   mode_now = mode;
   lp_design(&lp_a, 3000.0f);
-  lp_design(&lp_i, 1200.0f);
+  lp_design(&lp_i, 0.5f * (ssb_hi - ssb_lo));
   lp_copy(&lp_q, &lp_i);
-  nco_set(&down, -1500.0f);
-  nco_set(&up, 1500.0f);
+  nco_set(&down, -fa);
+  nco_set(&up, fa);
   lim_reset();
   pre1 = 0.0f;
   phase = 0.0f;
