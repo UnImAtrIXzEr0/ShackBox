@@ -1,0 +1,115 @@
+ShackBox {version} for the Icom IC-705: installing from this archive
+====================================================================
+
+ShackBox is replacement firmware for the IC-705 that runs from the SD
+card. It is a fork of Open705. It is not made, supported or endorsed by
+Icom. You install it at your own risk. The full guide, with the backup
+and what to do if something goes wrong, is docs/install.md in the source
+repository; read it before you start.
+
+What changes on the radio
+-------------------------
+
+Only the radio's bootstrap: a small hook is added to it, so that a short
+press of POWER starts ShackBox from the card. Icom's firmware stays on the
+radio as it is:
+
+  At power-on                                   Starts
+  short press, card with ShackBox's BOOT.BIN    ShackBox
+  POWER held for 0.5 s                          Icom's stock firmware
+  no card, or no valid BOOT.BIN                 Icom's stock firmware
+
+ShackBox never writes the radio's flash or EEPROMs.
+
+This archive holds no Icom code. Two files on the card come from Icom's
+official update package, and you make them yourself, on your own
+computer, from your own copy of it: FPGA.BIN and the hook package
+705SDB40.dat. Do not pass them on, and do not use files someone else
+made.
+
+You need
+--------
+
+- Icom's official firmware for the IC-705, from Icom's website: the .dat
+  file in it, for example 705E140.dat. E is the export version, J the
+  Japanese one; it must be the version your radio runs (SET > Others >
+  Information > Version). Only 705E140.dat has been installed this way.
+- Python 3 on Linux, macOS or Windows.
+- A FAT32 SD card.
+- A backup of the radio first (docs/install.md, "1. Back up the radio").
+
+1. Make FPGA.BIN
+----------------
+
+The FPGA's bitstream is Icom's; ShackBox uses it as it is, from your own
+package. In the folder of this archive:
+
+    python3 tools/decoder/ic705_decode.py 705E140.dat dec
+    python3 tools/dsp_split.py dec/dsp.image.bin split
+
+Copy only split/FPGA.BIN to the card. The DSPPROG.BIN next to it is
+Icom's own DSP program, not ShackBox's: use the one in IC-705/ of this
+archive. Delete dec/ and split/ afterwards.
+
+2. Make the hook package, 705SDB40.dat
+--------------------------------------
+
+Only if you want ShackBox to start from the card, and only from your own
+official package:
+
+    python3 tools/hook/make_dat.py 705E140.dat tools/hook/hook.bin 705SDB40.dat
+
+It checks the package and refuses anything but the stock 1.40/1.41
+bootstrap (a damaged or already patched package, for example). It changes
+only the bootstrap; the rest of the package is Icom's, so 705SDB40.dat is
+for your radio only. If it stops with an error, no package was written:
+do not install anything.
+
+3. Prepare the card
+-------------------
+
+    \IC-705\BOOT.BIN                  from IC-705/ in this archive
+    \IC-705\APP.BIN                   from IC-705/ in this archive
+    \IC-705\DSPPROG.BIN               from IC-705/ in this archive
+    \IC-705\WORLD.MAP                 from IC-705/ in this archive
+    \IC-705\FPGA.BIN                  the one you made in step 1
+    \IC-705\Firmware\705SDB40.dat     the one you made in step 2
+    \IC-705\Firmware\705E140.dat      Icom's official package, to go back
+
+4. Install the hook
+-------------------
+
+Use a full battery or a steady DC supply and do not touch the radio while
+it updates. A power cut during the update can leave a radio that only a
+flash programmer can recover (docs/install.md).
+
+1. SET > SD Card > Firmware Update, choose 705SDB40.dat, confirm. The
+   radio writes it and restarts into the stock firmware.
+2. Switch off. Switch on with a short press of POWER: ShackBox starts.
+3. Switch off. Switch on and keep holding POWER: the stock firmware
+   starts. Check this once now, so you know your way back works.
+
+After the stock firmware has run, unplug the DC supply and the USB cable
+before switching off, or the next short press starts the stock firmware
+again.
+
+Going back to stock
+-------------------
+
+Install Icom's official package (705E140.dat, or a newer one) with
+SET > SD Card > Firmware Update. It writes the stock bootstrap back.
+
+Updating ShackBox
+-----------------
+
+Copy the new BOOT.BIN, APP.BIN, DSPPROG.BIN and WORLD.MAP to \IC-705\.
+FPGA.BIN and the hook stay.
+
+Licences
+--------
+
+THIRD_PARTY_NOTICES.txt has the notices of every part inside these files.
+ShackBox is free for hobby use. APP.BIN contains files whose licence
+forbids commercial use without their author's written permission, so it
+may not be sold, or used or passed on for commercial purposes.
+SHA256SUMS.txt lists the checksum of every file in this archive.

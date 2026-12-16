@@ -1,0 +1,136 @@
+/* The OTHERS page (others_ui.h). Shown again once a second. */
+#include <stdint.h>
+
+#include "FreeRTOS.h"
+#include "task.h"
+#include "dsp.h"
+#include "gps.h"
+#include "lib.h"
+#include "others.h"
+#include "others_ui.h"
+#include "popup.h"
+#include "remote.h"
+#include "settings.h"
+#include "theme.h"
+
+#define LBL_X   14
+#define VAL_X   110
+#define ROW_H   22
+#define KEY_H   34
+#define KEY_W   110
+
+enum { R_APP, R_RADIO, R_DSP, R_FPGA, R_GPS, R_CARD, R_UP, R_MEM, R_N };
+
+static struct {
+    lv_obj_t *root;
+    lv_obj_t *val[R_N];
+    uint32_t shown;                     /* the uptime shown, seconds; ~0 none */
+    void (*exit)(void);
+} o;
+
+static void on_return(lv_event_t *e)
+{
+    (void)e;
+    if (o.exit)
+        o.exit();
+}
+
+/* a key; @cb 0: greyed, not touchable */
+static lv_obj_t *key(int x, int y, int w, const char *name, lv_event_cb_t cb)
+{
+    lv_obj_t *k = ui_box(o.root, x, y, w, KEY_H);
+
+    ui_tile_style(k, cb ? UI_TILE_NORMAL : UI_TILE_OFF);
+    if (cb) {
+        lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+        lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
+    }
+    if (*name) {
+        lv_obj_t *l = ui_text(k, &ui_font_semi_12, UI_FAINT, name);
+
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_center(l);
+    }
+    return k;
+}
+
+void others_ui_build(lv_obj_t *root, int top, void (*exit)(void))
+{
+    static const char *const names[R_N] = {
+        "Open705", "Radio FW", "DSP", "FPGA", "GPS", "SD card", "Uptime", "Memory",
+    };
+    int h, ky;
+
+    lv_obj_update_layout(root);
+    h = lv_obj_get_height(root);
+    o.root = root;
+    o.exit = exit;
+    ky = h - KEY_H - 4;
+
+    for (int i = 0; i < R_N; i++) {
+        int y = top + 6 + i * ROW_H;
+        lv_obj_t *l = ui_text(root, &ui_font_semi_14, UI_DIM, names[i]);
+
+        lv_obj_set_pos(l, LBL_X, y + 2);
+        o.val[i] = ui_text(root, &ui_font_semi_14, UI_FG, "");
+        lv_obj_set_pos(o.val[i], VAL_X, y + 2);
+    }
+    lv_label_set_text(o.val[R_APP], app_name);
+    /* Open705 runs from the card; which stock firmware is in the radio's
+     * flash under it is not read yet */
+    lv_label_set_text(o.val[R_RADIO], "not read yet");
+    lv_obj_set_style_text_color(o.val[R_RADIO], ui_c(UI_FAINT), 0);
+
+    key(10, ky, KEY_W, "Touch Cal.\nnot yet", 0);
+    key(10 + KEY_W + 6, ky, KEY_W, "Clone\nnot yet", 0);
+    key(10 + 2 * (KEY_W + 6), ky, KEY_W, "Reset\nnot yet", 0);
+    ui_return_icon(key(LV_HOR_RES - 10 - UI_POPUP_RETURN_W, ky, UI_POPUP_RETURN_W, "", on_return));
+    o.shown = ~0u;
+    others_ui_update();
+}
+
+void others_ui_closed(void)
+{
+    o.root = 0;
+}
+
+void others_ui_update(void)
+{
+    uint32_t secs = xTaskGetTickCount() / configTICK_RATE_HZ, v[6];
+    char t[80], tag[3][9], info[sizeof card_info];
+    struct settings s;
+
+    if (!o.root || secs == o.shown)
+        return;
+    o.shown = secs;
+
+    /* the SHARC's replies at its start (dsp.c, as the console's "dsp") */
+    for (int i = 0; i < 6; i++)
+        v[i] = dsp_status.ver[i];
+    for (int i = 0; i < 3; i++)
+        others_tag(v[2 * i], v[2 * i + 1], tag[i]);
+    format(t, sizeof t, "%s / %s, from the %s", tag[0], tag[2], dsp_from_sd ? "card" : "flash");
+    lv_label_set_text(o.val[R_DSP], t);
+    lv_label_set_text(o.val[R_FPGA], tag[1]);
+
+    others_gps(t, sizeof t, &gps);
+    lv_label_set_text(o.val[R_GPS], t);
+
+    /* the remote task writes it: a copy, ended */
+    memcpy(info, card_info, sizeof info);
+    info[sizeof info - 1] = 0;
+    settings_get(&s);
+    if (ic705_dir)
+        format(t, sizeof t, "%s; started %lu times", info, (unsigned long)s.starts);
+    else
+        format(t, sizeof t, "%s", info[0] ? info : "not open");
+    lv_label_set_text(o.val[R_CARD], t);
+
+    others_uptime(t, sizeof t, secs);
+    lv_label_set_text(o.val[R_UP], t);
+
+    format(t, sizeof t, "%u bytes of heap free, %lu tasks", (unsigned)xPortGetFreeHeapSize(),
+           (unsigned long)uxTaskGetNumberOfTasks());
+    lv_label_set_text(o.val[R_MEM], t);
+}

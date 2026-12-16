@@ -1,0 +1,114 @@
+/* FT8 slots: see ft8_slot.h */
+#include <string.h>
+#include "ft8_slot.h"
+
+#define DAY_MS 86400000
+
+int32_t ft8_utc_ms(int hh, int mm, int ss, uint32_t rmc_ms, uint32_t now_ms)
+{
+    uint32_t age = now_ms - rmc_ms;
+
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59 || ss < 0 || ss > 60 || age > 3000)
+        return -1;
+    return (int32_t)(((uint32_t)((hh * 60 + mm) * 60 + ss) * 1000u + age) % DAY_MS);
+}
+
+int ft8_slot_late_in(int32_t utc_ms, int slot_ms)
+{
+    int into;
+
+    if (utc_ms < 0 || slot_ms <= FT8_LATE_MS)
+        return -1;
+    into = utc_ms % slot_ms;
+    return into <= FT8_LATE_MS ? into : -1;
+}
+
+int ft8_slot_late(int32_t utc_ms)
+{
+    return ft8_slot_late_in(utc_ms, FT8_SLOT_MS);
+}
+
+uint32_t ft8_slot_next(uint32_t start_ms, int slot_ms)
+{
+    return (start_ms + (uint32_t)slot_ms) % DAY_MS;
+}
+
+uint32_t ft8_slot_first(uint32_t w, int late_ms, uint32_t rate)
+{
+    return w - (uint32_t)late_ms * (rate / 1000u);
+}
+
+int ft8_word(const char *t, int n, char *w, int size)
+{
+    int len = 0;
+
+    for (;;) {
+        while (*t == ' ')
+            t++;
+        if (!*t)
+            return 0;
+        if (n-- == 0)
+            break;
+        while (*t && *t != ' ')
+            t++;
+    }
+    while (*t && *t != ' ' && len < size - 1)
+        w[len++] = *t++;
+    w[len] = 0;
+    return len;
+}
+
+/* a callsign: letters and digits, a digit in it, and a '/' allowed */
+static int is_call(const char *w)
+{
+    int digit = 0, letter = 0;
+
+    if (w[0] == '<')
+        return 0;
+    for (; *w; w++) {
+        if (*w >= '0' && *w <= '9')
+            digit = 1;
+        else if ((*w >= 'A' && *w <= 'Z') || *w == '/')
+            letter = 1;
+        else
+            return 0;
+    }
+    return digit && letter;
+}
+
+int ft8_sender(const char *text, char *call, int size)
+{
+    char w[16];
+    int n = 1;
+
+    if (!ft8_word(text, 0, w, sizeof w))
+        return -1;
+    if (w[0] == 'C' && w[1] == 'Q' && !w[2]) {
+        if (!ft8_word(text, 1, w, sizeof w))
+            return -1;
+        if (!is_call(w))                /* CQ DX, CQ POTA, CQ 123: the call after */
+            n = 2;
+        else
+            n = 1;
+    }
+    if (!ft8_word(text, n, w, sizeof w) || !is_call(w))
+        return -1;
+    if ((int)strlen(w) >= size)
+        return -1;
+    strcpy(call, w);
+    return 0;
+}
+
+void ft8_lines_put(struct ft8_lines *l, const struct ft8_line *x)
+{
+    l->line[l->seq % FT8_LINES] = *x;
+    l->seq++;
+}
+
+int ft8_lines_get(const struct ft8_lines *l, uint32_t i, struct ft8_line *out)
+{
+    if (i >= l->seq || l->seq - i > FT8_LINES)
+        return -1;
+    *out = l->line[i % FT8_LINES];
+    return 0;
+}

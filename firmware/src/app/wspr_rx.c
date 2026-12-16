@@ -1,0 +1,281 @@
+/* WSPR receive: see wspr_rx.h */
+#include <string.h>
+#include "FreeRTOS.h"
+#include "task.h"
+#include "ft8_rx.h"
+#include "gps.h"
+#include "heap_room.h"
+#include "log.h"
+#include "radio.h"
+#include "settings.h"
+#include "wspr_rx.h"
+
+#undef LOG_TAG
+#define LOG_TAG "wspr"
+
+#define RATE       16000                /* the feed (radio_want_audio: 48 kHz / 3) */
+#include "open705_rxmode.h"
+#include "open705_wsprrx.h"
+#define RING_N     (1u << 17)           /* 8.2 s of it: a slot joined 6 s late, and room */
+#define SLOT_N     ((uint32_t)RATE * (WSPR_SLOT_MS / 1000))
+#define STACK      (10 * 1024)          /* words: 40 kB; the decode's largest frame is 16 kB */
+#define POLL_MS    50
+#define CHUNK      64                   /* 12 kHz samples to the receiver at a time */
+
+static int16_t ring[RING_N];
+static volatile uint32_t ring_w;        /* samples written */
+static volatile int want;
+static struct wspr_spots spots;
+static struct wspr_rx_status st = { .state = WSPR_RX_OFF, .last_n = -1, .wait_s = -1 };
+
+void wspr_rx_sample(int16_t s)
+{
+    ring[ring_w % RING_N] = s;
+    __asm__ volatile("" ::: "memory");  /* the sample in place before the count */
+    ring_w++;
+}
+
+void wspr_rx_audio(int16_t *out, int n)
+{
+    uint32_t w = ring_w;
+
+    for (int i = 0; i < n; i++)
+        out[i] = ring[(w - (uint32_t)n + (uint32_t)i) % RING_N];
+}
+
+void wspr_rx_status(struct wspr_rx_status *out)
+{
+    taskENTER_CRITICAL();
+    *out = st;
+    taskEXIT_CRITICAL();
+}
+
+uint32_t wspr_rx_seq(void)
+{
+    return spots.seq;
+}
+
+int wspr_rx_spot(uint32_t i, struct wspr_spot *out)
+{
+    int r;
+
+    taskENTER_CRITICAL();
+    r = wspr_spots_get(&spots, i, out);
+    taskEXIT_CRITICAL();
+    return r;
+}
+
+void wspr_rx_grid(char *g)
+{
+    struct settings s;
+    char p[8];
+
+    gps_grid(p);
+    if (p[0]) {
+        memcpy(g, p, 6);
+        g[6] = 0;
+        return;
+    }
+    settings_get(&s);
+    memcpy(g, s.ft8_grid, 4);
+    g[4] = 0;
+}
+
+static void set_state(enum wspr_rx_state s)
+{
+    taskENTER_CRITICAL();
+    st.state = s;
+    taskEXIT_CRITICAL();
+}
+
+static TaskHandle_t task;
+
+static uint32_t now_ms(void)
+{
+    return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+}
+
+/* the slot's spots to the list, each with its distance from us */
+static void publish(int n, uint32_t slot_s, uint32_t dial_hz)
+{
+    char me[8];
+
+    wspr_rx_grid(me);
+    for (int i = 0; i < n; i++) {
+        struct o705_wsprrx_spot sp;
+        struct wspr_spot x;
+        int deg = 0;
+
+        if (o705_wsprrx_spot(i, &sp))
+            continue;
+        memset(&x, 0, sizeof x);
+        memcpy(x.call, sp.call, sizeof x.call);
+        x.call[sizeof x.call - 1] = 0;
+        memcpy(x.grid, sp.grid, sizeof x.grid);
+        x.grid[sizeof x.grid - 1] = 0;
+        x.dbm = sp.dbm;
+        x.snr_db = sp.snr_db;
+        x.dt_ds = sp.dt_ds;
+        x.freq_dhz = sp.freq_dhz;
+        x.dial_hz = dial_hz;
+        x.slot_s = slot_s;
+        if (!me[0] || wspr_path(me, x.grid, &x.km, &deg))
+            x.km = -1;
+        x.deg = (int16_t)deg;
+        taskENTER_CRITICAL();
+        wspr_spots_put(&spots, &x);
+        taskEXIT_CRITICAL();
+    }
+}
+
+/* off, and still not wanted: the task ends. Its handle let go first (in
+ * the critical section that reads want), so that wspr_rx_on makes a new
+ * one from then on; by then the feed is off and the decoder's area let go. */
+static int leave(void)
+{
+    int bye;
+
+    taskENTER_CRITICAL();
+    bye = !want;
+    if (bye)
+        task = 0;
+    taskEXIT_CRITICAL();
+    return bye;
+}
+
+static void wspr_task(void *arg)
+{
+    static struct wspr_rs rs;
+    int16_t out[CHUNK];
+    uint32_t first = 0, r = 0, end = 0, slot_s = 0, dial = 0;
+    int on = 0, listening = 0, decoded = 0, nout = 0, held = 0;
+
+    (void)arg;
+    portTASK_USES_FLOATING_POINT();     /* the receiver is built hard-float (VFP, NEON) */
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(POLL_MS));
+        if (want != on) {
+            on = want;
+            listening = 0;
+            decoded = 0;
+            radio_audio_use(RADIO_AUDIO_WSPR, on);
+            set_state(on ? WSPR_RX_WAITING : WSPR_RX_OFF);
+            if (!on && held) {          /* off: the decoder's memory free for FT8 */
+                o705_rxmode_release(O705_RXMODE_WSPR);
+                held = 0;
+            }
+        }
+        if (!on) {
+            if (leave())
+                break;
+            continue;
+        }
+        if (!held) {                    /* the decoder's memory: FT8 or FT4 may still hold it */
+            if (o705_rxmode_claim(O705_RXMODE_WSPR)) {
+                set_state(WSPR_RX_BUSY);
+                continue;
+            }
+            held = 1;
+            set_state(WSPR_RX_WAITING);
+        }
+        if (!listening) {               /* waiting for a slot to start */
+            int32_t utc = ft8_rx_utc_ms();
+            int late = wspr_slot_late(utc);
+
+            taskENTER_CRITICAL();
+            st.state = utc < 0 ? WSPR_RX_NO_TIME : WSPR_RX_WAITING;
+            st.wait_s = wspr_slot_wait_s(utc);
+            if (decoded && late < 0 && utc >= 0) {     /* the decode ran past the next slot's join */
+                st.lost++;
+                decoded = 0;
+            }
+            taskEXIT_CRITICAL();
+            if (late < 0)
+                continue;
+            decoded = 0;
+            /* from the slot's first sample, back in the ring if joined late */
+            first = r = ring_w - (uint32_t)late * (RATE / 1000u);
+            end = first + SLOT_N;
+            slot_s = (uint32_t)(utc - late) / 1000u;
+            dial = radio_want_hz ? radio_want_hz : radio.hz;
+            wspr_rs_reset(&rs);
+            nout = 0;
+            o705_wsprrx_start();
+            listening = 1;
+            taskENTER_CRITICAL();
+            st.state = WSPR_RX_LISTENING;
+            st.slot_s = slot_s;
+            st.heard_s = 0;
+            taskEXIT_CRITICAL();
+        }
+        {
+            uint32_t w = ring_w, to;
+
+            if (w - r > RING_N - RATE) {     /* the audio overran: this slot is gone */
+                listening = 0;
+                st.lost++;
+                LOGW("slot %02lu:%02lu lost: the audio overran", (unsigned long)(slot_s / 3600),
+                     (unsigned long)(slot_s / 60 % 60));
+                continue;
+            }
+            to = (int32_t)(w - end) >= 0 ? end : w;
+            while (r != to) {
+                if (wspr_rs_put(&rs, ring[r++ % RING_N], &out[nout]) && ++nout == CHUNK) {
+                    o705_wsprrx_push(out, CHUNK);
+                    nout = 0;
+                }
+            }
+            st.heard_s = (r - first) / RATE;
+            if (r != end)
+                continue;
+            if (nout)
+                o705_wsprrx_push(out, (uint32_t)nout);
+            nout = 0;
+        }
+        /* the slot is in: decode it, then wait for (or join late) the next */
+        {
+            uint32_t t0 = now_ms(), took;
+            int n;
+
+            set_state(WSPR_RX_DECODING);
+            n = o705_wsprrx_finish();
+            took = now_ms() - t0;
+            publish(n, slot_s, dial);
+            taskENTER_CRITICAL();
+            st.last_n = n;
+            st.last_ms = took;
+            st.slots++;
+            st.stack_free = (uint32_t)uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t);
+            taskEXIT_CRITICAL();
+            LOGI("%02lu:%02lu %d spots, decoded in %lu ms, %lu bytes of stack never used",
+                 (unsigned long)(slot_s / 3600), (unsigned long)(slot_s / 60 % 60), n, (unsigned long)took,
+                 (unsigned long)st.stack_free);
+            listening = 0;
+            decoded = 1;
+        }
+    }
+    vTaskDelete(0);                     /* the stack back to the heap (the idle task frees it) */
+}
+
+int wspr_rx_wanted(void)
+{
+    return want;
+}
+
+/* on: the task, made if it has ended (or is ending: leave()); off: it ends */
+void wspr_rx_on(int on)
+{
+    int make;
+
+    taskENTER_CRITICAL();
+    want = on;
+    make = on && !task;
+    taskEXIT_CRITICAL();
+    if (make && (!heap_room(HEAP_TASK(STACK)) ||
+                 xTaskCreate(wspr_task, "wspr", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS)) {  /* as ft8: time-sliced */
+        task = 0;
+        want = 0;
+        LOGE("no room for the task (%u bytes free)", (unsigned)xPortGetFreeHeapSize());
+        set_state(WSPR_RX_NO_TASK);
+    }
+}

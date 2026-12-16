@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+r"""Package a ShackBox release: dist/ShackBox-<version>-sdcard.zip.
+
+    python3 tools/release.py --version 0.4.0
+
+Builds nothing: run `python3 build.py --test` first. Takes the build's
+outputs and puts in the archive only what ShackBox may pass on
+(docs/LICENSES.md):
+
+    IC-705/BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP   copy to \IC-705\ on the card
+    IC-705/SPLASH.BMP                                  only with --splash (your own picture)
+    tools/dsp_split.py, tools/decoder/                 to make FPGA.BIN from your own package
+    tools/hook/make_dat.py, tools/hook/hook.bin        to make 705SDB40.dat from your own package
+    README-INSTALL.txt, THIRD_PARTY_NOTICES.txt, LICENSE.txt, SHA256SUMS.txt
+
+It refuses, and writes no archive, if any input is Icom's or made from
+Icom's firmware: FPGA.BIN, an update package (.dat, or anything with the
+package header), a DSP/FPGA flash image or what the decoder cuts out of a
+package, a backup of the radio's chips, or a file with the SHA-256 of
+Icom's FPGA.BIN or DSPPROG.BIN. It also refuses card files it does not
+know, and card files that are not what our build makes (BOOT.BIN and
+APP.BIN with mkboot's header, DSPPROG.BIN with the build's dsp.dump next
+to it, WORLD.MAP with its header, SPLASH.BMP a BMP).
+
+    --card DIR      take every file in DIR as the card's (e.g. build/card/IC-705);
+                    refused if DIR holds FPGA.BIN or Firmware/*.dat, as build.py's has
+    --add FILE      one more card file (checked the same way)
+    --self-check    check the refusals on made-up files (tools/test_release.py)
+
+Exit status: 0 written, 1 usage, 2 refused.
+"""
+import argparse
+import hashlib
+import io
+import re
+import sys
+import zipfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+
+# card files our build makes, and where it makes them
+CARD_DEFAULT = {
+    "BOOT.BIN": REPO / "src" / "build" / "BOOT.BIN",
+    "APP.BIN": REPO / "src" / "build" / "app" / "APP.BIN",
+    "DSPPROG.BIN": REPO / "src" / "build" / "dsp" / "DSPPROG.BIN",
+    "WORLD.MAP": REPO / "card" / "WORLD.MAP",
+}
+CARD_ALLOWED = set(CARD_DEFAULT) | {"SPLASH.BMP"}
+
+# tools for the user's own computer: archive name -> source
+TOOLS = {
+    "tools/dsp_split.py": REPO / "tools" / "dsp_split.py",
+    "tools/hook/make_dat.py": REPO / "hook" / "make_dat.py",
+    "tools/hook/hook.bin": REPO / "hook" / "hook.bin",
+    "tools/decoder/ic705_decode.py": REPO / "decoder" / "ic705_decode.py",
+    "tools/decoder/ic705_codec.py": REPO / "decoder" / "ic705_codec.py",
+    "tools/decoder/extract_streams.py": REPO / "decoder" / "extract_streams.py",
+    "tools/decoder/LICENSE": REPO / "decoder" / "LICENSE",
+}
+DOCS = {
+    "THIRD_PARTY_NOTICES.txt": REPO / "THIRD_PARTY_NOTICES.txt",
+    "LICENSE.txt": REPO / "LICENSE",
+}
+README = REPO / "docs" / "README-INSTALL.txt"
+
+HOOK_MAX = 0xFF00 - 0x5000              # hook/make_dat.py: HOOK_AT..HOOK_END
+
+# Icom's own files, by name (upper case): the update package and what
+# decoder/ic705_decode.py and tools/dsp_split.py make of it, and the
+# backups of the radio's chips (docs/install.md)
+ICOM_NAMES = [
+    r"FPGA\.BIN", r".*\.DAT", r"DSP\.IMAGE\.BIN", r"WLAN\.IMAGE\.BIN", r"BOOTSTRAP\.(BIN|ELF)",
+    r"LOADER\.(BIN|ELF)", r"MAIN\.(APPLICATION\.BIN|ELF)", r"AUX\d.*", r".*\.LZSS\.BIN",
+    r".*\.CLEAR\.BIN", r"MANIFEST\.JSON", r"IC704_ARM.*", r"IC70[56]_EEPROM.*", r"IC553.*",
+    r"WLAN_FLASH.*",
+]
+ICOM_PACKAGE_MAGIC = b"D\x00wU"         # the first bytes of 705E140.dat and of a patched one
+FLASH_IMAGE = 2 * 1024 * 1024           # IC553, the DSP/FPGA flash (tools/dsp_split.py)
+FLASH_TAGS = (0x040000, 0x180000)
+# SHA-256 of what tools/dsp_split.py cuts from 705E140.dat
+ICOM_SHA256 = {
+    "723e9067ac935e7d73299377912a5f04b4f18525837e3b3cabea482c96cda240": "Icom's FPGA.BIN (705E140)",
+    "00ff825b4fccbe3793020d003db910aa27ade0e3e568c85ec41db1f8b108fe47": "Icom's DSPPROG.BIN (705E140)",
+}
+
+VERSION = re.compile(r"\d+\.\d+\.\d+([-+.][0-9A-Za-z.]+)?")
+ZIP_TIME = (2026, 1, 1, 0, 0, 0)        # fixed, so the same inputs make the same archive
+
+
+def icom_reasons(name, data):
+    """Why the file @name with @data is Icom's or made from Icom's firmware: [] if no reason is seen."""
+    why = []
+    base = Path(name).name.upper()
+    if any(re.fullmatch(p, base) for p in ICOM_NAMES):
+        why.append("its name is one of Icom's files or of the radio's backups")
+    if data[:4] == ICOM_PACKAGE_MAGIC:
+        why.append("it starts as an Icom update package does")
+    if len(data) == FLASH_IMAGE and any(re.fullmatch(rb"\d{8}", data[a:a + 8]) for a in FLASH_TAGS):
+        why.append("it is an image of the DSP/FPGA flash")
+    known = ICOM_SHA256.get(hashlib.sha256(data).hexdigest())
+    if known:
+        why.append("it is " + known)
+    return why
+
+
+def card_reasons(name, path, data):
+    """Why the card file @name (from @path) is not one our build makes: [] if it is."""
+    if name not in CARD_ALLOWED:
+        return ["not a file ShackBox puts on the card (%s)" % ", ".join(sorted(CARD_ALLOWED))]
+    if name in ("BOOT.BIN", "APP.BIN") and data[:8] != b"IC705SDB":
+        return ["no mkboot header (IC705SDB): not our build's"]
+    if name == "WORLD.MAP" and data[:8] != b"SBWMAP1\n":
+        return ["no world map header (SBWMAP1)"]
+    if name == "SPLASH.BMP" and data[:2] != b"BM":
+        return ["not a BMP"]
+    if name == "DSPPROG.BIN":
+        dump = path.parent / "dsp.dump"
+        if not dump.is_file() or "___sharc_entry" not in dump.read_text(errors="replace"):
+            return ["no dsp.dump from tools/sharc/build_dsp.py next to it: not shown to be our SHARC program"]
+    return []
+
+
+def collect(args):
+    """[(name in the archive, source path, is a card file)]"""
+    items = []
+    if args.card:
+        card = Path(args.card)
+        if not card.is_dir():
+            raise SystemExit("release: %s is not a folder" % card)
+        for f in sorted(card.rglob("*")):
+            if f.is_file():
+                items.append((f.relative_to(card).as_posix(), f, True))
+    else:
+        items += [(n, p, True) for n, p in CARD_DEFAULT.items()]
+    if args.splash:
+        items.append(("SPLASH.BMP", Path(args.splash), True))
+    for a in args.add or []:
+        items.append((Path(a).name, Path(a), True))
+    items += [(n, p, False) for n, p in TOOLS.items()]
+    items += [(n, p, False) for n, p in DOCS.items()]
+    return items
+
+
+def check(items):
+    """Every reason not to package @items: [] if they may all go out."""
+    problems, seen = [], set()
+    for name, path, is_card in items:
+        if not path.is_file():
+            problems.append("%s: missing (%s); build first" % (name, path))
+            continue
+        data = path.read_bytes()
+        for why in icom_reasons(name, data):
+            problems.append("%s (%s): Icom's, may not be shipped: %s" % (name, path, why))
+        if is_card:
+            if name in seen:
+                problems.append("%s: given twice" % name)
+            seen.add(name)
+            for why in card_reasons(name, path, data):
+                problems.append("%s (%s): %s" % (name, path, why))
+        elif name == "tools/hook/hook.bin" and len(data) > HOOK_MAX:
+            problems.append("%s: %d bytes, more than the hook's room (%d)" % (name, len(data), HOOK_MAX))
+    if not any(is_card and n == "APP.BIN" for n, _, is_card in items):
+        problems.append("APP.BIN: not among the card files")
+    return problems
+
+
+def write_zip(out, version, items, readme):
+    """Write the archive to @out (via a temporary file, so a failure leaves none)."""
+    files = [("IC-705/" + n if is_card else n, p.read_bytes()) for n, p, is_card in items]
+    files.append(("README-INSTALL.txt", readme.read_text().replace("{version}", version).encode()))
+    sums = "".join("%s  %s\n" % (hashlib.sha256(d).hexdigest(), n) for n, d in files)
+    files.append(("SHA256SUMS.txt", sums.encode()))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, d in files:
+            info = zipfile.ZipInfo("ShackBox-%s/%s" % (version, n), ZIP_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            z.writestr(info, d)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.name + ".part")
+    tmp.write_bytes(buf.getvalue())
+    tmp.replace(out)
+    return files
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--version", help="the release's version, e.g. 0.4.0")
+    ap.add_argument("--card", help="take the card files from this folder")
+    ap.add_argument("--add", action="append", help="one more card file")
+    ap.add_argument("--splash", help="SPLASH.BMP to include (your own picture)")
+    ap.add_argument("--out", default=str(REPO / "dist"), help="where the archive goes (dist/)")
+    ap.add_argument("--self-check", action="store_true", help="run tools/test_release.py")
+    a = ap.parse_args(argv)
+    if a.self_check:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import test_release
+        return test_release.main()
+    if not a.version or not VERSION.fullmatch(a.version):
+        print("release: --version X.Y.Z is needed", file=sys.stderr)
+        return 1
+    items = collect(a)
+    problems = check(items)
+    out = Path(a.out) / ("ShackBox-%s-sdcard.zip" % a.version)
+    if problems:
+        print("release: refused, no archive written:", file=sys.stderr)
+        for p in problems:
+            print("  " + p, file=sys.stderr)
+        return 2
+    files = write_zip(out, a.version, items, README)
+    print("%s: %d files" % (out, len(files)))
+    for n, d in files:
+        print("  %-36s %9d bytes" % (n, len(d)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

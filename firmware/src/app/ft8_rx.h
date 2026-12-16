@@ -1,0 +1,54 @@
+/* FT8 receive on the radio (ft8_rx.c): the receive audio (the DSP's 16 kHz
+ * remote-audio feed, scope_rx.h) cut into 15 s UTC slots (FT4: 7.5 s
+ * cycles, ft8_rx_set_ft4, open705_ft4.h) and decoded by
+ * open705-modes' FT8 receiver (include/open705_ft8.h, linked from
+ * libopen705_modes.a) in a task of its own, "ft8", one over the idle task.
+ *
+ * The decoder's memory is the receivers' shared work area
+ * (include/open705_rxmode.h): the task claims it when turned on and lets
+ * it go when turned off; while WSPR holds it, FT8 waits (FT8_RX_BUSY).
+ *
+ * Turned on by the FT8 page while it is open; with it closed, by FT8 in
+ * background (SET > Function, ft8_bg.h) on TUNE's dials, which gives the
+ * work area up to WSPR and never tells the contact's sequencer (ft8_tx.h)
+ * what it heard.
+ *
+ * The time is the GPS's: without it nothing is decoded. The audio is what
+ * the speaker gets before its volume, so the squelch must be open (SQL 0
+ * in SSB). Receive only. */
+#ifndef FT8_RX_H
+#define FT8_RX_H
+
+#include <stdint.h>
+#include "ft8_slot.h"
+
+void ft8_rx_init(void);                 /* the task, once, from main */
+void ft8_rx_sample(int16_t s);          /* the radio task: a sample of the feed */
+void ft8_rx_on(int on);                 /* the page: decode from the next slot; or stop */
+int ft8_rx_background(void);            /* 1: FT8 in background running (the page closed) */
+/* FT4 (7.5 s cycles, open705_ft4.h, receive only) instead of FT8, from the
+ * next cycle; 0 FT8 again. Kept while the page is closed. */
+void ft8_rx_set_ft4(int on);
+int ft8_rx_ft4(void);                   /* the mode asked for: 1 FT4 */
+
+enum ft8_rx_state { FT8_RX_OFF, FT8_RX_BUSY, FT8_RX_NO_TIME, FT8_RX_WAITING, FT8_RX_LISTENING, FT8_RX_DECODING };
+
+struct ft8_rx_status {
+    enum ft8_rx_state state;
+    uint32_t slot_s;                    /* the slot listened to (or the last), UTC s of the day */
+    int last_n;                         /* decodes in the last slot; -1 none yet */
+    uint32_t last_ms;                   /* how long the last slot took to decode */
+    uint32_t slots, lost;               /* slots decoded; slots dropped (the audio overran) */
+    uint32_t stack_free;                /* the task's stack never used, bytes */
+    int ft4;                            /* the mode running: 1 FT4, 0 FT8 */
+};
+
+void ft8_rx_status(struct ft8_rx_status *out);
+/* UTC ms of the day from the GPS; -1 not known */
+int32_t ft8_rx_utc_ms(void);
+/* the newest @n samples of the 16 kHz feed, oldest first (the waterfall) */
+void ft8_rx_audio(int16_t *out, int n);
+uint32_t ft8_rx_seq(void);              /* decodes so far (ft8_slot.h's lines) */
+int ft8_rx_line(uint32_t i, struct ft8_line *out);   /* decode @i: 0, or -1 */
+
+#endif

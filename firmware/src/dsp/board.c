@@ -1,0 +1,574 @@
+/* The hardware around the SHARC: board_start() brings it all up, as the
+   stock program does it, step by step (board.h has the data paths).
+
+   Evidence tags: [HW] seen on the user's radio; [stock] the stock SHARC
+   program does it (read in its disassembly or run in the simulator).
+
+   The two codecs [HW, stock]:
+   - The USB codec (IC301 on the service manual's p81) feeds the radio's
+     USB sound card from its right slot [HW: left-only audio gave silence
+     on USB]. Reset: FLAG12.
+   - The speaker codec (IC251) plays its left slot. Reset: FLAG11. Its
+     outputs must be set up for the speaker as the stock program does it
+     when bits 9..8 of the ARM's 02 word are 1 (020001A6, as our ARM sends
+     it), and FLAG13, the speaker amplifier's enable, must be high. Without
+     these two the speaker was silent [HW].
+   Each is one of two kinds, and the stock program has a set-up for
+   both: a TLV320AIC3x-like codec at I2C address 0x18, or an AKM AK4951
+   (the schematic's part) at 0x12. It picks one per codec from a pin read
+   at its start, with the pin still an input: FLAG12 for the USB codec,
+   FLAG11 for the speaker codec; high, an AK4951 [stock]. On one radio
+   both read low and the 0x18 set-up gave sound [HW]; on another, with
+   only the 0x18 set-up, there was no sound at all, USB or speaker, and
+   both read high: with the AK4951 set-up it plays on both [HW]. (twi_last
+   was 00700144 there with either set-up: not a sign of which is right.)
+   codec_kinds() reads the pins the same way, and the tables have both
+   set-ups (T_IF). Then, as each codec leaves reset, codec_probe() asks
+   the bus which of 0x12 and 0x18 answers, and follows the answer where
+   it is clear (codec_pick.c); DB000025 reports the pins, the answers and
+   the choice, and the ARM logs them (drivers/radio.c codec_report()).
+
+   The devices on the SHARC's own SPI port (chip selects SCS_ADC,
+   SCS_DAC, SCS_ATT on p81: the receive ADC, the transmit DAC, the
+   attenuator) are rf.c's: the transmit DAC must be powered for any RF
+   [HW].
+
+   The FLAGS register (bit 2n+1: FLAGn is an output, bit 2n: its level):
+   - FLAG1 = P7_7, the "running" handshake to the ARM
+     (docs/ic705/DSP_BOOT.md); FLAG2 = P7_6, high while the DSP has status
+     words for the ARM: kept low, this program sends none.
+   - FLAG4..14 as the stock program sets them: the codecs' resets (FLAG11,
+     FLAG12), power-downs, RF switches, chip selects high; FLAG13 the
+     speaker amplifier. */
+
+#include "board.h"
+#include "codec_pick.h"
+
+/* IOP registers */
+#define PMCTL     0x2000        /* PLL */
+#define PMCTL1    0x2001
+#define TWIMADDR  0x441C        /* TWI (I2C) master: the device address */
+#define TWIMCTL   0x4414        /*   control: start, byte count */
+#define TWIMSTAT  0x4418        /*   master status (below) */
+#define TWIIRPTL  0x4420        /*   status: bit 4 MCOM, the write is done */
+#define TXTWI8    0x4480        /*   transmit FIFO, a byte */
+/* TWIMSTAT's error bits, each sticky until a 1 is written to it (W1C):
+   bit 1 TWILOST (arbitration lost), 2 TWIANAK (address not acknowledged),
+   3 TWIDNAK (data not acknowledged), 4 TWIRERR, 5 TWIWERR (buffer read,
+   write error). Bits 0 and 6..8 (in progress, SDA and SCL sense, bus
+   busy) are read only. TWIMSTAT is at 0x4418. [ADSP-214xx SHARC Processor
+   Hardware Reference, rev 0.3 (82-000469-01), Appendix A "Registers
+   Reference", "Master Status Register (TWIMSTAT)": Figure A-150 and
+   Table A-141, pp. A-260..A-262; the address in the TWI register list,
+   p. A-296. TWIIRPTL's bit 5 TWIMERR: "the conditions surrounding the
+   error are indicated by the master status register (TWIMSTAT)", Table
+   A-144, p. A-266.] */
+#define TWIMSTAT_ERRS 0x3E
+#define IISP4B    0x0844        /* SPORT4B DMA index: the next word's offset */
+
+int buf_a[NBUF];
+int buf_b[NBUF];
+int buf_sc[NBUF];
+int buf_o[NBUF];
+int buf_s[NBUF];
+int buf_t[NBUF];
+int buf_x[NBUF_X];
+int buf_m[NBUF_M];
+int buf_u[NBUF_M];
+
+/* SPORT DMA descriptors (TCBs): CP, C, IM, II. CP points at the II word of
+   the next TCB, here the TCB itself, so the ring goes round for ever. II
+   is an offset from 0x80000; CP a full address. */
+static int tcb_a[4], tcb_b[4], tcb_sc[4], tcb_o[4], tcb_s[4], tcb_t[4], tcb_x[4], tcb_m[4], tcb_u[4];
+/* SPORT5B <- DCR_PLAY (the ARM's SSIF0): a ring as the input's, read by
+   main.c play_take() in step with buf_a. It has to be a DMA: SPORT5B read by the core left
+   its receive buffer full, and that slowed the loop to 1/8 of the frame
+   rate (main.c). */
+int buf_p[NBUF];
+static int tcb_p[4];
+
+volatile int twi_err;
+volatile int pll_bypass;     /* PLLBP still set after pll_init() */
+volatile int twi_last;
+
+/* Set-up tables: (address, value) pairs, run by run_table(). An address
+   below 0x10 is not a register but one of these steps: */
+#define T_DELAY 0               /* value: delay loops */
+#define T_CODEC 1               /* value: register << 8 | data, to the codec */
+#define T_END   2
+#define T_RST1  3               /* the USB codec out of reset: FLAG12 high */
+#define T_RST2  4               /* the speaker codec out of reset: FLAG11 high */
+#define T_PLL   5               /* the PLL to 245.76 MHz (pll_init) */
+#define T_IF    6               /* value: which codec kind the steps up to
+                                   the next T_IF are for (IF_...) */
+#define T_PROBE 7               /* value CS_USB or CS_SPK: that codec's
+                                   kind from its pin and an I2C probe
+                                   (codec_probe()) */
+
+/* T_IF's values, and codec_ak's bits: an AK4951, not the 0x18 codec */
+#define AK_USB  1               /* the USB codec (FLAG12 read high) */
+#define AK_SPK  2               /* the speaker codec (FLAG11 read high) */
+#define IF_ALL  0               /* every radio */
+#define IF_USB_18  1
+#define IF_USB_AK  2
+#define IF_SPK_18  3
+#define IF_SPK_AK  4
+
+#define SYSCTL  0x30024
+/* AK_USB | AK_SPK: the pins (codec_kinds()), then each codec's choice
+   once probed, with the probe's bits (codec_pick.h; status.c DB000025) */
+volatile int codec_ak;
+
+/* The PLL, the pin routing, both codecs and the SPORTs' modes: all the
+   stock program's values, in its order [stock]. */
+static const int init_board[] = {
+  /* The PLL first: pll_init() */
+  T_PLL, 0,
+  PMCTL1, 0x8382D,
+
+  /* DPI routing (SRU2, 0x1C00..): the TWI's pins, SPIB (the ARM's command
+     words on DPI P05..P08: it receives them with this routing [HW]) and
+     the other DPI signals, as stock */
+  0x1C04, 0xD00000,
+  0x1C22, 0,
+  0x1C20, 0,
+  0x1C00, 0x60,
+  0x1C20, 0xC000,
+  0x1C10, 0x17000,
+  0x1C20, 0xC001,
+  0x1C10, 0x17016,
+  0x1C20, 0x4C001,
+  0x1C10, 0x9D7016,
+  0x1C21, 0x40,
+  0x1C11, 0x700,
+  0x1C20, 0x4C001,
+  0x1C01, 0xC0,
+  0x1C21, 0x40,
+  0x1C00, 0x900060,
+  0x1C21, 0x40,
+  0x1C01, 0xC7,
+
+  /* TWI master: TWIMITR (enable, prescale 20), TWIDIV, FIFO control */
+  0x4404, 0x94,
+  0x4400, 0x6464,
+  0x4428, 0x10,
+
+  /* The USB codec. Out of reset first, as stock does it just before
+     writing it: without that pulse it gave no audio at all [HW]. Then its
+     TWI pins routed, then its registers, at 0x18 or (an AK4951) 0x12. */
+  T_RST1, 0,
+  0x1C12, 0,
+  0x1C22, 0x24,
+  0x1C01, 0x00C000C7,
+  0x1C11, 0x700,
+  0x1C21, 0x25000040,
+  0x1C01, 0x16C000C7,
+  0x1C12, 0,
+  0x1C22, 0x24,
+  T_PROBE, CS_USB,              /* its kind: the pin and the bus */
+  T_IF, IF_USB_18,
+  TWIMADDR, 0x18,
+  T_CODEC, 0x070A, T_CODEC, 0x0920, T_CODEC, 0x0E80, T_CODEC, 0x0F00,
+  T_CODEC, 0x1000, T_CODEC, 0x1304, T_CODEC, 0x1604, T_CODEC, 0x25E0,
+  T_CODEC, 0x2610,
+  T_CODEC, 0x2B00, T_CODEC, 0x2C00,     /* DAC volumes: 0 dB */
+  T_CODEC, 0x3680, T_CODEC, 0x3A2F, T_CODEC, 0x4780, T_CODEC, 0x480F,
+  /* an AK4951: stock's writes for it (its function 0x127890) [stock].
+     By the data sheet's register map (AKM's AK4951 brief, 2014/08):
+     power management 1 = C7, PMPFIL, PMVCM, PMDAC, PMADR, PMADL; power
+     management 2 = 03, PMSL and LOSEL, the stereo line output; mode
+     control 1 = 5B, BCKO (BICK 64 fs) and DIF1-0 = 11. */
+  T_IF, IF_USB_AK,
+  TWIMADDR, 0x12,
+  T_CODEC, 0x0000, T_CODEC, 0x00C7, T_CODEC, 0x0101, T_CODEC, 0x0280,
+  T_CODEC, 0x0103, T_CODEC, 0x0300, T_CODEC, 0x0424, T_CODEC, 0x055B,
+  T_CODEC, 0x060B, T_CODEC, 0x0700, T_CODEC, 0x0D91, T_CODEC, 0x0E91,
+  T_CODEC, 0x1280, T_CODEC, 0x1318, T_CODEC, 0x1418,
+  T_IF, IF_ALL,
+
+  /* The speaker codec: out of reset, its TWI pins, the stock set-up for
+     its kind */
+  T_RST2, 0,
+  0x1C12, 0,
+  0x1C22, 0x900024,
+  0x1C01, 0x16F000C7,
+  0x1C12, 0,
+  0x1C22, 0x925024,
+  0x1C01, 0x1CF000C7,
+  0x1C12, 0,
+  0x1C22, 0x925000,
+  0x1C11, 0x700,
+  0x1C21, 0x40,
+  T_PROBE, CS_SPK,
+  T_IF, IF_SPK_18,
+  TWIMADDR, 0x18,
+  T_CODEC, 0x0000, T_CODEC, 0x0180, T_CODEC, 0x070A, T_CODEC, 0x0920,
+  T_CODEC, 0x0E80, T_CODEC, 0x0F2A, T_CODEC, 0x102A, T_CODEC, 0x1300,
+  T_CODEC, 0x1604, T_CODEC, 0x2520, T_CODEC, 0x2610, T_CODEC, 0x2A4C,
+  T_CODEC, 0x2B00, T_CODEC, 0x2F80, T_CODEC, 0x3306, T_CODEC, 0x3680,
+  T_CODEC, 0x3A06, T_CODEC, 0x3D80, T_CODEC, 0x4106, T_CODEC, 0x4780,
+  T_CODEC, 0x4806,
+  /* then its outputs for the speaker, as the stock program writes them
+     for 02 word bits 9..8 = 1 (its function 0x127AA8); board_running()
+     raises FLAG13 afterwards. Its DAC stays at 0 dB: the volume is the AF
+     gain on the audio (main.c), as stock. */
+  T_CODEC, 0x25A0, T_CODEC, 0x3306, T_CODEC, 0x3A6F, T_CODEC, 0x4106,
+  T_CODEC, 0x486F,
+  /* an AK4951: stock's set-up for it (its function 0x1276DB: power
+     management 1 = C3, the ADCs (the microphone) without the DAC), then
+     the speaker's writes of 0x127AA8 for it: the DAC on (C7), the line
+     output (power management 2 = 03) [stock] */
+  T_IF, IF_SPK_AK,
+  TWIMADDR, 0x12,
+  T_CODEC, 0x0000, T_CODEC, 0x00C3, T_CODEC, 0x0101, T_CODEC, 0x0207,
+  T_CODEC, 0x0300, T_CODEC, 0x0404, T_CODEC, 0x055B, T_CODEC, 0x060B,
+  T_CODEC, 0x0700, T_CODEC, 0x0D91, T_CODEC, 0x0E91, T_CODEC, 0x1280,
+  T_CODEC, 0x1318, T_CODEC, 0x1418, T_CODEC, 0x1B00,
+  T_CODEC, 0x00C7, T_CODEC, 0x0101, T_CODEC, 0x0287, T_CODEC, 0x0103,
+  T_CODEC, 0x04E4,
+  T_IF, IF_ALL,
+
+  /* DAI routing (SRU): pin drivers off while it changes */
+  0x2478, 0, 0x2479, 0, 0x247A, 0, 0x247B, 0,
+  0x2430, 0x06318C63, 0x2435, 0x63,       /* every SPORT clock: DAI P04 (BCLK) */
+  0x2450, 0x1AD6B5AD, 0x2454, 0x1AD,      /* every frame sync: DAI P14 (FRM) */
+  0x2440, 0xA, 0x2441, 0x05012180, 0x2442, 0x207,      /* SPORT data inputs */
+  0x2460, 0x61780, 0x2461, 0x2C, 0x2462, 0x2C01680,    /* pins' sources */
+  0x2463, 0x19, 0x2464, 0x5C00000,
+  /* pin drivers: P02, P03 (the transmit IF: its source is already
+     SPORT2A's data, 0x18 in 0x2460), P05, P10, P12, P13 (stock also
+     drives P20, DDX_DVI to the DV DSP: not here) */
+  0x2478, 0x01001040, 0x2479, 0x01000000, 0x247A, 0x1040,
+
+  /* SPORTs off, then their modes (32-bit I2S, external clock and frame) */
+  0x0C00, 0, 0x0C01, 0, 0x0400, 0, 0x0401, 0,
+  0x0800, 0, 0x0801, 0, 0x4800, 0, 0x4801, 0,
+  0x0404, 0, 0x0804, 0, 0x0817, 0, 0x4817, 0,
+  0x0800, 0x004189F0,           /* SPORT4 receive */
+  0x0401, 0x004189F0,           /* SPORT3 receive */
+  0x0C00, 0x004189F0,           /* SPORT0 receive */
+  0x0C01, 0x024189F0,           /* SPORT1 transmit */
+  0x0400, 0x024189F0,           /* SPORT2 transmit */
+  0x4800, 0x024189F0,           /* SPORT6 transmit */
+  0x0801, 0x004189F0,           /* SPORT5 receive (B: DCR_PLAY from the
+                                   ARM, experiment) */
+  T_END, 0
+};
+
+/* After the chain pointers: go. SPEN, SDEN (DMA) and SCHEN (chained) for
+   the channels used; one write per SPORT starts its A and B together. */
+static const int init_go[] = {
+  0x0800, 0x017D89F1,           /* SPORT4 A + B */
+  0x0C01, 0x024D89F1,           /* SPORT1 A */
+  0x0400, 0x037D89F1,           /* SPORT2 A (the transmit IF) + B */
+  0x0401, 0x017D89F1,           /* SPORT3 A (the band scope) + B (the
+                                   microphone) */
+  0x0C00, 0x004D89F1,           /* SPORT0 A: the USB codec's ADC */
+  0x4800, 0x037D89F1,           /* SPORT6 A + B */
+  0x0801, 0x017189F0,           /* SPORT5 B only (DCR_PLAY into buf_p):
+                                   SPEN_B, SDEN_B, SCHEN_B; A stays off */
+  T_END, 0
+};
+
+/* The core's cycle counter (EMUCLK, 245.76 MHz [HW]: 5120 cycles an
+   audio frame), for timing work on the radio */
+int cycles(void)
+{
+  int c;
+
+  asm volatile ("%0 = emuclk;" : "=d" (c));
+  return c;
+}
+
+void delay(int n)
+{
+  volatile int i;
+
+  for (i = 0; i < n; i++)
+    ;
+}
+
+/* One register write to the codec on the TWI (address already in TWIMADDR):
+   v = register << 8 | data. Waits for MCOM with a time-out, counted in
+   twi_err; then the stock program's pause.
+
+   TWIMSTAT's error bits are cleared first: they stay set until cleared,
+   so without that one NAK early on (an absent codec, or a write before a
+   codec was ready) showed in every later write's twi_last. With either
+   set-up twi_last was 00700144 on an AK4951 radio [HW]: TWIMERR in
+   TWIIRPTL and TWIANAK in TWIMSTAT, though the writes worked; stale bits
+   would explain it [inferred]. Now twi_last is the last write's own. */
+void board_codec(int v)
+{
+  int n;
+
+  REG(0x4428) = 0x11;           /* TWIFIFOCTL: flush the transmit FIFO */
+  REG(0x4428) = 0x10;
+  REG(TWIMSTAT) = TWIMSTAT_ERRS;        /* W1C: the sticky errors cleared */
+  REG(TWIIRPTL) = 0xF0;
+  REG(TXTWI8) = v >> 8;
+  REG(TXTWI8) = v & 0xFF;
+  REG(TWIMCTL) = 0x81;          /* MEN, two bytes */
+  for (n = 2000000; n > 0; n--)
+    if (REG(TWIIRPTL) & 0x10)
+      break;
+  if (n == 0)
+    twi_err++;
+  REG(TWIMCTL) = 0x10;          /* STOP, as stock does after every write:
+                                   without it the bus stayed busy, SDA
+                                   low, and later writes went nowhere
+                                   [HW] */
+  twi_last = REG(TWIIRPTL) << 16 | (REG(TWIMSTAT) & 0xFFFF);
+  REG(TWIIRPTL) = 0xF0;         /* clear MCOM, MERR, TXINT, RXINT */
+  delay(24000);
+}
+
+/* Whether a device at I2C address a acknowledges: a write of one byte,
+   the register address 0x00, and no data. That is the first half of a
+   register read on both kinds (the register pointer set, then a repeated
+   START and the read): no register is written, so it is harmless to a
+   codec of either kind in any state, set up or not, and to whatever else
+   might share the bus. Register 0x00 is Power Management 1 (00H) on the
+   AK4951 [AKM AK4951 brief, 2014/08, "Register Map"] and the Page Select
+   Register on the TLV320AIC3104 [TI SLAS510G, Table 10-6]; the AIC3104
+   answers only at 0x18 [SLAS510G 10.5.1], an absent device not at all
+   ("it receives a not-acknowledge because no device is present", ibid.).
+
+   Acknowledged: TWIMCOM without TWIMERR, and neither TWIANAK nor
+   TWIDNAK in TWIMSTAT (cleared first: board_codec()). A probe that ends
+   neither way in time is no answer; it is not counted in twi_err (the
+   set-up's writes). Then the STOP and the pause board_codec() makes. */
+static int twi_probe(int a)
+{
+  int n, irq = 0, st;
+
+  REG(TWIMADDR) = a;
+  REG(0x4428) = 0x11;           /* TWIFIFOCTL: flush the transmit FIFO */
+  REG(0x4428) = 0x10;
+  REG(TWIMSTAT) = TWIMSTAT_ERRS;
+  REG(TWIIRPTL) = 0xF0;
+  REG(TXTWI8) = 0x00;           /* the register address alone */
+  REG(TWIMCTL) = 0x41;          /* MEN, one byte (TWIDCNT, bits 13..6) */
+  for (n = 2000000; n > 0; n--) {
+    irq = REG(TWIIRPTL);
+    if (irq & 0x30)             /* TWIMCOM or TWIMERR */
+      break;
+  }
+  st = REG(TWIMSTAT);
+  REG(TWIMCTL) = 0x10;          /* STOP, as after every write */
+  REG(TWIMSTAT) = TWIMSTAT_ERRS;
+  REG(TWIIRPTL) = 0xF0;
+  delay(24000);
+  return n > 0 && (irq & 0x30) == 0x10 && (st & 0x0C) == 0;    /* ANAK, DNAK */
+}
+
+/* Codec which's kind (CS_USB, CS_SPK), once it is out of reset and the
+   TWI is routed to it: its pin (codec_ak's bit, from codec_kinds()) and
+   which of 0x12 and 0x18 acknowledge, put together by codec_pick(); its
+   bits in codec_ak (codec_pick.h, status.c DB000025). If neither answers
+   both are asked once more after a pause, in case a codec ignores its
+   first access after reset (no data sheet says so: a precaution). The
+   probe runs just after the routing, where the set-up's first write ran
+   before.
+
+   Not known: whether the two codecs are on one bus or each on its own
+   (the routing steps differ, so probably their own). If one, the USB
+   codec, out of reset by then, could answer the speaker codec's probe:
+   with two of a kind nothing changes; with one of each both addresses
+   answer (CP_BOTH) and the pin decides, as before the probe. */
+static void codec_probe(int which)
+{
+  int bit = which == CS_SPK ? AK_SPK : AK_USB;
+  int a12 = twi_probe(0x12), a18 = twi_probe(0x18);
+
+  if (!a12 && !a18) {
+    delay(100000);
+    a12 = twi_probe(0x12);
+    a18 = twi_probe(0x18);
+  }
+  codec_ak = codec_status(codec_ak, which, codec_pick(codec_ak & bit, a12, a18));
+}
+
+/* PMCTL's fields (HRM A-8) */
+#define PLLM_MASK 0x3F          /* multiplier: fVCO = 2 PLLM CLKIN */
+#define PLLD_MASK 0xC0          /* post divider: fCCLK = fVCO / PLLD */
+#define PLLD2     0x00
+#define PLLD4     0x40
+#define INDIV     0x100         /* CLKIN / 2 into the PLL */
+#define DIVEN     0x200         /* take the new PLLD (self-clearing) */
+#define PLLBP     0x8000        /* bypass: the core at CLKIN */
+#define PLLM_RUN  20            /* 2 x 20 x 12.288 = 491.52 MHz VCO */
+
+/* The PLL to 245.76 MHz. CLKIN is 12.288 MHz and the reset ratio
+   (CLK_CFG) 32:1, so the program starts at 393 MHz, far over the
+   ADSP-21478's 266 MHz, where the core now and then gets an integer
+   multiply or a compare wrong [HW].
+
+   The steps are ADI's for anomaly 15000020 ("the documented PLL
+   programming sequence is insufficient"), from the ADSP-2147x SPI boot
+   kernel in CCES 2.12.1 (SHARC/ldr/479_spi/479_spi.asm, _initPLL):
+     1. the post divider to 4 (DIVEN): the core at half speed from here;
+     2. INDIV and bypass, 4096 CLKIN cycles for the PLL to lock; out;
+     3. the new PLLM, INDIV off, bypass, 4096 cycles; out (VCO / 4);
+     4. only then the post divider to 2 (DIVEN): the full 245.76 MHz.
+   Stock's steps (and ours until now) kept the divider at 2 all along:
+   the steps ran at 393 MHz and left bypass straight to the full speed.
+   With some builds (a few instructions more in main() or status.c) the
+   PLL then stayed in bypass, PMCTL read back 0x28014: the core at 12.288
+   MHz, the program started in 1.67 s instead of 0.24, no sound [HW,
+   2026-12-12]. pll_bypass records PLLBP read back at the end (status.c
+   DB000068): it must be 0.
+
+   delay(n) takes several cycles a count, so delay(4096) in bypass is more
+   than 4096 CLKIN cycles, and delay(16) more than the 15 core cycles a
+   divider change needs. */
+static void pll_init(void)
+{
+  int v = REG(PMCTL);
+
+  v = (v & ~PLLD_MASK) | PLLD4 | DIVEN;                  /* 1 */
+  REG(PMCTL) = v;
+  delay(16);
+  v = (v & ~DIVEN) | INDIV | PLLBP;                      /* 2 */
+  REG(PMCTL) = v;
+  delay(4096);
+  v = REG(PMCTL) & ~PLLBP;
+  REG(PMCTL) = v;
+  delay(16);
+  v = (REG(PMCTL) & ~(INDIV | PLLM_MASK)) | PLLM_RUN | PLLBP;   /* 3 */
+  REG(PMCTL) = v;
+  delay(4096);
+  v = REG(PMCTL) & ~PLLBP;
+  REG(PMCTL) = v;
+  delay(16);
+  v = (REG(PMCTL) & ~PLLD_MASK) | PLLD2 | DIVEN;         /* 4 */
+  REG(PMCTL) = v;
+  delay(16);
+  pll_bypass = (REG(PMCTL) & PLLBP) != 0;
+}
+
+/* Whether the steps after T_IF with this value are for this radio */
+static int for_this(int c)
+{
+  if (c == IF_USB_18 || c == IF_USB_AK)
+    return (c == IF_USB_AK) == ((codec_ak & AK_USB) != 0);
+  if (c == IF_SPK_18 || c == IF_SPK_AK)
+    return (c == IF_SPK_AK) == ((codec_ak & AK_SPK) != 0);
+  return 1;
+}
+
+static void run_table(const int *t)
+{
+  int on = 1;
+
+  for (;; t += 2) {
+    if (t[0] == T_END)
+      return;
+    if (t[0] == T_IF)
+      on = for_this(t[1]);
+    else if (!on)
+      ;
+    else if (t[0] == T_DELAY)
+      delay(t[1]);
+    else if (t[0] == T_CODEC)
+      board_codec(t[1]);
+    else if (t[0] == T_RST1)
+      asm("flags = 0x2babfee8;");
+    else if (t[0] == T_RST2)
+      asm("flags = 0x2bebfee8;");
+    else if (t[0] == T_PLL)
+      pll_init();
+    else if (t[0] == T_PROBE)
+      codec_probe(t[1]);
+    else
+      REG(t[0]) = t[1];
+  }
+}
+
+/* Which kind each codec is, as the stock program reads it at its start:
+   SYSCTL bit 20 off and bits 22..21 on, a pause, then FLAG11 and FLAG12,
+   still inputs, read in FLAGS (bits 22, 24); high, an AK4951 [stock].
+   SYSCTL is put back afterwards: the rest of this program ran with it
+   unchanged on a radio with the 0x18 codecs [HW]. */
+static void codec_kinds(void)
+{
+  int sys = REG(SYSCTL);
+  int f;
+
+  REG(SYSCTL) = (sys & ~0x100000) | 0x600000;
+  delay(100);
+  asm volatile ("%0 = flags;" : "=d" (f));
+  REG(SYSCTL) = sys;
+  codec_ak = (f >> 24 & 1 ? AK_USB : 0) | (f >> 22 & 1 ? AK_SPK : 0);
+}
+
+/* A TCB for ring buf, chained to itself. */
+void board_tcb(int *t, int *buf, int n)
+{
+  t[0] = (int)&t[3];
+  t[1] = n;
+  t[2] = 1;
+  t[3] = (int)buf - 0x80000;
+}
+
+static void tcb(int *t, int *buf)
+{
+  board_tcb(t, buf, NBUF);
+}
+
+void board_start(void)
+{
+  /* FLAG1 and FLAG2 outputs, high; then FLAG1 low: P7_7 low, the ARM ends
+     the load. [HW] Enabling FLAG1's output and setting it low in one write
+     did not move P7_7; high first, then low, does. */
+  asm("flags = 0x3c;");
+  asm("flags = 0x38;");
+  /* before FLAG11 and FLAG12 become outputs */
+  codec_kinds();
+  /* Flags 4..14 as the stock program sets them at its start, FLAG1 still
+     low, and both codecs held in reset (FLAG11 and FLAG12 low) until the
+     table lets each out just before its set-up. */
+  asm("flags = 0x2aabfee8;");
+  delay(10000);
+
+  run_table(init_board);
+  tcb(tcb_a, buf_a);
+  tcb(tcb_b, buf_b);
+  tcb(tcb_sc, buf_sc);
+  tcb(tcb_o, buf_o);
+  tcb(tcb_s, buf_s);
+  tcb(tcb_t, buf_t);
+  board_tcb(tcb_x, buf_x, NBUF_X);
+  board_tcb(tcb_m, buf_m, NBUF_M);
+  board_tcb(tcb_u, buf_u, NBUF_M);
+  board_tcb(tcb_p, buf_p, NBUF);
+  /* chain pointers: channel A at the SPORT's base + 0x43 (+ 8 for the odd
+     SPORTs), B 4 more */
+  REG(0x0843) = (int)&tcb_a[3]; /* SPORT4A <- FPGA main RX */
+  REG(0x0847) = (int)&tcb_b[3]; /* SPORT4B <- FPGA WFM */
+  REG(0x044B) = (int)&tcb_sc[3]; /* SPORT3A <- FPGA scope (DFR_SCIF) */
+  REG(0x044F) = (int)&tcb_m[3]; /* SPORT3B <- the mic's codec (DAR_MIC1) */
+  REG(0x0C43) = (int)&tcb_u[3]; /* SPORT0A <- the USB codec (DAR_MIC2) */
+  REG(0x0C4B) = (int)&tcb_o[3]; /* SPORT1A -> the USB codec */
+  REG(0x0443) = (int)&tcb_x[3]; /* SPORT2A -> the FPGA, the transmit IF */
+  REG(0x0447) = (int)&tcb_s[3]; /* SPORT2B -> the speaker codec */
+  REG(0x4843) = (int)&tcb_a[3]; /* SPORT6A -> DCX_LAN */
+  REG(0x4847) = (int)&tcb_t[3]; /* SPORT6B -> DCX_FMT (ARM SSIF3) */
+  REG(0x084F) = (int)&tcb_p[3]; /* SPORT5B <- DCR_PLAY (ARM SSIF0) */
+  run_table(init_go);
+}
+
+void board_running(void)
+{
+  /* Flags 4..14 (codec resets, RF switches) as the stock program leaves
+     them while receiving, FLAG13 (bit 26) high: the speaker amplifier on,
+     and FLAG1 high: P7_7, running. */
+  asm("flags = 0x2febfeec;");
+}
+
+int board_rx_ready(int rd)
+{
+  int n = (REG(IISP4B) | 0x80000) - (int)&buf_b[rd];
+
+  return n < 0 ? n + NBUF : n;
+}

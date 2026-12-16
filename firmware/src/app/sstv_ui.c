@@ -1,0 +1,411 @@
+/* The SSTV receive page: see sstv_ui.h */
+#include <string.h>
+#include "FreeRTOS.h"
+#include "task.h"
+#include "heap_room.h"
+#include "menu_ui.h"
+#include "popup.h"
+#include "radio.h"
+#include "sstv_rx.h"
+#include "sstv_ui.h"
+#include "theme.h"
+
+#define KEYS_X     (LV_HOR_RES - 70)
+#define KEY_W      64
+#define PIC_X      6                    /* the picture, 320 x 256 shown 240 x 192 */
+#define PIC_Y      26
+#define PIC_W      240
+#define PIC_H      192
+#define INFO_X     256                  /* the column beside it */
+#define INFO_W     148
+#define STATUS_Y   224
+#define LEVEL_DB10 600                  /* the bar: -60 dB empty, 0 full */
+#define CONFIRM_MS 3000
+
+static const char *const mode_name[] = { "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM" };
+
+static struct {
+    lv_obj_t *root, *freq, *mode, *image, *empty, *state, *vis, *line, *level, *bar, *bar_fill;
+    lv_obj_t *name, *note, *status, *save_text, *auto_text, *view_text;
+    void (*exit)(void);
+    lv_image_dsc_t dsc;
+    const uint8_t *px;                  /* the picture shown, 0 none yet */
+    struct sstv_status s;
+    uint32_t seq, hz_shown;
+    int mode_shown, fill_shown;
+    int viewing, sel;                   /* the saved pictures shown; which (0 the newest) */
+    TickType_t drop_at;                 /* VIEW pressed once on an unsaved picture */
+} v;
+
+static void set_text(lv_obj_t *o, const char *t)
+{
+    if (strcmp(lv_label_get_text(o), t))
+        lv_label_set_text(o, t);
+}
+
+static void set_colour(lv_obj_t *o, uint32_t c)
+{
+    lv_obj_set_style_text_color(o, ui_c(c), 0);
+}
+
+static int confirming(void)
+{
+    return v.drop_at && xTaskGetTickCount() - v.drop_at < pdMS_TO_TICKS(CONFIRM_MS);
+}
+
+static void show_file(int i)
+{
+    struct sstv_file f;
+
+    if (sstv_rx_list(i, &f))
+        return;
+    v.sel = i;
+    sstv_rx_ask(SSTV_J_VIEW, f.name);
+}
+
+static void leave_view(void)
+{
+    v.viewing = 0;
+    sstv_rx_clear();                    /* the file off; receiving from a blank picture */
+}
+
+static void on_save(lv_event_t *e)
+{
+    (void)e;
+    if (!v.s.open)
+        menu_ui_note("SSTV: no card");
+    else if (!v.s.has)
+        menu_ui_note("SSTV: nothing to save");
+    else if (v.s.saved)
+        menu_ui_note("SSTV: saved already");
+    else
+        sstv_rx_ask(SSTV_J_SAVE, 0);
+}
+
+static void on_auto(lv_event_t *e)
+{
+    (void)e;
+    sstv_rx_auto(!sstv_rx_auto_on());
+}
+
+static void on_clear(lv_event_t *e)
+{
+    (void)e;
+    if (v.viewing)
+        leave_view();
+    else
+        sstv_rx_clear();
+}
+
+static void on_view(lv_event_t *e)
+{
+    (void)e;
+    if (v.viewing) {
+        leave_view();
+        return;
+    }
+    if (v.s.state == SSTV_S_RX) {
+        menu_ui_note("SSTV: a picture is coming in");
+        return;
+    }
+    if (!v.s.open) {
+        menu_ui_note("SSTV: no card");
+        return;
+    }
+    if (!v.s.n) {
+        menu_ui_note(v.s.looked ? "SSTV: no pictures saved yet" : "SSTV: reading the card");
+        sstv_rx_ask(SSTV_J_LOOK, 0);
+        return;
+    }
+    if (v.s.has && !v.s.saved && !confirming()) {
+        v.drop_at = xTaskGetTickCount() | 1;    /* asked again: the status line says why */
+        return;
+    }
+    v.drop_at = 0;
+    v.viewing = 1;
+    show_file(0);
+}
+
+/* a touch on the picture: the next older saved one, when viewing */
+static void on_picture(lv_event_t *e)
+{
+    (void)e;
+    if (v.viewing)
+        show_file(v.sel + 1 < v.s.n ? v.sel + 1 : 0);
+}
+
+static void on_return(lv_event_t *e)
+{
+    (void)e;
+    if (v.exit)
+        v.exit();
+}
+
+static lv_obj_t *key(int y, int h, lv_event_cb_t cb)
+{
+    lv_obj_t *k = ui_box(v.root, KEYS_X, y, KEY_W, h);
+
+    ui_tile_style(k, cb ? UI_TILE_NORMAL : UI_TILE_OFF);
+    if (cb) {
+        lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+        lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
+    }
+    return k;
+}
+
+static lv_obj_t *text_at(const lv_font_t *font, uint32_t colour, int x, int y)
+{
+    lv_obj_t *l = ui_text(v.root, font, colour, "");
+
+    lv_obj_set_pos(l, x, y);
+    return l;
+}
+
+void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
+{
+    lv_obj_t *k, *l, *frame;
+
+    (void)top;
+    lv_image_cache_drop(&v.dsc);
+    memset(&v, 0, sizeof v);
+    v.root = root;
+    v.exit = exit;
+    v.mode_shown = v.fill_shown = -1;
+    v.seq = 0xFFFFFFFFu;
+    /* the frequency on the title's line, left of the page's name (as CW's) */
+    v.freq = text_at(&ui_font_bold_16, UI_FG, 8, 2);
+    v.mode = text_at(&ui_font_bold_16, UI_GREEN, 92, 2);
+    frame = ui_box(root, PIC_X - 2, PIC_Y - 2, PIC_W + 4, PIC_H + 4);
+    ui_panel_style(frame, 0, UI_PANEL, UI_PANEL, UI_EDGE);
+    v.empty = ui_text(frame, &ui_font_semi_14, UI_DIM, "");
+    lv_obj_set_width(v.empty, PIC_W - 16);    /* a long note wraps inside the frame */
+    lv_label_set_long_mode(v.empty, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_align(v.empty, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(v.empty);
+    v.image = lv_image_create(root);
+    lv_obj_set_pos(v.image, PIC_X, PIC_Y);
+    lv_obj_add_flag(v.image, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(v.image, on_picture, LV_EVENT_CLICKED, 0);
+    v.state = text_at(&ui_font_bold_18, UI_DIM, INFO_X, 24);
+    v.vis = text_at(&ui_font_semi_14, UI_FG, INFO_X, 48);
+    v.line = text_at(&ui_font_semi_14, UI_FG, INFO_X, 66);
+    v.level = text_at(&ui_font_semi_14, UI_FG, INFO_X, 84);
+    v.bar = ui_box(root, INFO_X, 103, INFO_W, 8);
+    lv_obj_set_style_bg_opa(v.bar, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(v.bar, ui_c(UI_EDGE_DIM), 0);
+    lv_obj_set_style_radius(v.bar, 2, 0);
+    v.bar_fill = ui_box(v.bar, 0, 0, 0, 8);
+    lv_obj_set_style_bg_opa(v.bar_fill, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(v.bar_fill, ui_c(UI_GREEN), 0);
+    lv_obj_set_style_radius(v.bar_fill, 2, 0);
+    v.name = text_at(&ui_font_semi_14, UI_CYAN, INFO_X, 116);
+    v.note = text_at(&ui_font_semi_12, UI_DIM, INFO_X, 136);
+    lv_label_set_long_mode(v.note, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(v.note, INFO_W);
+    l = text_at(&ui_font_semi_12, UI_AMBER, INFO_X, 170);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(l, INFO_W);
+    lv_label_set_text(l, "Martin M1/M2; not yet checked on a real signal. TX locked (bench check first)");
+    v.status = text_at(&ui_font_semi_12, UI_DIM, 8, STATUS_Y);
+    lv_label_set_long_mode(v.status, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(v.status, KEYS_X - 12);
+
+    k = key(24, 32, on_save);
+    v.save_text = ui_text(k, &ui_font_bold_16, UI_FG, "SAVE");
+    lv_obj_center(v.save_text);
+    k = key(60, 36, on_auto);
+    l = ui_text(k, &ui_font_semi_12, UI_DIM, "AUTO SAVE");
+    lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 1);
+    v.auto_text = ui_text(k, &ui_font_bold_16, UI_FG, "");
+    lv_obj_align(v.auto_text, LV_ALIGN_BOTTOM_MID, 0, -1);
+    k = key(100, 30, on_clear);
+    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, "CLEAR"));
+    k = key(134, 32, on_view);
+    v.view_text = ui_text(k, &ui_font_bold_16, UI_FG, "VIEW");
+    lv_obj_center(v.view_text);
+    k = key(172, 32, 0);                /* no sending: greyed, not a key */
+    l = ui_text(k, &ui_font_semi_12, UI_FAINT, "TX locked\n(bench first)");
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(l);
+    ui_return_icon(key(208, UI_POPUP_RETURN_H, on_return));
+
+    sstv_rx_on(1);                      /* the task the first time; decoding while open */
+    sstv_rx_ask(SSTV_J_LOOK, 0);
+}
+
+/* the picture's buffer, once the task has it: shown stretched to 240 x 192 */
+static void picture(void)
+{
+    const uint8_t *px = sstv_rx_pixels();
+
+    if (px && !v.px) {
+        v.px = px;
+        lv_image_cache_drop(&v.dsc);
+        memset(&v.dsc, 0, sizeof v.dsc);
+        v.dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+        v.dsc.header.cf = LV_COLOR_FORMAT_RGB565;
+        v.dsc.header.w = SSTV_W;
+        v.dsc.header.h = SSTV_H;
+        v.dsc.header.stride = SSTV_W * 2;
+        v.dsc.data_size = SSTV_W * SSTV_H * 2;
+        v.dsc.data = px + SSTV_BMP_OFF;
+        lv_image_set_src(v.image, &v.dsc);
+        lv_image_set_inner_align(v.image, LV_IMAGE_ALIGN_STRETCH);
+        lv_image_set_antialias(v.image, false);
+        lv_obj_set_size(v.image, PIC_W, PIC_H);
+        set_text(v.empty, "");
+    }
+    if (!v.px)
+        set_text(v.empty, v.s.no_mem ? HEAP_NO_ROOM : "");
+    if (v.px && v.s.seq != v.seq) {
+        v.seq = v.s.seq;
+        lv_obj_invalidate(v.image);
+    }
+}
+
+static void title(void)
+{
+    uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz;
+    char t[32];
+
+    if (hz != v.hz_shown) {
+        v.hz_shown = hz;
+        lv_snprintf(t, sizeof t, "%lu.%03lu.%02lu", (unsigned long)(hz / 1000000),
+                    (unsigned long)(hz / 1000 % 1000), (unsigned long)(hz % 1000 / 10));
+        lv_label_set_text(v.freq, t);
+    }
+    if (radio.mode != v.mode_shown) {
+        v.mode_shown = radio.mode;
+        lv_label_set_text(v.mode, radio.mode >= 0 && radio.mode < (int)(sizeof mode_name / sizeof mode_name[0])
+                                      ? mode_name[radio.mode] : "");
+    }
+}
+
+/* the status line's first say: the radio in a mode the page cannot use,
+ * or the squelch closed; 0 neither */
+static const char *radio_problem(void)
+{
+    int m = radio.mode;
+
+    if (m != RADIO_USB && m != RADIO_LSB && m != RADIO_FM)
+        return "SSTV: the radio in USB, LSB or FM";
+    if (!radio.squelch_open)
+        return "The squelch is closed: no audio to decode (SQL to 0)";
+    return 0;
+}
+
+void sstv_ui_update(void)
+{
+    static const char *const state_name[] = { "WAITING", "RECEIVING", "DONE", "LOST", "SAVED FILE" };
+    static const uint32_t state_colour[] = { UI_DIM, UI_GREEN, UI_CYAN, UI_AMBER, UI_CYAN };
+    const char *problem;
+    char t[96];
+    int x, st;
+
+    if (!v.root)
+        return;
+    sstv_rx_status(&v.s);
+    if (v.viewing && v.s.state == SSTV_S_RX)
+        v.viewing = 0;                  /* a picture began: it has the screen */
+    if (v.viewing && v.sel >= v.s.n)
+        v.sel = v.s.n ? v.s.n - 1 : 0;
+    title();
+    picture();
+    st = v.s.state >= 0 && v.s.state <= SSTV_S_FILE ? v.s.state : SSTV_S_WAIT;
+    set_text(v.state, v.s.on ? state_name[st] : "STARTING");
+    set_colour(v.state, state_colour[st]);
+    if (v.s.mode == 1 || v.s.mode == 2)
+        lv_snprintf(t, sizeof t, "Martin M%d", v.s.mode);
+    else
+        lv_snprintf(t, sizeof t, "%s", st == SSTV_S_FILE ? "" : "VIS: none yet");
+    set_text(v.vis, t);
+    if (st == SSTV_S_FILE)
+        t[0] = 0;
+    else if (v.s.missed)
+        lv_snprintf(t, sizeof t, "Line %d of 256, %d lost", v.s.line, v.s.missed);
+    else
+        lv_snprintf(t, sizeof t, "Line %d of 256", v.s.line);
+    set_text(v.line, t);
+    lv_snprintf(t, sizeof t, "Audio %d dB", (v.s.level10 - 5) / 10);
+    set_text(v.level, t);
+    x = (v.s.level10 + LEVEL_DB10) * INFO_W / LEVEL_DB10;
+    x = x < 0 ? 0 : x > INFO_W ? INFO_W : x;
+    if (x != v.fill_shown) {
+        v.fill_shown = x;
+        lv_obj_set_width(v.bar_fill, x);
+    }
+    if (v.s.saved)
+        lv_snprintf(t, sizeof t, "%s", v.s.name);
+    else
+        lv_snprintf(t, sizeof t, "%s", v.s.has ? "not saved" : "");
+    set_text(v.name, t);
+    set_colour(v.name, v.s.saved ? UI_CYAN : UI_AMBER);
+    if (v.s.busy & SSTV_J_SAVE)
+        lv_snprintf(t, sizeof t, "Saving...");
+    else if (v.s.busy & SSTV_J_VIEW)
+        lv_snprintf(t, sizeof t, "Reading...");
+    else
+        lv_snprintf(t, sizeof t, "%s", v.s.note);
+    set_text(v.note, t);
+    set_colour(v.note, v.s.error ? UI_RED : UI_DIM);
+
+    set_colour(v.save_text, v.s.open && v.s.has && !v.s.saved ? UI_FG : UI_FAINT);
+    set_text(v.auto_text, sstv_rx_auto_on() ? "ON" : "OFF");
+    set_colour(v.auto_text, sstv_rx_auto_on() ? UI_CYAN : UI_DIM);
+    set_text(v.view_text, v.viewing ? "LIVE" : "VIEW");
+    set_colour(v.view_text, v.viewing || (v.s.open && v.s.n && st != SSTV_S_RX) ? UI_FG : UI_FAINT);
+
+    problem = radio_problem();
+    if (confirming()) {
+        lv_snprintf(t, sizeof t, "The picture is not saved: VIEW again to drop it");
+        set_colour(v.status, UI_AMBER);
+    } else {
+        v.drop_at = 0;
+        set_colour(v.status, problem && !v.viewing ? UI_AMBER : UI_DIM);
+        if (v.viewing)
+            lv_snprintf(t, sizeof t, "Saved picture %d of %d: MULTI or a touch, the next; VIEW, back", v.sel + 1,
+                         v.s.n);
+        else if (problem)
+            lv_snprintf(t, sizeof t, "%s", problem);
+        else if (!v.s.on)
+            lv_snprintf(t, sizeof t, "Starting the decoder");
+        else if (st == SSTV_S_RX && v.s.seconds)
+            lv_snprintf(t, sizeof t, "Receiving: about %d s left", v.s.seconds * (SSTV_H - v.s.line) / SSTV_H);
+        else if (st == SSTV_S_LOST)
+            lv_snprintf(t, sizeof t, "The signal's sync was lost: listening for the next VIS");
+        else if (st == SSTV_S_DONE)
+            lv_snprintf(t, sizeof t, "Picture done: listening for the next VIS");
+        else
+            lv_snprintf(t, sizeof t, "Listening for a Martin M1 or M2 VIS header");
+    }
+    set_text(v.status, t);
+}
+
+void sstv_ui_dial(int steps)
+{
+    int i;
+
+    if (!v.root || !v.viewing || !v.s.n)
+        return;                         /* receiving: no slant or tuning knob in the decoder */
+    i = v.sel + steps;
+    i = i < 0 ? 0 : i >= v.s.n ? v.s.n - 1 : i;
+    if (i != v.sel)
+        show_file(i);
+}
+
+int sstv_ui_back(void)
+{
+    if (!v.root || !v.viewing)
+        return 0;
+    leave_view();
+    return 1;
+}
+
+void sstv_ui_closed(void)
+{
+    v.root = 0;
+    v.px = 0;
+    lv_image_cache_drop(&v.dsc);
+    sstv_rx_on(0);
+}

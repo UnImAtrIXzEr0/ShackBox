@@ -1,0 +1,205 @@
+# Licences: what ShackBox is made of, and what a release may carry
+
+The inventory behind a release. `NOTICE.md` lists Open705's sources;
+`docs/PROVENANCE.md` the data files; this page covers everything that ends
+up in the files on the card, under which licence, and what each licence
+asks of a binary release. `THIRD_PARTY_NOTICES.txt` at the top of the
+repository holds the notice texts and goes into every release archive
+(`tools/release.py`).
+
+Checked on 2026-12-16 against branch `release-lic` (from `merge-v040`
+d283ba7), LVGL v9.2.2, FreeRTOS V11.1.0, SimpleLink at `ea2fbe6`, the
+Rust library `shackbox-modes` (branch `shackbox`; `cargo metadata
+--offline`) and Rust 1.97.0. This is the project's own reading of the
+licences, not legal advice.
+
+## What is in each file of a release
+
+| File on the card | Made from | Third-party parts inside |
+|---|---|---|
+| `BOOT.BIN` | `src/boot`, `src/lib`, `src/drivers`, `src/fs`, `src/remote` | DejaVu Sans Mono Bold glyphs (`src/lib/font.h`); libgcc |
+| `APP.BIN` | `src/app`, `src/rtos`, `src/gui`, `src/ui`, `src/modes`, `src/vocoder`, `src/wifi`, the rest of BOOT.BIN's sources, and the Rust library | **the OpenDMR files with the non-commercial clause**; mbelib and DSD tables; FreeRTOS; LVGL with its printf, TLSF, TJpgDec, Montserrat and Font Awesome glyphs; TI SimpleLink; Atkinson Hyperlegible and Saira glyphs; the Rust library with ft8_lib tables, the vara-by-ear port, libm, Rust `core` and `compiler_builtins`; libgcc |
+| `DSPPROG.BIN` | `src/dsp` | the sharc-toolchain runtime's start-up code and `__divsi3` (see "Open questions") |
+| `WORLD.MAP` | `card/WORLD.MAP` (`tools/mkworldmap.py`) | Natural Earth, public domain |
+| `SPLASH.BMP` | not made by the build; optional, the user's own picture | none shipped |
+| `FPGA.BIN` | **Icom's bitstream**, cut from the user's own official package | never shipped: see "Icom" below |
+| fonts, tables | compiled into APP.BIN / BOOT.BIN (`src/ui/fonts`, `src/lib/font.h`, `src/vocoder/*_tables.c`, `src/app/prefix_tab.c`) | as listed above |
+
+The release archive also carries tools to run on a computer:
+`tools/dsp_split.py`, `hook/make_dat.py`, `hook/hook.bin` and the decoder
+(`decoder/*.py`, MIT, with `decoder/LICENSE`).
+
+## Inventory
+
+"Commercial use OK?" is about the licence of that part alone. Because
+APP.BIN contains the OpenDMR files with the non-commercial clause, **APP.BIN
+as a whole may not be used commercially**; ShackBox is a free hobby release,
+which those terms allow.
+
+| Component | Licence | Where | Obligations for a binary release | Commercial use OK? |
+|---|---|---|---|---|
+| ShackBox's changes | MIT, "Copyright (c) 2026 The ShackBox authors" (`LICENSE`) | everything changed since the fork | keep the notice | yes |
+| Open705 (va3bpf) | MIT, "Copyright (c) 2026 The Open705 authors" (`LICENSE`) | `src/`, `tools/`, `hook/`, `fpga/`, `card/`, `build.py`; files without their own header | keep the notice (kept next to ours in `LICENSE`, `NOTICE.md`) | yes |
+| OpenDMR files by VA3BPF | BSD-style, 3 clauses **plus a 4th: no commercial use** (quoted below) | `src/modes/`: `crc`, `dmr_l2`, `dstar_core`, `dstar_demod`, `fsk4`, `m17_core`, `m17_demod`, `nxdn_core`, `ysf_core` (`.c` and `.h`), `firacc.h`; `src/vocoder/c2dec.c`, `c2dec.h` (21 files) | keep the header in the source; reproduce notice, conditions and disclaimer with the binary; do not use the holder's name to endorse; **no commercial use without written permission** | **no** |
+| Other OpenDMR ports by VA3BPF without a licence header | MIT, as Open705 (`NOTICE.md`: "the licence in each file's header"; with no header, the project's) | the rest of `src/modes/` and `src/vocoder/` (AMBE+2, IMBE, Codec 2 encoder), `src/dsp/armlink.c` | as MIT | yes |
+| mbelib | ISC, "Copyright (C) 2010 mbelib Author" | tables and parameter decoding in `src/vocoder/` (`ambe_tables.c`, `ambe_dstar_tables.c`, `ambe_parms.c`, `imbe_tables.c`, `imbe_parms.c`) | notice and permission in all copies | yes (licence); see "Patents" |
+| DSD | ISC, "Copyright (C) 2010 DSD Author" | interleave tables in `src/vocoder/ambe_frame.c`, `src/modes/p25_frame.c` | notice and permission in all copies | yes |
+| FreeRTOS kernel V11.1.0 | MIT, Amazon.com, Inc. | fetched into `src/third_party/FreeRTOS-Kernel` | keep the notice | yes |
+| LVGL v9.2.2 | MIT, LVGL Kft | fetched into `src/third_party/lvgl` | keep the notice | yes |
+| LVGL's printf (`lv_sprintf_builtin.c`) | MIT, Marco Paland | inside LVGL | keep the notice | yes |
+| LVGL's TLSF allocator (`lv_tlsf.c`) | BSD-3-Clause, Matthew Conte | inside LVGL | notice, conditions, disclaimer with the binary; no endorsement | yes |
+| LVGL's TJpgDec (`LV_USE_TJPGD 1`) | ChaN's own: free use, notice kept in source | inside LVGL | none for binaries (we carry it anyway) | yes |
+| Montserrat glyphs (`lv_font_montserrat_14/20/28`) | SIL OFL 1.1, The Montserrat Project Authors | inside LVGL | copyright and OFL with the software; not sold by itself | yes |
+| Font Awesome Free 5 symbol glyphs (same LVGL fonts) | fonts SIL OFL 1.1, icons CC BY 4.0, Fonticons, Inc. | inside LVGL | attribution, licence | yes |
+| TI SimpleLink Wi-Fi host driver 3.0.1.61 | BSD-3-Clause, Texas Instruments | fetched into `src/third_party/simplelink` | notice, conditions, disclaimer with the binary; no endorsement | yes |
+| Atkinson Hyperlegible | SIL OFL 1.1, Braille Institute of America | `tools/fonts/`; rendered into `src/ui/fonts/` | copyright and OFL with the software; not sold by itself; a modified font may not use a Reserved Font Name (none declared) | yes |
+| Saira | SIL OFL 1.1, The Saira Project Authors | `tools/fonts/`; rendered into `src/ui/fonts/freq_*` | as above | yes |
+| DejaVu Sans Mono Bold (8x16 bitmap) | Bitstream Vera licence (DejaVu's changes public domain) | `src/lib/font.h` (BOOT.BIN) | copyright, trademark and permission notice with copies; not sold by itself | yes |
+| Natural Earth 1:110m | public domain | `card/WORLD.MAP`, `src/app/prefix_tab.c` (`docs/PROVENANCE.md`) | none ("Made with Natural Earth" as courtesy) | yes |
+| ShackBox modes library (`shackbox-modes`, Rust) | MIT (`cargo metadata`: every workspace crate is `MIT`; one crates.io dependency, `libm`) | linked into APP.BIN (`src/Makefile`, `O705_MODES_LIB`) | keep its notice | yes |
+| ft8_lib-derived tables | MIT, "Copyright (c) 2018 Kārlis Goba" | `crates/ft8/src/tables.rs` (the library's `docs/PROVENANCE.md`) | keep the notice | yes |
+| vara-by-ear-derived code | MIT, "Copyright (c) 2026 whatthebaud" | `crates/vara/src/format.rs`, method of `seeds.rs` | keep the notice | yes |
+| ardopcf-derived code | MIT | **not present**: no ardopcf code in `shackbox-modes` (searched for it) | none | n/a |
+| libm 0.2.16 | MIT (with musl MIT, Sun "freely granted, notice preserved", FreeBSD BSD-2-Clause (D. Schultz), CORE-MATH MIT) | the library's only crates.io dependency | keep the notices | yes |
+| Rust `core`, `compiler_builtins` (1.97.0) | MIT OR Apache-2.0 (used under MIT); Unicode tables Unicode-3.0 | linked by the `no_std` staticlib | keep the notices | yes |
+| libgcc (arm-none-eabi-gcc 9-2020-q2) | GPL-3.0 with the GCC Runtime Library Exception 3.1 | `-lgcc` in BOOT.BIN, APP.BIN, hook.bin | none for the binaries (the exception) | yes |
+| sharc-toolchain runtime start-up (`crt0_21478.s`, `start.c`, `libc/exit.c`, `libgcc/divsi3.c`) | **not stated** in those files | linked into DSPPROG.BIN by `tools/sharc/build_dsp.py` | unknown | unknown (see "Open questions") |
+| package decoder (sq6emm) | MIT (`decoder/LICENSE`) | `decoder/`; tools in the archive only | keep `decoder/LICENSE` with it | yes |
+| Our FPGA designs | MIT (project) | `fpga/`; not in a release yet | keep the notice | yes |
+| OpenStreetMap data | ODbL 1.0 | **not shipped**: the library's map tools read data the user fetches; a map made from it needs "(c) OpenStreetMap contributors" | n/a for the release | n/a |
+| Icom's firmware, FPGA bitstream, update packages | Icom's, proprietary | never in the repository or a release | **must not be shipped** | no |
+
+### The non-commercial terms, exactly
+
+Each of the 21 OpenDMR files listed above begins with:
+
+```
+Copyright (C) 2026 Junqiang Shi, VA3BPF / BG8AM
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+   disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+   following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+   products derived from this software without specific prior written permission.
+
+4. Use of this source code or binary releases for commercial purposes is strictly forbidden without the written
+   permission of the copyright holder. This includes, without limitation, incorporation in a commercial product or
+   incorporation into a product or project which allows commercial use.
+```
+
+followed by the usual BSD disclaimer (`THIRD_PARTY_NOTICES.txt`, section 2).
+None of these files has been changed in ShackBox.
+
+What this means for a release:
+
+- A free, hobby release is allowed. Clause 2 is met by
+  `THIRD_PARTY_NOTICES.txt` in the archive.
+- APP.BIN may not be sold, bundled with a product that is sold, or used
+  commercially, without VA3BPF's written permission. The release says so
+  in `THIRD_PARTY_NOTICES.txt` and `README-INSTALL.txt`.
+- Clause 4 also names "incorporation into a product or project which
+  allows commercial use". ShackBox's own files are MIT, which allows
+  commercial use; Open705, also MIT, carries the same 21 files the same
+  way. Our reading: the MIT grant covers the MIT files, these 21 files
+  keep their own terms, and the combined APP.BIN is non-commercial. A
+  written word from VA3BPF for ShackBox would settle it.
+- Do not use VA3BPF's name to promote ShackBox (clause 3). Crediting the
+  source, as `NOTICE.md` does, is not endorsement.
+
+## Icom: what is Icom's, and how a release handles it
+
+| Item | What it is | In the repository? | In a release? |
+|---|---|---|---|
+| `FPGA.BIN` | Icom's FPGA bitstream, cut out of the official package's DSP/FPGA flash image by `tools/dsp_split.py` (tag `30001010`, 348,812 bytes for 705E140) | no; `build.py` makes it in `build/card/` only when the user has put their own `705E140.dat` in `firmware/` (git-ignored) | **no**. The user makes it from their own package; `README-INSTALL.txt` says how |
+| Icom's `DSPPROG.BIN` | Icom's SHARC program, the other half of `dsp_split.py`'s output | no | **no**. ShackBox's `DSPPROG.BIN` is our own (`src/dsp`) |
+| `705E140.dat` | Icom's official update package | no (`firmware/` is git-ignored) | **no** |
+| `705SDB40.dat` | Icom's package with the hook added to its bootstrap: still almost all Icom code | no (`hook/*.dat` ignored) | **no**. The user makes it with `make_dat.py` from their own package |
+| `dsp.image.bin`, `bootstrap.bin`, `main.application.bin`, ... | what `decoder/ic705_decode.py` writes from a package | no | **no** |
+| Backups (`IC704_ARM.bin`, EEPROM, `IC553_DSP_FPGA.bin`, `WLAN_FLASH.bin`) | the user's own radio, with Icom's code and their calibration | no | **no** |
+| Facts read from the stock firmware | register values, addresses, timings, tables of limits (for example the charger's limits in `src/drivers/charger.c`, the GPS UART rate in `src/drivers/gps.c`, the board set-up in `src/dsp/board.c`, `[FW]`/`[stock]` tags in `docs/ic705/`) | yes, as numbers in our own code and docs | yes, as facts in our code; no Icom code or data file |
+
+The radio keeps Icom's firmware; ShackBox starts from the card only after
+the hook is installed, and holding POWER at switch-on starts the stock
+firmware. `tools/release.py` refuses to build an archive if any input is
+one of the files above: by name, by the Icom package header (`D\0wU`), by
+the shape of a DSP/FPGA flash image, or by the SHA-256 of Icom's E140
+`FPGA.BIN` and `DSPPROG.BIN` (`tools/test_release.py` checks each refusal).
+
+The hook (`hook/`, `hook.bin`) is our own code (MIT). It patches
+Icom's loader in three places when the user runs `make_dat.py` on their
+own package; the archive carries the tool and `hook.bin`, never a package.
+
+## The AK4951 codec set-up ("the audio fix")
+
+Commit 30e5343 ("dsp: set up AK4951 codecs, picked per codec as the stock
+program does") and the commits after it on the same code (28482b2,
+8eab54d, `src/dsp/board.c`, `src/dsp/codec_pick.c`) give radios with AKM
+AK4951 codecs their audio. How it was made:
+
+- The code was written fresh for ShackBox (the project's own account of
+  it): our C, in our structure (`board.c`'s set-up tables, `codec_pick.c`'s
+  decision, with a host test). No Icom code was copied, translated or
+  included; the SHARC program it runs in is built from `src/dsp` only.
+- Icom's update was used only as a reference for facts: which FLAG pins
+  say which codec kind, the I2C address (0x12), and the register values
+  the stock SHARC program writes to the AK4951. These were found by running
+  the stock program's set-up functions in a simulator with the pins high
+  and noting the writes (the commit names the functions by address). A
+  register address and the value that puts a chip in a given mode are
+  facts about the chip and the board, needed to make it work; the main
+  ones are named in our comments from AKM's AK4951 brief (register map).
+- The values are written as (register, value) pairs in our own tables in
+  `board.c`, in the order the stock program writes them; the comments tag
+  each such fact `[stock]`, and what was seen on a radio `[HW]`.
+- Nothing from Icom's update is in the repository or a release.
+
+## Patents
+
+mbelib's README carries a patent notice: programs built from it may be
+covered by patents on the AMBE and IMBE vocoders. This is about using the algorithms, not about the
+copyright licences above; ShackBox, like Open705 and mbelib, leaves it to
+the user to check what applies where they live.
+
+## GPL code
+
+None is in this repository's sources. Comments in `src/vocoder/imbe_dec.c`
+say its gains were tuned by comparing output with `imbe_vocoder` (a GPL
+program); only measurements, no code, came from it. `src/app/dextra.h`
+and the Rust library's `docs/PROVENANCE.md` (WSPR, Hell, SSTV) record that
+no GPL code was read. The SHARC compiler (g21k) and binutils that build
+DSPPROG.BIN are GPL tools; compiling with them does not put the GPL on
+the program. `libgcc2.c` in the sharc-toolchain runtime carries GCC's
+linking exception and is not linked into DSPPROG.BIN today.
+
+## Open questions before a release
+
+1. **sharc-toolchain runtime.** DSPPROG.BIN contains `___sharc_entry`
+   (`crt0_21478.s`), the start-up `start.c`, `exit.c` and `__divsi3`
+   (`divsi3.c`) from github.com/va3bpf/sharc-toolchain. Those files state
+   no licence, and the repository's only licence files are GNU ones for
+   g21k and binutils. They are small and by Open705's author; ask VA3BPF
+   for a licence (MIT, like Open705) or replace them with our own.
+2. **The non-commercial clause** (above): a written word from VA3BPF that
+   ShackBox, MIT and free, may carry the 21 files would remove any doubt.
+3. **mbelib and DSD notices** were not compared with the upstream
+   `COPYRIGHT` files (no network in this audit); the ISC text in
+   `THIRD_PARTY_NOTICES.txt` is the standard one with the holders as the
+   sources' headers name them. Check against upstream and add the
+   GPG key line mbelib's notice has, if any.
+4. **Which Rust library is linked.** `src/Makefile` links
+   `~/open705-modes` (`libopen705_modes.a`, no VARA crate) by default;
+   `shackbox-modes` is the one audited and listed. Both are MIT with the
+   same contents apart from VARA; build the release against the one meant.
+5. **The library's copyright line** names a person (its `LICENSE`).
+   `THIRD_PARTY_NOTICES.txt` repeats it, as the MIT licence asks. If the
+   project wants "The ShackBox authors" there instead, change the library's
+   `LICENSE` first, then the notice.
+6. **FPGA.BIN is still needed.** Until our own FPGA design (`fpga/`)
+   replaces it, every user must make `FPGA.BIN` from their own Icom
+   package, with Python and the tools in the archive.

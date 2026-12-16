@@ -1,0 +1,227 @@
+/* Transmit safeguards (tx_guard.c): the decisions only, no hardware, so
+ * they run under the host tests (tests/test_tx_guard.c). radio.c asks
+ * before it keys and while it transmits, and does what the answer says.
+ * docs/TX_SAFETY.md (open705-modes) is the audit this follows.
+ *
+ * Who calls what:
+ *   the radio task (radio.c tx_poll)    tx_guard_may_key, before keying
+ *   the gui task                         tx_guard_note, for the screen
+ *
+ * The band plan is a programmer's reading of 47 CFR 97.301 and 97.303
+ * (eCFR, 2026-12-01; open705-modes docs/PART97.md), NOT legal advice and
+ * not checked by anyone licensed to give it. It knows nothing of the
+ * operator's licence class or of the band segments by emission
+ * (97.305): it only keeps the whole emission inside a US amateur
+ * allocation the IC-705 can transmit on. */
+#ifndef TX_GUARD_H
+#define TX_GUARD_H
+
+#include <stdint.h>
+
+/* why transmit was refused or stopped; TXG_OK it was not */
+enum tx_guard_why {
+    TXG_OK,
+    TXG_OUT_OF_BAND,                    /* the emission not inside an allocation */
+    TXG_NO_MODE,                        /* a mode that never transmits (WFM) */
+    TXG_LOCKED,                         /* a feature that is locked until bench-checked */
+    TXG_HIGH_SWR,                       /* SWR over 5:1 stopped the last one: latched */
+    TXG_PTT_LOCK,                       /* PTT Lock on: the mic and BT PTT do nothing */
+    TXG_FAULT,                          /* forced off (the radio task stopped beating): latched */
+    TXG_TIME_OUT,                       /* the time-out timer stopped it: until the PTT is let go */
+    TXG_HOT,                            /* the PA's temperature (or its sensor): until it cools */
+    TXG_WHY_N
+};
+/* "outside the amateur band" and so on, for the log and the screen */
+const char *tx_guard_why_text(int why);
+
+/* -- the band plan */
+struct tx_guard_band {
+    uint32_t lo, hi;                    /* Hz, both inside */
+    const char *name;
+};
+extern const struct tx_guard_band tx_guard_bands[];
+extern const int tx_guard_n_bands;
+
+/* 70 cm from 420 MHz: 97.303(m)(1) takes 420-430 MHz away north of Line A
+ * (near the Canadian border), so the plan starts at 430 unless this is 1
+ * (an operator known to be south of Line A) */
+#ifndef TX_GUARD_70CM_FROM_420
+#define TX_GUARD_70CM_FROM_420 0
+#endif
+/* The transmit IF's sideband was checked on V/UHF only (dsp/tx.c: "Not
+ * checked on HF"). Until it is, an SSB or digital emission below 30 MHz
+ * must fit on BOTH sides of the carrier, so a wrong sideband still stays
+ * inside the band. Set 1 once the HF bench test shows USB above the
+ * carrier. */
+#ifndef TX_GUARD_HF_SIDEBAND_CHECKED
+#define TX_GUARD_HF_SIDEBAND_CHECKED 0
+#endif
+
+/* Where the emission of @mode (radio.h RADIO_*) at @hz lies, Hz from @hz:
+ * *lo <= 0 <= *hi. @digital: the digital modes' modulator in a non-DV
+ * mode (radio_tx_digital: FT8). 0, or -1 for a mode with no transmit. */
+int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *hi);
+/* the allocation holding all of @lo..@hi Hz: its index in tx_guard_bands,
+ * -1 none */
+int tx_guard_band_of(uint32_t lo, uint32_t hi);
+/* TXG_OK if @mode at @hz may transmit as far as the band plan goes, else
+ * TXG_OUT_OF_BAND or TXG_NO_MODE */
+int tx_guard_freq(uint32_t hz, int mode, int digital);
+
+/* -- keying */
+enum tx_guard_src {
+    TXG_SRC_MIC,                        /* the microphone's PTT */
+    TXG_SRC_BT,                         /* a Bluetooth headset's PTT */
+    TXG_SRC_ASKED,                      /* radio_want_tx: console "tx on", FT8 */
+};
+/* The radio task, before it keys: TXG_OK, or why not (also made the
+ * screen's note) */
+int tx_guard_may_key(int src, uint32_t hz, int mode, int digital);
+/* The radio task: @on 1 at key-up, 0 once the transmitter is off again.
+ * Each transmission starts unfolded, its counts at 0. */
+void tx_guard_keyed(int on);
+/* The radio task, every poll: the PTT (mic or Bluetooth) held, 1 or 0 */
+void tx_guard_ptt(int held);
+/* The latches (high SWR; later ones too) cleared, by a key on the screen
+ * or the console: only with the transmitter off and the PTT let go.
+ * 0 cleared (or nothing to clear), -1 not now. */
+int tx_guard_clear(void);
+/* why transmit is latched off now, TXG_OK if it is not */
+int tx_guard_latched(void);
+
+/* PTT Lock: on at every power-on (never saved), so the microphone's and a
+ * Bluetooth headset's PTT key nothing until the operator turns it off on
+ * the screen (SET > Function > PTT Lock). The console may turn it on, not
+ * off. Console "tx on" and FT8 are not PTTs and are not held by it. */
+int tx_guard_ptt_lock(void);
+void tx_guard_set_ptt_lock(int on);
+
+/* The transmit owner's heartbeat. The radio task beats at every poll
+ * (radio.c tx_poll, about every 10 ms, and inside tx_on); the watchdog's
+ * interrupt (rtos/watchdog.c, every 0.1 s, never masked) calls
+ * tx_guard_watch(), which answers 1 when the transmitter is keyed and no
+ * beat came for TX_GUARD_WATCH_TICKS calls in a row: the caller forces
+ * the transmitter off (radio_tx_force_off) and TXG_FAULT is latched. */
+/* The time-out timer, as stock's (TX_SAFETY.md 1.8): a transmission
+ * that lasts tx_guard_tot_min() minutes is stopped, and keying stays
+ * refused (TXG_TIME_OUT) until the PTT is let go. 1..30 minutes, 3 by
+ * default; SET > Function > Time-Out Timer keeps it in the settings.
+ * Console "tx on" (30 s) and FT8 (14 s) have shorter limits of their
+ * own. */
+#define TX_GUARD_TOT_DEFAULT 3
+#define TX_GUARD_TOT_MAX     30
+int tx_guard_tot_min(void);
+/* @min 1..30 (0: the default; above 30: 30) */
+void tx_guard_set_tot(int min);
+/* The radio task, every poll while keyed: @ms since the last call. TXG_OK,
+ * or TXG_TIME_OUT once the time is up (and from then on while keyed). */
+int tx_guard_elapse(uint32_t ms);
+
+#define TX_GUARD_WATCH_TICKS 3          /* off 0.3 .. 0.4 s after the last beat */
+void tx_guard_beat(void);
+int tx_guard_watch(void);
+
+/* the screen's AUTO TUNE, XFC, VOX: always TXG_LOCKED until they exist and
+ * are bench-checked (the note is made); @what names it */
+int tx_guard_feature(const char *what);
+
+/* -- power. Nothing here measures watts well enough to control them (Po
+ * is a meter made from FORL with the radio's own calibration), so the
+ * ceiling is a point on the radio's calibrated drive table instead: the
+ * table (radio.c CAL_POWER) holds the drive DAC values for RF POWER MIN,
+ * 1, 5, 10, 25, 50 and 100 % and TUNE, each set at the factory to a
+ * measured Po of 0.1 W .. 10 W (service manual 5-4). The ceiling is the
+ * drive at TX_GUARD_POWER_MAX_PCT % on that table: 10 % is the point
+ * adjusted to 1 W, a tenth of the calibrated 100 % (10 W) point's power.
+ * The drive DAC is not linear in power, so this is NOT 10 % of the 100 %
+ * DAC value. Every drive asked for, from RF POWER or by hand, is held at
+ * or under it. Raise it one table point at a time, recompiling, as the
+ * bench tests pass. */
+#ifndef TX_GUARD_POWER_MAX_PCT
+#define TX_GUARD_POWER_MAX_PCT 10
+#endif
+/* by hand ("tx bias", expert): at most this above the radio's own bias */
+#define TX_GUARD_BIAS_MARGIN 0x10
+/* RF POWER @pct held to 0..TX_GUARD_POWER_MAX_PCT */
+int tx_guard_power(int pct);
+/* the drive for @pct % on a group's table @t (8 points: MIN 1 5 10 25 50
+ * 100 TUNE), straight lines between the points, MIN for 0 % (no ceiling) */
+uint8_t tx_guard_drive_of(const uint8_t *t, int pct);
+/* the drive to aim at: @by_hand (0..FF; -1 none) or @pct through @t,
+ * never above the ceiling's drive on @t; MIN while folded back (SWR);
+ * 0 with no table (@t 0) */
+uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand);
+/* the drive DAC one step from @now toward @target, as stock's (one step a
+ * call, TX_SAFETY.md 1.1 step 8); down at once (less power is never the
+ * danger) */
+uint8_t tx_guard_slew(uint8_t now, uint8_t target);
+/* the PA bias to use: the radio's @cal, or @by_hand (0..FF; -1 none) held
+ * to cal + TX_GUARD_BIAS_MARGIN; 0 when cal is 0 (no PA on that group) */
+uint8_t tx_guard_bias(uint8_t cal, int by_hand);
+/* Expert mode: the console's raw "tx drive" and "tx bias" are taken only
+ * while it is on. Set only from the local (USB) console, never saved, off
+ * at power-on. @local: the command came from USB. 0 done, -1 refused. */
+int tx_guard_set_expert(int on, int local);
+int tx_guard_expert(void);
+
+/* -- SWR, from the radio's own bridge, every meter pass while keyed
+ * (radio.c tx_meters, about every 10 ms): |G| x 1023 from radio_tx_gamma()
+ * (-1: no SWR calibration on the band) and the FORL reading.
+ *   - FORL at or under TX_GUARD_FORL_MIN: too little to tell (stock's own
+ *     floor); the counts start again.
+ *   - SWR over 3:1 on TX_GUARD_FOLD_PASSES passes in a row (about 30 ms):
+ *     the drive folds back to the table's MIN point for the rest of the
+ *     transmission.
+ *   - SWR over 5:1 on TX_GUARD_TRIP_PASSES passes in a row: the
+ *     transmitter off now, latched (TXG_HIGH_SWR) until the PTT is let go
+ *     and tx_guard_clear().
+ *   - no calibration: folded back at once (the meter cannot be trusted).
+ * The meter's limits (TX_SAFETY.md 1.4, 2): |G| comes from stock's formula
+ * with the radio's 50-ohm and 2:1 calibration points, so readings far
+ * above 2:1 are extrapolated, REFL's scale is not FORL's, and the
+ * detector's directivity at low FORL is poor; at the MIN point FORL is
+ * only a little over the floor. Check it against a wattmeter on the bench
+ * before trusting it at more power. */
+#define TX_GUARD_FORL_MIN    20
+#define TX_GUARD_FOLD_SWR10  30         /* SWR x 10 */
+#define TX_GUARD_TRIP_SWR10  50
+#define TX_GUARD_FOLD_PASSES 3
+#define TX_GUARD_TRIP_PASSES 2
+/* |G| x 1023 for SWR x 10 (s >= 10) */
+int tx_guard_gamma_of(int swr_x10);
+enum { TXG_SWR_OK, TXG_SWR_FOLD, TXG_SWR_TRIP };
+/* a meter pass: TXG_SWR_FOLD or TXG_SWR_TRIP when that just happened
+ * (once each), else TXG_SWR_OK */
+int tx_guard_swr(int gamma, int forl);
+int tx_guard_folded(void);              /* the drive held at MIN for this transmission */
+
+/* -- the PA's temperature: stock's two-step protection (TX_SAFETY.md 1.3),
+ * its levels in the thermistor's 10-bit counts (higher is hotter):
+ *   under 371 clear; 371..530 as it was (hysteresis); 531..597 power
+ *   down; 598 and over transmit inhibited; 983 and over or 6 and under
+ *   the sensor open or shorted: inhibited.
+ * A HOOK ONLY: where the reading is (the sub-CPU's block, THML) is not
+ * known yet (TX_SAFETY.md 4.4 says how to find it), so nothing calls
+ * tx_guard_temp() and these never act. Once it is found, the radio task
+ * feeds it every poll; keying is then refused while inhibited (TXG_HOT),
+ * and the drive held at MIN while powered down (stock scales RF POWER by
+ * a calibration byte instead; MIN is the cautious stand-in). A transmission
+ * under way must also be cut when tx_guard_hot() turns on (to be wired
+ * with the reading). */
+#define TX_GUARD_TEMP_CLEAR 371
+#define TX_GUARD_TEMP_DOWN  531
+#define TX_GUARD_TEMP_STOP  598
+#define TX_GUARD_TEMP_OPEN  983
+#define TX_GUARD_TEMP_SHORT 6
+/* a reading: the level now, 0 clear .. 3 inhibited, -1 the sensor bad */
+int tx_guard_temp(int counts);
+int tx_guard_hot(void);                 /* transmit inhibited by temperature */
+
+/* -- the screen: a new note since the last call (any task, one reader: the
+ * gui task) copied into @out, 1; 0 none */
+int tx_guard_note(char *out, int size);
+
+/* the power-on state; also the tests' fresh start */
+void tx_guard_init(void);
+
+#endif

@@ -1,0 +1,181 @@
+/* A program's own settings, in \IC-705\SETTINGS.BIN and SETTINGS.BAK on the
+ * card (settings.c, docs/card.md) */
+#ifndef SETTINGS_H
+#define SETTINGS_H
+
+#include <stdint.h>
+
+/* A new field goes at the end, with its default in settings.c */
+struct settings {
+    uint32_t starts;                    /* times the program started with the card */
+    /* the lvgl program's receiver, as it was left */
+    uint32_t hz;                        /* the station; 0: none saved */
+    uint8_t af, rf, sql;                /* AF gain, RF gain, squelch, 0..255 */
+    uint8_t rx_saved;                   /* 1: af, rf and sql hold values */
+    uint16_t scope_khz;                 /* the band scope's span, kHz across; 0: none saved */
+    uint8_t mode;                       /* the mode with hz: RADIO_* + 1; 0: none saved (WFM) */
+    uint8_t band_mode[15];              /* each band key's last mode, RADIO_* + 1; 0 none */
+    uint32_t band_hz[15];               /* ... and frequency; 0: the key's default */
+    uint8_t scope_fix;                  /* the band scope: 0 CENTER, 1 FIX */
+    uint8_t ts_off;                     /* 1: TS off (10 Hz steps); 0: on, as at first */
+    uint8_t ts[8];                      /* each mode's TS (RADIO_*): the step's index + 1; 0 default */
+    /* the MULTI popup's settings, kept for when transmit is done */
+    uint8_t multi_saved;                /* 1: the values below hold values; 0: the defaults */
+    uint8_t rf_power, mic_gain;         /* % */
+    uint8_t comp;                       /* COMP level 0..10 */
+    uint8_t monitor;                    /* % */
+    uint8_t key_wpm;                    /* KEY SPEED 6..48 */
+    uint8_t tpf;                        /* RTTY TPF: 1 on */
+    uint16_t cw_pitch;                  /* Hz, 300..900 */
+    /* the digital voice modes */
+    uint8_t call_show;                  /* who is calling: app/call_ui.h CALL_SHOW_*, 0 OFF */
+    /* the padding at the end of the layout before bt_af (bytes 113..115):
+     * files saved then hold whatever it had, so it is not used */
+    uint8_t old_padding[3];
+    /* the Bluetooth headset's own AF gain, 0..255 (radio_bt_volume) */
+    uint8_t bt_af;
+    /* bytes 117..119 were the struct's padding after bt_af: files saved
+     * then hold whatever it had there, so they are not used */
+    uint8_t old_padding2[3];
+    uint8_t gps_off;                    /* 1: the GNSS receiver switched off (GPS page) */
+    int8_t utc_offset_q;                /* the clock's offset from UTC, quarter hours (-56..56; SET > Time Set) */
+    /* bytes 122..123 were padding: files saved then hold whatever it had */
+    uint8_t old_padding3[2];
+    /* the reference oscillator's trim (radio_ref_trim) + 1, as the
+     * calibration against a time station left it (SET > Function > REF
+     * Adjust); 0: none saved, the default */
+    uint16_t ref_trim;
+    /* bytes 126..127 are padding again: a field added later starts at 128 */
+    uint8_t scope_expd;                 /* the scope enlarged (EXPD); 0: normal */
+    uint8_t scope_view;                 /* ui_scope_show: 0 both, 1 spectrum, 2 waterfall, 3 3D */
+    uint8_t charge_off;                 /* 1: no charging while on (charger.c); 0 as stock's default */
+    /* byte 131 was the padding after charge_off: files saved then hold
+     * whatever it had, so it is not used */
+    uint8_t old_padding4;
+    /* the band scope's scale (ui/scope_scale.h): REF in dB (-20..20), and
+     * the grid's dB a row; 0: 10, the DSP's own 60 dB */
+    int8_t scope_ref;
+    uint8_t scope_db_row;
+    uint8_t scan_hold;                  /* SCAN: 1 ends on a signal; 0 goes on after it (scan.h) */
+    char ft8_call[12];                  /* FT8: our call (app/ft8_tx.h), "" none */
+    char ft8_grid[6];                   /* ... our grid, 4 characters, when the GPS has no fix */
+    uint8_t bt_off;                     /* SET > Bluetooth Set: 1 the module off (app/bt_ui.h) */
+    uint8_t bt_out;                     /* ... AF output, radio_audio_out: 0 auto, 1 speaker, 2 headset, 3 both */
+    uint8_t bt_addr[6];                 /* ... the headset to connect (bt_prefer), all 0 the first */
+    uint8_t lcd_light;                  /* SET > Display: the backlight, 0 AUTO, else % + 1 (app/display.h) */
+    uint8_t saver_min;                  /* ... the screen saver, minutes: 0 OFF, 15, 30, 60 */
+    uint8_t ssb_hpf;                    /* SET > Tone Control/TBW: SSB RX HPF, Hz / 100, 0 OFF (drivers/passband.h) */
+    uint8_t ssb_lpf;                    /* ... SSB RX LPF, Hz / 100, 0 OFF */
+    uint8_t dial_fast_off;              /* SET > Function > MAIN Dial Auto TS: 1 OFF; 0 ON, as at first */
+    uint8_t apo_min;                    /* ... Auto Power OFF, minutes: 0 OFF, 30, 60, 90, 120 (app/apo.h) */
+    /* bytes 165..167 were the struct's padding after apo_min: files saved
+     * then hold whatever it had there, so they are not used */
+    uint8_t old_padding5[3];
+    /* SET > DV Modes: the receive filters (modes/dv_filter.h); 0 each,
+     * the default, lets every call through, as before there were filters */
+    uint32_t dv_dmr_tg;                 /* DMR: group calls to this talk group only; 0 any */
+    uint16_t dv_p25_nac;                /* P25: the NAC + 1; 0 any */
+    uint8_t dv_dmr_cc;                  /* DMR: the colour code + 1; 0 any */
+    uint8_t dv_dmr_ts;                  /* DMR: the timeslot, 1 or 2; 0 both */
+    uint8_t dv_ysf_dgid;                /* YSF: the DG-ID, 1..99; 0 all */
+    uint8_t dv_nxdn_ran;                /* NXDN: the RAN, 1..63; 0 any */
+    uint8_t dv_m17_can;                 /* M17: the CAN + 1; 0 any */
+    /* byte 179 is padding: files saved from now hold whatever it has, so a
+     * field added later starts at 180 */
+    uint8_t pad179;                     /* byte 179: see above */
+    /* MENU > CS: D-STAR's call signs (app/dv_cs.h), each as the radio
+     * header holds it, space padded, no NUL at the end; byte 0 a NUL: not
+     * set (all 0, the default). Only kept: nothing transmits with them yet */
+    char dv_ur[8];                      /* UR; not set: CQCQCQ */
+    char dv_r1[8];                      /* R1, the access repeater + module; not set: DIRECT */
+    char dv_r2[8];                      /* R2, its gateway (G); not set: DIRECT, or blank with R1 */
+    char dv_my[8];                      /* MY; not set: ft8_call when it fits in 8 */
+    char dv_note[4];                    /* MY's note (MY2) */
+    /* SET > DV Set, DV Repeater Monitor Set; MENU > DV A-RPLY, DTMF (app/dv_set.h, app/dtmf.h) */
+    uint8_t dv_dsql;                    /* digital squelch: DV_DSQL_* (0 OFF) */
+    uint8_t dv_rx_latest;               /* RX HISTORY: 1 only a caller's latest call kept; 0 all */
+    uint8_t dv_rpt_shift;               /* DV Repeater Monitor: the input's shift, dv_rpt_shifts[] index */
+    uint8_t dv_reply;                   /* Auto Reply: DV_REPLY_* (0 OFF); kept, nothing is sent */
+    uint8_t dtmf_speed;                 /* DTMF speed: dtmf_speed_ms[] index (0 100 ms); nothing is sent */
+    /* MENU > HOTSPOT (app/hotspot.h), receive only. LINK itself is not
+     * kept: the link is made only when LINK is pressed */
+    char hs_ref[7];                     /* the DExtra reflector, "XRF012"; "" none */
+    uint8_t hs_mod;                     /* its module, 'A'..'Z'; 0: 'A' */
+    char hs_host[40];                   /* its host, a name or IPv4; "": the reflector's xreflector.net name */
+    uint8_t bbs_ssid;                   /* MENU > DIGITAL > BBS: its call's SSID + 1; 0 the default, -1 (app/bbs.h) */
+    /* bytes 270..271 were the struct's padding after bbs_ssid: files saved
+     * then hold whatever it had there, so they are not used */
+    uint8_t old_padding6[2];
+    /* the scope's 3D view: 1 the plain look (the levels as the other views
+     * have them); 0, the default, the auto look: over each line's noise
+     * floor, with the peak trace (ui_scope_set_auto); the AUTO / PEAK chip
+     * switches it. Bytes 273..275 are padding: a field added later starts
+     * at 276. */
+    uint8_t scope3d_plain;
+    /* bytes 273..275 were the struct's padding after scope3d_plain: files
+     * saved then hold whatever it had there, so they are not used */
+    uint8_t old_padding7[3];
+    uint8_t tx_tot_min;                 /* SET > Function > Time-Out Timer, minutes 1..30; 0 the default, 3 (tx_guard.h) */
+    /* bytes 277..279 were the struct's padding after tx_tot_min: files
+     * saved then hold whatever it had there, so they are not used */
+    uint8_t old_padding8[3];
+    /* SET > My Station (app/menu_ui.c): who we are on the air; empty or 0
+     * is not set, and the modes that need it do not transmit. (Upstream
+     * has these from byte 132; here they come after our own fields, so the
+     * files saved before keep their layout: my_call starts at 280.) */
+    char my_call[9];                    /* D-STAR, M17, YSF: up to 8 characters, NUL-ended */
+    char my_note[5];                    /* D-STAR's MY2 (the call sign's note): up to 4 */
+    /* bytes 294..295 are padding before dmr_id: files saved from now hold
+     * whatever it has, so they are not used */
+    uint8_t old_padding9[2];
+    uint32_t dmr_id;                    /* 1 .. 16776415 */
+    uint32_t p25_id;                    /* the P25 unit ID, 1 .. 16777215 */
+    uint16_t nxdn_id;                   /* 1 .. 65519 */
+    uint8_t rds_off;                    /* 1: no RDS line in WFM (SET > Function); files before it: 0, on */
+    /* byte 307 was the struct's padding after rds_off: files saved then
+     * hold whatever it had there, so it is not used */
+    uint8_t old_padding10;
+    /* SET > Display > Start screen: 1 OFF; 0 ON, the default, as files
+     * before it read (app/splash.h) */
+    uint8_t splash_off;
+    /* bytes 309..311: padding, named so files saved from now hold 0 there;
+     * a field added later may use them */
+    uint8_t pad309[3];
+    /* SET > Function > FT8 in Background: 1 ON, FT8 / FT4 decoded with the
+     * FT8 page closed (app/ft8_bg.h); 0 OFF, the default, as files before
+     * it (312 bytes) read */
+    uint8_t ft8_bg;
+    /* bytes 313..315: padding, named so files saved from now hold 0 there;
+     * a field added later may use them */
+    uint8_t pad313[3];
+};
+
+/* the remote task, once the card is open: the newer good file, or the
+ * defaults; counts this start */
+void settings_load(void);
+/* the settings into the older file; 0 or an E_ code. When the program
+ * stops (switching off, "boot"), from the task that owns the card or with
+ * the others stopped. */
+int settings_save(void);
+void settings_get(struct settings *s);  /* any task */
+/* any task; a change is saved SAVE_DELAY_MS after the last one
+ * (settings_poll), and when the program stops */
+void settings_set(const struct settings *s);
+/* the remote task, between transfers: a change left alone that long
+ * goes to the card */
+void settings_poll(void);
+#define SETTINGS_SAVE_DELAY_MS 5000
+void settings_info(void);               /* a line for "info" */
+
+/* A copy kept apart (SET > SD Card), in the files' layout; the remote
+ * task. _save: the settings now into it, 0 or an E_ code (E_UNUSABLE: a
+ * file of that name that is not a settings file, left alone). _load: the
+ * copy becomes the settings and is saved; from then on, until the program
+ * starts again, changes are not taken (the running radio's would go over
+ * it). 0 or an E_ code (E_NOFILE: no copy). */
+#define SETTINGS_COPY "SETBAK.BIN"
+int settings_copy_save(void);
+int settings_copy_load(void);
+int settings_held(void);                /* 1: the copy was loaded, used at the next start */
+
+#endif

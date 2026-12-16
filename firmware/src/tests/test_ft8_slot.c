@@ -1,0 +1,109 @@
+/* ft8_slot.c: UTC from the GPS, joining a slot, the decodes kept */
+#include "host.h"
+#include "../app/ft8_slot.c"
+
+int main(void)
+{
+    struct ft8_lines l = { 0 };
+    struct ft8_line x = { .text = "CQ NF3R FN20", .snr_db = -7, .hz = 541 }, y;
+
+    /* the RMC's time plus how long ago it came */
+    CHECK_EQ(ft8_utc_ms(20, 19, 0, 5000, 5250), ((20 * 60 + 19) * 60) * 1000 + 250);
+    CHECK_EQ(ft8_utc_ms(0, 0, 0, 100, 100), 0);
+    CHECK_EQ(ft8_utc_ms(23, 59, 59, 0, 1500), 500);              /* past midnight */
+    CHECK_EQ(ft8_utc_ms(12, 0, 0, 0, 3001), -1);                 /* too old */
+    CHECK_EQ(ft8_utc_ms(12, 0, 0, 0xFFFFFF00u, 0x100), 12 * 3600000 + 0x200);   /* ticks wrapped */
+    CHECK_EQ(ft8_utc_ms(24, 0, 0, 0, 0), -1);
+    CHECK_EQ(ft8_utc_ms(-1, 0, 0, 0, 0), -1);
+
+    /* a slot is joined in its first second, else waited for */
+    CHECK_EQ(ft8_slot_late(-1), -1);
+    CHECK_EQ(ft8_slot_late(0), 0);
+    CHECK_EQ(ft8_slot_late(15000 * 7 + 40), 40);
+    CHECK_EQ(ft8_slot_late(15000 * 7 + 1000), 1000);
+    CHECK_EQ(ft8_slot_late(15000 * 7 + 1001), -1);
+    CHECK_EQ(ft8_slot_late(15000 * 7 + 14999), -1);
+    CHECK_EQ(ft8_slot_late(86400000 - 1), -1);
+
+    /* FT4's 7.5 s cycles: joined in the first second of each, including
+     * the ones on a half second; FT8's own slots are FT4 cycles too */
+    CHECK_EQ(ft8_slot_late_in(7500, FT4_SLOT_MS), 0);
+    CHECK_EQ(ft8_slot_late_in(7500 + 400, FT4_SLOT_MS), 400);
+    CHECK_EQ(ft8_slot_late_in(15000 * 7 + 7500 + 1000, FT4_SLOT_MS), 1000);
+    CHECK_EQ(ft8_slot_late_in(15000 * 7 + 7500 + 1001, FT4_SLOT_MS), -1);
+    CHECK_EQ(ft8_slot_late_in(7499, FT4_SLOT_MS), -1);
+    CHECK_EQ(ft8_slot_late_in(7500 + 400, FT8_SLOT_MS), -1);   /* not an FT8 slot */
+    CHECK_EQ(ft8_slot_late_in(-1, FT4_SLOT_MS), -1);
+    CHECK_EQ(ft8_slot_late_in(0, 0), -1);                       /* no such slot */
+    for (int32_t t = 0; t < 120000; t += 250)                   /* the same as FT8's at 15 s */
+        CHECK_EQ(ft8_slot_late_in(t, FT8_SLOT_MS), ft8_slot_late(t));
+    {
+        int starts = 0;
+
+        for (int32_t t = 0; t < 60000; t += 100)                /* eight cycles a minute */
+            starts += ft8_slot_late_in(t, FT4_SLOT_MS) == 0;
+        CHECK_EQ(starts, 8);
+    }
+    /* the next slot's start, across midnight */
+    CHECK_EQ(ft8_slot_next(0, FT4_SLOT_MS), 7500u);
+    CHECK_EQ(ft8_slot_next(7500, FT4_SLOT_MS), 15000u);
+    CHECK_EQ(ft8_slot_next(86400000 - 7500, FT4_SLOT_MS), 0u);
+    CHECK_EQ(ft8_slot_next(86400000 - 15000, FT8_SLOT_MS), 0u);
+    CHECK_EQ(86400000 % FT4_SLOT_MS, 0);
+
+    /* its first sample, back from the newest */
+    CHECK_EQ(ft8_slot_first(100000, 250, 16000), 96000u);
+    CHECK_EQ(ft8_slot_first(100000, 0, 16000), 100000u);
+    CHECK_EQ(ft8_slot_first(1000, 250, 16000), (uint32_t)(1000 - 4000));    /* the count wraps: the ring index still right */
+
+    /* the decodes: in order, the oldest gone after FT8_LINES */
+    CHECK_EQ(ft8_lines_get(&l, 0, &y), -1);
+    for (int i = 0; i < FT8_LINES + 5; i++) {
+        x.slot_s = (uint32_t)i;
+        x.dial_hz = 7074000u + (uint32_t)i;
+        x.ft4 = (uint8_t)(i & 1);
+        ft8_lines_put(&l, &x);
+    }
+    CHECK_EQ(l.seq, (uint32_t)FT8_LINES + 5);
+    CHECK_EQ(ft8_lines_get(&l, 4, &y), -1);
+    CHECK_EQ(ft8_lines_get(&l, 5, &y), 0);
+    CHECK_EQ(y.slot_s, 5u);
+    CHECK_EQ(ft8_lines_get(&l, FT8_LINES + 4, &y), 0);
+    CHECK_EQ(y.slot_s, (uint32_t)FT8_LINES + 4);
+    CHECK(host_same(y.text, "CQ NF3R FN20"));
+    CHECK_EQ(y.dial_hz, 7074000u + FT8_LINES + 4);      /* the dial and the mode kept with it */
+    CHECK_EQ(y.ft4, (FT8_LINES + 4) & 1);
+    CHECK_EQ(ft8_lines_get(&l, FT8_LINES + 5, &y), -1);
+
+    /* who sent it */
+    {
+        char c[12];
+
+        CHECK_EQ(ft8_sender("CQ NF3R FN20", c, sizeof c), 0);
+        CHECK(host_same(c, "NF3R"));
+        CHECK_EQ(ft8_sender("CQ DX K1ABC FN42", c, sizeof c), 0);
+        CHECK(host_same(c, "K1ABC"));
+        CHECK_EQ(ft8_sender("CQ POTA W1XYZ FN31", c, sizeof c), 0);
+        CHECK(host_same(c, "W1XYZ"));
+        CHECK_EQ(ft8_sender("XV9T W4PKU FM18", c, sizeof c), 0);
+        CHECK(host_same(c, "W4PKU"));
+        CHECK_EQ(ft8_sender("KE2GVJ VE9TG RR73", c, sizeof c), 0);
+        CHECK(host_same(c, "VE9TG"));
+        CHECK_EQ(ft8_sender("ND3Z N2XSG -02", c, sizeof c), 0);
+        CHECK(host_same(c, "N2XSG"));
+        CHECK_EQ(ft8_sender("K1ABC VE3/W1XYZ R-10", c, sizeof c), 0);
+        CHECK(host_same(c, "VE3/W1XYZ"));
+        CHECK_EQ(ft8_sender("K1ABC <...> RR73", c, sizeof c), -1);  /* hashed */
+        CHECK_EQ(ft8_sender("TNX BOB 73 GL", c, sizeof c), -1);      /* free text */
+        CHECK_EQ(ft8_sender("", c, sizeof c), -1);
+        CHECK_EQ(ft8_sender("CQ", c, sizeof c), -1);
+        CHECK_EQ(ft8_sender("K1ABC W1XYZ RR73", c, 4), -1);         /* no room */
+        /* the slots' turns */
+        CHECK_EQ(FT8_PARITY(0u), 0u);
+        CHECK_EQ(FT8_PARITY(15u), 1u);
+        CHECK_EQ(FT8_PARITY(20 * 3600u + 40 * 60u + 30u), 0u);
+        CHECK_EQ(FT8_PARITY(20 * 3600u + 40 * 60u + 45u), 1u);
+    }
+
+    return check_done("test_ft8_slot");
+}

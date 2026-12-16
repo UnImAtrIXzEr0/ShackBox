@@ -1,0 +1,347 @@
+/* MENU > HOTSPOT: see hotspot_ui.h. It reads hotspot_status() and asks
+ * hotspot.c for changes; it sends nothing itself and has no transmit key. */
+#include <string.h>
+#include "FreeRTOS.h"
+#include "task.h"
+#include "hotspot.h"
+#include "hotspot_ui.h"
+#include "lib.h"
+#include "menu_ui.h"
+#include "popup.h"
+#include "settings.h"
+#include "theme.h"
+
+#define LBL_X   10
+#define VAL_X   66
+#define KEY_X   (LV_HOR_RES - 10 - UI_POPUP_RETURN_W)
+#define KEY_W   UI_POPUP_RETURN_W
+#define KEY_H   34
+#define KEY_Y0  26                      /* LINK; then REFL, MOD, HOST KEY_STEP apart */
+#define KEY_STEP 38
+
+enum kbd_for { KBD_NONE, KBD_REF, KBD_HOST };
+
+static struct {
+    lv_obj_t *root;
+    int top, h;
+    lv_obj_t *link_val, *link_more, *heard, *ur, *rpts, *msg, *recent[HOTSPOT_RECENT], *web;
+    lv_obj_t *k_link, *k_link_t, *k_ref_t, *k_mod_t;
+    lv_obj_t *kbd_panel, *kbd_ta;
+    enum kbd_for kbd_for;
+    void (*exit)(void);
+    uint32_t shown;                     /* status.changes drawn; 0 none */
+    uint32_t shown_s;                   /* the second drawn (durations) */
+} p;
+
+/* the keyboard: capitals, digits, '.', '-' (a reflector, a host name, an address) */
+static const char *const kb_map[] = {
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", LV_SYMBOL_BACKSPACE, "\n",
+    "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", ".", "\n",
+    "A", "S", "D", "F", "G", "H", "J", "K", "L", "-", "\n",
+    "Z", "X", "C", "V", "B", "N", "M", "\n",
+    LV_SYMBOL_CLOSE, LV_SYMBOL_LEFT, LV_SYMBOL_RIGHT, LV_SYMBOL_OK, "",
+};
+
+static const lv_buttonmatrix_ctrl_t kb_ctrl[] = {
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, LV_BUTTONMATRIX_CTRL_CHECKED | 6,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4,
+    LV_KEYBOARD_CTRL_BUTTON_FLAGS | 3, LV_BUTTONMATRIX_CTRL_CHECKED | 2,
+    LV_BUTTONMATRIX_CTRL_CHECKED | 2, LV_KEYBOARD_CTRL_BUTTON_FLAGS | 3,
+};
+
+static void close_keyboard(void);
+
+static uint32_t now_ms(void)
+{
+    return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+}
+
+static void on_return(lv_event_t *e)
+{
+    (void)e;
+    if (p.exit)
+        p.exit();
+}
+
+static void on_link(lv_event_t *e)
+{
+    struct hs_status s;
+
+    (void)e;
+    hotspot_status(&s);
+    hotspot_link(!s.link_on);
+    p.shown = 0;
+}
+
+static void on_mod(lv_event_t *e)
+{
+    (void)e;
+    hotspot_next_module();
+    p.shown = 0;
+}
+
+static void on_kbd(lv_event_t *e)
+{
+    lv_event_code_t c = lv_event_get_code(e);
+    const char *why;
+
+    if (c == LV_EVENT_CANCEL) {
+        close_keyboard();
+        return;
+    }
+    if (c != LV_EVENT_READY || !p.kbd_ta)
+        return;
+    why = p.kbd_for == KBD_REF ? hotspot_set_ref(lv_textarea_get_text(p.kbd_ta))
+                               : hotspot_set_host(lv_textarea_get_text(p.kbd_ta));
+    if (why) {
+        menu_ui_note(why);              /* the keyboard stays: correct it */
+        return;
+    }
+    close_keyboard();
+    p.shown = 0;
+}
+
+static void open_keyboard(enum kbd_for what)
+{
+    lv_obj_t *t, *kb;
+    struct settings s;
+    char v[40];
+    int ph = p.h - p.top - 4;
+
+    close_keyboard();
+    settings_get(&s);
+    memset(v, 0, sizeof v);
+    if (what == KBD_REF)
+        memcpy(v, s.hs_ref, sizeof s.hs_ref - 1);
+    else
+        memcpy(v, s.hs_host, sizeof s.hs_host - 1);
+    p.kbd_for = what;
+    p.kbd_panel = ui_box(p.root, 0, p.top, LV_HOR_RES, ph);
+    ui_panel_style(p.kbd_panel, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    lv_obj_add_flag(p.kbd_panel, LV_OBJ_FLAG_CLICKABLE);        /* touches stop here */
+    t = ui_text(p.kbd_panel, &ui_font_semi_14, UI_DIM,
+                what == KBD_REF ? "Reflector: XRF and three digits (XRF012)"
+                                : "Host: a name or IPv4; empty: XRFnnn.xreflector.net");
+    lv_obj_set_pos(t, 10, 4);
+    p.kbd_ta = lv_textarea_create(p.kbd_panel);
+    lv_textarea_set_one_line(p.kbd_ta, true);
+    lv_textarea_set_accepted_chars(p.kbd_ta, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-");
+    lv_textarea_set_max_length(p.kbd_ta, what == KBD_REF ? 6 : 39);
+    lv_textarea_set_text(p.kbd_ta, v);
+    lv_obj_set_style_text_font(p.kbd_ta, &ui_font_bold_16, 0);
+    lv_obj_set_size(p.kbd_ta, LV_HOR_RES - 20, 36);
+    lv_obj_set_pos(p.kbd_ta, 10, 24);
+    kb = lv_keyboard_create(p.kbd_panel);
+    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, kb_map, kb_ctrl);
+    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
+    lv_obj_set_size(kb, LV_HOR_RES, ph - 66);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_keyboard_set_textarea(kb, p.kbd_ta);
+    lv_obj_add_event_cb(kb, on_kbd, LV_EVENT_READY, 0);
+    lv_obj_add_event_cb(kb, on_kbd, LV_EVENT_CANCEL, 0);
+}
+
+static void close_keyboard(void)
+{
+    if (p.kbd_panel)
+        lv_obj_delete_async(p.kbd_panel);
+    p.kbd_panel = p.kbd_ta = 0;
+    p.kbd_for = KBD_NONE;
+}
+
+static void on_edit(lv_event_t *e)
+{
+    open_keyboard((enum kbd_for)(intptr_t)lv_event_get_user_data(e));
+}
+
+/* a key in the right column, row @row; its label returned */
+static lv_obj_t *key(int row, lv_event_cb_t cb, intptr_t id, lv_obj_t **k)
+{
+    lv_obj_t *b = ui_box(p.root, KEY_X, KEY_Y0 + row * KEY_STEP, KEY_W, KEY_H), *l;
+
+    ui_tile_style(b, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(b, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, (void *)id);
+    l = ui_text(b, &ui_font_semi_14, UI_FG, "");
+    lv_obj_center(l);
+    if (k)
+        *k = b;
+    return l;
+}
+
+static lv_obj_t *text(int x, int y, const lv_font_t *f, uint32_t colour, const char *t)
+{
+    lv_obj_t *l = ui_text(p.root, f, colour, t);
+
+    lv_obj_set_pos(l, x, y);
+    return l;
+}
+
+void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void))
+{
+    lv_obj_t *k;
+
+    memset(&p, 0, sizeof p);
+    hotspot_open();                     /* the hotspot's task, the first time only */
+    lv_obj_update_layout(root);
+    p.h = lv_obj_get_height(root);
+    p.root = root;
+    p.top = top;
+    p.exit = exit;
+    text(LBL_X, top + 6, &ui_font_semi_14, UI_DIM, "LINK");
+    p.link_val = text(VAL_X, top + 4, &ui_font_bold_16, UI_FG, "");
+    p.link_more = text(VAL_X, top + 24, &ui_font_semi_12, UI_DIM, "");
+    text(LBL_X, top + 44, &ui_font_semi_14, UI_DIM, "HEARD");
+    p.heard = text(VAL_X, top + 42, &ui_font_bold_16, UI_FG, "");
+    p.ur = text(VAL_X + 160, top + 44, &ui_font_semi_14, UI_FG, "");
+    p.rpts = text(VAL_X, top + 62, &ui_font_semi_14, UI_FG, "");
+    p.msg = text(VAL_X, top + 80, &ui_font_semi_14, UI_CYAN, "");
+    text(LBL_X, top + 100, &ui_font_semi_14, UI_DIM, "RECENT");
+    for (int i = 0; i < HOTSPOT_RECENT; i++)
+        p.recent[i] = text(VAL_X, top + 100 + i * 16, &ui_font_semi_14, UI_FG, "");
+    p.web = text(LBL_X, top + 150, &ui_font_semi_12, UI_DIM, "");
+    text(LBL_X, top + 166, &ui_font_bold_16, UI_AMBER, "TX locked (bench check first)");
+    text(LBL_X, top + 186, &ui_font_semi_12, UI_DIM, "Receive only: nothing is sent but the link and");
+    text(LBL_X, top + 200, &ui_font_semi_12, UI_DIM, "keep-alive packets. No voice, no header, no RF.");
+    p.k_link_t = key(0, on_link, 0, &p.k_link);
+    p.k_ref_t = key(1, on_edit, KBD_REF, 0);
+    p.k_mod_t = key(2, on_mod, 0, 0);
+    lv_label_set_text(key(3, on_edit, KBD_HOST, 0), "HOST");
+    k = ui_box(root, KEY_X, p.h - UI_POPUP_RETURN_H - 4, UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, on_return, LV_EVENT_CLICKED, 0);
+    ui_return_icon(k);
+    hotspot_ui_update();
+}
+
+static const char *link_word(const struct hs_status *s)
+{
+    switch (s->link) {
+    case HS_OFF:        return "not linked";
+    case HS_NO_CALL:    return "Set My Call first (SET > My Station)";
+    case HS_NO_REF:     return "choose a reflector";
+    case HS_NO_WIFI:    return s->wifi_on ? "Wi-Fi not connected" : "Wi-Fi is off";
+    case HS_RESOLVING:  return "finding the reflector...";
+    case HS_NO_ADDRESS: return "reflector name not found";
+    case HS_LINKING:    return "linking...";
+    case HS_LINKED:     return "LINKED";
+    case HS_WAITING:    return "not linked";
+    }
+    return "";
+}
+
+static void call_line(char *t, int size, const struct hs_call *c)
+{
+    if (c->sfx[0])
+        lv_snprintf(t, size, "%s /%s", c->my[0] ? c->my : "?", c->sfx);
+    else
+        lv_snprintf(t, size, "%s", c->my[0] ? c->my : "(no header yet)");
+}
+
+void hotspot_ui_update(void)
+{
+    struct hs_status s;
+    char t[96], c[32];
+    uint32_t sec = now_ms() / 1000;
+
+    if (!p.root)
+        return;
+    hotspot_status(&s);
+    if (s.changes == p.shown && sec == p.shown_s)
+        return;
+    p.shown = s.changes;
+    p.shown_s = sec;
+    /* the link */
+    if (s.link == HS_LINKED)
+        lv_snprintf(t, sizeof t, "%s  %s %c  %lu:%02lu", link_word(&s), s.ref, s.mod,
+                    (unsigned long)(s.linked_s / 60), (unsigned long)(s.linked_s % 60));
+    else if (s.link == HS_LINKING)
+        lv_snprintf(t, sizeof t, "%s  %s %c", link_word(&s), s.ref, s.mod);
+    else
+        lv_snprintf(t, sizeof t, "%s", link_word(&s));
+    lv_label_set_text(p.link_val, t);
+    lv_obj_set_style_text_color(p.link_val, ui_c(s.link == HS_LINKED ? UI_GREEN :
+                                                 s.link == HS_NO_CALL || s.link == HS_NO_ADDRESS ? UI_AMBER : UI_FG), 0);
+    if (!s.started)
+        lv_snprintf(t, sizeof t, "could not start: no memory (see the log)");
+    else if (s.link == HS_WAITING || (s.link == HS_NO_ADDRESS && s.retry_s))
+        lv_snprintf(t, sizeof t, "%s; again in %lu s", s.why[0] ? s.why : "failed", (unsigned long)s.retry_s);
+    else if (s.ip)
+        lv_snprintf(t, sizeof t, "%s  %lu.%lu.%lu.%lu", s.host, (unsigned long)(s.ip >> 24),
+                    (unsigned long)(s.ip >> 16 & 255), (unsigned long)(s.ip >> 8 & 255),
+                    (unsigned long)(s.ip & 255));
+    else
+        lv_snprintf(t, sizeof t, "%s", s.host[0] ? s.host : "");
+    lv_label_set_text(p.link_more, t);
+    /* the keys: LINK as it is, the reflector, the module */
+    lv_label_set_text(p.k_link_t, s.link_on ? "LINK ON" : "LINK OFF");
+    ui_tile_style(p.k_link, s.link_on ? UI_TILE_CYAN : UI_TILE_NORMAL);
+    lv_label_set_text(p.k_ref_t, s.ref[0] ? s.ref : "REFL");
+    lv_snprintf(c, sizeof c, "MOD %c", s.mod);
+    lv_label_set_text(p.k_mod_t, c);
+    /* the last call */
+    if (s.have_last) {
+        const struct hs_call *l = &s.last;
+
+        call_line(t, sizeof t, l);
+        if (l->active) {
+            lv_snprintf(c, sizeof c, "  %lu s", (unsigned long)(l->dur_ms / 1000));
+            lv_strlcpy(t + strlen(t), c, sizeof t - strlen(t));
+        }
+        lv_label_set_text(p.heard, t);
+        lv_obj_set_style_text_color(p.heard, ui_c(l->active ? UI_GREEN : UI_FG), 0);
+        lv_snprintf(t, sizeof t, "UR %s", l->ur);
+        lv_label_set_text(p.ur, t);
+        lv_snprintf(t, sizeof t, "RPT1 %s   RPT2 %s", l->rpt1, l->rpt2);
+        lv_label_set_text(p.rpts, t);
+        lv_snprintf(t, sizeof t, "%s", l->msg[0] ? l->msg : "");
+        lv_label_set_text(p.msg, t);
+    } else {
+        lv_label_set_text(p.heard, "-");
+        lv_label_set_text(p.ur, "");
+        lv_label_set_text(p.rpts, "");
+        lv_label_set_text(p.msg, "");
+    }
+    for (int i = 0; i < HOTSPOT_RECENT; i++) {
+        if (i < s.recent_n) {
+            const struct hs_call *r = &s.recent[i];
+
+            call_line(c, sizeof c, r);
+            lv_snprintf(t, sizeof t, "%-9s %-16s %lu s", r->clock[0] ? r->clock : "--:--:--", c,
+                        (unsigned long)(r->dur_ms / 1000));
+        } else {
+            t[0] = 0;
+        }
+        lv_label_set_text(p.recent[i], t);
+    }
+    /* the web page: only with Wi-Fi on, connected and the server up */
+    if (!s.wifi_on)
+        lv_snprintf(t, sizeof t, "Wi-Fi is off");
+    else if (!s.my_ip)
+        lv_snprintf(t, sizeof t, "Wi-Fi not connected");
+    else if (!s.web)
+        lv_snprintf(t, sizeof t, "Web page: needs CONSOLE on (WIFI.TXT)");
+    else
+        lv_snprintf(t, sizeof t, "Web: http://%lu.%lu.%lu.%lu/hotspot", (unsigned long)(s.my_ip >> 24),
+                    (unsigned long)(s.my_ip >> 16 & 255), (unsigned long)(s.my_ip >> 8 & 255),
+                    (unsigned long)(s.my_ip & 255));
+    lv_label_set_text(p.web, t);
+}
+
+void hotspot_ui_closed(void)
+{
+    memset(&p, 0, sizeof p);
+}
+
+int hotspot_ui_back(void)
+{
+    if (!p.kbd_panel)
+        return 0;
+    close_keyboard();
+    return 1;
+}
