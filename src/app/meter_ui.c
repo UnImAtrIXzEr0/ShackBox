@@ -94,7 +94,7 @@ void meter_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     ui_tile_style(m.state, UI_TILE_OFF);
     m.state_text = ui_text(m.state, &ui_font_bold_16, UI_FG, "");
     lv_obj_center(m.state_text);
-    l = ui_text(root, &ui_font_semi_12, UI_DIM, "Po SWR ALC ID:\nwhile it\ntransmits");
+    l = ui_text(root, &ui_font_semi_12, UI_DIM, "Po, SWR, ALC,\nID: while it\ntransmits");
     lv_obj_set_pos(l, COL_X + 4, top + 44);
     lv_obj_update_layout(root);
     k = ui_box(root, COL_X, lv_obj_get_height(root) - UI_POPUP_RETURN_H - 4, UI_POPUP_RETURN_W,
