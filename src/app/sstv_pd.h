@@ -43,7 +43,7 @@
 #include <stdint.h>
 
 #define SSTV_PD_W     320               /* the picture's width out */
-#define SSTV_PD_RING  16384             /* frequencies kept: more than a frame of PD240 (1 s) */
+#define SSTV_PD_RING  4096              /* frequencies kept: more than a scan of PD240 (0.245 s) */
 #define SSTV_PD_BLKS  512               /* 1 ms means kept for the VIS: 0.5 s */
 #define SSTV_PD_TAPS  31
 
@@ -90,6 +90,8 @@ struct sstv_pd {
     int64_t period, nominal;            /* a pair of lines, samples << 16 */
     int32_t off4;                       /* the tuning: quarter Hz off */
     int frame, frames, miss, rows;
+    int stage;                          /* 0 the sync next, 1..4 that scan, 5 the pair done */
+    int64_t t, base, scan;              /* this pair's sync, its first scan, a scan: samples << 16 */
     int acc_n, acc_row;                 /* source rows in acc[], the row they make */
     uint8_t comp[4][SSTV_PD_W];         /* Y0, R-Y, B-Y, Y1 */
     uint16_t acc[SSTV_PD_W * 3];

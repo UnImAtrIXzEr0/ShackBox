@@ -319,6 +319,10 @@ static void test_table(void)
     CHECK(!sstv_pd_mode(40));
     CHECK_EQ(sstv_pd_tenths(1), 0);
     CHECK_STR(sstv_pd_mode(95)->name, "PD120");
+    /* the receiver keeps a scan of frequencies, not a pair of lines: it
+     * comes from the heap beside SSTV's 164 kB picture (sstv_rx.c) */
+    CHECK(SSTV_PD_RING > 244480 * 12 / 1000 * 102 / 100 + 1);     /* PD240's scan, the clock 2 % slow */
+    CHECK(sizeof(struct sstv_pd) < 16 * 1024);
 }
 
 static void test_clean(void)

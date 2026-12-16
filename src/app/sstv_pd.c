@@ -213,7 +213,7 @@ static void begin(struct sstv_pd *d)
     d->nominal = d->period = Q16_US(pair_us(d->m));
     d->pred = (int64_t)d->cand_at * BLK_N << 16;
     d->off4 = d->cand_off4;
-    d->frame = d->miss = d->acc_n = 0;
+    d->frame = d->miss = d->acc_n = d->stage = 0;
     d->frames = d->m->lines / 2;
     d->rows = d->m->lines * SSTV_PD_W / d->m->w;
     if (d->cb.start)
@@ -344,23 +344,29 @@ static int low(const struct sstv_pd *d, int64_t i, int32_t thr)
     return ring(d, i) < thr ? 1 : -1;
 }
 
-/* a pair of lines, all its samples in: the sync looked for about where it
- * should be, then the four scans read from it, each picture pixel the mean
- * frequency over its part of the scan. The sync's place: the most samples
- * under 1350 Hz in its 20 ms, and over it in the porch's 2 ms after,
- * those counted PORCH_K times (the first sync follows the VIS's 1200 Hz
- * stop bit: only its end, the porch, tells where it is); the middle of a
- * tie. */
+/* A pair of lines, a step at a time as its samples come (so that only a
+ * scan's worth is kept): first the sync, looked for about where it should
+ * be; then each of the four scans read from it, each picture pixel the
+ * mean frequency over its part of the scan. The sync's place: the most
+ * samples under 1350 Hz in its 20 ms, and over it in the porch's 2 ms
+ * after, those counted PORCH_K times (the first sync follows the VIS's
+ * 1200 Hz stop bit: only its end, the porch, tells where it is); the
+ * middle of a tie. */
 #define PORCH_N   24                    /* the porch's 2.08 ms, whole samples */
 #define PORCH_K   4
 #define SYNC_MAX  (SYNC_N + PORCH_K * PORCH_N)
-static void pair(struct sstv_pd *d)
+
+static int search_w(const struct sstv_pd *d)
 {
-    int w = d->frame ? W_NEXT : W_FIRST;
+    return d->frame ? W_NEXT : W_FIRST;
+}
+
+static void sync_step(struct sstv_pd *d)
+{
+    int w = search_w(d);
     int64_t p0 = (d->pred + 32768) >> 16, s, best_s, t;
-    int32_t thr = F4(1350) + d->off4, lo, hi;
+    int32_t thr = F4(1350) + d->off4;
     int sc = 0, po = 0, best, run_end;
-    int64_t scan = Q16_US(d->m->scan_us), base;
 
     s = p0 - w;
     for (int i = 0; i < SYNC_N; i++)
@@ -409,39 +415,59 @@ static void pair(struct sstv_pd *d)
     }
     /* the sender's clock as the syncs have measured it: the scans as much
      * longer or shorter as the pair (the slant within a line) */
-    scan = scan * d->period / d->nominal;
-    base = t + Q16_US(SYNC_US + PORCH_US) * d->period / d->nominal;
-    lo = BLACK4 - F4(100) + d->off4;
-    hi = BLACK4 + SPAN4 + F4(100) + d->off4;
-    for (int c = 0; c < 4; c++) {
-        int64_t at = base + c * scan;
+    d->t = t;
+    d->scan = Q16_US(d->m->scan_us) * d->period / d->nominal;
+    d->base = t + Q16_US(SYNC_US + PORCH_US) * d->period / d->nominal;
+    d->stage = 1;
+}
 
-        for (int x = 0; x < SSTV_PD_W; x++) {
-            int64_t a = (at + x * scan / SSTV_PD_W + 32768) >> 16;
-            int64_t b = (at + (x + 1) * scan / SSTV_PD_W + 32768) >> 16;
-            int32_t sum = 0, v;
+/* scan @c (0 Y, 1 R-Y, 2 B-Y, 3 Y), its samples all in */
+static void scan_step(struct sstv_pd *d, int c)
+{
+    int64_t at = d->base + c * d->scan;
+    int32_t lo = BLACK4 - F4(100) + d->off4, hi = BLACK4 + SPAN4 + F4(100) + d->off4;
 
-            if (b <= a)
-                b = a + 1;
-            for (int64_t i = a; i < b; i++) {
-                int32_t f = ring(d, i);         /* a click (noise) counts no more than the band's edge */
+    for (int x = 0; x < SSTV_PD_W; x++) {
+        int64_t a = (at + x * d->scan / SSTV_PD_W + 32768) >> 16;
+        int64_t b = (at + (x + 1) * d->scan / SSTV_PD_W + 32768) >> 16;
+        int32_t sum = 0, v;
 
-                sum += f < lo ? lo : f > hi ? hi : f;
-            }
-            v = sum / (int32_t)(b - a) - BLACK4 - d->off4;
-            d->comp[c][x] = v <= 0 ? 0 : clamp8((v * 255 + SPAN4 / 2) / SPAN4);
+        if (b <= a)
+            b = a + 1;
+        for (int64_t i = a; i < b; i++) {
+            int32_t f = ring(d, i);     /* a click (noise) counts no more than the band's edge */
+
+            sum += f < lo ? lo : f > hi ? hi : f;
         }
+        v = sum / (int32_t)(b - a) - BLACK4 - d->off4;
+        d->comp[c][x] = v <= 0 ? 0 : clamp8((v * 255 + SPAN4 / 2) / SPAN4);
     }
+    d->stage = c + 2;
+}
+
+/* the pair done: its two rows out, the next pair's sync looked for */
+static void pair_done(struct sstv_pd *d)
+{
     row(d, 2 * d->frame, d->comp[0]);
     row(d, 2 * d->frame + 1, d->comp[3]);
     d->frame++;
-    d->pred = t + d->period;
+    d->pred = d->t + d->period;
+    d->stage = 0;
     if (d->frame >= d->frames) {
         finish(d, 0);
     } else if (d->miss >= MISS_MAX) {
         flush(d);
         finish(d, 1);
     }
+}
+
+/* the next step's samples all in: the sync's latest place and its porch,
+ * or the scan's end */
+static int step_ready(const struct sstv_pd *d)
+{
+    if (!d->stage)
+        return d->n > ((d->pred + 32768) >> 16) + search_w(d) + SYNC_N + PORCH_N;
+    return d->n > ((d->base + (d->stage) * d->scan + 32768) >> 16);
 }
 
 void sstv_pd_push(struct sstv_pd *d, const int16_t *x, uint32_t n)
@@ -459,9 +485,13 @@ void sstv_pd_push(struct sstv_pd *d, const int16_t *x, uint32_t n)
             if (!d->m)
                 vis(d);
         }
-        /* a pair's samples all in: up to its sync's latest place and its scans' end */
-        while (d->m && ((int64_t)d->n << 16) >= d->pred + d->period +
-                                                    (((int64_t)(d->frame ? W_NEXT : W_FIRST) + 2) << 16))
-            pair(d);
+        while (d->m && step_ready(d)) {
+            if (!d->stage)
+                sync_step(d);
+            else if (d->stage <= 4)
+                scan_step(d, d->stage - 1);
+            if (d->stage == 5)
+                pair_done(d);
+        }
     }
 }
