@@ -69,5 +69,5 @@ int main(void)
     test_post();
     test_limits();
     test_status();
-    return check_done("http_req");
+    return check_done("test_http_req");
 }

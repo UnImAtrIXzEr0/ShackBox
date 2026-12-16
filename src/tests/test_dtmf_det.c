@@ -319,5 +319,5 @@ int main(void)
     test_tones();
     test_noise();
     test_talk_off();
-    return check_done("dtmf_det");
+    return check_done("test_dtmf_det");
 }

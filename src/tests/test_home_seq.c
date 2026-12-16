@@ -88,5 +88,5 @@ int main(void)
     test_codes();
     test_lockout();
     test_clock_wraps();
-    return check_done("home_seq");
+    return check_done("test_home_seq");
 }

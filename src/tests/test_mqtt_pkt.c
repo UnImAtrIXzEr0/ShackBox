@@ -103,5 +103,5 @@ int main(void)
     test_connect();
     test_publish();
     test_disconnect_connack();
-    return check_done("mqtt_pkt");
+    return check_done("test_mqtt_pkt");
 }

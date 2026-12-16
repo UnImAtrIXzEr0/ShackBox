@@ -144,5 +144,5 @@ int main(void)
     test_sample();
     test_defaults();
     test_url();
-    return check_done("home_cfg");
+    return check_done("test_home_cfg");
 }
