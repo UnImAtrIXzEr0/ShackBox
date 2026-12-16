@@ -119,6 +119,41 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_DMM), "DMM");
 }
 
+/* SET > Function > TX Band Plan: narrowing to Japan's plan from the
+ * screen; widening back to the US plan only as tx_guard allows it from
+ * there (the USB console otherwise); a J radio locked */
+static void band_plan_row(void)
+{
+    const char *v, *note;
+    int touch;
+
+    /* the US plan: offers Japan's, whatever may_us says */
+    for (int may = 0; may < 2; may++) {
+        CHECK_EQ(menu_nav_region(0, 0, may, &v, &touch, &note), 0);
+        CHECK_STR(v, "US");
+        CHECK_EQ(touch, MENU_REGION_TO_JP);
+        CHECK(note == 0);
+    }
+    /* Japan's, tx_guard refusing the screen: a note naming the console word */
+    CHECK_EQ(menu_nav_region(1, 0, 0, &v, &touch, &note), 0);
+    CHECK_STR(v, "Japan");
+    CHECK_EQ(touch, MENU_REGION_NOTE);
+    CHECK(note != 0 && strstr(note, "USB console") && strstr(note, "tx region us"));
+    /* Japan's, tx_guard allowing it: back to US from the screen */
+    CHECK_EQ(menu_nav_region(1, 0, 1, &v, &touch, &note), 0);
+    CHECK_STR(v, "Japan");
+    CHECK_EQ(touch, MENU_REGION_TO_US);
+    CHECK(note == 0);
+    /* a J radio: greyed, locked, never a change, whatever else is said */
+    for (int jp = 0; jp < 2; jp++)
+        for (int may = 0; may < 2; may++) {
+            CHECK_EQ(menu_nav_region(jp, 1, may, &v, &touch, &note), 1);
+            CHECK(strstr(v, "locked") != 0);
+            CHECK_EQ(touch, MENU_REGION_NOTE);
+            CHECK(note != 0 && strstr(note, "locked"));
+        }
+}
+
 int main(void)
 {
     reaches_the_radio();
@@ -126,5 +161,6 @@ int main(void)
     every_page_opens();
     back_on_its_row();
     names();
+    band_plan_row();
     return check_done("test_menu_nav");
 }

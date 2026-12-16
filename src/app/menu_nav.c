@@ -90,6 +90,30 @@ int menu_nav_back_row(enum page p)
     return -1;                          /* MENU's tiles, the radio, or as it was (P_REF, P_DVMODE) */
 }
 
+int menu_nav_region(int jp, int j_radio, int may_us, const char **value, int *touch, const char **note)
+{
+    *note = 0;
+    if (j_radio) {
+        *value = "Japan (locked)";
+        *touch = MENU_REGION_NOTE;
+        *note = "TX Band Plan: locked\na J radio keeps Japan's";
+        return 1;
+    }
+    if (!jp) {
+        *value = "US";
+        *touch = MENU_REGION_TO_JP;     /* narrowing: from anywhere */
+        return 0;
+    }
+    *value = "Japan";
+    if (may_us) {
+        *touch = MENU_REGION_TO_US;
+        return 0;
+    }
+    *touch = MENU_REGION_NOTE;          /* widening: as tx_guard says */
+    *note = "US: from the USB console\nonly: tx region us";
+    return 0;
+}
+
 const char *menu_nav_name(enum page p)
 {
     static const char *const names[P_N] = {

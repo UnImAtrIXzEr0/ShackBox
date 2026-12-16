@@ -295,7 +295,8 @@ static const struct tile_def menu_tiles[2][10] = {
 };
 
 /* FUNCTION's rows */
-enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_PTT_LOCK, F_TOT, F_TXPROT, F_RDS, F_FT8_BG, F_N };
+enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG,
+       F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const char *const func_not_yet[] = {
     [F_BEEP] = "Beep Level",            /* no beep sound is made */
@@ -787,6 +788,16 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = "TX Protection";
         lv_snprintf(t, size, "%s", tx_guard_latched() == TXG_OK ? "OK" : tx_guard_why_text(tx_guard_latched()));
         return 0;
+    case F_REGION: {                    /* whose band plan transmit keeps to (tx_guard.h) */
+        const char *v, *note;
+        int touch;
+        int grey = menu_nav_region(tx_guard_region() == TXG_REGION_JP, tx_guard_radio_jp(),
+                                   !tx_guard_region_may(TXG_REGION_US, 0), &v, &touch, &note);
+
+        *name = "TX Band Plan";
+        lv_snprintf(t, size, "%s", v);
+        return grey;
+    }
     case F_RDS:                         /* WFM's station name and text, top line */
         *name = "RDS";
         lv_snprintf(t, size, "%s", s.rds_off ? "OFF" : "ON");
@@ -847,6 +858,26 @@ static void func_open(int i)
         } else {
             menu_ui_note("TX Protection:\nnothing latched");
         }
+        break;
+    }
+    case F_REGION: {                    /* as the console's "tx region", from the screen */
+        const char *v, *note;
+        int touch, to;
+
+        menu_nav_region(tx_guard_region() == TXG_REGION_JP, tx_guard_radio_jp(),
+                        !tx_guard_region_may(TXG_REGION_US, 0), &v, &touch, &note);
+        if (touch == MENU_REGION_NOTE) {
+            menu_ui_note(note);
+            break;
+        }
+        to = touch == MENU_REGION_TO_JP ? TXG_REGION_JP : TXG_REGION_US;
+        if (tx_guard_set_region(to, 0)) {       /* not now after all: the rule is tx_guard's */
+            menu_ui_note("TX Band Plan:\nnot from the screen");
+            break;
+        }
+        s.tx_region = (uint8_t)to;      /* kept for the next start, as "tx region" */
+        settings_set(&s);
+        LOGW("TX Band Plan %s (SET > Function)", tx_guard_region_name(to));
         break;
     }
     case F_RDS:

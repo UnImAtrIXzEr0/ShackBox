@@ -55,4 +55,19 @@ int menu_nav_back_row(enum page p);
 /* the page's name, as its title bar says ("SET", "CLOCK"); "none": P_NONE */
 const char *menu_nav_name(enum page p);
 
+/* SET > Function > TX Band Plan, the transmit band plan's region
+ * (drivers/tx_guard.h), decided here with no LVGL so the host test can
+ * check it. The screen may narrow to Japan's plan; it widens back to the
+ * US plan only when tx_guard says it may from there (@may_us:
+ * tx_guard_region_may(TXG_REGION_US, 0)), which today it never does: that
+ * is the USB console's "tx region us". A J radio is held to Japan's.
+ *   @jp       Japan's plan now
+ *   @j_radio  a J radio (tx_guard_radio_jp)
+ * The row's value into *@value; what a touch does into *@touch: set the
+ * region and save it (MENU_REGION_TO_JP, _TO_US), or only show *@note
+ * (MENU_REGION_NOTE; 0 otherwise). Returns 1 when the row is greyed
+ * (locked). */
+enum { MENU_REGION_NOTE, MENU_REGION_TO_US, MENU_REGION_TO_JP };
+int menu_nav_region(int jp, int j_radio, int may_us, const char **value, int *touch, const char **note);
+
 #endif
