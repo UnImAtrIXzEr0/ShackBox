@@ -1,4 +1,4 @@
-/* WSPR transmit for Open705, in Rust (shackbox-modes, crates/wspr and
+/* WSPR transmit for Shackbox, in Rust (shackbox-modes, crates/wspr and
  * crates/shackbox-ffi/src/wspr_if.rs). Transmit only: receive is not
  * implemented. Call from the task that runs the modes, never from an
  * interrupt. No float or double by value (soft-float caller, hard-float

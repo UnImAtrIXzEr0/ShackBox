@@ -1,4 +1,4 @@
-/* Host check of the C interface, the way Open705 would call it: queue a
+/* Host check of the C interface, the way the Shackbox firmware would call it: queue a
  * beacon, run the transmitter as dv_aprs.tx_sample, turn its frequency
  * back into discriminator units and feed dv_aprs.rx_samples.
  *   make -C crates/shackbox-ffi/c test   (needs Open705's src/modes/modes.h) */

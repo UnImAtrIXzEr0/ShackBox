@@ -4,13 +4,13 @@
 //! are NOT copied into this repository: the files are fetched to a directory
 //! and used in place (sources in docs/PROVENANCE.md). This is a survey, not a
 //! pass/fail test: it prints what each recording is taken for, and what the
-//! receivers read from it. Point `OPEN705_AUDIO_DIR` at the directory and run:
+//! receivers read from it. Point `SHACKBOX_AUDIO_DIR` at the directory and run:
 //!
 //!   cargo test --release -p detect --test real_audio -- --ignored --nocapture
 use detect::Detector;
 
 fn dir() -> std::path::PathBuf {
-    std::env::var("OPEN705_AUDIO_DIR").unwrap_or_else(|_| "/tmp/claude-0/s/760470605523/scratchpad/aud".into()).into()
+    std::env::var("SHACKBOX_AUDIO_DIR").unwrap_or_else(|_| "/tmp/claude-0/s/760470605523/scratchpad/aud".into()).into()
 }
 
 /// First channel, 8 or 16 bit PCM, resampled (linear) to `to` Hz.

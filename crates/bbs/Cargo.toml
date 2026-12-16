@@ -1,6 +1,6 @@
 [package]
 name = "bbs"
-description = "no_std personal packet BBS for Open705: mailbox commands, message store trait, band lock and ID timer"
+description = "no_std personal packet BBS for Shackbox: mailbox commands, message store trait, band lock and ID timer"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

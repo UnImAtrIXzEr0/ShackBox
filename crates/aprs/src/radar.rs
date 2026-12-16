@@ -1,7 +1,7 @@
 //! Radar view of the heard APRS stations: your own position in the middle,
 //! each station at its bearing and distance, range rings, stations fading
 //! with age and dropping out when old. Pure logic: it turns the station
-//! table into drawable items; the drawing is Open705's LVGL side.
+//! table into drawable items; the drawing is the Shackbox firmware's LVGL side.
 //!
 //! The projection is azimuthal equidistant around your position (distance
 //! from the centre is the great-circle distance, direction is the bearing),

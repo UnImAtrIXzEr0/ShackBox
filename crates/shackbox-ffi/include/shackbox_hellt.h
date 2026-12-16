@@ -1,4 +1,4 @@
-/* Full-resolution Feld Hell receive for Open705 (shackbox-modes,
+/* Full-resolution Feld Hell receive for Shackbox (shackbox-modes,
  * crates/hell/src/tall.rs and crates/shackbox-ffi/src/hellt_if.rs).
  *
  * Real Hell software sends 14 slots to a column at 245 slots a second (two
@@ -9,7 +9,7 @@
  * (14 slips come back round). The first couple of columns after the tone
  * appears may be wrong.
  *
- * Receive only, needs SSB audio (the audio tap is not in Open705 yet). Tested
+ * Receive only, needs SSB audio (the audio tap is not in the Shackbox firmware yet). Tested
  * on a synthesiser; a real recording showed shapes but was not read as text.
  * Integers and pointers only. */
 #ifndef SHACKBOX_HELLT_H

@@ -1,4 +1,4 @@
-//! Antenna SWR sweep for Open705, using the radio's own reflection bridge.
+//! Antenna SWR sweep for Shackbox, using the radio's own reflection bridge.
 //!
 //! The radio transmits a short, low-power carrier at each step of a sweep
 //! and the SWR meter (`radio_tx_swr_x10()` in Open705) is read at each one.

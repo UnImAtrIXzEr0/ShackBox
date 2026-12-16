@@ -1,4 +1,4 @@
-/* AX.25 connected mode for Open705, in Rust (shackbox-modes,
+/* AX.25 connected mode for Shackbox, in Rust (shackbox-modes,
  * crates/ax25link and crates/shackbox-ffi/src/ax25_if.rs): the link under a
  * packet terminal and a BBS. One link at a time.
  *

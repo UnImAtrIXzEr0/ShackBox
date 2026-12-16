@@ -1,6 +1,6 @@
 [package]
 name = "logbook"
-description = "no_std QSO log for Open705: records, ADIF export and import, dupe check, POTA counts"
+description = "no_std QSO log for Shackbox: records, ADIF export and import, dupe check, POTA counts"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,4 +1,4 @@
-//! A QSO log for Open705.
+//! A QSO log for Shackbox.
 //!
 //! - [`Qso`]: one contact (call, UTC date and time, frequency, mode,
 //!   reports, name, grid, and the POTA park fields).

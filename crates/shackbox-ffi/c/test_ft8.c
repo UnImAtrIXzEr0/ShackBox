@@ -1,4 +1,4 @@
-/* Host check of the FT8 C interface the way Open705 would call it: run
+/* Host check of the FT8 C interface the way the Shackbox firmware would call it: run
  * dv_ft8.tx_sample for a whole transmission and turn the frequency
  * samples back into channel symbols, then decode the same symbols'
  * message through sbx_ft8q.

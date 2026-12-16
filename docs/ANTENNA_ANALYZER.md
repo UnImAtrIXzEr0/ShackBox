@@ -1,4 +1,4 @@
-# Antenna analyzer for Open705
+# Antenna analyzer for Shackbox
 
 Added 2026-12-15 at Bruce's request ("add antenna analyzer to the list, and
 look at the latest NanoVNA third-party firmware"). Planning notes only: no
@@ -46,7 +46,7 @@ From web search; check each repo before relying on it.
 
 Bruce chose option 1 (radio-only SWR sweep) on 2026-12-15. Status: the
 `crates/antenna` logic is written and host-tested (plan limits, sweep state
-machine, analysis). Not yet: the C interface, the Open705 transmit hook, the
+machine, analysis). Not yet: the C interface, the firmware transmit hook, the
 scope display, or any bench test. Option 2 stays on the list for full R+jX.
 
 ## Options

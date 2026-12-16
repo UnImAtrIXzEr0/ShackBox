@@ -1,4 +1,4 @@
-/* SmartBeaconing for Open705 (shackbox-modes, crates/aprs/src/smartbeacon.rs
+/* SmartBeaconing for Shackbox (shackbox-modes, crates/aprs/src/smartbeacon.rs
  * and crates/shackbox-ffi/src/sb_if.rs): when a moving station should send
  * its next APRS position. Integers only. */
 #ifndef SHACKBOX_SMARTBEACON_H

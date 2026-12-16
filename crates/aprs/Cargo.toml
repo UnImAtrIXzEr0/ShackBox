@@ -1,6 +1,6 @@
 [package]
 name = "aprs"
-description = "no_std APRS for Open705: AFSK1200 modem, HDLC, AX.25 and APRS parsing"
+description = "no_std APRS for Shackbox: AFSK1200 modem, HDLC, AX.25 and APRS parsing"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

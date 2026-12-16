@@ -1,4 +1,4 @@
-/* QSO log for Open705 (shackbox-modes, crates/logbook and
+/* QSO log for Shackbox (shackbox-modes, crates/logbook and
  * crates/shackbox-ffi/src/log_if.rs). 256 contacts in RAM; the ARM side
  * appends each ADIF record to a file on the card as it is made and reloads
  * the file at start. Dates are UTC YYYYMMDD, times UTC HHMMSS, frequency in

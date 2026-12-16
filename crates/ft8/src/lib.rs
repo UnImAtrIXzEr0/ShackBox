@@ -1,4 +1,4 @@
-//! FT8 for Open705.
+//! FT8 for Shackbox.
 //!
 //! - [`message`]: the 77-bit payload (standard calls and grid or report,
 //!   free text).

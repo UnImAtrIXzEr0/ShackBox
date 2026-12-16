@@ -1,7 +1,7 @@
-/* APRS map geometry for Open705 (shackbox-modes, crates/aprs/src/map.rs and
+/* APRS map geometry for Shackbox (shackbox-modes, crates/aprs/src/map.rs and
  * crates/shackbox-ffi/src/map_if.rs). Says where a position falls on the
  * screen and which stations to draw when they pile up; the drawing is
- * Open705's LVGL side. Positions are microdegrees (degrees * 1,000,000),
+ * the Shackbox firmware's LVGL side. Positions are microdegrees (degrees * 1,000,000),
  * scale is metres per pixel. Equirectangular around the window centre:
  * good for tens to hundreds of km, not a world map. Integers and pointers
  * only. */

@@ -1,4 +1,4 @@
-/* Antenna SWR sweep for Open705, in Rust (shackbox-modes, crates/antenna and
+/* Antenna SWR sweep for Shackbox, in Rust (shackbox-modes, crates/antenna and
  * crates/shackbox-ffi/src/ant_if.rs). Logic only: it tells the radio code
  * what to do and takes the SWR meter's reading. Setting a very low power,
  * keying the transmitter and reading the meter are the radio code's job.

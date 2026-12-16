@@ -1,7 +1,7 @@
 //! C interface for the APRS radar view (see `include/shackbox_radar.h`).
 //!
 //! Your position in the middle, the heard stations at their bearing and
-//! distance, range rings, fading with age. Drawing is Open705's LVGL side.
+//! distance, range rings, fading with age. Drawing is the Shackbox firmware's LVGL side.
 //! Integers and pointers only; one task.
 
 use aprs::radar::{format_distance, Item, Radar, Ring};

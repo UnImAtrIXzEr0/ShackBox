@@ -1,4 +1,4 @@
-/* Host check of the FM Hell C interface the way Open705 would call it: the
+/* Host check of the FM Hell C interface the way the Shackbox firmware would call it: the
  * dv_mode's own transmit hooks, its frequency turned into discriminator
  * samples, and the dv_mode's receive hook reading the picture.
  *   make -C crates/shackbox-ffi/c test   (needs Open705's src/modes/modes.h) */

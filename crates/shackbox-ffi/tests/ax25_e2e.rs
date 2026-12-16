@@ -1,5 +1,5 @@
 //! The AX.25 C interface through the real AFSK modem: the global link
-//! ("W1BAW-1", as Open705 would call it) talks to a second link in the test
+//! ("W1BAW-1", as the Shackbox firmware would call it) talks to a second link in the test
 //! ("N0CALL"), with every frame turned into audio and back.
 use core::ffi::c_int;
 use shackbox_modes::ax25_if::*;

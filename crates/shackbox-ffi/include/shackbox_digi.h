@@ -1,4 +1,4 @@
-/* APRS digipeater for Open705 (shackbox-modes, crates/aprs/src/digi.rs and
+/* APRS digipeater for Shackbox (shackbox-modes, crates/aprs/src/digi.rs and
  * crates/shackbox-ffi/src/digi_if.rs). Off until enabled. It is a station
  * under automatic control: it only runs while the dial frequency is inside
  * its allowed list (default 6 m and up; unknown frequency = not allowed),

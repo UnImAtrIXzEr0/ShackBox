@@ -1,4 +1,4 @@
-//! CW for Open705: Morse tables, a text keyer and an adaptive decoder.
+//! CW for Shackbox: Morse tables, a text keyer and an adaptive decoder.
 //!
 //! - [`morse`]: characters and prosigns to dots and dashes, and back.
 //! - [`keyer`]: queued text to key-down/key-up at a tick rate you choose,

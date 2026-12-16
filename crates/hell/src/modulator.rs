@@ -4,7 +4,7 @@
 //! The pixel stream is: for each character, seven columns (five of the glyph
 //! then two blank); for each column, seven pixels from the bottom row up.
 //! Open705's transmit path takes frequency, not audio, so this gives audio
-//! for an SSB audio path that does not exist in Open705 yet.
+//! for an SSB audio path that does not exist in the Shackbox firmware yet.
 
 use crate::font::{glyph, pixel};
 use crate::{CELL_COLS, PIXEL_RATE, ROWS};

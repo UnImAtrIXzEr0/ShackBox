@@ -1,4 +1,4 @@
-/* Host check of the Hell C interface the way Open705 would call it: send
+/* Host check of the Hell C interface the way the Shackbox firmware would call it: send
  * text, decode its audio, and count the lit pixels in the picture.
  *   make -C crates/shackbox-ffi/c test   (needs Open705's src/modes/modes.h) */
 #include <stdio.h>

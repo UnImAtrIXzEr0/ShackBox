@@ -1,9 +1,14 @@
-# Putting the modes into Open705
+# Putting the modes into the Shackbox firmware
 
-Not done yet: everything here is planned against Open705's `develop` branch
-(read 2026-12-14) and still has to be built and tried on a radio. Agree it in
-an issue first (docs/OPEN705_ISSUE.md); Open705 closes untested pull
-requests.
+The Shackbox firmware is our fork of va3bpf's Open705 (MIT). The source
+paths, tasks and interfaces named below (`src/modes/modes.h`, `struct
+dv_mode`, the `voc` task, `src/wifi/web.c` and so on) are Open705's, which
+the fork keeps.
+
+Mostly not done yet: everything here was planned against Open705's `develop`
+branch (read 2026-12-14) and still has to be built and tried on a radio.
+Anything offered back to Open705 itself must be agreed in an issue first
+(docs/OPEN705_ISSUE.md); Open705 closes untested pull requests.
 
 ## 1. Build the library
 
@@ -125,7 +130,7 @@ Same library, same float-ABI rule, same link flags. Each has a header in
 | Hell, full resolution | `shackbox_hellt.h` | Receive only, SSB audio from the audio tap: `sbx_hellt_rx_init()`, `sbx_hellt_rx_push()`, `sbx_hellt_rx_read()` gives columns of 14 slots (the real-signal format, 245 slots a second); the screen must offer `sbx_hellt_rx_slip()` (14 slips). Tested on a synthesiser only; a real recording showed shapes but was not read as text. |
 | FM Hell | `shackbox_fmhell.h` | A real two-way `dv_mode` (`dv_fmhell` in `c/fmhell_mode.c`): `rx_samples` takes the FM discriminator, `tx_sample` gives 3 frequency samples. `sbx_fmhell_rx_read()` gives columns of 7 grey pixels; the screen must offer `sbx_fmhell_rx_slip()`; pass the radio's squelch to `sbx_fmhell_rx_allow()`. The default shift (245 Hz) is that of IZ8BLY's FSK-Hell, ink low there (`sbx_fmhell_tx_polarity`, receiver `reverse`); it is not the MSK "FM-Hell". Both ends must agree. About 0.3 kB of static data. PC-tested only; deviation and spectrum need the bench. |
 | Audio feed | `shackbox_audio.h` | Receive audio fan-out. Point Open705's `scope_audio_sample` hook (today `web_audio_sample`) at `sbx_audio_feed()`, or call it from there, and keep the web page as one consumer. `sbx_audio_set_rate()` says what the feed is (8, 9.6, 12, 16, 24 or 48 kHz; it drops consumers), `sbx_audio_add(out_hz, cb)` registers a decoder (up to 4) that gets blocks of 64 samples at its own rate (windowed-sinc conversion, 64 taps, aliases more than 40 dB down in the tests). The callback is `void cb(const int16_t *, int)`: `sbx_detect_push` returns int and `sbx_ft8_push` takes `uint32_t`, so those need a one-line wrapper. About 9.9 kB of `.bss`. PC-tested with the detector reading CW through a 16 kHz feed; the feed's own level, squelch and AGC behaviour on a radio are unknown. |
-| SSTV (Martin M1/M2) | `shackbox_sstv.h` | Receive: register `sbx_sstv_rx_set(start, line, end)` and feed 12 kHz audio from the audio feed (`sbx_audio_add(12000, ...)` with a one-line wrapper for `sbx_sstv_rx_push`); a callback per line gives 320 RGB pixels, so the screen or SD writer can draw it as it comes. Needs about 50 ms of audio after the last line to finish it. Reads clean in tests, tuning off by up to 60 Hz and a sample clock 0.4% off; lines stay in step down to about 20 dB signal-to-noise in 3 kHz, below that the VIS is missed. Transmit (`sbx_sstv_tx_start/read`, the picture pulled by a callback) is an AUDIO mode: it needs the audio transmit path Open705 does not have. 13 kB `.bss`. The format is from memory of the published descriptions and not checked against another SSTV program or a real recording; Scottie and the other modes are not done. |
+| SSTV (Martin M1/M2) | `shackbox_sstv.h` | Receive: register `sbx_sstv_rx_set(start, line, end)` and feed 12 kHz audio from the audio feed (`sbx_audio_add(12000, ...)` with a one-line wrapper for `sbx_sstv_rx_push`); a callback per line gives 320 RGB pixels, so the screen or SD writer can draw it as it comes. Needs about 50 ms of audio after the last line to finish it. Reads clean in tests, tuning off by up to 60 Hz and a sample clock 0.4% off; lines stay in step down to about 20 dB signal-to-noise in 3 kHz, below that the VIS is missed. Transmit (`sbx_sstv_tx_start/read`, the picture pulled by a callback) is an AUDIO mode: it needs an audio transmit path, which Open705 (and so the Shackbox firmware) does not have. 13 kB `.bss`. The format is from memory of the published descriptions and not checked against another SSTV program or a real recording; Scottie and the other modes are not done. |
 | Mode detector | `shackbox_detect.h` | Needs 12 kHz SSB audio (Open705's remote-audio feed, not yet shared with decoders; see CLAUDE.md). `sbx_detect_push()` returns 1 every six seconds; `sbx_detect_result()` gives the mode code (noise, carrier, CW, RTTY, AFSK 1200, Hell, FT8, unknown, PSK31, WSPR), a confidence, the frequency and, for RTTY and AFSK, the tone spacing. For the screen to OFFER a switch: it must never change mode or transmit on its own. 262 kB of RAM (`.bss`); it can share the receivers' buffers if they are never used together (not done). Not tested on real audio. |
 | Antenna SWR sweep | `shackbox_antenna.h` | Logic only: the transmit hook, the power setting and the scope plot are Open705-side work that needs the maintainers' agreement (docs/OPEN705_ISSUE.md, second draft). |
 

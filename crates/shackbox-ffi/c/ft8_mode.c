@@ -1,5 +1,5 @@
-/* FT8 as an Open705 digital mode, transmit only: the Rust functions in a
- * struct dv_mode. Add it to Open705 the way aprs_mode.c describes.
+/* FT8 as a Shackbox firmware digital mode, transmit only: the Rust functions in a
+ * struct dv_mode. Add it to the firmware the way aprs_mode.c describes.
  *
  * FT8 receive does not come through this struct: it needs SSB audio at
  * 12 kHz (sbx_ft8_push), not the FM discriminator that rx_samples gets, so

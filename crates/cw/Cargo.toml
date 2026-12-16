@@ -1,6 +1,6 @@
 [package]
 name = "cw"
-description = "no_std Morse for Open705: text keyer timing and an adaptive CW decoder"
+description = "no_std Morse for Shackbox: text keyer timing and an adaptive CW decoder"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

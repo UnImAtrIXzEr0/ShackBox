@@ -1,4 +1,4 @@
-//! The C side of the Rust modes, for Open705's ARM program.
+//! The C side of the Rust modes, for Shackbox's ARM program.
 //!
 //! The first five functions have the exact shapes of `struct dv_mode` in
 //! Open705's `src/modes/modes.h`, so `c/aprs_mode.c` fills one with them.
@@ -67,7 +67,7 @@ struct State {
 }
 
 struct Global(UnsafeCell<State>);
-// Open705 calls these from one task only (see the module comment).
+// The firmware calls these from one task only (see the module comment).
 unsafe impl Sync for Global {}
 
 // Built when compiling, not on first use: built at run time it was a value on

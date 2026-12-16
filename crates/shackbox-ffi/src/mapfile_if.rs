@@ -1,6 +1,6 @@
 //! C interface for the baked street-map files (see `include/shackbox_mapfile.h`).
 //!
-//! The file sits on the SD card; Open705 gives size and read callbacks. The
+//! The file sits on the SD card; the firmware gives size and read callbacks. The
 //! map window is the one set with `sbx_map_set_view`, so the street map,
 //! the stations and the radar-less map screen share it. About 1.3 kB of
 //! static memory (one read-ahead chunk and one record). Integers and

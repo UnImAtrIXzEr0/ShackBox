@@ -1,4 +1,4 @@
-/* Host check of the RTTY C interface the way Open705 would call it: send
+/* Host check of the RTTY C interface the way the Shackbox firmware would call it: send
  * text through dv_rtty.tx_sample, FM-modulate the frequency samples, and
  * decode the result with sbx_rtty_rx_*.
  *   make -C crates/shackbox-ffi/c test   (needs Open705's src/modes/modes.h) */

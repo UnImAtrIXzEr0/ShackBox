@@ -1,4 +1,4 @@
-//! WSPR (type 1 messages) for Open705: from callsign, grid and power to the
+//! WSPR (type 1 messages) for Shackbox: from callsign, grid and power to the
 //! 162 channel symbols.
 //!
 //! Written from the published protocol description ("The WSPR Coding

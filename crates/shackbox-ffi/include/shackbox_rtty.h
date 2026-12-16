@@ -1,11 +1,11 @@
-/* RTTY (ITA2 Baudot, FSK) receive and transmit for Open705 (shackbox-modes,
+/* RTTY (ITA2 Baudot, FSK) receive and transmit for Shackbox (shackbox-modes,
  * crates/rtty and crates/shackbox-ffi/src/rtty_if.rs).
  *
  * Receive: push SSB audio (8000, 12000, 24000 or 48000 Hz, signed 16-bit
  * mono) and read decoded ASCII. Transmit: queue text, then run tx_sample
  * like a struct dv_mode (3 frequency samples per call, Q15 of 4000 Hz, at
  * 24 kHz). Not tested on a radio, and the SSB audio tap it needs is not in
- * Open705 yet. Nothing goes on the air before a bench check of deviation
+ * the Shackbox firmware yet. Nothing goes on the air before a bench check of deviation
  * and spectrum. Integers and pointers only.
  *
  * Baud codes: 0 = 45.45, 1 = 50, 2 = 75, 3 = 100. The tones are `mark_hz`

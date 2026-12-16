@@ -2,7 +2,7 @@
  *
  * Receive: 12 kHz audio in (sbx_audio_add(12000, ...) feeds it), a
  * callback per line out. Transmit: audio samples out (an audio mode, so it
- * needs the audio transmit path Open705 does not have yet), the picture
+ * needs the audio transmit path the Shackbox firmware does not have yet), the picture
  * pulled line by line. Pixels are R, G, B bytes, 320 to a line (960 bytes).
  * Integers and pointers only. One task; callbacks must not call back in.
  *

@@ -1,4 +1,4 @@
-/* FT8 receive, transmit and symbol encoding for Open705 (shackbox-modes,
+/* FT8 receive, transmit and symbol encoding for Shackbox (shackbox-modes,
  * crates/ft8 and crates/shackbox-ffi/src/ft8_if.rs). Feed 12 kHz signed
  * 16-bit mono audio from the start of each 15 s UTC slot (seconds 0, 15,
  * 30, 45); a moment after the slot ends call finish and read the messages.
@@ -7,7 +7,7 @@
  * (shackbox_rxmode.h); without it start and finish return -1.
  * Decoding is heavy on the ARM (not measured there): call finish
  * from a low-priority task. Not tested on a radio, and the audio tap it
- * needs is not in Open705 yet. Integers and pointers only.
+ * needs is not in the Shackbox firmware yet. Integers and pointers only.
  *
  * Decodes standard messages, free text and CQ forms; hashed calls show as
  * <...>. It finds fewer weak signals than WSJT-X. */

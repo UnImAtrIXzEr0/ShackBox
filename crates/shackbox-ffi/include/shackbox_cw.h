@@ -1,4 +1,4 @@
-/* CW for Open705, in Rust (shackbox-modes, crates/shackbox-ffi/src/cw_if.rs).
+/* CW for Shackbox, in Rust (shackbox-modes, crates/shackbox-ffi/src/cw_if.rs).
  * Call from the task that runs the modes, never from an interrupt. No
  * float or double by value (soft-float caller, hard-float library). */
 #ifndef SHACKBOX_CW_H
