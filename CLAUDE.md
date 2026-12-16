@@ -346,3 +346,13 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   jack, upper in one ear and lower in the other. Software only, but transmit
   takes twice the bandwidth of SSB, so mind busy bands. Only after SSB
   transmit, power control and the SWR cutoff are bench-tested.
+- HamClock-style home screen (added 2026-12-16, Bruce's request): a world
+  map with the grey line, stations plotted from their grid squares as FT8
+  (and other modes) decode, GridTracker-like, plus digital voice activity
+  (DMR and the rest, MMDVM hotspot status) and propagation/status panels.
+  One button goes back to the normal HF radio screen. Keep it light: the map
+  is a single low-resolution picture on the SD card with the grey line
+  drawn on top. Uses the grid-to-position logic the map and radar already
+  need. Draw or source the base map under an MIT-compatible or public-domain
+  licence and list it in docs/PROVENANCE.md.
+
