@@ -55,6 +55,8 @@
 #include "dsp.h"
 #include "errors.h"
 #include "freq.h"
+#include "ft8_rx.h"
+#include "ft8_view.h"
 #include "func_popup.h"
 #include "gps.h"
 #include "ts_popup.h"
@@ -104,6 +106,7 @@ static lv_obj_t *screen, *scope;       /* the layout's screen; its scope, or 0 *
 static lv_obj_t *freq_line, *freq_zeros, *freq_mark;   /* ... and its step mark */
 static int demo;
 static int span_shown = -1;             /* the span the scope shows, kHz across */
+static int ft8_spots_n = -1;            /* FT8 calls given to the scope; -1 none yet, or the demo's */
 static int ready_shown = -1;            /* what the scope's note last said: */
 static uint32_t dsp_seq_shown;          /* the receiver ready, the DSP start-up's step */
 
@@ -1711,6 +1714,7 @@ static void setup_scope(void)
     ui_scope_on_grid_tap(scope, scope_grid_tapped);
     ui_scope_on_auto_tap(scope, scope_auto_tapped);
     span_shown = -1;                    /* its window: radio_ui_update */
+    ft8_spots_n = -1;                   /* its FT8 calls (ft8_spots) */
     scope_apply();                      /* its size and pictures, as last chosen */
     scope_show(scope_on);               /* as M.SCOPE / EXIT left it */
 }
@@ -2004,6 +2008,55 @@ static void demo_line(uint32_t centre)
     ui_scope_push(scope, line, 240);
 }
 
+/* The FT8 / FT4 decodes on the scope (ft8_view.h, ft8_marks): the calls
+ * heard in the last two slots on this very dial (one of the FT8 page's
+ * TUNE frequencies, USB), each at its RF, dial + its audio; CQs green,
+ * those with our call red, the rest cyan. Worked out again with each new
+ * decode and each second (they age out), given to the scope when they
+ * change. The decodes come from the FT8 page's receiver, which runs only
+ * while that page is open: after it closes they show until they age. */
+#define FT8_SPOT_LINES 32               /* the newest decodes looked at */
+
+static void ft8_spots(void)
+{
+    static uint32_t seq_seen;
+    static TickType_t at;
+    static struct ft8_mark shown[UI_SCOPE_SPOTS];
+    struct ft8_line l[FT8_SPOT_LINES];
+    struct ft8_mark m[UI_SCOPE_SPOTS];
+    struct ui_spot sp[UI_SCOPE_SPOTS];
+    struct settings set;
+    char me[sizeof set.ft8_call];
+    uint32_t seq = ft8_rx_seq(), dial = radio_want_hz ? radio_want_hz : radio.hz;
+    int n = 0, k, same;
+
+    if (seq == seq_seen && xTaskGetTickCount() - at < pdMS_TO_TICKS(1000))
+        return;
+    seq_seen = seq;
+    at = xTaskGetTickCount();
+    while (n < FT8_SPOT_LINES && seq > (uint32_t)n && !ft8_rx_line(seq - 1 - (uint32_t)n, &l[n]))
+        n++;
+    settings_get(&set);
+    memcpy(me, set.ft8_call, sizeof me);
+    me[sizeof me - 1] = 0;
+    k = ft8_marks(l, n, radio.mode == RADIO_USB, dial, ft8_rx_utc_ms(), me, m, UI_SCOPE_SPOTS);
+    same = k == ft8_spots_n;
+    for (int i = 0; i < k && same; i++)
+        same = m[i].hz == shown[i].hz && m[i].kind == shown[i].kind && m[i].rank == shown[i].rank &&
+               !strcmp(m[i].call, shown[i].call);
+    if (same)
+        return;
+    for (int i = 0; i < k; i++) {
+        shown[i] = m[i];
+        sp[i].hz = m[i].hz;
+        sp[i].text = shown[i].call;
+        sp[i].colour = m[i].kind == FT8_ME ? UI_RED : m[i].kind == FT8_CQ ? UI_GREEN : UI_CYAN;
+        sp[i].rank = m[i].rank;
+    }
+    ft8_spots_n = k;
+    ui_scope_set_spots(scope, sp, k);
+}
+
 void radio_ui_update(void)
 {
     uint32_t hz = tuned();
@@ -2112,6 +2165,8 @@ void radio_ui_update(void)
             ui_scope_push(scope, scope_line(), SCOPE_BINS);
         }
     }
+    if (scope && !demo)
+        ft8_spots();
     if (scope && demo) {
         static const struct ui_spot spots[] = {
             { 0, "DEMO", UI_AMBER, 0 },
@@ -2120,6 +2175,7 @@ void radio_ui_update(void)
 
         sp.hz = hz;
         ui_scope_set_spots(scope, &sp, 1);
+        ft8_spots_n = -1;               /* the decodes given again after it */
         demo_line(hz);
     }
     if (ui_multi_popup_is_open()) {

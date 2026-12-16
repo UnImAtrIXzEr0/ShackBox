@@ -318,8 +318,90 @@ static void test_label_at(void)
     CHECK_EQ(ft8_label_at(0, x, w, lane, 13, 3, 110, 5), -1);
 }
 
+/* recent: the slot itself and the next two (FT8 45 s, FT4 22.5 s) */
+static void test_recent(void)
+{
+    int32_t t = 12 * 3600000;           /* 12:00:00 */
+
+    CHECK(!ft8_recent(43200, 0, -1, 2));                /* no time */
+    CHECK(ft8_recent(43200, 0, t + 16000, 2));          /* just decoded */
+    CHECK(ft8_recent(43200, 0, t + 44999, 2));
+    CHECK(!ft8_recent(43200, 0, t + 45000, 2));         /* two slots on: gone */
+    CHECK(ft8_recent(43200, 0, t + 29999, 1));
+    CHECK(!ft8_recent(43200, 0, t + 30000, 1));
+    CHECK(ft8_recent(43200, 1, t + 22499, 2));          /* FT4 */
+    CHECK(!ft8_recent(43200, 1, t + 22500, 2));
+    CHECK(ft8_recent(86385, 0, 20000, 2));              /* 23:59:45, now 00:00:20 */
+    CHECK(!ft8_recent(86385, 0, 30000, 2));
+    CHECK(!ft8_recent(43215, 0, t, 2));                 /* a slot not begun: a day old */
+    CHECK(!ft8_recent(90000, 0, t, 2));                 /* not a time of day */
+}
+
+static struct ft8_line line(const char *text, int hz, uint32_t slot_s, uint32_t dial, int ft4)
+{
+    struct ft8_line l = { .snr_db = -10, .hz = (uint16_t)hz, .ft4 = (uint8_t)ft4, .slot_s = slot_s,
+                          .dial_hz = dial };
+    int i = 0;
+
+    for (; text[i] && i < FT8_TEXT - 1; i++)
+        l.text[i] = text[i];
+    l.text[i] = 0;
+    return l;
+}
+
+/* which decodes go on the band scope, where, and in what order */
+static void test_marks_rf(void)
+{
+    int32_t t = 12 * 3600000 + 20000;   /* 12:00:20: the 12:00:00 slot just decoded */
+    struct ft8_line l[8];
+    struct ft8_mark m[8];
+
+    l[0] = line("CQ K1ABC FN42", 1200, 43200, 14074000, 0);
+    l[1] = line("N0CALL W1XYZ FN31", 500, 43200, 14074000, 0);
+    l[2] = line("W9AAA K1ABC -07", 1800, 43200, 14074000, 0);      /* K1ABC again, older */
+    l[3] = line("K2DEF W3GHI R-12", 2500, 43200, 14074000, 0);
+    l[4] = line("CQ VE3JKL FN03", 700, 43200, 7074000, 0);         /* another dial */
+    l[5] = line("CQ W5MNO EM12", 900, 43200, 0, 0);                /* the dial moved */
+    l[6] = line("K1ABC <...> RR73", 300, 43200, 14074000, 0);      /* no sender */
+    l[7] = line("CQ W7OLD DN31", 1000, 43170, 14074000, 0);        /* 12:00:20 - 50 s: old */
+
+    CHECK_EQ(ft8_marks(l, 8, 1, 14074000, t, "N0CALL", m, 8), 3);
+    CHECK(host_same(m[0].call, "K1ABC"));
+    CHECK_EQ(m[0].hz, 14074000u + 1200 + 25);         /* RF: the dial + the middle */
+    CHECK_EQ(m[0].kind, FT8_CQ);
+    CHECK(host_same(m[1].call, "W1XYZ"));
+    CHECK_EQ(m[1].kind, FT8_ME);
+    CHECK(host_same(m[2].call, "W3GHI"));
+    CHECK_EQ(m[2].hz, 14076525u);
+    CHECK_EQ(m[2].kind, FT8_PLAIN);
+    CHECK(m[1].rank > m[0].rank);       /* to us over CQ over the rest */
+    CHECK(m[0].rank > m[2].rank);
+
+    /* only in USB, on that very dial, which must be one of TUNE's */
+    CHECK_EQ(ft8_marks(l, 8, 0, 14074000, t, "N0CALL", m, 8), 0);
+    CHECK_EQ(ft8_marks(l, 8, 1, 14074500, t, "N0CALL", m, 8), 0);
+    CHECK_EQ(ft8_marks(l, 8, 1, 0, t, "N0CALL", m, 8), 0);
+    l[0].dial_hz = l[1].dial_hz = l[2].dial_hz = l[3].dial_hz = 14075000;
+    CHECK_EQ(ft8_marks(l, 4, 1, 14075000, t, "N0CALL", m, 8), 0);  /* not a dial of TUNE's */
+    /* FT4 on FT4's dial, not on FT8's */
+    l[0] = line("CQ K1ABC FN42", 1200, 43200, 14080000, 1);
+    CHECK_EQ(ft8_marks(l, 1, 1, 14080000, t, "", m, 8), 1);
+    l[0].dial_hz = 14074000;
+    CHECK_EQ(ft8_marks(l, 1, 1, 14074000, t, "", m, 8), 0);
+    /* no time: none; at most @max */
+    l[0] = line("CQ K1ABC FN42", 1200, 43200, 14074000, 0);
+    l[1] = line("CQ K2ABC FN42", 1300, 43200, 14074000, 0);
+    CHECK_EQ(ft8_marks(l, 2, 1, 14074000, -1, "", m, 8), 0);
+    CHECK_EQ(ft8_marks(l, 2, 1, 14074000, t, "", m, 1), 1);
+    CHECK(host_same(m[0].call, "K1ABC"));
+    /* ageing: gone 45 s after its slot began */
+    CHECK_EQ(ft8_marks(l, 2, 1, 14074000, 12 * 3600000 + 45000, "", m, 8), 0);
+}
+
 int main(void)
 {
+    test_recent();
+    test_marks_rf();
     test_label_at();
     test_bar();
     test_bar_ft4();

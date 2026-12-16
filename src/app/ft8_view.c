@@ -171,3 +171,40 @@ int ft8_label_at(int n, const int *x, const int *w, const int *lane, int lane_h,
     }
     return best;
 }
+
+int ft8_recent(uint32_t slot_s, int ft4, int32_t utc_ms, int slots)
+{
+    uint32_t day = 86400000u, slot = ft4 ? FT4_SLOT_MS : FT8_SLOT_MS, age;
+
+    if (utc_ms < 0 || slot_s >= 86400u)
+        return 0;
+    age = ((uint32_t)utc_ms + day - slot_s * 1000u) % day;     /* since the slot began */
+    return age < (uint32_t)(slots + 1) * slot;
+}
+
+int ft8_marks(const struct ft8_line *l, int n, int usb, uint32_t dial_hz, int32_t utc_ms, const char *me,
+              struct ft8_mark *out, int max)
+{
+    int k = 0;
+
+    if (!usb || !dial_hz)
+        return 0;
+    for (int i = 0; i < n && k < max; i++) {
+        struct ft8_mark *m = &out[k];
+        int dup = 0;
+
+        if (l[i].dial_hz != dial_hz || !ft8_is_dial(dial_hz, l[i].ft4) ||
+            !ft8_recent(l[i].slot_s, l[i].ft4, utc_ms, FT8_MARK_SLOTS) ||
+            ft8_sender(l[i].text, m->call, sizeof m->call))
+            continue;
+        for (int j = 0; j < k && !dup; j++)
+            dup = same(out[j].call, m->call);
+        if (dup)
+            continue;                   /* heard again later: its newest kept */
+        m->hz = dial_hz + l[i].hz + FT8_SIG_HZ / 2;
+        m->kind = ft8_kind(l[i].text, me);
+        m->rank = ft8_label_rank(0, m->kind, i);
+        k++;
+    }
+    return k;
+}

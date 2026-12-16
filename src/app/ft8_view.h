@@ -83,4 +83,30 @@ int ft8_label_rank(int picked, int kind, int age);
  * reach, the one whose middle is nearer. Its index, -1 none. */
 int ft8_label_at(int n, const int *x, const int *w, const int *lane, int lane_h, int slop, int px, int py);
 
+/* ---- the decodes on the main screen's band scope */
+
+/* a decode of the slot starting @slot_s (UTC s of the day; FT4's cycles
+ * with @ft4) still recent at UTC @utc_ms: heard within the last @slots
+ * slots after its own (the decode comes out after the slot ends), past
+ * midnight too. 0 with no time (@utc_ms < 0). */
+int ft8_recent(uint32_t slot_s, int ft4, int32_t utc_ms, int slots);
+
+#define FT8_MARK_SLOTS 2                /* the slots after a decode's that it stays on the scope */
+#define FT8_MARK_CALL  12               /* a call's characters and its NUL */
+
+struct ft8_mark {
+    uint32_t hz;                        /* RF: the dial + the signal's middle */
+    char call[FT8_MARK_CALL];
+    int kind;                           /* enum ft8_kind */
+    int rank;                           /* ft8_label_rank: to us, CQ, newest first */
+};
+
+/* The calls to label on the band scope, from @n decodes @l (the newest
+ * first) for the radio in USB (@usb) on @dial_hz at UTC @utc_ms, our call
+ * @me: those decoded on that very dial (one of TUNE's, ft8_is_dial, for
+ * their mode), recent (ft8_recent, FT8_MARK_SLOTS), with a call; each
+ * call once (its newest). Into @out, at most @max; how many. */
+int ft8_marks(const struct ft8_line *l, int n, int usb, uint32_t dial_hz, int32_t utc_ms, const char *me,
+              struct ft8_mark *out, int max);
+
 #endif
