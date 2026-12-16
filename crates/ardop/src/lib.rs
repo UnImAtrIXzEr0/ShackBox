@@ -7,6 +7,7 @@
 //! - [`encode`]: frames as bytes (header, count, data, CRC, RS).
 //! - [`tx`]: the modulator, frame bytes to 12 kHz audio.
 //! - [`rx`]: the demodulator, 12 kHz audio to frames.
+//! - [`arq`]: the ARQ session state machine.
 //!
 //! Sources: the ARDOP specification (rev 2.0, 2017, public domain) and
 //! ardopcf (<https://github.com/pflarue/ardop>, MIT, "Copyright (c)
@@ -19,6 +20,7 @@
 //! has been tried against another ARDOP station or program.
 #![cfg_attr(not(test), no_std)]
 
+pub mod arq;
 pub mod encode;
 pub mod frames;
 pub mod rs;
