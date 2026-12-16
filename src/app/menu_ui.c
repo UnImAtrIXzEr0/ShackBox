@@ -22,6 +22,7 @@
 #include "ft8_ui.h"
 #include "meter_ui.h"
 #include "swr_ui.h"
+#include "tone_ui.h"
 #include "keys.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -277,6 +278,7 @@ static const char *const set_groups[] = {
 #define SET_OTHERS 12                   /* "Others": its page (P_OTHERS, others_ui.c) */
 #define SET_DISP 7                      /* "Display": its page (P_DISP, display_ui.c) */
 #define SET_SD 11                       /* "SD Card": its page (P_SD, sdcard_ui.c) */
+#define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
 
 /* the QUICK MENU's items */
 enum { Q_HISTORY, Q_CALL, Q_N };
@@ -284,13 +286,14 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 /* ------------------------------------------------------------ the pages */
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
-            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD };
+            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_TONE };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC)
 
 /* the SET groups that open a page of their own: their EXIT is back to SET */
 static const struct { int group; enum page page; } set_pages[] = {
     { SET_WLAN, P_WLAN }, { SET_BATT, P_BATT }, { SET_BT, P_BT }, { SET_OTHERS, P_OTHERS }, { SET_DISP, P_DISP }, { SET_SD, P_SD },
+    { SET_TONE, P_TONE },
 };
 
 static enum page set_page(int group)
@@ -519,6 +522,12 @@ static void build_sd(void)
 {
     pg.root = frame(0, "SD CARD");
     sdcard_ui_build(pg.root, BAR_H, wlan_exit);         /* its return: back to SET */
+}
+
+static void build_tone(void)
+{
+    pg.root = frame(0, "TONE CONTROL/TBW");
+    tone_ui_build(pg.root, BAR_H, wlan_exit);           /* its return: back to SET */
 }
 
 static void build_batt(void)
@@ -865,6 +874,8 @@ void menu_ui_update(int dv)
             display_ui_closed();
         if (pg.at == P_SD)
             sdcard_ui_closed();
+        if (pg.at == P_TONE)
+            tone_ui_closed();
         if (pg.at == P_MEM)
             memory_ui_closed();
         if (pg.at == P_SCAN)
@@ -900,6 +911,8 @@ void menu_ui_update(int dv)
                 build_disp();
             else if (pg.at == P_SD)
                 build_sd();
+            else if (pg.at == P_TONE)
+                build_tone();
             else if (pg.at == P_MEM)
                 build_mem();
             else if (pg.at == P_SCAN)
@@ -934,6 +947,8 @@ void menu_ui_update(int dv)
         display_ui_update();
     if (pg.at == P_SD)
         sdcard_ui_update();
+    if (pg.at == P_TONE)
+        tone_ui_update();
     if (pg.at == P_MEM)
         memory_ui_update();
     if (pg.at == P_SCAN)

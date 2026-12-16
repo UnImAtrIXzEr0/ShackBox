@@ -49,6 +49,7 @@
 #include "dsp_files.h"
 #include "display.h"
 #include "display_ui.h"
+#include "passband.h"
 #include "settings.h"
 #include "sublink.h"
 #include "usb.h"
@@ -398,6 +399,9 @@ static void card_ready(void)
     if (s.bt_off)
         bt_stop();
     display_load(s.lcd_light, s.saver_min);     /* SET > Display (display_ui.c) */
+    radio_ssb_hpf = passband_hpf_hz(s.ssb_hpf);     /* SET > Tone Control/TBW (tone_ui.c) */
+    radio_ssb_lpf = passband_lpf_hz(s.ssb_lpf);
+    radio_want_passband = 1;
     dsp_files_load();                   /* first: the dsp task waits for it */
     ui_cmd_started();
     call_log_load();

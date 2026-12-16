@@ -64,6 +64,8 @@ struct settings {
     uint8_t bt_addr[6];                 /* ... the headset to connect (bt_prefer), all 0 the first */
     uint8_t lcd_light;                  /* SET > Display: the backlight, 0 AUTO, else % + 1 (app/display.h) */
     uint8_t saver_min;                  /* ... the screen saver, minutes: 0 OFF, 15, 30, 60 */
+    uint8_t ssb_hpf;                    /* SET > Tone Control/TBW: SSB RX HPF, Hz / 100, 0 OFF (drivers/passband.h) */
+    uint8_t ssb_lpf;                    /* ... SSB RX LPF, Hz / 100, 0 OFF */
 };
 
 /* the remote task, once the card is open: the newer good file, or the
