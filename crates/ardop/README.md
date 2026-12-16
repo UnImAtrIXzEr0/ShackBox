@@ -10,7 +10,7 @@ against another ARDOP station or program, and nothing transmits on a radio.
 
 This crate is MIT (see `LICENSE` at the top of the repository).
 
-It is written from the ARDOP specification (Rick Muething, KN6KB, revision
+It is written from the ARDOP specification (Rick Muething, revision
 2.0, 2017-11-27, released by its author to the public domain) and from
 ardopcf, <https://github.com/pflarue/ardop>, which is MIT licensed:
 

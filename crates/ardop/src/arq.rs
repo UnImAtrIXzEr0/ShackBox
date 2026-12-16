@@ -860,7 +860,7 @@ mod tests {
     #[test]
     fn connect_only_when_disconnected() {
         let me = StationId::parse(b"W1BAW").unwrap();
-        let them = StationId::parse(b"KN6KB").unwrap();
+        let them = StationId::parse(b"N0CALL").unwrap();
         let mut a = Arq::new(Config::new(me, BandwidthSetting { bandwidth: Bandwidth::B500, forced: false }));
         assert!(a.connect(&them, 0));
         assert!(!a.connect(&them, 0));

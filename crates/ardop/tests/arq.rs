@@ -171,7 +171,7 @@ fn disconnect(a: &mut Station, b: &mut Station, ch: &mut Channel) {
 #[test]
 fn connect_send_disconnect_2000_hz() {
     let mut a = Station::new("W1BAW-7", Bandwidth::B2000, false);
-    let mut b = Station::new("KN6KB", Bandwidth::B2000, false);
+    let mut b = Station::new("N0CALL", Bandwidth::B2000, false);
     let mut ch = channel(1, 30.0, 0.0);
     connect(&mut a, &mut b, &mut ch);
     assert_eq!(connected(&a), Some(Bandwidth::B2000));
@@ -190,7 +190,7 @@ fn connect_send_disconnect_2000_hz() {
 #[test]
 fn both_ways_with_losses_and_noise_500_hz() {
     let mut a = Station::new("W1BAW", Bandwidth::B500, false);
-    let mut b = Station::new("KN6KB-3", Bandwidth::B2000, false);
+    let mut b = Station::new("N0CALL-3", Bandwidth::B2000, false);
     let mut ch = channel(2, 12.0, 0.2);
     connect(&mut a, &mut b, &mut ch);
     assert_eq!(connected(&a), Some(Bandwidth::B500));
@@ -215,7 +215,7 @@ fn both_ways_with_losses_and_noise_500_hz() {
 fn bandwidth_negotiation_and_refusal() {
     // their maximum below our forced value: ConRejBW
     let mut a = Station::new("W1BAW", Bandwidth::B2000, true);
-    let mut b = Station::new("KN6KB", Bandwidth::B500, false);
+    let mut b = Station::new("N0CALL", Bandwidth::B500, false);
     let mut ch = channel(3, 30.0, 0.0);
     let target = b.arq.config().mycall;
     assert!(a.arq.connect(&target, 0));
@@ -224,7 +224,7 @@ fn bandwidth_negotiation_and_refusal() {
     assert_eq!(b.arq.state(), State::Disc);
     // forced 1000 against a 2000 maximum: 1000
     let mut a = Station::new("W1BAW", Bandwidth::B1000, true);
-    let mut b = Station::new("KN6KB", Bandwidth::B2000, false);
+    let mut b = Station::new("N0CALL", Bandwidth::B2000, false);
     connect(&mut a, &mut b, &mut ch);
     assert_eq!(connected(&a), Some(Bandwidth::B1000));
     assert_eq!(connected(&b), Some(Bandwidth::B1000));
@@ -233,7 +233,7 @@ fn bandwidth_negotiation_and_refusal() {
 #[test]
 fn nobody_answers() {
     let mut a = Station::new("W1BAW", Bandwidth::B500, false);
-    let mut b = Station::new("KN6KB", Bandwidth::B500, false);
+    let mut b = Station::new("N0CALL", Bandwidth::B500, false);
     let mut cfg = *b.arq.config();
     cfg.listen = false;
     b.arq.set_config(cfg);
@@ -245,8 +245,8 @@ fn nobody_answers() {
     assert_eq!(a.arq.stats().frames_sent, 5);
     // a call to someone else is not answered either
     let mut c = Station::new("W1BAW", Bandwidth::B500, false);
-    let mut d = Station::new("AB1CD", Bandwidth::B500, false);
-    let other = StationId::parse(b"KN6KB").unwrap();
+    let mut d = Station::new("N0CALL-5", Bandwidth::B500, false);
+    let other = StationId::parse(b"N0CALL").unwrap();
     let mut ch = channel(5, 30.0, 0.0);
     assert!(c.arq.connect(&other, 0));
     run(&mut c, &mut d, &mut ch, 60, &mut |c, _| c.arq.state() == State::Disc);
@@ -257,7 +257,7 @@ fn nobody_answers() {
 #[test]
 fn other_station_vanishes() {
     let mut a = Station::new("W1BAW", Bandwidth::B500, false);
-    let mut b = Station::new("KN6KB", Bandwidth::B500, false);
+    let mut b = Station::new("N0CALL", Bandwidth::B500, false);
     for s in [&mut a, &mut b] {
         let mut cfg = *s.arq.config();
         cfg.timeout_ms = 20_000;
@@ -277,7 +277,7 @@ fn other_station_vanishes() {
 #[test]
 fn shifts_down_when_the_channel_is_poor() {
     let mut a = Station::new("W1BAW", Bandwidth::B2000, false);
-    let mut b = Station::new("KN6KB", Bandwidth::B2000, false);
+    let mut b = Station::new("N0CALL", Bandwidth::B2000, false);
     let mut ch = channel(7, -3.0, 0.1);
     connect(&mut a, &mut b, &mut ch);
     let msg = data(30, 800);

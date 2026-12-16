@@ -459,11 +459,11 @@ mod tests {
         assert_eq!(unsafe { sbx_ardop_init(c"W1BAW".as_ptr(), 500, 0) }, 0);
         assert_eq!(sbx_ardop_state(), 0);
         assert_eq!(unsafe { sbx_ardop_connect(c"bad call!".as_ptr(), 0) }, -1);
-        assert_eq!(unsafe { sbx_ardop_connect(c"KN6KB".as_ptr(), 0) }, 0);
+        assert_eq!(unsafe { sbx_ardop_connect(c"N0CALL".as_ptr(), 0) }, 0);
         assert_eq!(sbx_ardop_state(), 1);
         let conreq = audio_of_frame(0);
         // Now be the called station and hear that ConReq.
-        assert_eq!(unsafe { sbx_ardop_init(c"KN6KB".as_ptr(), 2000, 0) }, 0);
+        assert_eq!(unsafe { sbx_ardop_init(c"N0CALL".as_ptr(), 2000, 0) }, 0);
         let mut a = vec![0i16; 3000];
         a.extend_from_slice(&conreq);
         a.extend(vec![0i16; 3000]);

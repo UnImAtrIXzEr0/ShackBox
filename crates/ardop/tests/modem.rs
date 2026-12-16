@@ -154,7 +154,7 @@ fn every_frame(rng: &mut Rng) -> Vec<(Encoded, Vec<u8>)> {
         }
     }
     let a = StationId::parse(b"W1BAW-7").unwrap();
-    let b = StationId::parse(b"KN6KB").unwrap();
+    let b = StationId::parse(b"N0CALL").unwrap();
     for bw in [Bandwidth::B200, Bandwidth::B500, Bandwidth::B1000, Bandwidth::B2000] {
         for forced in [false, true] {
             let mut e = Encoded::new();
@@ -383,7 +383,7 @@ fn noise_sweep() {
                 let mut e = Encoded::new();
                 if t == 0x32 {
                     let a = ardop::station::StationId::parse(b"W1BAW").unwrap();
-                    let b = ardop::station::StationId::parse(b"KN6KB").unwrap();
+                    let b = ardop::station::StationId::parse(b"N0CALL").unwrap();
                     e.con_req(ardop::frames::BandwidthSetting::from_con_req(t).unwrap(), &a, &b);
                 } else {
                     e.control(t, SID).unwrap();
@@ -425,7 +425,7 @@ fn timing() {
             e.data(t, SID, &rng.bytes(n)).unwrap();
         } else if t == 0x32 {
             let a = ardop::station::StationId::parse(b"W1BAW").unwrap();
-            let b = ardop::station::StationId::parse(b"KN6KB").unwrap();
+            let b = ardop::station::StationId::parse(b"N0CALL").unwrap();
             e.con_req(ardop::frames::BandwidthSetting::from_con_req(t).unwrap(), &a, &b);
         } else {
             e.control(t, SID).unwrap();

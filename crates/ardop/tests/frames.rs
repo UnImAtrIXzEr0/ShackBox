@@ -96,10 +96,10 @@ fn crc16_catches_every_single_and_double_bit_error() {
 
 #[test]
 fn session_ids_depend_on_order_and_never_ff() {
-    let a = frames::session_id(b"W1BAW", b"KN6KB");
-    let b = frames::session_id(b"KN6KB", b"W1BAW");
+    let a = frames::session_id(b"W1BAW", b"N0CALL");
+    let b = frames::session_id(b"N0CALL", b"W1BAW");
     assert_ne!(a, b);
-    assert_eq!(a, frames::crc8(b"W1BAWKN6KB"));
+    assert_eq!(a, frames::crc8(b"W1BAWN0CALL"));
     // Find inputs whose CRC is 0xFF and check the remap to 0.
     let mut found = false;
     for n in 0..5000u32 {

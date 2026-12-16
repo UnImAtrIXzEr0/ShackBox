@@ -263,7 +263,7 @@ mod tests {
     #[test]
     fn con_req_fields_survive_two_errors() {
         let a = StationId::parse(b"W1BAW-7").unwrap();
-        let b = StationId::parse(b"KN6KB").unwrap();
+        let b = StationId::parse(b"N0CALL").unwrap();
         let mut e = Encoded::new();
         e.con_req(BandwidthSetting { bandwidth: Bandwidth::B2000, forced: false }, &a, &b);
         assert_eq!(e.len, 18);

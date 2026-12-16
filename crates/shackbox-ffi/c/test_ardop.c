@@ -30,7 +30,7 @@ int main(void)
 {
     if (sbx_ardop_init("W1BAW", 300, 0) == 0) return 1;      /* refused */
     if (sbx_ardop_init("W1BAW", 500, 0)) return 2;
-    if (sbx_ardop_connect("KN6KB", 0)) return 3;
+    if (sbx_ardop_connect("N0CALL", 0)) return 3;
     if (sbx_ardop_state() != SBX_ARDOP_ST_CONREQ) return 4;
 
     /* Nobody answers: count the ConReqs until the call fails. */
@@ -52,7 +52,7 @@ int main(void)
     }
 
     /* The called station hears the ConReq and answers. */
-    if (sbx_ardop_init("KN6KB", 2000, 0)) return 6;
+    if (sbx_ardop_init("N0CALL", 2000, 0)) return 6;
     uint32_t t = 100000;
     for (int k = 0; k < 10; k++, t += 20) sbx_ardop_rx_push(silence, 240, t);
     for (int i = 0; i < conreq_len; i += 240, t += 20) {
