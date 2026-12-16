@@ -10,8 +10,21 @@
  * second touch) answers it. CQ calls, STOP ends a contact. A tap on the
  * waterfall picks the decode at that audio frequency; held, it hides the
  * waterfall (a row more; a tap on the bar left shows it); a tap on its
- * kHz scale sets the TX offset (the red mark). Transmit is ft8_tx.h's:
- * locked until the bench check. TUNE goes to the band's FT8 frequency. */
+ * kHz scale sets the TX offset (the red bracket on the waterfall; the
+ * green one is the decode picked). Over the waterfall, at their signals,
+ * the calls of the last slot's decodes (two rows of them; where they would
+ * overlap the weaker left out; gone 45 s on). Transmit is ft8_tx.h's:
+ * locked until the bench check. TUNE goes to the band's FT8 frequency.
+ * The rows: a red background for a message with our call in it (SET > My
+ * Station's), green for a CQ; the slot's time once, on its newest row, and
+ * a lighter line under its last; at the end the km to the locator in the
+ * message, from ours (the GPS's with a fix, else My Station's). Worked
+ * before is not shown: no logbook yet (worked_before() is the hook).
+ * Under the rows the slot bar: E or O (the slot now even or odd), its 15 s
+ * filling (green listening, grey decoding the last, red transmitting),
+ * the seconds left, the last slot's decodes and "GPS" (the slots timed by
+ * the GPS); in its place, amber, why nothing can be decoded (not USB, the
+ * squelch closed, no UTC time). */
 #ifndef FT8_UI_H
 #define FT8_UI_H
 

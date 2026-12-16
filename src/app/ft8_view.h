@@ -1,0 +1,64 @@
+/* What the FT8 page (ft8_ui.c) shows, worked out without LVGL or the
+ * RTOS (ft8_view.c), for the host tests. */
+#ifndef FT8_VIEW_H
+#define FT8_VIEW_H
+
+#include <stdint.h>
+#include "ft8_rx.h"
+
+/* ---- the slot bar: even or odd, the 15 s and what the receiver does */
+enum ft8_bar_colour {
+    FT8_BAR_WAIT,                       /* waiting for a slot (or no time) */
+    FT8_BAR_RX,                         /* listening */
+    FT8_BAR_DECODE,                     /* the last slot being decoded */
+    FT8_BAR_TX,                         /* transmitting (never while TX is locked) */
+};
+
+struct ft8_bar {
+    int parity;                         /* 0 even (:00 :30), 1 odd (:15 :45); -1 no time */
+    int fill;                           /* pixels of the bar's width gone, 0..width */
+    int left_s;                         /* seconds to the slot's end, 1..15; 0 no time */
+    int colour;                         /* FT8_BAR_* */
+};
+
+/* the bar @width pixels wide at UTC @utc_ms of the day (-1: no time), the
+ * receiver in @rx_state (enum ft8_rx_state), @on_air transmitting */
+void ft8_bar(int32_t utc_ms, int rx_state, int on_air, int width, struct ft8_bar *out);
+
+/* ---- the rows */
+enum ft8_kind {
+    FT8_PLAIN,
+    FT8_CQ,                             /* a CQ: green */
+    FT8_ME,                             /* our call in it (to us, or ours): red */
+};
+
+/* what @text is to us, our call @mycall ("" none: never FT8_ME); a call
+ * in <> (hashed, the decoder knew it) counts */
+int ft8_kind(const char *text, const char *mycall);
+
+/* the locator @text ends with ("CQ W1AW FN31", "N0CALL W1AW FN31", "N0CALL
+ * W1AW R FN31") into @grid (5 bytes): 0, or -1 none (a report, RR73, 73) */
+int ft8_msg_grid(const char *text, char *grid);
+
+/* ---- the waterfall: 0 to FT8_WF_HZ across @width pixels */
+#define FT8_WF_HZ  3000
+#define FT8_SIG_HZ 50                   /* a signal's width: 8 tones 6.25 Hz apart */
+
+/* audio @hz as a pixel of the waterfall, 0..width-1 */
+int ft8_hz_x(int hz, int width);
+
+/* a bracket round the signal whose lowest tone is @hz (its 50 Hz inside,
+ * @edge pixels each side outside it), kept on the waterfall: its left
+ * pixel into @x and its width into @w */
+void ft8_bracket(int hz, int width, int edge, int *x, int *w);
+
+/* labels over the waterfall (the calls of the last slot's decodes): @n of
+ * them, label i @w[i] pixels wide, wanted centred on pixel @cx[i]; the
+ * higher @rank first (the same: the lower i). Each in the first of @lanes
+ * rows where it is @gap pixels or more from the others, moved in from the
+ * edges: its left pixel into @x[i] and its row into @lane[i], -1 no room.
+ * Returns how many have a place. */
+int ft8_labels(int n, const int *cx, const int *w, const int *rank, int width, int lanes, int gap,
+               int *x, int *lane);
+
+#endif

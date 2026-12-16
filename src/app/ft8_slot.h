@@ -46,6 +46,10 @@ struct ft8_lines {
  * hashed call "<...>"). */
 int ft8_sender(const char *text, char *call, int size);
 
+/* the @n-th word of @t (from 0, split at spaces) into @w (@size bytes, cut
+ * to fit); its length, 0 none */
+int ft8_word(const char *t, int n, char *w, int size);
+
 void ft8_lines_put(struct ft8_lines *l, const struct ft8_line *x);
 int ft8_lines_get(const struct ft8_lines *l, uint32_t i, struct ft8_line *out);   /* 0, or -1 gone or not yet */
 
