@@ -2,7 +2,8 @@
  * DSP's 16 kHz remote-audio feed, radio_audio_use) taken to 8 kHz
  * (dig_half.c) and decoded by open705-modes' CW or RTTY decoder
  * (include/open705_cw.h, open705_rtty.h, linked from libopen705_modes.a) in
- * a task of its own, "dig", one over the idle task, as "ft8". One mode at a
+ * a task of its own, "dig", one over the idle task, as "ft8", made by a start
+ * and ended by DIG_OFF (its stack back to the heap). One mode at a
  * time; the pages ask from the gui task and the task does it.
  *
  * The audio is what the speaker gets before its volume: the squelch must

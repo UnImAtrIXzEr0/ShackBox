@@ -93,6 +93,21 @@ static void push(int mode, const int16_t *x, int n)
         o705_rtty_rx_push(x, n);
 }
 
+/* off, and still not wanted: the task ends. Its handle let go first (in
+ * the critical section that reads the request), so that the next start
+ * makes a new one; by then the feed is off and the text cleared. */
+static int leave(void)
+{
+    int bye;
+
+    taskENTER_CRITICAL();
+    bye = want.mode == DIG_OFF;
+    if (bye)
+        task = 0;
+    taskEXIT_CRITICAL();
+    return bye;
+}
+
 static void dig_task(void *arg)
 {
     uint32_t gen = 0, r = 0;
@@ -131,8 +146,11 @@ static void dig_task(void *arg)
             else
                 o705_cw_on_text(0);
         }
-        if (mode == DIG_OFF)
+        if (mode == DIG_OFF) {
+            if (leave())
+                break;
             continue;
+        }
         {
             uint32_t w = ring_w, lost = 0;
             int n = 0;
@@ -177,23 +195,28 @@ static void dig_task(void *arg)
             taskEXIT_CRITICAL();
         }
     }
+    vTaskDelete(0);                     /* the stack back to the heap (the idle task frees it) */
 }
 
-/* the task the first time; then a new request for it */
+/* a request for the task; a start makes it if it has ended (or is ending:
+ * leave()), DIG_OFF ends it */
 static void ask(int mode, int pitch, const struct dig_rtty_cfg *rc)
 {
-    if (!task && xTaskCreate(dig_task, "dig", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
-        task = 0;
-        LOGE("no room for the decoder task");
-        return;
-    }
+    int make;
+
     taskENTER_CRITICAL();
     want.mode = mode;
     want.pitch = pitch;
     if (rc)
         want.rc = *rc;
     want.gen++;
+    make = mode != DIG_OFF && !task;
     taskEXIT_CRITICAL();
+    if (make && xTaskCreate(dig_task, "dig", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
+        task = 0;
+        want.mode = DIG_OFF;
+        LOGE("no room for the decoder task");
+    }
 }
 
 void dig_rx_cw(int pitch_hz)
@@ -208,8 +231,7 @@ void dig_rx_rtty(const struct dig_rtty_cfg *c)
 
 void dig_rx_off(void)
 {
-    if (task)
-        ask(DIG_OFF, 0, 0);
+    ask(DIG_OFF, 0, 0);
 }
 
 void dig_rx_clear(void)
