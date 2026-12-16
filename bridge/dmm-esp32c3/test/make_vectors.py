@@ -119,6 +119,27 @@ VECTORS = [
     ("UNIT_NAME", unit_frame(b"UT60BT")),
 ]
 
+def demo():
+    """Frames for pc/fake_meter_bridge.py: a 12 V battery sagging under a
+    load on an OWON (DC V), then one frame of each other family."""
+    out = ["# Hand-built frames (python3 test/make_vectors.py --demo);",
+           "# not captured from a meter. Format: <family> <hex bytes>",
+           "# families: owon+ owon-old bdm unit"]
+    for mv in (12650, 12640, 12610, 12480, 12350, 12330, 12360, 12500,
+               12600, 12640):
+        out.append("owon+ " + hx(owon_plus(0, 4, 3, 0x04, mv)))
+    out.append("owon+ " + hx(owon_plus(4, 5, 7, 0x04, 0)))   # OL kohm
+    out.append("owon-old " + hx(owon_old("+", "1386", "2", 0x30, 0, 0, 0x80)))
+    out.append("bdm " + hx(bdm(" 125", 2, ["minus", "mV", "V", "ac"])))
+    out.append("unit " + hx(unit(2, "1", " 13.862")))
+    out.append("owon+ " + hx(bytes([0xA0, 0x03, 0, 0, 0, 0])))  # bad: error
+    return "\n".join(out) + "\n"
+
+
 if __name__ == "__main__":
-    for name, b in VECTORS:
-        print(f"{name:16s} {len(b):2d}  {hx(b)}")
+    import sys
+    if sys.argv[1:] == ["--demo"]:
+        sys.stdout.write(demo())
+    else:
+        for name, b in VECTORS:
+            print(f"{name:16s} {len(b):2d}  {hx(b)}")
