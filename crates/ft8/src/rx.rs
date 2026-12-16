@@ -784,7 +784,7 @@ mod tests {
 
     #[test]
     fn zeroed_memory_hears_nothing_until_started_as_a_protocol() {
-        let sym = crate::symbols(&crate::message::pack("CQ W1BAW FN42").unwrap());
+        let sym = crate::symbols(&crate::message::pack("CQ K1ABC FN42").unwrap());
         let mut audio = vec![0i16; 15 * 12_000];
         let mut phase = 0.0f64;
         for (k, &t) in sym.iter().enumerate() {
@@ -805,7 +805,7 @@ mod tests {
                 rx.start_as(&FT8);
                 rx.push(&audio);
                 assert_eq!(rx.finish(&mut out), 1);
-                assert_eq!(out[0].map(|s| s.text).as_ref().map(|t| t.as_str()), Some("CQ W1BAW FN42"));
+                assert_eq!(out[0].map(|s| s.text).as_ref().map(|t| t.as_str()), Some("CQ K1ABC FN42"));
             })
             .unwrap()
             .join()

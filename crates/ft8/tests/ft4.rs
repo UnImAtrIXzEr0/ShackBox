@@ -152,7 +152,7 @@ fn the_messages_of_a_contact_go_through() {
         "K1ABC W1AW R-12",
         "W1AW K1ABC RR73",
         "K1ABC W1AW 73",
-        "CQ TEST N0ABC FN31",
+        "CQ TEST W9XYZ FN31",
     ];
     for (i, m) in qso.iter().enumerate() {
         let r = receive(
@@ -207,8 +207,8 @@ fn several_signals_at_once_all_decode() {
         ("CQ K1ABC FN42", 400.0, 0.5, -6.0),
         ("K1ABC W1AW EL98", 900.0, 0.6, -8.0),
         ("W1AW K1ABC -15", 1450.0, 0.4, -10.0),
-        ("CQ N0ABC FN31", 2000.0, 0.7, -7.0),
-        ("N0ABC K9XYZ R-03", 2600.0, 0.5, -9.0),
+        ("CQ W9XYZ FN31", 2000.0, 0.7, -7.0),
+        ("W9XYZ PA9XYZ R-03", 2600.0, 0.5, -9.0),
     ];
     let r = receive(cycle(&sigs, -6.0, 30), 3);
     for (t, ..) in sigs {
@@ -229,7 +229,7 @@ fn a_weak_signal_under_a_strong_one_comes_out_after_subtraction() {
     // of one pure tone a symbol leaves the GFSK transitions behind.)
     let sigs = [
         ("CQ K1ABC FN42", 1000.0, 0.5, 0.0),
-        ("W1AW N0ABC RR73", 1000.0 + TONE_HZ as f64, 0.6, -12.0),
+        ("W1AW W9XYZ RR73", 1000.0 + TONE_HZ as f64, 0.6, -12.0),
     ];
     let mut ok = 0;
     for seed in 0..4 {
@@ -247,8 +247,8 @@ fn a_weak_signal_under_a_strong_one_comes_out_after_subtraction() {
         for q in &one {
             assert!(all.iter().any(|f| f.text == q.text));
         }
-        if texts(&all).iter().any(|t| t == "W1AW N0ABC RR73")
-            && !texts(&one).iter().any(|t| t == "W1AW N0ABC RR73")
+        if texts(&all).iter().any(|t| t == "W1AW W9XYZ RR73")
+            && !texts(&one).iter().any(|t| t == "W1AW W9XYZ RR73")
         {
             ok += 1;
         }
@@ -370,13 +370,13 @@ fn relative_cost() {
         "CQ K1ABC FN42",
         "K1ABC W1AW EL98",
         "W1AW K1ABC -15",
-        "CQ N0ABC FN31",
-        "N0ABC K9XYZ R-03",
-        "K9XYZ N0ABC RR73",
+        "CQ W9XYZ FN31",
+        "W9XYZ PA9XYZ R-03",
+        "PA9XYZ W9XYZ RR73",
         "CQ W1AW FN31",
-        "W1AW N2XYZ -07",
-        "N2XYZ W1AW R-09",
-        "CQ DX K9XYZ EN52",
+        "W1AW G4ABC -07",
+        "G4ABC W1AW R-09",
+        "CQ DX PA9XYZ EN52",
     ];
     std::thread::Builder::new()
         .stack_size(16 << 20)
