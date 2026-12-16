@@ -59,14 +59,22 @@ void aprs_rx_sample(int16_t s)
 
 static void start(void);
 
-/* the task is made the first time a user asks: none until APRS or the BBS is used */
+/* the task is made when a user asks and none runs (none until APRS or the
+ * BBS is used); with no user left it ends, unless the BBS has started */
 void aprs_rx_use(unsigned who, int on)
 {
-    if (on)
-        start();
+    int make;
+
+    if (on && !lock && !(lock = xSemaphoreCreateMutex())) {    /* once: kept (aprs_rx_snap) */
+        LOGW("no memory for the lock");
+        return;
+    }
     taskENTER_CRITICAL();
     want = on ? want | who : want & ~who;
+    make = want && !task;
     taskEXIT_CRITICAL();
+    if (make)
+        start();
 }
 
 void aprs_rx_on(int on)
@@ -236,6 +244,22 @@ static void snapshot(void)
     shared_seq = b->seq;
 }
 
+/* off, and no user left: the task ends, unless the BBS has started (its
+ * hook's poll runs in this task while the BBS runs, its page open or not:
+ * bbs.h). The handle let go first (in the critical section that reads
+ * want), so that aprs_rx_use makes a new task from then on. */
+static int leave(void)
+{
+    int bye;
+
+    taskENTER_CRITICAL();
+    bye = !want && !hook;
+    if (bye)
+        task = 0;
+    taskEXIT_CRITICAL();
+    return bye;
+}
+
 static void aprs_task(void *arg)
 {
     static struct aprs_up up;
@@ -265,8 +289,11 @@ static void aprs_task(void *arg)
                 o705_aprs_rx_start();
             }
         }
-        if (!on)
+        if (!on) {
+            if (leave())
+                break;
             continue;
+        }
         if (ring_w - r > RING_N - RATE / 4) {   /* the audio overran: on from the newest */
             r = ring_w;
             lost++;
@@ -292,13 +319,12 @@ static void aprs_task(void *arg)
             snapshot();
         }
     }
+    vTaskDelete(0);                     /* the stack back to the heap (the idle task frees it) */
 }
 
 static void start(void)
 {
-    if (!lock)
-        lock = xSemaphoreCreateMutex();
-    if (!task && lock && xTaskCreate(aprs_task, "aprs", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
+    if (xTaskCreate(aprs_task, "aprs", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
         task = 0;                       /* as ft8: time-sliced */
         LOGW("no memory for the task");
     }

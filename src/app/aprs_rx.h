@@ -63,7 +63,9 @@ void aprs_rx_sample(int16_t s);         /* the radio task: a sample of the feed 
 void aprs_rx_on(int on);                /* the APRS page: aprs_rx_use(APRS_RX_PAGE, on) */
 /* The receive path is shared: it runs (the feed on, the modem decoding)
  * while any user wants it, so the APRS page closing does not stop the
- * BBS's monitor, nor the other way round. The first use makes the task. */
+ * BBS's monitor, nor the other way round. A use makes the task if none
+ * runs; with no user left it ends (its stack back to the heap), unless the
+ * BBS has started (aprs_rx_hook: its poll runs in the task from then on). */
 #define APRS_RX_PAGE 1u                 /* the APRS page (its copy is made only for it) */
 #define APRS_RX_BBS  2u                 /* the BBS's monitor (bbs.h) */
 void aprs_rx_use(unsigned who, int on);
