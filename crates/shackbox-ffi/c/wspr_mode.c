@@ -1,4 +1,4 @@
-/* WSPR as a Shackbox firmware digital mode (transmit only): the Rust functions in a
+/* WSPR as a ShackBox firmware digital mode (transmit only): the Rust functions in a
  * struct dv_mode. Add it to the firmware the way aprs_mode.c describes. */
 #include "modes.h"
 #include "shackbox_wspr.h"

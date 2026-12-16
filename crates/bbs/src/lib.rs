@@ -1,4 +1,4 @@
-//! A personal packet BBS (mailbox) for Shackbox.
+//! A personal packet BBS (mailbox) for ShackBox.
 //!
 //! One caller at a time, over an AX.25 connection (see the `ax25link`
 //! crate). Commands: L list, R n read, S call [subject] send (end with

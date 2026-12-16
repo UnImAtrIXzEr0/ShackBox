@@ -1,4 +1,4 @@
-/* Baked street-map files for Shackbox (shackbox-modes, crates/mapfile and
+/* Baked street-map files for ShackBox (shackbox-modes, crates/mapfile and
  * crates/shackbox-ffi/src/mapfile_if.rs; format: docs/MAP_FORMAT.md).
  *
  * A map file is made on a PC by tools/mapbake from OpenStreetMap data and

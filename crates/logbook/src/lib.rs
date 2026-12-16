@@ -1,4 +1,4 @@
-//! A QSO log for Shackbox.
+//! A QSO log for ShackBox.
 //!
 //! - [`Qso`]: one contact (call, UTC date and time, frequency, mode,
 //!   reports, name, grid, and the POTA park fields).

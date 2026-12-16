@@ -1,6 +1,6 @@
 //! Map geometry for the APRS station map: where a position falls on the
 //! screen, and which stations to hide when they pile up. Pure logic; the
-//! drawing is the Shackbox firmware's LVGL side.
+//! drawing is the ShackBox firmware's LVGL side.
 //!
 //! Integers only. Positions are microdegrees (degrees times 1,000,000);
 //! scale is metres per pixel. The projection is equirectangular around the

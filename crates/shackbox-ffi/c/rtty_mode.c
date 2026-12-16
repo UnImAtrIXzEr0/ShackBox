@@ -1,4 +1,4 @@
-/* RTTY as a Shackbox firmware digital mode, transmit only: the Rust functions in a
+/* RTTY as a ShackBox firmware digital mode, transmit only: the Rust functions in a
  * struct dv_mode. Receive needs SSB audio (sbx_rtty_rx_push), not the FM
  * discriminator that rx_samples gets, so the two receive entries do
  * nothing on purpose. */

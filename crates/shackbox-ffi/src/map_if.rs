@@ -1,7 +1,7 @@
 //! C interface for the APRS map geometry (see `include/shackbox_map.h`).
 //!
 //! One map window. Positions are microdegrees, scale is metres per pixel.
-//! Drawing is the Shackbox firmware's LVGL side; this says where things go and which
+//! Drawing is the ShackBox firmware's LVGL side; this says where things go and which
 //! stations to leave out when they pile up. Integers and pointers only.
 
 use aprs::map::{self, Marker, View};

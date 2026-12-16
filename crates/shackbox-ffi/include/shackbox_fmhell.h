@@ -1,4 +1,4 @@
-/* FM Hell for Shackbox (shackbox-modes, crates/hell/src/fm.rs and
+/* FM Hell for ShackBox (shackbox-modes, crates/hell/src/fm.rs and
  * crates/shackbox-ffi/src/fmhell_if.rs).
  *
  * The same picture as Feld Hell (7 pixels a column, 7 columns a character,

@@ -1,4 +1,4 @@
-//! FT8 for Shackbox.
+//! FT8 for ShackBox.
 //!
 //! - [`message`]: the 77-bit payload (standard calls and grid or report,
 //!   free text).

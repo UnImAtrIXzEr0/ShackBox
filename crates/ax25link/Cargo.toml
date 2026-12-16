@@ -1,6 +1,6 @@
 [package]
 name = "ax25link"
-description = "no_std AX.25 v2.0 connected-mode link layer for Shackbox: packet terminal and BBS sessions"
+description = "no_std AX.25 v2.0 connected-mode link layer for ShackBox: packet terminal and BBS sessions"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

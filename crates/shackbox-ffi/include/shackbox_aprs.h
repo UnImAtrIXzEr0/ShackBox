@@ -1,4 +1,4 @@
-/* APRS for Shackbox, in Rust (shackbox-modes, crates/shackbox-ffi).
+/* APRS for ShackBox, in Rust (shackbox-modes, crates/shackbox-ffi).
  *
  * The first five functions have the shapes of struct dv_mode
  * (src/modes/modes.h), so c/aprs_mode.c makes a mode of them. The rest is

@@ -1,6 +1,6 @@
-/* APRS as a Shackbox firmware digital mode: the Rust functions in a struct dv_mode.
+/* APRS as a ShackBox firmware digital mode: the Rust functions in a struct dv_mode.
  *
- * To add it to the Shackbox firmware (see docs/INTEGRATION.md):
+ * To add it to the ShackBox firmware (see docs/INTEGRATION.md):
  *   - copy this file to src/modes/, and shackbox_aprs.h to src/include/;
  *   - declare `extern const struct dv_mode dv_aprs;` in src/modes/modes.h;
  *   - give it a receive code (RX_APRS 0x27 in src/dsp/rx.h) that the SHARC

@@ -1,6 +1,6 @@
 [package]
 name = "rtty"
-description = "no_std RTTY for Shackbox: ITA2 Baudot, an FSK decoder and a transmit modulator"
+description = "no_std RTTY for ShackBox: ITA2 Baudot, an FSK decoder and a transmit modulator"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

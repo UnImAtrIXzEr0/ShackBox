@@ -1,4 +1,4 @@
-/* FT4 receive for Shackbox (shackbox-modes, crates/ft8/src/ft4.rs and
+/* FT4 receive for ShackBox (shackbox-modes, crates/ft8/src/ft4.rs and
  * crates/shackbox-ffi/src/ft4_if.rs). Receive only. As FT8's
  * (shackbox_ft8.h) with 7.5 s cycles: feed 12 kHz signed 16-bit mono audio
  * from the start of each cycle (UTC seconds 0, 7.5, 15, ...); a moment

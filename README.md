@@ -1,8 +1,8 @@
-# Shackbox modes
+# ShackBox modes
 
-Shackbox is an open replacement firmware stack for the Icom IC-705. It is
+ShackBox is an open replacement firmware stack for the Icom IC-705. It is
 built on [Open705](https://github.com/va3bpf/Open705), va3bpf's open-source
-IC-705 firmware (MIT): the Shackbox firmware is a fork of Open705, and this
+IC-705 firmware (MIT): the ShackBox firmware is a fork of Open705, and this
 repository is the other half, the digital-modes library it links.
 
 The library is Rust. Each mode is a portable `no_std` crate with no heap,
@@ -81,7 +81,7 @@ cargo build --release -p shackbox-ffi --target armv7a-none-eabihf  # the radio l
 Optional checks:
 
 ```sh
-# C interface through Open705's real modes.h (any Open705 or Shackbox firmware checkout)
+# C interface through Open705's real modes.h (any Open705 or ShackBox firmware checkout)
 make -C crates/shackbox-ffi/c test OPEN705=/path/to/firmware
 node web/test/o7map.test.js                                        # map file reader
 cargo run -p aprs --release --example bench                        # APRS receive speed
@@ -112,7 +112,7 @@ Full notes are in `docs/INTEGRATION.md`. In short:
 
 MIT; see `LICENSE`.
 
-Shackbox is built on [Open705](https://github.com/va3bpf/Open705) by va3bpf
+ShackBox is built on [Open705](https://github.com/va3bpf/Open705) by va3bpf
 (MIT). FT8 LDPC tables are generated from kgoba's ft8_lib (MIT). No GPL code
 is used or copied: the modes are written from published specifications, not
 from Dire Wolf, fldigi, WSJT-X, JS8Call, slowrx or other GPL programs.

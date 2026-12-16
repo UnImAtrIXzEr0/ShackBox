@@ -1,11 +1,11 @@
-/* WSPR receive for Shackbox (shackbox-modes, crates/wspr/src/rx.rs and
+/* WSPR receive for ShackBox (shackbox-modes, crates/wspr/src/rx.rs and
  * crates/shackbox-ffi/src/wsprrx_if.rs). Feed 12 kHz signed 16-bit mono
  * audio from the start of every even UTC minute; at the end of the
  * two-minute slot call finish and read the spots. The receiver (911 kB) is
  * in the receivers' shared work area: sbx_rxmode_claim(SBX_RXMODE_WSPR)
  * first (shackbox_rxmode.h); without it start and finish return -1. Decoding takes a second or two on the ARM: call finish from a
  * low-priority task. Not tested on a radio, and the audio tap it needs is
- * not in the Shackbox firmware yet. Integers and pointers only. */
+ * not in the ShackBox firmware yet. Integers and pointers only. */
 #ifndef SHACKBOX_WSPRRX_H
 #define SHACKBOX_WSPRRX_H
 

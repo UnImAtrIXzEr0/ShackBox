@@ -3,7 +3,7 @@
  * 16-bit mono SSB audio; every six seconds it gives a guess for the radio
  * to OFFER ("looks like RTTY, 170 Hz shift: switch?"). Never switch or
  * transmit on it unasked. About 262 kB of static memory. Not tested on a
- * radio or on real audio; the SSB audio tap is not in the Shackbox firmware yet.
+ * radio or on real audio; the SSB audio tap is not in the ShackBox firmware yet.
  *
  * Modes: noise, a steady narrow tone, CW, RTTY
  * (170, 200, 425, 850 Hz shift), AFSK 1200 (packet, APRS), Hell, FT8, PSK31, PSK63, SSTV, WSPR. Where the

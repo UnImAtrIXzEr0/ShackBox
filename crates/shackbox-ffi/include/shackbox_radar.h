@@ -1,9 +1,9 @@
-/* APRS radar view for Shackbox (shackbox-modes, crates/aprs/src/radar.rs and
+/* APRS radar view for ShackBox (shackbox-modes, crates/aprs/src/radar.rs and
  * crates/shackbox-ffi/src/radar_if.rs). Your position is the centre of the
  * screen, north is up, each heard station sits at its bearing and distance
  * (great-circle, so it holds at any range, across the date line and near
  * the poles). This says where things go, how bright to draw them and which
- * to leave out when they pile up; the drawing is the Shackbox firmware's LVGL side.
+ * to leave out when they pile up; the drawing is the ShackBox firmware's LVGL side.
  * Positions are microdegrees, scale is metres per pixel, times are seconds
  * on the clock the APRS station table uses. Integers and pointers only. */
 #ifndef SHACKBOX_RADAR_H

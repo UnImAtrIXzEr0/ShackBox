@@ -1,7 +1,7 @@
 # Handoff: shackbox-modes
 
 Name (2026-12-16): the product, this library plus our firmware fork of
-va3bpf's Open705, is called Shackbox (`shackbox` in crate, package and
+va3bpf's Open705, is called ShackBox (`shackbox` in crate, package and
 file names; C symbols `sbx_`, headers `shackbox_*.h`; see docs/RENAME.md).
 "Open705" below means va3bpf's upstream project: its repo, source tree,
 issues and maintainers.
@@ -14,7 +14,7 @@ the real radio, toolchains and git. Read this first.
 Bruce, W1BAW. QA lead (hardware-in-the-loop, embedded, STM32), has an
 IC-705, AnyTone 878, GD-77s, an SDR and bench gear, and lives full-time in
 an RV. Prefers Rust. Goal: every digital mode built into the IC-705 under
-Shackbox (our Open705-based firmware), no laptop needed, with logging, POTA and APRS maps.
+ShackBox (our Open705-based firmware), no laptop needed, with logging, POTA and APRS maps.
 
 The master plan is the roadmap doc, "Open705 all digital modes roadmap":
 https://claude.ai/artifact/8B8aNCXbikRGbrGxmFu4wJ (mode catalog, phases,
@@ -186,7 +186,7 @@ Done (phase 1 start), PC-tested only:
   README for the noise figures); no real recordings, nothing on air. Not
   done: the SSB audio tap, the screen, auto-tune, RTTY contest logging.
 - `docs/OPEN705_ISSUE.md`: draft issue, not posted yet.
-- `docs/INTEGRATION.md`: how to link into the Shackbox firmware (Open705-based).
+- `docs/INTEGRATION.md`: how to link into the ShackBox firmware (Open705-based).
 
 ## Next steps, in order
 

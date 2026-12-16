@@ -1,7 +1,7 @@
-# Rename: Open705 modes to Shackbox
+# Rename: Open705 modes to ShackBox
 
-On 2026-12-16 this library was renamed from open705-modes to Shackbox modes.
-The firmware (our Open705 fork, now the Shackbox firmware) must switch every
+On 2026-12-16 this library was renamed from open705-modes to ShackBox modes.
+The firmware (our Open705 fork, now the ShackBox firmware) must switch every
 name below in the same change that picks up the new library: the old names
 are gone, there are no aliases. Signatures, struct layouts, constant values
 and behaviour did not change.
@@ -26,7 +26,7 @@ Counts: 246 exported functions, 12 C types and callback typedefs,
 | C macro prefix `O705_` | `SBX_` |
 | include guards `OPEN705_*_H` | `SHACKBOX_*_H` |
 | test variable `OPEN705_AUDIO_DIR` (ignored real-audio survey) | `SHACKBOX_AUDIO_DIR` |
-| ADIF header line `Open705 log`, `PROGRAMID` `open705-modes` | `Shackbox log`, `shackbox-modes` |
+| ADIF header line `Open705 log`, `PROGRAMID` `open705-modes` | `ShackBox log`, `shackbox-modes` |
 
 If the firmware links the library from a checkout at a fixed path (for
 example `.../open705-modes/target/armv7a-none-eabihf/release/libopen705_modes.a`),

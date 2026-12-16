@@ -1,4 +1,4 @@
-/* FT8 as a Shackbox firmware digital mode, transmit only: the Rust functions in a
+/* FT8 as a ShackBox firmware digital mode, transmit only: the Rust functions in a
  * struct dv_mode. Add it to the firmware the way aprs_mode.c describes.
  *
  * FT8 receive does not come through this struct: it needs SSB audio at

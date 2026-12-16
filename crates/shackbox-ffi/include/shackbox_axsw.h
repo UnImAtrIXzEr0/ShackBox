@@ -1,4 +1,4 @@
-/* Several AX.25 connected-mode links at once for Shackbox, in Rust
+/* Several AX.25 connected-mode links at once for ShackBox, in Rust
  * (shackbox-modes, crates/ax25link/src/switch.rs and
  * crates/shackbox-ffi/src/axsw_if.rs): what a BBS or a terminal with more
  * than one caller needs. Four links.

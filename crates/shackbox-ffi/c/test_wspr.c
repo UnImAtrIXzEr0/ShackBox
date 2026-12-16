@@ -1,4 +1,4 @@
-/* Host check of the WSPR C interface the way the Shackbox firmware would call it: run
+/* Host check of the WSPR C interface the way the ShackBox firmware would call it: run
  * dv_wspr.tx_sample for a whole transmission and turn the frequency
  * samples back into channel symbols.
  *   make -C crates/shackbox-ffi/c test   (needs Open705's src/modes/modes.h) */

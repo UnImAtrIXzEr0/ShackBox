@@ -1,4 +1,4 @@
-# Antenna analyzer for Shackbox
+# Antenna analyzer for ShackBox
 
 Added 2026-12-15 at Bruce's request ("add antenna analyzer to the list, and
 look at the latest NanoVNA third-party firmware"). Planning notes only: no

@@ -1,4 +1,4 @@
-/* FM Hell as a Shackbox firmware digital mode, both ways: the Rust functions in a
+/* FM Hell as a ShackBox firmware digital mode, both ways: the Rust functions in a
  * struct dv_mode. Receive takes the FM discriminator, transmit gives the
  * frequency. The shift defaults to 245 Hz (IZ8BLY's FSK-Hell; not the MSK FM-Hell): set it
  * with sbx_fmhell_rx_init / sbx_fmhell_tx_config. */

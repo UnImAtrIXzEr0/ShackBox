@@ -1,4 +1,4 @@
-//! RTTY for Shackbox: ITA2 Baudot, an FSK decoder and a transmit modulator.
+//! RTTY for ShackBox: ITA2 Baudot, an FSK decoder and a transmit modulator.
 //!
 //! - [`baudot`]: the five-bit code, letters and figures.
 //! - [`decoder`]: audio (the SSB audio tap) to text. Two narrow filters at

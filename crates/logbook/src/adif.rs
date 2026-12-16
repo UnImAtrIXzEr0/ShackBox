@@ -60,7 +60,7 @@ pub fn write_header(out: &mut [u8]) -> Option<usize> {
         len: 0,
         full: false,
     };
-    o.bytes(b"Shackbox log\n");
+    o.bytes(b"ShackBox log\n");
     o.field("ADIF_VER", b"3.1.4");
     o.field("PROGRAMID", b"shackbox-modes");
     o.bytes(b"<EOH>\n");

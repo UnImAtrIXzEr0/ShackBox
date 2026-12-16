@@ -1,4 +1,4 @@
-//! APRS for Shackbox, the open IC-705 firmware stack built on Open705.
+//! APRS for ShackBox, the open IC-705 firmware stack built on Open705.
 //!
 //! Everything here is `no_std`, allocation-free and portable: it takes the
 //! FM discriminator at 24 kHz (Open705's `LINK_RATE`, 5 units a Hz) and

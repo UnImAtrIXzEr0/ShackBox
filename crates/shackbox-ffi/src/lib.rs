@@ -1,4 +1,4 @@
-//! The C side of the Rust modes, for Shackbox's ARM program.
+//! The C side of the Rust modes, for ShackBox's ARM program.
 //!
 //! The first five functions have the exact shapes of `struct dv_mode` in
 //! Open705's `src/modes/modes.h`, so `c/aprs_mode.c` fills one with them.

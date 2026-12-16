@@ -1,4 +1,4 @@
-/* FT8 contact sequencer for Shackbox (shackbox-modes, crates/ft8/src/qso.rs
+/* FT8 contact sequencer for ShackBox (shackbox-modes, crates/ft8/src/qso.rs
  * and crates/shackbox-ffi/src/ft8q_if.rs): who answers whom. Once per 15 s
  * slot: pass every decoded message to sbx_ft8q_hear, then ask
  * sbx_ft8q_next_tx what to send in our slot and hand that to

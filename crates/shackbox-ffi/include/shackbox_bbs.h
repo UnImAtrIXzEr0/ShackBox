@@ -1,4 +1,4 @@
-/* Personal packet BBS for Shackbox, in Rust (shackbox-modes, crates/bbs and
+/* Personal packet BBS for ShackBox, in Rust (shackbox-modes, crates/bbs and
  * crates/shackbox-ffi/src/bbs_if.rs). It runs on the AX.25 link
  * (shackbox_ax25.h): the link's callsign is the BBS's, set it first. Call
  * from the task that runs the modes, never from an interrupt.

@@ -1,4 +1,4 @@
-/* Feld Hell (Hellschreiber) for Shackbox (shackbox-modes, crates/hell and
+/* Feld Hell (Hellschreiber) for ShackBox (shackbox-modes, crates/hell and
  * crates/shackbox-ffi/src/hell_if.rs).
  *
  * Hell sends text as a picture: 7 pixels a column, 7 columns a character,
@@ -10,7 +10,7 @@
  *
  * Transmit makes 24 kHz AUDIO (Open705's mode transmit path takes frequency,
  * so there is no dv_mode here; it needs an SSB audio transmit path). Not
- * tested on a radio; the SSB audio tap for receive is not in the Shackbox firmware yet.
+ * tested on a radio; the SSB audio tap for receive is not in the ShackBox firmware yet.
  * Integers and pointers only. */
 #ifndef SHACKBOX_HELL_H
 #define SHACKBOX_HELL_H
