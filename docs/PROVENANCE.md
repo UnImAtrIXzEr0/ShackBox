@@ -51,3 +51,18 @@ no position: a call's prefix to a point in its country (or call district).
 - **Approximate:** a country's label point, or a district's; a call kept
   after its holder moved is placed where it was issued. The map draws these
   dots hollow.
+
+## Receive filter prototypes (`src/dsp/filt_proto.h`)
+
+The analog low-pass prototypes the SHARC's receive filters are designed
+from at run time (SHARP and SOFT shapes).
+
+- **Source:** computed, not copied: `python3 tools/filters/design.py
+  --header src/dsp/filt_proto.h` (MIT, ours) from textbook approximations
+  through SciPy (`scipy.signal.ellip`, `scipy.signal.cheby2`; BSD-3): the
+  elliptic low-pass of order 8 (0.5 dB, 80 dB) and the inverse Chebyshev of
+  order 10 (80 dB), as in T. W. Parks and C. S. Burrus, *Digital Filter
+  Design* (Wiley, 1987), chapter 7. SHARP's rows are the ones `filt.c` had
+  before; `design.py --check` holds the tool to them.
+- **Not used:** any other receiver's filter tables or code (UHSDR/mcHF, GPL,
+  was surveyed from its user documentation only, for the list of features).

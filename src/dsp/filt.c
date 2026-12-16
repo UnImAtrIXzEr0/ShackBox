@@ -2,11 +2,13 @@
 
    The low-pass. The filter words (20, 21) set the passband in steps of
    12.5 Hz, so its cut-off cannot come from a table: lp_design() makes the
-   biquads from an analog prototype, the elliptic low-pass of order 8 with
-   its cut-off at 1 rad/s,
+   biquads from an analog prototype with its cut-off at 1 rad/s, SHARP
+   the elliptic low-pass of order 8,
        scipy.signal.ellip(8, 0.5, 80, 1, analog=True, output='zpk')
    as four sections (s^2 + z0) / (s^2 + p1 s + p0), each zero pair and
-   pole pair taken in order of size. The bilinear transform with the
+   pole pair taken in order of size; SOFT an inverse Chebyshev of order 10
+   in five (filt_proto.h, made by tools/filters/design.py, which says
+   why). The bilinear transform with the
    cut-off prewarped, s = c (1 - 1/z) / (1 + 1/z), c = cot(pi hz / FS),
    gives
        b0 = c^2 + z0,  b1 = 2 z0 - 2 c^2,  b2 = b0
@@ -16,14 +18,8 @@
    to 7.5 kHz, flat to 0.1 dB up to 0.95 of the cut-off and at least
    80 dB down from 1.35 of it. */
 
+#define FILT_PROTO_TABLES      /* filt_proto.h's tables, here alone */
 #include "filt.h"
-
-static const float proto[LP_NBQ][3] = {        /* z0, p1, p0 */
-  { 1.760005996f, 0.529910839f, 0.133505753f },
-  { 2.207976672f, 0.367644763f, 0.475036655f },
-  { 4.225032151f, 0.187412049f, 0.826059218f },
-  { 30.382475048f, 0.054690926f, 1.008610561f },
-};
 
 #define PI 3.14159265f
 
@@ -88,9 +84,16 @@ float sqrt_(float x)
 
 void lp_design(struct lp *f, float hz)
 {
+  lp_design_shape(f, hz, LP_SHARP);
+}
+
+void lp_design_shape(struct lp *f, float hz, int shape)
+{
   float w, c, c2;
   int k;
 
+  if (shape < 0 || shape >= LP_SHAPES)
+    shape = LP_SHARP;
   if (hz < 25.0f)
     hz = 25.0f;
   if (hz > 0.45f * FS)
@@ -98,8 +101,9 @@ void lp_design(struct lp *f, float hz)
   w = PI * hz / FS;
   c = cos_(w) / sin_(w);
   c2 = c * c;
-  for (k = 0; k < LP_NBQ; k++) {
-    float z0 = proto[k][0], p1 = proto[k][1], p0 = proto[k][2];
+  f->n = proto_n[shape];
+  for (k = 0; k < f->n; k++) {
+    float z0 = proto[shape][k][0], p1 = proto[shape][k][1], p0 = proto[shape][k][2];
     float a0 = c2 + p1 * c + p0;
     float g = p0 / z0 / a0;
 
@@ -116,7 +120,8 @@ void lp_copy(struct lp *g, const struct lp *f)
 {
   int k, j;
 
-  for (k = 0; k < LP_NBQ; k++) {
+  g->n = f->n;
+  for (k = 0; k < f->n; k++) {
     for (j = 0; j < 5; j++)
       g->c[k][j] = f->c[k][j];
     g->s1[k] = g->s2[k] = 0.0f;
@@ -127,7 +132,7 @@ float lp_run(struct lp *f, float x)
 {
   int k;
 
-  for (k = 0; k < LP_NBQ; k++) {
+  for (k = 0; k < f->n; k++) {
     const float *b = f->c[k];
     float y = b[0] * x + f->s1[k];
 
