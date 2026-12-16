@@ -409,3 +409,5 @@ Licensing and release:
   SET > Time Set offset (set to UTC-05:00 on 2026-12-16; change to -04:00
   on 2027-03-08 until this is built). Needs a small zone-boundary table
   (public domain or MIT data, listed in docs/PROVENANCE.md).
+- README (added 2026-12-16, Bruce): a very good, detailed README page with
+  every feature, its real status and screenshots, for the ShackBox repo.
