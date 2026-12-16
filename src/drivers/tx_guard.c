@@ -8,6 +8,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_OUT_OF_BAND] = "outside the amateur band",
     [TXG_NO_MODE] = "no transmit in this mode",
     [TXG_LOCKED] = "locked until bench-checked",
+    [TXG_HIGH_SWR] = "high SWR (latched)",
 };
 
 const char *tx_guard_why_text(int why)
@@ -155,14 +156,53 @@ int tx_guard_note(char *out, int size)
 
 /* --------------------------------------------------------------- keying */
 
+static volatile struct {
+    int keyed;                          /* between tx_guard_keyed(1) and (0) */
+    int ptt;                            /* the PTT held, as last told */
+    int swr_latch;                      /* SWR over 5:1 stopped one */
+    int folded;                         /* this transmission held at MIN */
+    int hi_fold, hi_trip;               /* passes in a row over 3:1, over 5:1 */
+} st;
+
+int tx_guard_latched(void)
+{
+    if (st.swr_latch)
+        return TXG_HIGH_SWR;
+    return TXG_OK;
+}
+
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
 {
-    int why = tx_guard_freq(hz, mode, digital);
+    int why = tx_guard_latched();
 
     (void)src;
+    if (why == TXG_OK)
+        why = tx_guard_freq(hz, mode, digital);
     if (why != TXG_OK)
         note_set("TX refused:", tx_guard_why_text(why));
     return why;
+}
+
+void tx_guard_keyed(int on)
+{
+    if (on) {
+        st.folded = 0;
+        st.hi_fold = st.hi_trip = 0;
+    }
+    st.keyed = on != 0;
+}
+
+void tx_guard_ptt(int held)
+{
+    st.ptt = held != 0;
+}
+
+int tx_guard_clear(void)
+{
+    if (st.keyed || st.ptt)
+        return -1;
+    st.swr_latch = 0;
+    return 0;
 }
 
 int tx_guard_feature(const char *what)
@@ -172,6 +212,49 @@ int tx_guard_feature(const char *what)
     format(t, sizeof t, "%s:", what);
     note_set(t, tx_guard_why_text(TXG_LOCKED));
     return TXG_LOCKED;
+}
+
+/* ------------------------------------------------------------------ SWR */
+
+int tx_guard_gamma_of(int swr_x10)
+{
+    return swr_x10 <= 10 ? 0 : 1023 * (swr_x10 - 10) / (swr_x10 + 10);
+}
+
+int tx_guard_folded(void)
+{
+    return st.folded;
+}
+
+int tx_guard_swr(int gamma, int forl)
+{
+    if (!st.keyed)
+        return TXG_SWR_OK;
+    if (gamma < 0) {                    /* no calibration: no trust */
+        if (st.folded)
+            return TXG_SWR_OK;
+        st.folded = 1;
+        note_set("TX power held at MIN:", "no SWR calibration");
+        return TXG_SWR_FOLD;
+    }
+    if (forl <= TX_GUARD_FORL_MIN) {    /* too little to tell */
+        st.hi_fold = st.hi_trip = 0;
+        return TXG_SWR_OK;
+    }
+    st.hi_fold = gamma > tx_guard_gamma_of(TX_GUARD_FOLD_SWR10) ? st.hi_fold + 1 : 0;
+    st.hi_trip = gamma > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10) ? st.hi_trip + 1 : 0;
+    if (st.hi_trip >= TX_GUARD_TRIP_PASSES && !st.swr_latch) {
+        st.swr_latch = 1;
+        st.folded = 1;
+        note_set("TX off:", tx_guard_why_text(TXG_HIGH_SWR));
+        return TXG_SWR_TRIP;
+    }
+    if (st.hi_fold >= TX_GUARD_FOLD_PASSES && !st.folded) {
+        st.folded = 1;
+        note_set("TX power folded back:", "SWR above 3:1");
+        return TXG_SWR_FOLD;
+    }
+    return TXG_SWR_OK;
 }
 
 /* ---------------------------------------------------------------- power */
@@ -206,7 +289,9 @@ uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand)
     if (!t)
         return 0;
     cap = tx_guard_drive_of(t, TX_GUARD_POWER_MAX_PCT);
-    if (by_hand >= 0)
+    if (st.folded)
+        d = t[0];                       /* MIN */
+    else if (by_hand >= 0)
         d = (uint8_t)(by_hand > 0xFF ? 0xFF : by_hand);
     else
         d = tx_guard_drive_of(t, tx_guard_power(pct));
@@ -247,6 +332,7 @@ int tx_guard_expert(void)
 void tx_guard_init(void)
 {
     expert = 0;
+    st.keyed = st.ptt = st.swr_latch = st.folded = st.hi_fold = st.hi_trip = 0;
     note.seq = note.shown = 0;
     note.text[0] = 0;
 }

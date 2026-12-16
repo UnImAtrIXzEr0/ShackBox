@@ -24,6 +24,7 @@ enum tx_guard_why {
     TXG_OUT_OF_BAND,                    /* the emission not inside an allocation */
     TXG_NO_MODE,                        /* a mode that never transmits (WFM) */
     TXG_LOCKED,                         /* a feature that is locked until bench-checked */
+    TXG_HIGH_SWR,                       /* SWR over 5:1 stopped the last one: latched */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -72,6 +73,18 @@ enum tx_guard_src {
 /* The radio task, before it keys: TXG_OK, or why not (also made the
  * screen's note) */
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital);
+/* The radio task: @on 1 at key-up, 0 once the transmitter is off again.
+ * Each transmission starts unfolded, its counts at 0. */
+void tx_guard_keyed(int on);
+/* The radio task, every poll: the PTT (mic or Bluetooth) held, 1 or 0 */
+void tx_guard_ptt(int held);
+/* The latches (high SWR; later ones too) cleared, by a key on the screen
+ * or the console: only with the transmitter off and the PTT let go.
+ * 0 cleared (or nothing to clear), -1 not now. */
+int tx_guard_clear(void);
+/* why transmit is latched off now, TXG_OK if it is not */
+int tx_guard_latched(void);
+
 /* the screen's AUTO TUNE, XFC, VOX: always TXG_LOCKED until they exist and
  * are bench-checked (the note is made); @what names it */
 int tx_guard_feature(const char *what);
@@ -99,7 +112,8 @@ int tx_guard_power(int pct);
  * 100 TUNE), straight lines between the points, MIN for 0 % (no ceiling) */
 uint8_t tx_guard_drive_of(const uint8_t *t, int pct);
 /* the drive to aim at: @by_hand (0..FF; -1 none) or @pct through @t,
- * never above the ceiling's drive on @t; 0 with no table (@t 0) */
+ * never above the ceiling's drive on @t; MIN while folded back (SWR);
+ * 0 with no table (@t 0) */
 uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand);
 /* the drive DAC one step from @now toward @target, as stock's (one step a
  * call, TX_SAFETY.md 1.1 step 8); down at once (less power is never the
@@ -113,6 +127,37 @@ uint8_t tx_guard_bias(uint8_t cal, int by_hand);
  * at power-on. @local: the command came from USB. 0 done, -1 refused. */
 int tx_guard_set_expert(int on, int local);
 int tx_guard_expert(void);
+
+/* -- SWR, from the radio's own bridge, every meter pass while keyed
+ * (radio.c tx_meters, about every 10 ms): |G| x 1023 from radio_tx_gamma()
+ * (-1: no SWR calibration on the band) and the FORL reading.
+ *   - FORL at or under TX_GUARD_FORL_MIN: too little to tell (stock's own
+ *     floor); the counts start again.
+ *   - SWR over 3:1 on TX_GUARD_FOLD_PASSES passes in a row (about 30 ms):
+ *     the drive folds back to the table's MIN point for the rest of the
+ *     transmission.
+ *   - SWR over 5:1 on TX_GUARD_TRIP_PASSES passes in a row: the
+ *     transmitter off now, latched (TXG_HIGH_SWR) until the PTT is let go
+ *     and tx_guard_clear().
+ *   - no calibration: folded back at once (the meter cannot be trusted).
+ * The meter's limits (TX_SAFETY.md 1.4, 2): |G| comes from stock's formula
+ * with the radio's 50-ohm and 2:1 calibration points, so readings far
+ * above 2:1 are extrapolated, REFL's scale is not FORL's, and the
+ * detector's directivity at low FORL is poor; at the MIN point FORL is
+ * only a little over the floor. Check it against a wattmeter on the bench
+ * before trusting it at more power. */
+#define TX_GUARD_FORL_MIN    20
+#define TX_GUARD_FOLD_SWR10  30         /* SWR x 10 */
+#define TX_GUARD_TRIP_SWR10  50
+#define TX_GUARD_FOLD_PASSES 3
+#define TX_GUARD_TRIP_PASSES 2
+/* |G| x 1023 for SWR x 10 (s >= 10) */
+int tx_guard_gamma_of(int swr_x10);
+enum { TXG_SWR_OK, TXG_SWR_FOLD, TXG_SWR_TRIP };
+/* a meter pass: TXG_SWR_FOLD or TXG_SWR_TRIP when that just happened
+ * (once each), else TXG_SWR_OK */
+int tx_guard_swr(int gamma, int forl);
+int tx_guard_folded(void);              /* the drive held at MIN for this transmission */
 
 /* -- the screen: a new note since the last call (any task, one reader: the
  * gui task) copied into @out, 1; 0 none */

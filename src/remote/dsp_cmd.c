@@ -262,6 +262,15 @@ int cmd_dsp(int argc, char **argv)
     return CMD_OK;
 }
 
+/* "tx guard": the safeguards' state (drivers/tx_guard.h) */
+static void guard_state(void)
+{
+    say("guard: latched %s; drive %s; ceiling %d%% RF POWER; expert %s\n",
+        tx_guard_latched() == TXG_OK ? "no" : tx_guard_why_text(tx_guard_latched()),
+        tx_guard_folded() ? "folded back to MIN" : "normal", TX_GUARD_POWER_MAX_PCT,
+        tx_guard_expert() ? "on" : "off");
+}
+
 /* raw drive and bias: only in expert mode, and only from USB */
 static int raw_ok(const char *what)
 {
@@ -282,6 +291,21 @@ int cmd_tx(int argc, char **argv)
 {
     int ok = 1;
 
+    if (argc == 1 && same_text(argv[0], "guard")) {
+        guard_state();
+        return CMD_OK;
+    }
+    if (argc == 1 && same_text(argv[0], "clear")) {    /* the latches (high SWR ...) */
+        int was = tx_guard_latched();
+
+        if (tx_guard_clear())
+            say("tx clear: not now; let go of the PTT and let the transmitter stop\n");
+        else if (was != TXG_OK)
+            say("tx clear: %s cleared\n", tx_guard_why_text(was));
+        else
+            say("tx clear: nothing latched\n");
+        return CMD_OK;
+    }
     if (argc == 2 && same_text(argv[0], "expert")) {
         int on = same_text(argv[1], "on");
 

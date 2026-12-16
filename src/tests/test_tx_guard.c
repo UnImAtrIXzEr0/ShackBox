@@ -281,6 +281,149 @@ static void power(void)
     CHECK(!tx_guard_expert());
 }
 
+/* |G| x 1023 for an SWR, worked here from (s - 1) / (s + 1) */
+#define G(s10) (1023 * ((s10) - 10) / ((s10) + 10))
+#define FORL 200                        /* a fair reading, well over the floor */
+
+/* @n passes of @g at @forl: how many of each event */
+static void passes(int g, int forl, int n, int *fold, int *trip)
+{
+    for (int i = 0; i < n; i++) {
+        int a = tx_guard_swr(g, forl);
+
+        *fold += a == TXG_SWR_FOLD;
+        *trip += a == TXG_SWR_TRIP;
+    }
+}
+
+static void swr(void)
+{
+    int fold = 0, trip = 0;
+    char t[64];
+
+    tx_guard_init();
+    /* the thresholds against SWR worked out independently: 3:1 is |G| 1/2,
+     * 5:1 is 2/3 */
+    CHECK_EQ(tx_guard_gamma_of(TX_GUARD_FOLD_SWR10), 1023 / 2);
+    CHECK_EQ(tx_guard_gamma_of(TX_GUARD_TRIP_SWR10), 1023 * 2 / 3);
+    CHECK_EQ(tx_guard_gamma_of(10), 0);
+    CHECK_EQ(tx_guard_gamma_of(5), 0);
+
+    /* not keyed: nothing counts */
+    passes(1023, FORL, 10, &fold, &trip);
+    CHECK_EQ(fold + trip, 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+
+    /* a matched load, and 2:1: nothing, for a long time */
+    tx_guard_keyed(1);
+    passes(0, FORL, 500, &fold, &trip);
+    passes(G(20), FORL, 500, &fold, &trip);
+    passes(G(29), FORL, 500, &fold, &trip);
+    CHECK_EQ(fold + trip, 0);
+    CHECK(!tx_guard_folded());
+
+    /* 3:1 spikes shorter than the fold time, between good readings: nothing */
+    for (int i = 0; i < 50; i++) {
+        passes(G(35), FORL, TX_GUARD_FOLD_PASSES - 1, &fold, &trip);
+        passes(G(15), FORL, 1, &fold, &trip);
+    }
+    /* 5:1 spikes, one pass each: nothing either */
+    for (int i = 0; i < 50; i++) {
+        passes(G(80), FORL, TX_GUARD_TRIP_PASSES - 1, &fold, &trip);
+        passes(G(12), FORL, 1, &fold, &trip);
+    }
+    CHECK_EQ(fold + trip, 0);
+    CHECK(!tx_guard_folded());
+
+    /* sustained 4:1: folds back once, after exactly the fold passes, and
+     * stays folded (drive at MIN) when it comes good again */
+    passes(G(40), FORL, TX_GUARD_FOLD_PASSES - 1, &fold, &trip);
+    CHECK_EQ(fold, 0);
+    passes(G(40), FORL, 1, &fold, &trip);
+    CHECK_EQ(fold, 1);
+    CHECK(tx_guard_folded());
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX power folded back:\nSWR above 3:1");
+    CHECK_EQ(tx_guard_drive_target(table_a, 100, -1), table_a[0]);
+    CHECK_EQ(tx_guard_drive_target(table_a, 100, 0xFF), table_a[0]);
+    passes(G(40), FORL, 200, &fold, &trip);
+    passes(G(11), FORL, 200, &fold, &trip);
+    CHECK_EQ(fold, 1);
+    CHECK_EQ(trip, 0);
+    CHECK(tx_guard_folded());
+    CHECK_EQ(tx_guard_latched(), TXG_OK);       /* folding is no latch */
+    tx_guard_keyed(0);
+
+    /* the next transmission starts with full drive again */
+    tx_guard_keyed(1);
+    CHECK(!tx_guard_folded());
+    CHECK(tx_guard_drive_target(table_a, 100, -1) > table_a[0]);
+
+    /* an open (|G| full): off after the trip passes, latched */
+    fold = trip = 0;
+    passes(1023, FORL, TX_GUARD_TRIP_PASSES - 1, &fold, &trip);
+    CHECK_EQ(trip, 0);
+    passes(1023, FORL, 1, &fold, &trip);
+    CHECK_EQ(trip, 1);
+    CHECK(tx_guard_folded());
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX off:\nhigh SWR (latched)");
+    passes(1023, FORL, 20, &fold, &trip);
+    CHECK_EQ(trip, 1);                          /* once */
+
+    /* latched: no keying, from any source, anywhere */
+    CHECK_EQ(tx_guard_clear(), -1);             /* still keyed */
+    tx_guard_keyed(0);
+    tx_guard_ptt(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_HIGH_SWR);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_HIGH_SWR);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\nhigh SWR (latched)");
+    CHECK_EQ(tx_guard_clear(), -1);             /* the PTT still held */
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR); /* letting go alone does not clear it */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_HIGH_SWR);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+
+    /* a 5:1 reading at or under the FORL floor never counts */
+    tx_guard_keyed(1);
+    fold = trip = 0;
+    passes(1023, TX_GUARD_FORL_MIN, 100, &fold, &trip);
+    passes(1023, 0, 100, &fold, &trip);
+    CHECK_EQ(fold + trip, 0);
+    /* ... and breaks a run: high, floor, high is not two in a row */
+    for (int i = 0; i < 50; i++) {
+        passes(1023, FORL, TX_GUARD_TRIP_PASSES - 1, &fold, &trip);
+        passes(1023, TX_GUARD_FORL_MIN, 1, &fold, &trip);
+    }
+    CHECK_EQ(fold + trip, 0);
+    /* recovery inside the run: 4:1, 4:1, good, 4:1, 4:1, good ... never folds */
+    for (int i = 0; i < 50; i++) {
+        passes(G(40), FORL, TX_GUARD_FOLD_PASSES - 1, &fold, &trip);
+        passes(0, FORL, 1, &fold, &trip);
+    }
+    CHECK_EQ(fold + trip, 0);
+    tx_guard_keyed(0);
+
+    /* no SWR calibration on the band: MIN from the first pass, no latch */
+    tx_guard_keyed(1);
+    fold = trip = 0;
+    passes(-1, FORL, 1, &fold, &trip);
+    CHECK_EQ(fold, 1);
+    CHECK(tx_guard_folded());
+    passes(-1, FORL, 100, &fold, &trip);
+    CHECK_EQ(fold, 1);
+    CHECK_EQ(trip, 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX power held at MIN:\nno SWR calibration");
+    tx_guard_keyed(0);
+}
+
 int main(void)
 {
     edges();
@@ -289,5 +432,6 @@ int main(void)
     not_amateur();
     keying();
     power();
+    swr();
     return check_done("test_tx_guard");
 }

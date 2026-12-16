@@ -1850,6 +1850,8 @@ static void tx_meters(void)
 #define PTT_DEBOUNCE_MS 20
 #define PTT_MAX_S       180
 
+static int ptt_down;                    /* the PTT held, debounced (ptt_poll) */
+
 static int ptt_poll(uint32_t now)
 {
     static int level, stable;
@@ -1861,6 +1863,7 @@ static int ptt_poll(uint32_t now)
         since = now;
     } else if (v != stable && now - since >= PTT_DEBOUNCE_MS * TICKS_PER_MS) {
         stable = v;
+        ptt_down = v;
         return v ? 1 : 0;               /* an edge: pressed, released */
     }
     return -1;
@@ -1873,6 +1876,8 @@ static int tx_poll(void)
     uint32_t now = ticks();
     int ptt = ptt_poll(now);
     static int by_ptt;
+
+    tx_guard_ptt(ptt_down);
 
     if (ptt == 1 && want < 0 && !radio_tx.on) {
         want = PTT_MAX_S;
@@ -1921,6 +1926,7 @@ static int tx_poll(void)
             memcpy(radio_tx.sub_rx, sublink_regs() + 0x20, sizeof radio_tx.sub_rx);
             LOGI("TX on: %lu.%06lu MHz, mode %d, drive %02x, %d s", (unsigned long)(radio.hz / 1000000),
                  (unsigned long)(radio.hz % 1000000), radio.mode, tx_drive_of(radio.band, radio_tx_power), want);
+            tx_guard_keyed(1);
             tx_on();
             radio_tx.band = radio.band;     /* for its meters afterwards (the SWR page) */
             radio_tx.hz = radio.hz;
@@ -1941,6 +1947,21 @@ static int tx_poll(void)
         return 0;
     }
     tx_meters();
+    {   /* SWR from this pass's FORL and REFL: fold back, or off (tx_guard.h) */
+        int f = radio_tx.now[0], r = radio_tx.now[1], g = radio_tx_gamma(radio.band, f, r);
+
+        switch (tx_guard_swr(g, f)) {
+        case TXG_SWR_TRIP:
+            LOGW("TX cut: SWR above 5:1 (|G| %d/1023, FORL %d REFL %d); latched: let go of PTT, then \"tx clear\"",
+                 g, f, r);
+            tx_cut = 1;
+            break;
+        case TXG_SWR_FOLD:
+            LOGW("TX power folded back to MIN: %s (|G| %d/1023, FORL %d REFL %d)",
+                 g < 0 ? "no SWR calibration on this band" : "SWR above 3:1", g, f, r);
+            break;
+        }
+    }
     {   /* still inside the band plan (the frequency waits while transmitting,
            so this is the belt to those braces) */
         int why = tx_guard_freq(radio.hz, radio.mode, tx_digital);
@@ -1980,6 +2001,7 @@ static int tx_poll(void)
     memcpy(radio_tx.sub_tx, sublink_regs() + 0x20, sizeof radio_tx.sub_tx);
     tx_off();
     radio_tx.on = 0;
+    tx_guard_keyed(0);
     radio_tx.ms = (now - radio_tx.t0) / TICKS_PER_MS;
     LOGI("TX off after %lu ms: FORL %d max %d, REFL %d max %d, IDL %d max %d (idle %d %d %d)",
          (unsigned long)radio_tx.ms, radio_tx.now[0], radio_tx.max[0], radio_tx.now[1], radio_tx.max[1],
