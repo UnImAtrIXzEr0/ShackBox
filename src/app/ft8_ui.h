@@ -11,7 +11,12 @@
  * waterfall picks the decode at that audio frequency; held, it hides the
  * waterfall (a row more; a tap on the bar left shows it); a tap on its
  * kHz scale sets the TX offset (the red mark). Transmit is ft8_tx.h's:
- * locked until the bench check. TUNE goes to the band's FT8 frequency. */
+ * locked until the bench check. TUNE goes to the band's FT8 frequency.
+ * Under the rows the slot bar: E or O (the slot now even or odd), its 15 s
+ * filling (green listening, grey decoding the last, red transmitting),
+ * the seconds left, the last slot's decodes and "GPS" (the slots timed by
+ * the GPS); in its place, amber, why nothing can be decoded (not USB, the
+ * squelch closed, no UTC time). */
 #ifndef FT8_UI_H
 #define FT8_UI_H
 

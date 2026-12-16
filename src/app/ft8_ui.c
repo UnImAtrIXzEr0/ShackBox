@@ -6,6 +6,7 @@
 #include "ft8_rx.h"
 #include "ft8_tx.h"
 #include "ft8_ui.h"
+#include "ft8_view.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
@@ -27,6 +28,13 @@
 #define WF_H    36
 #define WF_MS   100                     /* a row this often */
 #define SEL_BG  0x0E6A80                /* the row picked, as MEMORY's */
+/* the slot bar, under the rows: E/O, the 15 s, the countdown, the decodes, GPS */
+#define SB_PAR_X   6
+#define SB_TRACK_X 26
+#define SB_TRACK_W 72
+#define SB_INFO_X  104
+#define SB_SYNC_X  172
+#define SB_DECODE  0x8A94A4             /* the bar while decoding: grey */
 #define RGB565(r, g, b) (uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
 
 static uint16_t wf_px[WF_H * WF_W];
@@ -42,6 +50,7 @@ static const uint32_t ft8_hz[] = {
 static struct {
     lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *call[ROWS], *msg[ROWS];
     lv_obj_t *status, *tx_status, *freq, *mode, *wf, *mark, *scale[4], *bar, *scale_tap;
+    lv_obj_t *sb_par, *sb_par_t, *sb_track, *sb_fill, *sb_info, *sb_sync;   /* the slot bar */
     int top;
     void (*exit)(void);
     uint32_t seq_shown;
@@ -51,7 +60,8 @@ static struct {
     int mode_shown;
     TickType_t wf_at;
     int32_t floor10;                    /* the noise's level, tenths of a dB, 0 not yet */
-    char status_shown[64], tx_shown[64];
+    char status_shown[64], tx_shown[64], info_shown[24];
+    int problem_shown, par_shown, fill_shown, colour_shown;
 } f;
 
 static uint32_t tuned_hz(void)
@@ -272,6 +282,10 @@ static void layout(void)
             lv_obj_add_flag(f.row[r], LV_OBJ_FLAG_HIDDEN);
     }
     lv_obj_set_y(f.status, y0 + rows() * ROW_H + 2);
+    lv_obj_set_y(f.sb_par, y0 + rows() * ROW_H + 2);
+    lv_obj_set_y(f.sb_track, y0 + rows() * ROW_H + 6);
+    lv_obj_set_y(f.sb_info, y0 + rows() * ROW_H + 2);
+    lv_obj_set_y(f.sb_sync, y0 + rows() * ROW_H + 2);
     lv_obj_set_y(f.tx_status, y0 + rows() * ROW_H + 2);
     /* all of it drawn again: the rows moving left old pixels behind on the
      * radio (two rows over each other until the next decodes) [HW, 2026-12-15] */
@@ -292,6 +306,10 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     f.mode_shown = -1;
     f.sel_shown = -1;
     f.mark_shown = -1;
+    f.problem_shown = -1;
+    f.par_shown = -2;
+    f.fill_shown = -1;
+    f.colour_shown = -1;
     if (!palette[255])
         make_palette();
     memset(wf_px, 0, sizeof wf_px);
@@ -346,8 +364,28 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         f.msg[r] = ui_text(b, &ui_font_semi_14, UI_FG, "");       /* the message, right */
         lv_obj_align(f.msg[r], LV_ALIGN_RIGHT_MID, -6, 0);
     }
-    f.status = ui_text(root, &ui_font_semi_12, UI_DIM, "");
+    f.status = ui_text(root, &ui_font_semi_12, UI_AMBER, "");   /* why nothing is decoded */
     lv_obj_align(f.status, LV_ALIGN_TOP_LEFT, 8, top + strip + ROWS_WF * rh + 2);
+    /* the slot bar in its place, when decoding can go: placed by layout() */
+    f.sb_par = ui_box(root, SB_PAR_X, 0, 16, 15);
+    lv_obj_set_style_bg_opa(f.sb_par, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(f.sb_par, ui_c(UI_EDGE), 0);
+    lv_obj_set_style_radius(f.sb_par, 3, 0);
+    f.sb_par_t = ui_text(f.sb_par, &ui_font_semi_12, UI_FG, "");
+    lv_obj_center(f.sb_par_t);
+    f.sb_track = ui_box(root, SB_TRACK_X, 0, SB_TRACK_W, 8);
+    lv_obj_set_style_bg_opa(f.sb_track, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(f.sb_track, ui_c(UI_KEY), 0);
+    lv_obj_set_style_border_width(f.sb_track, 1, 0);
+    lv_obj_set_style_border_color(f.sb_track, ui_c(UI_EDGE), 0);
+    lv_obj_set_style_radius(f.sb_track, 2, 0);
+    f.sb_fill = ui_box(f.sb_track, 0, 0, 0, 8);
+    lv_obj_set_style_bg_opa(f.sb_fill, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(f.sb_fill, 2, 0);
+    f.sb_info = ui_text(root, &ui_font_semi_12, UI_DIM, "");
+    lv_obj_set_x(f.sb_info, SB_INFO_X);
+    f.sb_sync = ui_text(root, &ui_font_semi_12, UI_GREEN, "GPS");   /* the slots timed by the GPS */
+    lv_obj_set_x(f.sb_sync, SB_SYNC_X);
     f.tx_status = ui_text(root, &ui_font_semi_12, UI_AMBER, "");
     lv_obj_align(f.tx_status, LV_ALIGN_TOP_RIGHT, -(LV_HOR_RES - w), top + strip + ROWS_WF * rh + 2);
     f.top = top;
@@ -360,37 +398,78 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     ft8_rx_on(1);
 }
 
-static void status_text(char *t, int size)
-{
-    struct ft8_rx_status s;
-    char last[32] = "";
-
-    ft8_rx_status(&s);
-    if (s.last_n >= 0)
-        lv_snprintf(last, sizeof last, ", last %d in %lu.%lu s", s.last_n,
-                    (unsigned long)(s.last_ms / 1000), (unsigned long)(s.last_ms / 100 % 10));
-    if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
-        lv_snprintf(t, size, "FT8 is USB: press TUNE");
-    else if (!radio.squelch_open && !ft8_tx_on_air())
-        lv_snprintf(t, size, "The squelch is closed: SQL to 0");
-    else if (s.state == FT8_RX_NO_TIME)
-        lv_snprintf(t, size, "No UTC time: the GPS on");
-    else if (s.state == FT8_RX_WAITING)
-        lv_snprintf(t, size, "Waiting for a slot%s", last);
-    else if (s.state == FT8_RX_DECODING)
-        lv_snprintf(t, size, "Decoding %02lu:%02lu%s", (unsigned long)(s.slot_s / 60 % 60),
-                    (unsigned long)(s.slot_s % 60), last);
-    else
-        lv_snprintf(t, size, "%02lu:%02lu%s", (unsigned long)(s.slot_s / 60 % 60),
-                    (unsigned long)(s.slot_s % 60), last);
-}
-
 static void set_if(lv_obj_t *o, char *shown, const char *t)
 {
     if (strcmp(t, shown)) {
         strcpy(shown, t);
         lv_label_set_text(o, t);
     }
+}
+
+/* why nothing can be decoded into @t, 1; or 0: the slot bar */
+static int problem_text(char *t, int size, int32_t utc)
+{
+    if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
+        lv_snprintf(t, size, "FT8 is USB: press TUNE");
+    else if (!radio.squelch_open && !ft8_tx_on_air())
+        lv_snprintf(t, size, "The squelch is closed: SQL to 0");
+    else if (utc < 0)
+        lv_snprintf(t, size, "No UTC time: the GPS on");
+    else
+        return 0;
+    return 1;
+}
+
+static void show(lv_obj_t *o, int on)
+{
+    if (on)
+        lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* the slot bar (or, in its place, why there is none) */
+static void slot_bar(void)
+{
+    static const uint32_t colour[] = { UI_FAINT, UI_GREEN, SB_DECODE, UI_RED };   /* FT8_BAR_* */
+    struct ft8_rx_status s;
+    struct ft8_bar b;
+    int32_t utc = ft8_rx_utc_ms();
+    char t[64];
+    int problem;
+
+    ft8_rx_status(&s);
+    problem = problem_text(t, sizeof t, utc);
+    if (problem != f.problem_shown) {
+        f.problem_shown = problem;
+        show(f.status, problem);
+        show(f.sb_par, !problem);
+        show(f.sb_track, !problem);
+        show(f.sb_info, !problem);
+        show(f.sb_sync, !problem);
+    }
+    if (problem) {
+        set_if(f.status, f.status_shown, t);
+        return;
+    }
+    ft8_bar(utc, s.state, ft8_tx_on_air(), SB_TRACK_W, &b);
+    if (b.parity != f.par_shown) {
+        f.par_shown = b.parity;
+        lv_label_set_text(f.sb_par_t, b.parity < 0 ? "-" : b.parity ? "O" : "E");
+    }
+    if (b.fill != f.fill_shown) {
+        f.fill_shown = b.fill;
+        lv_obj_set_width(f.sb_fill, b.fill);
+    }
+    if (b.colour != f.colour_shown) {
+        f.colour_shown = b.colour;
+        lv_obj_set_style_bg_color(f.sb_fill, ui_c(colour[b.colour]), 0);
+    }
+    if (s.last_n >= 0)
+        lv_snprintf(t, sizeof t, "%ds  dec %d", b.left_s, s.last_n);
+    else
+        lv_snprintf(t, sizeof t, "%ds  dec -", b.left_s);
+    set_if(f.sb_info, f.info_shown, t);
 }
 
 void ft8_ui_update(void)
@@ -422,8 +501,7 @@ void ft8_ui_update(void)
         f.mark_shown = x;
         lv_obj_set_x(f.mark, WF_X + x);
     }
-    status_text(t, sizeof t);
-    set_if(f.status, f.status_shown, t);
+    slot_bar();
     ft8_tx_status(t, sizeof t);
     set_if(f.tx_status, f.tx_shown, t);
     seq = ft8_rx_seq();
