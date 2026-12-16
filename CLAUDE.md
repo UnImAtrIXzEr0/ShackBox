@@ -564,6 +564,26 @@ Licensing and release:
   screen sizes. Document the per-radio interface in docs/PORTING.md when it
   takes shape.
 
+- POTA/SOTA mode (added 2026-12-16, Bruce's request): one screen with a
+  POTA/SOTA switch, for both sides of the contact.
+  Activator: log contacts on the radio (the logbook crate already counts
+  POTA activations), show progress toward the 10 contacts a valid
+  activation needs, and save the ADIF log to the card's logs folder for
+  upload. Self-spot (park or summit, frequency, mode) to the POTA or SOTA
+  spot list over Wi-Fi; most users will have Wi-Fi only through a phone
+  hotspot, so make that the main way, and with no connection queue the
+  spot and send it when Wi-Fi comes back. To check: whether an APRS
+  spotting gateway exists for POTA/SOTA (spotting over the air; that
+  transmits, so it goes through the transmit switch, power cap and
+  watchdog), and whether log upload has an open API or stays a manual
+  ADIF upload.
+  Hunter: pull the live POTA or SOTA spot list over Wi-Fi, pick an
+  activator, and the radio tunes to that frequency and mode; log the
+  contact with the park or summit reference for the hunter's own awards.
+  Check each site's terms for automated spot reads and posts first.
+  Website: once this is built, running on the radio and tested, add it to
+  the feature list on shackbox.app (and the README), with its real status.
+
 - FPGA choice in the menu (added 2026-12-16, Bruce's request; Open705's
   FPGA support is already merged into ShackBox): a setting such as
   SET > Function > FPGA: Stock / Open705 (test). Today Open705's
