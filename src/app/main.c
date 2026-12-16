@@ -44,6 +44,7 @@
 #include "ids.h"
 #include "call_log.h"
 #include "memory.h"
+#include "sdcard.h"
 #include "call_ui.h"
 #include "dsp_files.h"
 #include "settings.h"
@@ -405,6 +406,7 @@ static void card_poll(void)
     call_log_poll();
     wifi_file_poll();
     memory_poll();
+    sdcard_poll();                      /* SET > SD Card's jobs */
 }
 
 
