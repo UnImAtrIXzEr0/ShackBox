@@ -148,7 +148,7 @@ TEST_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-built
 
 test:
 	@mkdir -p $(OUT)/test
-	@for t in $(TESTS); do \
+	@{ for t in $(TESTS); do \
 	    if $(HOSTCC) $(TEST_CFLAGS) tests/test_$$t.c tests/host/host.c lib/lib.c lib/json.c \
 	            -lm -o $(OUT)/test/test_$$t; then \
 	        (cd $(OUT)/test && ./test_$$t); s=$$?; \
@@ -156,7 +156,10 @@ test:
 	    else \
 	        echo "test_$$t: did not build, 1 checks, 1 failed"; \
 	    fi; \
-	done | awk '{ print } / checks, / { n += $$(NF-3); m += $$(NF-1) } \
+	done; \
+	python3 ../tools/test_release.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_release: stopped (status $$s), 1 checks, 1 failed"; \
+	} | awk '{ print } / checks, / { n += $$(NF-3); m += $$(NF-1) } \
 	    END { printf "all: %d checks, %d failed\n", n, m; exit m != 0 }'
 
 clean:
