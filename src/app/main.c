@@ -32,6 +32,7 @@
 #include "bt.h"
 #include "dig_rx.h"
 #include "ft8_rx.h"
+#include "aprs_rx.h"
 #include "gps.h"
 #include "refcal.h"
 #include "radio_ui.h"
@@ -251,12 +252,13 @@ static void gui_task(void *arg)
 }
 
 /* the receive audio (scope_rx.h), every 16 kHz sample, the radio task:
- * to the web page and to FT8 */
+ * to the web page, to FT8 and to APRS */
 static void audio_sample(int16_t s)
 {
     web_audio_sample(s);
     ft8_rx_sample(s);
     dig_rx_sample(s);
+    aprs_rx_sample(s);
 }
 
 static void info(void)
@@ -434,13 +436,14 @@ int main(void)
     voc_start();                        /* the vocoders' task (voc_cmd.c) */
     refcal_init();                      /* the reference's calibration (refcal.c) */
     ft8_rx_init();                      /* FT8 receive, idle until its page asks (ft8_rx.c) */
+    aprs_rx_init();                     /* APRS receive, the same (aprs_rx.c) */
     remote_task_extend(ui_commands, ui_n_commands, card_ready);
     remote_task_poll(card_poll);
     remote_add_link(&netcon_link);      /* the command line on the network too */
     for (int i = 0; i < WEB_BROWSERS; i++)
         remote_add_link(&web_links[i]); /* and on the web page */
     web_set_input(ui_remote_input);
-    scope_audio_sample = audio_sample;  /* the receive audio: the web page, FT8 */
+    scope_audio_sample = audio_sample;  /* the receive audio: the web page, FT8, APRS */
     remote_task_start(APP_NAME, info);
     vTaskStartScheduler();
     vAssertCalled(__FILE__, __LINE__);
