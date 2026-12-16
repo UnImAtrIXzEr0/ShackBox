@@ -1,0 +1,618 @@
+/* SSTV receive: see sstv_rx.h */
+#include <string.h>
+#include "FreeRTOS.h"
+#include "task.h"
+#include "semphr.h"
+#include "errors.h"
+#include "fat.h"
+#include "gps.h"
+#include "lib.h"
+#include "log.h"
+#include "open705_sstv.h"
+#include "radio.h"
+#include "recfile.h"
+#include "remote.h"
+#include "sd.h"
+#include "sstv_rx.h"
+
+#undef LOG_TAG
+#define LOG_TAG "sstv"
+
+#define RING_N  16384u                  /* 1 s of the 16 kHz feed */
+#define KEEP_N  (RING_N / 2)            /* fallen behind: this much kept */
+#define BLK     240                     /* 20 ms at 12 kHz to the decoder at a time */
+#define LEVEL_N 1200                    /* the level over 0.1 s */
+#define POLL_MS 20
+/* words: 8 kB. The deepest call, from the disassembly: sstv_task 128 bytes,
+ * o705_sstv_rx_push 160 (d8-d15 saved), then Decoder::demod 80, sinf 40
+ * and libm's rem_pio2_large 648 (768), or a callback's LOGI (on_end 32,
+ * log_write 504, vformat 96): about 1.1 kB, 1.4 kB with the VFP's context.
+ * The library's state is static (no big frame seen: its largest is 648
+ * bytes); each picture's end logs what was never used. */
+#define STACK   2048
+#define DATE    0x5B87                  /* 2025-12-07: without the GPS's date (as rec.c) */
+#define LBA_N   512                     /* VIEW: a file of this many clusters at most */
+
+static int16_t ring[RING_N];
+static volatile uint32_t ring_w;
+static int16_t blk[BLK];
+static struct sstv_rs rs;
+static TaskHandle_t task;
+static SemaphoreHandle_t lock;          /* pic[]'s pixels: the task's lines, the card's jobs */
+static uint8_t *pic;                    /* the task's (made, given back); the card's under the lock */
+static int clear_pending;               /* the task's: the picture to blank when the lock is free */
+static volatile int auto_save = 1;
+static int seconds[3];                  /* a picture of each mode (1, 2) takes: asked outside the callbacks */
+
+static struct {
+    int on;
+    uint32_t gen, clear;
+} want;
+
+/* shared: under a critical section */
+static struct sstv_status st;
+static const uint8_t *shown;            /* pic for the gui, while on */
+static struct sstv_file list[SSTV_LIST];
+static int asked;
+static char asked_name[13];
+
+/* the remote task's own */
+static uint32_t sstv_dir;               /* \IC-705\SSTV's cluster, 0 none */
+static int max_no;
+static uint32_t lba[LBA_N];
+static uint8_t sector[512] __attribute__((aligned(4)));
+static struct sstv_rd rd;
+
+void sstv_rx_sample(int16_t s)
+{
+    ring[ring_w % RING_N] = s;
+    __asm__ volatile("" ::: "memory");  /* the sample in place before the count */
+    ring_w++;
+}
+
+/* ------------------------------------------------------------ the decoder's side */
+
+/* the picture blanked, if the card does not have it now */
+static void try_clear(void)
+{
+    if (!clear_pending || xSemaphoreTake(lock, 0) != pdTRUE)
+        return;
+    if (pic)
+        sstv_bmp_blank(pic);
+    clear_pending = 0;
+    xSemaphoreGive(lock);
+    taskENTER_CRITICAL();
+    st.seq++;
+    taskEXIT_CRITICAL();
+}
+
+static uint32_t stack_free(void)
+{
+    return (uint32_t)uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t);
+}
+
+/* the decoder's events (from o705_sstv_rx_push, in the task) */
+static void on_start(int mode)
+{
+    taskENTER_CRITICAL();
+    st.state = SSTV_S_RX;
+    st.mode = mode;
+    st.seconds = mode == 1 || mode == 2 ? seconds[mode] : 0;
+    st.line = st.lines = st.missed = 0;
+    st.has = st.saved = 0;
+    st.name[0] = 0;
+    st.pictures++;
+    taskEXIT_CRITICAL();
+    clear_pending = 1;
+    try_clear();
+    LOGI("Martin M%d: a picture begins", mode);
+}
+
+static void on_line(int y, const uint8_t *rgb)
+{
+    int kept = 0;
+
+    if (y < 0 || y >= SSTV_H)
+        return;
+    if (xSemaphoreTake(lock, 0) == pdTRUE) {
+        if (pic) {
+            if (clear_pending) {
+                sstv_bmp_blank(pic);
+                clear_pending = 0;
+            }
+            sstv_line_565(rgb, sstv_row(pic, y), SSTV_W);
+            kept = 1;
+        }
+        xSemaphoreGive(lock);
+    }
+    taskENTER_CRITICAL();
+    st.line = y + 1;
+    st.lines++;
+    st.missed += !kept;
+    st.has |= kept;
+    st.saved = 0;                       /* saved part way: a later save has more */
+    st.seq++;
+    taskEXIT_CRITICAL();
+}
+
+static void ask_save_if(int lines)
+{
+    if (auto_save && lines >= SSTV_SAVE_MIN)
+        sstv_rx_ask(SSTV_J_SAVE, 0);
+}
+
+static void on_end(int lost)
+{
+    int lines, missed;
+
+    taskENTER_CRITICAL();
+    st.state = lost ? SSTV_S_LOST : SSTV_S_DONE;
+    lines = st.lines;
+    missed = st.missed;
+    st.stack_free = stack_free();
+    taskEXIT_CRITICAL();
+    LOGI("Martin M%d: %s, %d lines (%d not kept); %lu bytes of stack never used", st.mode,
+         lost ? "sync lost" : "done", lines, missed, (unsigned long)st.stack_free);
+    ask_save_if(lines);
+}
+
+/* the picture's buffer from the heap, once each time the page opens */
+static void take_memory(void)
+{
+    if (!pic && (pic = pvPortMalloc(SSTV_BMP_BYTES)) != 0) {
+        sstv_bmp_blank(pic);
+        LOGI("%u bytes of heap for the picture, %u left", (unsigned)SSTV_BMP_BYTES,
+             (unsigned)xPortGetFreeHeapSize());
+    }
+    taskENTER_CRITICAL();
+    shown = pic;
+    st.no_mem = !pic;
+    st.has = st.saved = 0;
+    st.name[0] = 0;
+    taskEXIT_CRITICAL();
+    if (!pic)
+        LOGW("no heap for the picture (%u bytes; %u free)", (unsigned)SSTV_BMP_BYTES,
+             (unsigned)xPortGetFreeHeapSize());
+}
+
+/* the page closed: the buffer back once no save waits for it */
+static void give_memory(void)
+{
+    int keep;
+
+    if (!pic)
+        return;
+    taskENTER_CRITICAL();
+    keep = want.on || (asked & SSTV_J_SAVE) || (st.busy & SSTV_J_SAVE);
+    if (!keep)
+        shown = 0;
+    taskEXIT_CRITICAL();
+    if (keep)
+        return;
+    xSemaphoreTake(lock, portMAX_DELAY);    /* any card job on it done */
+    vPortFree(pic);
+    pic = 0;
+    xSemaphoreGive(lock);
+    LOGI("the picture's heap given back");
+}
+
+static void start_decoding(void)
+{
+    take_memory();
+    radio_audio_use(RADIO_AUDIO_SSTV, 1);
+    sstv_rs_reset(&rs);
+    o705_sstv_rx_reset();
+    taskENTER_CRITICAL();
+    st.on = 1;
+    st.state = SSTV_S_WAIT;
+    st.mode = st.line = st.lines = st.missed = 0;
+    taskEXIT_CRITICAL();
+    clear_pending = 1;
+    try_clear();
+}
+
+static void stop_decoding(void)
+{
+    int rx, lines;
+
+    radio_audio_use(RADIO_AUDIO_SSTV, 0);
+    taskENTER_CRITICAL();
+    rx = st.state == SSTV_S_RX;
+    lines = st.lines;
+    st.on = 0;
+    if (rx)
+        st.state = SSTV_S_LOST;
+    st.stack_free = stack_free();
+    taskEXIT_CRITICAL();
+    o705_sstv_rx_reset();
+    if (rx)
+        ask_save_if(lines);             /* cut short by the page closing */
+    LOGI("stopped, %lu bytes of stack never used", (unsigned long)st.stack_free);
+}
+
+static void sstv_task(void *arg)
+{
+    uint32_t gen = 0, cleared = 0, r = 0;
+    uint64_t sum = 0;
+    int on = 0, ln = 0;
+
+    (void)arg;
+    portTASK_USES_FLOATING_POINT();     /* the decoder is built hard-float */
+    o705_sstv_rx_set(on_start, on_line, on_end);
+    seconds[1] = (int)o705_sstv_seconds(1);
+    seconds[2] = (int)o705_sstv_seconds(2);
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(POLL_MS));
+        if (want.gen != gen) {
+            int w, c;
+
+            taskENTER_CRITICAL();
+            gen = want.gen;
+            w = want.on;
+            c = want.clear != cleared;
+            cleared = want.clear;
+            taskEXIT_CRITICAL();
+            if (w && !on) {
+                start_decoding();
+                r = ring_w;             /* from now: nothing heard before */
+                sum = 0;
+                ln = 0;
+            } else if (!w && on) {
+                stop_decoding();
+            }
+            on = w;
+            if (c && on) {
+                o705_sstv_rx_reset();
+                taskENTER_CRITICAL();
+                st.state = SSTV_S_WAIT;
+                st.mode = st.line = st.lines = st.missed = 0;
+                st.has = st.saved = 0;
+                st.name[0] = 0;
+                taskEXIT_CRITICAL();
+                clear_pending = 1;
+            }
+        }
+        if (!on) {
+            give_memory();
+            continue;
+        }
+        try_clear();
+        {
+            uint32_t w = ring_w, lost = 0;
+            int n = 0;
+            int16_t y;
+
+            if (w - r > RING_N - BLK * 2) {     /* fallen behind: the oldest gone */
+                lost = w - r - KEEP_N;
+                r = w - KEEP_N;
+            }
+            while (r != w) {
+                if (!sstv_rs_put(&rs, ring[r++ % RING_N], &y))
+                    continue;
+                sum += (uint64_t)((int32_t)y * y);
+                if (++ln == LEVEL_N) {
+                    int db = sstv_db10((uint32_t)(sum / LEVEL_N));
+
+                    taskENTER_CRITICAL();
+                    st.level10 = db;
+                    taskEXIT_CRITICAL();
+                    sum = 0;
+                    ln = 0;
+                }
+                blk[n++] = y;
+                if (n == BLK) {
+                    o705_sstv_rx_push(blk, (uint32_t)n);
+                    n = 0;
+                }
+            }
+            if (n)
+                o705_sstv_rx_push(blk, (uint32_t)n);
+            if (lost) {
+                taskENTER_CRITICAL();
+                st.lost += lost;
+                taskEXIT_CRITICAL();
+            }
+        }
+    }
+}
+
+/* ------------------------------------------------------------ the gui's side */
+
+void sstv_rx_on(int on)
+{
+    if (on && !lock && !(lock = xSemaphoreCreateMutex())) {
+        LOGE("no room for the lock");
+        return;
+    }
+    if (on && !task && xTaskCreate(sstv_task, "sstv", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
+        task = 0;                       /* as dig and aprs: time-sliced with ft8 */
+        LOGE("no room for the decoder task");
+        return;
+    }
+    if (!task)
+        return;
+    taskENTER_CRITICAL();
+    want.on = on;
+    want.gen++;
+    taskEXIT_CRITICAL();
+}
+
+void sstv_rx_clear(void)
+{
+    taskENTER_CRITICAL();
+    want.clear++;
+    want.gen++;
+    taskEXIT_CRITICAL();
+}
+
+void sstv_rx_auto(int on)
+{
+    auto_save = on;
+}
+
+int sstv_rx_auto_on(void)
+{
+    return auto_save;
+}
+
+const uint8_t *sstv_rx_pixels(void)
+{
+    const uint8_t *p;
+
+    taskENTER_CRITICAL();
+    p = want.on ? shown : 0;
+    taskEXIT_CRITICAL();
+    return p;
+}
+
+void sstv_rx_status(struct sstv_status *out)
+{
+    taskENTER_CRITICAL();
+    *out = st;
+    taskEXIT_CRITICAL();
+}
+
+int sstv_rx_list(int i, struct sstv_file *out)
+{
+    int r = -1;
+
+    taskENTER_CRITICAL();
+    if (i >= 0 && i < st.n) {
+        *out = list[i];
+        r = 0;
+    }
+    taskEXIT_CRITICAL();
+    return r;
+}
+
+void sstv_rx_ask(int job, const char *name)
+{
+    taskENTER_CRITICAL();
+    asked |= job;
+    if (name)
+        format(asked_name, sizeof asked_name, "%s", name);
+    st.busy |= job;
+    taskEXIT_CRITICAL();
+}
+
+/* ------------------------------------------------------------ the card's side */
+
+static void note(int error, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+static void note(int error, const char *fmt, ...)
+{
+    char t[sizeof st.note];
+    va_list ap;
+
+    va_start(ap, fmt);
+    vformat(t, sizeof t, fmt, ap);
+    va_end(ap);
+    if (error)
+        LOGW("%s (%s)", t, error_name(error));
+    else
+        LOGI("%s", t);
+    taskENTER_CRITICAL();
+    memcpy(st.note, t, sizeof t);
+    st.error = error;
+    taskEXIT_CRITICAL();
+}
+
+/* the GPS's date and time if it has them */
+static void stamp(uint16_t *date, uint16_t *time)
+{
+    if (gps.time_ok && gps.year >= 2020 && gps.year < 2100) {
+        *date = rec_fat_date(gps.year, gps.month, gps.day);
+        *time = rec_fat_time(gps.hh, gps.mm, gps.ss);
+    } else {
+        *date = DATE;
+        *time = 0;
+    }
+}
+
+struct names {
+    int n;
+    struct sstv_file f[SSTV_LIST];
+};
+
+/* SSTV's files, the newest (highest number) SSTV_LIST kept */
+static void each(const char *name, uint32_t size, int is_dir, void *ctx)
+{
+    struct names *x = ctx;
+    int no = sstv_number(name), at;
+
+    if (is_dir || no < 0)
+        return;
+    if (no > max_no)
+        max_no = no;
+    for (at = 0; at < x->n && sstv_number(x->f[at].name) > no; at++)
+        ;
+    if (at >= SSTV_LIST)
+        return;
+    if (x->n < SSTV_LIST)
+        x->n++;
+    memmove(&x->f[at + 1], &x->f[at], (size_t)(x->n - 1 - at) * sizeof x->f[0]);
+    format(x->f[at].name, sizeof x->f[at].name, "%s", name);
+    x->f[at].bytes = size;
+}
+
+static void look(void)
+{
+    static struct names x;
+    uint32_t size;
+
+    x.n = 0;
+    max_no = 0;
+    if (fat_find_in(ic705_dir, SSTV_DIR, 1, &sstv_dir, &size))
+        sstv_dir = 0;                   /* none yet: made at the first save */
+    else
+        fat_dir(sstv_dir, each, &x);
+    taskENTER_CRITICAL();
+    memcpy(list, x.f, sizeof list);
+    st.n = x.n;
+    st.list_seq++;
+    st.looked = 1;
+    taskEXIT_CRITICAL();
+}
+
+static void save(void)
+{
+    uint16_t date, time;
+    uint32_t pictures;
+    char name[13];
+    int r, has, saved;
+
+    taskENTER_CRITICAL();
+    has = st.has;
+    saved = st.saved;
+    memcpy(name, st.name, sizeof name);
+    taskEXIT_CRITICAL();
+    if (!has) {
+        note(0, "Nothing to save");
+        return;
+    }
+    if (saved) {
+        note(0, "Saved already, as %s", name);
+        return;
+    }
+    stamp(&date, &time);
+    look();                             /* the folder, and the highest number, as they are now */
+    if (!sstv_dir && (r = fat_mkdir(ic705_dir, SSTV_DIR, date, time, &sstv_dir))) {
+        sstv_dir = 0;
+        note(r, "\\IC-705\\SSTV not made");
+        return;
+    }
+    if (max_no >= SSTV_MAX_NO) {
+        note(E_DIRFULL, "No names left: delete SSTV9999.BMP");
+        return;
+    }
+    sstv_name(name, max_no + 1);
+    xSemaphoreTake(lock, portMAX_DELAY);
+    if (!pic) {
+        xSemaphoreGive(lock);
+        note(0, "Nothing to save");
+        return;
+    }
+    taskENTER_CRITICAL();
+    pictures = st.pictures;
+    taskEXIT_CRITICAL();
+    r = fat_write(sstv_dir, name, pic, SSTV_BMP_BYTES, date, time);
+    xSemaphoreGive(lock);
+    if (r) {
+        note(r, r == E_DIRFULL ? "The SSTV folder is full" : "%s not written", name);
+        return;
+    }
+    taskENTER_CRITICAL();
+    if (st.pictures == pictures) {      /* the same picture still (a new one is not saved) */
+        st.saved = 1;
+        memcpy(st.name, name, sizeof name);
+    }
+    taskEXIT_CRITICAL();
+    note(0, "Saved %s", name);
+}
+
+static void view(const char *name)
+{
+    uint32_t cluster, size, spc, pictures;
+    int k, r = 0, got = SSTV_RD_MORE;
+
+    taskENTER_CRITICAL();
+    k = st.state == SSTV_S_RX;
+    pictures = st.pictures;
+    taskEXIT_CRITICAL();
+    if (k) {
+        note(0, "A picture is coming in: VIEW after it");
+        return;
+    }
+    if (sstv_number(name) < 0 || !sstv_dir || fat_find_in(sstv_dir, name, 0, &cluster, &size)) {
+        note(E_NOFILE, "%s not found", name);
+        return;
+    }
+    k = fat_map(cluster, size, lba, LBA_N, &spc);
+    if (k < 0) {
+        note(k, "%s not read", name);
+        return;
+    }
+    if ((uint64_t)k * spc * 512 < size) {
+        note(E_TOOBIG, "%s is too big to show", name);
+        return;
+    }
+    xSemaphoreTake(lock, portMAX_DELAY);
+    if (!pic) {
+        xSemaphoreGive(lock);
+        return;                         /* the page closed */
+    }
+    sstv_bmp_blank(pic);
+    sstv_rd_init(&rd);
+    for (uint32_t o = 0; o < size && got == SSTV_RD_MORE; o += 512) {
+        uint32_t s = o / 512;
+
+        if ((r = sd_read(lba[s / spc] + s % spc, 1, sector)))
+            break;
+        got = sstv_rd_feed(&rd, sector, size - o < 512 ? size - o : 512, pic);
+    }
+    xSemaphoreGive(lock);
+    taskENTER_CRITICAL();
+    if (st.pictures == pictures) {      /* not since replaced by a picture coming in */
+        st.state = SSTV_S_FILE;
+        st.mode = st.line = st.lines = st.missed = 0;
+        st.has = st.saved = 1;
+        format(st.name, sizeof st.name, "%s", name);
+    }
+    st.seq++;
+    taskEXIT_CRITICAL();
+    if (r)
+        note(r, "%s: the card failed", name);
+    else if (got == SSTV_RD_BAD)
+        note(0, "%s: not a BMP this can show", name);
+    else if (got == SSTV_RD_MORE)
+        note(0, "%s: cut short", name);
+    else
+        note(0, "%s, %d x %d", name, rd.w, rd.h);
+}
+
+void sstv_rx_poll(void)
+{
+    int job;
+    char name[13];
+
+    taskENTER_CRITICAL();
+    job = asked;
+    asked = 0;
+    memcpy(name, asked_name, sizeof name);
+    st.open = ic705_dir != 0;
+    taskEXIT_CRITICAL();
+    if (!job)
+        return;
+    if (!ic705_dir) {
+        note(E_NOCARD, "No card");
+    } else {
+        if (job & SSTV_J_SAVE)
+            save();
+        if (job & SSTV_J_VIEW)
+            view(name);
+        if (job & (SSTV_J_LOOK | SSTV_J_SAVE))
+            look();
+    }
+    taskENTER_CRITICAL();
+    st.busy = asked;                    /* anything asked meanwhile */
+    taskEXIT_CRITICAL();
+}

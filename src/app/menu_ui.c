@@ -21,6 +21,7 @@
 #include "aprs_ui.h"
 #include "bbs_ui.h"
 #include "hell_ui.h"
+#include "sstv_ui.h"
 #include "others_ui.h"
 #include "display_ui.h"
 #include "sdcard_ui.h"
@@ -329,7 +330,7 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
             P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC,
-            P_DVM, P_DVMODE, P_CS, P_DVMEM, P_DVSET, P_DVRPT, P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_BBS, P_HELL };
+            P_DVM, P_DVMODE, P_CS, P_DVMEM, P_DVSET, P_DVRPT, P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_BBS, P_HELL, P_SSTV };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI \
                     || (p) == P_DVM)
@@ -343,6 +344,7 @@ static const struct { const char *name, *what; enum page page; } digi_modes[] = 
     { "APRS", "receive, 144.390", P_APRS },
     { "BBS", "monitor, mail; TX locked", P_BBS },
     { "HELL", "Feld Hell receive", P_HELL },
+    { "SSTV", "Martin receive; send locked", P_SSTV },
 };
 #define N_DIGI ((int)(sizeof digi_modes / sizeof digi_modes[0]))
 
@@ -617,6 +619,12 @@ static void build_hell(void)
 {
     pg.root = frame(0, "HELL");
     hell_ui_build(pg.root, BAR_H, digi_exit);
+}
+
+static void build_sstv(void)
+{
+    pg.root = frame(0, "SSTV");
+    sstv_ui_build(pg.root, BAR_H, digi_exit);
 }
 
 static void build_audio(void)
@@ -1163,6 +1171,10 @@ int menu_ui_input(const struct input_event *e)
         hell_ui_dial(e->value);         /* MULTI: the tone, 10 Hz a step */
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_SSTV) {
+        sstv_ui_dial(e->value);         /* MULTI: the saved pictures, when viewing */
+        return 1;
+    }
     if (e->type == INPUT_DIAL)
         return 1;                       /* the other knobs: nothing under a page */
     if (e->type != INPUT_KEY)
@@ -1190,6 +1202,9 @@ int menu_ui_input(const struct input_event *e)
         else if (pg.at == P_WLAN) {
             if (!wifi_ui_back())        /* the list or the keyboard first */
                 want(P_SET);
+        } else if (pg.at == P_SSTV) {
+            if (!sstv_ui_back())        /* the saved pictures first */
+                want(P_DIGI);
         } else if (pg.at == P_FT8 || pg.at == P_CW || pg.at == P_RTTY || pg.at == P_APRS || pg.at == P_BBS ||
                    pg.at == P_HELL)
             want(P_DIGI);
@@ -1283,6 +1298,8 @@ void menu_ui_update(int dv)
             bbs_ui_closed();
         if (pg.at == P_HELL)
             hell_ui_closed();
+        if (pg.at == P_SSTV)
+            sstv_ui_closed();
         if (pg.at == P_METER)
             meter_ui_closed();
         if (pg.at == P_SWR)
@@ -1360,6 +1377,8 @@ void menu_ui_update(int dv)
                 build_bbs();
             else if (pg.at == P_HELL)
                 build_hell();
+            else if (pg.at == P_SSTV)
+                build_sstv();
             else if (pg.at == P_METER)
                 build_meter();
             else if (pg.at == P_SWR)
@@ -1436,6 +1455,8 @@ void menu_ui_update(int dv)
         bbs_ui_update();
     if (pg.at == P_HELL)
         hell_ui_update();
+    if (pg.at == P_SSTV)
+        sstv_ui_update();
     if (pg.at == P_METER)
         meter_ui_update();
     if (pg.at == P_SWR)
