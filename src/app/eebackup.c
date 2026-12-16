@@ -58,7 +58,7 @@ static int done, weekly_done;
 static unsigned todo;                   /* bit c: chip c's first copy; bit 2 + c: its weekly check */
 static int note;                        /* EEPROM.TXT, once both first copies are made */
 static uint32_t first_crc[2];
-static int wk_y, wk_m, wk_d;            /* the GPS date the weekly check took */
+static int wk_y, wk_m, wk_d;            /* the GPS date the weekly check took; wk_y 26 for 2026 */
 static TickType_t rested;               /* when the last slice ended */
 static int resting;                     /* the other tasks' turn, from @rested */
 static int no_room_said, room_wait;   /* no room for the buffer: asked again a second on */
@@ -327,10 +327,12 @@ int eebackup_poll(void)
         done = 1;
         plan_first();
     }
-    if (!weekly_done && gps.time_ok && gps.year >= 26 && gps.month >= 1 && gps.month <= 12 &&
-        gps.day >= 1 && gps.day <= 31) {
+    if (!weekly_done && gps.time_ok && gps.year >= 2026 && gps.year < 2100 && gps.month >= 1 &&
+        gps.month <= 12 && gps.day >= 1 && gps.day <= 31) {
         weekly_done = 1;
-        wk_y = gps.year, wk_m = gps.month, wk_d = gps.day;
+        /* gps.year is 2000 + (gps.h); wk_y the two digits, as the file
+         * names, days() and the FAT date (from 1980: + 20) take it */
+        wk_y = gps.year - 2000, wk_m = gps.month, wk_d = gps.day;
         todo |= 12u;
     }
     for (;;) {

@@ -51,6 +51,18 @@ static int exists(const char *name)
     return !fat_find_in(ic705_dir, name, 0, &cl, &size);
 }
 
+static uint8_t image[16 << 20];
+
+/* the FAT date of the directory entry named @name83 ("A261216 BIN"),
+ * wherever it is on the card image; -1 if there is none */
+static int entry_date(const char *name83)
+{
+    for (uint32_t i = 0; i + 32 <= sizeof image; i += 32)
+        if (!memcmp(image + i, name83, 11) && !(image[i + 11] & 0x10))
+            return image[i + 24] | image[i + 25] << 8;
+    return -1;
+}
+
 /* as after a restart */
 static void reboot(void)
 {
@@ -58,7 +70,6 @@ static void reboot(void)
     host_text_clear();
 }
 
-static uint8_t image[16 << 20];
 static uint8_t zeros[64 * 512] __attribute__((aligned(4)));
 static uint8_t ee[EEPROM_SIZE];
 static uint8_t got[CHIP_SIZE] __attribute__((aligned(4)));
@@ -194,10 +205,17 @@ int main(void)
 
     /* GPS date known, chip 0 changed: a dated copy of chip 0 only */
     reboot();
-    set_date(26, 12, 16);
+    set_date(2026, 12, 16);
     CHECK_EQ(eebackup_poll(), 0);
     CHECK(exists("A261216.BIN"));
     CHECK(!exists("B261216.BIN"));
+    /* the date as gps.c has it (year 2000 + ): "info" and the file's own
+     * FAT date say 2026-12-16 */
+    host_text_clear();
+    eebackup_info();
+    CHECK(host_text_has("GPS date 2026-12-16"));
+    CHECK(!host_text_has("202026"));
+    CHECK_EQ(entry_date("A261216 BIN"), (2026 - 1980) << 9 | 12 << 5 | 16);
     {
         uint32_t cl, size, bad = 0;
 
@@ -217,7 +235,7 @@ int main(void)
     reboot();
     ee[6000] ^= 0x11;                   /* 6000 >> 6 & 1 = 1: chip 1 */
     ee[5001] ^= 0x22;                   /* chip 0 */
-    set_date(26, 12, 19);
+    set_date(2026, 12, 19);
     CHECK_EQ(eebackup_poll(), 0);
     CHECK(!exists("A261219.BIN"));
     /* chip 1 has no dated copy yet, so it may be saved any day */
@@ -225,13 +243,13 @@ int main(void)
 
     /* 7 days after chip 0's copy, across the year end handled by days() */
     reboot();
-    set_date(26, 12, 23);
+    set_date(2026, 12, 23);
     CHECK_EQ(eebackup_poll(), 0);
     CHECK(exists("A261223.BIN"));
 
     /* unchanged a week later: nothing new */
     reboot();
-    set_date(26, 12, 31);
+    set_date(2026, 12, 31);
     CHECK_EQ(eebackup_poll(), 0);
     CHECK(!exists("A261231.BIN"));
     CHECK(!exists("B261231.BIN"));
@@ -239,13 +257,13 @@ int main(void)
     /* year boundary: 2027-01-02 is 10 days after 12-23; change chip 0 */
     reboot();
     ee[5002] ^= 0x33;
-    set_date(27, 1, 2);
+    set_date(2027, 1, 2);
     CHECK_EQ(eebackup_poll(), 0);
     CHECK(exists("A270102.BIN"));
 
     /* once a boot: the date moving on in the same boot does nothing more */
     ee[5003] ^= 0x44;
-    set_date(27, 1, 20);
+    set_date(2027, 1, 20);
     CHECK_EQ(eebackup_poll(), 0);
     CHECK(!exists("A270120.BIN"));
 
