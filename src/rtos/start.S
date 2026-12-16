@@ -58,7 +58,7 @@ reset:
     mov r0, #0x40000000             @ FPEXC.EN
     vmsr fpexc, r0
 
-    bl  mmu_on                      @ lib/mmu.c: caches on; the table is in .bss
+    bl  mmu_on                      @ lib/mmu.c: caches on; the table is in .bss (app.ld: at the top)
     bl  main
 2:  wfi
     b   2b

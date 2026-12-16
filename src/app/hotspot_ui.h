@@ -1,0 +1,31 @@
+/* MENU > HOTSPOT (hotspot_ui.c): the receive-only D-STAR hotspot's page
+ * (hotspot.h), on MENU's second page in the "DV GW" tile's place.
+ *
+ *                            HOTSPOT
+ *   LINK   LINKED  XRF012 C                         [ LINK ON ]
+ *          xrf012.xreflector.net 192.0.2.7          [ XRF012  ]
+ *   HEARD  W1AW /ID51            UR CQCQCQ          [ MOD C   ]
+ *          RPT1 XRF012 C   RPT2 XRF012 G            [ HOST    ]
+ *          MSG hello
+ *   RECENT 12:34:56  W1AW        12 s
+ *   TX locked (bench check first)
+ *   Receive only: ...                               [ return  ]
+ *
+ * LINK starts and ends the link (it needs My Call, SET > My Station);
+ * the reflector key opens a keyboard for "XRF" and three digits; MOD
+ * steps the module A..Z; HOST a keyboard for a host name or an IPv4
+ * address (empty: the reflector's xreflector.net name). Nothing on the
+ * page transmits: there is no PTT, no reply, no voice sent. */
+#ifndef HOTSPOT_UI_H
+#define HOTSPOT_UI_H
+
+#include "lvgl.h"
+
+/* the page under @root's title bar (@top high); @exit on its return key */
+void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void));
+void hotspot_ui_update(void);
+void hotspot_ui_closed(void);
+/* EXIT: the keyboard closed, 1; 0 if none was open */
+int hotspot_ui_back(void);
+
+#endif

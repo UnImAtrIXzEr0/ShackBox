@@ -42,6 +42,7 @@
 #include "dv_rpt_ui.h"
 #include "dv_reply_ui.h"
 #include "dtmf_ui.h"
+#include "hotspot_ui.h"
 #include "keys.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -261,7 +262,7 @@ static void on_icon_draw(lv_event_t *e)
 
 /* ------------------------------------------------------------ what the pages hold */
 
-enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD, A_AUDIO, A_RECORD, A_CS, A_DVMEM, A_REPLY, A_DTMF, A_PICTURE };
+enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD, A_AUDIO, A_RECORD, A_CS, A_DVMEM, A_REPLY, A_DTMF, A_PICTURE, A_HOTSPOT };
 
 struct tile_def {
     const char *name;
@@ -275,7 +276,7 @@ static const struct tile_def menu_tiles[2][10] = {
       { "SCAN", I_SCAN, A_SCAN }, { "MPAD", I_MPAD, A_MPAD }, { "RECORD", I_RECORD, A_RECORD },
       { "SET", I_SET, A_SET } },
     { { "DV MEMORY", I_DVMEM, A_DVMEM }, { "CS", I_CS, A_CS }, { "CD", I_CD, A_HISTORY },
-      { "DV A-RPLY", I_REPLY, A_REPLY }, { "DV GW", I_GW, A_NONE }, { "PICTURE", I_PICTURE, A_PICTURE },
+      { "DV A-RPLY", I_REPLY, A_REPLY }, { "DV GW", I_GW, A_HOTSPOT }, { "PICTURE", I_PICTURE, A_PICTURE },
       { "GPS", I_GPS, A_GPS }, { "DTMF", I_DTMF, A_DTMF }, { "DIGITAL", I_PRESET, A_DIGI },
       { "SET", I_SET, A_SET } },
 };
@@ -326,7 +327,7 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
             P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC,
-            P_DVM, P_DVMODE, P_CS, P_DVMEM, P_DVSET, P_DVRPT, P_REPLY, P_DTMF, P_PIC };
+            P_DVM, P_DVMODE, P_CS, P_DVMEM, P_DVSET, P_DVRPT, P_REPLY, P_DTMF, P_PIC, P_HOTSPOT };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI \
                     || (p) == P_DVM)
@@ -429,6 +430,7 @@ static void act(enum act a, const char *name)
     case A_REPLY: want(P_REPLY); break;
     case A_DTMF: want(P_DTMF); break;
     case A_PICTURE: want(P_PIC); break;
+    case A_HOTSPOT: want(P_HOTSPOT); break;
     default:
         lv_snprintf(t, sizeof t, "%s: not yet", name);
         menu_ui_note(t);
@@ -629,6 +631,13 @@ static void build_pic(void)
 {
     pg.root = frame(0, "PICTURE");
     pic_ui_build(pg.root, BAR_H, gps_exit);              /* back to MENU page 2, as GPS */
+}
+
+/* MENU > DV GW: the receive-only hotspot; its return: back to MENU's second page */
+static void build_hotspot(void)
+{
+    pg.root = frame(0, "HOTSPOT");
+    hotspot_ui_build(pg.root, BAR_H, gps_exit);
 }
 
 static void build_ft8(void)
@@ -1159,7 +1168,10 @@ int menu_ui_input(const struct input_event *e)
                 want(P_SET);
         } else if (pg.at == P_FT8 || pg.at == P_CW || pg.at == P_RTTY || pg.at == P_APRS)
             want(P_DIGI);
-        else if (pg.at == P_GPS || pg.at == P_DIGI || pg.at == P_CS || pg.at == P_DVMEM ||
+        else if (pg.at == P_HOTSPOT) {
+            if (!hotspot_ui_back())     /* the keyboard first */
+                want(P_MENU2);
+        } else if (pg.at == P_GPS || pg.at == P_DIGI || pg.at == P_CS || pg.at == P_DVMEM ||
                  pg.at == P_REPLY || pg.at == P_DTMF)
             want(P_MENU2);
         else if (pg.at == P_PIC) {
@@ -1270,6 +1282,8 @@ void menu_ui_update(int dv)
             dtmf_ui_closed();
         if (pg.at == P_PIC)
             pic_ui_closed();
+        if (pg.at == P_HOTSPOT)
+            hotspot_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1341,6 +1355,8 @@ void menu_ui_update(int dv)
                 build_dtmf();
             else if (pg.at == P_PIC)
                 build_pic();
+            else if (pg.at == P_HOTSPOT)
+                build_hotspot();
             else
                 build_list(pg.at);
         }
@@ -1411,4 +1427,6 @@ void menu_ui_update(int dv)
         dtmf_ui_update();
     if (pg.at == P_PIC)
         pic_ui_update();
+    if (pg.at == P_HOTSPOT)
+        hotspot_ui_update();
 }

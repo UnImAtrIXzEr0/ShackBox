@@ -25,6 +25,7 @@
 #include "call_log.h"
 #include "call_ui.h"
 #include "voc_cmd.h"
+#include "hotspot.h"
 #include "radio.h"
 #include "refcal.h"
 #include "watchdog.h"
@@ -375,6 +376,7 @@ const struct remote_command ui_commands[] = {
     { "ids", "[ID]", 0, "the ID database, " IDS_FILE ", or an ID in it (ids.c)", cmd_ids },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
+    { "hotspot", "", 0, "the receive-only D-STAR hotspot (MENU > DV GW): the link, the calls, its stack and the heap (hotspot.c)", cmd_hotspot },
     { "voc", "bench [N]|rx [clear]|frames [FIRST [N]]|play on|off|test|link [clear]", 1, "the vocoders on the ARM (all of them): bench, the frames received, the sound to the DSP, self-tests; the modes on the ARM (link) (voc_cmd.c)", cmd_voc },
 };
 const int ui_n_commands = sizeof ui_commands / sizeof ui_commands[0];

@@ -97,6 +97,11 @@ struct settings {
     uint8_t dv_rpt_shift;               /* DV Repeater Monitor: the input's shift, dv_rpt_shifts[] index */
     uint8_t dv_reply;                   /* Auto Reply: DV_REPLY_* (0 OFF); kept, nothing is sent */
     uint8_t dtmf_speed;                 /* DTMF speed: dtmf_speed_ms[] index (0 100 ms); nothing is sent */
+    /* MENU > HOTSPOT (app/hotspot.h), receive only. LINK itself is not
+     * kept: the link is made only when LINK is pressed */
+    char hs_ref[7];                     /* the DExtra reflector, "XRF012"; "" none */
+    uint8_t hs_mod;                     /* its module, 'A'..'Z'; 0: 'A' */
+    char hs_host[40];                   /* its host, a name or IPv4; "": the reflector's xreflector.net name */
 };
 
 /* the remote task, once the card is open: the newer good file, or the

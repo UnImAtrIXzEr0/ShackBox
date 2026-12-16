@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IC-705 hotspot</title>
+<style>
+body{margin:12px;background:#10141c;color:#ebebeb;font:14px/1.4 Consolas,monospace}
+h1{font-size:15px;margin:0 0 8px}.d{color:#96a0af}#cur{color:#6c6;min-height:1.4em;margin:6px 0}
+table{border-collapse:collapse}td,th{padding:2px 12px 2px 0;text-align:left;white-space:nowrap}th{color:#96a0af;font-weight:normal}
+</style></head><body>
+<h1>IC-705 D-STAR hotspot <span class="d">receive only, read only</span></h1>
+<div id="link">-</div><div id="cur"></div>
+<table><thead><tr><th>UTC</th><th>Call</th><th>UR</th><th>RPT1</th><th>RPT2</th><th>Src</th><th>Dur</th><th>Message</th></tr></thead>
+<tbody id="h"></tbody></table>
+<p class="d" id="st"></p>
+<script>
+// polls /hotspot.json (web.c, hotspot_json.h) every 1.5 s; the network's text goes in as text only
+let pw=sessionStorage.getItem('pw')||'';
+const $=i=>document.getElementById(i),call=c=>c.call+(c.sfx?' /'+c.sfx:'');
+function show(j){
+  let l=j.link+'  '+j.ref+' '+j.mod;
+  if(j.link==='linked')l+='  for '+Math.floor(j.for/60)+':'+String(j.for%60).padStart(2,'0');
+  if(j.why&&j.link!=='linked')l+='  ('+j.why+')';
+  $('link').textContent=l;
+  const c=j.cur;
+  $('cur').textContent=c?'ON AIR  '+call(c)+'  UR '+c.ur+'  '+c.r1+' / '+c.r2+'  '+c.dur+' s  '+c.msg:'';
+  const b=$('h');b.textContent='';
+  for(const r of j.heard){const w=b.insertRow();
+    for(const t of [r.utc,call(r),r.ur,r.r1,r.r2,r.src,r.dur+' s',r.msg])w.insertCell().textContent=t;}
+}
+async function poll(){
+  try{
+    const r=await fetch('/hotspot.json'+(pw?'?p='+encodeURIComponent(pw):''),{cache:'no-store'});
+    if(r.status===403){const p=prompt('IC-705 console password:');if(p!==null){pw=p;sessionStorage.setItem('pw',p);}}
+    else if(r.status===404)$('st').textContent='Hotspot not started: open MENU > DV GW on the radio';
+    else if(r.ok){show(await r.json());$('st').textContent='';}
+  }catch(e){$('st').textContent='the radio does not answer';}
+  setTimeout(poll,1500);
+}
+poll();
+</script></body></html>

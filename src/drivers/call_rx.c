@@ -4,6 +4,7 @@
  * count, which is odd while it changes. */
 #include "call_rx.h"
 #include "lib.h"
+#include "pins.h"
 
 #define ALIVE_MS 1500           /* no word of the call for this: over (the
                                    DSP says CI_ALIVE every 0.5 s) */
@@ -151,9 +152,11 @@ void call_rx_word(uint32_t w)
     message(msg + 2, n, msg[1]);
 }
 
-/* Messages from the ARM's own receivers (modes/m17.c: another task),
- * handled in call_rx_poll() by the task that handles the DSP's: one
- * writer, one reader. */
+/* Messages from the ARM's own receivers (modes/m17.c: another task) and
+ * the hotspot (app/hotspot.c: a third), handled in call_rx_poll() by the
+ * task that handles the DSP's: one reader, writers in more than one task,
+ * so a message is put with interrupts off (no task switch in between; at
+ * most POST_MAX bytes copied). */
 #define POST_N 8
 static struct {
     uint8_t type, n;
@@ -163,13 +166,21 @@ static volatile uint32_t post_wr, post_rd;
 
 int call_rx_post(int type, const uint8_t *p, int n)
 {
-    if (post_wr - post_rd >= POST_N || n > POST_MAX)
+    uint32_t irq;
+
+    if (n < 0 || n > POST_MAX)
         return 0;
+    irq = pins_irq_off();
+    if (post_wr - post_rd >= POST_N) {
+        pins_irq_restore(irq);
+        return 0;
+    }
     posted[post_wr % POST_N].type = (uint8_t)type;
     posted[post_wr % POST_N].n = (uint8_t)n;
     memcpy(posted[post_wr % POST_N].p, p, (unsigned)n);
     __asm__ volatile("dmb" ::: "memory");
     post_wr++;
+    pins_irq_restore(irq);
     return 1;
 }
 
