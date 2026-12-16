@@ -46,7 +46,10 @@
 #define C_PEAK3D 0xFFD820               /* the 3D view's peak trace (auto look) */
 
 static uint16_t spec_px[W * MAXR] __attribute__((aligned(4)));
-static uint16_t wf_px[W * MAXR] __attribute__((aligned(4)));
+/* the waterfall's pixels: in the RAM under the program (app.ld .lowram,
+ * not cleared at start), out of the 6 MB, which has no room for them;
+ * ui_scope_create() fills them all before the canvas is first drawn */
+static uint16_t wf_px[W * MAXR] __attribute__((section(".lowram"), aligned(4)));
 /* the 3D view's sweeps (scope3d.h): kept in every view, so it starts with
  * a history; it draws into spec_px */
 static struct scope3d hist3d;
