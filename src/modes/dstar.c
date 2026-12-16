@@ -40,6 +40,7 @@
 #endif
 
 struct dstar_stats dstar_stats;
+void (*dstar_tap)(int what, const uint8_t *p, int n);
 
 /* ---- receiving ---- */
 
@@ -58,6 +59,8 @@ static void call_begin(void)
         dstar_stats.calls++;
         memset(sent, 0, sizeof sent);
         dv_call_begin(DV_MODE_DSTAR);
+        if (dstar_tap)
+            dstar_tap(DSTAR_TAP_BEGIN, 0, 0);
     }
     last_frame = now;
 }
@@ -67,6 +70,8 @@ static void call_end(void)
     if (active) {
         active = 0;
         dv_call_end();
+        if (dstar_tap)
+            dstar_tap(DSTAR_TAP_END, 0, 0);
     }
 }
 
@@ -93,6 +98,13 @@ static void take_header(void)
 
     if (!active)
         return;
+    if (dstar_tap) {
+        uint8_t h[1 + DSTAR_HEADER_BYTES];
+
+        h[0] = drx.header_ok;
+        memcpy(&h[1], drx.header, DSTAR_HEADER_BYTES);
+        dstar_tap(DSTAR_TAP_HEADER, h, sizeof h);
+    }
     dstar_field(&drx.header[DSTAR_H_MY1], 8, c);
     field(DV_T_SRC, c);
     dstar_field(&drx.header[DSTAR_H_MY2], 4, c);
@@ -124,6 +136,13 @@ static void on_voice(void)
             take_header();
     }
     last_frame = now;
+    if (dstar_tap) {                    /* the frame as it came: drx.buf is still its 96 bits */
+        uint8_t f[1 + DSTAR_FRAME_BITS / 8];
+
+        f[0] = (uint8_t)n;
+        memcpy(&f[1], drx.buf, DSTAR_FRAME_BITS / 8);
+        dstar_tap(DSTAR_TAP_FRAME, f, sizeof f);
+    }
     if (dv_voice)
         dv_voice(2, drx.voice, 9);
     dstar_stats.voice++;
