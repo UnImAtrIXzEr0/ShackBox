@@ -23,6 +23,7 @@
 #include "ft8_ui.h"
 #include "meter_ui.h"
 #include "swr_ui.h"
+#include "log_ui.h"
 #include "keys.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -278,6 +279,7 @@ static const char *const set_groups[] = {
 #define SET_OTHERS 12                   /* "Others": its page (P_OTHERS, others_ui.c) */
 #define SET_DISP 7                      /* "Display": its page (P_DISP, display_ui.c) */
 #define SET_SD 11                       /* "SD Card": its page (P_SD, sdcard_ui.c) */
+#define SET_LOG 5                       /* "QSO/RX Log": its page (P_LOG, log_ui.c) */
 
 /* the QUICK MENU's items */
 enum { Q_HISTORY, Q_CALL, Q_N };
@@ -285,13 +287,14 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 /* ------------------------------------------------------------ the pages */
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
-            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_MPAD };
+            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_MPAD, P_LOG };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC)
 
 /* the SET groups that open a page of their own: their EXIT is back to SET */
 static const struct { int group; enum page page; } set_pages[] = {
     { SET_WLAN, P_WLAN }, { SET_BATT, P_BATT }, { SET_BT, P_BT }, { SET_OTHERS, P_OTHERS }, { SET_DISP, P_DISP }, { SET_SD, P_SD },
+    { SET_LOG, P_LOG },
 };
 
 static enum page set_page(int group)
@@ -527,6 +530,19 @@ static void build_sd(void)
 {
     pg.root = frame(0, "SD CARD");
     sdcard_ui_build(pg.root, BAR_H, wlan_exit);         /* its return: back to SET */
+}
+
+/* QSO/RX Log's VIEW: the RX HISTORY, the menu closed (as the CD tile) */
+static void log_view(void)
+{
+    close_all();
+    call_ui_history_open();
+}
+
+static void build_log(void)
+{
+    pg.root = frame(0, "QSO/RX LOG");
+    log_ui_build(pg.root, BAR_H, wlan_exit, log_view);  /* its return: back to SET */
 }
 
 static void build_batt(void)
@@ -886,6 +902,8 @@ void menu_ui_update(int dv)
             swr_ui_closed();
         if (pg.at == P_MPAD)
             mpad_ui_closed();
+        if (pg.at == P_LOG)
+            log_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -923,6 +941,8 @@ void menu_ui_update(int dv)
                 build_swr();
             else if (pg.at == P_MPAD)
                 build_mpad();
+            else if (pg.at == P_LOG)
+                build_log();
             else
                 build_list(pg.at);
         }
@@ -959,4 +979,6 @@ void menu_ui_update(int dv)
         swr_ui_update();
     if (pg.at == P_MPAD)
         mpad_ui_update();
+    if (pg.at == P_LOG)
+        log_ui_update();
 }
