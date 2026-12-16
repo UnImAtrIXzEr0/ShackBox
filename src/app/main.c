@@ -52,6 +52,7 @@
 #include "sdcard.h"
 #include "audio_ui.h"
 #include "rec.h"
+#include "pic.h"
 #include "call_ui.h"
 #include "dsp_files.h"
 #include "display.h"
@@ -313,6 +314,7 @@ void app_switch_off(void)
         mpad_flush();                   /* ... or a memo */
         dtmf_flush();                   /* ... or a DTMF channel */
         rec_flush();                    /* a recording: ended and kept */
+        pic_flush();                    /* a D-STAR capture: the same */
     }
     for (int i = 0; i < LCD_W * LCD_H; i++)
         FB[i] = 0;
@@ -331,6 +333,7 @@ void app_leaving(void)
     mpad_flush();
     dtmf_flush();
     rec_flush();
+    pic_flush();
 }
 
 static void power_task(void *arg)
@@ -465,6 +468,7 @@ static void card_poll(void)
     dtmf_poll();
     sdcard_poll();                      /* SET > SD Card's jobs */
     rec_poll();                         /* MENU > RECORD: the recording to the card */
+    pic_poll();                         /* MENU > PICTURE: D-STAR calls with data to the card */
 }
 
 
@@ -481,6 +485,7 @@ int main(void)
     xTaskCreate(gui_task, "gui", 8192, 0, 2, 0);
     xTaskCreate(power_task, "power", 512, 0, 3, 0);
     xTaskCreate(dsp_task, "dsp", 1024, 0, 1, 0);
+    pic_init();                         /* D-STAR calls with data kept (pic.c), before the radio runs */
     voc_start();                        /* the vocoders' task (voc_cmd.c) */
     refcal_init();                      /* the reference's calibration (refcal.c) */
     ft8_rx_init();                      /* FT8 receive, idle until its page asks (ft8_rx.c) */
