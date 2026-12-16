@@ -1,0 +1,127 @@
+# The MENU pages: how each opens, and the way back
+
+Every page has a return key on screen, and EXIT does the same as that key.
+Pressing EXIT again and again always ends on the radio's screen, in four
+presses at most (DV MODE > DV MODES > SET > MENU > the radio).
+
+Where EXIT and each return key go is set in one table,
+`src/app/menu_nav.c`. Both call the same function (`go_back()` in
+`menu_ui.c`), so they cannot disagree. `src/tests/test_menu_nav.c` walks the
+table and checks:
+- from every page, EXIT reaches the radio's screen without going round in a
+  circle;
+- every SET group and DIGITAL mode opens a page, and that page goes back to
+  its list, landing on the row it was opened from;
+- every page can be opened from somewhere and has a name.
+
+On the radio, the console's `ui page` reports which page is open (and
+whether a popup is over it). The nightly UI test uses this.
+
+**Before EXIT goes back a page, it first closes whatever is on top of it:**
+- a popup over the page: the FUNCTION key's popup, or DV My Station's entry;
+- the TIME SET offset being edited;
+- a page's own keyboard, list or viewer: MY STATION, CS, DTMF's keypad, WLAN,
+  HOTSPOT, SSTV's saved pictures, PICTURE's viewer.
+
+Keys marked "not yet" or "locked" give a short note when touched. As of
+2026-12-16, no key or row on these pages does nothing silently.
+
+## MENU, lists and popups
+
+| Page | How it opens | Return key | EXIT | Rows/keys not there yet |
+|---|---|---|---|---|
+| MENU 1 / 2 | MENU key; MENU or the dial: the other page | bottom right | radio | VOICE tile (dim, "not yet") |
+| SET | MENU > SET (either page); MENU key on QUICK | right column, bottom | MENU 1 | none: every group opens something |
+| QUICK MENU | QUICK key (again: closed) | right column | radio | in non-DV modes: one row, "not yet in this mode" |
+| FUNCTION | SET > Function | right column | SET (Function row) | Beep Level, Screen Capture (greyed, "not yet") |
+| TIME SET | SET > Time Set | right column | SET (Time Set row); while editing: stops editing | NTP ("not yet"); clock rows are read-only (note) |
+| DV MODES | SET > DV Modes | right column | SET (DV Modes row) | |
+| DV MY STATION | SET > DV My Station | right column | SET (its row); entry open: closes it | |
+| DIGITAL | MENU 2 > DIGITAL | right column | MENU 2 | |
+| Popups on the radio's screen (MODE, FILTER, SPAN, TS, BAND, FUNCTION, MULTI, SCOPE VIEW) | their keys or touches | card bottom right | closes it | |
+
+## Pages from MENU
+
+| Page | How it opens | Return key | EXIT | Rows/keys not there yet |
+|---|---|---|---|---|
+| MEMORY | MENU 1 > MEMORY | right column | MENU 1 | tone/offset (not built) |
+| SCAN | MENU 1 > SCAN; SCAN key | right column | MENU 1 (a scan runs on the radio's screen; any key stops it) | |
+| MPAD | MENU 1 > MPAD; MPAD key | right column | MENU 1 | |
+| METER | MENU 1 > METER | right column | MENU 1 | |
+| SWR | MENU 1 > SWR | right column | MENU 1 | sweep keys TX-locked (note) |
+| AUDIO | MENU 1 > AUDIO | right column | MENU 1 | |
+| RECORD | MENU 1 > RECORD | right column | MENU 1 | |
+| SCOPE | MENU 1 > SCOPE | (closes the menu) | | |
+| DV MEMORY | MENU 2 > DV MEMORY | right column | MENU 2 | |
+| CS | MENU 2 > CS | right column | MENU 2; keyboard or RX>CS list first | |
+| CD (RX HISTORY) | MENU 2 > CD; QUICK > RX History | its own | radio | |
+| DV AUTO REPLY | MENU 2 > DV A-RPLY | bottom right | MENU 2 | TX-locked text |
+| HOTSPOT | MENU 2 > DV GW | right | MENU 2; keyboard first | TX-locked text |
+| PICTURE | MENU 2 > PICTURE | right column | MENU 2; viewer first | "TX locked" tile |
+| GPS | MENU 2 > GPS | bottom left | MENU 2 | |
+| DTMF | MENU 2 > DTMF | bottom right | MENU 2; keypad first | SEND TX-locked (note). The return key stays visible with the keypad open and leaves without keeping the edit |
+
+## SET groups
+
+Each of these goes back to SET, landing on its own row.
+
+| Page | How it opens | Return key | EXIT | Rows/keys not there yet |
+|---|---|---|---|---|
+| TONE CONTROL/TBW | SET > Tone Control/TBW | bottom right | SET | |
+| MY STATION | SET > My Station | bottom right | SET; keyboard first | |
+| DV SET | SET > DV Set | right | SET | code squelch (greyed, "not yet") |
+| DV REPEATER MONITOR | SET > DV Repeater Monitor Set | bottom right | SET | |
+| QSO/RX LOG | SET > QSO/RX Log | bottom right | SET | |
+| CONNECTORS | SET > Connectors | right | SET | |
+| DISPLAY | SET > Display | bottom right | SET | |
+| BLUETOOTH SET | SET > Bluetooth Set | bottom right | SET | pairing new devices: "not yet" (pair in stock firmware) |
+| WLAN SET | SET > WLAN Set | bottom right | SET; list or keyboard first | |
+| SD CARD | SET > SD Card | bottom right | SET | keys greyed while busy or without a card (the status line says why) |
+| OTHERS | SET > Others | bottom right | SET | Touch Cal., Clone, Reset ("not yet" labels) |
+| BATTERY | SET > Battery | bottom right | SET | |
+| REF ADJUST | SET > Function > REF Adjust | bottom left | FUNCTION | |
+| DV MODE (a mode) | SET > DV Modes > a mode | right | DV MODES (its row) | |
+
+## MENU 2 > DIGITAL
+
+Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
+
+| Page | DIGITAL row | Return key | EXIT | Rows/keys not there yet |
+|---|---|---|---|---|
+| FT8 | 0 | right column | DIGITAL | CQ / REPLY TX-locked (note) |
+| CW | 1 | right column | DIGITAL | |
+| RTTY | 2 | right column | DIGITAL | |
+| WSPR | 3 | right column | DIGITAL | |
+| APRS | 4 | right column | DIGITAL | |
+| BBS | 5 | right column | DIGITAL | "BBS OFF" TX-locked |
+| HELL | 6 | right column | DIGITAL | TX-locked text |
+| SSTV | 7 | right column | DIGITAL; saved pictures first | "TX locked" tile |
+| HOME | 8 | bottom right | DIGITAL | |
+| CLOCK | 9 | bottom right | the radio (straight back, by design) | |
+
+## Keys on the radio's screen
+
+| Key | What it does |
+|---|---|
+| MENU / QUICK / FUNCTION / M.SCOPE / EXIT | MENU, QUICK MENU, the FUNCTION popup, the scope on or off; EXIT closes a popup, otherwise hides the scope |
+| SCAN, MPAD | open the SCAN and MPAD pages |
+| RIT, MULTI push, AF push, MIC UP/DN | RIT, the MULTI popup, RF/SQL, a tuning step |
+| SPEECH, CALL, TWIN PBT push, MIC V/M, MIC 4th key | "not yet" note |
+| AUTO TUNE, XFC, VOX | transmit features: refused, locked |
+
+## Bluetooth Set's loose ends (2026-12-16)
+
+**Fixed:**
+- The paired list showed only three devices, so a fourth (for example the
+  Inrico mic, once it is paired) could not be picked. The MAIN dial now
+  scrolls the list.
+- Touching the headset that is already connected did nothing; it now says so.
+- Picking a headset while Bluetooth is OFF said "Connecting..."; it now says
+  Bluetooth is OFF.
+- The pairing line now gives a note when touched.
+- `bt st` now reports the AF Output choice.
+- A connect with no answer now logs one line instead of three.
+
+**Still open:**
+- Pairing new devices: the module's commands for it are not known.
+- The Inrico mic's PTT is untested until it is paired in the stock firmware.
