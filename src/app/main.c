@@ -55,6 +55,7 @@
 #include "display.h"
 #include "display_ui.h"
 #include "apo.h"
+#include "dvmode_ui.h"
 #include "passband.h"
 #include "settings.h"
 #include "sublink.h"
@@ -436,6 +437,7 @@ static void card_ready(void)
     radio_ssb_lpf = passband_lpf_hz(s.ssb_lpf);
     radio_want_passband = 1;
     apo_load(s.apo_min);                /* SET > Function > Auto Power OFF (apo.h) */
+    dvmode_ui_load(&s);                 /* SET > DV Modes: the receive filters (dvmode_ui.h) */
     dsp_files_load();                   /* first: the dsp task waits for it */
     ui_cmd_started();
     call_log_load();
