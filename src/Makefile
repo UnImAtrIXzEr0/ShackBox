@@ -188,6 +188,8 @@ test:
 	done; \
 	python3 ../tools/test_release.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_release: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_shackbox_setup.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_shackbox_setup: stopped (status $$s), 1 checks, 1 failed"; \
 	} | awk '{ print } / checks, / { n += $$(NF-3); m += $$(NF-1) } \
 	    END { printf "all: %d checks, %d failed\n", n, m; exit m != 0 }'
 
