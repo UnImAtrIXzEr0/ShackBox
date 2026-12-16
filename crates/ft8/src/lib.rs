@@ -5,6 +5,8 @@
 //! - this module: CRC-14, the (174,91) LDPC code, and the 79 channel
 //!   symbols of a payload.
 //! - [`ldpc`]: belief-propagation decoding.
+//! - [`rx`]: the receiver; [`ft4`]: FT4 (the same code and messages,
+//!   4-GFSK, 7.5 s cycles), receive only.
 //!
 //! FT8 is 8-FSK at 6.25 baud (0.16 s a symbol, tones 6.25 Hz apart, 50 Hz
 //! wide), in 15-second slots that start on a multiple of 15 s of UTC time.
@@ -18,6 +20,7 @@
 //! `no_std`, no allocation.
 #![cfg_attr(not(test), no_std)]
 
+pub mod ft4;
 pub mod ldpc;
 pub mod message;
 pub mod modulator;

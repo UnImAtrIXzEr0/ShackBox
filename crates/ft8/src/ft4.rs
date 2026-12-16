@@ -1,0 +1,250 @@
+//! FT4: the contest mode beside FT8. Receive only here.
+//!
+//! From Franke, Somerville and Taylor, "The FT4 and FT8 Communication
+//! Protocols", QEX July/August 2020 (sections 4 and 5, Tables 3 and 4,
+//! Appendix A):
+//!
+//! - the same 77-bit messages, CRC-14 and LDPC (174,91) code as FT8;
+//! - for FT4 only, the 77 message bits are XORed with a published
+//!   pseudo-random sequence before the CRC and parity are computed, and
+//!   the receiver XORs again to restore them ([`SCRAMBLE`]);
+//! - 4-tone continuous-phase FSK, two code bits a symbol by the Gray code
+//!   of Table 3 (00, 01, 11, 10 for tones 0..3), symbol length T = 0.048 s
+//!   (576 samples at 12 kHz), modulation index 1 (tones 20.833 Hz apart),
+//!   Gaussian-smoothed frequency pulses with BT = 1;
+//! - 87 data symbols in three groups of 29, four different 4x4 Costas
+//!   arrays, and a ramp symbol R of tone 0 at each end:
+//!   R S1 MA S2 MB S3 MC S4 R, 105 symbols (5.04 s).
+//!
+//! Not in the paper, and taken from elsewhere:
+//! - the 7.5 s T/R cycle: the WSJT-X User Guide ("FT4 is faster still
+//!   (7.5 s T/R sequences)") and kgoba/ft8_lib (MIT, `FT4_SLOT_TIME`);
+//! - the bit order within a symbol (the first of each pair of code bits is
+//!   the left one of Table 3's pairs) is our reading of the paper, checked
+//!   against kgoba/ft8_lib's `ft4_encode` (MIT), as are the Costas arrays,
+//!   Gray code and sequence above (all the same there);
+//! - **assumed**: the transmission starts 0.5 s into the cycle, as FT8's
+//!   does (the paper gives 0.5 s for FT8); the receiver searches from 1 s
+//!   early to 1.5 s late, so this only shifts the reported time.
+//!
+//! The decoder has been tested only against our own synthesised signals,
+//! never against a real FT4 transmission or recording.
+
+use crate::rx::{frames_for, samples_for, Proto, Rx, MAX_SYMBOLS};
+
+/// Channel symbols in a transmission.
+pub const SYMBOLS: usize = 105;
+/// Samples in a symbol at 12 kHz (T = 0.048 s).
+pub const SYMBOL_SAMPLES: usize = 576;
+/// Tone spacing, Hz: 12000 / 576.
+pub const TONE_HZ: f32 = 12_000.0 / SYMBOL_SAMPLES as f32;
+/// The T/R cycle, milliseconds.
+pub const SLOT_MS: u32 = 7_500;
+
+/// The four Costas arrays (QEX 2020, section 4).
+pub const COSTAS: [[u8; 4]; 4] = [[0, 1, 3, 2], [1, 0, 2, 3], [2, 3, 1, 0], [3, 2, 0, 1]];
+/// Where each starts in the 105 symbols: after the ramp, and after each
+/// group of 29 data symbols.
+pub const SYNC_AT: [usize; 4] = [1, 34, 67, 100];
+/// Code bits (two, as a number) to tone (QEX 2020, Table 3).
+pub const GRAY: [u8; 4] = [0, 1, 3, 2];
+
+/// The pseudo-random sequence XORed into the 77 message bits (QEX 2020,
+/// Appendix A), MSB first; the last three bits of the tenth byte are not
+/// message bits and are zero.
+pub const SCRAMBLE: [u8; 10] = [0x4A, 0x5E, 0x89, 0xB4, 0xB0, 0x8A, 0x79, 0x55, 0xBE, 0x28];
+
+/// The channel symbol carrying data symbol `k` (0..87).
+pub fn data_symbol(k: usize) -> usize {
+    // R and S1 first, then four sync symbols after every 29 data symbols.
+    5 + k + 4 * (k / 29)
+}
+
+/// The 77 payload bits XORed with [`SCRAMBLE`] (doing it twice restores
+/// them).
+pub fn scramble(payload: &[u8; 10]) -> [u8; 10] {
+    let mut p = *payload;
+    for (b, m) in p.iter_mut().zip(SCRAMBLE) {
+        *b ^= m;
+    }
+    p[9] &= 0xF8;
+    p
+}
+
+/// The 105 tones (0..=3) of a payload.
+pub fn symbols(payload: &[u8; 10]) -> [u8; SYMBOLS] {
+    let cw = crate::codeword(&crate::add_crc(&scramble(payload)));
+    let mut s = [0u8; SYMBOLS];
+    for (blk, at) in SYNC_AT.iter().enumerate() {
+        s[*at..*at + 4].copy_from_slice(&COSTAS[blk]);
+    }
+    for k in 0..crate::N / 2 {
+        let v = (cw[2 * k] << 1) | cw[2 * k + 1];
+        s[data_symbol(k)] = GRAY[v as usize];
+    }
+    // s[0] and s[104], the ramp symbols, stay tone 0.
+    s
+}
+
+fn tones(p: &[u8; 10]) -> [u8; MAX_SYMBOLS] {
+    let mut t = [0u8; MAX_SYMBOLS];
+    t[..SYMBOLS].copy_from_slice(&symbols(p));
+    t
+}
+
+/// FT4 as the receiver sees it.
+pub static FT4: Proto = Proto {
+    sym: SYMBOL_SAMPLES,
+    tones: 4,
+    bits: 2,
+    symbols: SYMBOLS,
+    sync: &[
+        (SYNC_AT[0], &COSTAS[0]),
+        (SYNC_AT[1], &COSTAS[1]),
+        (SYNC_AT[2], &COSTAS[2]),
+        (SYNC_AT[3], &COSTAS[3]),
+    ],
+    gray: &GRAY,
+    data_sym: data_symbol,
+    tones_of: tones,
+    scramble: Some(SCRAMBLE),
+    fft_n1: 128,
+    fft_n2: 9,
+    // 10 bins of 10.42 Hz: from 104 Hz.
+    bin0: 10,
+    // Frames are 12 ms: starts from 0.5 s before the cycle (1 s early) to
+    // 2 s into it (1.5 s late; the signal then ends at 7.04 s).
+    min_start: -42,
+    max_start: 167,
+    // Half of FT8's: a cycle is half as long, and with noise alone most of
+    // a round is candidates failing the LDPC decoder. On the PC this made a
+    // round 0.4-0.5 of FT8's (from 0.7-1.1) with the same single-signal
+    // sensitivity; a band with more than 60 sync peaks loses its weakest.
+    candidates: 60,
+};
+
+/// Frames in a cycle (7.5 s), samples kept, bins kept (104 to 3104 Hz),
+/// transform size.
+pub const FRAMES: usize = frames_for(90_000, SYMBOL_SAMPLES);
+const SAMPLES: usize = samples_for(FRAMES, SYMBOL_SAMPLES);
+pub const BINS: usize = 288;
+const FFT: usize = 2 * SYMBOL_SAMPLES;
+
+/// The FT4 receiver: [`crate::rx::Rx`] with FT4's sizes (about 370 kB).
+pub type Receiver = Rx<SAMPLES, FRAMES, BINS, FFT>;
+
+impl Receiver {
+    pub const fn new() -> Self {
+        Rx::with(&FT4)
+    }
+}
+
+impl Default for Receiver {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The sequence as printed in the paper's Appendix A.
+    const PAPER: &str = "0100101001011110100010\
+                         0110110100101100001000\
+                         1010011110010101010110\
+                         11111000101";
+
+    #[test]
+    fn the_scrambling_sequence_is_the_papers() {
+        assert_eq!(PAPER.len(), 77);
+        for (i, c) in PAPER.bytes().enumerate() {
+            let bit = (SCRAMBLE[i / 8] >> (7 - i % 8)) & 1;
+            assert_eq!(bit, c - b'0', "bit {i}");
+        }
+        assert_eq!(SCRAMBLE[9] & 0x07, 0, "only 77 bits");
+    }
+
+    #[test]
+    fn scrambling_twice_restores_the_message() {
+        let p = crate::message::pack("CQ K1ABC FN42").unwrap();
+        assert_ne!(scramble(&p), p);
+        assert_eq!(scramble(&scramble(&p)), p);
+    }
+
+    #[test]
+    fn the_layout_is_ramp_sync_data_and_the_costas_arrays_differ() {
+        let s = symbols(&crate::message::pack("CQ K1ABC FN42").unwrap());
+        assert_eq!((s[0], s[104]), (0, 0));
+        for (blk, at) in SYNC_AT.iter().enumerate() {
+            assert_eq!(&s[*at..*at + 4], &COSTAS[blk]);
+        }
+        // Every symbol is ramp, sync or data, exactly once.
+        let mut used = [0u8; SYMBOLS];
+        used[0] += 1;
+        used[104] += 1;
+        for at in SYNC_AT {
+            for u in &mut used[at..at + 4] {
+                *u += 1;
+            }
+        }
+        for k in 0..87 {
+            used[data_symbol(k)] += 1;
+        }
+        assert!(used.iter().all(|&u| u == 1), "{used:?}");
+        assert!(s.iter().all(|&t| t < 4));
+        // Each array uses each tone once, and no two are the same.
+        for (i, a) in COSTAS.iter().enumerate() {
+            let mut t = *a;
+            t.sort_unstable();
+            assert_eq!(t, [0, 1, 2, 3]);
+            assert!(COSTAS[i + 1..].iter().all(|b| b != a));
+        }
+    }
+
+    #[test]
+    fn the_gray_code_is_table_3_and_neighbouring_tones_differ_in_one_bit() {
+        // Table 3: symbol 0 = 00, 1 = 01, 2 = 11, 3 = 10.
+        let bits_of_tone = [0b00u8, 0b01, 0b11, 0b10];
+        for (bits, &tone) in GRAY.iter().enumerate() {
+            assert_eq!(bits_of_tone[tone as usize] as usize, bits);
+        }
+        for t in 0..3 {
+            assert_eq!((bits_of_tone[t] ^ bits_of_tone[t + 1]).count_ones(), 1);
+        }
+    }
+
+    #[test]
+    fn the_data_tones_carry_the_codeword_of_the_scrambled_message_two_bits_each() {
+        for text in ["CQ K1ABC FN42", "K1ABC W1AW -15", "W1AW K1ABC RR73"] {
+            let p = crate::message::pack(text).unwrap();
+            let s = symbols(&p);
+            let cw = crate::codeword(&crate::add_crc(&scramble(&p)));
+            let inverse = [0u8, 1, 3, 2]; // tone to bits
+            for k in 0..87 {
+                let v = inverse[s[data_symbol(k)] as usize];
+                assert_eq!(
+                    (v >> 1, v & 1),
+                    (cw[2 * k], cw[2 * k + 1]),
+                    "{text} symbol {k}"
+                );
+            }
+            // And the CRC is over the scrambled bits: the plain ones fail it.
+            let a91 = crate::add_crc(&scramble(&p));
+            assert_eq!(crate::check_crc(&a91), Some(scramble(&p)));
+        }
+    }
+
+    #[test]
+    fn the_sizes_fit_a_cycle() {
+        assert_eq!(FRAMES, 622);
+        assert_eq!(SAMPLES, 90_000);
+        assert_eq!(FFT, FT4.fft_n1 * FT4.fft_n2);
+        // The bins kept reach 3 kHz plus a signal's width.
+        assert!((FT4.bin0 + BINS) as f32 * FT4.bin_hz() >= 3000.0 + 4.0 * TONE_HZ);
+        // The latest start still ends inside the cycle.
+        let end = FT4.max_start as usize * SYMBOL_SAMPLES / 4 + SYMBOLS * SYMBOL_SAMPLES;
+        assert!(end <= SAMPLES);
+        assert!((TONE_HZ - 20.833).abs() < 0.001);
+    }
+}
