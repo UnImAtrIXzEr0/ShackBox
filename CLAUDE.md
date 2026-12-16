@@ -6,6 +6,60 @@ file names; C symbols `sbx_`, headers `shackbox_*.h`; see docs/RENAME.md).
 "Open705" below means va3bpf's upstream project: its repo, source tree,
 issues and maintainers.
 
+**Read first, every session, and keep checking (Bruce, 2026-12-16):** this
+file is updated from Bruce's phone chats while you work (new ideas, the
+release must-pass list, safety rules). At the start of every session, before
+every new task, and about every 5 minutes during long work, run
+`git pull --rebase` in this repo and re-read the "Ideas list" and "Release
+must-pass" sections below. If ShackBox work happens in another repo, that
+repo's CLAUDE.md must point here
+(https://github.com/bwattendorf/open705-modes/blob/master/CLAUDE.md) and do
+the same. Tell Bruce in one line when something new has appeared.
+
+**When you run out of asked-for work (Bruce, 2026-12-16):** keep going on
+whatever in this file is not done yet, in this order, one item per commit:
+(1) the release must-pass safety items: SWR trip in the transmit path,
+transmit watchdog; (2) the other release must-pass items that can be done
+without a Japanese radio (backup guide, bug report template, EEPROM backup
+tool run on the real radio, report the result); (3) the "not done yet" doc
+updates (OPEN705_ISSUE.md, INTEGRATION.md, README for the audio feed);
+(4) the Ideas list, top to bottom. Never transmit unattended: anything that
+keys up waits for Bruce at the bench with the dummy load. Never post to
+va3bpf/Open705 or make a release without asking. Mark each item done here
+with what was tested and what was not.
+
+**Transmit off by default (Bruce, 2026-12-16):** keep building every
+transmit feature, but ShackBox ships with transmit disabled: one master
+"Transmit enable" setting, OFF by default and OFF again after a fresh
+install or a settings reset. While it is off, nothing keys the radio (PTT,
+FT8/WSPR/CW/RTTY/APRS/BBS/digipeater, web-page PTT, antenna sweep); the
+screen shows that transmit is off instead of keying. Only the operator turns
+it on, on the radio itself. The SWR trip and the watchdog still apply when
+it is on. Tests must check that every transmit path is blocked while it is
+off.
+Bruce's clarification: the switch is a normal menu item (for example
+SET > Function > Transmit: OFF/ON) that any user can turn on from the
+menu; no hidden build lock. The menu only sets the value: the transmit
+code itself checks it before keying, so no feature can get around it. The
+release notes and beta-tester notes must say plainly that transmit starts
+OFF and how to turn it on. Keep the default OFF through the beta period
+(the first couple of weeks after release, until enough beta testers report
+it working); Bruce decides when, or whether, the default changes.
+Next to it, a "Max transmit power" setting in percent (Bruce,
+2026-12-16): a ceiling on RF power that no feature or knob can go above,
+checked in the transmit code like the switch. Default 1% through the beta
+(Bruce: just enough for an SDR on the bench to listen in and check the
+signal, deviation and spectrum). Open705's README also says output above RF
+POWER 10% has not been verified to follow the setting (power control and
+ALC are not done), so 1% is well inside the tested range. Check on the
+bench that 1% really gives a low, steady output (some radios have a minimum
+power floor), and that the SDR is far enough away or attenuated so its
+front end is not overloaded. The
+user can raise it from the menu; the notes say so and warn that higher
+power is untested until power control is verified on the bench with a
+power meter. Tests: no transmit path exceeds the ceiling, and raising the
+RF POWER knob above it is clamped.
+
 Started in a Claude chat on 2026-12-14 and moved here so the work can use
 the real radio, toolchains and git. Read this first.
 
@@ -50,6 +104,29 @@ plans change.
 - Emulator: Open705 was developed partly with a QEMU IC-705 emulator; its
   SHARC tests pull a simulator from nemanjan00/ic-705 (no license; use as a
   tool only, never copy code).
+
+## Open705 news (develop adfb8e0, read 2026-12-16)
+
+- **Its own FPGA** (PR #16, commit 992620c): an open SystemVerilog design for
+  the Cyclone 10 LP (fpga/, docs/fpga/PLAN.md), written from scratch, stock's
+  bitstream never read. Receive on HF and WFM, the band scope and the TX DAC
+  path through it; `FPGATEST.BIN` on the card starts it, stock's FPGA if it
+  fails. Not the default yet (their steps 10-13: band-by-band receive tests,
+  transmit harmonics and spurs against stock). With it: a 0-32 MHz band
+  scope, WFM RDS, and later WFM stereo, a continuous wide scope and a second
+  receiver. The earlier note "FPGA is Icom's stock bitstream (can't change
+  it)" is out of date.
+- Transmit from 25 MHz up (28 and 50 MHz), 200-400 MHz receive only, RF
+  POWER sets the power, hand-mic PTT, SET > My Station.
+- **PA protection** (PR #28, ce31492): reflected power over 1 W folds the
+  drive back (halved at once over 2 W); PA current over 2.6 A folds back,
+  over 3.2 A ends the transmission; a bubble shows the SWR. Check this
+  against our planned SWR trip before writing a second one: build on it
+  (and add the hard trip-and-latch if still wanted) rather than duplicate.
+- Sub-CPU (STM32L051: PLL, keys, backlight) spec and update protocol
+  documented (docs/ic705/SUBCPU*.md), frame in src/sub, not used yet.
+- New UI: stock-style meter, raised keys, Atkinson Hyperlegible font (SIL
+  OFL). Merge these before the menu/theme redesign.
 
 ## Rules for this repo
 
@@ -411,3 +488,112 @@ Licensing and release:
   (public domain or MIT data, listed in docs/PROVENANCE.md).
 - README (added 2026-12-16, Bruce): a very good, detailed README page with
   every feature, its real status and screenshots, for the ShackBox repo.
+- HamClock-style home screen (added 2026-12-16, Bruce's request): a world
+  map with the grey line, stations plotted from their grid squares as FT8
+  (and other modes) decode, GridTracker-like, plus digital voice activity
+  (DMR and the rest, MMDVM hotspot status) and propagation/status panels.
+  One button goes back to the normal HF radio screen. Keep it light: the map
+  is a single low-resolution picture on the SD card with the grey line
+  drawn on top. Uses the grid-to-position logic the map and radar already
+  need. Draw or source the base map under an MIT-compatible or public-domain
+  licence and list it in docs/PROVENANCE.md.
+- Modular SD card layout (added 2026-12-16, Bruce's request, wanted before
+  the public release): everything a user can see, swap or keep lives in one
+  organised folder tree on the card, so packs are just dropped in. Proposed:
+  `\ShackBox\config\` (settings), `lang\` (one text file per language:
+  en, ja, fr...; all UI strings come from it, none hard-coded), `fonts\`
+  (fonts load from the card, not flash; Japanese needs a large CJK font),
+  `icons\<pack>\` (default pack plus user packs, picked in a setting; a
+  Wires-X-like look is fine but draw our own icons, never Yaesu's or
+  Icom's), `splash\`, `logs\` (all ADIF logs in one place), `maps\`
+  (world map and baked street maps), `bbs\`, `sstv\`, `recordings\`.
+  Each pack folder carries a small manifest (name, version, author,
+  licence); a bad or missing pack falls back to the built-in default
+  without crashing. The Wi-Fi page lets the user browse, download, edit
+  and upload these files (logs especially) without pulling the card.
+- Japanese menus (added 2026-12-16): Japan is likely a big share of users;
+  plan the language file and card fonts above early. Check how Open705
+  handles US/EU/Japanese band limits: if they come from the radio's own
+  region settings, one build serves all; otherwise document per-region
+  builds.
+- Web page audio and PTT (added 2026-12-16): the remote receive audio
+  already exists; a transmit/PTT button on the page later must sit behind
+  a password, drop transmit when the connection or heartbeat is lost, and
+  go through the same SWR trip and transmit watchdog as everything else.
+- Release prep (added 2026-12-16): a backup-and-restore guide and a bug
+  report template ready on day one; one ready-made card image (no Icom code,
+  stock firmware stays on the radio).
+- Wires-X-style look as a selectable theme (added 2026-12-16, Bruce's
+  request): an optional UI theme with the clean Wires-X feel (layout,
+  colours, tile style) for the digital/room screens, chosen in settings
+  alongside the default look, and built as an icon/theme pack under the
+  modular SD layout. Our own drawings only: no Yaesu artwork, icons,
+  names or logos.
+- UI/theme editor (added 2026-12-16, Bruce's request): a PC or browser
+  tool, built on the 705 screen simulator, where users edit the main UI
+  and other screens without coding: move and resize widgets, pick colours,
+  fonts and icon packs, set which panels show, preview live at the real
+  screen size, then save a theme file (with the pack manifest) to
+  `\ShackBox\themes\` on the card or upload it over the Wi-Fi page. The
+  firmware validates a theme on load (sizes on screen, required controls
+  present, such as a way back to the main screen) and falls back to the
+  default if it is bad. Ship the default and Wires-X-style looks as themes
+  made with the same tool.
+
+- Portability to other radios (added 2026-12-16, Bruce's request): Bruce,
+  Nick and John want ShackBox on mobile rigs next: the IC-7100 (which they
+  own; two processors, with an STM32 in the control head and a Windows EXE
+  updater) and later its successor, the IC-7110 (announced; HF to 430 MHz,
+  4.3-inch touchscreen; no release date yet). Keep the radio-independent
+  parts (mode crates, decoders, logbook, maps, menus, themes, language
+  packs, the SD card layout, the web page, the transmit switch, power cap,
+  SWR trip and watchdog logic) apart from a thin per-radio layer (drivers,
+  screen size, keys and dials, audio and transmit paths, band tables,
+  boot/update method). New code should go through that layer rather than
+  call Open705 or IC-705 specifics directly, so a new radio needs new
+  drivers and a screen layout, not a rewrite. Themes must allow other
+  screen sizes. Document the per-radio interface in docs/PORTING.md when it
+  takes shape.
+
+- FPGA choice in the menu (added 2026-12-16, Bruce's request; Open705's
+  FPGA support is already merged into ShackBox): a setting such as
+  SET > Function > FPGA: Stock / Open705 (test). Today Open705's
+  src/app/main.c starts FPGATEST.BIN whenever the file is on the card;
+  change it so the file is used only when the setting says Open705 (the
+  settings are already read before the FPGA starts there), and fall back to
+  stock's as now if it fails or is missing. Takes effect at the next start
+  (say so on screen, offer a restart). Default: Stock. Show which FPGA is
+  running (status bar or SET page, from `radio_fpga_ours`). While running
+  on the Open705 FPGA, keep transmit off unless the operator confirms,
+  until VA3BPF's harmonics and spurs checks are done; the transmit switch
+  and power cap still apply. A missing FPGATEST.BIN with the setting on
+  Open705: say so, run stock's.
+
+## Release must-pass (before ShackBox goes public)
+
+- **Japanese IC-705 compatibility** (added 2026-12-16, Bruce: must pass, not
+  just an idea). Facts from Open705's docs/install.md (develop, read
+  2026-12-16): the hook is built from the user's own Icom package and "Only
+  `705E140.dat` has been installed on a real radio this way"; Japanese
+  radios use `705J140.dat`. (The backup tool it points to,
+  Curium-3391/ic705-backup-firmware, supports 705J140 but needs a port for
+  705E140, so the gap runs both ways.) To pass: the hook builds from
+  705J140.dat and its self-check passes; boot, FPGA load (FPGA.BIN taken
+  from the J package) and SHARC load work; band limits and region tables
+  are right for Japan (one build if they come from the radio's own
+  settings, else a documented J build); EEPROM calibration reads correctly;
+  receive, transmit at low power into a dummy load, and stock firmware
+  fallback (hold POWER) all checked. Confirmed by a Japanese beta tester on
+  a real Japanese radio, with their backup made first. Japanese menus and
+  card fonts ship with it.
+- EEPROM backup at start (added 2026-12-16, Bruce's request): wire
+  `c/open705/eebackup.c` into the ShackBox app (see c/open705/README.md:
+  call `eebackup_poll()` from the card poll); on start, if the card has no
+  backup, it saves EEPR705.BIN and EEPR706.BIN to \IC-705 (read twice,
+  never overwritten), and once a boot with the GPS date it adds a dated
+  copy (A/B<YYMMDD>.BIN) of a chip that changed, at most once a week. Host-tested only; confirm on the real radio that the
+  files appear and match tools/eeprom_backup's copy.
+- Also must pass: the SWR trip in the transmit path and the transmit
+  watchdog, dummy-load transmit tests, a backup-and-restore guide, and a bug
+  report template.
+
