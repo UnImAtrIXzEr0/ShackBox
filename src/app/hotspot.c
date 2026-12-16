@@ -24,6 +24,7 @@
 #define LOG_TAG "hotspot"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "heap_room.h"
 #include "queue.h"
 #include "lib.h"
 #include "log.h"
@@ -452,7 +453,7 @@ void hotspot_open(void)
 {
     if (task)
         return;
-    if (!rxq)
+    if (!rxq && heap_room(RXQ_N * sizeof(struct rx_pkt) + 256))
         rxq = xQueueCreate(RXQ_N, sizeof(struct rx_pkt));
     if (!rxq) {
         LOGW("no room for the hotspot's queue");
@@ -460,7 +461,8 @@ void hotspot_open(void)
     }
     dxl_init(&lk);
     dvs_init(&ds);
-    if (xTaskCreate(hotspot_task, "hotspot", HS_STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
+    if (!heap_room(HEAP_TASK(HS_STACK)) ||
+        xTaskCreate(hotspot_task, "hotspot", HS_STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
         task = 0;
         LOGW("no room for the hotspot task");
         return;

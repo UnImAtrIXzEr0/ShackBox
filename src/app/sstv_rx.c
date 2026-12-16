@@ -1,11 +1,11 @@
 /* SSTV receive: see sstv_rx.h */
-#include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
 #include "semphr.h"
 #include "errors.h"
 #include "fat.h"
 #include "gps.h"
+#include "heap_room.h"
 #include "lib.h"
 #include "log.h"
 #include "open705_sstv.h"
@@ -32,6 +32,7 @@
 #define STACK   2048
 #define DATE    0x5B87                  /* 2025-12-07: without the GPS's date (as rec.c) */
 #define LBA_N   512                     /* VIEW: a file of this many clusters at most */
+#define LOCK_BYTES 256                  /* a mutex from the heap, and more */
 
 static int16_t ring[RING_N];
 static volatile uint32_t ring_w;
@@ -159,7 +160,7 @@ static void on_end(int lost)
 /* the picture's buffer from the heap, once each time the page opens */
 static void take_memory(void)
 {
-    if (!pic && (pic = pvPortMalloc(SSTV_BMP_BYTES)) != 0) {
+    if (!pic && heap_room(SSTV_BMP_BYTES) && (pic = pvPortMalloc(SSTV_BMP_BYTES)) != 0) {
         sstv_bmp_blank(pic);
         LOGI("%u bytes of heap for the picture, %u left", (unsigned)SSTV_BMP_BYTES,
              (unsigned)xPortGetFreeHeapSize());
@@ -230,6 +231,22 @@ static void stop_decoding(void)
     LOGI("stopped, %lu bytes of stack never used", (unsigned long)st.stack_free);
 }
 
+/* off, the picture given back, and still not wanted: the task ends. Its
+ * handle let go first (in the critical section that reads the request),
+ * so that sstv_rx_on makes a new one from then on. The lock stays: the
+ * card's jobs (the remote task) take it at any time. */
+static int leave(void)
+{
+    int bye;
+
+    taskENTER_CRITICAL();
+    bye = !want.on;
+    if (bye)
+        task = 0;
+    taskEXIT_CRITICAL();
+    return bye;
+}
+
 static void sstv_task(void *arg)
 {
     uint32_t gen = 0, cleared = 0, r = 0;
@@ -273,7 +290,9 @@ static void sstv_task(void *arg)
             }
         }
         if (!on) {
-            give_memory();
+            give_memory();              /* once no save waits for it */
+            if (!pic && leave())
+                break;
             continue;
         }
         try_clear();
@@ -314,27 +333,38 @@ static void sstv_task(void *arg)
             }
         }
     }
+    vTaskDelete(0);                     /* the stack back to the heap (the idle task frees it) */
 }
 
 /* ------------------------------------------------------------ the gui's side */
 
+/* on: the task, made if it has ended (or is ending: leave()); off: it
+ * stops, gives the picture back and ends */
 void sstv_rx_on(int on)
 {
-    if (on && !lock && !(lock = xSemaphoreCreateMutex())) {
+    int make;
+
+    if (on && !lock && (!heap_room(LOCK_BYTES) || !(lock = xSemaphoreCreateMutex()))) {    /* once: kept */
         LOGE("no room for the lock");
+        taskENTER_CRITICAL();
+        st.no_mem = 1;
+        taskEXIT_CRITICAL();
         return;
     }
-    if (on && !task && xTaskCreate(sstv_task, "sstv", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
-        task = 0;                       /* as dig and aprs: time-sliced with ft8 */
-        LOGE("no room for the decoder task");
-        return;
-    }
-    if (!task)
-        return;
     taskENTER_CRITICAL();
     want.on = on;
     want.gen++;
+    make = on && !task;
     taskEXIT_CRITICAL();
+    if (make && (!heap_room(HEAP_TASK(STACK) + SSTV_BMP_BYTES) ||
+                 xTaskCreate(sstv_task, "sstv", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS)) {
+        task = 0;                       /* as dig and aprs: time-sliced with ft8 */
+        LOGE("no room for the decoder and its picture (%u bytes free)", (unsigned)xPortGetFreeHeapSize());
+        taskENTER_CRITICAL();
+        want.on = 0;
+        st.no_mem = 1;
+        taskEXIT_CRITICAL();
+    }
 }
 
 void sstv_rx_clear(void)

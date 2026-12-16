@@ -3,8 +3,8 @@
  * 8 kHz (its own dig_half) and given to open705-modes' Feld Hell receiver
  * (include/open705_hell.h: columns of 7 grey pixels) or its full-resolution
  * one (open705_hellt.h: 14), in a task of its own, "hell", one over the idle
- * task, made the first time the page asks (nothing at power-on). The
- * columns wait in a small queue for the page to draw.
+ * task, made when the page asks (nothing at power-on) and ended when it
+ * closes (hell_rx_off: its stack back to the heap). The columns wait in a small queue for the page to draw.
  *
  * The audio is what the speaker gets before its volume: the squelch must be
  * open, the radio in USB or LSB. Receive only: nothing here keys or
@@ -35,6 +35,7 @@ struct hell_rx_status {
     int tone;                           /* Hz, as the receiver has it */
     int signal;                         /* the receiver hears a tone over the noise */
     int bad;                            /* the receiver refused the settings */
+    int no_mem;                         /* the task not made: not the room in the heap */
     uint32_t lost;                      /* audio dropped: the task fell behind, samples */
     uint32_t cols_lost;                 /* columns dropped (the library's ring, or the page's queue) */
     uint32_t stack_free;                /* the task's stack never used, bytes */

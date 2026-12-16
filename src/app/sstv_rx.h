@@ -8,9 +8,10 @@
  * Audio: the DSP's 16 kHz remote-audio feed (radio_audio_use,
  * RADIO_AUDIO_SSTV) into a ring of its own (sstv_rx_sample, from
  * main.c's audio_sample), taken to 12 kHz (sstv_pic.c's resampler) in a
- * task of its own, "sstv", one over the idle task, made the first time
- * the page opens; nothing runs before. It decodes only while the page is
- * open (sstv_rx_on). The audio is what the speaker gets before its
+ * task of its own, "sstv", one over the idle task, made when the page
+ * opens; nothing runs before. It decodes only while the page is open
+ * (sstv_rx_on), and ends when the page has closed and the picture is
+ * given back (its stack back to the heap; the mutex, made once, stays). The audio is what the speaker gets before its
  * volume: the squelch must be open.
  *
  * The picture: 320 x 256 RGB565, laid out as its BMP file (sstv_pic.h),
@@ -47,7 +48,7 @@ struct sstv_file {
 
 struct sstv_status {
     int on;                             /* the task decoding */
-    int no_mem;                         /* no heap for the picture */
+    int no_mem;                         /* not the room in the heap for the task or the picture */
     int state;                          /* SSTV_S_* */
     int mode;                           /* 1 Martin M1, 2 M2; 0 none yet */
     int seconds;                        /* a whole picture of the mode takes; 0 unknown */

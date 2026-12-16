@@ -5,6 +5,7 @@
 #include "audio_spec.h"
 #include "dig_tune.h"
 #include "dig_ui.h"
+#include "heap_room.h"
 #include "hell_rx.h"
 #include "hell_strip.h"
 #include "hell_ui.h"
@@ -35,7 +36,7 @@
 
 /* kept while the radio is on (not saved): as last left */
 static int tone = 980, mode = HELL_FELD, contrast = 1;
-/* the heap, the first time the page opens; kept (the picture with it) */
+/* the heap, while the page is open (the picture goes with it) */
 static uint8_t *pic;                    /* HELL_STRIP_BYTES(PIC_W, PIC_LINES), L8 */
 static uint16_t *wf_px;                 /* WF_W x WF_H, RGB565 */
 static struct hell_strip strip;
@@ -80,7 +81,7 @@ static int alloc(void)
     if (pic)
         return 1;
     before = xPortGetFreeHeapSize();
-    if (!(b = pvPortMalloc(pb + wb))) {
+    if (!heap_room(pb + wb) || !(b = pvPortMalloc(pb + wb))) {
         LOGE("no room for the picture (%u bytes; %u free)", (unsigned)(pb + wb), (unsigned)before);
         return 0;
     }
@@ -164,7 +165,7 @@ void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     h.bins = DIG_HZ_BIN(SPAN_HZ);
     h.rmode_shown = h.line_shown = h.mode_shown = h.con_shown = -1;
     if (!alloc()) {
-        label(8, top + 60, &ui_font_semi_14, UI_RED, "No room in memory for the picture");
+        label(8, top + 60, &ui_font_semi_14, UI_RED, HEAP_NO_ROOM);
         dig_page_return(&h.p, top + 172);
         return;
     }
@@ -302,6 +303,8 @@ void hell_ui_update(void)
         lv_snprintf(t, sizeof t, "HELL: the radio in USB or LSB");
     else if (!radio.squelch_open)
         lv_snprintf(t, sizeof t, "The squelch is closed: no audio to decode (SQL to 0)");
+    else if (s.no_mem)
+        lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
     else if (s.mode != mode || s.tone != tone)
         lv_snprintf(t, sizeof t, "Starting the receiver");
     else if (s.bad)
@@ -325,4 +328,7 @@ void hell_ui_closed(void)
 {
     h.root = 0;
     hell_rx_off();
+    vPortFree(wf_px);                   /* the canvases, gone with the root, no longer draw them */
+    wf_px = 0;
+    pic = 0;
 }

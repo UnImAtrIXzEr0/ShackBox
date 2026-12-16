@@ -48,6 +48,7 @@
 #define LOG_TAG "web"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "heap_room.h"
 #include "board.h"
 #include "lib.h"
 #include "log.h"
@@ -629,7 +630,7 @@ static int serve_bbs(struct conn *c, const char *path, const char *q, int author
         c->out_len += n;
         return 1;
     }
-    if (!bbs_web && !(bbs_web = pvPortMalloc(sizeof *bbs_web))) {
+    if (!bbs_web && (!heap_room(sizeof *bbs_web) || !(bbs_web = pvPortMalloc(sizeof *bbs_web)))) {
         reply_short(c, "503 Service Unavailable");
         return 1;
     }

@@ -2,6 +2,7 @@
 #include <string.h>
 #include "aprs_rx.h"
 #include "aprs_ui.h"
+#include "heap_room.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
@@ -31,6 +32,7 @@ static struct {
     void (*exit)(void);
     uint32_t seq_shown, hz_shown;
     int mode_shown, dirty;
+    int no_mem;                         /* aprs_rx_no_mem(), as shown */
     int first;                          /* the list's row at the top */
     char sel[APRS_CALL];                /* the station picked ("" none) */
 } a;
@@ -339,7 +341,9 @@ static void draw_status(void)
 
     if (snap.lost)
         lv_snprintf(lost, sizeof lost, ", audio lost %lu", (unsigned long)snap.lost);
-    if (radio.mode != RADIO_FM)
+    if (a.no_mem)
+        lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
+    else if (radio.mode != RADIO_FM)
         lv_snprintf(t, sizeof t, "APRS is FM on 144.390: press TUNE");
     else if (!snap.fix)
         lv_snprintf(t, sizeof t, "%d stations, %lu frames; no GPS fix: no distances%s", snap.stations,
@@ -367,6 +371,10 @@ void aprs_ui_update(void)
     if (radio.mode != a.mode_shown) {
         a.mode_shown = radio.mode;
         lv_label_set_text(a.mode, radio.mode == RADIO_FM ? "FM" : "");
+        a.dirty = 1;
+    }
+    if (aprs_rx_no_mem() != a.no_mem) {
+        a.no_mem = aprs_rx_no_mem();
         a.dirty = 1;
     }
     seq = aprs_rx_seq();

@@ -1,5 +1,6 @@
 /* The HOME page: see home_ui.h */
 #include <stdint.h>
+#include "heap_room.h"
 #include "home.h"
 #include "home_ui.h"
 #include "lib.h"
@@ -153,7 +154,10 @@ static void show_state(const struct home_status *s)
     char t[48];
     uint32_t colour = UI_DIM;
 
-    if (!s->on) {
+    if (!s->open || (!s->on && s->no_mem)) {
+        format(t, sizeof t, "%s", HEAP_NO_ROOM);
+        colour = UI_RED;
+    } else if (!s->on) {
         format(t, sizeof t, "OFF");
     } else if (s->locked_s) {
         format(t, sizeof t, "ON: LOCKED, %lu:%02lu to go", (unsigned long)(s->locked_s / 60),

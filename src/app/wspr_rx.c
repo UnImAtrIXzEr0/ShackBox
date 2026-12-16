@@ -4,6 +4,7 @@
 #include "task.h"
 #include "ft8_rx.h"
 #include "gps.h"
+#include "heap_room.h"
 #include "log.h"
 #include "radio.h"
 #include "settings.h"
@@ -127,6 +128,21 @@ static void publish(int n, uint32_t slot_s, uint32_t dial_hz)
     }
 }
 
+/* off, and still not wanted: the task ends. Its handle let go first (in
+ * the critical section that reads want), so that wspr_rx_on makes a new
+ * one from then on; by then the feed is off and the decoder's area let go. */
+static int leave(void)
+{
+    int bye;
+
+    taskENTER_CRITICAL();
+    bye = !want;
+    if (bye)
+        task = 0;
+    taskEXIT_CRITICAL();
+    return bye;
+}
+
 static void wspr_task(void *arg)
 {
     static struct wspr_rs rs;
@@ -149,8 +165,11 @@ static void wspr_task(void *arg)
                 held = 0;
             }
         }
-        if (!on)
+        if (!on) {
+            if (leave())
+                break;
             continue;
+        }
         if (!held) {                    /* the decoder's memory: FT8 or FT4 may still hold it */
             if (o705_rxmode_claim(O705_RXMODE_WSPR)) {
                 set_state(WSPR_RX_BUSY);
@@ -235,16 +254,23 @@ static void wspr_task(void *arg)
             decoded = 1;
         }
     }
+    vTaskDelete(0);                     /* the stack back to the heap (the idle task frees it) */
 }
 
+/* on: the task, made if it has ended (or is ending: leave()); off: it ends */
 void wspr_rx_on(int on)
 {
-    if (on && !task &&
-        xTaskCreate(wspr_task, "wspr", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {   /* as ft8: time-sliced */
-        task = 0;
-        LOGE("no memory for the task");
-        set_state(WSPR_RX_NO_TASK);
-        return;
-    }
+    int make;
+
+    taskENTER_CRITICAL();
     want = on;
+    make = on && !task;
+    taskEXIT_CRITICAL();
+    if (make && (!heap_room(HEAP_TASK(STACK)) ||
+                 xTaskCreate(wspr_task, "wspr", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS)) {  /* as ft8: time-sliced */
+        task = 0;
+        want = 0;
+        LOGE("no room for the task (%u bytes free)", (unsigned)xPortGetFreeHeapSize());
+        set_state(WSPR_RX_NO_TASK);
+    }
 }

@@ -2,6 +2,7 @@
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "heap_room.h"
 #include "audio_spec.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -231,7 +232,7 @@ static void status_text(char *t, int size)
     else if (!radio.squelch_open)
         lv_snprintf(t, size, "The squelch is closed: SQL to 0");
     else if (s.state == WSPR_RX_NO_TASK)
-        lv_snprintf(t, size, "WSPR: no memory for its task");
+        lv_snprintf(t, size, "%s", HEAP_NO_ROOM);
     else if (s.state == WSPR_RX_NO_TIME)
         lv_snprintf(t, size, "No UTC time: the GPS on");
     else if (s.state == WSPR_RX_WAITING)
