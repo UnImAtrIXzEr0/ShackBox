@@ -85,6 +85,16 @@ void sstv_bmp_blank(uint8_t *file);
  * Destination row d shows source row d * src_h / dst_h. */
 int sstv_rows(int sy, int src_h, int dst_h, int *d0);
 
+/* a picture @w x @h shown whole in a box @box_w x @box_h, its shape kept:
+ * the scale (256 = 1:1, as LVGL's lv_image_set_scale) and the size it is
+ * drawn at, every source column and row inside the box. The SSTV page
+ * shows its 320 x 256 picture at 240 x 192 by it (scale 192). */
+struct sstv_fit {
+    int scale, w, h;
+};
+
+void sstv_fit_box(int w, int h, int box_w, int box_h, struct sstv_fit *out);
+
 /* a BMP file read back a piece at a time */
 #define SSTV_RD_W_MAX 1024
 #define SSTV_RD_H_MAX 4096

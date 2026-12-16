@@ -375,8 +375,49 @@ static void level(void)
     CHECK_EQ(sstv_db10(1), -903);
 }
 
+/* the last source column and row drawn at @scale: inside a box @bw x @bh */
+static int inside(int w, int h, int scale, int bw, int bh)
+{
+    return (w - 1) * scale / 256 < bw && (h - 1) * scale / 256 < bh;
+}
+
+/* the SSTV page's picture (320 x 256) in its 240 x 192 box: scaled down,
+ * whole, not drawn 1:1 and cut (the 2026-12-16 bug: two of the eight colour
+ * bars off the right) */
+static void fit(void)
+{
+    struct sstv_fit f;
+
+    sstv_fit_box(SSTV_W, SSTV_H, 240, 192, &f);
+    CHECK_EQ(f.scale, 192);
+    CHECK_EQ(f.w, 240);
+    CHECK_EQ(f.h, 192);
+    CHECK(inside(SSTV_W, SSTV_H, f.scale, 240, 192));
+    CHECK(!inside(SSTV_W, SSTV_H, 256, 240, 192));      /* 1:1 does not fit: the bug */
+    /* the eighth colour bar's columns (280..319) all land in the box */
+    CHECK(280 * f.scale / 256 >= 200 && 319 * f.scale / 256 < 240);
+    /* a box of another shape: the shape kept, the narrower side filled */
+    sstv_fit_box(SSTV_W, SSTV_H, 240, 240, &f);
+    CHECK_EQ(f.w, 240);
+    CHECK_EQ(f.h, 192);
+    sstv_fit_box(SSTV_W, SSTV_H, 400, 128, &f);
+    CHECK_EQ(f.scale, 128);
+    CHECK_EQ(f.w, 160);
+    CHECK_EQ(f.h, 128);
+    CHECK(inside(SSTV_W, SSTV_H, f.scale, 400, 128));
+    /* odd sizes: still inside, and as big as it can be */
+    for (int bw = 50; bw <= 500; bw += 7)
+        for (int bh = 40; bh <= 300; bh += 11) {
+            sstv_fit_box(SSTV_W, SSTV_H, bw, bh, &f);
+            CHECK(f.w <= bw && f.h <= bh && inside(SSTV_W, SSTV_H, f.scale, bw, bh));
+            CHECK(SSTV_W * (f.scale + 1) > bw * 256 || SSTV_H * (f.scale + 1) > bh * 256);
+            CHECK(f.w == SSTV_W * f.scale / 256 && f.h == SSTV_H * f.scale / 256);
+        }
+}
+
 int main(void)
 {
+    fit();
     resampler();
     bmp();
     others();
