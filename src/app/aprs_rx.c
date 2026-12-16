@@ -55,8 +55,13 @@ void aprs_rx_sample(int16_t s)
     ring_w++;
 }
 
+static void start(void);
+
+/* the task is made the first time the page asks: none until APRS is used */
 void aprs_rx_on(int on)
 {
+    if (on)
+        start();
     want = on;
 }
 
@@ -264,10 +269,12 @@ static void aprs_task(void *arg)
     }
 }
 
-void aprs_rx_init(void)
+static void start(void)
 {
     if (!lock)
         lock = xSemaphoreCreateMutex();
-    if (!task && lock)
-        xTaskCreate(aprs_task, "aprs", STACK, 0, tskIDLE_PRIORITY + 1, &task);  /* as ft8: time-sliced */
+    if (!task && lock && xTaskCreate(aprs_task, "aprs", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
+        task = 0;                       /* as ft8: time-sliced */
+        LOGW("no memory for the task");
+    }
 }

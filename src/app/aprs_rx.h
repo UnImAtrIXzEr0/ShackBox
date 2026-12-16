@@ -58,7 +58,6 @@ struct aprs_snap {
     struct aprs_ring ring[APRS_RINGS];
 };
 
-void aprs_rx_init(void);                /* the task, once, from main */
 void aprs_rx_sample(int16_t s);         /* the radio task: a sample of the feed */
 void aprs_rx_on(int on);                /* decode (the feed on), or stop */
 /* the radar's window, pixels, and scale, metres a pixel (aprs_scale_step) */
