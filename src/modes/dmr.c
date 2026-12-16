@@ -3,7 +3,8 @@
  *
  * Receiving: the discriminator at 24 kHz into dmr_demod.c (the bursts of
  * the TDMA time line), dmr_l2.c their fields. Which calls are played,
- * without filters (colour code, timeslot, talk groups) and without data:
+ * without data, through SET > DV Modes' filters (dv_filter.h: colour code,
+ * timeslot, talk group; all "any" by default):
  *   - a call on a timeslot starts with its voice LC header, an embedded
  *     LC, or a voice burst A (its sync): the first one starting is
  *     played, the other timeslot's calls are not until it is over;
@@ -34,6 +35,7 @@
 #include "dmr_demod.h"
 #include "dmr_l2.h"
 #include "dv_call.h"
+#include "dv_filter.h"
 #include "txmod.h"
 #include "ambe.h"
 
@@ -81,25 +83,45 @@ static void call_start(int ts)
     if (!s->active) {
         s->active = 1;
         dmr_stats.calls++;
-        if (playing < 0) {
+        if (playing < 0 && !dvf_dmr_tg_on(&dv_filter)) {   /* else: its LC first */
             playing = ts;
+            dvf_heard_pass(DVF_DMR, 1);
             dv_call_begin(DV_MODE_DMR);
         }
     }
 }
 
 /* an LC of timeslot ts's call (a voice LC header, or the embedded LC):
- * shown, when it is the call played */
+ * heard; with a talk group filter, the call played from now if it is to
+ * that group, or no longer if not; shown, when it is the call played */
 static void call_lc(int ts, const uint8_t *lc, int cc)
 {
     dmr_lc_t l;
+    int group;
 
-    if (playing != ts)
-        return;
     dmr_lc_parse(lc, &l);
     if (l.flco != DMR_FLCO_GROUP && l.flco != DMR_FLCO_UNIT)
         return;                 /* not a voice call's LC */
-    dv_call_ids(l.flco == DMR_FLCO_GROUP ? DV_F_GROUP : 0, l.src, l.dst, ts + 1, cc);
+    group = l.flco == DMR_FLCO_GROUP;
+    dvf_heard_ids(DVF_DMR, group, l.src, l.dst);
+    if (dvf_dmr_tg_on(&dv_filter)) {
+        if (!dvf_dmr_lc_ok(&dv_filter, group, l.dst)) {
+            dvf_heard_pass(DVF_DMR, 0);
+            if (playing == ts) {
+                playing = -1;
+                dv_call_end();
+            }
+            return;
+        }
+        if (playing < 0 && slots[ts].active) {
+            playing = ts;
+            dvf_heard_pass(DVF_DMR, 1);
+            dv_call_begin(DV_MODE_DMR);
+        }
+    }
+    if (playing != ts)
+        return;
+    dv_call_ids(group ? DV_F_GROUP : 0, l.src, l.dst, ts + 1, cc);
 }
 
 static void voice(const uint8_t *b)
@@ -116,7 +138,7 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
 {
     uint32_t n = burst_n++;
     struct slot *s;
-    int ts;
+    int ts, ts_ok;
 
     (void)ctx;
     /* the timeslot: from a repeater's CACH, a direct mode sync, or (a
@@ -134,6 +156,7 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
     }
     ts = (int)((n + (uint32_t)phase) & 1);
     s = &slots[ts];
+    ts_ok = dvf_dmr_ts_ok(&dv_filter, ts);
 
     if (DMR_SYNC_IS_DATA(b->sync)) {
         uint8_t cc, dt, lc[12];
@@ -141,6 +164,13 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
         s->pos = -1;
         if (!dmr_slot_type(b->bits, &cc, &dt))
             return;
+        dvf_heard_code(DVF_DMR, cc);
+        dvf_heard_ts(ts + 1);
+        if (!ts_ok || !dvf_dmr_cc_ok(&dv_filter, cc)) {
+            if (dt == DMR_DT_VOICE_LC_HEADER)
+                dvf_heard_pass(DVF_DMR, 0);
+            return;             /* the other timeslot or system: not followed */
+        }
         if (dt == DMR_DT_VOICE_LC_HEADER && dmr_bptc196(b->bits, lc)
             && dmr_full_lc_check(lc, DMR_MASK_VOICE_LC_HEADER)) {
             dmr_stats.headers++;
@@ -155,11 +185,14 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
 
     /* a voice burst: A (its sync), or the next of the superframe followed */
     if (DMR_SYNC_IS_VOICE(b->sync)) {
+        if (!ts_ok)
+            return;             /* the timeslot not listened to */
         if (s->pos < 0)
             s->cc = -1;
         s->pos = 0;
         s->bad_emb = 0;
-        call_start(ts);         /* late entry: no LC needed to play */
+        if (dv_filter.dmr_cc < 0)
+            call_start(ts);     /* late entry: no LC needed to play */
     } else if (s->pos >= 0) {
         s->pos = (s->pos + 1) % 6;
     } else {
@@ -167,12 +200,21 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
     }
     if (s->pos > 0) {
         uint8_t cc, pi, lcss, frag[4], lc[9];
+        int emb = dmr_emb(b->bits, &cc, &pi, &lcss) && (s->cc < 0 || cc == s->cc);
 
+        if (emb) {
+            dvf_heard_code(DVF_DMR, cc);
+            dvf_heard_ts(ts + 1);
+            if (!dvf_dmr_cc_ok(&dv_filter, cc))
+                dvf_heard_pass(DVF_DMR, 0);     /* another system's: as a bad EMB */
+        }
         /* a good EMB of the voice's colour code (a random word passes the
-         * QR (16,7,6) one time in 4) */
-        if (dmr_emb(b->bits, &cc, &pi, &lcss) && (s->cc < 0 || cc == s->cc)) {
+         * QR (16,7,6) one time in 4), the one listened to */
+        if (emb && dvf_dmr_cc_ok(&dv_filter, cc)) {
             s->bad_emb = 0;
             s->cc = cc;
+            if (dv_filter.dmr_cc >= 0)
+                call_start(ts); /* late entry, a colour code set: from its first EMB */
             dmr_embedded(b->bits, frag);
             if (dmr_emb_lc_add(&s->emb, lcss, frag, lc)) {
                 call_start(ts);
