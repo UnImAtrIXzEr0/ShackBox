@@ -13,18 +13,20 @@
 //! ardopcf (<https://github.com/pflarue/ardop>, MIT, "Copyright (c)
 //! 2014-2024 Rick Muething, John Wiseman, Peter LaRue"); see
 //! `docs/PROVENANCE.md`. ardopcf's `lib/` directory (its Reed-Solomon code
-//! among others) is under other licences and was not read, so the
-//! Reed-Solomon conventions here are assumed, not checked (see [`rs`]).
+//! among others) is under other licences and was not read; the
+//! Reed-Solomon conventions were measured by running ardopcf's encoder as a
+//! black box (see [`rs`]).
 //!
-//! `no_std`, no allocation; tested on a PC with `cargo test`. Nothing here
-//! has been tried against another ARDOP station or program.
+//! `no_std`, no allocation; tested on a PC with `cargo test`, and against
+//! ardopcf 1.0.4.1.3 on a PC (below). Never tried against ARDOP_Win,
+//! Winlink or a station on the air.
 //!
 //! # Status
 //!
 //! Built: every ARDOP v1 frame type except the 600 baud FM ones; the ARQ
 //! session (connect with bandwidth negotiation, data with ACK/NAK and gear
-//! shifting, IDLE, BREAK, DISC/END, timeout). Tested only with our own
-//! modulator, demodulator and ARQ against each other: all frame types round
+//! shifting, IDLE, BREAK, DISC/END, timeout). Our own modulator,
+//! demodulator and ARQ against each other: all frame types round
 //! trip with tuning off by up to 200 Hz, any start time and a sample clock
 //! 100 ppm off; two stations exchange data both ways over simulated noisy,
 //! lossy audio. White noise, S/N in 3 kHz at which 90% of frames decode
@@ -35,10 +37,37 @@
 //! `cargo test -p ardop --release --test modem noise_sweep -- --ignored --nocapture`
 //! prints that table; `... timing ...` the CPU time per frame.
 //!
-//! Not checked: interoperation with ardopcf, ARDOP_Win, Winlink or any real
-//! station (the Reed-Solomon conventions are assumed), real radio audio,
-//! fading channels. Not built: 600 baud FM frames, FEC (unconnected) mode,
-//! the ten-minute ID frame, ConRejBusy, the host command protocol.
+//! # Against ardopcf (2026-12-16, PC only, no radio)
+//!
+//! ardopcf 1.0.4.1.3 (commit e27af04) built locally and run as a tool:
+//!
+//! - Encoding: every frame type we build is byte for byte what ardopcf's
+//!   own encoders produce (`tests/ardopcf_encode.rs`).
+//! - ardopcf to ShackBox: ardopcf's transmit audio (its `--writetxwav`
+//!   files) for all 16 data modes, full and part filled, ID and Ping, all
+//!   decoded by our demodulator with the same bytes. With white noise our
+//!   demodulator needs the same S/N for 90% of ardopcf's frames as for our
+//!   own (within 1 dB, all 16 modes).
+//! - ShackBox to ardopcf: our audio decoded by ardopcf (`--decodewav`): all
+//!   16 data modes even and odd, ConReq at all eight bandwidth settings,
+//!   Ping, ID, ConAck, PingAck, DataACK, DataNAK, BREAK, IDLE, DISC, END,
+//!   ConRejBusy and ConRejBW, with the right fields. With noise ardopcf
+//!   decodes our frames about as often as its own.
+//! - ARQ: our [`arq`] station and a live ardopcf (its audio through pipes
+//!   in real time) connected, exchanged data both ways and disconnected,
+//!   each side calling, at 200, 500, 1000 and 2000 Hz, clean and with
+//!   white noise heavy enough for DataNAKs both ways and gear shifts down
+//!   and up; ping and PingAck and ConRejBW both ways.
+//!
+//! Known differences: ardopcf rates clean PSK and QAM frames lower than we
+//! do (its own clean 4PSK, 8PSK and 16QAM come out about 85, 70 and 55-70;
+//! ours 95 to 99), so the quality we send back in DataACKs is higher than
+//! ardopcf's would be and an ardopcf sender shifts up sooner with us.
+//!
+//! Not checked: ARDOP_Win, Winlink, real radio audio, fading channels,
+//! sound card clock differences beyond the simulated ones. Not built: 600
+//! baud FM frames, FEC (unconnected) mode, the ten-minute ID frame,
+//! sending ConRejBusy, the host command protocol.
 #![cfg_attr(not(test), no_std)]
 
 pub mod arq;

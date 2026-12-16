@@ -3,8 +3,10 @@
 ARDOP (Amateur Radio Digital Open Protocol) for Shackbox: `no_std`, no heap.
 
 Status and test results are in the crate documentation (`src/lib.rs`) and in
-`docs/FEATURES.md` at the top of the repository. Nothing here has been tried
-against another ARDOP station or program, and nothing transmits on a radio.
+`docs/FEATURES.md` at the top of the repository. It has been tested against
+ardopcf on a PC (audio files and live sessions through pipes, see
+`src/lib.rs`), never against a station on the air, and nothing transmits
+on a radio.
 
 ## Credits and licence
 

@@ -11,7 +11,7 @@ deviation and spectrum).
 | Independent sideband in stereo: LSB in the left ear, USB in the right | receive only | wanted, not started |
 | FT4 receive | receive only | built (crates/ft8/src/ft4.rs, shackbox_ft4.h) and on the radio branch ft4-mem (FT8 page, FT8/FT4 key); tested on synthesised signals only, never a real FT4 signal; decode time on the ARM not measured |
 | FT8, FT4 and WSPR receive sharing one work area, so WSPR receive fits | receive only | built (shackbox_rxmode.h): one 911 kB area, claimed by one mode at a time; WSPR page in MENU > DIGITAL on ft4-mem |
-| ARDOP modem and ARQ (as used for Winlink) | receive/transmit | built on the PC (crates/ardop, shackbox_ardop.h, branch ardop): all ARDOP v1 frame types but the 600 baud FM ones, ARQ connect/data/turnover/disconnect; tested only with our own stations against each other over simulated noisy, lossy audio; never tried against ardopcf, Winlink or a real station, so interoperation is unverified; not in the firmware; transmit locked and needs the SSB audio transmit path and PTT |
+| ARDOP modem and ARQ (as used for Winlink) | receive/transmit | built on the PC (crates/ardop, shackbox_ardop.h, branch ardop): all ARDOP v1 frame types but the 600 baud FM ones, ARQ connect/data/turnover/disconnect; tested with our own stations against each other over simulated noisy, lossy audio and against ardopcf 1.0.4.1.3 on a PC (every frame type both ways through audio files, encoding byte for byte, live ARQ sessions both ways through pipes at 200 to 2000 Hz, clean and noisy); never tried against ARDOP_Win, Winlink or a station on the air; not in the firmware; transmit locked and needs the SSB audio transmit path and PTT |
 
 ## Independent sideband in stereo
 
