@@ -382,7 +382,8 @@ def main():
 
         # the user's private files on the card are left exactly as they are, through every kind of run
         private = {"IC-705/EEPR705.BIN": b"cal" * 50, "IC-705/EEPR706.BIN": b"cal2" * 40,
-                   "IC-705/EEPROM.TXT": b"crc", "IC-705/A261216.BIN": b"old", "IC-705/B261216.BIN": b"old2",
+                   "IC-705/EEPROM.TXT": b"crc", "IC-705/EECHECK.TXT": b"261216",
+                   "IC-705/A261216.BIN": b"old", "IC-705/B261216.BIN": b"old2",
                    "IC-705/SETTINGS.BIN": b"set", "IC-705/SETTINGS.BAK": b"setb", "IC-705/WIFI.TXT": b"SSID=x",
                    "IC-705/RADIO.LOG": b"log", "IC-705/DMM/0001.CSV": b"1,2", "IC-705/N0CALL.ADI": b"<eor>",
                    "IC-705/REC/0001.WAV": b"RIFF"}

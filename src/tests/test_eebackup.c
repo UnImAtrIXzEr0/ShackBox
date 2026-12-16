@@ -231,15 +231,37 @@ int main(void)
     check_chip(0);
     ee[5000] ^= 0x55;
 
-    /* changed again 3 days later: within the week, no new copy */
+    /* that check found both chips saved (A copied, B unchanged): its date
+     * kept on the card */
+    CHECK(exists("EECHECK.TXT"));
+    CHECK_EQ(entry_date("EECHECK TXT"), (2026 - 1980) << 9 | 12 << 5 | 16);
+
+    /* changed again 3 days later: the last check less than a week ago, so
+     * the chips are not read at all */
     reboot();
     ee[6000] ^= 0x11;                   /* 6000 >> 6 & 1 = 1: chip 1 */
     ee[5001] ^= 0x22;                   /* chip 0 */
     set_date(2026, 12, 19);
+    reads = 0;
+    CHECK_EQ(eebackup_poll(), 0);
+    CHECK_EQ(reads, 0);
+    CHECK(host_text_has("weekly check not due (last 2026-12-16)"));
+    CHECK(!exists("A261219.BIN"));
+    CHECK(!exists("B261219.BIN"));
+    host_text_clear();
+    eebackup_info();
+    CHECK(host_text_has("weekly check not due (GPS date 2026-12-19, last 2026-12-16)"));
+
+    /* EECHECK.TXT lost: a check as before it; within the week of chip 0's
+     * dated copy, no new copy of it */
+    CHECK_EQ(fat_delete(ic705_dir, "EECHECK.TXT"), 0);
+    reboot();
     CHECK_EQ(eebackup_poll(), 0);
     CHECK(!exists("A261219.BIN"));
     /* chip 1 has no dated copy yet, so it may be saved any day */
     CHECK(exists("B261219.BIN"));
+    /* chip 0 not compared with anything: no date kept */
+    CHECK(!exists("EECHECK.TXT"));
 
     /* 7 days after chip 0's copy, across the year end handled by days() */
     reboot();
@@ -254,18 +276,99 @@ int main(void)
     CHECK(!exists("A261231.BIN"));
     CHECK(!exists("B261231.BIN"));
 
-    /* year boundary: 2027-01-02 is 10 days after 12-23; change chip 0 */
+    /* year boundary: 2027-01-02 is 2 days after the 12-31 check: not due */
     reboot();
     ee[5002] ^= 0x33;
     set_date(2027, 1, 2);
+    reads = 0;
     CHECK_EQ(eebackup_poll(), 0);
-    CHECK(exists("A270102.BIN"));
+    CHECK_EQ(reads, 0);
+    CHECK(!exists("A270102.BIN"));
+    /* 2027-01-07 is 7 days after it (15 after 12-23): change chip 0 */
+    reboot();
+    set_date(2027, 1, 7);
+    CHECK_EQ(eebackup_poll(), 0);
+    CHECK(exists("A270107.BIN"));
 
     /* once a boot: the date moving on in the same boot does nothing more */
     ee[5003] ^= 0x44;
     set_date(2027, 1, 20);
     CHECK_EQ(eebackup_poll(), 0);
     CHECK(!exists("A270120.BIN"));
+
+    /* EECHECK.TXT not a date, or a date after today's (a wrong GPS date
+     * once): the check is made, and the date written again */
+    {
+        static const char *const junk[] = { "hello\r\n", "270130\r\n" };   /* the second: 2 days after 01-28 */
+
+        for (int i = 0; i < 2; i++) {
+            char text[8] __attribute__((aligned(4)));
+
+            memcpy(text, junk[i], 8);
+            CHECK_EQ(fat_write(ic705_dir, "EECHECK.TXT", (const uint8_t *)text, 8, 0x5B87, 0), 0);
+            reboot();
+            set_date(2027, 1, 21 + 7 * i);
+            reads = 0;
+            CHECK_EQ(eebackup_poll(), 0);
+            CHECK(reads > 0);
+            CHECK_EQ(entry_date("EECHECK TXT"), (2027 - 1980) << 9 | 1 << 5 | (21 + 7 * i));
+        }
+    }
+
+    /* a fresh card with the GPS date: the first copies (each chip read
+     * twice) and nothing read again for the weekly check; its date kept */
+    make_card();
+    reboot();
+    set_date(2027, 2, 1);
+    reads = 0;
+    CHECK_EQ(eebackup_poll(), 0);
+    CHECK_EQ(reads, 4 * CHIP_SIZE / STRIPE);
+    check_chip(0);
+    check_chip(1);
+    CHECK(exists("EEPROM.TXT"));
+    CHECK(!exists("A270201.BIN"));
+    CHECK(!exists("B270201.BIN"));
+    CHECK_EQ(entry_date("EECHECK TXT"), (2027 - 1980) << 9 | 2 << 5 | 1);
+    host_text_clear();
+    eebackup_info();
+    CHECK(host_text_has("A first copy just made, B first copy just made"));
+    /* the next boots of that week: not read */
+    reboot();
+    set_date(2027, 2, 7);
+    reads = 0;
+    CHECK_EQ(eebackup_poll(), 0);
+    CHECK_EQ(reads, 0);
+    /* a week on: each chip read once and compared */
+    reboot();
+    set_date(2027, 2, 8);
+    reads = 0;
+    CHECK_EQ(eebackup_poll(), 0);
+    CHECK_EQ(reads, 2 * CHIP_SIZE / STRIPE);
+    CHECK_EQ(entry_date("EECHECK TXT"), (2027 - 1980) << 9 | 2 << 5 | 8);
+    CHECK_EQ(heap_used, 0);
+
+    /* the GPS date only after the first copies are made, the same boot:
+     * not read again either */
+    make_card();
+    reboot();
+    gps.time_ok = 0;
+    reads = 0;
+    CHECK_EQ(eebackup_poll(), 0);
+    CHECK_EQ(reads, 4 * CHIP_SIZE / STRIPE);
+    CHECK(!exists("EECHECK.TXT"));
+    set_date(2027, 3, 1);
+    CHECK_EQ(eebackup_poll(), 0);
+    CHECK_EQ(reads, 4 * CHIP_SIZE / STRIPE);
+    CHECK_EQ(entry_date("EECHECK TXT"), (2027 - 1980) << 9 | 3 << 5 | 1);
+    /* one first copy made again (the other kept): only the kept one read */
+    CHECK_EQ(fat_delete(ic705_dir, names[1]), 0);
+    CHECK_EQ(fat_delete(ic705_dir, "EECHECK.TXT"), 0);
+    reboot();
+    reads = 0;
+    CHECK_EQ(eebackup_poll(), 0);
+    CHECK_EQ(reads, 3 * CHIP_SIZE / STRIPE);
+    CHECK(exists("EECHECK.TXT"));
+    CHECK_EQ(heap_used, 0);
 
     /* the first copies are still there and still the originals' size */
     CHECK(exists("EEPR705.BIN"));

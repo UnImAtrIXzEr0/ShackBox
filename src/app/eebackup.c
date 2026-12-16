@@ -22,6 +22,13 @@
  * B<YYMMDD>.BIN for IC706 (e.g. A261216.BIN), with that date on the file.
  * The first copy is never touched; dated copies are never deleted.
  *
+ * The weekly check reads both chips again (some 26 s), so it is made at
+ * most once a week: EECHECK.TXT holds the GPS date of the last one that
+ * found each chip saved (unchanged, a dated copy made, or its first copy
+ * made this boot), and while that is less than 7 days ago the chips are
+ * not read. A chip whose first copy was made this boot was just read
+ * twice: its weekly read is left out.
+ *
  * Time: the pins are driven by hand at about 100 kHz (i2c.c), some 95 us a
  * byte, so a 64-byte stripe takes about 6.5 ms and a whole chip some 13 s
  * of busy waiting. So the work goes a stripe at a time, EEBACKUP_SLICE_MS
@@ -48,11 +55,15 @@
 #define SLICE     pdMS_TO_TICKS(EEBACKUP_SLICE_MS)
 
 enum { FIRST, WEEKLY };
-enum { UNKNOWN, KEPT, SAVED, UNCHANGED, FAILED };
+enum { UNKNOWN, KEPT, SAVED, UNCHANGED, FAILED, JUST_SAVED };
 
 volatile int eebackup_hold;
 
 static const char *const names[2] = { "EEPR705.BIN", "EEPR706.BIN" };
+static const char checked_name[] = "EECHECK.TXT";
+static int checked_written;             /* EECHECK.TXT written this boot */
+static int not_due;                     /* the weekly check skipped: EECHECK.TXT's date ... */
+static int last_y, last_m, last_d;      /* ... this, less than a week ago */
 static uint8_t *chip_buf;               /* CHIP_SIZE from the heap while a chip is read */
 static int done, weekly_done;
 static unsigned todo;                   /* bit c: chip c's first copy; bit 2 + c: its weekly check */
@@ -125,6 +136,42 @@ static int file_crc(const char *name, uint32_t *crc)
     return 0;
 }
 
+/* the FAT date of the weekly check's GPS date (from 1980) */
+static uint16_t wk_date(void)
+{
+    return (uint16_t)((wk_y + 20) << 9 | wk_m << 5 | wk_d);
+}
+
+/* EECHECK.TXT's date (YYMMDD at its start) into last_y/m/d: 0, or -1 if
+ * there is none or it is not one */
+static __attribute__((noinline)) int read_checked(void)
+{
+    uint8_t text[512] __attribute__((aligned(4)));  /* fat_load: whole sectors */
+    uint32_t cl, size;
+    int y, m, d;
+
+    if (fat_find_in(ic705_dir, checked_name, 0, &cl, &size) || size < 6 || size > sizeof text ||
+        fat_load(cl, size, text, sizeof text))
+        return -1;
+    y = two((char *)text), m = two((char *)text + 2), d = two((char *)text + 4);
+    if (y < 0 || m < 1 || m > 12 || d < 1 || d > 31)
+        return -1;
+    last_y = y, last_m = m, last_d = d;
+    return 0;
+}
+
+/* EECHECK.TXT with the weekly check's date: both chips found saved */
+static void write_checked(void)
+{
+    char text[64] __attribute__((aligned(4)));
+    int n = format(text, sizeof text, "%02d%02d%02d\r\nIC-705 EEPROM backup last checked (ShackBox)\r\n",
+                   wk_y, wk_m, wk_d);
+    int r = fat_write(ic705_dir, checked_name, (const uint8_t *)text, (uint32_t)n, wk_date(), 0);
+
+    if (r)
+        LOGW("eebackup: %s not written (%d)", checked_name, r);
+}
+
 static void give_back(void)
 {
     if (chip_buf)
@@ -189,6 +236,11 @@ static int start_job(void)
         memset(&job, 0, sizeof job);
         job.kind = b < 2 ? FIRST : WEEKLY;
         job.chip = c;
+        if (job.kind == WEEKLY && state[c] == SAVED) {
+            weekly_state[c] = JUST_SAVED;   /* read twice this boot already */
+            end_job();
+            continue;
+        }
         if (job.kind == WEEKLY) {
             n.letter = (char)('A' + c), n.day = -1, n.name[0] = 0;
             fat_dir(ic705_dir, find_newest, &n);
@@ -294,7 +346,7 @@ static int pass_done(void)
         return 0;
     }
     format(name, sizeof name, "%c%02d%02d%02d.BIN", 'A' + job.chip, wk_y % 100, wk_m, wk_d);
-    fdate = (uint16_t)((wk_y + 20) << 9 | wk_m << 5 | wk_d);
+    fdate = wk_date();
     if ((r = fat_write(ic705_dir, name, chip_buf, CHIP_SIZE, fdate, 0))) {
         LOGW("eebackup: %s not written (%d)", name, r);
         weekly_state[job.chip] = FAILED;
@@ -308,6 +360,12 @@ static int pass_done(void)
          (unsigned)CHIP_SIZE, (unsigned long)job.crc, job.name);
     end_job();
     return 0;
+}
+
+/* chip @c found saved by this boot's weekly check */
+static int weekly_ok(int c)
+{
+    return weekly_state[c] == UNCHANGED || weekly_state[c] == SAVED || weekly_state[c] == JUST_SAVED;
 }
 
 int eebackup_poll(void)
@@ -333,12 +391,23 @@ int eebackup_poll(void)
         /* gps.year is 2000 + (gps.h); wk_y the two digits, as the file
          * names, days() and the FAT date (from 1980: + 20) take it */
         wk_y = gps.year - 2000, wk_m = gps.month, wk_d = gps.day;
-        todo |= 12u;
+        weekly_state[0] = weekly_state[1] = UNKNOWN;
+        checked_written = 0;
+        not_due = !read_checked() && days(wk_y, wk_m, wk_d) - days(last_y, last_m, last_d) >= 0 &&
+                  days(wk_y, wk_m, wk_d) - days(last_y, last_m, last_d) < 7;
+        if (not_due)
+            LOGI("eebackup: weekly check not due (last 20%02d-%02d-%02d)", last_y, last_m, last_d);
+        else
+            todo |= 12u;
     }
     for (;;) {
         int r;
 
         if (!job.on && (r = start_job()) != 1) {
+            if (!r && weekly_done && !not_due && !checked_written && weekly_ok(0) && weekly_ok(1)) {
+                checked_written = 1;
+                write_checked();
+            }
             rested = xTaskGetTickCount();
             return r == 2 ? 1 : 0;      /* no room yet: later; or all done */
         }
@@ -367,10 +436,14 @@ int eebackup_poll(void)
 
 void eebackup_info(void)
 {
-    static const char *const word[] = { "not looked at", "kept", "saved", "unchanged", "failed" };
+    static const char *const word[] = { "not looked at", "kept", "saved", "unchanged", "failed",
+                                        "first copy just made" };
 
     say("EEPROM backup: %s %s, %s %s", names[0], word[state[0]], names[1], word[state[1]]);
-    if (weekly_done) {
+    if (weekly_done && not_due) {
+        say("; weekly check not due (GPS date 20%02d-%02d-%02d, last 20%02d-%02d-%02d)", wk_y, wk_m,
+            wk_d, last_y, last_m, last_d);
+    } else if (weekly_done) {
         say("; weekly check (GPS date 20%02d-%02d-%02d):", wk_y, wk_m, wk_d);
         for (int c = 0; c < 2; c++)
             say("%s %c %s", c ? "," : "", 'A' + c,
