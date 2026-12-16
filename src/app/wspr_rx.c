@@ -14,6 +14,7 @@
 #define LOG_TAG "wspr"
 
 #define RATE       16000                /* the feed (radio_want_audio: 48 kHz / 3) */
+#include "open705_marschat.h"
 #include "open705_rxmode.h"
 #include "open705_wsprrx.h"
 #define RING_N     (1u << 17)           /* 8.2 s of it: a slot joined 6 s late, and room */
@@ -26,7 +27,7 @@ static int16_t ring[RING_N];
 static volatile uint32_t ring_w;        /* samples written */
 static volatile int want;
 static struct wspr_spots spots;
-static struct wspr_rx_status st = { .state = WSPR_RX_OFF, .last_n = -1, .wait_s = -1 };
+static struct wspr_rx_status st = { .state = WSPR_RX_OFF, .last_n = -1, .last_mc = -1, .wait_s = -1 };
 
 void wspr_rx_sample(int16_t s)
 {
@@ -128,6 +129,61 @@ static void publish(int n, uint32_t slot_s, uint32_t dial_hz)
     }
 }
 
+/* the slot's MarsChat frames to the messages (open705_marschat.h); the
+ * screen reads them too, so each call in a critical section (each is
+ * short: a frame's fields and a copy). The frames given, kept or not. */
+static int publish_mc(uint32_t slot_s)
+{
+    int n = o705_wsprrx_mc_count(), given = 0;
+
+    for (int i = 0; i < n; i++) {
+        struct o705_wsprrx_frame fr;
+
+        if (o705_wsprrx_mc_frame(i, &fr))
+            continue;
+        taskENTER_CRITICAL();
+        o705_marschat_heard(fr.bits, fr.freq_dhz, fr.snr_db, fr.dt_ds, slot_s);
+        taskEXIT_CRITICAL();
+        given++;
+    }
+    taskENTER_CRITICAL();
+    o705_marschat_slot_end(slot_s);
+    taskEXIT_CRITICAL();
+    return given;
+}
+
+uint32_t wspr_rx_mc_changes(void)
+{
+    uint32_t c;
+
+    taskENTER_CRITICAL();
+    c = o705_marschat_changes();
+    taskEXIT_CRITICAL();
+    return c;
+}
+
+int wspr_rx_mc_msg(int i, struct o705_marschat_msg *out)
+{
+    int r;
+
+    taskENTER_CRITICAL();
+    r = o705_marschat_msg(i, out);
+    taskEXIT_CRITICAL();
+    return r;
+}
+
+int wspr_rx_mc_station(int label, struct o705_marschat_station *out)
+{
+    int r = -1;
+
+    taskENTER_CRITICAL();
+    for (int i = 0; i < O705_MARSCHAT_STATIONS && r; i++)
+        if (!o705_marschat_station(i, out) && out->label == label)
+            r = 0;
+    taskEXIT_CRITICAL();
+    return r;
+}
+
 /* off, and still not wanted: the task ends. Its handle let go first (in
  * the critical section that reads want), so that wspr_rx_on makes a new
  * one from then on; by then the feed is off and the decoder's area let go. */
@@ -152,6 +208,9 @@ static void wspr_task(void *arg)
 
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* the receiver is built hard-float (VFP, NEON) */
+    taskENTER_CRITICAL();
+    o705_marschat_show_cyrillic(0);     /* the fonts have no Cyrillic: the Latin letters sent */
+    taskEXIT_CRITICAL();
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         if (want != on) {
@@ -235,20 +294,22 @@ static void wspr_task(void *arg)
         /* the slot is in: decode it, then wait for (or join late) the next */
         {
             uint32_t t0 = now_ms(), took;
-            int n;
+            int n, mc;
 
             set_state(WSPR_RX_DECODING);
             n = o705_wsprrx_finish();
             took = now_ms() - t0;
             publish(n, slot_s, dial);
+            mc = publish_mc(slot_s);
             taskENTER_CRITICAL();
             st.last_n = n;
+            st.last_mc = mc;
             st.last_ms = took;
             st.slots++;
             st.stack_free = (uint32_t)uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t);
             taskEXIT_CRITICAL();
-            LOGI("%02lu:%02lu %d spots, decoded in %lu ms, %lu bytes of stack never used",
-                 (unsigned long)(slot_s / 3600), (unsigned long)(slot_s / 60 % 60), n, (unsigned long)took,
+            LOGI("%02lu:%02lu %d spots, %d MarsChat, decoded in %lu ms, %lu bytes of stack never used",
+                 (unsigned long)(slot_s / 3600), (unsigned long)(slot_s / 60 % 60), n, mc, (unsigned long)took,
                  (unsigned long)st.stack_free);
             listening = 0;
             decoded = 1;

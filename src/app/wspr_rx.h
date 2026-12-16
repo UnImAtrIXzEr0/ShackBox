@@ -13,11 +13,17 @@
  *
  * The time is the GPS's: without it nothing is decoded. The audio is what
  * the speaker gets before its volume, so the squelch must be open (SQL 0
- * in SSB). Receive only: nothing here transmits. */
+ * in SSB). Receive only: nothing here transmits.
+ *
+ * MarsChat (M0NKA's text chat sent as WSPR) comes out of the same slots:
+ * the decoder keeps its frames apart from the spots, and each slot's are
+ * put together into messages per station (include/open705_marschat.h),
+ * read here for the page's MarsChat view. */
 #ifndef WSPR_RX_H
 #define WSPR_RX_H
 
 #include <stdint.h>
+#include "open705_marschat.h"
 #include "wspr_slot.h"
 
 void wspr_rx_sample(int16_t s);         /* the radio task: a sample of the feed */
@@ -35,6 +41,7 @@ struct wspr_rx_status {
     uint32_t heard_s;                   /* seconds of it in so far */
     int wait_s;                         /* waiting: seconds to the next slot; -1 not known */
     int last_n;                         /* spots in the last slot; -1 none yet */
+    int last_mc;                        /* MarsChat frames in it; -1 none yet */
     uint32_t last_ms;                   /* how long the last slot took to decode */
     uint32_t slots, lost;               /* slots decoded; slots missed (the audio overran, a slow decode) */
     uint32_t stack_free;                /* the task's stack never used, bytes */
@@ -48,5 +55,11 @@ int wspr_rx_spot(uint32_t i, struct wspr_spot *out);    /* spot @i: 0, or -1 */
 /* our locator for the distances: the GPS's (6 characters) with a fix, else
  * the settings' FT8 grid (4); "" none. @g: 7 bytes */
 void wspr_rx_grid(char *g);
+
+/* MarsChat: goes up when anything to show changes; message @i, the newest
+ * first, and the station labelled @label: 0, or -1 none */
+uint32_t wspr_rx_mc_changes(void);
+int wspr_rx_mc_msg(int i, struct o705_marschat_msg *out);
+int wspr_rx_mc_station(int label, struct o705_marschat_station *out);
 
 #endif
