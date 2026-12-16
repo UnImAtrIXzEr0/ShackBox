@@ -87,7 +87,7 @@ pub struct Config {
     /// Disconnect after this long without a frame from the other station
     /// (ardopcf: 120 s).
     pub timeout_ms: u32,
-    /// Ask the ISS for the link (BREAK) whenever there is data to send
+    /// With data to send, answer the ISS's IDLE with BREAK to take the link
     /// (ardopcf's AUTOBREAK, on by default).
     pub auto_break: bool,
 }
@@ -762,11 +762,15 @@ impl Arq {
 
     fn as_irs(&mut self, f: &RxFrame, now: u64) {
         let t = f.frame_type;
+        // As ardopcf: a data frame is answered with BREAK only on the host's
+        // BREAK command; AUTOBREAK waits for the ISS's IDLE. (ardopcf's ISS
+        // drops its send queue when BREAKed, so breaking in on its data
+        // would lose that data.)
         let want_break = self.break_cmd || (self.cfg.auto_break && self.txq.len > 0);
         if frames::is_data(t) {
             self.activity = now;
             if f.ok {
-                if want_break && Some(t) != self.last_acked {
+                if self.break_cmd && Some(t) != self.last_acked {
                     self.start_break();
                     return;
                 }
@@ -855,6 +859,91 @@ mod tests {
         assert_eq!(interval_ms(1500, 0), 1500);
         assert_eq!(interval_ms(500, 200), 1000);
         assert_eq!(interval_ms(2000, 300), 2300);
+    }
+
+    /// What a demodulator would make of `e` heard cleanly.
+    fn heard(e: &Encoded) -> RxFrame {
+        let b = e.as_slice();
+        let t = b[0];
+        let mut f = RxFrame {
+            frame_type: t,
+            session: t ^ b[1],
+            ok: true,
+            data: [0; crate::encode::MAX_DATA],
+            len: 0,
+            quality: 90,
+            snr_db: 20,
+            offset_dhz: 0,
+            leader_ms: 240,
+            rs_fixed: 0,
+            carriers_ok: 0,
+        };
+        if frames::is_data(t) {
+            let info = frames::info(t).unwrap();
+            let per = info.bytes_per_carrier(t);
+            for blk in b[2..].chunks(per) {
+                let n = blk[0] as usize;
+                f.data[f.len..f.len + n].copy_from_slice(&blk[1..1 + n]);
+                f.len += n;
+            }
+        } else if b.len() == 18 {
+            f.data[..12].copy_from_slice(&b[2..14]);
+            f.len = 12;
+        } else if b.len() == 5 {
+            f.data[0] = b[2];
+            f.len = 1;
+        }
+        f
+    }
+
+    #[test]
+    fn irs_with_data_acks_data_and_breaks_on_idle() {
+        // ardopcf's IRS, AUTOBREAK on, ACKs and keeps every good data frame
+        // and BREAKs only when the ISS sends IDLE; a BREAK in answer to a
+        // data frame makes ardopcf's ISS clear its send queue.
+        let a_id = StationId::parse(b"W1BAW").unwrap();
+        let b_id = StationId::parse(b"N0CALL").unwrap();
+        let bw = BandwidthSetting { bandwidth: Bandwidth::B500, forced: false };
+        let mut a = Arq::new(Config::new(a_id, bw));
+        let mut b = Arq::new(Config::new(b_id, bw));
+        let a_data: Vec<u8> = (0..300).map(|i| (i * 7) as u8).collect();
+        let b_data: Vec<u8> = (0..100).map(|i| (i * 11 + 3) as u8).collect();
+        a.send(&a_data);
+        b.send(&b_data);
+        assert!(a.connect(&b_id, 0));
+        let (mut a_got, mut b_got) = (vec![], vec![]);
+        let mut b_sent = vec![];
+        let mut a_last_data = false;
+        let mut first_reply_to_data = None;
+        let mut buf = [0u8; 1024];
+        let mut now = 0;
+        while now < 300_000 && (a_got.len() < b_data.len() || b_got.len() < a_data.len()) {
+            if let Some(e) = a.poll(now, false) {
+                let f = heard(e);
+                a_last_data = frames::is_data(f.frame_type);
+                a.sent(now + 1000);
+                b.on_frame(&f, now + 1000);
+            }
+            if let Some(e) = b.poll(now, false) {
+                let f = heard(e);
+                b_sent.push(f.frame_type);
+                if a_last_data && first_reply_to_data.is_none() {
+                    first_reply_to_data = Some(f.frame_type);
+                }
+                b.sent(now + 500);
+                a.on_frame(&f, now + 500);
+            }
+            let n = b.read(&mut buf);
+            b_got.extend_from_slice(&buf[..n]);
+            let n = a.read(&mut buf);
+            a_got.extend_from_slice(&buf[..n]);
+            now += 100;
+        }
+        assert!(frames::is_ack(first_reply_to_data.unwrap()), "answered data with {:02x}", first_reply_to_data.unwrap());
+        assert_eq!(b_got, a_data);
+        assert_eq!(a_got, b_data);
+        // b's BREAK came only after a's data was all through (on IDLE)
+        assert!(b_sent.contains(&frames::BREAK));
     }
 
     #[test]
