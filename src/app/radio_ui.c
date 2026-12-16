@@ -2202,7 +2202,7 @@ void radio_ui_update(void)
         ft8_spots();
     if (scope && demo) {
         static const struct ui_spot spots[] = {
-            { 0, "DEMO", UI_AMBER, 0 },
+            { 0, "DEMO", UI_AMBER, 0, 0 },
         };
         struct ui_spot sp = spots[0];
 

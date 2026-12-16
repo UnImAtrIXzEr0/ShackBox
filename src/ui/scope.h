@@ -45,6 +45,7 @@ struct ui_spot {                        /* a label over a signal */
     const char *text;                   /* copied */
     uint32_t colour;
     int rank;                           /* where labels collide, the higher shows (ui/lanes.h) */
+    int tap;                            /* > 0: a touch on it calls ui_scope_on_spot_tap's @cb with this */
 };
 
 lv_obj_t *ui_scope_create(lv_obj_t *parent, int y);
@@ -71,6 +72,9 @@ void ui_scope_set_passband(lv_obj_t *scope, int lo_hz, int hi_hz, const char *na
  * sweep's full-scale height. As many rows as fit in half the picture,
  * 1 to 3. A label off the window is not shown. */
 void ui_scope_set_spots(lv_obj_t *scope, const struct ui_spot *spots, int n);
+/* a touch on a label given a tap number (ui_spot.tap > 0) calls @cb
+ * with that number; the others take no touch (it goes to the scope) */
+void ui_scope_on_spot_tap(lv_obj_t *scope, void (*cb)(int tap));
 /* a touch on the header's CENTER / FIX chip calls @cb */
 void ui_scope_on_mode_tap(lv_obj_t *scope, void (*cb)(void));
 /* a touch on the header's view chip (left, by PEAK: "SP+WF", "SPEC",

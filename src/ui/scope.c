@@ -67,6 +67,7 @@ struct scope {
     void (*grid_cb)(void);
     void (*auto_cb)(void);
     void (*view_cb)(void);
+    void (*spot_cb)(int tap);
     lv_obj_t *view_chip;                /* the view's name; a touch: the view popup */
     lv_obj_t *peak_chip;                /* PEAK; AUTO in 3D with the auto look */
     bool auto3d;                        /* the 3D view's auto look (ui_scope_set_auto) */
@@ -78,7 +79,7 @@ struct scope {
     char pb_name[8];                    /* its filter, for the flag */
     bool fixed;
     uint32_t spot_hz[UI_SCOPE_SPOTS];
-    int spot_w[UI_SCOPE_SPOTS], spot_rank[UI_SCOPE_SPOTS];
+    int spot_w[UI_SCOPE_SPOTS], spot_rank[UI_SCOPE_SPOTS], spot_tap[UI_SCOPE_SPOTS];
     int nspots;
     uint8_t last[W];                    /* the newest line, resampled */
     uint8_t peak[W], hold[W];           /* the peak hold; lines left before it sinks */
@@ -436,6 +437,17 @@ static void on_auto(lv_event_t *e)
         s->auto_cb();
 }
 
+/* a touch on a label with a tap number (ui_scope_on_spot_tap) */
+static void on_spot(lv_event_t *e)
+{
+    struct scope *s = lv_event_get_user_data(e);
+    lv_obj_t *t = lv_event_get_target(e);
+
+    for (int i = 0; i < s->nspots; i++)
+        if (s->spot[i] == t && s->spot_tap[i] && s->spot_cb)
+            s->spot_cb(s->spot_tap[i]);
+}
+
 static void on_view(lv_event_t *e)
 {
     struct scope *s = lv_event_get_user_data(e);
@@ -620,6 +632,8 @@ lv_obj_t *ui_scope_create(lv_obj_t *parent, int y)
         lv_obj_set_style_pad_hor(s->spot[i], 3, 0);
         lv_obj_set_style_pad_ver(s->spot[i], 1, 0);
         lv_obj_add_flag(s->spot[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_ext_click_area(s->spot[i], 4);
+        lv_obj_add_event_cb(s->spot[i], on_spot, LV_EVENT_CLICKED, s);     /* clickable only with a tap */
     }
     /* the 3D view's filter flag (place_flag): dark on the lane's tint */
     s->flag = label(o, 0x101830, "");
@@ -719,10 +733,22 @@ void ui_scope_set_spots(lv_obj_t *o, const struct ui_spot *spots, int n)
         s->spot_rank[i] = spots[i].rank;
         lv_label_set_text(s->spot[i], spots[i].text);
         lv_obj_set_style_bg_color(s->spot[i], ui_c(spots[i].colour), 0);
+        s->spot_tap[i] = spots[i].tap > 0 ? spots[i].tap : 0;
+        if (s->spot_tap[i])
+            lv_obj_add_flag(s->spot[i], LV_OBJ_FLAG_CLICKABLE);
+        else
+            lv_obj_remove_flag(s->spot[i], LV_OBJ_FLAG_CLICKABLE);
         lv_obj_update_layout(s->spot[i]);
         s->spot_w[i] = lv_obj_get_width(s->spot[i]);
     }
     place_spots(s);
+}
+
+void ui_scope_on_spot_tap(lv_obj_t *o, void (*cb)(int tap))
+{
+    struct scope *s = lv_obj_get_user_data(o);
+
+    s->spot_cb = cb;
 }
 
 void ui_scope_on_mode_tap(lv_obj_t *o, void (*cb)(void))
