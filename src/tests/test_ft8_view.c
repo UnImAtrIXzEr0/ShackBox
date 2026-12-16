@@ -291,8 +291,35 @@ static void test_label_rank(void)
     }
 }
 
+/* a touch on a call: the one under it, in its row */
+static void test_label_at(void)
+{
+    /* two rows 13 tall: A at 100..139 row 0, B at 120..149 row 1, C not shown */
+    int x[3] = { 100, 120, 10 }, w[3] = { 40, 30, 40 }, lane[3] = { 0, 1, -1 };
+
+    CHECK_EQ(ft8_label_at(3, x, w, lane, 13, 0, 110, 5), 0);
+    CHECK_EQ(ft8_label_at(3, x, w, lane, 13, 0, 110, 12), 0);
+    CHECK_EQ(ft8_label_at(3, x, w, lane, 13, 0, 110, 13), -1);  /* row 1, left of B */
+    CHECK_EQ(ft8_label_at(3, x, w, lane, 13, 0, 130, 13), 1);
+    CHECK_EQ(ft8_label_at(3, x, w, lane, 13, 0, 130, 26), -1);  /* under both rows */
+    CHECK_EQ(ft8_label_at(3, x, w, lane, 13, 0, 20, 5), -1);    /* C is hidden */
+    CHECK_EQ(ft8_label_at(3, x, w, lane, 13, 0, 99, 5), -1);
+    CHECK_EQ(ft8_label_at(3, x, w, lane, 13, 3, 97, 5), 0);     /* a finger's slop */
+    CHECK_EQ(ft8_label_at(3, x, w, lane, 13, 3, 142, 5), 0);
+    CHECK_EQ(ft8_label_at(3, x, w, lane, 13, 3, 143, 5), -1);
+    /* two in one row, 3 apart, slop 3 each: the nearer middle */
+    {
+        int x2[2] = { 0, 43 }, w2[2] = { 40, 40 }, l2[2] = { 0, 0 };
+
+        CHECK_EQ(ft8_label_at(2, x2, w2, l2, 13, 3, 41, 5), 0);
+        CHECK_EQ(ft8_label_at(2, x2, w2, l2, 13, 3, 42, 5), 1);
+    }
+    CHECK_EQ(ft8_label_at(0, x, w, lane, 13, 3, 110, 5), -1);
+}
+
 int main(void)
 {
+    test_label_at();
     test_bar();
     test_bar_ft4();
     test_dials();

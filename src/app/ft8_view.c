@@ -177,3 +177,23 @@ int ft8_label_rank(int picked, int kind, int age)
         age = 999;
     return class * 1000 - age;
 }
+
+int ft8_label_at(int n, const int *x, const int *w, const int *lane, int lane_h, int slop, int px, int py)
+{
+    int best = -1, best_d = 0;
+
+    for (int i = 0; i < n; i++) {
+        int d;
+
+        if (lane[i] < 0 || py < lane[i] * lane_h || py >= (lane[i] + 1) * lane_h ||
+            px < x[i] - slop || px >= x[i] + w[i] + slop)
+            continue;
+        d = 2 * px - (2 * x[i] + w[i]);     /* twice the distance from its middle */
+        d = d < 0 ? -d : d;
+        if (best < 0 || d < best_d) {
+            best = i;
+            best_d = d;
+        }
+    }
+    return best;
+}

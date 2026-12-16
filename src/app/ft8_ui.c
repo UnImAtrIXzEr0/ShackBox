@@ -39,6 +39,7 @@
 #define LABELS  16                      /* calls drawn, at most */
 #define LAB_IN  32                      /* of the last slot's decodes, the newest this many */
 #define LAB_H   13                      /* a row of calls; two of them */
+#define LAB_SLOP 2                      /* a touch this far beside a call is on it (rows 3 apart) */
 #define LAB_OLD 45                      /* s: older than the slot before last, gone */
 /* the slot bar, under the rows: E/O, the 15 s, the countdown, the decodes, GPS */
 #define SB_PAR_X   6
@@ -229,14 +230,32 @@ static int touched_hz(lv_obj_t *o)
     return (int)(p.x - a.x1) * 3000 / WF_W;
 }
 
-/* a tap on the waterfall: the decode there picked (of those shown, the
- * one whose 50 Hz is nearest, within PICK_HZ; the newest of equals) */
+/* a tap on the waterfall: on a call drawn over it, that decode picked
+ * (as a touch on its row); elsewhere the decode there (of those shown,
+ * the one whose 50 Hz is nearest, within PICK_HZ; the newest of equals) */
 static void on_wf_pick(lv_event_t *e)
 {
-    int hz = touched_hz(f.wf), best = PICK_HZ + 1;
+    int hz = touched_hz(f.wf), best = PICK_HZ + 1, k;
     uint32_t pick = 0;
+    lv_point_t p;
+    lv_area_t a;
 
     (void)e;
+    /* on a call over it: that decode, as a touch on its row */
+    lv_indev_get_point(lv_indev_active(), &p);
+    lv_obj_get_coords(f.wf, &a);
+    k = ft8_label_at(lab.n, lab.x, lab.w, lab.lane, LAB_H, LAB_SLOP, p.x - a.x1, p.y - a.y1);
+    if (k >= 0) {
+        if (ft8_rx_seq() - lab.num[k] < (uint32_t)rows()) {
+            f.sel = lab.num[k];
+        } else {
+            char t[40];
+
+            lv_snprintf(t, sizeof t, "FT8: %s is off the list", lab.call[k]);
+            menu_ui_note(t);
+        }
+        return;
+    }
     for (int r = 0; r < rows(); r++) {
         struct ft8_line l;
         uint32_t s = row_seq(r);

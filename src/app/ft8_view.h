@@ -77,4 +77,10 @@ int ft8_labels(int n, const int *cx, const int *w, const int *rank, int width, i
  * one before, ...; under 1000) */
 int ft8_label_rank(int picked, int kind, int age);
 
+/* the label under the touch @px, @py (pixels on the waterfall): of @n
+ * labels placed by ft8_labels (@x, @w, @lane; lane -1 not shown), rows
+ * @lane_h tall, each taken @slop pixels wider either side; where two
+ * reach, the one whose middle is nearer. Its index, -1 none. */
+int ft8_label_at(int n, const int *x, const int *w, const int *lane, int lane_h, int slop, int px, int py);
+
 #endif
