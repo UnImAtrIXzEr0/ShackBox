@@ -34,6 +34,7 @@ pub mod log_if;
 pub mod map_if;
 pub mod rxmode_if;
 pub mod wsprrx_if;
+pub mod ft4_if;
 pub mod ft8_if;
 pub mod ft8q_if;
 pub mod hell_if;
@@ -509,6 +510,7 @@ mod abi_guard {
             include_str!("map_if.rs"),
             include_str!("rxmode_if.rs"),
             include_str!("wsprrx_if.rs"),
+            include_str!("ft4_if.rs"),
             include_str!("ft8_if.rs"),
             include_str!("ft8q_if.rs"),
             include_str!("rtty_if.rs"),
@@ -554,6 +556,7 @@ mod abi_guard {
             include_str!("../include/open705_map.h"),
             include_str!("../include/open705_rxmode.h"),
             include_str!("../include/open705_wsprrx.h"),
+            include_str!("../include/open705_ft4.h"),
             include_str!("../include/open705_ft8.h"),
             include_str!("../include/open705_ft8q.h"),
             include_str!("../include/open705_rtty.h"),

@@ -25,6 +25,7 @@ fn first_use_fits_a_small_task_stack() {
 /// (Open705's mode tasks have tens of kB).
 #[test]
 fn claiming_the_receivers_work_area_fits_a_small_task_stack() {
+    use open705_modes::ft4_if::o705_ft4_start;
     use open705_modes::ft8_if::o705_ft8_start;
     use open705_modes::rxmode_if::{o705_rxmode_claim, o705_rxmode_release};
     use open705_modes::wsprrx_if::o705_wsprrx_start;
@@ -37,7 +38,7 @@ fn claiming_the_receivers_work_area_fits_a_small_task_stack() {
                 r.push(match mode {
                     1 => o705_ft8_start(),
                     3 => o705_wsprrx_start(),
-                    _ => 0,
+                    _ => o705_ft4_start(),
                 });
                 r.push(o705_rxmode_release(mode));
             }

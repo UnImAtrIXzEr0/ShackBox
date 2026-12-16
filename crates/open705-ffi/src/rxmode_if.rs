@@ -1,6 +1,6 @@
 //! One work area for the big receivers (see `include/open705_rxmode.h`).
 //!
-//! FT8, FT4 and WSPR receive each need most of a megabyte (the slot's audio
+//! FT8, FT4 and WSPR receive each need hundreds of kB (the slot's audio
 //! and spectrogram, or WSPR's two minutes of spectrogram), and only one runs
 //! at a time. So they share one static area, as large as the largest of
 //! them, not the sum: a user claims it, uses it, and releases it.
@@ -275,6 +275,31 @@ mod tests {
             .collect()
     }
 
+    /// The FT4 decodes of a cycle with one signal, through the C functions.
+    fn ft4_decode() -> Vec<(Vec<u8>, i32, i16)> {
+        use crate::ft4_if::*;
+        let sym = ft8::ft4::symbols(&ft8::message::pack("W1AW K1ABC RR73").unwrap());
+        let mut a = vec![0i16; 90_000];
+        let mut phase = 0.0f64;
+        for (k, &t) in sym.iter().enumerate() {
+            let w = 2.0 * std::f64::consts::PI * (1500.0 + ft8::ft4::TONE_HZ as f64 * t as f64) / 12_000.0;
+            for i in 0..576 {
+                a[6000 + k * 576 + i] = (2000.0 * phase.sin()) as i16 + ((i * 7919 + k * 31) % 400) as i16 - 200;
+                phase += w;
+            }
+        }
+        assert_eq!(o705_ft4_start(), 0);
+        unsafe { o705_ft4_push(a.as_ptr(), a.len() as u32) };
+        (0..o705_ft4_finish())
+            .map(|i| {
+                let mut sp = core::mem::MaybeUninit::<crate::ft8_if::Ft8Spot>::zeroed();
+                assert_eq!(unsafe { o705_ft4_spot(i, sp.as_mut_ptr()) }, 0);
+                let sp = unsafe { sp.assume_init() };
+                (sp.text.to_vec(), sp.freq_dhz, sp.dt_ds)
+            })
+            .collect()
+    }
+
     #[test]
     fn a_decode_after_another_mode_used_the_area_is_the_same_as_before() {
         let _g = lock();
@@ -299,10 +324,20 @@ mod tests {
                 assert_eq!(crate::ft8_if::o705_ft8_start(), -1);
                 assert_eq!(o705_rxmode_release(O705_RXMODE_WSPR), 0);
 
+                // FT4 over the same memory, twice, the same both times.
+                assert_eq!(o705_rxmode_claim(O705_RXMODE_FT4), 0);
+                let four = ft4_decode();
+                assert_eq!(four.len(), 1);
+                assert_eq!(o705_rxmode_release(O705_RXMODE_FT4), 0);
+
                 // FT8 again: a new receiver, the same decodes to the bit.
                 assert_eq!(o705_rxmode_claim(O705_RXMODE_FT8), 0);
                 assert_eq!(ft8_decode(&audio), first);
                 assert_eq!(o705_rxmode_release(O705_RXMODE_FT8), 0);
+
+                assert_eq!(o705_rxmode_claim(O705_RXMODE_FT4), 0);
+                assert_eq!(ft4_decode(), four);
+                assert_eq!(o705_rxmode_release(O705_RXMODE_FT4), 0);
             })
             .unwrap()
             .join()
