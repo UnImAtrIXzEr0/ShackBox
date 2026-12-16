@@ -19,6 +19,14 @@
  *                             little-endian samples, from AUDIO_BACK ago
  *                             (the DSP sends it while someone listens:
  *                             radio_want_audio)
+ *   GET  /bbs                 the BBS's page (bbs_page.html), once the BBS
+ *                             page has been opened on the radio; before
+ *                             that a line saying so (app/bbs.h)
+ *   GET  /bbs.json?p=PW       the BBS's monitor, band lock and mail list
+ *                             (app/bbs_json.h); {"started":0} before
+ *   GET  /bbs/msg?n=N&p=PW    message N as JSON; 404 if there is none
+ *                             The BBS's are read only: nothing on the web
+ *                             sends, deletes, writes or switches it on.
  *
  * Each event stream is a browser: a console link of its own (the log kept
  * so far first, then what comes) and a screen viewer of its own. A third
@@ -47,6 +55,8 @@
 #include "radio.h"
 #include "bt.h"
 #include "charger.h"
+#include "../app/bbs.h"
+#include "../app/bbs_json.h"
 
 #define CONNS      8                    /* connections at once; the NWP has 16 sockets */
 #define REQ_MAX    1024                 /* a request, header and body */
@@ -64,6 +74,7 @@
 #define AUDIO_BACK 1600                 /* a new listener starts 100 ms back */
 
 extern const char web_page[], web_page_end[];
+extern const char bbs_page[], bbs_page_end[];
 
 enum conn_state {
     C_FREE,
@@ -74,7 +85,7 @@ enum conn_state {
     C_AUDIO,                            /* the receive audio: open while the browser is */
 };
 
-enum body { B_NONE, B_PAGE, B_SCREEN, B_EVENTS, B_AUDIO };
+enum body { B_NONE, B_PAGE, B_SCREEN, B_EVENTS, B_AUDIO, B_BBS };
 
 struct conn {
     int sd;
@@ -122,6 +133,19 @@ static int ti_server_stopped;
 static char password[WIFI_PASS_MAX + 1];
 static int (*input)(char *line);
 static int audio_on;                    /* asked of the DSP */
+
+/* the BBS's answers: taken the first time one is asked once the BBS has
+ * started (none before), one connection at a time sending from it */
+struct bbs_web {
+    struct bbs_snap snap;
+    o705_bbs_msg msg;
+    char json[BBS_JSON_MAX];
+};
+static struct bbs_web *bbs_web;
+static int bbs_web_user = -1;           /* the connection sending json[]; -1 none */
+static const char bbs_off_page[] =
+    "<!DOCTYPE html><meta charset=\"utf-8\"><title>Open705 BBS</title>"
+    "<p>BBS not started: open it on the radio (MENU &gt; DIGITAL &gt; BBS).</p>";
 
 /* the receive audio: the radio task writes (web_audio_sample), the Wi-Fi
  * task reads behind it, each listener at its own place */
@@ -187,8 +211,11 @@ static void conn_close(struct conn *c)
         w->stream = -1;
         say_ip("browser gone:", c->ip, c->browser);
     }
+    if (c->body == B_BBS && bbs_web_user == c - conns)
+        bbs_web_user = -1;              /* json[] free again */
     c->sd = -1;
     c->st = C_FREE;
+    c->body = B_NONE;
 }
 
 static void set_nonblocking(int sd)
@@ -450,7 +477,8 @@ static int refill(struct conn *c)
 {
     c->out_len = c->out_off = 0;
     switch (c->body) {
-    case B_PAGE: {
+    case B_PAGE:
+    case B_BBS: {
         uint32_t n = c->src_left < OUT_MAX ? c->src_left : OUT_MAX;
 
         memcpy(c->out, c->src, n);
@@ -544,6 +572,75 @@ static int param(const char *q, const char *name, char *v, int size)
     return 0;
 }
 
+/* the BBS's pages; 0 if @path is not one. Read only. */
+static int serve_bbs(struct conn *c, const char *path, const char *q, int authorised)
+{
+    char v[16];
+    int n = -1, ok;
+    uint32_t num;
+
+    if (!strcmp(path, "/bbs")) {
+        const char *p = bbs_started() ? bbs_page : bbs_off_page;
+        uint32_t len = bbs_started() ? (uint32_t)(bbs_page_end - bbs_page) : sizeof bbs_off_page - 1;
+
+        reply_start(c, "200 OK", "text/html; charset=utf-8", len);
+        c->body = B_PAGE;
+        c->src = (const uint8_t *)p;
+        c->src_left = len;
+        return 1;
+    }
+    if (strcmp(path, "/bbs.json") && strcmp(path, "/bbs/msg"))
+        return 0;
+    if (!authorised) {
+        reply_short(c, "403 Forbidden");
+        return 1;
+    }
+    if (!bbs_started()) {
+        if (path[4] == '/') {
+            reply_short(c, "404 Not Found");
+            return 1;
+        }
+        n = bbs_json_off(v, sizeof v);     /* {"started":0} */
+        if (n < 0) {
+            reply_short(c, "500 Internal Server Error");
+            return 1;
+        }
+        reply_start(c, "200 OK", "application/json", n);
+        memcpy(c->out + c->out_len, v, (unsigned)n);
+        c->out_len += n;
+        return 1;
+    }
+    if (!bbs_web && !(bbs_web = pvPortMalloc(sizeof *bbs_web))) {
+        reply_short(c, "503 Service Unavailable");
+        return 1;
+    }
+    if (bbs_web_user >= 0) {            /* another is sending: the page asks again */
+        reply_short(c, "503 Service Unavailable");
+        return 1;
+    }
+    if (path[4] == '/') {
+        num = param(q, "n", v, sizeof v) ? parse_number(v, 10, &ok) : 0;
+        if (!num || num > 65535 || !ok || bbs_get((uint16_t)num, &bbs_web->msg)) {
+            reply_short(c, "404 Not Found");
+            return 1;
+        }
+        n = bbs_json_msg(&bbs_web->msg, bbs_web->json, BBS_JSON_MAX);
+    } else {
+        bbs_snap(&bbs_web->snap);
+        n = bbs_json_snap(&bbs_web->snap, bbs_web->json, BBS_JSON_MAX);
+    }
+    if (n < 0) {
+        reply_short(c, "500 Internal Server Error");
+        return 1;
+    }
+    reply_start(c, "200 OK", "application/json", n);
+    c->body = B_BBS;
+    c->src = (const uint8_t *)bbs_web->json;
+    c->src_left = (uint32_t)n;
+    bbs_web_user = c - conns;
+    return 1;
+}
+
 /* B and T name a browser whose page is still the one served */
 static int browser_of(const char *q)
 {
@@ -610,6 +707,8 @@ static void serve(struct conn *c, char *body, int body_len)
         c->src_left = web_page_end - web_page;
         return;
     }
+    if (serve_bbs(c, path, q, !password[0] || (param(q, "p", pass, sizeof pass) && !strcmp(pass, password))))
+        return;
     if (password[0] && (!param(q, "p", pass, sizeof pass) || strcmp(pass, password))) {
         reply_short(c, "403 Forbidden");
         return;

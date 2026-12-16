@@ -81,7 +81,7 @@ MODES      := modes/m17.c modes/m17_core.c modes/m17_demod.c modes/fsk4.c modes/
               modes/ysf.c modes/ysf_core.c modes/nxdn.c modes/nxdn_core.c \
               modes/dstar.c modes/dstar_core.c modes/dstar_demod.c
 # Wi-Fi: the module's port and task, and TI's host driver
-WIFI       := wifi/nwp.c wifi/wifi.c wifi/netcon.c wifi/web.c wifi/web_page.S \
+WIFI       := wifi/nwp.c wifi/wifi.c wifi/netcon.c wifi/web.c wifi/web_page.S wifi/bbs_page.S \
               $(addprefix $(SL_SRC)/,device.c driver.c flowcont.c fs.c netapp.c netcfg.c netutil.c nonos.c \
                                      sl_socket.c wlan.c)
 APP_SRC    := app/main.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/gps_ui.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/memory.c app/memory_ui.c app/scan.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/ft8_mode.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/dig_ui.c app/cw_ui.c app/rtty_ui.c app/bt_ui.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_rx.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c \
@@ -166,4 +166,5 @@ clean:
 # the default layout file goes in by .incbin, which -MMD does not see
 $(OUT)/obj/ui/layout_default.o: ui/layout/main.jsonc
 $(OUT)/obj/wifi/web_page.o: wifi/web_page.html
+$(OUT)/obj/wifi/bbs_page.o: wifi/bbs_page.html
 -include $(shell find $(OUT) -name '*.d' 2>/dev/null)
