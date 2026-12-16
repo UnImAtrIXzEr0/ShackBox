@@ -101,7 +101,7 @@ Colours: `"#RRGGBB"`, a name from `"colors"`, or one of the theme's:
 | `scope_mode` | the scope's window: CENTER (on the station) or FIX (moved a span at a time) |
 | `span` | the scope's next span, as the stock SPAN key: ±2.5k, ±5k, ±10k, ±25k, ±50k, ±100k, ±250k, ±500k, then round again |
 | `scope_expd` | the scope enlarged or back to normal (stock's EXPD), kept in the settings |
-| `scope_view` | the scope's pictures: both, the spectrum alone, the waterfall alone, the 3D view, then round again; kept in the settings |
+| `scope_view` | the scope's pictures: both, the spectrum alone, the waterfall alone, the 3D view, then round again; kept in the settings (a touch on the view chip in the scope's header picks one from a popup) |
 | `span_panel` | the SPAN popup: any width (presets, MULTI, FULL), CENTER/FIX, FIX edges by keypad (ui/span_popup.h) |
 
 The popups (mode, band, FUNC, MULTI) are still laid out in C.

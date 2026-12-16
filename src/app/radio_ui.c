@@ -37,6 +37,9 @@
  *                  MULTI turns it; FIX edges by keypad), the key again closes it
  *   CENT/FIX soft key, the scope header's CENTER chip: the window on
  *                  the station, or fixed and moved a span at a time
+ *   EXPD/SET soft key: the scope enlarged or not; held, the next view
+ *   the scope header's view chip (SP+WF, SPEC, WF, 3D): the view popup,
+ *                  the four views to pick from; kept as EXPD/SET's
  *
  * The scope shows the SHARC's sweeps (drivers/scope_rx.c) around the
  * station, a waterfall line per sweep; "ui demo" on the console draws
@@ -60,6 +63,7 @@
 #include "func_popup.h"
 #include "gps.h"
 #include "ts_popup.h"
+#include "view_popup.h"
 #include "keys.h"
 #include "lib.h"
 #include "log.h"
@@ -77,6 +81,7 @@
 #include "settings.h"
 #include "scope.h"
 #include "scope_scale.h"
+#include "scope_view.h"
 #include "scan_ui.h"
 #include "scope_rx.h"
 #include "smeter.h"
@@ -1211,14 +1216,32 @@ static void scope_toggle_expd(void)
     scope_apply();
 }
 
-static void scope_next_view(void)
+/* the scope's view, kept in the settings */
+static void scope_set_view(int view)
 {
     struct settings s;
 
     settings_get(&s);
-    s.scope_view = (uint8_t)((scope_view() + 1) % UI_SCOPE_SHOWS);
+    s.scope_view = (uint8_t)scope_view_valid(view);
     settings_set(&s);
     scope_apply();
+}
+
+/* EXPD/SET held: the next view, round */
+static void scope_next_view(void)
+{
+    scope_set_view(scope_view_next(scope_view()));
+}
+
+/* the view chip in the scope's header: the four views in a popup, the
+ * one touched shown */
+static void scope_view_tapped(void)
+{
+    static const char *names[SCOPE_VIEWS];
+
+    for (int i = 0; i < SCOPE_VIEWS; i++)
+        names[i] = scope_view_name(i);
+    ui_view_popup_open(names, SCOPE_VIEWS, scope_view(), scope_set_view);
 }
 
 /* ------------------------------------------------------------ RDS */
@@ -1535,9 +1558,7 @@ static void get(int bind, struct ui_value *v)
     case B_SCOPE_NORMAL: v->enabled = !(scope_on && scope_expd()); break;
     case B_SCOPE_EXPD:   v->enabled = scope_on && scope_expd(); break;
     case B_KEY_SCOPE_VIEW: {
-        static const char *const views[UI_SCOPE_SHOWS] = { "SP+WF", "SPEC", "WF", "3D" };
-
-        v->text = views[scope_view()];
+        v->text = scope_view_name(scope_view());
         v->active = scope_on && scope_expd();
         break;
     }
@@ -1712,6 +1733,7 @@ static void setup_scope(void)
         return;
     ui_scope_on_mode_tap(scope, scope_mode_tapped);
     ui_scope_on_grid_tap(scope, scope_grid_tapped);
+    ui_scope_on_view_tap(scope, scope_view_tapped);
     ui_scope_on_auto_tap(scope, scope_auto_tapped);
     span_shown = -1;                    /* its window: radio_ui_update */
     ft8_spots_n = -1;                   /* its FT8 calls (ft8_spots) */

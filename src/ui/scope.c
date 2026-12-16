@@ -15,6 +15,7 @@
 #include "scope.h"
 #include "scope3d.h"
 #include "scope_scale.h"
+#include "scope_view.h"
 #include "theme.h"
 
 #define W   480
@@ -48,6 +49,8 @@
 #define C_HEAD   0x1C1C20               /* the header strip */
 #define C_PEAK3D 0xFFD820               /* the 3D view's peak trace (auto look) */
 
+_Static_assert(UI_SCOPE_SHOWS == SCOPE_VIEWS, "the views' names for each view");
+
 static uint16_t spec_px[W * MAXR] __attribute__((aligned(4)));
 /* the waterfall's pixels: in the RAM under the program (app.ld .lowram,
  * not cleared at start), out of the 6 MB, which has no room for them;
@@ -63,6 +66,8 @@ struct scope {
     void (*mode_cb)(void);
     void (*grid_cb)(void);
     void (*auto_cb)(void);
+    void (*view_cb)(void);
+    lv_obj_t *view_chip;                /* the view's name; a touch: the view popup */
     lv_obj_t *peak_chip;                /* PEAK; AUTO in 3D with the auto look */
     bool auto3d;                        /* the 3D view's auto look (ui_scope_set_auto) */
     int ref, db_row;                    /* the scale (ui_scope_set_scale) */
@@ -431,6 +436,14 @@ static void on_auto(lv_event_t *e)
         s->auto_cb();
 }
 
+static void on_view(lv_event_t *e)
+{
+    struct scope *s = lv_event_get_user_data(e);
+
+    if (s->view_cb)
+        s->view_cb();
+}
+
 static void on_grid(lv_event_t *e)
 {
     struct scope *s = lv_event_get_user_data(e);
@@ -503,6 +516,7 @@ static void relayout(lv_obj_t *o, struct scope *s)
     }
     lv_obj_align(s->note, LV_ALIGN_TOP_MID, 0, HH + (SH + WH) / 2 - 8);
     show_peak_chip(s);
+    lv_label_set_text(s->view_chip, scope_view_name(s->show));
     place_marker(s);
     place_spots(s);
     draw_spectrum(s);
@@ -534,6 +548,17 @@ lv_obj_t *ui_scope_create(lv_obj_t *parent, int y)
     lv_obj_set_ext_click_area(l, 8);
     lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(l, on_auto, LV_EVENT_CLICKED, s);
+    /* the view: a touch opens the view popup (ui_scope_on_view_tap); its
+     * touch area clear of PEAK's */
+    l = s->view_chip = label(h, UI_FG, scope_view_name(UI_SCOPE_BOTH));
+    lv_obj_set_style_bg_opa(l, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(l, ui_c(0x3A3A40), 0);
+    lv_obj_set_style_radius(l, 2, 0);
+    lv_obj_set_style_pad_hor(l, 4, 0);
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, UI_SCOPE_VIEW_CHIP_X, 0);
+    lv_obj_set_ext_click_area(l, 6);
+    lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(l, on_view, LV_EVENT_CLICKED, s);
     l = label(h, UI_FG, "SPECTRUM SCOPE");
     lv_obj_align(l, LV_ALIGN_CENTER, 0, 0);
     s->mode = label(h, 0xDCEBFF, "CENTER");
@@ -705,6 +730,13 @@ void ui_scope_on_mode_tap(lv_obj_t *o, void (*cb)(void))
     struct scope *s = lv_obj_get_user_data(o);
 
     s->mode_cb = cb;
+}
+
+void ui_scope_on_view_tap(lv_obj_t *o, void (*cb)(void))
+{
+    struct scope *s = lv_obj_get_user_data(o);
+
+    s->view_cb = cb;
 }
 
 void ui_scope_on_grid_tap(lv_obj_t *o, void (*cb)(void))

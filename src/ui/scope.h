@@ -73,6 +73,11 @@ void ui_scope_set_passband(lv_obj_t *scope, int lo_hz, int hi_hz, const char *na
 void ui_scope_set_spots(lv_obj_t *scope, const struct ui_spot *spots, int n);
 /* a touch on the header's CENTER / FIX chip calls @cb */
 void ui_scope_on_mode_tap(lv_obj_t *scope, void (*cb)(void));
+/* a touch on the header's view chip (left, by PEAK: "SP+WF", "SPEC",
+ * "WF", "3D", the view shown) calls @cb */
+void ui_scope_on_view_tap(lv_obj_t *scope, void (*cb)(void));
+/* the chip's place on the screen, for the tests that touch it */
+#define UI_SCOPE_VIEW_CHIP_X 52
 /* a touch on the header's grid text ("Grid 50k/10dB") calls @cb */
 void ui_scope_on_grid_tap(lv_obj_t *scope, void (*cb)(void));
 /* The scale (ui/scope_scale.h): REF @ref_db, -20..20, and @db_row the
