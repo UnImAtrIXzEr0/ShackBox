@@ -1,0 +1,59 @@
+# The web installer (site/) on GitHub Pages.
+#
+# Off until the owner switches it on: Settings > Pages > Source: "GitHub
+# Actions", and Settings > Secrets and variables > Actions > Variables:
+# SHACKBOX_PAGES = on. Until then the job is skipped.
+#
+# Before publishing it runs the page's tests and refuses if any file in
+# site/ looks like Icom's (firmware/tools/release.py's refusals): the site
+# must never hold an Icom file.
+name: Web installer (GitHub Pages)
+
+on:
+  push:
+    branches: [master]
+    paths: ['site/**', 'tools/site_test/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.SHACKBOX_PAGES == 'on'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The page's tests (made-up packages only)
+        run: node tools/site_test/test_site.mjs
+      - name: No Icom file on the site
+        run: |
+          python3 - <<'EOF'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "firmware/tools")
+          import release
+          bad = [(str(p), w) for p in sorted(Path("site").rglob("*")) if p.is_file()
+                 for w in release.icom_reasons(p.name, p.read_bytes())]
+          for p, w in bad:
+              print("refused: %s: %s" % (p, w))
+          sys.exit(1 if bad else 0)
+          EOF
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
