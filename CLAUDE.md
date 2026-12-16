@@ -618,6 +618,35 @@ Licensing and release:
   hook's places; E output unchanged (f656f60a...fe16). J still untested on
   a radio. make_dat.py also removes its output when the re-check refuses.
 
+## Bug: after a lockup, ShackBox will not boot until the battery is pulled (Bruce, 2026-12-16)
+
+Reported by Bruce by voice, not yet reproduced by a session. When ShackBox
+hits a problem and locks up, the POWER key does nothing; only removing all
+power (battery and supply) brings the radio back. After such a hang the
+stock firmware still starts (hold POWER), but ShackBox will not boot at all,
+and re-installing ShackBox does not help (Bruce said a fresh card did not
+help either). Only a full power removal clears it.
+
+Most likely: a part that stays powered keeps a bad state across the ARM's
+restart (the FPGA, the SHARC, the audio codec, the Wi-Fi module, the
+sub-CPU or a peripheral on SPI/I2C), and ShackBox's start code waits
+forever for it, while stock's start code resets it first. To do, high
+priority, before the public announcement:
+1. Reproduce: make it hang, try to boot ShackBox, capture the USB console
+   log of the failed start (which line is the last one).
+2. At every boot, before talking to any part, put each one into a known
+   state: reset the FPGA (nCONFIG) and reload it, reset the SHARC, reset
+   the codec, the Wi-Fi module and the sub-CPU link. Learn stock's start
+   order and reset steps the same way as docs/TX_SAFETY.md (behaviour and
+   addresses only, no Icom code copied).
+3. A timeout on every start-up wait: a stuck part becomes an error on the
+   screen and in a log on the card, never a frozen radio.
+4. The RZ/A1H's hardware watchdog during start and running, so a hang
+   restarts the radio by itself (it resets only the ARM, so item 2 is what
+   makes the restart work).
+5. A host or simulator test for each timeout path; then confirm on the
+   radio: hang, no battery pull, ShackBox starts.
+
 ## Release must-pass (before ShackBox goes public)
 
 - **Japanese IC-705 compatibility** (added 2026-12-16, Bruce: must pass, not
