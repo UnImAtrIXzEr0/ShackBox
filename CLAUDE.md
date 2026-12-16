@@ -662,8 +662,29 @@ Licensing and release:
   best-guess location. Optional: the operator marks bearings by hand when
   using a directional antenna, and the map draws the lines and their
   crossing. An attenuator setting (and RF gain) so strength still changes
-  close to the transmitter. Saves the track to the card. Never transmits.
-  Add it to shackbox.app once tested on the radio.
+  close to the transmitter. Saves the track to the card. The hound side
+  never transmits. With one antenna the strength map and the body-fade
+  turn are the method; instant bearings (needs several antennas) are out.
+  The fox side (Bruce agreed): the 705 as the hidden transmitter, a timed
+  beacon with the call in CW, behind the transmit switch, power cap and
+  watchdog. Add it to shackbox.app once tested on the radio.
+
+- Instant replay (added 2026-12-16, Bruce's request): always keep the last
+  ~30 s of receive audio in a fixed ring buffer (small, fixed size, counted
+  in the memory checks); one key plays it back, or saves it to the card's
+  recordings folder. For the missed callsign.
+
+- Contest mode (added 2026-12-16, Bruce's request; best on the bigger rigs
+  after the port to the IC-7100/7110, but the logic is radio-independent):
+  logging on the radio with a live dupe check (logbook crate), exchange
+  entry, CW and voice keyer memories, a rate meter, Cabrillo export. On
+  rigs with two receivers, watch a second band for multipliers while
+  running. Any keying goes through the transmit switch, cap and watchdog.
+
+- Field Day (added 2026-12-16, Bruce's request): the contest engine with
+  the Field Day rules, plus networked logging over Wi-Fi so every station
+  in the tent shares one log and one dupe list, and a running points and
+  bonus-points tally everyone can see (also on the web page).
 
 - FPGA choice in the menu (added 2026-12-16, Bruce's request; Open705's
   FPGA support is already merged into ShackBox): a setting such as
