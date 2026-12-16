@@ -15,6 +15,7 @@ pub mod decoder;
 pub mod fm;
 pub mod font;
 pub mod modulator;
+pub mod picture;
 pub mod slicer;
 pub mod tall;
 
