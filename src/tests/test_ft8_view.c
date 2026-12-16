@@ -248,6 +248,49 @@ static void test_labels(void)
     }
 }
 
+/* who goes first where calls collide: picked > to us > CQ > the rest,
+ * the newest of each first */
+static void test_label_rank(void)
+{
+    int x[4], lane[4];
+
+    CHECK(ft8_label_rank(1, FT8_PLAIN, 30) > ft8_label_rank(0, FT8_ME, 0));
+    CHECK(ft8_label_rank(0, FT8_ME, 30) > ft8_label_rank(0, FT8_CQ, 0));
+    CHECK(ft8_label_rank(0, FT8_CQ, 30) > ft8_label_rank(0, FT8_PLAIN, 0));
+    CHECK(ft8_label_rank(0, FT8_CQ, 0) > ft8_label_rank(0, FT8_CQ, 1));     /* newest wins */
+    CHECK(ft8_label_rank(0, FT8_PLAIN, 0) > ft8_label_rank(0, FT8_PLAIN, 5));
+    CHECK_EQ(ft8_label_rank(0, FT8_PLAIN, 5000), ft8_label_rank(0, FT8_PLAIN, 999));    /* clamped */
+    CHECK_EQ(ft8_label_rank(0, FT8_PLAIN, -3), ft8_label_rank(0, FT8_PLAIN, 0));
+    CHECK(ft8_label_rank(0, FT8_CQ, 5000) > ft8_label_rank(0, FT8_PLAIN, 0));
+
+    /* four calls on one spot, one row: the picked one shows, whatever its age */
+    {
+        int cx[4] = { 100, 102, 104, 106 }, w[4] = { 40, 40, 40, 40 }, rank[4];
+
+        rank[0] = ft8_label_rank(0, FT8_PLAIN, 0);
+        rank[1] = ft8_label_rank(0, FT8_CQ, 1);
+        rank[2] = ft8_label_rank(0, FT8_ME, 2);
+        rank[3] = ft8_label_rank(1, FT8_PLAIN, 3);
+        CHECK_EQ(ft8_labels(4, cx, w, rank, 384, 1, 2, x, lane), 1);
+        CHECK_EQ(lane[3], 0);
+        /* two rows: then the one to us; the CQ and the plain one left out */
+        CHECK_EQ(ft8_labels(4, cx, w, rank, 384, 2, 2, x, lane), 2);
+        CHECK_EQ(lane[3], 0);
+        CHECK_EQ(lane[2], 1);
+        CHECK_EQ(lane[1], -1);
+        CHECK_EQ(lane[0], -1);
+        /* nothing picked, nobody to us: the CQ before the newer plain one */
+        rank[3] = ft8_label_rank(0, FT8_PLAIN, 3);
+        rank[2] = ft8_label_rank(0, FT8_PLAIN, 2);
+        CHECK_EQ(ft8_labels(4, cx, w, rank, 384, 1, 2, x, lane), 1);
+        CHECK_EQ(lane[1], 0);
+        /* all plain: the newest */
+        rank[1] = ft8_label_rank(0, FT8_PLAIN, 1);
+        CHECK_EQ(ft8_labels(4, cx, w, rank, 384, 1, 2, x, lane), 1);
+        CHECK_EQ(lane[0], 0);
+    }
+}
+
 int main(void)
 {
     test_bar();
@@ -256,5 +299,6 @@ int main(void)
     test_rows();
     test_marks();
     test_labels();
+    test_label_rank();
     return check_done("test_ft8_view");
 }

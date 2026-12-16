@@ -72,6 +72,16 @@ static struct {
     int problem_shown, par_shown, fill_shown, colour_shown;
 } f;
 
+/* the calls over the waterfall as labels() placed them (ft8_labels):
+ * decode number, place and row (-1 not shown), for a tap on one */
+#define LAB_N (LAB_IN + 1)              /* the last slot's, and the one picked from before */
+static struct {
+    char call[LAB_N][FT8_CALL_MAX + 1];
+    int cx[LAB_N], w[LAB_N], rank[LAB_N], x[LAB_N], lane[LAB_N], kind[LAB_N];
+    uint32_t num[LAB_N];
+    int n;
+} lab;
+
 static uint32_t tuned_hz(void)
 {
     return radio_want_hz ? radio_want_hz : radio.hz;
@@ -292,17 +302,28 @@ static void bracket_at(lv_obj_t *b, int hz)
     lv_obj_set_width(b, w);
 }
 
+/* decode @i (its number) as label @n of labels(), 0; -1 no call in it */
+static int label_add(uint32_t i, uint32_t picked, const char *me, int n, const struct ft8_line *l)
+{
+    if (ft8_sender(l->text, lab.call[n], sizeof lab.call[n]))
+        return -1;
+    lab.kind[n] = ft8_kind(l->text, me);
+    lab.num[n] = i;
+    lab.cx[n] = ft8_hz_x(l->hz + FT8_SIG_HZ / 2, WF_W);
+    lab.w[n] = lv_text_get_width(lab.call[n], strlen(lab.call[n]), &ui_font_semi_12, 0) + 2;
+    lab.rank[n] = ft8_label_rank(i == picked, lab.kind[n], (int)(ft8_rx_seq() - i));
+    return 0;
+}
+
 /* the calls of the last slot's decodes over the waterfall, each at its
- * signal (the one picked, @picked, first and teal, then those with our
- * call @me in them, then the strongest);
- * where they would overlap, two rows, then the weaker left out */
+ * signal, and the one picked (@picked) from the slot before too; where
+ * they would overlap, two rows, then the others left out: the one picked
+ * first (teal), then those with our call @me in them (red), then the
+ * CQs (green), then the rest, the newest first in each */
 static void labels(uint32_t picked, const char *me)
 {
-    static char call[LAB_IN][FT8_CALL_MAX + 1];
-    static int cx[LAB_IN], w[LAB_IN], rank[LAB_IN], x[LAB_IN], lane[LAB_IN], kind[LAB_IN];
-    static uint32_t num[LAB_IN];
     uint32_t seq = ft8_rx_seq(), slot = 0xFFFFFFFFu;
-    int n = 0, shown = 0;
+    int n = 0, shown = 0, have_picked = 0;
 
     for (uint32_t i = seq; i > 0 && seq - i < LAB_IN; i--) {
         struct ft8_line l;
@@ -310,27 +331,36 @@ static void labels(uint32_t picked, const char *me)
         if (ft8_rx_line(i - 1, &l) || (slot != 0xFFFFFFFFu && l.slot_s != slot))
             break;
         slot = l.slot_s;
-        if (ft8_sender(l.text, call[n], sizeof call[n]))
-            continue;
-        kind[n] = ft8_kind(l.text, me);
-        num[n] = i;
-        cx[n] = ft8_hz_x(l.hz + FT8_SIG_HZ / 2, WF_W);
-        w[n] = lv_text_get_width(call[n], strlen(call[n]), &ui_font_semi_12, 0) + 2;
-        rank[n] = i == picked ? 1000 : kind[n] == FT8_ME ? 500 + l.snr_db : l.snr_db;
-        n++;
+        if (!label_add(i, picked, me, n, &l)) {
+            have_picked |= i == picked;
+            n++;
+        }
     }
-    ft8_labels(n, cx, w, rank, WF_W, 2, 3, x, lane);
-    for (int i = 0; i < n && shown < LABELS; i++) {
+    if (picked && !have_picked && n < LAB_N) {
+        struct ft8_line l;
+
+        if (!ft8_rx_line(picked - 1, &l) && !label_add(picked, picked, me, n, &l))
+            n++;
+    }
+    ft8_labels(n, lab.cx, lab.w, lab.rank, WF_W, 2, 3, lab.x, lab.lane);
+    lab.n = n;
+    for (int i = 0; i < n; i++)
+        if (shown >= LABELS)
+            lab.lane[i] = -1;           /* no object left for it */
+        else if (lab.lane[i] >= 0)
+            shown++;
+    shown = 0;
+    for (int i = 0; i < n; i++) {
         lv_obj_t *o = f.lab[shown];
 
-        if (lane[i] < 0)
+        if (lab.lane[i] < 0)
             continue;
-        lv_label_set_text(o, call[i]);
-        lv_obj_set_pos(o, x[i], lane[i] * LAB_H);
-        lv_obj_set_style_text_color(o, ui_c(num[i] == picked ? UI_FG : kind[i] == FT8_ME ? UI_RED
-                                            : kind[i] == FT8_CQ ? UI_GREEN : UI_FG), 0);
-        lv_obj_set_style_bg_color(o, num[i] == picked ? ui_c(SEL_BG) : lv_color_black(), 0);
-        lv_obj_set_style_bg_opa(o, num[i] == picked ? LV_OPA_COVER : LV_OPA_50, 0);
+        lv_label_set_text(o, lab.call[i]);
+        lv_obj_set_pos(o, lab.x[i], lab.lane[i] * LAB_H);
+        lv_obj_set_style_text_color(o, ui_c(lab.num[i] == picked ? UI_FG : lab.kind[i] == FT8_ME ? UI_RED
+                                            : lab.kind[i] == FT8_CQ ? UI_GREEN : UI_FG), 0);
+        lv_obj_set_style_bg_color(o, lab.num[i] == picked ? ui_c(SEL_BG) : lv_color_black(), 0);
+        lv_obj_set_style_bg_opa(o, lab.num[i] == picked ? LV_OPA_COVER : LV_OPA_50, 0);
         lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
         shown++;
     }
@@ -351,6 +381,7 @@ static void labels_age(void)
     for (int i = 0; i < LABELS; i++)
         lv_obj_add_flag(f.lab[i], LV_OBJ_FLAG_HIDDEN);
     f.lab_slot = 0xFFFFFFFFu;
+    lab.n = 0;
 }
 
 /* dark blue, blue, cyan, yellow, white */
@@ -433,6 +464,7 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_t *l;
 
     memset(&f, 0, sizeof f);
+    lab.n = 0;
     f.root = root;
     f.exit = exit;
     f.seq_shown = ft8_rx_seq() + 1;     /* draw at once */

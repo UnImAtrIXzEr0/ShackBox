@@ -166,3 +166,14 @@ int ft8_labels(int n, const int *cx, const int *w, const int *rank, int width, i
     }
     return placed;
 }
+
+int ft8_label_rank(int picked, int kind, int age)
+{
+    int class = picked ? 3 : kind == FT8_ME ? 2 : kind == FT8_CQ ? 1 : 0;
+
+    if (age < 0)
+        age = 0;
+    if (age > 999)
+        age = 999;
+    return class * 1000 - age;
+}

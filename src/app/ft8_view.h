@@ -71,4 +71,10 @@ void ft8_bracket(int hz, int width, int edge, int *x, int *w);
 int ft8_labels(int n, const int *cx, const int *w, const int *rank, int width, int lanes, int gap,
                int *x, int *lane);
 
+/* a label's rank for ft8_labels: the decode picked (@picked) first, then
+ * those with our call in them, then the CQs (@kind, enum ft8_kind), then
+ * the rest; in each, the newest first (@age: 0 the newest decode, 1 the
+ * one before, ...; under 1000) */
+int ft8_label_rank(int picked, int kind, int age);
+
 #endif
