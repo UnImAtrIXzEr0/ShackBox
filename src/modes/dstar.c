@@ -31,6 +31,7 @@
 #include "dv_call.h"
 #include "txmod.h"
 #include "ambe.h"
+#include "../app/dv_set.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (300 * (RATE / 1000))     /* samples: 15 frames (dstar_radio.c's) */
@@ -50,6 +51,23 @@ static int header_seen;         /* this transmission's header received */
 static uint32_t now;            /* samples since the start */
 static uint32_t last_frame;     /* now at the call's last frame */
 static char sent[6][DSTAR_MSG_LEN + 1]; /* the fields sent, DV_T_SRC .. DV_T_MSG */
+/* SET > DV Set's digital squelch (app/dv_set.h): 1 the call's voice
+ * frames are played; with CSQL 0 until a header says the call is for us */
+static int open_sql;
+static int flags_seen;          /* this call's BK, EMR counted */
+
+/* the digital squelch for a header's UR @ur, flag byte 1 @f1 (@ur NULL:
+ * none read yet) */
+static int sql_open(const char *ur, int f1)
+{
+    int dsql;
+    char my[16];
+
+    dv_set_read(&dsql, my);
+    if (dsql == DV_DSQL_OFF)
+        return 1;
+    return ur && dv_sql_open(dsql, ur, my, f1);
+}
 
 static void call_begin(void)
 {
@@ -57,6 +75,10 @@ static void call_begin(void)
         active = 1;
         dstar_stats.calls++;
         memset(sent, 0, sizeof sent);
+        open_sql = sql_open(0, 0);      /* CSQL: shut until a header is read */
+        if (!open_sql)
+            dv_rx_seen.muted_calls++;   /* taken back if it opens */
+        flags_seen = 0;
         dv_call_begin(DV_MODE_DSTAR);
     }
     last_frame = now;
@@ -90,9 +112,25 @@ static void field(int f, const char *v)
 static void take_header(void)
 {
     char c[9];
+    int f1 = drx.header[DSTAR_H_FLAGS];
 
     if (!active)
         return;
+    dv_rx_seen.headers++;
+    dv_rx_seen.flag1 = (uint8_t)f1;
+    if (!(flags_seen & DV_FLAG_BK) && (f1 & DV_FLAG_BK))
+        dv_rx_seen.bk++;
+    if (!(flags_seen & DV_FLAG_EMR) && (f1 & DV_FLAG_EMR))
+        dv_rx_seen.emr++;
+    flags_seen |= f1 & (DV_FLAG_BK | DV_FLAG_EMR);
+    if (!open_sql) {
+        dstar_field(&drx.header[DSTAR_H_YOUR], 8, c);
+        if (sql_open(c, f1)) {
+            open_sql = 1;
+            if (dv_rx_seen.muted_calls)
+                dv_rx_seen.muted_calls--;       /* not kept quiet after all */
+        }
+    }
     dstar_field(&drx.header[DSTAR_H_MY1], 8, c);
     field(DV_T_SRC, c);
     dstar_field(&drx.header[DSTAR_H_MY2], 4, c);
@@ -124,7 +162,9 @@ static void on_voice(void)
             take_header();
     }
     last_frame = now;
-    if (dv_voice)
+    if (!open_sql)
+        dv_rx_seen.muted_frames++;      /* CSQL shut: not played */
+    else if (dv_voice)
         dv_voice(2, drx.voice, 9);
     dstar_stats.voice++;
     if (drx.header_resent)
