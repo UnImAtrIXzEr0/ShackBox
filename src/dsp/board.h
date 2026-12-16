@@ -78,7 +78,8 @@ void board_codec(int v);
 extern volatile int twi_err;    /* codec writes that timed out */
 extern volatile int twi_last;   /* the last write's TWIIRPTL << 16 | TWIMSTAT */
 extern volatile int codec_ak;   /* bit 0 the USB codec, bit 1 the speaker
-                                   codec an AK4951 (board.c) */
+                                   codec an AK4951; the pins' and the I2C
+                                   probe's bits above (codec_pick.h) */
 
 /* Everything up to the SPORTs running: the ARM's load ended (P7_7 low),
    the PLL, the routing, both codecs set up, the DMA rings going. P7_7
