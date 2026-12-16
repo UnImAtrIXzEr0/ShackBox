@@ -17,7 +17,10 @@
 //! - [`rng`], [`tables`]: the generator and the tables drawn from it.
 //! - [`turbo`], [`crc`]: the code and the checksum.
 //! - [`fsk`]: finding a frame by its pilots and reading its soft bits.
+//! - [`seeds`]: learning the two seeds from received frames.
+//! - [`store`]: the learned seeds in a caller's buffer (the SD card).
 //! - [`frame`]: what a decoded frame says.
+//! - [`rx`]: the streaming receiver tying it together.
 //!
 //! `no_std`, no allocation, no panics on any input.
 #![cfg_attr(not(test), no_std)]
@@ -28,6 +31,10 @@ pub mod format;
 pub mod frame;
 pub mod fsk;
 pub mod rng;
+pub mod rx;
+pub mod seeds;
+pub mod store;
 pub mod tables;
 pub mod turbo;
 
+pub use rx::{Burst, Decoded, Event, Guess, Receiver, Stats};
