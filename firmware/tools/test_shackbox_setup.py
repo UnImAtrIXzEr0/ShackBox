@@ -380,6 +380,34 @@ def main():
            "--yes: replaced without asking")
         ok((ic / "SETTINGS.BIN").read_bytes() == b"mine", "other files on the card are left alone")
 
+        # the user's private files on the card are left exactly as they are, through every kind of run
+        private = {"IC-705/EEPR705.BIN": b"cal" * 50, "IC-705/EEPR706.BIN": b"cal2" * 40,
+                   "IC-705/EEPROM.TXT": b"crc", "IC-705/A261216.BIN": b"old", "IC-705/B261216.BIN": b"old2",
+                   "IC-705/SETTINGS.BIN": b"set", "IC-705/SETTINGS.BAK": b"setb", "IC-705/WIFI.TXT": b"SSID=x",
+                   "IC-705/RADIO.LOG": b"log", "IC-705/DMM/0001.CSV": b"1,2", "IC-705/N0CALL.ADI": b"<eor>",
+                   "IC-705/REC/0001.WAV": b"RIFF"}
+        for rel, blob in private.items():
+            write(card / rel, blob)
+        stamps = {rel: os.stat(str(card / rel)).st_mtime_ns for rel in private}
+        for a_ in (args(package=str(pkg), card=str(card), dry_run=True), args(package=str(pkg), card=str(card), yes=True),
+                   args(package=str(pkg), card=str(card), yes=True, diag=True, splash=str(write(root / "s.bmp", b"BM1")))):
+            status, out, _ = go(a_)
+            ok(status == 0, "a run with private files on the card: done (%s) %s" % (status, out[-200:]))
+            ok(all((card / rel).read_bytes() == blob for rel, blob in private.items()),
+               "private files: contents untouched")
+            ok(all(os.stat(str(card / rel)).st_mtime_ns == stamps[rel] for rel in private),
+               "private files: not rewritten")
+        for rel in private:
+            ok(S.is_private(rel), "%s: known as private" % rel)
+        for rel in ("IC-705/APP.BIN", "IC-705/FPGA.BIN", "IC-705/Firmware/705SDB40.dat", "IC-705/SHA256SUMS.txt"):
+            ok(not S.is_private(rel), "%s: not private" % rel)
+        try:
+            S.plan(card, [("IC-705/WIFI.TXT", b"x")])
+            ok(False, "a plan to write WIFI.TXT: refused")
+        except S.SetupError as e:
+            ok("private" in str(e), "a plan to write WIFI.TXT: refused: %s" % e)
+        ok((card / "IC-705/WIFI.TXT").read_bytes() == b"SSID=x", "WIFI.TXT still the user's")
+
         # the card given as its IC-705 folder; --diag; --no-stock-copy; --splash
         card2 = root / "card2"
         (card2 / "IC-705").mkdir(parents=True)
