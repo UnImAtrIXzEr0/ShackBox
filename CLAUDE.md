@@ -584,6 +584,14 @@ Licensing and release:
   Bruce accepted Icom's download terms for downloading the packages for
   his own analysis.
 
+- Web installer on GitHub Pages (added 2026-12-16, Bruce): a page in the
+  ShackBox repo where a user picks their own 705E140.dat and the page,
+  running entirely in their browser (nothing uploaded, no server), makes
+  FPGA.BIN and 705SDB40.dat, checks them like shackbox-setup, and saves the
+  card files (zip, or straight to the SD card in Chrome/Edge). Must give
+  byte-identical output to shackbox-setup. No Icom file is ever hosted or
+  sent anywhere. Switching Pages on is a public step: Bruce's OK first.
+
 ## Release must-pass (before ShackBox goes public)
 
 - **Japanese IC-705 compatibility** (added 2026-12-16, Bruce: must pass, not
