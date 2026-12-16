@@ -149,6 +149,19 @@ static void test_band(void)
 {
     char t[6];
 
+    /* the library's default list (policy.rs DEFAULT_ALLOWED), edges in */
+    static const uint32_t in[] = { 50100000, 54000000, 52525000, 144100000, 144390000, 146520000,
+                                   148000000, 222000000, 223500000, 225000000, 430000000,
+                                   446000000, 450000000, 902000000, 928000000 };
+    static const uint32_t out[] = { 0, 1, 7074000, 14105000, 28120000, 50099999, 54000001,
+                                    144000000, 144099999, 148000001, 221999999, 225000001,
+                                    429999999, 450000001, 901999999, 928000001, 1240000000,
+                                    0xFFFFFFFFu };
+
+    for (unsigned i = 0; i < sizeof in / sizeof in[0]; i++)
+        CHECK_EQ(bbs_band_allowed(in[i]), 1);
+    for (unsigned i = 0; i < sizeof out / sizeof out[0]; i++)
+        CHECK_EQ(bbs_band_allowed(out[i]), 0);
     CHECK_EQ(bbs_band_reason(146520000, 1), BBS_BAND_OK);
     CHECK_EQ(bbs_band_reason(0, 0), BBS_BAND_UNKNOWN);
     CHECK_EQ(bbs_band_reason(0, 1), BBS_BAND_UNKNOWN);  /* unknown is never allowed */

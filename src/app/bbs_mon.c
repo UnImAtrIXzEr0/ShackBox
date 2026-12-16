@@ -192,6 +192,22 @@ int bbs_mon_frame(struct bbs_mon *m, const char *tnc2, int len, const char *call
 
 /* ------------------------------------------------------------ the band lock */
 
+int bbs_band_allowed(uint32_t hz)
+{
+    static const uint32_t ranges[][2] = {       /* policy.rs DEFAULT_ALLOWED */
+        { 50100000u, 54000000u },
+        { 144100000u, 148000000u },
+        { 222000000u, 225000000u },
+        { 430000000u, 450000000u },
+        { 902000000u, 928000000u },
+    };
+
+    for (unsigned i = 0; hz && i < sizeof ranges / sizeof ranges[0]; i++)
+        if (hz >= ranges[i][0] && hz <= ranges[i][1])
+            return 1;
+    return 0;
+}
+
 int bbs_band_reason(uint32_t hz, int allowed)
 {
     if (!hz)
