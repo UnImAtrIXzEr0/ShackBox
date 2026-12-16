@@ -92,6 +92,21 @@ static void take_cols(int mode)
     }
 }
 
+/* off, and still not wanted: the task ends. Its handle let go first (in
+ * the critical section that reads the request), so that the next start
+ * makes a new one; by then the feed is off. */
+static int leave(void)
+{
+    int bye;
+
+    taskENTER_CRITICAL();
+    bye = want.mode == HELL_OFF;
+    if (bye)
+        task = 0;
+    taskEXIT_CRITICAL();
+    return bye;
+}
+
 static void hell_task(void *arg)
 {
     uint32_t gen = 0, slips = 0, r = 0;
@@ -127,8 +142,11 @@ static void hell_task(void *arg)
                 lib_lost = 0;
             }
         }
-        if (mode == HELL_OFF)
+        if (mode == HELL_OFF) {
+            if (leave())
+                break;
             continue;
+        }
         while (slips != want.slips) {
             slips++;
             if (mode == HELL_TALL)
@@ -172,21 +190,26 @@ static void hell_task(void *arg)
             lib_lost = ll;
         }
     }
+    vTaskDelete(0);                     /* the stack back to the heap (the idle task frees it) */
 }
 
-/* the task the first time; then a new request for it */
+/* a request for the task; a start makes it if it has ended (or is ending:
+ * leave()), HELL_OFF ends it */
 static void ask(int mode, int tone)
 {
-    if (!task && xTaskCreate(hell_task, "hell", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
-        task = 0;
-        LOGE("no room for the receiver task");
-        return;
-    }
+    int make;
+
     taskENTER_CRITICAL();
     want.mode = mode;
     want.tone = tone;
     want.gen++;
+    make = mode != HELL_OFF && !task;
     taskEXIT_CRITICAL();
+    if (make && xTaskCreate(hell_task, "hell", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS) {
+        task = 0;
+        want.mode = HELL_OFF;
+        LOGE("no room for the receiver task");
+    }
 }
 
 void hell_rx_start(int mode, int tone_hz)
@@ -196,8 +219,7 @@ void hell_rx_start(int mode, int tone_hz)
 
 void hell_rx_off(void)
 {
-    if (task)
-        ask(HELL_OFF, 0);
+    ask(HELL_OFF, 0);
 }
 
 void hell_rx_slip(void)

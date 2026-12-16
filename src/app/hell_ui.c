@@ -35,7 +35,7 @@
 
 /* kept while the radio is on (not saved): as last left */
 static int tone = 980, mode = HELL_FELD, contrast = 1;
-/* the heap, the first time the page opens; kept (the picture with it) */
+/* the heap, while the page is open (the picture goes with it) */
 static uint8_t *pic;                    /* HELL_STRIP_BYTES(PIC_W, PIC_LINES), L8 */
 static uint16_t *wf_px;                 /* WF_W x WF_H, RGB565 */
 static struct hell_strip strip;
@@ -325,4 +325,7 @@ void hell_ui_closed(void)
 {
     h.root = 0;
     hell_rx_off();
+    vPortFree(wf_px);                   /* the canvases, gone with the root, no longer draw them */
+    wf_px = 0;
+    pic = 0;
 }
