@@ -1,5 +1,12 @@
 # Sources and licences
 
+ShackBox is a fork of Open705 (github.com/va3bpf/Open705, MIT). Open705's
+copyright notice stays in `LICENSE`, with ShackBox's next to it, and every
+notice and credit below is Open705's and stays as it is. Changes made in
+ShackBox are "Copyright (c) 2026 The ShackBox authors", under the same MIT
+licence. The full inventory, with what a release must carry, is
+`docs/LICENSES.md`.
+
 Open705 is mostly this project's own work. Each file's header says where
 it came from when it is not; the table lists the parts with another origin.
 
