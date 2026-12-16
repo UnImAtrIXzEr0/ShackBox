@@ -3,7 +3,8 @@
  * each even minute, converted to 12 kHz (wspr_slot.c) and decoded at the
  * slot's end by open705-modes' WSPR receiver (include/open705_wsprrx.h,
  * MIT, libopen705_modes.a) in a task of its own, "wspr", one over the idle
- * task, made the first time the page opens.
+ * task, made when the page opens; turned off, it ends (its 40 kB of stack
+ * back to the heap) once the decoder's area is let go.
  *
  * The receiver (911 kB) is the receivers' shared work area
  * (include/open705_rxmode.h), FT8's and FT4's too: the task claims it when
