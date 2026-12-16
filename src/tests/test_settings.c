@@ -56,6 +56,7 @@ static void restart(void)
     from = -1;
     counts[0] = counts[1] = 0;
     dirty = 0;
+    held = 0;
 }
 
 static uint32_t starts(void)
@@ -212,6 +213,61 @@ static void test_delayed_save(void)
     CHECK_EQ(s.rx_saved, 1);
 }
 
+/* SETBAK.BIN: saved when asked, loaded back over later changes, which the
+ * running program then cannot undo; a stranger's file of that name left */
+static void test_copy(void)
+{
+    struct settings s;
+    uint32_t cluster, size;
+
+    restart();
+    CHECK_EQ(settings_copy_save(), E_NOCARD);   /* the card not read yet */
+    CHECK_EQ(settings_copy_load(), E_NOCARD);
+    settings_load();
+    CHECK_EQ(settings_copy_load(), E_NOFILE);
+    settings_get(&s);
+    s.af = 11;
+    settings_set(&s);
+    CHECK_EQ(settings_copy_save(), 0);
+    CHECK_EQ(fat_find_in(ic705_dir, SETTINGS_COPY, 0, &cluster, &size), 0);
+    CHECK_EQ(size, HEADER + sizeof s);
+
+    s.af = 22;                          /* changed and saved after the copy */
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.af, 22);
+    CHECK_EQ(s.starts, 2);
+    CHECK_EQ(settings_held(), 0);
+
+    CHECK_EQ(settings_copy_load(), 0);
+    CHECK_EQ(settings_held(), 1);
+    settings_get(&s);
+    CHECK_EQ(s.af, 11);
+    CHECK_EQ(s.starts, 2);              /* the card's count, not the copy's */
+    s.af = 33;                          /* the running radio: not taken now */
+    settings_set(&s);
+    settings_get(&s);
+    CHECK_EQ(s.af, 11);
+    CHECK_EQ(settings_save(), 0);       /* switching off */
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.af, 11);                 /* the copy, at the next start */
+    CHECK_EQ(s.starts, 3);
+
+    /* SETBAK.BIN that is not a settings file: neither read nor written */
+    memset(file, 'x', 100);
+    CHECK_EQ(fat_write(ic705_dir, SETTINGS_COPY, file, 100, 0x5B87, 0), 0);
+    CHECK_EQ(settings_copy_save(), E_UNUSABLE);
+    CHECK_EQ(settings_copy_load(), E_UNUSABLE);
+    CHECK_EQ(fat_find_in(ic705_dir, SETTINGS_COPY, 0, &cluster, &size), 0);
+    CHECK_EQ(size, 100);
+    CHECK_EQ(settings_held(), 0);
+}
+
 int main(void)
 {
     make_card();
@@ -222,5 +278,7 @@ int main(void)
     test_layouts();
     make_card();
     test_delayed_save();
+    make_card();
+    test_copy();
     return check_done("test_settings");
 }

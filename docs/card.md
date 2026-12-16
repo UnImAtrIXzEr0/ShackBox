@@ -300,6 +300,12 @@ SETTINGS.BIN, SETTINGS.BAK
   is read they see the defaults. Switching off saves with the other tasks
   stopped, but not while a transfer is under way (the card is mid-write).
 - **No card.** The defaults, and nothing is saved; `info` says so.
+- **A copy, `SETBAK.BIN`.** Same layout, written and read only from SET >
+  SD Card: *Save copy* writes the settings now into it (a file of that name
+  that is not a settings file is left alone); *Load copy* makes it the
+  settings and saves them at once, and until the program starts again no
+  change is taken, so the running radio does not go over it: switch off
+  and on to use it. The start counter stays the card's own.
 
 The first field is a start counter, so the files can be tested over the
 remote link: `info` shows `settings: SETTINGS.BIN, started N times, saved M`.
