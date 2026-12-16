@@ -10,9 +10,9 @@ What it does, on your own computer, with your own copy of Icom's official
 firmware package (705E140.dat, from Icom's website):
 
   1. checks the package: its header, its own MD5 checksums, and that it is
-     a version ShackBox knows (705E140.dat, by SHA-256). 705J140.dat
-     (Japanese radios) is accepted only with --japanese-untested: it has
-     never been tried with ShackBox;
+     a version ShackBox knows (705E140.dat, by SHA-256). 705J140.dat 1.40
+     (Japanese radios, also by SHA-256) is accepted only with
+     --japanese-untested: it has never been tried on a radio with ShackBox;
   2. makes FPGA.BIN from it (the FPGA bitstream, as tools/dsp_split.py
      does) and checks it;
   3. makes the hook package 705SDB40.dat from it with Open705's
@@ -62,6 +62,19 @@ KNOWN_PACKAGES = {
         fpga_sha256="723e9067ac935e7d73299377912a5f04b4f18525837e3b3cabea482c96cda240",
         fpga_size=348812),
 }
+# Icom packages setup can use but that have never been tried on a radio with
+# ShackBox: accepted only with --japanese-untested, and said to be untested.
+UNTESTED_PACKAGES = {
+    "2522f62211ad5fdb313e793f94bb0574a22327660bdbde47ba9124f424114e45": dict(
+        name="705J140.dat", region="J", version="1.40", size=12259086,
+        fpga_sha256="723e9067ac935e7d73299377912a5f04b4f18525837e3b3cabea482c96cda240",
+        fpga_size=348812),
+}
+# Packages without the aux1+aux2 group, a zeroed MD5 placeholder in its place
+# (decoder/IC705_DAT_FORMAT.md): only a hook package made from one of these may
+# read 'omitted_zero_placeholder' for the auxiliary check (the same list as
+# hook/make_dat.py's AUX_OMITTED_PACKAGES).
+AUX_OMITTED_PACKAGES = {"2522f62211ad5fdb313e793f94bb0574a22327660bdbde47ba9124f424114e45"}   # 705J140.dat
 STOCK_BOOTSTRAP_MD5 = "9f97d0004c205a5d5bb247578098e153"   # hook/make_dat.py: E/J 1.40 and 1.41
 PACKAGE_MAGIC = b"D\x00wU"
 MAIN_SIZE = 0x9C0000                     # the IC-705's main domain (decoder/ic705_decode.py)
@@ -141,10 +154,11 @@ def package_region(name, data):
     return m.group(1).upper() if m else None
 
 
-def check_package(path, tools, japanese_untested=False, known=None):
+def check_package(path, tools, japanese_untested=False, known=None, untested=None):
     """Check @path is an official IC-705 package ShackBox can use.
     Returns (data, info); raises SetupError with the reason otherwise."""
     known = KNOWN_PACKAGES if known is None else known
+    untested = UNTESTED_PACKAGES if untested is None else untested
     path = Path(path)
     if not path.is_file():
         raise SetupError("%s: no such file" % path)
@@ -167,15 +181,17 @@ def check_package(path, tools, japanese_untested=False, known=None):
     info = known.get(digest)
     if info:
         return data, dict(info, sha256=digest, tested=True)
-    if region == "J" and u32(data, 0x38) == MAIN_SIZE and bootstrap_md5(data, tools) == STOCK_BOOTSTRAP_MD5:
+    info = untested.get(digest)
+    if info and info["region"] == "J" and region == "J" and u32(data, 0x38) == MAIN_SIZE \
+            and bootstrap_md5(data, tools) == STOCK_BOOTSTRAP_MD5:
         if not japanese_untested:
             raise SetupError(
                 "%s looks like the Japanese package (705J...). ShackBox has NEVER been tried on a Japanese "
                 "radio or with this package: band limits, menus and the boot hook are unchecked. Only if "
                 "you accept that, and have a full backup, run again with --japanese-untested" % path.name)
-        return data, dict(name=path.name, region="J", version="?", size=size, sha256=digest,
-                          fpga_sha256=None, fpga_size=None, tested=False)
-    names = ", ".join("%s (SHA-256 %s...)" % (v["name"], k[:16]) for k, v in known.items())
+        return data, dict(info, sha256=digest, tested=False)
+    names = ", ".join(["%s (SHA-256 %s...)" % (v["name"], k[:16]) for k, v in known.items()]
+                      + ["%s (SHA-256 %s..., untested)" % (v["name"], k[:16]) for k, v in untested.items()])
     raise SetupError(
         "%s: not a package version ShackBox setup knows (SHA-256 %s). It knows only: %s. A newer or older "
         "Icom version has not been checked with ShackBox's boot hook, and a wrong hook can leave a radio "
@@ -232,20 +248,29 @@ def run_make_dat(package, hook, out, tools):
     return r.stdout.strip()
 
 
-def check_hook_package(orig, new, hook, tools, stock_md5=None):
+def check_hook_package(orig, new, hook, tools, stock_md5=None, aux_omitted=None):
     """Independent check of a hook package @new made from @orig with @hook:
     returns [] if good, else the reasons. Everything outside the main domain
     is unchanged; inside it only the bootstrap's four patched places differ;
-    the hook in it is @hook; its checksums hold."""
+    the hook in it is @hook; its checksums hold, every container check True
+    (the auxiliary one may read 'omitted_zero_placeholder' only if @orig's
+    SHA-256 is in @aux_omitted, AUX_OMITTED_PACKAGES by default)."""
     extract_streams, d = decoder(tools)
     stock_md5 = stock_md5 or STOCK_BOOTSTRAP_MD5
+    aux_omitted = AUX_OMITTED_PACKAGES if aux_omitted is None else aux_omitted
     why = []
     if len(new) != len(orig):
         return ["its size differs from the package's (%d, %d)" % (len(new), len(orig))]
     try:
-        extract_streams.parse(new)
+        container = extract_streams.parse(new)["checks"]
     except ValueError as e:
         why.append("its checksums do not hold (%s)" % e)
+    else:
+        no_aux_ok = hashlib.sha256(orig).hexdigest() in aux_omitted
+        if any(v is not True and not (k == "auxiliary" and v == "omitted_zero_placeholder" and no_aux_ok)
+               for k, v in container.items()):
+            why.append("its container checks do not all hold (%s); only a package known to have no aux "
+                       "parts (705J140.dat 1.40) may read omitted_zero_placeholder" % container)
     main = u32(orig, 0x38)
     lo, hi = 0x64, 0x64 + main + 16          # main domain and its MD5
     if new[:lo] != orig[:lo] or new[hi:] != orig[hi:]:
@@ -572,12 +597,12 @@ def run(a, ui, tools=None, known=None, runner=run_make_dat, detect=detect_fs, us
         log("   %s, version %s (%s): known, SHA-256 %s" % (info["name"], info["version"], info["region"],
                                                            info["sha256"]))
     else:
-        log("   %s: Japanese package, NOT TESTED with ShackBox (--japanese-untested). SHA-256 %s"
-            % (info["name"], info["sha256"]))
+        log("   %s, version %s (%s): Japanese package, NOT TESTED with ShackBox (--japanese-untested). "
+            "SHA-256 %s" % (Path(package).name, info["version"], info["region"], info["sha256"]))
 
     log("\n2. Making FPGA.BIN")
     fpga, tag = make_fpga(data, info, tools)
-    log("   FPGA.BIN, tag %s, %d bytes%s" % (tag, len(fpga), ", SHA-256 as expected" if info["tested"] else ""))
+    log("   FPGA.BIN, tag %s, %d bytes%s" % (tag, len(fpga), ", SHA-256 as expected" if info.get("fpga_sha256") else ""))
 
     log("\n3. Making the hook package (this takes a minute or two)")
     dat_name, dat, line = make_hook_package(package, data, tools, a.diag, runner)
