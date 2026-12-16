@@ -279,6 +279,12 @@ void radio_tx_ask(int seconds, int src)
     radio_want_tx = seconds;
 }
 
+/* The simulator's script console stands in for the USB console: local. */
+int remote_local(void)
+{
+    return 1;
+}
+
 void radio_sub_apply(void)
 {
 }
