@@ -12,7 +12,9 @@ zip. You do not need to be a programmer. Read it all once before you start.
 > `705E140.dat`. The `shackbox-setup` tool in this release makes the same
 > files as Open705's build (checked byte for byte on a computer), but **a
 > card made by `shackbox-setup` has not yet been tried on a radio.** Nothing
-> has been tried on a Japanese radio (`705J140.dat`). See
+> has been tried on a Japanese radio: `shackbox-setup --japanese-untested`
+> now builds the card from `705J140.dat` (version 1.40), but that has
+> never been installed on a radio. See
 > [What is tested](#what-is-tested-and-what-is-not) and
 > [Release blockers](#release-blockers) at the end.
 >
@@ -312,7 +314,7 @@ what you saw, and include the log and a screenshot
 | `shackbox-setup`'s `FPGA.BIN` and `705SDB40.dat` | Byte-identical to the files Open705's build makes from the same `705E140.dat` (checked on a computer). |
 | A card made by `shackbox-setup`, on a radio | **Not tried yet.** |
 | `shackbox-setup` on Windows, macOS, Linux | Unit tests on Windows and Linux with made-up files; one real run on Linux into a folder. Not run against a real SD card or on macOS yet. |
-| `705J140.dat` (Japanese radios) | **Never tried.** Refused unless you add `--japanese-untested`. |
+| `705J140.dat` 1.40 (Japanese radios) | **Never tried on a radio.** Refused unless you add `--japanese-untested`. With it, `shackbox-setup` builds the card on a computer (known by SHA-256; its `705SDB40.dat` differs from `705J140.dat` only at the hook's places, checked; its `FPGA.BIN` is the same as from `705E140.dat`). Other Japanese versions are refused. |
 | EEPROM backup tool | Tested against a simulated radio only. |
 | Transmit on ShackBox builds | **Not bench-checked.** Locked. |
 
@@ -328,9 +330,10 @@ solved.
    a clause forbidding commercial use without written permission. A free
    hobby release is allowed; a written word from VA3BPF for ShackBox would
    remove any doubt (firmware/docs/LICENSES.md).
-3. **Japanese radios are untested.** `705J140.dat` has never been used
-   with ShackBox: the hook, FPGA, band limits and menus need a Japanese
-   beta tester with a backup.
+3. **Japanese radios are untested.** A card can now be built from
+   `705J140.dat` 1.40 (with `--japanese-untested`), but it has never been
+   installed on a radio: the hook, FPGA, band limits and menus need a
+   Japanese beta tester with a backup.
 4. **The EEPROM backup must pass on a real radio** before release: the
    backup tool (and the planned automatic backup at start) checked against
    a real radio's chips.

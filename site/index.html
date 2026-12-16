@@ -65,11 +65,12 @@
     or with this package. A comparison of the two packages found that the Japanese 1.40 bootstrap,
     loader and DSP/FPGA image are identical to the export 1.40 ones, so the same hook should apply,
     but band limits, menus and the boot hook are unchecked on a Japanese radio.</p>
-    <p><strong>Known today:</strong> the hook tool this page follows exactly (Open705's
-    <code>make_dat.py</code>, as <code>shackbox-setup</code> runs it) refuses the Japanese package at
-    its final re-check, because that package has no "aux" part. So step 2 stops with a message for
-    <code>705J140.dat</code>, exactly as <code>shackbox-setup --japanese-untested</code> does, until
-    that tool is changed and the result checked.</p>
+    <p>The Japanese package has no "aux" part. The hook tool this page follows exactly
+    (<code>make_dat.py</code>, as <code>shackbox-setup</code> runs it) accepts that only for
+    <code>705J140.dat</code> version 1.40, which it knows by its SHA-256; any other Japanese version
+    is refused. With the box ticked, this page makes the same files as
+    <code>shackbox-setup --japanese-untested</code>, byte for byte (checked on a computer). None of
+    them has been installed on a radio.</p>
     <p class="label-row"><input type="checkbox" id="japanese-ok">
     <label for="japanese-ok">I understand this is untested on Japanese radios, and I have a full backup.</label></p>
   </div>
@@ -165,7 +166,9 @@
       <code>705SDB40.dat</code>, <code>SHA256SUMS.txt</code> and the whole <code>\IC-705\</code> folder
       are byte-identical to <code>shackbox-setup</code>'s.</li>
     <li>Not tried on a radio: a card made by this page.</li>
-    <li>Japanese radios: never tried; the hook tool refuses <code>705J140.dat</code> today (see step 1).</li>
+    <li>Japanese radios: never tried on a radio. With <code>705J140.dat</code> 1.40 and the box ticked,
+      this page's files are byte-identical to <code>shackbox-setup --japanese-untested</code>'s (checked
+      on a computer); see step 1.</li>
     <li>Writing straight to the card: Chrome and Edge on a computer. Firefox and Safari, and phones:
       the zip only.</li>
   </ul>

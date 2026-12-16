@@ -592,17 +592,24 @@ Licensing and release:
   byte-identical output to shackbox-setup. No Icom file is ever hosted or
   sent anywhere. Switching Pages on is a public step: Bruce's OK first.
   Built (branch web-installer, not pushed): site/ (index.html, js/); tests
-  in tools/site_test/ (made-up packages: 118 checks; local, real
+  in tools/site_test/ (made-up packages: 151 checks; local, real
   705E140.dat: every file of \IC-705\ byte-identical to shackbox_setup.py's,
   and in headless Chromium: offline after load, the zip, the folder writer).
   tools/site_card.py fills site/card/ from a release zip (no binaries
   committed yet). .github/workflows/pages.yml publishes site/ through
   Actions once Pages' source is "GitHub Actions" and the repository variable
   SHACKBOX_PAGES is on. Not tried: a card made by it on a radio, or a real
-  SD card (tested on the browser's private file system). Found: Open705's
-  make_dat.py (so shackbox-setup --japanese-untested too) refuses
-  705J140.dat at its re-check: J has no aux part, and its
-  "omitted_zero_placeholder" is not True. The page does the same.
+  SD card (tested on the browser's private file system). 705J140.dat
+  (branch j-hook, 2026-12-16): J has no aux part, so make_dat.py's re-check
+  read "omitted_zero_placeholder" and refused it. Now make_dat.py,
+  shackbox_setup.py and site/js/ic705.js accept that value, for the aux
+  check only, only for 705J140.dat 1.40 by SHA-256 (AUX_OMITTED_PACKAGES;
+  stock bootstrap still required; E and unknown packages must read True
+  everywhere). J now builds: setup --japanese-untested and the page (tick
+  box) make byte-identical cards from it (test_site_real.mjs), J
+  705SDB40.dat sha256 f8a32baf...9720, differs from 705J140.dat only at the
+  hook's places; E output unchanged (f656f60a...fe16). J still untested on
+  a radio. make_dat.py also removes its output when the re-check refuses.
 
 ## Release must-pass (before ShackBox goes public)
 
@@ -620,7 +627,9 @@ Licensing and release:
   receive, transmit at low power into a dummy load, and stock firmware
   fallback (hold POWER) all checked. Confirmed by a Japanese beta tester on
   a real Japanese radio, with their backup made first. Japanese menus and
-  card fonts ship with it.
+  card fonts ship with it. Status (2026-12-16, j-hook): the hook builds
+  from 705J140.dat 1.40 and its self-checks pass (on a computer only);
+  everything on a radio still open.
 - EEPROM backup at start (added 2026-12-16, Bruce's request): wire
   `c/open705/eebackup.c` into the ShackBox app (see c/open705/README.md:
   call `eebackup_poll()` from the card poll); on start, if the card has no
@@ -648,10 +657,11 @@ Licensing and release:
   (dist/ShackBox-<version>.zip), docs/INSTALL.md, docs/RELEASE_CHECKLIST.md;
   release.py and shackbox-setup also refuse/never touch the user's private
   card files (EEPROM backups, settings, WIFI.TXT, logs, recordings).
-  Tested: host tests (setup 96, make_release 35, release 72 checks), one
+  Tested: host tests (setup 114, make_dat 29, make_release 35, release 72 checks), one
   real run from the unzipped zip on Linux with 705E140.dat into a folder
   (FPGA.BIN and 705SDB40.dat byte-identical to build.py's). Not tested: a
-  card made by it on a radio, a real SD card, macOS, 705J140.dat, the GUI.
+  card made by it on a radio, a real SD card, macOS, the GUI; 705J140.dat
+  builds (2026-12-16, j-hook) but is untested on a radio.
 
 ## Findings from Nick (added 2026-12-16, Bruce)
 
