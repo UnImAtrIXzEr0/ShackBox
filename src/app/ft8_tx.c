@@ -15,6 +15,7 @@
 #include "remote.h"
 #include "settings.h"
 #include "station.h"
+#include "tx_guard.h"
 
 #undef LOG_TAG
 #define LOG_TAG "ft8"
@@ -310,7 +311,7 @@ void ft8_tx_poll(void)
     radio_tx_digital = 1;
     t.keyed = 1;
     t.keyed_at = xTaskGetTickCount();
-    radio_want_tx = TX_MAX_S;
+    radio_tx_ask(TX_MAX_S, TXG_SRC_FT8);     /* tx_guard.h: FT8's limits */
     LOGI("TX %s at %d Hz, %ld ms into the slot", t.sent, t.offset_hz, (long)into);
 }
 

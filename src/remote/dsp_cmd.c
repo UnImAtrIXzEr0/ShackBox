@@ -585,7 +585,7 @@ int cmd_tx(int argc, char **argv)
 
         if (!ok || sec < 1)
             return CMD_USAGE;
-        radio_want_tx = sec;
+        radio_tx_ask(sec, TXG_SRC_ASKED);
         for (int i = 0; i < 50 && !radio_tx.on; i++)
             delay_ms(10);
         say(radio_tx.on ? "transmitting, %d s\n" : "did not start (%d s asked)\n", sec);

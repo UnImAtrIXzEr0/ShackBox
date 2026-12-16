@@ -88,8 +88,19 @@ enum tx_guard_src {
 };
 /* anything not the operator's own, an unknown number included */
 #define TXG_SRC_AUTOMATIC(s) ((s) < TXG_SRC_MIC || (s) > TXG_SRC_ASKED)
+/* Each source's limits (docs/TX_WATCHDOG.md has the table and why):
+ * key_s, the longest key-down of one transmission, seconds; 0: the
+ * time-out timer alone. A transmission is cut at the lower of this and
+ * the TOT (tx_guard_elapse), whoever keyed it; an automatic one cut so
+ * has gone wrong, and automatic transmit stops (TXG_NO_OPERATOR) until
+ * an operator touch. An unknown source has TXG_SRC_AUTO's. */
+struct tx_guard_rule {
+    uint16_t key_s;
+};
+extern const struct tx_guard_rule tx_guard_rules[TXG_SRC_N];
 /* The radio task, before it keys: TXG_OK, or why not (also made the
- * screen's note) */
+ * screen's note). TXG_OK also makes @src the next key-up's
+ * (tx_guard_keyed), for its key-down limit. */
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital);
 /* The radio task: @on 1 at key-up, 0 once the transmitter is off again.
  * Each transmission starts unfolded, its counts at 0. */
@@ -121,7 +132,8 @@ void tx_guard_set_ptt_lock(int on);
  * refused (TXG_TIME_OUT) until the PTT is let go. 1..30 minutes, 3 by
  * default; SET > Function > Time-Out Timer keeps it in the settings.
  * Console "tx on" (30 s) and FT8 (14 s) have shorter limits of their
- * own. */
+ * own, and tx_guard_rules[] holds every source to its own limit here
+ * too. */
 #define TX_GUARD_TOT_DEFAULT 3
 #define TX_GUARD_TOT_MAX     30
 int tx_guard_tot_min(void);

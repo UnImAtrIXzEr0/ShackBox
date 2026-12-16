@@ -183,7 +183,29 @@ static volatile int ptt_lock = 1;       /* on at power-on */
 static volatile struct {
     unsigned touch, touch_seen;         /* tx_guard_operator's count, the last taken */
     uint32_t idle_ms;                   /* since the last touch taken */
+    int stopped;                        /* an automatic one ran to its limit: until a touch */
+    int granted;                        /* the source of the last TXG_OK (tx_guard_keyed takes it) */
+    int keyed_src;                      /* the transmission's now */
 } au;
+
+/* docs/TX_WATCHDOG.md: the table, and why these numbers */
+const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
+    [TXG_SRC_MIC]    = {   0 },         /* the TOT alone */
+    [TXG_SRC_BT]     = {   0 },
+    [TXG_SRC_ASKED]  = {  31 },         /* radio.c asks 30 at most */
+    [TXG_SRC_AUTO]   = {  16 },
+    [TXG_SRC_FT8]    = {  16 },         /* 12.64 s of symbols; radio.c 14 s + 0.8 s tail */
+    [TXG_SRC_WSPR]   = { 120 },         /* 110.6 s */
+    [TXG_SRC_BEACON] = {   5 },         /* a long APRS frame at 1200 bd, with TXDELAY */
+    [TXG_SRC_DIGI]   = {   5 },
+    [TXG_SRC_BBS]    = {  10 },
+    [TXG_SRC_CW]     = {  60 },
+};
+
+static int rule_of(int src)
+{
+    return src >= 0 && src < TXG_SRC_N ? src : TXG_SRC_AUTO;
+}
 static volatile int auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
 
 static uint32_t add_sat(uint32_t a, uint32_t b)
@@ -215,6 +237,7 @@ static void take_touch(void)
         return;
     au.touch_seen = t;
     au.idle_ms = 0;
+    au.stopped = 0;
 }
 
 void tx_guard_clock(uint32_t ms)
@@ -233,7 +256,7 @@ static int auto_check(int src)
 {
     (void)src;
     take_touch();
-    if (au.idle_ms >= (uint32_t)auto_min * 60000u)
+    if (au.stopped || au.idle_ms >= (uint32_t)auto_min * 60000u)
         return TXG_NO_OPERATOR;
     return TXG_OK;
 }
@@ -273,13 +296,19 @@ void tx_guard_set_tot(int min)
 
 int tx_guard_elapse(uint32_t ms)
 {
+    uint32_t limit = (uint32_t)tot_min * 60000u, own = tx_guard_rules[rule_of(au.keyed_src)].key_s * 1000u;
+
     if (!st.keyed)
         return TXG_OK;
-    st.keyed_ms = st.keyed_ms + ms < st.keyed_ms ? 0xFFFFFFFFu : st.keyed_ms + ms;
-    if (st.keyed_ms < (uint32_t)tot_min * 60000u)
+    if (own && own < limit)
+        limit = own;                    /* the source's own key-down limit */
+    st.keyed_ms = add_sat(st.keyed_ms, ms);
+    if (st.keyed_ms < limit)
         return TXG_OK;
     if (!st.tot_latch) {
         st.tot_latch = 1;
+        if (TXG_SRC_AUTOMATIC(au.keyed_src))
+            au.stopped = 1;             /* gone wrong: no more until the operator */
         note_set("TX off:", tx_guard_why_text(TXG_TIME_OUT));
     }
     return TXG_TIME_OUT;
@@ -316,12 +345,15 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
         why = tx_guard_freq(hz, mode, digital);
     if (why != TXG_OK)
         note_set("TX refused:", tx_guard_why_text(why));
+    else
+        au.granted = src;               /* the next key-up's */
     return why;
 }
 
 void tx_guard_keyed(int on)
 {
     if (on) {
+        au.keyed_src = au.granted;
         st.folded = 0;
         st.hi_fold = st.hi_trip = 0;
         st.fast_hi = 0;
@@ -544,6 +576,8 @@ void tx_guard_init(void)
     ptt_lock = 1;
     au.touch_seen = au.touch;           /* power-on: a press of POWER, a touch */
     au.idle_ms = 0;
+    au.stopped = 0;
+    au.granted = au.keyed_src = TXG_SRC_MIC;    /* radio.c keys only after TXG_OK, which sets it */
     auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
     note.seq = note.shown = 0;
     note.text[0] = 0;

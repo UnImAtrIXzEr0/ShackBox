@@ -1905,6 +1905,7 @@ static void tx_bias_of(int band, uint8_t *f, uint8_t *d)
     *d = tx_guard_bias(g < 0 ? 0 : cal_didv[g], radio_tx_didv);
 }
 volatile int radio_want_tx = -1;        /* seconds to transmit, 0 stop; -1 nothing asked */
+static volatile int want_src = TXG_SRC_AUTO;    /* who asked (radio_tx_ask); bare writes: the strictest */
 volatile int radio_tx_hold, radio_tx_end;       /* radio.h: a digital mode's terminator */
 volatile int radio_tx_digital;          /* radio.h */
 static int tx_forced;                   /* the 74 word sent for this transmission */
@@ -2280,10 +2281,51 @@ static int tx_protect(uint8_t *drive)
     return 0;
 }
 
+/* interrupts off and back, for a pair of words written or read as one */
+static uint32_t irqs_off(void)
+{
+    uint32_t cpsr;
+
+    __asm__ volatile("mrs %0, cpsr" : "=r"(cpsr));
+    __asm__ volatile("cpsid i" ::: "memory");
+    return cpsr;
+}
+
+static void irqs_back(uint32_t cpsr)
+{
+    if (!(cpsr & 0x80))
+        __asm__ volatile("cpsie i" ::: "memory");
+}
+
+void radio_tx_ask(int seconds, int src)
+{
+    uint32_t c = irqs_off();
+
+    want_src = src;
+    radio_want_tx = seconds;
+    irqs_back(c);
+}
+
+/* the request and who made it, taken (radio_want_tx back to -1) */
+static int take_ask(int *src)
+{
+    uint32_t c = irqs_off();
+    int want = radio_want_tx;
+
+    *src = want_src;
+    if (want >= 0) {
+        radio_want_tx = -1;
+        want_src = TXG_SRC_AUTO;
+    }
+    irqs_back(c);
+    return want;
+}
+
 /* radio_poll()'s part: 1 while transmitting (the rest waits) */
 static int tx_poll(void)
 {
-    int want = radio_want_tx;
+    int asked_src;
+    int want = take_ask(&asked_src);
     uint32_t now = ticks();
     int ptt = ptt_poll(now);
     uint8_t protect_drive;
@@ -2328,7 +2370,6 @@ static int tx_poll(void)
         int why = TXG_OK;
         const char *missing = want > 0 && radio_tx_check ? radio_tx_check(radio.mode) : 0;
 
-        radio_want_tx = -1;
         /* every keying path comes here. Both sets of checks hold, each
            can only refuse: the transmit path and SET > DV My Station
            (upstream's), then the band plan and the latches (tx_guard.h) */
@@ -2346,12 +2387,12 @@ static int tx_poll(void)
             why = TXG_LOCKED;
             LOGW("TX refused: no %s (SET > DV My Station)", missing);
         } else if (want > 0 && !radio_tx.on && radio.rx) {
-            why = tx_guard_may_key(!by_ptt ? TXG_SRC_ASKED : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
+            why = tx_guard_may_key(!by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
                                    radio.hz, radio.mode, radio_tx_digital);
             if (why != TXG_OK)
-                LOGW("TX refused: %s (%lu.%06lu MHz, mode %d, %s)", tx_guard_why_text(why),
+                LOGW("TX refused: %s (%lu.%06lu MHz, mode %d, %s %d)", tx_guard_why_text(why),
                      (unsigned long)(radio.hz / 1000000), (unsigned long)(radio.hz % 1000000), radio.mode,
-                     !by_ptt ? "asked" : ptt_src == 2 ? "BT PTT" : "mic PTT");
+                     !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
         }
         if (want > 0 && !radio_tx.on && radio.rx && why == TXG_OK) {
             if (want > 30 && !by_ptt)

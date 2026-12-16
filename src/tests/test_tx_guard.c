@@ -836,6 +836,99 @@ static void operator_budget(void)
     tx_guard_init();
 }
 
+/* key up for @src (granted), and @ms of 10 ms polls: the first poll that
+ * answered TXG_TIME_OUT, ms (0 none); keyed off again after */
+static uint32_t key_for(int src, uint32_t ms)
+{
+    uint32_t at;
+
+    tx_guard_keyed(1);
+    at = run_for(ms);
+    tx_guard_keyed(0);
+    tx_guard_ptt(0);
+    (void)src;
+    return at;
+}
+
+/* The longest key-down, held in tx_guard whoever keys: the time-out
+ * timer for the PTTs, a shorter limit of each automatic kind's own */
+static void key_caps(void)
+{
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    /* the table: the PTTs the TOT alone; the console 31 s (radio.c asks
+     * 30 at most); every automatic kind its own, none over 2 minutes */
+    CHECK_EQ(tx_guard_rules[TXG_SRC_MIC].key_s, 0);
+    CHECK_EQ(tx_guard_rules[TXG_SRC_BT].key_s, 0);
+    CHECK_EQ(tx_guard_rules[TXG_SRC_ASKED].key_s, 31);
+    for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++) {
+        CHECK(TXG_SRC_AUTOMATIC(s));
+        CHECK(tx_guard_rules[s].key_s > 0);
+        CHECK(tx_guard_rules[s].key_s <= 120);
+    }
+    CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_MIC));
+    CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_BT));
+    CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_ASKED));
+    /* FT8's 79 symbols are 12.64 s, keyed 0.4 s in, and radio.c's 14 s with
+     * an 0.8 s tail: all inside its 16 */
+    CHECK_EQ(tx_guard_rules[TXG_SRC_FT8].key_s, 16);
+    CHECK(14000 + 800 < tx_guard_rules[TXG_SRC_FT8].key_s * 1000);
+    /* WSPR's 162 symbols are 110.6 s */
+    CHECK(110600 < tx_guard_rules[TXG_SRC_WSPR].key_s * 1000);
+
+    /* each kind cut at exactly its own limit, the TOT (3 min) far off */
+    for (int s = TXG_SRC_ASKED; s < TXG_SRC_N; s++) {
+        uint32_t cap = tx_guard_rules[s].key_s * 1000u;
+
+        tx_guard_operator();
+        tx_guard_clock(0);
+        CHECK_EQ(tx_guard_may_key(s, MHZ(14.074), RADIO_USB, 1), TXG_OK);
+        CHECK_EQ(key_for(s, cap + 5000), cap);
+        tx_guard_clock(1000000);                /* past every kind's gap */
+        tx_guard_operator();                    /* and re-armed for the next */
+    }
+    /* the PTT: the TOT alone */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(key_for(TXG_SRC_MIC, 200000), 180000);
+    /* a TOT set under a kind's limit wins: WSPR with a 1-minute TOT */
+    tx_guard_set_tot(1);
+    tx_guard_operator();
+    tx_guard_clock(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_WSPR, MHZ(14.0956), RADIO_USB, 1), TXG_OK);
+    CHECK_EQ(key_for(TXG_SRC_WSPR, 130000), 60000);
+    tx_guard_set_tot(3);
+    /* a refusal does not change whose the next key-up is: the last one
+     * granted stays (radio.c keys only after TXG_OK) */
+    tx_guard_clock(1000000);
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(14.074), RADIO_USB, 1), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(151.0), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(key_for(TXG_SRC_FT8, 20000), 16000);
+    /* an automatic one that ran to its limit is a fault: automatic
+     * transmit stops until a touch; the operator's own keying does not */
+    tx_guard_clock(20000);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(14.074), RADIO_USB, 1), TXG_NO_OPERATOR);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BEACON, MHZ(144.39), RADIO_FM, 0), TXG_NO_OPERATOR);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(key_for(TXG_SRC_ASKED, 1000), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(14.074), RADIO_USB, 1), TXG_NO_OPERATOR);
+    tx_guard_ptt(1);                            /* a PTT press: a touch */
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(14.074), RADIO_USB, 1), TXG_OK);
+    /* one that ends in time stops nothing */
+    CHECK_EQ(key_for(TXG_SRC_FT8, 15990), 0);
+    tx_guard_clock(20000);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(14.074), RADIO_USB, 1), TXG_OK);
+    CHECK_EQ(key_for(TXG_SRC_FT8, 12640), 0);
+    /* a kind out of range is the strictest automatic one */
+    tx_guard_clock(1000000);
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_N + 3, MHZ(14.074), RADIO_USB, 1), TXG_OK);
+    CHECK_EQ(key_for(TXG_SRC_AUTO, 20000), tx_guard_rules[TXG_SRC_AUTO].key_s * 1000u);
+    tx_guard_init();
+}
+
 int main(void)
 {
     edges();
@@ -851,5 +944,6 @@ int main(void)
     temperature();
     swr_fast();
     operator_budget();
+    key_caps();
     return check_done("test_tx_guard");
 }
