@@ -55,6 +55,7 @@
 #include "web.h"
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
+const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
 
 #define C_BG     0x10141C
 #define C_WHITE  0xEBEBEB
