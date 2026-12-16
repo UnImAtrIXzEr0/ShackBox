@@ -140,6 +140,13 @@ int radio_rx_led(void);                /* 1: the RX LED on (squelch open, or a d
  * radio_tx_drive, when 0..FF, the drive by hand instead (-1: from the
  * power). */
 extern volatile int radio_want_tx, radio_want_dsp_flash;
+/* Ask for a transmission of @seconds (0: stop) for @src (tx_guard.h
+ * TXG_SRC_*: who asks, for its limits; the console TXG_SRC_ASKED, FT8
+ * TXG_SRC_FT8 ...). Both are written together, so radio_poll() takes
+ * them as one. Every keying request should come this way: a bare write
+ * of radio_want_tx is taken as TXG_SRC_AUTO, the strictest automatic
+ * source. Any task. */
+void radio_tx_ask(int seconds, int src);
 /* radio_hold = 1: radio_poll() stops using the DSP link (once a
  * transmission is over) and sets radio_held, so that the remote task may
  * reconfigure the FPGA ("fpga", remote/dsp_cmd.c); 0: it goes on. */
@@ -228,6 +235,9 @@ extern struct radio_tx_state radio_tx;
 /* the transmitter off at once, from anywhere (watchdog, abort, restart,
  * power-off); @irq 1 from an interrupt (radio.c) */
 void radio_tx_force_off(int irq);
+/* the watchdog's interrupt, every TX_GUARD_FAST_MS: the SWR trip outside
+ * the tasks (tx_guard.h tx_guard_swr_fast) */
+void radio_tx_swr_fast(void);
 /* read the DSP's status words (S-meter, squelch); 0 by default, see radio.c */
 extern volatile int radio_status_on;
 /* the last status words, for the console: radio_words_n counts them all */

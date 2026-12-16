@@ -4,8 +4,13 @@
  * docs/TX_SAFETY.md (open705-modes) is the audit this follows.
  *
  * Who calls what:
- *   the radio task (radio.c tx_poll)    tx_guard_may_key, before keying
- *   the gui task                         tx_guard_note, for the screen
+ *   the radio task (radio.c tx_poll)    tx_guard_may_key, before keying;
+ *                                        tx_guard_clock, every poll
+ *   the watchdog's interrupt             tx_guard_watch, tx_guard_swr_fast
+ *   the gui task                         tx_guard_note, for the screen;
+ *                                        tx_guard_operator, at each touch
+ *   a mode's task (FT8 ...)              tx_guard_auto_reply
+ * docs/TX_WATCHDOG.md (this tree) is the automatic-transmit audit.
  *
  * The band plan is a programmer's reading of 47 CFR 97.301 and 97.303
  * (eCFR, 2026-12-01; open705-modes docs/PART97.md), NOT legal advice and
@@ -29,6 +34,10 @@ enum tx_guard_why {
     TXG_FAULT,                          /* forced off (the radio task stopped beating): latched */
     TXG_TIME_OUT,                       /* the time-out timer stopped it: until the PTT is let go */
     TXG_HOT,                            /* the PA's temperature (or its sensor): until it cools */
+    TXG_NO_OPERATOR,                    /* automatic: no operator touch for a while; until one */
+    TXG_NO_REPLY,                       /* automatic: its tries used with no reply; until one, or a touch */
+    TXG_BUDGET,                         /* automatic: its key-ups for this hour used */
+    TXG_TOO_SOON,                       /* automatic: nearer its last key-up than its gap */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -69,13 +78,52 @@ int tx_guard_band_of(uint32_t lo, uint32_t hi);
 int tx_guard_freq(uint32_t hz, int mode, int digital);
 
 /* -- keying */
+/* Who keys. The first three are the operator's own; from TXG_SRC_AUTO on
+ * the transmitter is keyed with no one at the PTT (docs/TX_WATCHDOG.md):
+ * those are held by the automatic-transmit watchdog below as well. */
 enum tx_guard_src {
     TXG_SRC_MIC,                        /* the microphone's PTT */
     TXG_SRC_BT,                         /* a Bluetooth headset's PTT */
-    TXG_SRC_ASKED,                      /* radio_want_tx: console "tx on", FT8 */
+    TXG_SRC_ASKED,                      /* the console's "tx on" (radio_tx_ask) */
+    TXG_SRC_AUTO,                       /* automatic, its kind not said: the strictest */
+    TXG_SRC_FT8,                        /* FT8 (app/ft8_tx.c) */
+    TXG_SRC_WSPR,                       /* WSPR beacon (not in the firmware yet) */
+    TXG_SRC_BEACON,                     /* APRS beacon, SmartBeaconing (not yet) */
+    TXG_SRC_DIGI,                       /* APRS digipeater (not yet) */
+    TXG_SRC_BBS,                        /* the packet BBS (BBS_TX_LOCKED) */
+    TXG_SRC_CW,                         /* CW sent by the program: memory, beacon (not yet) */
+    TXG_SRC_N
 };
+/* anything not the operator's own, an unknown number included */
+#define TXG_SRC_AUTOMATIC(s) ((s) < TXG_SRC_MIC || (s) > TXG_SRC_ASKED)
+/* Each source's limits (docs/TX_WATCHDOG.md has the table and why):
+ * key_s, the longest key-down of one transmission, seconds; 0: the
+ * time-out timer alone. A transmission is cut at the lower of this and
+ * the TOT (tx_guard_elapse), whoever keyed it; an automatic one cut so
+ * has gone wrong, and automatic transmit stops (TXG_NO_OPERATOR) until
+ * an operator touch. An unknown source has TXG_SRC_AUTO's (and counts
+ * with it).
+ * The automatic sources also have, each counted on its own:
+ *   tries: key-ups in a row with no reply (tx_guard_auto_reply) and no
+ *     operator touch; then TXG_NO_REPLY. 0: no limit (the digipeater,
+ *     which waits for no reply: its hourly budget holds it).
+ *   per_hour: key-ups in an hour, the hour from the first; then
+ *     TXG_BUDGET until it is over. A touch does not reset it.
+ *   gap_s: key-up to key-up at least; nearer, TXG_TOO_SOON.
+ * Every key-up granted counts; a refusal does not. */
+struct tx_guard_rule {
+    uint16_t key_s;
+    uint8_t tries;
+    uint8_t per_hour;
+    uint16_t gap_s;
+};
+extern const struct tx_guard_rule tx_guard_rules[TXG_SRC_N];
+/* the far station answered automatic source @src (FT8's sequencer moved
+ * on, a BBS's acknowledgement): its tries start again. Any task. */
+void tx_guard_auto_reply(int src);
 /* The radio task, before it keys: TXG_OK, or why not (also made the
- * screen's note) */
+ * screen's note). TXG_OK also makes @src the next key-up's
+ * (tx_guard_keyed), for its key-down limit. */
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital);
 /* The radio task: @on 1 at key-up, 0 once the transmitter is off again.
  * Each transmission starts unfolded, its counts at 0. */
@@ -107,7 +155,8 @@ void tx_guard_set_ptt_lock(int on);
  * refused (TXG_TIME_OUT) until the PTT is let go. 1..30 minutes, 3 by
  * default; SET > Function > Time-Out Timer keeps it in the settings.
  * Console "tx on" (30 s) and FT8 (14 s) have shorter limits of their
- * own. */
+ * own, and tx_guard_rules[] holds every source to its own limit here
+ * too. */
 #define TX_GUARD_TOT_DEFAULT 3
 #define TX_GUARD_TOT_MAX     30
 int tx_guard_tot_min(void);
@@ -124,6 +173,26 @@ int tx_guard_watch(void);
 /* the screen's AUTO TUNE, XFC, VOX: always TXG_LOCKED until they exist and
  * are bench-checked (the note is made); @what names it */
 int tx_guard_feature(const char *what);
+
+/* -- the automatic-transmit watchdog (docs/TX_WATCHDOG.md): the operator
+ * stays the control operator. Every automatic keying (TXG_SRC_AUTOMATIC)
+ * is refused, TXG_NO_OPERATOR, once nobody has touched the radio for
+ * tx_guard_auto_min() minutes, until somebody does. A touch: a key, the
+ * screen, a dial (main.c, the panel's own input only, not the console's
+ * injected input) or a press of the PTT (tx_guard_ptt; a PTT held down
+ * is not a new touch). Power-on counts as one. A transmission under way
+ * is not cut by it (its own key-down limit ends it); the next is
+ * refused. The PTTs and the console's "tx on" are not held by it. */
+#define TX_GUARD_AUTO_MIN_DEFAULT 10
+#define TX_GUARD_AUTO_MIN_MAX     60
+int tx_guard_auto_min(void);
+void tx_guard_set_auto_min(int min);    /* 1..60; 0 or less: the default */
+/* a touch, from any task */
+void tx_guard_operator(void);
+/* The radio task, every poll: @ms since its last call (keyed or not) */
+void tx_guard_clock(uint32_t ms);
+/* ms since the last touch, as last taken (for the console) */
+uint32_t tx_guard_idle_ms(void);
 
 /* -- power. Nothing here measures watts well enough to control them (Po
  * is a meter made from FORL with the radio's own calibration), so the
@@ -194,6 +263,26 @@ enum { TXG_SWR_OK, TXG_SWR_FOLD, TXG_SWR_TRIP };
  * (once each), else TXG_SWR_OK */
 int tx_guard_swr(int gamma, int forl);
 int tx_guard_folded(void);              /* the drive held at MIN for this transmission */
+
+/* -- the SWR trip outside the tasks. tx_guard_swr() runs in the radio
+ * task, which is at priority 1, under the gui task (2): a screen that
+ * never yields starves it, and then only the heartbeat (0.3 .. 0.4 s)
+ * would stop the transmitter. So the watchdog's interrupt (rtos/
+ * watchdog.c, OSTM1, at a priority FreeRTOS never masks) also samples
+ * FORL and REFL itself every TX_GUARD_FAST_MS while keyed (radio.c
+ * radio_tx_swr_fast) and calls this. Over 5:1 on TX_GUARD_FAST_SAMPLES
+ * samples in a row (10 ms), with FORL over the floor: 1, once, and
+ * TXG_HIGH_SWR latched as tx_guard_swr's trip latches it; the caller
+ * forces the transmitter off (radio_tx_force_off(1)) and the radio task,
+ * when it runs, finishes the stop. Its own counts: the task's are not
+ * touched. No calibration (@gamma < 0): never (the task holds the drive
+ * at MIN). The interrupt only: one caller. */
+#define TX_GUARD_FAST_MS      2
+#define TX_GUARD_FAST_SAMPLES 5
+int tx_guard_swr_fast(int gamma, int forl);
+/* keyed (between tx_guard_keyed(1) and (0)): for the interrupt, before it
+ * reads the ADC */
+int tx_guard_keyed_now(void);
 
 /* -- the PA's temperature: stock's two-step protection (TX_SAFETY.md 1.3),
  * its levels in the thermistor's 10-bit counts (higher is hotter):

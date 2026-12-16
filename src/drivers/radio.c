@@ -1905,6 +1905,7 @@ static void tx_bias_of(int band, uint8_t *f, uint8_t *d)
     *d = tx_guard_bias(g < 0 ? 0 : cal_didv[g], radio_tx_didv);
 }
 volatile int radio_want_tx = -1;        /* seconds to transmit, 0 stop; -1 nothing asked */
+static volatile int want_src = TXG_SRC_AUTO;    /* who asked (radio_tx_ask); bare writes: the strictest */
 volatile int radio_tx_hold, radio_tx_end;       /* radio.h: a digital mode's terminator */
 volatile int radio_tx_digital;          /* radio.h */
 static int tx_forced;                   /* the 74 word sent for this transmission */
@@ -1968,6 +1969,25 @@ void radio_tx_force_off(int irq)
     }
     pin_set(5, P5_TRAS, 0);
     pin_set(4, P4_SCTXS, 0);
+}
+
+/* The watchdog's interrupt, every TX_GUARD_FAST_MS (tx_guard.h
+ * tx_guard_swr_fast): SWR from FORL and REFL read here, the transmitter
+ * off at once over 5:1, whatever the tasks are doing. Only while keyed:
+ * tx_poll read every ADC input before it keyed (radio_tx.an_rx), so
+ * adc_read() has them set up and does no set-up (no delay) here; it
+ * masks interrupts for each conversion, so no task's reading is cut in
+ * two. */
+void radio_tx_swr_fast(void)
+{
+    int f, r;
+
+    if (!tx_guard_keyed_now())
+        return;
+    f = (int)adc_read(2);               /* FORL */
+    r = (int)adc_read(3);               /* REFL */
+    if (tx_guard_swr_fast(radio_tx_gamma(radio.band, f, r), f))
+        radio_tx_force_off(1);
 }
 
 static void tx_on(void)
@@ -2042,7 +2062,7 @@ static void tx_on(void)
     }
     delay_ms(5);
     tx_guard_beat();
-    if (tx_guard_latched() == TXG_FAULT)
+    if (tx_guard_latched() != TXG_OK)
         return;                         /* forced off meanwhile: no bias (tx_poll ends it) */
     rf_dac(RF_DAC1, 1, tx_bias(band));
     tx_bias_of(band, &radio_tx.fidv, &radio_tx.didv);
@@ -2261,10 +2281,51 @@ static int tx_protect(uint8_t *drive)
     return 0;
 }
 
+/* interrupts off and back, for a pair of words written or read as one */
+static uint32_t irqs_off(void)
+{
+    uint32_t cpsr;
+
+    __asm__ volatile("mrs %0, cpsr" : "=r"(cpsr));
+    __asm__ volatile("cpsid i" ::: "memory");
+    return cpsr;
+}
+
+static void irqs_back(uint32_t cpsr)
+{
+    if (!(cpsr & 0x80))
+        __asm__ volatile("cpsie i" ::: "memory");
+}
+
+void radio_tx_ask(int seconds, int src)
+{
+    uint32_t c = irqs_off();
+
+    want_src = src;
+    radio_want_tx = seconds;
+    irqs_back(c);
+}
+
+/* the request and who made it, taken (radio_want_tx back to -1) */
+static int take_ask(int *src)
+{
+    uint32_t c = irqs_off();
+    int want = radio_want_tx;
+
+    *src = want_src;
+    if (want >= 0) {
+        radio_want_tx = -1;
+        want_src = TXG_SRC_AUTO;
+    }
+    irqs_back(c);
+    return want;
+}
+
 /* radio_poll()'s part: 1 while transmitting (the rest waits) */
 static int tx_poll(void)
 {
-    int want = radio_want_tx;
+    int asked_src;
+    int want = take_ask(&asked_src);
     uint32_t now = ticks();
     int ptt = ptt_poll(now);
     uint8_t protect_drive;
@@ -2272,6 +2333,20 @@ static int tx_poll(void)
 
     tx_guard_ptt(ptt_down);
     tx_guard_beat();                    /* the transmit owner is alive (tx_guard_watch) */
+    {   /* the automatic-transmit watchdog's clock: ms since the last poll */
+        static uint32_t clk_at, clk_frac;
+        static int clk_started;
+        uint32_t d;
+
+        if (!clk_started) {
+            clk_at = now;
+            clk_started = 1;
+        }
+        d = now - clk_at + clk_frac;
+        clk_at = now;
+        clk_frac = d % TICKS_PER_MS;
+        tx_guard_clock(d / TICKS_PER_MS);
+    }
 
     if (ptt == 1 && want < 0 && !radio_tx.on) {
         want = 1;                       /* kept going while held (tx_open) */
@@ -2295,7 +2370,6 @@ static int tx_poll(void)
         int why = TXG_OK;
         const char *missing = want > 0 && radio_tx_check ? radio_tx_check(radio.mode) : 0;
 
-        radio_want_tx = -1;
         /* every keying path comes here. Both sets of checks hold, each
            can only refuse: the transmit path and SET > DV My Station
            (upstream's), then the band plan and the latches (tx_guard.h) */
@@ -2313,12 +2387,12 @@ static int tx_poll(void)
             why = TXG_LOCKED;
             LOGW("TX refused: no %s (SET > DV My Station)", missing);
         } else if (want > 0 && !radio_tx.on && radio.rx) {
-            why = tx_guard_may_key(!by_ptt ? TXG_SRC_ASKED : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
+            why = tx_guard_may_key(!by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
                                    radio.hz, radio.mode, radio_tx_digital);
             if (why != TXG_OK)
-                LOGW("TX refused: %s (%lu.%06lu MHz, mode %d, %s)", tx_guard_why_text(why),
+                LOGW("TX refused: %s (%lu.%06lu MHz, mode %d, %s %d)", tx_guard_why_text(why),
                      (unsigned long)(radio.hz / 1000000), (unsigned long)(radio.hz % 1000000), radio.mode,
-                     !by_ptt ? "asked" : ptt_src == 2 ? "BT PTT" : "mic PTT");
+                     !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
         }
         if (want > 0 && !radio_tx.on && radio.rx && why == TXG_OK) {
             if (want > 30 && !by_ptt)
@@ -2374,6 +2448,12 @@ static int tx_poll(void)
         radio_tx.until = now + 1000u * TICKS_PER_MS;
     if (tx_guard_latched() == TXG_FAULT && !tx_cut) {
         LOGW("TX cut: forced off by the watchdog (no radio task heartbeat); latched: \"tx clear\"");
+        tx_cut = 1;
+    }
+    if (tx_guard_latched() == TXG_HIGH_SWR && !tx_cut) {
+        /* the interrupt's trip (radio_tx_swr_fast): TRAS and SCTXS are
+           already off; the rest of the stop here */
+        LOGW("TX cut: SWR above 5:1 (the interrupt's check); latched: let go of PTT, then \"tx clear\"");
         tx_cut = 1;
     }
     tx_meters();

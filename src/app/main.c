@@ -129,7 +129,11 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
     struct input_event e;
     int turned_now = 0;
 
-    while (input_get(&e) || ui_inject_get(&e)) {       /* the panel's, then the console's */
+    for (;;) {                          /* the panel's, then the console's */
+        if (input_get(&e))
+            tx_guard_operator();        /* a hand on the radio (tx_guard.h): not the console's */
+        else if (!ui_inject_get(&e))
+            break;
         apo_last = now_ms();
         if (display_ui_input(&e))       /* it only woke the screen saver */
             continue;
