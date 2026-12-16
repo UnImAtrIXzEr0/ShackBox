@@ -44,6 +44,8 @@ volatile int radio_tx_digital;
 volatile int radio_audio_out;
 volatile int radio_sub_readings = 1;
 volatile int radio_ssb_hpf, radio_ssb_lpf;
+volatile int radio_pbt[RADIO_MODES];
+volatile int radio_rx_soft;
 volatile int radio_want_passband;
 volatile int radio_ssb_tbw = PASSBAND_TBW_MID;
 uint32_t radio_passband;
@@ -148,6 +150,21 @@ int radio_func_ok(int func, int mode)
     case RADIO_FUNC_FILTER: return mode != RADIO_WFM;
     default:                return 0;
     }
+}
+
+int radio_pbt_ok(int mode)
+{
+    return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_CW || mode == RADIO_CWR ||
+           mode == RADIO_RTTY;
+}
+
+int radio_shape_of(int mode)
+{
+    if (mode == RADIO_LSB || mode == RADIO_USB)
+        return radio_rx_soft & PASSBAND_SOFT_SSB ? PASSBAND_SOFT : PASSBAND_SHARP;
+    if (mode == RADIO_CW || mode == RADIO_CWR)
+        return radio_rx_soft & PASSBAND_SOFT_CW ? PASSBAND_SOFT : PASSBAND_SHARP;
+    return PASSBAND_SHARP;
 }
 
 uint32_t radio_rx_hz(uint32_t hz)
@@ -385,6 +402,12 @@ int radio_rx_passband(int *lo, int *hi)
         break;
     case RADIO_AM: *lo = -am[f] / 2, *hi = am[f] / 2; break;
     default:       *lo = -fm[f] / 2, *hi = fm[f] / 2; break;
+    }
+    if (radio_pbt_ok(radio.mode)) {     /* PBT: the lane moves (the lower side the other way) */
+        int s = radio.mode == RADIO_LSB || radio.mode == RADIO_RTTY ? -radio_pbt[radio.mode]
+                                                                    : radio_pbt[radio.mode];
+        *lo += s;
+        *hi += s;
     }
     return 1;
 }

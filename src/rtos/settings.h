@@ -148,6 +148,14 @@ struct settings {
     /* bytes 313..315: padding, named so files saved from now hold 0 there;
      * a field added later may use them */
     uint8_t pad313[3];
+    /* SET > Function > SSB / CW Filter Shape: drivers/passband.h's
+     * PASSBAND_SOFT_SSB, PASSBAND_SOFT_CW bits set for SOFT; 0, the
+     * default, SHARP, as files before it (316 bytes) read and as the
+     * receive filter always was */
+    uint8_t rx_soft;
+    /* bytes 317..319: padding, named so files saved from now hold 0 there;
+     * a field added later may use them */
+    uint8_t pad317[3];
 };
 
 /* the remote task, once the card is open: the newer good file, or the

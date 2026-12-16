@@ -894,6 +894,8 @@ static uint32_t func_word(int mode)
 
 /* SET > Tone Control/TBW's SSB RX HPF / LPF, Hz (0 OFF; passband.h) */
 volatile int radio_ssb_hpf, radio_ssb_lpf;
+volatile int radio_pbt[RADIO_MODES];
+volatile int radio_rx_soft;
 volatile int radio_want_passband;
 uint32_t radio_passband;
 /* SSB's TX bandwidth (passband.h PASSBAND_TBW_...), in the 22 word's low
@@ -901,8 +903,26 @@ uint32_t radio_passband;
  * sets it (none does yet) */
 volatile int radio_ssb_tbw = PASSBAND_TBW_MID;
 
-/* the filter's 20/21 word (in SSB with the HPF / LPF), then 22 (FM-N for
- * FM's FIL2 and FIL3; in SSB with the TBW) */
+int radio_pbt_ok(int mode)
+{
+    return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_CW || mode == RADIO_CWR ||
+           mode == RADIO_RTTY;
+}
+
+int radio_shape_of(int mode)
+{
+    int soft = radio_rx_soft;
+
+    if (mode == RADIO_LSB || mode == RADIO_USB)
+        return soft & PASSBAND_SOFT_SSB ? PASSBAND_SOFT : PASSBAND_SHARP;
+    if (mode == RADIO_CW || mode == RADIO_CWR)
+        return soft & PASSBAND_SOFT_CW ? PASSBAND_SOFT : PASSBAND_SHARP;
+    return PASSBAND_SHARP;
+}
+
+/* with our SHARC program, the filter's shape (70); the filter's 20/21
+ * word (in SSB with the HPF / LPF; moved by PBT), then 22 (FM-N for FM's
+ * FIL2 and FIL3; in SSB with the TBW) */
 static void filter_words(int mode, int f)
 {
     uint32_t w = modes[mode].filter[f];
@@ -912,6 +932,10 @@ static void filter_words(int mode, int f)
         w = passband_word(w, radio_ssb_hpf, radio_ssb_lpf);
         code = passband_tbw_word(code, radio_ssb_tbw);
     }
+    if (radio_pbt_ok(mode))
+        w = passband_shift_word(w, radio_pbt[mode]);
+    if (dsp_from_sd)
+        cmd(passband_shape_word(radio_shape_of(mode)));
     cmd(w);
     radio_passband = w;
     cmd(code);
@@ -2605,12 +2629,12 @@ void radio_poll(void)
         radio_want_rit = RADIO_RIT_NONE;
         radio_rit(on, hz != RADIO_RIT_NONE ? hz : radio.rit);
     }
-    /* SSB RX HPF / LPF changed: SSB's passband again */
+    /* SSB RX HPF / LPF, PBT or the shape changed: the passband again */
     if (radio_want_passband) {
         int mode = radio.mode, f = filter_of(mode);
 
         radio_want_passband = 0;
-        if (radio.rx && (mode == RADIO_LSB || mode == RADIO_USB) && f >= 0) {
+        if (radio.rx && (radio_pbt_ok(mode) || mode == RADIO_AM) && f >= 0) {
             cmd(0x01845E51);            /* muted while the DSP changes, as radio_filter() */
             filter_words(mode, f);
             cmd(audio_word(radio.squelch_open));

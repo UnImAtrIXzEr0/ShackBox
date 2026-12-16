@@ -5,6 +5,7 @@
 #include "host.h"
 #include "../fs/fat.c"
 #include "../rtos/settings.c"
+#include "passband.h"
 
 static uint8_t image[16 << 20];         /* mkfs.vfat writes it, 16 MB */
 static uint8_t file[512] __attribute__((aligned(4)));
@@ -220,7 +221,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, pad309), 309);
     CHECK_EQ((int)offsetof(struct settings, ft8_bg), 312);
     CHECK_EQ((int)offsetof(struct settings, pad313), 313);
-    CHECK_EQ((int)sizeof(struct settings), 316);
+    CHECK_EQ((int)offsetof(struct settings, rx_soft), 316);
+    CHECK_EQ((int)offsetof(struct settings, pad317), 317);
+    CHECK_EQ((int)sizeof(struct settings), 320);
     {
         uint8_t old[280];
         struct settings s;
@@ -301,6 +304,38 @@ static void test_layouts(void)
         settings_load();
         settings_get(&s);
         CHECK_EQ(s.ft8_bg, 1);
+    }
+    /* the layout before rx_soft: 316 bytes, ft8_bg its last field and
+     * 313..315 padding (0 in the files that have it); the filters stay
+     * SHARP, the default */
+    {
+        uint8_t old[316];
+        struct settings s;
+
+        memset(old, 0xFF, sizeof old);
+        old[313] = old[314] = old[315] = 0;
+        put_file("SETTINGS.BIN", 100, old, sizeof old, 1);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.ft8_bg, 0xFF);       /* ours, read from the file */
+        CHECK_EQ(s.rx_soft, 0);
+        CHECK_EQ(s.pad317[0] | s.pad317[1] | s.pad317[2], 0);
+    }
+    /* SOFT saved and read back */
+    {
+        struct settings s;
+
+        restart();
+        settings_load();
+        settings_get(&s);
+        s.rx_soft = PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW;
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.rx_soft, PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW);
     }
 }
 
