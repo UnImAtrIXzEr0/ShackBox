@@ -1,0 +1,175 @@
+# The screen simulator
+
+The radio's screen on the PC: the real UI code (`src/ui`, the pages in
+`src/app`, `menu_ui.c`, `radio_ui.c`, the layout in `src/ui/layout`), the
+same LVGL 9.2.2, fonts and theme, drawn at 480 x 272 in RGB565 as on the
+IC-705. It is for UI work: change the code, run a script, look at the
+PNGs, and move to the radio once it looks right.
+
+Two ways to use it:
+
+- **Scripts** (the main use): a list of inputs in the radio console's own
+  words (`ui key MENU`, `ui touch 287 247`, `ui dial MAIN 4`), waits and
+  screenshots. A tour of ten screens, 32 s of FT8 included, takes about a
+  second.
+- **A window** (with SDL2): the mouse is the touch panel, the wheel the
+  MAIN dial, the keyboard the radio's keys.
+
+## Build
+
+On Linux (on Windows: in WSL), with the host tests' packages
+(`build-essential git`, and `dosfstools mtools` for the card):
+
+    make -C src sim                 # or: python3 build.py --sim
+
+That makes `src/build/sim/shackbox-sim`. No ARM or SHARC compiler is
+needed; LVGL is fetched into `src/third_party/` as for the firmware.
+
+The window needs SDL2 (zlib licence): `apt install libsdl2-dev`, then
+`make -C src sim` again. Without it the simulator builds and runs scripts
+all the same (`SDL=0` leaves it out even when it is there).
+
+## Run
+
+    src/build/sim/shackbox-sim sim/scripts/tour.txt     # PNGs into sim/out/
+    src/build/sim/shackbox-sim -w                        # the window
+    src/build/sim/shackbox-sim -w -s 3 setup.txt         # a script, then the window, 3x
+
+| option | |
+|---|---|
+| `-o DIR` | where `shot` writes (default `sim/out/`) |
+| `-c DIR` | the SD card's files (default `sim/card/`, below) |
+| `-w` | the window, after the scripts |
+| `-s N` | the window N times the screen's size (default 2) |
+| `-v` | the radio's log and the console's answers on stderr |
+
+The exit status is 0, or 1 if a script line was not understood (the line is
+named) or a shot could not be written.
+
+`sim/scripts/tour.txt` goes through the main screen, MENU (both pages),
+DIGITAL, FT8, CLOCK, SET, SET > Display and SET > Time Set.
+
+## Scripts
+
+One command a line; `#` starts a comment. The radio's time only moves on
+with `wait` (and a little with each input): a script gives the same
+pictures every time.
+
+| line | |
+|---|---|
+| `ui key NAME` | a key pressed and let go: `MENU`, `FUNCTION`, `M.SCOPE`, `QUICK`, `EXIT`, `AUTO_TUNE`, `XFC`, `SPEECH`, `VOX`, `CALL`, `RIT/dTX`, `MPAD`, `SCAN`, `TWIN_PBT_push`, `MULTI_push`, `AF/RF-SQL_push`, `MIC_UP`, `MIC_DN`, `MIC_V/M`, `MIC_4th_level` (`_` for a space, case ignored) |
+| `ui touch X Y [MS]` | a touch at X, Y (0..479, 0..271); held MS ms of the radio's time |
+| `ui dial NAME N` | `MAIN`, `PBT`, `AF` or `MULTI` turned N counts (minus: anticlockwise); a detent is 4 counts, a list moves a row a detent |
+| `ui main`, `ui demo`, `ui nodemo`, `ui history`, `ui reload [NAME]`, `ui default`, `ui warn` | as on the radio's console (`ui demo`: made-up scope lines) |
+| `call ...`, `ft8 ...` and the rest of `app/ui_cmd.c`'s table | as on the console; their answers with `-v` |
+| `wait MS` | the radio runs MS ms |
+| `shot NAME.png` | the screen as a PNG, into the output folder (or an absolute path) |
+| `utc YYYY-MM-DD HH:MM:SS` | the GPS's UTC time now (default 2026-12-16 14:46:55 at start) |
+| `pos LAT LON` | the GPS's position, degrees (default 41.714 -72.727, FN31pr) |
+| `radio HZ [MODE]` | tune, as a band key would: `LSB USB CW CW-R RTTY AM FM WFM DV DMR YSF P25 M17 NXDN48 NXDN96` |
+| `scope KHZ [FIX\|CENTER]` | the band scope's span (kHz across) and mode |
+| `echo TEXT` | TEXT on stdout |
+
+To find where to touch: take a shot and read the pixel position off it
+(the screen is 1:1). The pages keep stock's layout, so the same places work
+from run to run.
+
+## The window
+
+| key | the radio's |
+|---|---|
+| mouse | touch (press, drag, let go) |
+| wheel / Shift+wheel | MAIN / MULTI dial |
+| Up, Down | MAIN dial, a detent |
+| Left, Right | MULTI dial |
+| PgUp, PgDn | AF dial |
+| Home, End | TWIN PBT dial |
+| M, F, Q, S | MENU, FUNCTION, QUICK, M.SCOPE |
+| Esc or Backspace | EXIT |
+| Enter | MULTI push |
+| C, R, P, N | CALL, RIT/dTX, MPAD, SCAN |
+| A, X, V, K | AUTO TUNE, XFC, VOX, SPEECH |
+| T, G | TWIN PBT push, AF/RF-SQL push |
+| F12 | a shot, `window_001.png` ... into the output folder |
+
+The window keeps the radio's time to the wall clock.
+
+## What is real and what is made up
+
+Real (the radio's own code, built with the PC's gcc): everything that
+draws, every page and popup, the layout file, the settings
+(`rtos/settings.c`), the card's files (`fs/fat.c` on a card image), the
+receive modules' tasks (FT8, WSPR, APRS, CW, RTTY ...), the FT8 slot
+timing, the world map and its sun, the touch queue (`gui/lv_port.c`).
+
+Made up (`src/sim/`):
+
+| | file |
+|---|---|
+| FreeRTOS: one thread, the tasks as coroutines, run to their next wait; the heap counted (576 kB, as on the radio) | `sim_rtos.c`, `include/` |
+| the radio (`drivers/radio.c`): requests done at once, no DSP; the band scope's noise and stations at fixed frequencies (`stations[]`), the S-meter from them | `fake_radio.c` |
+| the GPS (a 3D fix, 9 satellites, the time from `utc`), Bluetooth on, Wi-Fi off (a scan finds three made-up networks), USB connected, 7.8 V, the backlight | `fake_hw.c` |
+| the decoders (open705-modes): FT8 / FT4 decodes each slot (`ft8_heard[]`), WSPR spots (`wspr_heard[]`), APRS stations about the GPS's position (`aprs_heard[]`), CW and RTTY text; the receive audio is noise with the FT8 stations' tones, for the waterfalls | `fake_modes.c` |
+| the card: `sim/card/` copied onto a FAT32 image in memory at each start | `sim_main.c` |
+
+The callsigns in the canned data are made up, apart from W1AW.
+
+### Adding canned data
+
+- **Files on the card**: put them in `sim/card/IC-705/` (the card's
+  `\IC-705\`): `MEMORY.CSV` is there as an example; `MPAD.CSV`,
+  `DTMF.CSV`, `HOME.CSV`, `LAYOUT.JSN`, `SPLASH.BMP` and a radio's
+  `SETTINGS.BIN` work the same way. The card is made fresh at every start;
+  what the simulator writes to it is not kept.
+- **What the decoders hear**: the tables at the top of each section of
+  `src/sim/fake_modes.c`.
+- **What the scope shows**: `stations[]` in `src/sim/fake_radio.c`.
+- **GPS, Bluetooth, Wi-Fi, battery**: `src/sim/fake_hw.c`.
+
+## Limits
+
+- Nothing transmits; TX meters, SWR and the PA protection stay idle.
+- No DSP: no audio out, the S-meter and scope are the made-up ones above;
+  RDS, digital voice calls, D-STAR, the hotspot and network clients have
+  nothing coming in (they say so on their pages).
+- Hellschreiber and SSTV receive nothing; BBS has no connections.
+- Wi-Fi never connects; the web page and the network console are not
+  there.
+- Timing: one thread, no preemption. A page that depends on two tasks
+  racing will not show it here; a task that never waits would stop the
+  simulator (none does).
+- Memory: LVGL's heap is twice the radio's (`src/sim/include/lv_conf.h`),
+  as pointers are 8 bytes on the PC. When the radio would run out of LVGL
+  or FreeRTOS memory is therefore not shown exactly: check that on the
+  radio.
+- Auto Power OFF, the screen saver's backlight, the charger and the
+  power key do nothing.
+- Colours are RGB565 as on the LCD; the LCD's own gamma and viewing angle
+  are not simulated.
+
+## Trying other looks
+
+The simulator is the place to try alternative looks before anything goes
+to the radio: for example phone-style tiles in the manner of WaveX's, a
+different home grid, bigger touch targets or another theme. Change the UI
+code (`src/ui/theme.c`, `src/app/menu_ui.c`, the layout in
+`src/ui/layout/main.jsonc`), run a script, compare the shots side by side,
+and send only the look that works to the radio. Nothing here restyles the
+UI by itself.
+
+## How it fits together
+
+- `src/sim/sim.mk` builds it (`make -C src sim` calls it): `src/app/`
+  except `main.c`, `src/ui/`, the fonts, `gui/lv_port.c`, `lib/`,
+  `fs/fat.c`, the pure parts of `drivers/` (keys, dials, passband,
+  tx_guard), `modes/` and `vocoder/`, the host tests' `tests/host/host.c`
+  (the card image, the registers), and `src/sim/`.
+- `src/sim/sim_main.c` does what `app/main.c`'s gui task, the remote task's
+  card work and the dsp task's loop do, one 5 ms step at a time
+  (`sim_step`). The frame buffer is mapped at the radio's address
+  (`RAM_FB`), so `gui/lv_port.c` draws into it unchanged.
+- The firmware build does not see any of it: no shared file has an
+  `#ifdef` for the simulator. `src/sim/include/` comes first on the include
+  path and stands in for FreeRTOS's headers and `lv_conf.h`;
+  `sim_pre.h` keeps `lib.c`'s names apart from the C library's, as the host
+  tests do.
