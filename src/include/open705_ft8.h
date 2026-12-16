@@ -2,7 +2,9 @@
  * crates/ft8 and crates/open705-ffi/src/ft8_if.rs). Feed 12 kHz signed
  * 16-bit mono audio from the start of each 15 s UTC slot (seconds 0, 15,
  * 30, 45); a moment after the slot ends call finish and read the messages.
- * About 750 KB of static memory (the slot's audio and its spectrogram).
+ * The receiver (750 kB: the slot's audio and its spectrogram) is in the
+ * receivers' shared work area: o705_rxmode_claim(O705_RXMODE_FT8) first
+ * (open705_rxmode.h); without it start and finish return -1.
  * Decoding is heavy on the ARM (not measured there): call finish
  * from a low-priority task. Not tested on a radio, and the audio tap it
  * needs is not in Open705 yet. Integers and pointers only.
@@ -28,10 +30,10 @@ struct o705_ft8_spot {
     int16_t  dt_ds;         /* start vs the nominal 0.5 s into the slot, tenths of a second */
 };
 
-void     o705_ft8_start(void);                           /* at the start of a 15 s slot */
+int      o705_ft8_start(void);                           /* at the start of a 15 s slot: 0, -1 area not held */
 void     o705_ft8_push(const int16_t *samples, uint32_t n);
 uint32_t o705_ft8_ms(void);                              /* audio taken so far, rounded down to 40 ms */
-int      o705_ft8_finish(void);                          /* number of messages, all rounds */
+int      o705_ft8_finish(void);                          /* number of messages, all rounds; -1 area not held */
 int      o705_ft8_finish_fast(void);                     /* one round: a third of the work, about 70% of the decodes.
                                                             Call this or finish, once per slot, not both */
 int      o705_ft8_spot(int i, struct o705_ft8_spot *out);   /* 0, or -1 */

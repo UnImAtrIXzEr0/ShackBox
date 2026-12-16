@@ -12,17 +12,10 @@
 #undef LOG_TAG
 #define LOG_TAG "wspr"
 
-#ifndef WSPR_DECODER
-#define WSPR_DECODER 0
-#endif
-
 #define RATE       16000                /* the feed (radio_want_audio: 48 kHz / 3) */
-#if WSPR_DECODER
+#include "open705_rxmode.h"
 #include "open705_wsprrx.h"
 #define RING_N     (1u << 17)           /* 8.2 s of it: a slot joined 6 s late, and room */
-#else
-#define RING_N     (1u << 10)           /* the waterfall's only */
-#endif
 #define SLOT_N     ((uint32_t)RATE * (WSPR_SLOT_MS / 1000))
 #define STACK      (10 * 1024)          /* words: 40 kB; the decode's largest frame is 16 kB */
 #define POLL_MS    50
@@ -94,8 +87,6 @@ static void set_state(enum wspr_rx_state s)
     taskEXIT_CRITICAL();
 }
 
-#if WSPR_DECODER
-
 static TaskHandle_t task;
 
 static uint32_t now_ms(void)
@@ -141,7 +132,7 @@ static void wspr_task(void *arg)
     static struct wspr_rs rs;
     int16_t out[CHUNK];
     uint32_t first = 0, r = 0, end = 0, slot_s = 0, dial = 0;
-    int on = 0, listening = 0, decoded = 0, nout = 0;
+    int on = 0, listening = 0, decoded = 0, nout = 0, held = 0;
 
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* the receiver is built hard-float (VFP, NEON) */
@@ -153,9 +144,21 @@ static void wspr_task(void *arg)
             decoded = 0;
             radio_audio_use(RADIO_AUDIO_WSPR, on);
             set_state(on ? WSPR_RX_WAITING : WSPR_RX_OFF);
+            if (!on && held) {          /* off: the decoder's memory free for FT8 */
+                o705_rxmode_release(O705_RXMODE_WSPR);
+                held = 0;
+            }
         }
         if (!on)
             continue;
+        if (!held) {                    /* the decoder's memory: FT8 or FT4 may still hold it */
+            if (o705_rxmode_claim(O705_RXMODE_WSPR)) {
+                set_state(WSPR_RX_BUSY);
+                continue;
+            }
+            held = 1;
+            set_state(WSPR_RX_WAITING);
+        }
         if (!listening) {               /* waiting for a slot to start */
             int32_t utc = ft8_rx_utc_ms();
             int late = wspr_slot_late(utc);
@@ -245,14 +248,3 @@ void wspr_rx_on(int on)
     }
     want = on;
 }
-
-#else /* !WSPR_DECODER: the audio for the waterfall, no decoding */
-
-void wspr_rx_on(int on)
-{
-    want = on;
-    radio_audio_use(RADIO_AUDIO_WSPR, on);
-    set_state(on ? WSPR_RX_NO_DECODER : WSPR_RX_OFF);
-}
-
-#endif

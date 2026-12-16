@@ -1,8 +1,9 @@
 /* WSPR receive for Open705 (open705-modes, crates/wspr/src/rx.rs and
  * crates/open705-ffi/src/wsprrx_if.rs). Feed 12 kHz signed 16-bit mono
  * audio from the start of every even UTC minute; at the end of the
- * two-minute slot call finish and read the spots. About 1.1 MB of static
- * memory. Decoding takes a second or two on the ARM: call finish from a
+ * two-minute slot call finish and read the spots. The receiver (911 kB) is
+ * in the receivers' shared work area: o705_rxmode_claim(O705_RXMODE_WSPR)
+ * first (open705_rxmode.h); without it start and finish return -1. Decoding takes a second or two on the ARM: call finish from a
  * low-priority task. Not tested on a radio, and the audio tap it needs is
  * not in Open705 yet. Integers and pointers only. */
 #ifndef OPEN705_WSPRRX_H
@@ -27,10 +28,10 @@ struct o705_wsprrx_spot {
     int16_t  snr_db;        /* in 2500 Hz */
 };
 
-void     o705_wsprrx_start(void);                        /* at the start of an even minute */
+int      o705_wsprrx_start(void);                        /* at the start of an even minute: 0, -1 area not held */
 void     o705_wsprrx_push(const int16_t *samples, uint32_t n);
 uint32_t o705_wsprrx_seconds(void);
-int      o705_wsprrx_finish(void);                       /* number of spots */
+int      o705_wsprrx_finish(void);                       /* number of spots; -1 area not held */
 int      o705_wsprrx_spot(int i, struct o705_wsprrx_spot *out);   /* 0, or -1 */
 
 #ifdef __cplusplus

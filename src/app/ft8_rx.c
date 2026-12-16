@@ -8,6 +8,7 @@
 #include "log.h"
 #include "open705_audio.h"
 #include "open705_ft8.h"
+#include "open705_rxmode.h"
 #include "radio.h"
 
 #undef LOG_TAG
@@ -109,7 +110,7 @@ static void slot_begin(uint32_t first, uint32_t slot_s, int *ours, uint32_t *end
 static void ft8_task(void *arg)
 {
     uint32_t first = 0, r = 0, end = 0, slot_s = 0;
-    int on = 0, listening = 0, ours = 0;
+    int on = 0, listening = 0, ours = 0, held = 0;
 
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* the decoder is built hard-float (VFP, NEON) */
@@ -124,9 +125,21 @@ static void ft8_task(void *arg)
             listening = 0;
             radio_audio_use(RADIO_AUDIO_FT8, on);
             set_state(on ? FT8_RX_WAITING : FT8_RX_OFF);
+            if (!on && held) {          /* off: the decoder's memory free for WSPR */
+                o705_rxmode_release(O705_RXMODE_FT8);
+                held = 0;
+            }
         }
         if (!on)
             continue;
+        if (!held) {                    /* the decoder's memory: WSPR may still hold it */
+            if (o705_rxmode_claim(O705_RXMODE_FT8)) {
+                set_state(FT8_RX_BUSY);
+                continue;
+            }
+            held = 1;
+            set_state(FT8_RX_WAITING);
+        }
         if (!listening) {               /* waiting for a slot to start */
             int32_t utc = ft8_rx_utc_ms();
             int late = ft8_slot_late(utc);

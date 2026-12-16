@@ -5,9 +5,10 @@
  * MIT, libopen705_modes.a) in a task of its own, "wspr", one over the idle
  * task, made the first time the page opens.
  *
- * The receiver is 911 kB of static memory and does not fit in the APP's
- * 6 MB beside FT8's: it is built in only with WSPR_DECODER=1 (src/Makefile).
- * Without it the page shows the audio and says so.
+ * The receiver (911 kB) is the receivers' shared work area
+ * (include/open705_rxmode.h), FT8's and FT4's too: the task claims it when
+ * turned on and lets it go when turned off; while FT8 or FT4 holds it,
+ * WSPR waits (WSPR_RX_BUSY).
  *
  * The time is the GPS's: without it nothing is decoded. The audio is what
  * the speaker gets before its volume, so the squelch must be open (SQL 0
@@ -21,7 +22,7 @@
 void wspr_rx_sample(int16_t s);         /* the radio task: a sample of the feed */
 void wspr_rx_on(int on);                /* decode from the next slot; or stop */
 
-enum wspr_rx_state { WSPR_RX_OFF, WSPR_RX_NO_DECODER, WSPR_RX_NO_TASK, WSPR_RX_NO_TIME, WSPR_RX_WAITING,
+enum wspr_rx_state { WSPR_RX_OFF, WSPR_RX_BUSY, WSPR_RX_NO_TASK, WSPR_RX_NO_TIME, WSPR_RX_WAITING,
                      WSPR_RX_LISTENING, WSPR_RX_DECODING };
 
 struct wspr_rx_status {

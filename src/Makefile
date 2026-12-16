@@ -106,11 +106,6 @@ $(eval $(call image,BOOT.BIN,$(call objs,$(BOOT_SRC)),boot/link.ld,0x20700000))
 # objects here link with it once ld is told not to mind the tag
 O705_MODES_LIB ?= $(HOME)/open705-modes/target/armv7a-none-eabihf/release/libopen705_modes.a
 $(OUT)/app/APP.BIN: LDLIBS := $(O705_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
-# its WSPR receiver (app/wspr_rx.h) is 911 kB of static memory, more than
-# the APP has free beside FT8's: in only with WSPR_DECODER=1 (make clean
-# first: the object does not know the flag changed)
-WSPR_DECODER ?= 0
-$(OUT)/obj/app/wspr_rx.o: CFLAGS += -DWSPR_DECODER=$(WSPR_DECODER)
 $(eval $(call image,app/APP.BIN,$(call objs,$(APP_SRC)),rtos/app.ld,0x20100000))
 
 # others' code as it is, without our warnings

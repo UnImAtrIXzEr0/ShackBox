@@ -373,6 +373,8 @@ static void status_text(char *t, int size)
         lv_snprintf(t, size, "FT8 is USB: press TUNE");
     else if (!radio.squelch_open && !ft8_tx_on_air())
         lv_snprintf(t, size, "The squelch is closed: SQL to 0");
+    else if (s.state == FT8_RX_BUSY)
+        lv_snprintf(t, size, "WSPR is running: close it first");
     else if (s.state == FT8_RX_NO_TIME)
         lv_snprintf(t, size, "No UTC time: the GPS on");
     else if (s.state == FT8_RX_WAITING)

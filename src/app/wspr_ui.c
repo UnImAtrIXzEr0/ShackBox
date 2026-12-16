@@ -224,8 +224,8 @@ static void status_text(char *t, int size)
     if (s.last_n >= 0)
         lv_snprintf(last, sizeof last, "; last %d in %lu.%lu s", s.last_n, (unsigned long)(s.last_ms / 1000),
                     (unsigned long)(s.last_ms / 100 % 10));
-    if (s.state == WSPR_RX_NO_DECODER)
-        lv_snprintf(t, size, "No WSPR decoder in this build (RAM): the audio only");
+    if (s.state == WSPR_RX_BUSY)
+        lv_snprintf(t, size, "FT8 is running: close it first");
     else if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
         lv_snprintf(t, size, "WSPR is USB: press TUNE");
     else if (!radio.squelch_open)

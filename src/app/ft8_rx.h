@@ -3,6 +3,10 @@
  * open705-modes' FT8 receiver (include/open705_ft8.h, linked from
  * libopen705_modes.a) in a task of its own, "ft8", one over the idle task.
  *
+ * The decoder's memory is the receivers' shared work area
+ * (include/open705_rxmode.h): the task claims it when turned on and lets
+ * it go when turned off; while WSPR holds it, FT8 waits (FT8_RX_BUSY).
+ *
  * The time is the GPS's: without it nothing is decoded. The audio is what
  * the speaker gets before its volume, so the squelch must be open (SQL 0
  * in SSB). Receive only. */
@@ -16,7 +20,7 @@ void ft8_rx_init(void);                 /* the task, once, from main */
 void ft8_rx_sample(int16_t s);          /* the radio task: a sample of the feed */
 void ft8_rx_on(int on);                 /* decode from the next slot; or stop */
 
-enum ft8_rx_state { FT8_RX_OFF, FT8_RX_NO_TIME, FT8_RX_WAITING, FT8_RX_LISTENING, FT8_RX_DECODING };
+enum ft8_rx_state { FT8_RX_OFF, FT8_RX_BUSY, FT8_RX_NO_TIME, FT8_RX_WAITING, FT8_RX_LISTENING, FT8_RX_DECODING };
 
 struct ft8_rx_status {
     enum ft8_rx_state state;
