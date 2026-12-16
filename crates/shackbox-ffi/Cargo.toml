@@ -1,0 +1,27 @@
+[package]
+name = "shackbox-ffi"
+description = "C interface to the Rust modes, linked into Open705's ARM program"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "shackbox_modes"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+aprs = { path = "../aprs" }
+cw = { path = "../cw" }
+wspr = { path = "../wspr" }
+ft8 = { path = "../ft8" }
+ax25link = { path = "../ax25link" }
+logbook = { path = "../logbook" }
+antenna = { path = "../antenna" }
+bbs = { path = "../bbs" }
+rtty = { path = "../rtty" }
+hell = { path = "../hell" }
+detect = { path = "../detect" }
+audio = { path = "../audio" }
+sstv = { path = "../sstv" }
+mapfile = { path = "../mapfile" }

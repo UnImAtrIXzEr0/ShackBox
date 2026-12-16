@@ -1,7 +1,7 @@
 target/
-crates/open705-ffi/c/test_host
-crates/open705-ffi/c/test_wspr
-crates/open705-ffi/c/test_ft8
-crates/open705-ffi/c/test_rtty
-crates/open705-ffi/c/test_hell
-crates/open705-ffi/c/test_fmhell
+crates/shackbox-ffi/c/test_host
+crates/shackbox-ffi/c/test_wspr
+crates/shackbox-ffi/c/test_ft8
+crates/shackbox-ffi/c/test_rtty
+crates/shackbox-ffi/c/test_hell
+crates/shackbox-ffi/c/test_fmhell

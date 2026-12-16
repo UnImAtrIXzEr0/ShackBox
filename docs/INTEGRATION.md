@@ -8,8 +8,8 @@ requests.
 ## 1. Build the library
 
 ```sh
-cargo build --release -p open705-ffi --target armv7a-none-eabihf
-# -> target/armv7a-none-eabihf/release/libopen705_modes.a
+cargo build --release -p shackbox-ffi --target armv7a-none-eabihf
+# -> target/armv7a-none-eabihf/release/libshackbox_modes.a
 ```
 
 `.cargo/config.toml` sets `-C target-cpu=cortex-a9`.
@@ -46,8 +46,8 @@ mode is.
 
 ## 2. Add the mode
 
-1. Copy `crates/open705-ffi/c/aprs_mode.c` to `src/modes/` and
-   `crates/open705-ffi/include/open705_aprs.h` to `src/include/` (or add
+1. Copy `crates/shackbox-ffi/c/aprs_mode.c` to `src/modes/` and
+   `crates/shackbox-ffi/include/open705_aprs.h` to `src/include/` (or add
    the include path).
 2. In `src/modes/modes.h`: `extern const struct dv_mode dv_aprs;`.
 3. In `src/dsp/rx.h`: `#define RX_APRS 0x27`, and make the SHARC run
@@ -58,7 +58,7 @@ mode is.
    with the same rate word as the other modes (`LINK_WORD`, 24 kHz
    discriminator, 8 kHz audio).
 5. In the Makefile: compile `aprs_mode.c` with the mode flags, link
-   `libopen705_modes.a`, add `-Wl,--no-warn-mismatch`.
+   `libshackbox_modes.a`, add `-Wl,--no-warn-mismatch`.
 
 ## 3. Transmit
 
@@ -100,7 +100,7 @@ before any on-air test.
 ## 6. The other modes
 
 Same library, same float-ABI rule, same link flags. Each has a header in
-`crates/open705-ffi/include/` and was tested on a PC only.
+`crates/shackbox-ffi/include/` and was tested on a PC only.
 
 | Mode | Header | How it is used |
 | --- | --- | --- |
@@ -145,7 +145,7 @@ about to send.
 
 ## Memory
 
-Measured on 2026-12-15 from `libopen705_modes.a` built for `armv7a-none-eabihf`
+Measured on 2026-12-15 from `libshackbox_modes.a` built for `armv7a-none-eabihf`
 (release), with `llvm-size` and `llvm-nm`. These are the sizes of the whole
 archive before the linker drops what is never called, so a real image is
 smaller in code. Statics only; stack use was not measured.
@@ -170,6 +170,6 @@ receiver was once 398 kB of flash because the transmit modulator (which
 starts "finished") shared its static. They are separate statics now
 (`RX` and `TX` in `ft8_if.rs`). After changing a static, re-run:
 
-    cargo build --release -p open705-ffi --target armv7a-none-eabihf
-    llvm-size target/armv7a-none-eabihf/release/libopen705_modes.a
-    llvm-nm --size-sort --print-size -S target/armv7a-none-eabihf/release/libopen705_modes.a | grep -E " [dD] "
+    cargo build --release -p shackbox-ffi --target armv7a-none-eabihf
+    llvm-size target/armv7a-none-eabihf/release/libshackbox_modes.a
+    llvm-nm --size-sort --print-size -S target/armv7a-none-eabihf/release/libshackbox_modes.a | grep -E " [dD] "

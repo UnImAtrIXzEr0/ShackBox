@@ -1,4 +1,4 @@
-# open705-modes
+# shackbox-modes
 
 Digital modes in Rust for [Open705](https://github.com/va3bpf/Open705), the
 open-source IC-705 firmware. Each mode is a portable `no_std` crate tested
@@ -33,7 +33,7 @@ sharing between the web page and a decoder. See CLAUDE.md.
 | `crates/audio` | Receive audio fan-out: rate conversion (16, 9.6, 8, 24, 48 kHz to a decoder's rate) and up to four consumers behind one feed |
 | `crates/sstv` | SSTV Martin M1 and M2: encoder and a streaming decoder (analytic-signal frequency, VIS, per-line sync, tuning correction); synthetic audio only, format from memory, not checked against a real station (`open705_sstv.h`) |
 | `crates/detect` | Mode detector: from six seconds of 12 kHz audio, guesses noise, carrier, CW, RTTY (with shift), AFSK 1200, Hell, FT8, PSK31 or WSPR from the spectrum, the keying and the way tone pairs alternate |
-| `crates/open705-ffi` | C interface (`include/open705_*.h`), the `dv_aprs`, `dv_wspr`, `dv_ft8` and `dv_rtty` modes (`c/*_mode.c`), host C tests |
+| `crates/shackbox-ffi` | C interface (`include/open705_*.h`), the `dv_aprs`, `dv_wspr`, `dv_ft8` and `dv_rtty` modes (`c/*_mode.c`), host C tests |
 | `docs/INTEGRATION.md` | How to link it into Open705, the float-ABI rule, what to measure on the radio |
 | `docs/OPEN705_ISSUE.md` | Draft feature issue for Open705 (agree before coding, per their rules) |
 | `CLAUDE.md` | Handoff notes and the plan, for Claude Code |
@@ -45,8 +45,8 @@ cargo test --workspace --release                       # Rust tests
 cargo test -p aprs --release -- --ignored --nocapture noise_sweep
 cargo run  -p aprs --release --example bench           # receive speed
 git clone https://github.com/va3bpf/Open705.git ../Open705
-make -C crates/open705-ffi/c test OPEN705=../../../../Open705   # C interface via Open705's modes.h
-cargo build --release -p open705-ffi --target armv7a-none-eabihf   # the IC-705 library
+make -C crates/shackbox-ffi/c test OPEN705=../../../../Open705   # C interface via Open705's modes.h
+cargo build --release -p shackbox-ffi --target armv7a-none-eabihf   # the IC-705 library
 ```
 
 ## Results so far (PC)

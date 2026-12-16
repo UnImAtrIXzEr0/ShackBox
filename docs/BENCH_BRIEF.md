@@ -19,6 +19,6 @@ Order of work:
    on it in place (detector, CW, RTTY, WSPR, FT8, SSTV): none has seen real
    receiver audio except a few survey files.
 5. USB debugging/logging of the above; report findings in docs/, one concern
-   per commit, push to bwattendorf/open705-modes (private).
+   per commit, push to bwattendorf/shackbox-modes (private).
 
 Part 97 licence privileges are the operator's responsibility (docs/PART97.md).

@@ -91,7 +91,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "open705-ffi"
+name = "rtty"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "shackbox-ffi"
 version = "0.1.0"
 dependencies = [
  "antenna",
@@ -108,13 +115,6 @@ dependencies = [
  "rtty",
  "sstv",
  "wspr",
-]
-
-[[package]]
-name = "rtty"
-version = "0.1.0"
-dependencies = [
- "libm",
 ]
 
 [[package]]
