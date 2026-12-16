@@ -4,12 +4,15 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "board.h"
+#include "lib.h"
 #include "lv_port.h"
 #include "tiles.h"
 
 #define DRAW_LINES 40
 
-static uint16_t draw_buffer[LCD_W * DRAW_LINES] __attribute__((aligned(4)));
+/* in the RAM under the program (rtos/app.ld .lowram, not cleared at
+ * start), out of the 6 MB: lv_port_init() clears it, as .bss would be */
+static uint16_t draw_buffer[LCD_W * DRAW_LINES] __attribute__((section(".lowram"), aligned(4)));
 static uint32_t flush_ticks;            /* ticks() spent in flushes */
 
 static void flush(lv_display_t *disp, const lv_area_t *area, uint8_t *pixels)
@@ -78,6 +81,7 @@ lv_display_t *lv_port_init(void)
 
     lv_display_t *disp;
 
+    memset(draw_buffer, 0, sizeof draw_buffer);
     lv_init();
     lv_tick_set_cb(now_ms);
     disp = lv_display_create(LCD_W, LCD_H);

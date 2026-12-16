@@ -40,6 +40,7 @@
 #include "call_rx.h"
 #include "dv_filter.h"
 #include "settings.h"
+#include "dv_area.h"
 
 void (*dv_voice)(int codec, const uint8_t *b, int n);
 
@@ -67,7 +68,7 @@ struct m17_stats m17_stats;
 
 /* ---- receiving ---- */
 
-static m17_demod demod;
+static m17_demod *const demod = &dv_area.m17.demod;  /* dv_area.h */
 static m17_rx mrx;
 static int active;              /* a call is played */
 static int muted;               /* ... but its stream is not voice */
@@ -233,7 +234,7 @@ static void on_symbol(void *ctx, int z)
 
 static void m17_rx_start(void)
 {
-    m17_demod_init(&demod, on_symbol, NULL);
+    m17_demod_init(demod, on_symbol, NULL);
     m17_rx_init(&mrx);
     active = muted = held = 0;
     now = last_frame = last_alive = held_at = 0;
@@ -241,10 +242,10 @@ static void m17_rx_start(void)
 
 static void m17_rx_samples(const int16_t *x, int n)
 {
-    m17_demod_samples(&demod, x, n);
+    m17_demod_samples(demod, x, n);
     now += (uint32_t)n;
     m17_stats.rx_samples += (uint32_t)n;
-    m17_stats.syncs = demod.syncs;
+    m17_stats.syncs = demod->syncs;
     if (active && now - last_frame >= CALL_TIMEOUT)
         call_end();
     if (held && now - held_at >= CALL_TIMEOUT)
@@ -267,7 +268,7 @@ static int ending, done;        /* tx_stop() asked; the EoT sent */
 static uint16_t fn;             /* the next stream frame's number */
 static float pcm[C2ENC_N];      /* the subframe being filled */
 static int nin, half, frame_due;
-static struct c2enc enc;
+static struct c2enc *const enc = &dv_area.m17.enc;
 static uint8_t queue[QN][8];
 static int q_rd, q_n;
 
@@ -350,7 +351,7 @@ static void m17_tx_start(void)
     fn = 0;
     ending = done = 0;
     nin = half = frame_due = 0;
-    c2enc_init(&enc);
+    c2enc_init(enc);
     q_rd = q_n = 0;
     c2enc_silence(queue[0]);            /* 40 ms of slack */
     queue_put(queue[0]);
@@ -371,13 +372,13 @@ static void encode(int16_t mic)
         uint8_t f[8];
 
         frame_due = 0;
-        c2enc_frame(&enc, f);
+        c2enc_frame(enc, f);
         queue_put(f);
     }
     pcm[nin++] = (float)mic * PCM_SCALE;
     if (nin == C2ENC_N) {
         nin = 0;
-        c2enc_sub(&enc, pcm, half);
+        c2enc_sub(enc, pcm, half);
         if (half)
             frame_due = 1;
         half ^= 1;

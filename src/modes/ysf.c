@@ -35,6 +35,7 @@
 #include "txmod.h"
 #include "ambe.h"
 #include "settings.h"
+#include "dv_area.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (350 * (RATE / 1000))     /* samples: 3.5 frames */
@@ -54,7 +55,7 @@ static const uint8_t SILENCE[9] = { 0xB9, 0xE8, 0x81, 0x52, 0x61, 0x73, 0x00, 0x
  * (p25_demod.h, ysf_radio.c) */
 static const p25_demod_sync YSF_DEMOD_SYNC = { YSF_SYNC, YSF_SYNC_DIBITS, 17, 259 };
 
-static p25_demod demod;
+static p25_demod *const demod = &dv_area.ysf.demod;   /* dv_area.h */
 static ysf_rx yrx;
 static int active;              /* a call is played */
 static int taken;               /* the frame being read belongs to it */
@@ -186,7 +187,7 @@ static void on_dibit(void *ctx, int d)
 
 static void ysf_rx_start(void)
 {
-    p25_demod_init_sync(&demod, on_dibit, NULL, &YSF_DEMOD_SYNC);
+    p25_demod_init_sync(demod, on_dibit, NULL, &YSF_DEMOD_SYNC);
     ysf_rx_init(&yrx);
     call_end();
     taken = 0;
@@ -195,10 +196,10 @@ static void ysf_rx_start(void)
 
 static void ysf_rx_samples(const int16_t *x, int n)
 {
-    p25_demod_samples(&demod, x, n);
+    p25_demod_samples(demod, x, n);
     now += (uint32_t)n;
-    ysf_stats.syncs = demod.syncs;
-    ysf_stats.lost = demod.lost;
+    ysf_stats.syncs = demod->syncs;
+    ysf_stats.lost = demod->lost;
     if (active && now - last_frame >= CALL_TIMEOUT)
         call_end();
     dv_call_tick(now / (RATE / 1000));
@@ -214,7 +215,7 @@ static char tx_src[11];        /* our call sign (SET > My Station), at each star
 #define QN 12                   /* AMBE frames queued at most */
 
 static struct txmod mod;
-static ambe_encoder enc;
+static ambe_encoder *const enc = &dv_area.ysf.enc;
 static ysf_fich_t fich;
 static uint8_t frame_d[YSF_FRAME_DIBITS];      /* the frame being sent */
 static int frame_i;             /* its next dibit */
@@ -318,11 +319,11 @@ static void ysf_tx_start(void)
     fich.cs = 2;
     fich.ft = TX_FT;
     fich.dt = YSF_DT_VD2;
-    ambe_enc_init(&enc);
+    ambe_enc_init(enc);
     memset(zero, 0, sizeof zero);
     for (int i = 0; i <= AMBE_ENC_DELAY; i++)   /* a silent frame, for underruns */
-        ambe_enc_frame(&enc, zero, silence);
-    ambe_enc_init(&enc);
+        ambe_enc_frame(enc, zero, silence);
+    ambe_enc_init(enc);
     nin = 0;
     q_rd = q_n = 0;
     ysf_tx_preamble(frame_d, TX_LEAD);
@@ -346,7 +347,7 @@ static void encode(int16_t mic)
         uint8_t f[9];
 
         nin = 0;
-        if (ambe_enc_frame(&enc, pcm, f) && q_n < QN) {
+        if (ambe_enc_frame(enc, pcm, f) && q_n < QN) {
             memcpy(queue[(q_rd + q_n) % QN], f, 9);
             q_n++;
         }

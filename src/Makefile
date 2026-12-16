@@ -14,6 +14,7 @@
 CROSS   ?= arm-none-eabi-
 CC      := $(CROSS)gcc
 OBJCOPY := $(CROSS)objcopy
+NM      := $(CROSS)nm
 MKBOOT  := python3 ../tools/mkboot.py
 OUT     := build
 
@@ -80,7 +81,8 @@ MODES      := modes/m17.c modes/m17_core.c modes/m17_demod.c modes/fsk4.c modes/
               modes/c2enc.c modes/dsp_math.c modes/dv_call.c modes/dmr.c modes/dmr_demod.c modes/dmr_l2.c \
               modes/p25.c modes/p25_demod.c modes/p25_frame.c modes/p25_fec.c modes/p25_tsbk.c \
               modes/ysf.c modes/ysf_core.c modes/nxdn.c modes/nxdn_core.c \
-              modes/dstar.c modes/dstar_core.c modes/dstar_demod.c modes/dv_filter.c modes/rds.c
+              modes/dstar.c modes/dstar_core.c modes/dstar_demod.c modes/dv_filter.c modes/rds.c \
+              modes/dv_area.c
 # Wi-Fi: the module's port and task, and TI's host driver
 WIFI       := wifi/nwp.c wifi/wifi.c wifi/netcon.c wifi/web.c wifi/web_page.S wifi/udp_peer.c wifi/tcp_client.c \
               $(addprefix $(SL_SRC)/,device.c driver.c flowcont.c fs.c netapp.c netcfg.c netutil.c nonos.c \
@@ -93,11 +95,12 @@ all: boot app
 boot: $(OUT)/BOOT.BIN
 app: $(OUT)/app/APP.BIN
 
-# image NAME, objects, link script, load address
+# image NAME, objects, link script, load address[, a check of the .elf]
 define image
 $(OUT)/$(1): $(2) $(3)
 	@mkdir -p $$(dir $$@)
 	$(CC) $(CFLAGS) -T $(3) $(2) $$(LDLIBS) -o $$(basename $$@).elf
+	$(5)
 	$(OBJCOPY) -O binary $$(basename $$@).elf $$(basename $$@).raw
 	$(MKBOOT) $$(basename $$@).raw $$@ --load $(4)
 endef
@@ -107,8 +110,28 @@ $(eval $(call image,BOOT.BIN,$(call objs,$(BOOT_SRC)),boot/link.ld,0x20700000))
 # objects here link with it once ld is told not to mind the tag
 O705_MODES_LIB ?= $(HOME)/open705-modes/target/armv7a-none-eabihf/release/libopen705_modes.a
 $(OUT)/app/APP.BIN: LDLIBS := $(O705_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
-$(eval $(call image,app/APP.BIN,$(call objs,$(APP_SRC)),rtos/app.ld,0x20100000))
+# The room left in the 6 MB under the MMU table (rtos/app.ld), printed
+# each build; the build fails under RAM_MARGIN bytes, so that a merge that
+# eats it up shows at once
+RAM_MARGIN := 32768
+$(eval $(call image,app/APP.BIN,$(call objs,$(APP_SRC)),rtos/app.ld,0x20100000,\
+    @python3 ../tools/ram_margin.py $(NM) $(OUT)/app/APP.elf $(RAM_MARGIN)))
 
+# -Os, for room in RAM (the code is in the 6 MB with everything else),
+# where speed does not count: the pages and the menus, and LVGL's widgets
+# and themes. -O2 stays for what runs for every sample or every frame: the
+# drivers, the receivers and the per-sample feeds, the DSP and its scopes,
+# the vocoders and the modes, LVGL's drawing and core, FreeRTOS and lib;
+# and for remote/, whose objects BOOT.BIN links too (BOOT.BIN as it was).
+APP_HOT := app/main.c app/ft8_rx.c app/ft8_slot.c app/ft8_tx.c app/ft8_mode.c app/wspr_rx.c \
+           app/wspr_slot.c app/dig_rx.c app/aprs_rx.c app/hell_rx.c app/hell_strip.c app/rec.c \
+           app/sstv_rx.c app/sstv_pic.c app/home.c app/audio_ui.c app/af_scope.c app/audio_spec.c \
+           app/dtmf_det.c app/refcal.c app/voc_cmd.c app/dvstream.c app/dextra.c app/hotspot.c \
+           app/pic.c
+SIZE_OPT := $(filter-out $(APP_HOT),$(filter app/%.c,$(APP_SRC))) \
+            $(filter-out ui/scope%,$(filter ui/%.c,$(GUI))) \
+            $(filter $(LVGL)/src/widgets/% $(LVGL)/src/themes/%,$(GUI))
+$(call objs,$(SIZE_OPT)): CFLAGS += -Os
 # others' code as it is, without our warnings
 $(OUT)/obj/third_party/%.o: CFLAGS += -w
 # the host driver's headers, with our porting/user.h before TI's tree
@@ -139,17 +162,23 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS  := lib fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect tx_guard wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg
+TESTS  := lib fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect tx_guard wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg dv_area
+# a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
+export TEST_SRC_dv_area := $(filter-out modes/rds.c,$(MODES)) \
+                           $(addprefix vocoder/,ambe_enc.c ambe_frame.c ambe_parms.c ambe_tables.c \
+                               ambe_dstar_tables.c vmath.c imbe_ana.c imbe_ana_tables.c imbe_enc.c \
+                               imbe_frame.c imbe_parms.c imbe_tables.c)
 TEST_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builtin \
                -fno-tree-loop-distribute-patterns \
                -Dmemset=lib_memset -Dmemcpy=lib_memcpy -Dmemmove=lib_memmove \
                -Dmemcmp=lib_memcmp -Dstrlen=lib_strlen \
-               -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos
+               -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos -Imodes -Ivocoder
 
 test:
 	@mkdir -p $(OUT)/test
 	@{ for t in $(TESTS); do \
-	    if $(HOSTCC) $(TEST_CFLAGS) tests/test_$$t.c tests/host/host.c lib/lib.c lib/json.c \
+	    eval "src=\$${TEST_SRC_$$t:-}"; \
+	    if $(HOSTCC) $(TEST_CFLAGS) tests/test_$$t.c $$src tests/host/host.c lib/lib.c lib/json.c \
 	            -lm -o $(OUT)/test/test_$$t; then \
 	        (cd $(OUT)/test && ./test_$$t); s=$$?; \
 	        [ $$s -le 1 ] || echo "test_$$t: stopped (status $$s), 1 checks, 1 failed"; \
