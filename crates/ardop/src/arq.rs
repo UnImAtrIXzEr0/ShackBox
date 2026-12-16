@@ -623,6 +623,12 @@ impl Arq {
                     self.reply();
                 }
             }
+            // ardopcf answers DISC with an END carrying session 0xFF (it
+            // clears its session ID first), so take that END too.
+            State::Disconnecting if t == frames::END && f.session == frames::SESSION_FEC => {
+                self.repeat_at = None;
+                self.go_disc(Some(Event::Disconnected));
+            }
             _ if !ours => {}
             State::Iss | State::Idle => self.as_iss(f, now),
             State::Irs => self.as_irs(f, now),
@@ -944,6 +950,42 @@ mod tests {
         assert_eq!(a_got, b_data);
         // b's BREAK came only after a's data was all through (on IDLE)
         assert!(b_sent.contains(&frames::BREAK));
+    }
+
+    #[test]
+    fn end_with_session_ff_completes_our_disconnect() {
+        // ardopcf answers DISC with END after resetting its session ID, so
+        // that END carries session 0xFF (ARQ.c, DISC received as IRS).
+        let a_id = StationId::parse(b"W1BAW").unwrap();
+        let b_id = StationId::parse(b"N0CALL").unwrap();
+        let bw = BandwidthSetting { bandwidth: Bandwidth::B500, forced: false };
+        let mut a = Arq::new(Config::new(a_id, bw));
+        let mut b = Arq::new(Config::new(b_id, bw));
+        assert!(a.connect(&b_id, 0));
+        let mut now = 0;
+        while !(a.state().connected() && b.state().connected()) && now < 60_000 {
+            if let Some(e) = a.poll(now, false) {
+                let f = heard(e);
+                a.sent(now + 1000);
+                b.on_frame(&f, now + 1000);
+            }
+            if let Some(e) = b.poll(now, false) {
+                let f = heard(e);
+                b.sent(now + 500);
+                a.on_frame(&f, now + 500);
+            }
+            now += 100;
+        }
+        while a.next_event().is_some() {}
+        a.disconnect(now);
+        assert_eq!(a.poll(now, false).map(|e| e.frame_type()), Some(frames::DISC));
+        a.sent(now + 500);
+        let mut end = Encoded::new();
+        end.control(frames::END, frames::SESSION_FEC).unwrap();
+        a.on_frame(&heard(&end), now + 1500);
+        assert_eq!(a.state(), State::Disc);
+        assert_eq!(a.next_event(), Some(Event::Disconnected));
+        assert!(a.poll(now + 10_000, false).is_none(), "no DISC repeat after END");
     }
 
     #[test]
