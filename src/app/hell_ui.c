@@ -1,0 +1,328 @@
+/* The Hellschreiber receive page: see hell_ui.h */
+#include <string.h>
+#include "FreeRTOS.h"
+#include "task.h"
+#include "audio_spec.h"
+#include "dig_tune.h"
+#include "dig_ui.h"
+#include "hell_rx.h"
+#include "hell_strip.h"
+#include "hell_ui.h"
+#include "log.h"
+#include "radio.h"
+#include "theme.h"
+
+#undef LOG_TAG
+#define LOG_TAG "hell"
+
+#define SPAN_HZ  3000                   /* across the waterfall */
+#define WF_X     10
+#define WF_W     384                    /* 2 pixels a bin */
+#define WF_H     28
+#define WF_MS    100                    /* a row this often */
+#define SNAP     4                      /* a touch: the signal this many bins either side */
+#define SNAP_MIN10 60                   /* .. 6 dB over the floor */
+#define FLOOR_HZ 200
+#define INFO_Y   44                     /* under @top */
+#define PIC_X    8
+#define PIC_Y    66
+#define PIC_W    396                    /* 198 columns, 28 characters a line */
+#define PIC_LINES 4                     /* 45 s of picture */
+#define STATUS_Y 211
+#define NOTE_Y   227
+#define DRAIN    32                     /* columns drawn a call at most */
+#define RGB565(r, g, b) (uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
+
+/* kept while the radio is on (not saved): as last left */
+static int tone = 980, mode = HELL_FELD, contrast = 1;
+/* the heap, the first time the page opens; kept (the picture with it) */
+static uint8_t *pic;                    /* HELL_STRIP_BYTES(PIC_W, PIC_LINES), L8 */
+static uint16_t *wf_px;                 /* WF_W x WF_H, RGB565 */
+static struct hell_strip strip;
+static uint16_t palette[256];
+
+static struct {
+    struct dig_page p;                  /* only its root and exit: for the keys */
+    lv_obj_t *root, *freq, *rmode, *wf, *line, *info, *status, *pic, *mode_val, *con_val;
+    int top, bins;
+    int16_t db[DIG_UI_BINS];
+    int32_t floor10;
+    TickType_t wf_at;
+    uint32_t hz_shown;
+    int rmode_shown, line_shown, mode_shown, con_shown;
+    char info_shown[96], status_shown[96];
+} h;
+
+static const char *const mode_name[] = { "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM" };
+
+/* dark blue, blue, cyan, yellow, white: as the other waterfalls */
+static void make_palette(void)
+{
+    static const uint8_t stop[5][3] = { { 0, 0, 24 }, { 0, 40, 170 }, { 0, 200, 220 }, { 250, 220, 0 },
+                                        { 255, 255, 255 } };
+
+    for (int i = 0; i < 256; i++) {
+        int s = i * 4 / 256, t = i * 4 % 256;
+        const uint8_t *a = stop[s], *b = stop[s + 1];
+
+        palette[i] = RGB565(a[0] + (b[0] - a[0]) * t / 256, a[1] + (b[1] - a[1]) * t / 256,
+                            a[2] + (b[2] - a[2]) * t / 256);
+    }
+}
+
+/* the buffers: 0 if the heap has not the room */
+static int alloc(void)
+{
+    size_t pb = HELL_STRIP_BYTES(PIC_W, PIC_LINES), wb = (size_t)WF_W * WF_H * 2;
+    size_t before;
+    uint8_t *b;
+
+    if (pic)
+        return 1;
+    before = xPortGetFreeHeapSize();
+    if (!(b = pvPortMalloc(pb + wb))) {
+        LOGE("no room for the picture (%u bytes; %u free)", (unsigned)(pb + wb), (unsigned)before);
+        return 0;
+    }
+    wf_px = (uint16_t *)(void *)b;      /* first: the heap's alignment */
+    pic = b + wb;
+    memset(wf_px, 0, wb);
+    hell_strip_init(&strip, pic, PIC_W, PIC_LINES, mode == HELL_TALL ? HELL_ROWS_MAX : 7);
+    make_palette();
+    LOGI("picture %u + waterfall %u bytes from the heap: %u free before, %u after", (unsigned)pb,
+         (unsigned)wb, (unsigned)before, (unsigned)xPortGetFreeHeapSize());
+    return 1;
+}
+
+static void restart(void)
+{
+    tone = hell_tone(tone);
+    hell_rx_start(mode, tone);
+}
+
+static void on_mode(lv_event_t *e)
+{
+    (void)e;
+    mode = mode == HELL_FELD ? HELL_TALL : HELL_FELD;
+    hell_strip_rows(&strip, mode == HELL_TALL ? HELL_ROWS_MAX : 7);
+    lv_obj_invalidate(h.pic);
+    restart();
+}
+
+static void on_slip(lv_event_t *e)
+{
+    (void)e;
+    hell_rx_slip();
+}
+
+static void on_contrast(lv_event_t *e)
+{
+    (void)e;
+    contrast = (contrast + 1) % HELL_CONTRASTS;
+}
+
+static void on_clear(lv_event_t *e)
+{
+    (void)e;
+    hell_strip_clear(&strip);
+    lv_obj_invalidate(h.pic);
+}
+
+/* a touch on the waterfall: the tone on the signal there */
+static void on_wf(lv_event_t *e)
+{
+    lv_point_t pt;
+    lv_area_t a;
+    int bin;
+
+    (void)e;
+    lv_indev_get_point(lv_indev_active(), &pt);
+    lv_obj_get_coords(h.wf, &a);
+    bin = DIG_HZ_BIN(hell_x_tone(pt.x - a.x1, WF_W, SPAN_HZ));
+    bin = dig_snap(h.db, h.bins, bin, SNAP, h.floor10, SNAP_MIN10);
+    tone = DIG_BIN_HZ(bin);
+    restart();
+}
+
+static lv_obj_t *label(int x, int y, const lv_font_t *f, uint32_t colour, const char *t)
+{
+    lv_obj_t *l = ui_text(h.root, f, colour, t);
+
+    lv_obj_set_pos(l, x, y);
+    return l;
+}
+
+void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void))
+{
+    static const char *const scale[4] = { "0", "1000", "2000", "3000 Hz" };
+    lv_obj_t *box, *l;
+
+    memset(&h, 0, sizeof h);
+    h.root = h.p.root = root;
+    h.p.exit = exit;
+    h.top = top;
+    h.bins = DIG_HZ_BIN(SPAN_HZ);
+    h.rmode_shown = h.line_shown = h.mode_shown = h.con_shown = -1;
+    if (!alloc()) {
+        label(8, top + 60, &ui_font_semi_14, UI_RED, "No room in memory for the picture");
+        dig_page_return(&h.p, top + 172);
+        return;
+    }
+    h.freq = label(8, 2, &ui_font_bold_16, UI_FG, "");
+    h.rmode = label(92, 2, &ui_font_bold_16, UI_GREEN, "");
+    h.wf = lv_canvas_create(root);
+    lv_canvas_set_buffer(h.wf, wf_px, WF_W, WF_H, LV_COLOR_FORMAT_RGB565);
+    lv_obj_set_pos(h.wf, WF_X, top + 2);
+    lv_obj_add_flag(h.wf, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(h.wf, 4);
+    lv_obj_add_event_cb(h.wf, on_wf, LV_EVENT_CLICKED, 0);
+    for (int i = 0; i < 4; i++) {
+        int x = WF_X + i * WF_W / 3;
+        int lw = lv_text_get_width(scale[i], strlen(scale[i]), &ui_font_semi_12, 0);
+
+        label(i == 0 ? x : i == 3 ? x - lw : x - lw / 2, top + 2 + WF_H, &ui_font_semi_12, UI_DIM, scale[i]);
+    }
+    h.line = ui_box(root, WF_X, top, 2, WF_H + 4);
+    lv_obj_set_style_bg_opa(h.line, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(h.line, ui_c(UI_RED), 0);
+    h.info = label(8, top + INFO_Y, &ui_font_semi_14, UI_FG, "");
+    box = ui_box(root, PIC_X - 3, top + PIC_Y - 3, PIC_W + 6, strip.h + 6);
+    ui_panel_style(box, 4, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    h.pic = lv_canvas_create(root);
+    lv_canvas_set_buffer(h.pic, pic, PIC_W, strip.h, LV_COLOR_FORMAT_L8);
+    lv_obj_set_pos(h.pic, PIC_X, top + PIC_Y);
+    h.status = label(8, top + STATUS_Y, &ui_font_semi_12, UI_DIM, "");
+    l = label(8, top + NOTE_Y, &ui_font_semi_12, UI_DIM,
+              "Feld Hell; real-signal decoding not yet proven. TX locked (bench check first)");
+    lv_obj_set_width(l, LV_HOR_RES - 16);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+    dig_page_key(&h.p, top + 2, 36, on_mode, "MODE", &h.mode_val);
+    dig_page_key(&h.p, top + 42, 34, on_slip, "SLIP", 0);
+    dig_page_key(&h.p, top + 80, 36, on_contrast, "CONTRAST", &h.con_val);
+    dig_page_key(&h.p, top + 120, 34, on_clear, "CLEAR", 0);
+    dig_page_return(&h.p, top + 172);
+    restart();
+}
+
+/* a new row on top of the waterfall, the others down one */
+static void waterfall_row(void)
+{
+    static int16_t x[AUDIO_SPEC_N];
+    int bin_w = WF_W / h.bins;
+    int32_t mean;
+
+    hell_rx_audio(x, AUDIO_SPEC_N);
+    audio_spec(x, h.db, h.bins);
+    mean = dig_floor10(h.db, DIG_HZ_BIN(FLOOR_HZ), h.bins);
+    h.floor10 = h.floor10 ? h.floor10 + (mean - h.floor10) / 8 : mean;
+    memmove(wf_px + WF_W, wf_px, (size_t)WF_W * (WF_H - 1) * sizeof wf_px[0]);
+    for (int k = 0; k < h.bins; k++) {
+        int v = (h.db[k] - h.floor10 + 30) * 255 / 300;  /* 3 dB under the floor to 27 over */
+        uint16_t c = palette[v < 0 ? 0 : v > 255 ? 255 : v];
+
+        for (int i = 0; i < bin_w; i++)
+            wf_px[k * bin_w + i] = c;
+    }
+    lv_obj_invalidate(h.wf);
+}
+
+/* the columns received since last time, into the picture */
+static void draw_cols(void)
+{
+    static uint8_t c[DRAIN * HELL_ROWS_MAX];
+    int rows, n = hell_rx_cols(c, DRAIN, &rows), moved = 0, x0 = -1, x, y;
+
+    if (!n || rows != strip.rows)       /* the mode just changed: the old one's last */
+        return;
+    for (int i = 0; i < n; i++) {
+        if (hell_strip_put(&strip, c + i * HELL_ROWS_MAX, contrast)) {
+            moved = 1;
+            x0 = -1;
+        }
+        if (x0 < 0)
+            hell_strip_last(&strip, &x0, &y);
+    }
+    if (moved) {
+        lv_obj_invalidate(h.pic);
+    } else {
+        lv_area_t a;
+
+        lv_obj_get_coords(h.pic, &a);
+        hell_strip_last(&strip, &x, &y);
+        a.y1 += y;
+        a.y2 = a.y1 + HELL_LINE_H - 1;
+        a.x2 = a.x1 + x + HELL_COL_W - 1;
+        a.x1 += x0;
+        lv_obj_invalidate_area(h.pic, &a);
+    }
+}
+
+void hell_ui_update(void)
+{
+    struct hell_rx_status s;
+    uint32_t hz;
+    char t[96];
+
+    if (!h.root || !h.pic)
+        return;
+    hz = radio_want_hz ? radio_want_hz : radio.hz;
+    if (hz != h.hz_shown) {
+        h.hz_shown = hz;
+        lv_snprintf(t, sizeof t, "%lu.%03lu.%02lu", (unsigned long)(hz / 1000000),
+                    (unsigned long)(hz / 1000 % 1000), (unsigned long)(hz % 1000 / 10));
+        lv_label_set_text(h.freq, t);
+    }
+    if (radio.mode != h.rmode_shown) {
+        h.rmode_shown = radio.mode;
+        lv_label_set_text(h.rmode, radio.mode >= 0 && radio.mode < (int)(sizeof mode_name / sizeof mode_name[0])
+                                       ? mode_name[radio.mode] : "");
+    }
+    if (xTaskGetTickCount() - h.wf_at >= pdMS_TO_TICKS(WF_MS)) {
+        h.wf_at = xTaskGetTickCount();
+        waterfall_row();
+    }
+    draw_cols();
+    if (tone != h.line_shown) {
+        h.line_shown = tone;
+        lv_obj_set_x(h.line, WF_X + hell_tone_x(tone, WF_W, SPAN_HZ) - 1);
+    }
+    if (mode != h.mode_shown) {
+        h.mode_shown = mode;
+        lv_label_set_text(h.mode_val, mode == HELL_TALL ? "TALL" : "FELD");
+    }
+    if (contrast != h.con_shown) {
+        h.con_shown = contrast;
+        lv_label_set_text_fmt(h.con_val, "%d", contrast + 1);
+    }
+    hell_rx_status(&s);
+    lv_snprintf(t, sizeof t, "%s    tone %d Hz    %s    lost %lu", mode == HELL_TALL ? "Feld Hell, 14 rows"
+                : "Feld Hell", tone, s.signal ? "SIGNAL" : "no signal", (unsigned long)s.cols_lost);
+    dig_page_set(h.info, h.info_shown, t);
+    if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
+        lv_snprintf(t, sizeof t, "HELL: the radio in USB or LSB");
+    else if (!radio.squelch_open)
+        lv_snprintf(t, sizeof t, "The squelch is closed: no audio to decode (SQL to 0)");
+    else if (s.mode != mode || s.tone != tone)
+        lv_snprintf(t, sizeof t, "Starting the receiver");
+    else if (s.bad)
+        lv_snprintf(t, sizeof t, "The receiver refused the tone");
+    else if (s.signal)
+        lv_snprintf(t, sizeof t, "Tone heard: SLIP until the letters stand upright");
+    else
+        lv_snprintf(t, sizeof t, "Listening: touch the signal on the waterfall, or MULTI");
+    dig_page_set(h.status, h.status_shown, t);
+}
+
+void hell_ui_dial(int steps)
+{
+    if (!h.root || !h.pic)
+        return;
+    tone += steps * HELL_TONE_STEP;
+    restart();
+}
+
+void hell_ui_closed(void)
+{
+    h.root = 0;
+    hell_rx_off();
+}
