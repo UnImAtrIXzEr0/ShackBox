@@ -1,0 +1,39 @@
+/* SET > Tone Control/TBW's SSB RX HPF / LPF (passband.c): the receive
+ * passband narrowed from below and above, as stock's "SSB RX HPF/LPF".
+ *
+ * The SHARC takes the passband in the 20 word (src/dsp/main.c,
+ * receiver_word; drivers/radio.c sends one per filter):
+ *     20 ff LL HH   low edge ((ff & 3) << 8 | LL) - 0x280 in 12.5 Hz
+ *                   (signed), high edge HH in 25 Hz
+ * The HPF raises the low edge, the LPF lowers the high one; the filter's
+ * own edges stay where they are narrower. The logic alone, the same on
+ * the radio and in the tests (src/tests/test_passband.c). */
+#ifndef PASSBAND_H
+#define PASSBAND_H
+
+#include <stdint.h>
+
+#define PASSBAND_STEP     100           /* Hz, a touch of - or + */
+#define PASSBAND_HPF_MAX  2000          /* Hz; 0 is OFF */
+#define PASSBAND_LPF_MIN  500           /* Hz; 0 is OFF, above PASSBAND_LPF_MAX */
+#define PASSBAND_LPF_MAX  2400
+#define PASSBAND_MIN_W    100           /* Hz: the narrowest passband made */
+
+/* @hpf moved a step (@dir +1 / -1): OFF (0), 100 .. 2000 Hz, kept a step
+ * under @lpf when that is on. Not a valid value: OFF. */
+int passband_hpf_step(int hpf, int lpf, int dir);
+/* @lpf moved a step: 500 .. 2400 Hz, then OFF (0) above; kept a step over
+ * @hpf. Not a valid value: OFF. */
+int passband_lpf_step(int lpf, int hpf, int dir);
+/* the settings' bytes (Hz / 100, settings.h ssb_hpf, ssb_lpf) as Hz; not
+ * valid: OFF */
+int passband_hpf_hz(uint8_t code);
+int passband_lpf_hz(uint8_t code);
+
+/* the 20 word @w with @hpf, @lpf applied (Hz, 0 OFF); any other word as
+ * it is. At least PASSBAND_MIN_W wide. */
+uint32_t passband_word(uint32_t w, int hpf, int lpf);
+/* the edges, Hz, of a 20 or 21 word: 1; else 0 */
+int passband_edges(uint32_t w, int *lo, int *hi);
+
+#endif

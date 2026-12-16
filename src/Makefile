@@ -55,7 +55,7 @@ DRIVERS := drivers/sd.c drivers/usb.c drivers/lcd.c drivers/power.c drivers/subl
            drivers/keys.c drivers/dials.c drivers/adc.c drivers/touch.c \
            drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c \
            drivers/scope_rx.c drivers/call_rx.c drivers/bt.c drivers/gps.c \
-           drivers/play_tx.c
+           drivers/play_tx.c drivers/passband.c
 FS      := fs/fat.c
 REMOTE  := remote/console.c remote/transfer.c remote/debug.c remote/card.c \
            remote/restart.c remote/dsp_cmd.c remote/tramp.S
@@ -137,7 +137,7 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS  := lib fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text
+TESTS  := lib fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text passband
 TEST_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builtin \
                -fno-tree-loop-distribute-patterns \
                -Dmemset=lib_memset -Dmemcpy=lib_memcpy -Dmemmove=lib_memmove \
