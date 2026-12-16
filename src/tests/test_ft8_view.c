@@ -50,6 +50,43 @@ static void test_bar(void)
     CHECK_EQ(b.left_s, 1);
 }
 
+/* FT4's 7.5 s cycles: the bar fills and turns over twice as often */
+static void test_bar_ft4(void)
+{
+    struct ft8_bar b;
+
+    /* 12:00:00.000: an even cycle's start, 7.5 s to go (8, rounded up) */
+    ft8_bar_ms(12 * 3600000, FT4_SLOT_MS, FT8_RX_LISTENING, 0, 72, &b);
+    CHECK_EQ(b.parity, 0);
+    CHECK_EQ(b.fill, 0);
+    CHECK_EQ(b.left_s, 8);
+
+    /* :03.75: half the bar, 4 s left */
+    ft8_bar_ms(12 * 3600000 + 3750, FT4_SLOT_MS, FT8_RX_LISTENING, 0, 72, &b);
+    CHECK_EQ(b.fill, 36);
+    CHECK_EQ(b.left_s, 4);
+
+    /* :07.499: all but the last pixel, 1 s left */
+    ft8_bar_ms(12 * 3600000 + 7499, FT4_SLOT_MS, FT8_RX_LISTENING, 0, 72, &b);
+    CHECK_EQ(b.fill, 71);
+    CHECK_EQ(b.left_s, 1);
+
+    /* :07.5 odd (FT8's would still be even), :15 even again */
+    ft8_bar_ms(12 * 3600000 + 7500, FT4_SLOT_MS, FT8_RX_DECODING, 0, 72, &b);
+    CHECK_EQ(b.parity, 1);
+    CHECK_EQ(b.fill, 0);
+    CHECK_EQ(b.colour, FT8_BAR_DECODE);
+    ft8_bar(12 * 3600000 + 7500, FT8_RX_LISTENING, 0, 72, &b);
+    CHECK_EQ(b.parity, 0);
+    ft8_bar_ms(12 * 3600000 + 15000, FT4_SLOT_MS, FT8_RX_LISTENING, 0, 72, &b);
+    CHECK_EQ(b.parity, 0);
+
+    /* the day's last cycle (23:59:52.5, cycle 11519) is odd */
+    ft8_bar_ms(86400000 - 1, FT4_SLOT_MS, FT8_RX_LISTENING, 0, 72, &b);
+    CHECK_EQ(b.parity, 1);
+    CHECK_EQ(b.left_s, 1);
+}
+
 static void test_rows(void)
 {
     char g[5];
@@ -196,6 +233,7 @@ static void test_labels(void)
 int main(void)
 {
     test_bar();
+    test_bar_ft4();
     test_rows();
     test_marks();
     test_labels();

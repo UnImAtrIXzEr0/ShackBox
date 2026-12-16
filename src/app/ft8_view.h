@@ -17,13 +17,16 @@ enum ft8_bar_colour {
 struct ft8_bar {
     int parity;                         /* 0 even (:00 :30), 1 odd (:15 :45); -1 no time */
     int fill;                           /* pixels of the bar's width gone, 0..width */
-    int left_s;                         /* seconds to the slot's end, 1..15; 0 no time */
+    int left_s;                         /* seconds to the slot's end, 1..15 (FT4 1..8); 0 no time */
     int colour;                         /* FT8_BAR_* */
 };
 
 /* the bar @width pixels wide at UTC @utc_ms of the day (-1: no time), the
  * receiver in @rx_state (enum ft8_rx_state), @on_air transmitting */
 void ft8_bar(int32_t utc_ms, int rx_state, int on_air, int width, struct ft8_bar *out);
+/* the same for slots of @slot_ms (FT8_SLOT_MS, FT4_SLOT_MS): left_s up to
+ * the slot's length rounded up (8 for FT4) */
+void ft8_bar_ms(int32_t utc_ms, int slot_ms, int rx_state, int on_air, int width, struct ft8_bar *out);
 
 /* ---- the rows */
 enum ft8_kind {

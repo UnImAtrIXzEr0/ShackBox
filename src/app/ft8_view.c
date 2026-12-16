@@ -3,6 +3,11 @@
 
 void ft8_bar(int32_t utc_ms, int rx_state, int on_air, int width, struct ft8_bar *out)
 {
+    ft8_bar_ms(utc_ms, FT8_SLOT_MS, rx_state, on_air, width, out);
+}
+
+void ft8_bar_ms(int32_t utc_ms, int slot_ms, int rx_state, int on_air, int width, struct ft8_bar *out)
+{
     int32_t into;
 
     if (utc_ms < 0) {
@@ -12,10 +17,10 @@ void ft8_bar(int32_t utc_ms, int rx_state, int on_air, int width, struct ft8_bar
         out->colour = on_air ? FT8_BAR_TX : FT8_BAR_WAIT;
         return;
     }
-    into = utc_ms % FT8_SLOT_MS;
-    out->parity = (int)((uint32_t)utc_ms / FT8_SLOT_MS & 1u);
-    out->fill = (int)(into * width / FT8_SLOT_MS);
-    out->left_s = (int)((FT8_SLOT_MS - into + 999) / 1000);
+    into = utc_ms % slot_ms;
+    out->parity = (int)((uint32_t)utc_ms / (uint32_t)slot_ms & 1u);
+    out->fill = (int)(into * width / slot_ms);
+    out->left_s = (int)((slot_ms - into + 999) / 1000);
     out->colour = on_air ? FT8_BAR_TX
                 : rx_state == FT8_RX_LISTENING ? FT8_BAR_RX
                 : rx_state == FT8_RX_DECODING ? FT8_BAR_DECODE

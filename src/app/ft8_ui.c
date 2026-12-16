@@ -617,7 +617,7 @@ static void slot_bar(void)
         set_if(f.status, f.status_shown, t);
         return;
     }
-    ft8_bar(utc, s.state, ft8_tx_on_air(), SB_TRACK_W, &b);
+    ft8_bar_ms(utc, ft8_rx_ft4() ? FT4_SLOT_MS : FT8_SLOT_MS, s.state, ft8_tx_on_air(), SB_TRACK_W, &b);
     if (b.parity != f.par_shown) {
         f.par_shown = b.parity;
         lv_label_set_text(f.sb_par_t, b.parity < 0 ? "-" : b.parity ? "O" : "E");
