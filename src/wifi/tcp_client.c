@@ -33,6 +33,8 @@ static struct {
     int in_n, err;
 } res;
 static int busy;                        /* the Wi-Fi task has the job (under the critical section) */
+static int collected = 1;               /* the last job's result read by its asker, or given up */
+static uint32_t done_ms;                /* when it ended */
 
 /* the Wi-Fi task's own */
 static int phase = P_IDLE, sd = -1, sent, got;
@@ -47,9 +49,9 @@ static uint32_t now_ms(void)
     return xTaskGetTickCount() * portTICK_PERIOD_MS;
 }
 
-int tcp_client_start(const struct tcp_client_job *j)
+uint32_t tcp_client_start(const struct tcp_client_job *j)
 {
-    int ok = 0;
+    uint32_t ok = 0, now = now_ms();
 
     if (!buf && (!heap_room(sizeof *buf) || !(buf = pvPortMalloc(sizeof *buf)))) {
         LOGE("no memory for the buffers");
@@ -58,7 +60,7 @@ int tcp_client_start(const struct tcp_client_job *j)
     if (j->out_n <= 0 || j->out_n > TCP_CLIENT_OUT_MAX || j->stop_n <= 0 || j->stop_n > TCP_CLIENT_IN_MAX)
         return 0;
     taskENTER_CRITICAL();
-    if (!busy) {
+    if (!busy && res.state != TCPC_RUNNING && (collected || now - done_ms > TCP_CLIENT_KEEP_MS)) {
         memcpy(buf->out, j->out, (unsigned)j->out_n);
         format(req.host, sizeof req.host, "%s", j->host ? j->host : "");
         req.ip = j->ip;
@@ -68,10 +70,12 @@ int tcp_client_start(const struct tcp_client_job *j)
         req.stop_lf = j->stop_lf;
         req.timeout_ms = j->timeout_ms;
         req.want = 1;
-        req.gen++;
+        if (!++req.gen)
+            req.gen++;                  /* 0 is no ticket */
         res.state = TCPC_RUNNING;
         res.in_n = res.err = 0;
-        ok = 1;
+        collected = 0;
+        ok = req.gen;
     }
     taskEXIT_CRITICAL();
     if (ok)
@@ -79,31 +83,36 @@ int tcp_client_start(const struct tcp_client_job *j)
     return ok;
 }
 
-enum tcp_client_state tcp_client_result(uint8_t *in, int cap, int *in_n, int *err)
+enum tcp_client_state tcp_client_result(uint32_t ticket, uint8_t *in, int cap, int *in_n, int *err)
 {
     enum tcp_client_state s;
     int n = 0;
 
     taskENTER_CRITICAL();
-    s = res.state;
-    if (s != TCPC_RUNNING && s != TCPC_IDLE && buf) {
+    s = ticket && ticket == req.gen ? res.state : TCPC_CANCELLED;
+    if (s != TCPC_RUNNING && s != TCPC_IDLE && ticket == req.gen && buf) {
         n = res.in_n < cap ? res.in_n : cap;
         memcpy(in, buf->in, (unsigned)n);
+        collected = 1;                  /* the next job may start */
     }
     if (err)
-        *err = res.err;
+        *err = ticket == req.gen ? res.err : 0;
     taskEXIT_CRITICAL();
     if (in_n)
         *in_n = n;
     return s;
 }
 
-void tcp_client_cancel(void)
+void tcp_client_cancel(uint32_t ticket)
 {
     taskENTER_CRITICAL();
-    req.want = 0;
-    if (!busy && res.state == TCPC_RUNNING)
-        res.state = TCPC_CANCELLED;     /* never begun */
+    if (ticket && ticket == req.gen) {
+        req.want = 0;
+        if (!busy && res.state == TCPC_RUNNING)
+            res.state = TCPC_CANCELLED; /* never begun */
+        if (res.state != TCPC_RUNNING)
+            collected = 1;              /* over, or never begun: nobody waits for it */
+    }
     taskEXIT_CRITICAL();
     nwp_wake();
 }
@@ -135,6 +144,9 @@ static void finish(enum tcp_client_state s, int err)
     res.in_n = got;
     res.err = err;
     busy = 0;
+    done_ms = now_ms();
+    if (!req.want)
+        collected = 1;                  /* given up: nobody waits for it */
     taskEXIT_CRITICAL();
 }
 
