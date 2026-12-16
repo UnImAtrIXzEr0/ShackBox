@@ -22,6 +22,7 @@
 #include "bbs_ui.h"
 #include "hell_ui.h"
 #include "sstv_ui.h"
+#include "home_ui.h"
 #include "others_ui.h"
 #include "display_ui.h"
 #include "sdcard_ui.h"
@@ -330,7 +331,7 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
             P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC,
-            P_DVM, P_DVMODE, P_CS, P_DVMEM, P_DVSET, P_DVRPT, P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_BBS, P_HELL, P_SSTV };
+            P_DVM, P_DVMODE, P_CS, P_DVMEM, P_DVSET, P_DVRPT, P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_BBS, P_HELL, P_SSTV, P_HOME };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI \
                     || (p) == P_DVM)
@@ -345,6 +346,7 @@ static const struct { const char *name, *what; enum page page; } digi_modes[] = 
     { "BBS", "monitor, mail; TX locked", P_BBS },
     { "HELL", "Feld Hell receive", P_HELL },
     { "SSTV", "Martin receive; send locked", P_SSTV },
+    { "HOME", "DTMF to Wi-Fi; receive only", P_HOME },
 };
 #define N_DIGI ((int)(sizeof digi_modes / sizeof digi_modes[0]))
 
@@ -625,6 +627,12 @@ static void build_sstv(void)
 {
     pg.root = frame(0, "SSTV");
     sstv_ui_build(pg.root, BAR_H, digi_exit);
+}
+
+static void build_home(void)
+{
+    pg.root = frame(0, "HOME");
+    home_ui_build(pg.root, BAR_H, digi_exit);
 }
 
 static void build_audio(void)
@@ -1206,7 +1214,7 @@ int menu_ui_input(const struct input_event *e)
             if (!sstv_ui_back())        /* the saved pictures first */
                 want(P_DIGI);
         } else if (pg.at == P_FT8 || pg.at == P_CW || pg.at == P_RTTY || pg.at == P_APRS || pg.at == P_BBS ||
-                   pg.at == P_HELL)
+                   pg.at == P_HELL || pg.at == P_HOME)
             want(P_DIGI);
         else if (pg.at == P_HOTSPOT) {
             if (!hotspot_ui_back())     /* the keyboard first */
@@ -1300,6 +1308,8 @@ void menu_ui_update(int dv)
             hell_ui_closed();
         if (pg.at == P_SSTV)
             sstv_ui_closed();
+        if (pg.at == P_HOME)
+            home_ui_closed();
         if (pg.at == P_METER)
             meter_ui_closed();
         if (pg.at == P_SWR)
@@ -1379,6 +1389,8 @@ void menu_ui_update(int dv)
                 build_hell();
             else if (pg.at == P_SSTV)
                 build_sstv();
+            else if (pg.at == P_HOME)
+                build_home();
             else if (pg.at == P_METER)
                 build_meter();
             else if (pg.at == P_SWR)
@@ -1457,6 +1469,8 @@ void menu_ui_update(int dv)
         hell_ui_update();
     if (pg.at == P_SSTV)
         sstv_ui_update();
+    if (pg.at == P_HOME)
+        home_ui_update();
     if (pg.at == P_METER)
         meter_ui_update();
     if (pg.at == P_SWR)

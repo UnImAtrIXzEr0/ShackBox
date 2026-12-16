@@ -120,6 +120,7 @@ extern volatile int radio_want_audio;
 #define RADIO_AUDIO_REC 64              /* MENU > RECORD, recording (app/rec.c) */
 #define RADIO_AUDIO_SSTV 128            /* SSTV receive (app/sstv_rx.c) */
 #define RADIO_AUDIO_HELL 256            /* Hellschreiber receive (app/hell_rx.c) */
+#define RADIO_AUDIO_HOME 512            /* MENU > DIGITAL > HOME, DTMF heard (app/home.c) */
 void radio_audio_use(int who, int on);
 /* every 10 ms or so: the requests above, the DSP's status words (the
  * S-meter), the squelch */

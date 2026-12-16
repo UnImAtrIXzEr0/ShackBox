@@ -72,6 +72,7 @@
 #include "netcon.h"
 #include "web.h"
 #include "bbs.h"
+#include "home.h"
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
@@ -295,6 +296,7 @@ static void audio_sample(int16_t s)
     audio_ui_sample(s);                 /* MENU > AUDIO */
     rec_sample(s);                      /* MENU > RECORD */
     sstv_rx_sample(s);                  /* MENU > DIGITAL > SSTV */
+    home_sample(s);                     /* MENU > DIGITAL > HOME: DTMF (nothing until opened) */
 }
 
 static void info(void)
@@ -479,6 +481,7 @@ static void card_poll(void)
     pic_poll();                         /* MENU > PICTURE: D-STAR calls with data to the card */
     bbs_card_poll();                    /* MENU > DIGITAL > BBS: its mail (nothing until opened) */
     sstv_rx_poll();                     /* MENU > DIGITAL > SSTV: pictures to and from the card */
+    home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
 }
 
 
