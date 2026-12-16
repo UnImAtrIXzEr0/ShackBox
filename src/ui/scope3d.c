@@ -46,6 +46,54 @@ void scope3d_clear(struct scope3d *d)
         d->peak[c] = d->hold[c] = 0;
 }
 
+/* @row moved @bins columns left (negative: right), 0 coming in */
+static void shift_row(uint8_t *row, int bins)
+{
+    if (bins > 0) {
+        for (int c = 0; c < S3D_COLS - bins; c++)
+            row[c] = row[c + bins];
+        for (int c = S3D_COLS - bins; c < S3D_COLS; c++)
+            row[c] = 0;
+    } else {
+        for (int c = S3D_COLS - 1; c >= -bins; c--)
+            row[c] = row[c + bins];
+        for (int c = 0; c < -bins; c++)
+            row[c] = 0;
+    }
+}
+
+void scope3d_shift(struct scope3d *d, int bins)
+{
+    if (!bins)
+        return;
+    if (bins >= S3D_COLS / 2 || bins <= -S3D_COLS / 2) {
+        d->count = 0;
+        for (int c = 0; c < S3D_COLS; c++)
+            d->peak[c] = d->hold[c] = 0;
+        return;
+    }
+    for (int i = 0; i < d->count; i++)
+        shift_row(d->line[(d->newest - i + S3D_LINES) % S3D_LINES], bins);
+    shift_row(d->peak, bins);
+    shift_row(d->hold, bins);
+}
+
+int scope3d_shift_cols(int64_t *rest, int64_t d_hz, uint32_t span_hz)
+{
+    int64_t cols;
+
+    if (!span_hz)
+        return 0;
+    *rest += d_hz * S3D_COLS;
+    cols = *rest / (int64_t)span_hz;    /* towards 0: the rest keeps its sign */
+    *rest -= cols * (int64_t)span_hz;
+    if (cols > S3D_COLS)                /* far: scope3d_shift clears either way */
+        cols = S3D_COLS;
+    if (cols < -S3D_COLS)
+        cols = -S3D_COLS;
+    return (int)cols;
+}
+
 int scope3d_percentile(const uint8_t *l, int n, int pct)
 {
     uint16_t hist[256];

@@ -46,6 +46,17 @@ void scope3d_clear(struct scope3d *d);
  * level of the part of the sweep it covers, so a narrow signal stays;
  * the peak trace follows it */
 void scope3d_push(struct scope3d *d, const uint8_t *levels, int n);
+/* The history moved @bins columns, as the window moved @bins columns up
+ * in frequency (CENTER mode, a new station): what was at column c is now
+ * at c - @bins, so a station stays in its lane; the columns that come in
+ * are level 0. The peak trace moves with it. Half the width or more: the
+ * history and the trace start again (the floor stays). */
+void scope3d_shift(struct scope3d *d, int bins);
+/* The window's centre moved @d_hz in a window @span_hz across: the whole
+ * columns (S3D_COLS of them across) to shift by now; *@rest carries the
+ * remainder (Hz x S3D_COLS, start at 0) to the next move, so 10 Hz steps
+ * add up. 0 with no span. */
+int scope3d_shift_cols(int64_t *rest, int64_t d_hz, uint32_t span_hz);
 /* the level that @pct % of @l[0..n) are at or under (0..255; 0 for n 0) */
 int scope3d_percentile(const uint8_t *l, int n, int pct);
 /* the floor of a new line @l[0..n), smoothed over the lines before (the

@@ -61,6 +61,7 @@ struct scope {
     int ref, db_row;                    /* the scale (ui_scope_set_scale) */
     int adjusting;                      /* UI_SCOPE_ADJ_* */
     uint32_t centre, span, tuned;
+    int64_t shift_rest;                 /* the 3D history's part column (scope3d_shift_cols) */
     int pb_lo, pb_hi;                   /* the receive passband, Hz from the station (ui_scope_set_passband) */
     char pb_name[8];                    /* its filter, for the flag */
     bool fixed;
@@ -580,10 +581,18 @@ void ui_scope_set_span(lv_obj_t *o, uint32_t centre, uint32_t span, bool fixed)
 
     if (centre == s->centre && span == s->span && fixed == s->fixed)
         return;
+    if (!fixed && !s->fixed && span == s->span && s->centre) {
+        /* CENTER, a new station: the 3D view's sweeps move with the
+         * window, whole columns at a time, so a station stays in its
+         * lane rather than smearing across (far: they start again) */
+        scope3d_shift(&hist3d, scope3d_shift_cols(&s->shift_rest, (int64_t)centre - s->centre, span));
+    } else {
+        scope3d_clear(&hist3d);                 /* the old sweeps were of another window */
+        s->shift_rest = 0;
+    }
     s->centre = centre, s->span = span, s->fixed = fixed;
     memset(s->peak, 0, sizeof s->peak);         /* the old peaks were elsewhere */
     memset(s->hold, 0, sizeof s->hold);
-    scope3d_clear(&hist3d);                     /* and the old sweeps */
     place_labels(s);
     place_marker(s);
     place_spots(s);

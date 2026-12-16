@@ -273,6 +273,89 @@ static void peak_trace(void)
     CHECK_EQ(d.peak[c], 0);
 }
 
+/* Tuning in CENTER: the history moves with the window */
+static void shift(void)
+{
+    uint8_t l[S3D_COLS] = { 0 };
+    int64_t rest = 0;
+    int n = 0;
+
+    /* Hz to columns: 50 kHz over 240, 208.3 Hz a column; 10 Hz steps add
+     * up, either way, and nothing is lost */
+    CHECK_EQ(scope3d_shift_cols(&rest, 1000, 50000), 4);    /* 4.8 */
+    for (int k = 0; k < 20; k++)
+        n += scope3d_shift_cols(&rest, 10, 50000);
+    CHECK_EQ(n, 1);                                         /* 4.8 + 0.96 */
+    n += 4;
+    for (int k = 0; k < 120; k++)
+        n += scope3d_shift_cols(&rest, -10, 50000);         /* back 1200 Hz */
+    CHECK_EQ(n, 0);                                         /* where it started */
+    CHECK_EQ(rest, 0);
+    rest = 0;
+    CHECK_EQ(scope3d_shift_cols(&rest, 50000, 50000), S3D_COLS);
+    CHECK_EQ(scope3d_shift_cols(&rest, 3000000, 50000), S3D_COLS);     /* far: kept in range */
+    CHECK_EQ(scope3d_shift_cols(&rest, 100, 0), 0);
+    rest = 0;
+    {
+        int sum = 0;                    /* a whole span in 7 Hz steps: 240 columns, no more */
+
+        for (int k = 0; k < 50000 / 7; k++)
+            sum += scope3d_shift_cols(&rest, 7, 50000);
+        CHECK(sum == S3D_COLS - 1 || sum == S3D_COLS);
+    }
+
+    /* a station at column 100 in every sweep; the window up 10 columns:
+     * it is at 90 in every sweep, the right edge is new (0) */
+    scope3d_clear(&d);
+    l[100] = 200;
+    l[S3D_COLS - 1] = 50;
+    for (int i = 0; i < 5; i++)
+        scope3d_push(&d, l, S3D_COLS);
+    scope3d_shift(&d, 10);
+    for (int i = 0; i < 5; i++) {
+        const uint8_t *r = d.line[(d.newest - i + S3D_LINES) % S3D_LINES];
+
+        CHECK_EQ(r[90], 200);
+        CHECK_EQ(r[100], 0);
+        CHECK_EQ(r[S3D_COLS - 11], 50);
+        CHECK_EQ(r[S3D_COLS - 1], 0);
+    }
+    CHECK_EQ(d.peak[90], 200);                          /* the trace too */
+    CHECK_EQ(d.peak[100], 0);
+    CHECK_EQ(d.count, 5);
+    /* down 30: from 90 to 120, the left edge new */
+    l[0] = 70;
+    scope3d_push(&d, l, S3D_COLS);
+    scope3d_shift(&d, -30);
+    CHECK_EQ(d.line[d.newest][130], 200);               /* the newest had it at 100 */
+    CHECK_EQ(d.line[d.newest][30], 70);
+    CHECK_EQ(d.line[d.newest][0], 0);
+    CHECK_EQ(d.line[(d.newest - 1 + S3D_LINES) % S3D_LINES][120], 200);
+    CHECK_EQ(d.line[(d.newest - 1 + S3D_LINES) % S3D_LINES][29], 0);
+    /* a ring that has gone round: every kept sweep, none other */
+    scope3d_clear(&d);
+    for (int i = 0; i < S3D_LINES + 7; i++)
+        scope3d_push(&d, l, S3D_COLS);
+    scope3d_shift(&d, 1);
+    {
+        int ok = 1;
+
+        for (int i = 0; i < S3D_LINES; i++)
+            ok &= d.line[i][99] == 200 && d.line[i][100] == 0;
+        CHECK(ok);
+    }
+    /* half the width: a new start, the floor kept */
+    d.floor16 = 50 * 16;
+    scope3d_shift(&d, S3D_COLS / 2);
+    CHECK_EQ(d.count, 0);
+    CHECK_EQ(d.peak[99], 0);
+    CHECK_EQ(d.floor16, 50 * 16);
+    scope3d_push(&d, l, S3D_COLS);
+    scope3d_shift(&d, -S3D_COLS / 2);
+    CHECK_EQ(d.count, 0);
+    scope3d_shift(&d, 0);                               /* nothing */
+}
+
 int main(void)
 {
     unsigned seed = 1;
@@ -429,6 +512,7 @@ int main(void)
     lane();
     auto_floor();
     peak_trace();
+    shift();
 
     /* a picture to look at: a band with stations, the waterfall's colours */
     {

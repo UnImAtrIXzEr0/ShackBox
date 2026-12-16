@@ -53,7 +53,9 @@ void ui_scope_set_geometry(lv_obj_t *scope, int y, int h, int expd_y);
 /* Enlarged or not, and which pictures */
 void ui_scope_set_view(lv_obj_t *scope, bool expd, enum ui_scope_show show);
 /* What the width shows: the window's centre and span, Hz; @fixed: FIX
- * (the corners show the edge frequencies), else CENTER */
+ * (the corners show the edge frequencies), else CENTER. A new centre in
+ * CENTER with the same span moves the 3D view's history with the window
+ * (scope3d_shift); any other change starts it again. */
 void ui_scope_set_span(lv_obj_t *scope, uint32_t centre, uint32_t span, bool fixed);
 /* The station's frequency: the marker */
 void ui_scope_set_tuning(lv_obj_t *scope, uint32_t hz);
