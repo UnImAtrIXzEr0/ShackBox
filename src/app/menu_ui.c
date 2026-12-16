@@ -9,6 +9,7 @@
 #include "apo.h"
 #include "call_ui.h"
 #include "dials.h"
+#include "gps.h"
 #include "gps_ui.h"
 #include "radio.h"
 #include "refcal_ui.h"
@@ -30,6 +31,7 @@
 #include "popup.h"
 #include "settings.h"
 #include "theme.h"
+#include "timeset.h"
 
 #define TOP      23                     /* under the status bar */
 #define BAR_H    22                     /* the title bar */
@@ -263,8 +265,8 @@ static const struct tile_def menu_tiles[2][10] = {
 };
 
 /* stock's SET groups, in its order; of their settings only Function's
- * REF Adjust (P_FUNC, P_REF), Time Set's UTC offset (P_TIME) and WLAN Set
- * (P_WLAN) and the groups in set_page[] are here yet; Battery (P_BATT) is ours */
+ * (P_FUNC, P_REF), Time Set's (P_TIME) and the groups in set_page[] are
+ * here yet, each with stock's other items greyed; Battery (P_BATT) is ours */
 static const char *const set_groups[] = {
     "Tone Control/TBW", "Function", "My Station", "DV Set", "DV Repeater Monitor Set", "QSO/RX Log",
     "Connectors", "Display", "Time Set", "Bluetooth Set", "WLAN Set", "SD Card", "Others",
@@ -290,6 +292,10 @@ static const char *const func_not_yet[] = {
     [F_BEEP] = "Beep Level",            /* no beep sound is made */
     [F_CAPTURE] = "Screen Capture",     /* the console's screenshots only */
 };
+
+/* TIME SET's rows: the offset, then what the clock is now (the GPS's
+ * time: no clock chip of its own; timeset.h) */
+enum { T_OFFSET, T_DATE, T_UTC, T_LOCAL, T_SYNC, T_NTP, T_N };
 
 /* the QUICK MENU's items */
 enum { Q_HISTORY, Q_CALL, Q_N };
@@ -592,6 +598,7 @@ static void build_menu(int second)
 
 static void list_move(int by)
 {
+    pg.edit = 0;                        /* TIME SET: off the offset, it stops */
     pg.sel += by;
     if (pg.sel >= pg.n)
         pg.sel = pg.n - 1;
@@ -669,8 +676,11 @@ static void list_open(int i)
 {
     char t[48];
 
-    if (pg.at == P_TIME) {              /* UTC Offset: the MAIN dial changes it, or stops */
-        pg.edit = !pg.edit;
+    if (pg.at == P_TIME) {
+        if (i == T_OFFSET)              /* UTC Offset: the MAIN dial changes it, or stops */
+            pg.edit = !pg.edit;
+        else if (i == T_NTP)
+            menu_ui_note("NTP Function: not yet");
         return;
     }
     if (pg.at == P_FUNC) {
@@ -705,10 +715,12 @@ static void on_row(lv_event_t *e)
 
     if (i >= pg.n)
         return;
-    if (i == pg.sel)
+    if (i == pg.sel) {
         list_open(i);                   /* a second touch opens it */
-    else
+    } else {
         pg.sel = i;
+        pg.edit = 0;
+    }
 }
 
 static void on_up(lv_event_t *e)
@@ -731,7 +743,7 @@ static void build_list(enum page p)
     pg.list_x = x;
     pg.root = frame(x, p == P_QUICK ? "QUICK MENU" : p == P_TIME ? "TIME SET"
                        : p == P_FUNC ? "FUNCTION" : "SET");
-    pg.n = p == P_QUICK ? (pg.dv ? Q_N : 0) : p == P_TIME ? 1 : p == P_FUNC ? F_N : N_SET;
+    pg.n = p == P_QUICK ? (pg.dv ? Q_N : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N : N_SET;
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b = ui_box(pg.root, 0, BAR_H + r * rh, w, rh);
 
@@ -785,20 +797,38 @@ static void offset_move(int steps)
     settings_set(&s);
 }
 
+/* TIME SET's row @i: its name, its value into @t; 1 when it is greyed */
+static int time_row(int i, const char **name, char *t, int size)
+{
+    static const char *const names[T_N] = {
+        "UTC Offset", "Date (UTC)", "Time (UTC)", "Local Time", "GPS Time Sync", "NTP Function",
+    };
+    uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;  /* as gps.c's */
+
+    *name = i >= 0 && i < T_N ? names[i] : "";
+    switch (i) {
+    case T_OFFSET: offset_text(t, size, utc_offset()); return 0;
+    case T_DATE:   timeset_date(t, size, &gps, now); return 0;
+    case T_UTC:    timeset_utc(t, size, &gps, now); return 0;
+    case T_LOCAL:  timeset_local(t, size, &gps, now, utc_offset()); return 0;
+    case T_SYNC:   timeset_sync(t, size, &gps, now); return 0;
+    default:       lv_snprintf(t, size, "not yet"); return 1;     /* NTP: Wi-Fi has none yet */
+    }
+}
+
 static void list_update(void)
 {
-    char t[16];
+    char t[32];
     int pages = (pg.n + ROWS - 1) / ROWS, h = LV_VER_RES - TOP - BAR_H;
 
     for (int r = 0; r < ROWS; r++) {
         int i = pg.top + r;
         const char *name = "", *value = "";
-        int grey = 0;
+        int grey = 0, editing;
 
         if (i < pg.n) {
             if (pg.at == P_TIME) {
-                name = "UTC Offset";
-                offset_text(t, sizeof t, utc_offset());
+                grey = time_row(i, &name, t, sizeof t);
                 value = t;
             } else if (pg.at == P_FUNC) {
                 grey = func_row(i, &name, t, sizeof t);
@@ -816,8 +846,8 @@ static void list_update(void)
         lv_label_set_text(pg.row_text[r], name);
         lv_obj_set_style_text_color(pg.row_text[r], ui_c(grey ? UI_FAINT : i < pg.n ? UI_FG : UI_DIM), 0);
         lv_label_set_text(pg.row_value[r], value);
-        lv_obj_set_style_text_color(pg.row_value[r], ui_c(grey ? UI_FAINT : pg.at == P_TIME && pg.edit
-                                                          ? UI_AMBER : UI_CYAN), 0);
+        editing = pg.at == P_TIME && pg.edit && i == T_OFFSET;
+        lv_obj_set_style_text_color(pg.row_value[r], ui_c(grey ? UI_FAINT : editing ? UI_AMBER : UI_CYAN), 0);
         lv_obj_set_style_bg_opa(pg.row[r], i == pg.sel && i < pg.n ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     }
     if (pages < 1)
