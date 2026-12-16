@@ -213,6 +213,15 @@ function setupTabs() {
   });
 }
 
+function countIdeas() {
+  const list = document.getElementById('idea-list');
+  const out = document.getElementById('idea-count');
+  if (!list || !out) return;
+  const all = list.querySelectorAll('li[data-status]');
+  const n = (st) => list.querySelectorAll(`li[data-status="${st}"]`).length;
+  out.textContent = `${all.length} ideas: ${n('done')} added, ${n('wip')} in progress, ${n('plan')} planned.`;
+}
+
 $('#theme-btn').addEventListener('click', toggleTheme);
 darkMq.addEventListener('change', labelTheme);
 labelTheme();
@@ -223,3 +232,4 @@ setupCarousel();
 setupLightbox();
 setupTabs();
 showVersion();
+countIdeas();

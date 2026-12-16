@@ -351,3 +351,14 @@ dialog#lightbox[open] { animation: zoom .25s ease; }
   .bezel, .bezel:hover { transform: none; }
   .track { scroll-behavior: auto; }
 }
+
+/* On the workbench: the ideas list (counts filled by home.js) */
+.ideas { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: .5rem; }
+.idea { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .6rem .8rem; }
+.idea .tag { display: inline-block; font-size: .78rem; font-weight: 700; padding: .1rem .5rem; border-radius: 999px; margin-right: .4rem; background: var(--bg-alt); color: var(--muted); }
+.idea.done .tag { background: var(--on-bg); color: var(--on); }
+.idea.wip .tag { background: var(--pc-bg); color: var(--pc); }
+.idea.done .idea-t { text-decoration: line-through; }
+.idea-t { font-weight: 600; }
+.idea-d { display: block; color: var(--muted); font-size: .92rem; margin-top: .15rem; }
+.idea-count { font-weight: 700; }

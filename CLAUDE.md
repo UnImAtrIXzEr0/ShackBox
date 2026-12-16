@@ -28,6 +28,15 @@ keys up waits for Bruce at the bench with the dummy load. Never post to
 va3bpf/Open705 or make a release without asking. Mark each item done here
 with what was tested and what was not.
 
+**Ideas progress on the website (Bruce, 2026-12-16):** shackbox.app has an
+"On the workbench" section (site/index.html, `#idea-list`) listing every
+idea with Planned / In progress / Added; home.js counts them. Keep it in
+step with the Ideas list: add each new idea there in the same commit, move
+it to In progress when work starts, and when it is done (built and tested
+on the radio) change it to Added (crossed off, add the version) and add it
+to the README's feature tables. Never mark anything Added that has not run
+on a radio; never remove a finished item.
+
 **Transmit off by default (Bruce, 2026-12-16):** keep building every
 transmit feature, but ShackBox ships with transmit disabled: one master
 "Transmit enable" setting, OFF by default and OFF again after a fresh
