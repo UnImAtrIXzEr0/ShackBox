@@ -1,5 +1,5 @@
 // An in-memory stand-in for the browser's File System Access API (the parts
-// site/js/card.js uses), for the tests. Errors carry the DOMException names
+// site/install/js/card.js uses), for the tests. Errors carry the DOMException names
 // the browser uses: NotFoundError, TypeMismatchError.
 const err = (name, msg) => Object.assign(new Error(msg), { name });
 

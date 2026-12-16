@@ -1,4 +1,4 @@
-// The web installer's page: wires site/js/pipeline.js and card.js to the
+// The web installer's page: wires site/install/js/pipeline.js and card.js to the
 // buttons. Everything runs in this tab; the only network requests are for
 // this site's own card/ files, made when the page loads.
 import { build } from './pipeline.js';
@@ -42,7 +42,7 @@ function updateMake() {
 // ---------------------------------------------------------------- the release's own files
 
 async function fetchBytes(p) {
-  const r = await fetch('card/' + p, { cache: 'no-cache' });
+  const r = await fetch('../card/' + p, { cache: 'no-cache' });
   return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
 }
 async function fetchText(p) {

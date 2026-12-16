@@ -9,7 +9,7 @@ file against the zip's own SHA256SUMS.txt:
 
     IC-705/BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP   ShackBox's card files
     IC-705/SPLASH.BMP                                  only if the release has one
-    tools/hook/hook.bin                                our boot hook (site/js makes 705SDB40.dat with it)
+    tools/hook/hook.bin                                our boot hook (site/install/js makes 705SDB40.dat with it)
 
 and writes card/SHA256SUMS.txt (those files, the names as in the zip) and
 card/VERSION.txt, which the page checks everything against. Every file goes

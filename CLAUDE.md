@@ -602,7 +602,7 @@ Licensing and release:
   SD card (tested on the browser's private file system). 705J140.dat
   (branch j-hook, 2026-12-16): J has no aux part, so make_dat.py's re-check
   read "omitted_zero_placeholder" and refused it. Now make_dat.py,
-  shackbox_setup.py and site/js/ic705.js accept that value, for the aux
+  shackbox_setup.py and site/install/js/ic705.js accept that value, for the aux
   check only, only for 705J140.dat 1.40 by SHA-256 (AUX_OMITTED_PACKAGES;
   stock bootstrap still required; E and unknown packages must read True
   everywhere). J now builds: setup --japanese-untested and the page (tick

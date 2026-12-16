@@ -4,7 +4,7 @@
 //
 // For each package: runs firmware/tools/shackbox_setup.py (this checkout's,
 // with the release zip's card files and hook.bin) into a temporary folder,
-// runs the page's own modules (site/js/) on the same inputs, and compares
+// runs the page's own modules (site/install/js/) on the same inputs, and compares
 // every file of \IC-705\ byte for byte. It also checks the page's zip
 // (python's zipfile reads it back) and its folder writer (into memory).
 // A Japanese package is run as shackbox-setup --japanese-untested runs it.
@@ -17,8 +17,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { build } from '../../site/js/pipeline.js';
-import { zipParts, concat, planCard, writeCard } from '../../site/js/card.js';
+import { build } from '../../site/install/js/pipeline.js';
+import { zipParts, concat, planCard, writeCard } from '../../site/install/js/card.js';
 import { MemoryDir } from './memfs.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -126,7 +126,7 @@ spec = importlib.util.spec_from_file_location("S", sys.argv[1] + "/shackbox-setu
 t = S.find_tools(S.Path(sys.argv[1]))
 data, info = S.check_package(sys.argv[2], t, japanese_untested=True)
 sys.stdout.buffer.write(S.make_fpga(data, info, t)[0])`, base, pkg], { maxBuffer: 1 << 24 });
-    const { makeFpga, checkPackage } = await import('../../site/js/ic705.js');
+    const { makeFpga, checkPackage } = await import('../../site/install/js/ic705.js');
     const jsInfo = await checkPackage(name, data, { japaneseUntested: true });
     const jsFpga = (await makeFpga(data, jsInfo)).fpga;
     ok(Buffer.compare(pyFpga, Buffer.from(jsFpga)) === 0, `FPGA.BIN: byte-identical to shackbox_setup.make_fpga's (${jsFpga.length} bytes, tag ${(await makeFpga(data, jsInfo)).tag})`);

@@ -1,4 +1,5 @@
-# The web installer (site/) on GitHub Pages.
+# The site (site/) on GitHub Pages: the home page (site/index.html) and the
+# web installer (site/install/).
 #
 # Off until the owner switches it on: Settings > Pages > Source: "GitHub
 # Actions", and Settings > Secrets and variables > Actions > Variables:
@@ -7,7 +8,7 @@
 # Before publishing it runs the page's tests and refuses if any file in
 # site/ looks like Icom's (firmware/tools/release.py's refusals): the site
 # must never hold an Icom file.
-name: Web installer (GitHub Pages)
+name: Site and web installer (GitHub Pages)
 
 on:
   push:

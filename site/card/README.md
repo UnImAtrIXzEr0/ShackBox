@@ -1,7 +1,7 @@
 # site/card/: the release's card files for the web installer
 
 Empty on purpose until a release is published. The web installer
-(`site/index.html`) fetches ShackBox's own card files from here, checks
+(`site/install/index.html`) fetches ShackBox's own card files from here, checks
 them against `SHA256SUMS.txt`, and makes the card with them. Until they are
 here, the page says it has no release files and points to the release zip
 and `shackbox-setup`.

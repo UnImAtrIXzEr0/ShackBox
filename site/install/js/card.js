@@ -35,9 +35,10 @@ export function readSums(text) {
 }
 
 /**
- * The release's own files, fetched from this site's card/ folder (put there
- * by tools/site_card.py) and checked against its SHA256SUMS.txt, as
- * shackbox_setup.release_files does. @get(path) returns the bytes or null.
+ * The release's own files, fetched from this site's card/ folder (../card/
+ * from the installer at /install/; put there by tools/site_card.py) and
+ * checked against its SHA256SUMS.txt, as shackbox_setup.release_files does.
+ * @get(path) returns the bytes or null.
  * Returns { files: {name: bytes} in CARD_FILES order, splash (the release's
  * SPLASH.BMP or null: on the card only if the user asks for it, as with
  * setup's --splash), hook, version }.

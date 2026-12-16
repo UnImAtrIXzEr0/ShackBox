@@ -1,4 +1,4 @@
-// Host test of the web installer's modules (site/js/), on made-up inputs:
+// Host test of the web installer's modules (site/install/js/), on made-up inputs:
 //
 //   node tools/site_test/test_site.mjs
 //
@@ -15,10 +15,10 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { md5 } from '../../site/js/md5.js';
-import * as P from '../../site/js/ic705.js';
-import * as C from '../../site/js/card.js';
-import { build } from '../../site/js/pipeline.js';
+import { md5 } from '../../site/install/js/md5.js';
+import * as P from '../../site/install/js/ic705.js';
+import * as C from '../../site/install/js/card.js';
+import { build } from '../../site/install/js/pipeline.js';
 import { MemoryDir } from './memfs.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
