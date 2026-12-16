@@ -6,17 +6,22 @@
 //! to encode; syndromes, Berlekamp-Massey, Chien search and Forney to
 //! decode). ARDOP's spec says only "RS FEC"; ardopcf takes its Reed-Solomon
 //! code from a library in its `lib/` directory, which is under other
-//! licences and was deliberately NOT read. The field polynomial (0x11D),
-//! the generator's first root (alpha^1) and the byte order (first byte the
-//! highest power, parity appended) are therefore ASSUMED, the usual choices
-//! for this kind of codec; they are not verified against ardopcf. If they
-//! differ, frames carrying RS parity will not interoperate (see the crate
-//! documentation).
+//! licences and was deliberately NOT read. The conventions were instead
+//! measured by running ardopcf 1.0.4.1.3's encoder as a black box (known
+//! data in, parity compared; 320 random blocks of every ARDOP parity length
+//! agree): field polynomial 0x11D with alpha = x, the first data byte the
+//! highest power, parity appended highest power first, and for `n` parity
+//! bytes the generator's roots alpha^(255-n) .. alpha^254, that is
+//! alpha^-n .. alpha^-1 (see [`fcr`]).
 
 /// Field polynomial x^8 + x^4 + x^3 + x^2 + 1.
 const POLY: u16 = 0x11D;
-/// Exponent of the generator's first root.
-const FCR: usize = 1;
+
+/// Exponent of the generator's first root for `n` parity bytes: ardopcf's
+/// codes have roots alpha^(255-n) .. alpha^254.
+fn fcr(n: usize) -> usize {
+    255 - n
+}
 /// Most parity bytes handled (16QAM frames use 64).
 pub const MAX_PARITY: usize = 64;
 
@@ -79,13 +84,13 @@ pub enum RsError {
     Uncorrectable,
 }
 
-/// Generator polynomial g(x) = (x - a^1)(x - a^2)...(x - a^n), highest
-/// power first, `n + 1` coefficients in `g[..=n]`.
+/// Generator polynomial g(x) = (x - a^f)(x - a^(f+1))...(x - a^(f+n-1)),
+/// f = [`fcr`]`(n)`, highest power first, `n + 1` coefficients in `g[..=n]`.
 fn generator(n: usize, g: &mut [u8; MAX_PARITY + 1]) {
     g.fill(0);
     g[0] = 1;
     for i in 0..n {
-        let root = alpha(i + FCR);
+        let root = alpha(i + fcr(n));
         // multiply by (x + root): new[j] = g[j] + root * g[j-1], highest first
         let mut j = i + 1;
         while j > 0 {
@@ -124,11 +129,12 @@ pub fn decode(block: &mut [u8], rs_len: usize) -> Result<usize, RsError> {
     if !(2..=MAX_PARITY).contains(&rs_len) || !rs_len.is_multiple_of(2) || len > 255 || len <= rs_len {
         return Err(RsError::Length);
     }
-    // Syndromes S_j = c(a^(j+FCR)), j = 0..rs_len.
+    // Syndromes S_j = c(a^(j+f)), j = 0..rs_len, f = fcr(rs_len).
+    let f = fcr(rs_len);
     let mut s = [0u8; MAX_PARITY];
     let mut any = false;
     for (j, sj) in s.iter_mut().enumerate().take(rs_len) {
-        let x = alpha(j + FCR);
+        let x = alpha(j + f);
         let mut acc = 0u8;
         for &b in block.iter() {
             acc = mul(acc, x) ^ b;
@@ -197,7 +203,7 @@ pub fn decode(block: &mut [u8], rs_len: usize) -> Result<usize, RsError> {
         if v != 0 {
             continue;
         }
-        // Forney: e = X^(1-FCR) * omega(X^-1) / lambda'(X^-1).
+        // Forney: e = X^(1-f) * omega(X^-1) / lambda'(X^-1).
         let mut num = 0u8;
         let mut xi = 1u8;
         for &c in omega.iter().take(rs_len) {
@@ -216,8 +222,8 @@ pub fn decode(block: &mut [u8], rs_len: usize) -> Result<usize, RsError> {
         if den == 0 || found >= l {
             return Err(RsError::Uncorrectable);
         }
-        // e = X^(1 - FCR) * num / den, and FCR is 1.
-        let e = div(num, den);
+        // e = X^(1 - f) * num / den; X = a^p, and 1 - f = 256 - f mod 255.
+        let e = mul(alpha(p * ((256 - f) % 255)), div(num, den));
         fixes[found] = (len - 1 - p, e);
         found += 1;
     }
@@ -233,6 +239,54 @@ pub fn decode(block: &mut [u8], rs_len: usize) -> Result<usize, RsError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Parity computed by ardopcf 1.0.4.1.3's own Reed-Solomon encoder
+    /// (`rs_append()` in its `lib/`, linked into a probe program and run;
+    /// its source was not read) for the block sizes ARDOP uses, data byte
+    /// i = (37 i + 5) mod 256. See docs/PROVENANCE.md.
+    const ARDOPCF_PARITY: [(usize, &str); 8] = [
+        (12, "5547aea3"),
+        (19, "3f1d79c1"),
+        (19, "fc1a4d15e1ceb41e"),
+        (35, "e158873e55345c55"),
+        (67, "a7f3c773a82b39c2d1b1014f597cf261"),
+        (67, "684d5e5f48317418c5c8411b8c111427d063f8132d0020ca1099e697cc1e14c5"),
+        (111, "233653c0b89e2d9d185bbf6eed50337b1d23a326fb35b51fe08c971f4869042354717b6f"),
+        (
+            131,
+            "ddc1b40ae463b64c47b1dc85824d283a020e19ba0d1c732f40f9dca599e2b427\
+             79581450652bc22764776ea4eca0e7c6eaccd4c8fc97135d33cf35dec3ae27fb",
+        ),
+    ];
+
+    fn unhex(s: &str) -> Vec<u8> {
+        let b = s.as_bytes();
+        (0..b.len() / 2)
+            .map(|i| u8::from_str_radix(core::str::from_utf8(&b[2 * i..2 * i + 2]).unwrap(), 16).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn parity_matches_ardopcf() {
+        for &(k, hex) in &ARDOPCF_PARITY {
+            let want = unhex(hex);
+            let n = want.len();
+            let data: Vec<u8> = (0..k).map(|i| (i * 37 + 5) as u8).collect();
+            let mut par = vec![0u8; n];
+            encode(&data, &mut par).unwrap();
+            assert_eq!(par, want, "k={k} n={n}");
+            // ardopcf's codeword reads as error free, and is corrected with
+            // errors put in it.
+            let mut block = data.clone();
+            block.extend_from_slice(&want);
+            assert_eq!(decode(&mut block, n), Ok(0), "k={k} n={n}");
+            let good = block.clone();
+            block[0] ^= 0x5A;
+            block[k] ^= 0x01;
+            assert_eq!(decode(&mut block, n), Ok(2), "k={k} n={n}");
+            assert_eq!(block, good);
+        }
+    }
 
     struct Rng(u64);
     impl Rng {
@@ -266,9 +320,9 @@ mod tests {
         let mut block = data.clone();
         block.extend_from_slice(&par);
         for j in 0..8 {
-            let x = alpha(j + FCR);
+            let x = alpha(j + fcr(8));
             let v = block.iter().fold(0u8, |acc, &b| mul(acc, x) ^ b);
-            assert_eq!(v, 0, "root a^{}", j + FCR);
+            assert_eq!(v, 0, "root a^{}", j + fcr(8));
         }
         assert_eq!(decode(&mut block, 8), Ok(0));
     }
