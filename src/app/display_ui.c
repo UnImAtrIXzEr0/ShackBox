@@ -20,7 +20,7 @@
 
 static const int savers[4] = { 0, 15, 30, 60 };
 static const char *const saver_names[4] = { "OFF", "15min", "30min", "60min" };
-static const char *const not_yet[] = { "Display Type", "Meter Peak Hold", "Opening Message" };
+static const char *const not_yet[] = { "Display Type", "Meter Peak Hold", "Opening Msg." };
 
 enum { K_AUTO, K_DOWN, K_UP };
 
