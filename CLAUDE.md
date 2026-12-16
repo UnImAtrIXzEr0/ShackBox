@@ -381,4 +381,10 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
 - Release prep (added 2026-12-16): a backup-and-restore guide and a bug
   report template ready on day one; one ready-made card image (no Icom code,
   stock firmware stays on the radio).
+- Wires-X-style look as a selectable theme (added 2026-12-16, Bruce's
+  request): an optional UI theme with the clean Wires-X feel (layout,
+  colours, tile style) for the digital/room screens, chosen in settings
+  alongside the default look, and built as an icon/theme pack under the
+  modular SD layout. Our own drawings only: no Yaesu artwork, icons,
+  names or logos.
 
