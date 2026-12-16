@@ -387,4 +387,14 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   alongside the default look, and built as an icon/theme pack under the
   modular SD layout. Our own drawings only: no Yaesu artwork, icons,
   names or logos.
+- UI/theme editor (added 2026-12-16, Bruce's request): a PC or browser
+  tool, built on the 705 screen simulator, where users edit the main UI
+  and other screens without coding: move and resize widgets, pick colours,
+  fonts and icon packs, set which panels show, preview live at the real
+  screen size, then save a theme file (with the pack manifest) to
+  `\ShackBox\themes\` on the card or upload it over the Wi-Fi page. The
+  firmware validates a theme on load (sizes on screen, required controls
+  present, such as a way back to the main screen) and falls back to the
+  default if it is bad. Ship the default and Wires-X-style looks as themes
+  made with the same tool.
 
