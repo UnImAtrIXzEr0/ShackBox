@@ -34,7 +34,7 @@
 #define UI_SCOPE_AXIS_H  16             /* the frequency labels */
 #define UI_SCOPE_HEIGHT  117            /* the height when the layout gives none */
 #define UI_SCOPE_ROWS_MAX 160           /* the most rows a picture can have */
-#define UI_SCOPE_SPOTS   8
+#define UI_SCOPE_SPOTS   12
 
 /* UI_SCOPE_3D: the last sweeps in perspective (scope3d.h), in the
  * spectrum's place and size, with the frequency axis under the front */
@@ -44,6 +44,7 @@ struct ui_spot {                        /* a label over a signal */
     uint32_t hz;
     const char *text;                   /* copied */
     uint32_t colour;
+    int rank;                           /* where labels collide, the higher shows (ui/lanes.h) */
 };
 
 lv_obj_t *ui_scope_create(lv_obj_t *parent, int y);
@@ -63,6 +64,12 @@ void ui_scope_set_tuning(lv_obj_t *scope, uint32_t hz);
  * @hi_hz: none), and its filter's name for the flag at its front (0 or
  * "": no flag): the 3D view shows it as a lighter lane running back */
 void ui_scope_set_passband(lv_obj_t *scope, int lo_hz, int hi_hz, const char *name);
+/* Labels over signals (at most UI_SCOPE_SPOTS; 0 none), each centred on
+ * its frequency, in rows that keep them apart (ui_lanes; where they
+ * collide, the higher rank): along the top of the spectrum (of the
+ * waterfall when it is alone), in the 3D view just over the front
+ * sweep's full-scale height. As many rows as fit in half the picture,
+ * 1 to 3. A label off the window is not shown. */
 void ui_scope_set_spots(lv_obj_t *scope, const struct ui_spot *spots, int n);
 /* a touch on the header's CENTER / FIX chip calls @cb */
 void ui_scope_on_mode_tap(lv_obj_t *scope, void (*cb)(void));

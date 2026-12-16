@@ -10,6 +10,7 @@
  * Colours from a photo of the stock screen (centre mode, 7 MHz): black
  * spectrum, grey grid, light grey fill, orange peak hold, blue waterfall
  * with light blue to white signals, white station line. */
+#include "lanes.h"
 #include "lib.h"
 #include "scope.h"
 #include "scope3d.h"
@@ -24,6 +25,8 @@
 #define SY  HH                          /* the spectrum's top */
 #define WY  (HH + SH)                   /* the waterfall's */
 #define AY  (HH + SH + WH)              /* the axis' */
+#define SPOT_H 14                       /* a row of spots (the font 10 px, a pixel above and under) */
+#define SPOT_GAP 3                      /* pixels between two spots in a row */
 #define COLS 10                         /* grid: 10 columns ... */
 #define ROWS 6                          /* ... and 6 rows of 10 dB */
 
@@ -70,6 +73,7 @@ struct scope {
     char pb_name[8];                    /* its filter, for the flag */
     bool fixed;
     uint32_t spot_hz[UI_SCOPE_SPOTS];
+    int spot_w[UI_SCOPE_SPOTS], spot_rank[UI_SCOPE_SPOTS];
     int nspots;
     uint8_t last[W];                    /* the newest line, resampled */
     uint8_t peak[W], hold[W];           /* the peak hold; lines left before it sinks */
@@ -258,24 +262,46 @@ static void place_marker(struct scope *s)
     }
 }
 
-/* the spots: each label above its signal's level in the newest line */
+/* the spots in rows (ui_lanes): along the top of the spectrum, or of
+ * the waterfall when it is alone; in 3D over the front sweep's
+ * full-scale height, the first row lowest */
 static void place_spots(struct scope *s)
 {
-    for (int i = 0; i < UI_SCOPE_SPOTS; i++) {
-        int x = i < s->nspots ? x_of(s, s->spot_hz[i]) : -1;
-        int w, y;
+    int cx[UI_SCOPE_SPOTS], w[UI_SCOPE_SPOTS], rank[UI_SCOPE_SPOTS], x[UI_SCOPE_SPOTS], lane[UI_SCOPE_SPOTS];
+    int idx[UI_SCOPE_SPOTS], n = 0, lanes = (SH ? SH : WH) / 2 / SPOT_H;
 
-        if (x < 0 || x >= W) {
-            lv_obj_add_flag(s->spot[i], LV_OBJ_FLAG_HIDDEN);
+    if (lanes > 3)
+        lanes = 3;
+    if (lanes < 1)
+        lanes = 1;
+    for (int i = 0; i < s->nspots; i++) {
+        int c = x_of(s, s->spot_hz[i]);
+
+        if (c < 0 || c >= W)
+            continue;                   /* off the window */
+        idx[n] = i;
+        cx[n] = c;
+        w[n] = s->spot_w[i];
+        rank[n] = s->spot_rank[i];
+        n++;
+    }
+    ui_lanes(n, cx, w, rank, W, lanes, SPOT_GAP, x, lane);
+    for (int i = 0; i < UI_SCOPE_SPOTS; i++)
+        lv_obj_add_flag(s->spot[i], LV_OBJ_FLAG_HIDDEN);
+    for (int k = 0; k < n; k++) {
+        int y;
+
+        if (lane[k] < 0)
             continue;
+        if (s->show == UI_SCOPE_3D) {
+            y = SY + scope3d_front_y(SH, 255) - (lane[k] + 1) * SPOT_H;
+            if (y < SY + 1)
+                y = SY + 1;
+        } else {
+            y = (SH ? SY : WY) + 1 + lane[k] * SPOT_H;
         }
-        lv_obj_update_layout(s->spot[i]);
-        w = lv_obj_get_width(s->spot[i]);
-        y = SH ? SY + y_of(s, s->have_data ? s->last[x] : 0) - 17 : WY + 1;
-        if (y < SY + 1)
-            y = SY + 1;
-        lv_obj_set_pos(s->spot[i], x - w / 2 < 0 ? 0 : x - w / 2 > W - w ? W - w : x - w / 2, y);
-        lv_obj_remove_flag(s->spot[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_pos(s->spot[idx[k]], x[k], y);
+        lv_obj_remove_flag(s->spot[idx[k]], LV_OBJ_FLAG_HIDDEN);
     }
 }
 
@@ -665,8 +691,11 @@ void ui_scope_set_spots(lv_obj_t *o, const struct ui_spot *spots, int n)
     s->nspots = n > UI_SCOPE_SPOTS ? UI_SCOPE_SPOTS : n;
     for (int i = 0; i < s->nspots; i++) {
         s->spot_hz[i] = spots[i].hz;
+        s->spot_rank[i] = spots[i].rank;
         lv_label_set_text(s->spot[i], spots[i].text);
         lv_obj_set_style_bg_color(s->spot[i], ui_c(spots[i].colour), 0);
+        lv_obj_update_layout(s->spot[i]);
+        s->spot_w[i] = lv_obj_get_width(s->spot[i]);
     }
     place_spots(s);
 }
@@ -758,7 +787,6 @@ void ui_scope_push(lv_obj_t *o, const uint8_t *levels, int n)
     for (int x = 0; x < W; x++)
         wf_px[x] = s->lut[s->last[x]];
     lv_obj_invalidate(s->wf);
-    place_spots(s);
 }
 
 void ui_scope_clear(lv_obj_t *o, const char *note)

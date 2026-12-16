@@ -2114,7 +2114,7 @@ void radio_ui_update(void)
     }
     if (scope && demo) {
         static const struct ui_spot spots[] = {
-            { 0, "DEMO", UI_AMBER },
+            { 0, "DEMO", UI_AMBER, 0 },
         };
         struct ui_spot sp = spots[0];
 
