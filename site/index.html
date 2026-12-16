@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="ShackBox: open replacement firmware for the Icom IC-705 that runs from the SD card and adds digital modes, decoders and screens. Free, MIT licence, beta.">
+<meta name="color-scheme" content="light dark">
+<title>ShackBox: open firmware with digital modes for the IC-705</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/home.css">
+<script src="assets/theme.js"></script>
+<script type="module" src="assets/home.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="bar" id="top">
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="#top" aria-label="ShackBox, back to the top">
+      <img src="assets/icon.svg" alt="" width="28" height="28">
+      <span>Shack<b>Box</b></span>
+    </a>
+    <button type="button" class="menu-btn" aria-expanded="false" aria-controls="nav-links">
+      <span class="sr">Menu</span><span class="burger" aria-hidden="true"></span>
+    </button>
+    <ul id="nav-links" class="links">
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#screens">Screens</a></li>
+      <li><a href="#get">Get it</a></li>
+      <li><a href="#safety">Safety</a></li>
+      <li><a href="#faq">FAQ</a></li>
+      <li><a href="#credits">Credits</a></li>
+    </ul>
+    <button type="button" class="theme-btn" id="theme-btn" aria-label="Colour theme: follows your system" title="Colour theme">
+      <span class="theme-ico" aria-hidden="true"></span>
+    </button>
+  </nav>
+</header>
+
+<main id="main">
+
+<section class="hero" aria-labelledby="hero-h">
+  <div class="stars" aria-hidden="true"></div>
+  <div class="hero-in">
+    <div class="hero-text">
+      <p class="pill"><span class="dot" aria-hidden="true"></span> <span id="version">Beta</span> &middot; free &middot; MIT licence</p>
+      <h1 id="hero-h">Shack<b>Box</b></h1>
+      <p class="tagline">Open replacement firmware for the <span class="nw">Icom IC-705</span> that puts digital modes,
+      decoders and new screens inside the radio, so you can leave the laptop at home.</p>
+      <p class="sub">It runs from the microSD card. Hold POWER at switch-on and your radio starts
+      Icom's own firmware, exactly as before.</p>
+      <div class="cta">
+        <a class="btn primary" href="install/">Open the web installer</a>
+        <a class="btn ghost" href="#get">All the ways to get it</a>
+      </div>
+      <p class="fine">Beta. Transmit features added by ShackBox are locked until bench-checked.
+      Not made or endorsed by Icom. <a href="#safety">Read the safety notes</a>.</p>
+    </div>
+    <figure class="hero-screen">
+      <div class="bezel">
+        <div class="slides" id="hero-slides" aria-live="off">
+          <img class="slide on" src="img/start-screen.png" width="480" height="272" alt="The ShackBox start screen: a radio glowing inside a cardboard box under a night sky">
+          <img class="slide" src="img/main-screen-3d-scope.png" width="480" height="272" alt="The main screen with the 3D band scope" loading="lazy">
+          <img class="slide" src="img/ft8.png" width="480" height="272" alt="The FT8 page with its waterfall" loading="lazy">
+          <img class="slide" src="img/clock-world-map.png" width="480" height="272" alt="The CLOCK page: a world map with the gray line" loading="lazy">
+          <img class="slide" src="img/aprs.png" width="480" height="272" alt="The APRS page" loading="lazy">
+        </div>
+      </div>
+      <figcaption>
+        <span id="hero-cap">Real screens from an IC-705 running ShackBox.</span>
+        <button type="button" class="mini" id="hero-pause" aria-pressed="false">Pause</button>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="strip" aria-label="At a glance">
+  <ul class="glance">
+    <li><strong>8</strong><span>data-mode receive pages in the firmware: FT8, FT4, WSPR, CW, RTTY, APRS, Hell, SSTV</span></li>
+    <li><strong>76</strong><span>UI checks passed by the nightly test on a real IC-705 (2026-12-16)</span></li>
+    <li><strong>0</strong><span>writes to the radio's calibration or stock settings</span></li>
+    <li><strong>1</strong><span>short press of POWER to start it; hold for stock</span></li>
+  </ul>
+</section>
+
+<section id="how" class="sec" aria-labelledby="how-h">
+  <div class="wrap">
+    <h2 id="how-h" class="reveal">How it works</h2>
+    <p class="lead reveal">ShackBox uses the start-up method Open705 created. Icom's firmware stays
+    in the radio; ShackBox sits beside it on the card.</p>
+    <ol class="steps">
+      <li class="reveal"><span class="n" aria-hidden="true">1</span>
+        <h3>Add the boot hook, once</h3>
+        <p>A small hook goes into the radio's first-stage loader, using the radio's own firmware
+        update menu. It is made on your computer from your own copy of Icom's firmware. Installing
+        Icom's package again removes it.</p></li>
+      <li class="reveal"><span class="n" aria-hidden="true">2</span>
+        <h3>Short press: ShackBox</h3>
+        <p>With the card in, a short press of POWER starts ShackBox from <code>\IC-705\</code> on the
+        card. Its settings, logs and pictures live on the card too.</p></li>
+      <li class="reveal"><span class="n" aria-hidden="true">3</span>
+        <h3>Hold POWER: stock</h3>
+        <p>Hold POWER at switch-on, or take the card out, and the radio starts Icom's firmware as
+        usual. ShackBox never writes the radio's flash or EEPROMs, so your calibration is untouched.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section id="features" class="sec alt" aria-labelledby="feat-h">
+  <div class="wrap">
+    <h2 id="feat-h" class="reveal">What is inside</h2>
+    <p class="lead reveal">Only what exists today, with honest labels. Status as of the current beta;
+    the <a href="https://github.com/bwattendorf/ShackBox#status-labels">README</a> has the full tables.</p>
+    <ul class="legend reveal" aria-label="What the labels mean">
+      <li><span class="chip on">On radio</span> runs on a real IC-705</li>
+      <li><span class="chip pc">PC-tested</span> tested on a computer, not yet seen on the radio</li>
+      <li><span class="chip rx">RX only</span> never transmits</li>
+      <li><span class="chip tx">TX locked</span> transmit side locked until bench-checked</li>
+    </ul>
+
+    <article class="feature reveal">
+      <button type="button" class="shot" data-full="img/main-screen-3d-scope.png" aria-label="Enlarge: main screen with the 3D band scope">
+        <img src="img/main-screen-3d-scope.png" width="480" height="272" alt="Main screen with the 3D band scope" loading="lazy"></button>
+      <div class="ftext">
+        <h3>A 3D band scope, with FT8 calls on it</h3>
+        <p class="chips"><span class="chip on">On radio</span></p>
+        <p>The last sweeps drawn in perspective, so steady signals stand up as ridges. Four views
+        (spectrum and waterfall, spectrum, waterfall, 3D) picked from a popup. When FT8 or FT4 is
+        decoding, the callsigns are written over their signals on the scope: CQs green, calls to you
+        red.</p>
+      </div>
+    </article>
+
+    <article class="feature flip reveal">
+      <button type="button" class="shot" data-full="img/ft8.png" aria-label="Enlarge: the FT8 page">
+        <img src="img/ft8.png" width="480" height="272" alt="The FT8 page" loading="lazy"></button>
+      <div class="ftext">
+        <h3>FT8 and FT4, decoded in the radio</h3>
+        <p class="chips"><span class="chip on">FT8 receive on radio</span> <span class="chip pc">FT4 PC-tested</span> <span class="chip tx">TX locked</span></p>
+        <p>FT8 decodes real signals on the radio (tried on 40 m, where it heard the same stations as
+        a PC decoder). Touch a call on the waterfall to pick it; rows show who the call is to and
+        how far away. The FT8/FT4 key switches to FT4, which so far has only met synthesised
+        signals. CQ, REPLY and the contact sequencer are built and locked.</p>
+      </div>
+    </article>
+
+    <article class="feature reveal">
+      <button type="button" class="shot" data-full="img/digital-list.png" aria-label="Enlarge: the DIGITAL list">
+        <img src="img/digital-list.png" width="480" height="272" alt="MENU, DIGITAL: the list of digital-mode pages" loading="lazy"></button>
+      <div class="ftext">
+        <h3>A whole menu of receive modes</h3>
+        <p class="chips"><span class="chip on">Pages on radio</span> <span class="chip pc">Decoders PC-tested</span> <span class="chip rx">RX only</span></p>
+        <p>MENU &gt; DIGITAL holds WSPR, a CW decoder that follows the strongest tone, an RTTY
+        decoder for any shift and 45 to 100 baud, Feld Hell and SSTV (Martin M1/M2). The pages run
+        on the radio; most decoders are proven on recordings and synthetic audio so far, and SSTV
+        has not yet met a real signal.</p>
+      </div>
+    </article>
+
+    <article class="feature flip reveal">
+      <button type="button" class="shot" data-full="img/aprs.png" aria-label="Enlarge: the APRS page">
+        <img src="img/aprs.png" width="480" height="272" alt="The APRS page, waiting for stations" loading="lazy"></button>
+      <div class="ftext">
+        <h3>APRS and a packet mailbox</h3>
+        <p class="chips"><span class="chip on">Pages on radio</span> <span class="chip pc">PC-tested</span> <span class="chip tx">TX locked</span></p>
+        <p>A station list and a radar view with true distance and bearing, one touch from
+        144.390 MHz. A personal packet BBS on AX.25 connected mode monitors what it hears and keeps
+        mail on the card; answering calls stays locked until the bench checks are done.</p>
+      </div>
+    </article>
+
+    <article class="feature reveal">
+      <button type="button" class="shot" data-full="img/clock-world-map.png" aria-label="Enlarge: the CLOCK page">
+        <img src="img/clock-world-map.png" width="480" height="272" alt="The CLOCK page: world map with the gray line and the sun" loading="lazy"></button>
+      <div class="ftext">
+        <h3>A world clock that shows who you heard</h3>
+        <p class="chips"><span class="chip on">On radio</span></p>
+        <p>The gray line and the sun over a Natural Earth map, UTC and local time, and dots for the
+        FT8, FT4, WSPR and APRS stations you heard, plus digital-voice callers placed roughly by
+        their prefix.</p>
+      </div>
+    </article>
+
+    <article class="feature flip reveal">
+      <button type="button" class="shot" data-full="img/menu-page2.png" aria-label="Enlarge: MENU page 2">
+        <img src="img/menu-page2.png" width="480" height="272" alt="MENU page 2 with DV MEMORY, CS, PICTURE, GPS, DTMF, DIGITAL and SET" loading="lazy"></button>
+      <div class="ftext">
+        <h3>Menu pages filled in</h3>
+        <p class="chips"><span class="chip on">Most on radio</span> <span class="chip pc">some PC-tested</span></p>
+        <p>Memory channels and scan, a memo pad, every meter at once, an audio scope, receive
+        recording to WAV, Bluetooth headset choice, time and UTC offset, display and SD card
+        settings, and more. A nightly test presses through most of them on a real radio.</p>
+      </div>
+    </article>
+
+    <div class="cards">
+      <div class="card reveal">
+        <h3>Digital voice, from Open705</h3>
+        <p>D-STAR, DMR, YSF, P25, NXDN and M17, receive and transmit, are Open705's work. ShackBox
+        keeps them and adds per-mode receive filters. Not re-tested on ShackBox builds.</p>
+      </div>
+      <div class="card reveal">
+        <h3>D-STAR hotspot, receive only</h3>
+        <p>A DExtra link to a reflector over Wi-Fi, with a dashboard on the radio's web page.
+        <span class="chip pc">PC-tested</span> <span class="chip rx">RX only</span></p>
+      </div>
+      <div class="card reveal">
+        <h3>DTMF home automation</h3>
+        <p>Send <code>*PIN CODE #</code> from a handheld; the radio fires an HTTP or MQTT request.
+        DTMF goes out in the clear: never use it for locks or alarms. <span class="chip on">Page on radio</span></p>
+      </div>
+      <div class="card reveal">
+        <h3>Winlink pieces</h3>
+        <p>An ARDOP modem and a receive-only VARA HF monitor, tested on a computer.
+        <span class="chip pc">PC-tested</span> Not in the firmware yet.</p>
+      </div>
+      <div class="card reveal">
+        <h3>A transmit guard</h3>
+        <p>Band-plan allow-list, a 10% power ceiling, SWR fold-back and trip, time-out timer,
+        heartbeat, and PTT Lock at every power-up. Built and host-tested, <strong>not yet
+        bench-checked</strong>.</p>
+      </div>
+      <div class="card reveal">
+        <h3>A Rust library underneath</h3>
+        <p>Every mode is a small <code>no_std</code> Rust crate with host tests, written from public
+        specifications. No GPL code is copied.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="screens" class="sec" aria-labelledby="screens-h">
+  <div class="wrap">
+    <h2 id="screens-h" class="reveal">Screens</h2>
+    <p class="lead reveal">Screenshots taken from the radio's own 480 x 272 display. Pick one to see it
+    larger; use the arrow keys to move through them.</p>
+    <div class="carousel reveal" id="carousel">
+      <button type="button" class="nav-arrow prev" id="car-prev" aria-label="Previous screenshots">&#8249;</button>
+      <ul class="track" id="track">
+        <li><button type="button" class="shot" data-full="img/start-screen.png"><img src="img/start-screen.png" width="480" height="272" alt="Start screen" loading="lazy"></button><span>Start screen</span></li>
+        <li><button type="button" class="shot" data-full="img/main-screen-3d-scope.png"><img src="img/main-screen-3d-scope.png" width="480" height="272" alt="Main screen, 3D scope" loading="lazy"></button><span>Main screen, 3D scope</span></li>
+        <li><button type="button" class="shot" data-full="img/ft8.png"><img src="img/ft8.png" width="480" height="272" alt="FT8" loading="lazy"></button><span>FT8</span></li>
+        <li><button type="button" class="shot" data-full="img/wspr.png"><img src="img/wspr.png" width="480" height="272" alt="WSPR" loading="lazy"></button><span>WSPR</span></li>
+        <li><button type="button" class="shot" data-full="img/cw.png"><img src="img/cw.png" width="480" height="272" alt="CW decoder" loading="lazy"></button><span>CW decoder</span></li>
+        <li><button type="button" class="shot" data-full="img/rtty.png"><img src="img/rtty.png" width="480" height="272" alt="RTTY decoder" loading="lazy"></button><span>RTTY decoder</span></li>
+        <li><button type="button" class="shot" data-full="img/aprs.png"><img src="img/aprs.png" width="480" height="272" alt="APRS" loading="lazy"></button><span>APRS</span></li>
+        <li><button type="button" class="shot" data-full="img/bbs.png"><img src="img/bbs.png" width="480" height="272" alt="Packet BBS monitor" loading="lazy"></button><span>Packet BBS</span></li>
+        <li><button type="button" class="shot" data-full="img/hell.png"><img src="img/hell.png" width="480" height="272" alt="Feld Hell" loading="lazy"></button><span>Feld Hell</span></li>
+        <li><button type="button" class="shot" data-full="img/sstv.png"><img src="img/sstv.png" width="480" height="272" alt="SSTV receive" loading="lazy"></button><span>SSTV</span></li>
+        <li><button type="button" class="shot" data-full="img/home.png"><img src="img/home.png" width="480" height="272" alt="HOME, DTMF home automation" loading="lazy"></button><span>HOME (DTMF)</span></li>
+        <li><button type="button" class="shot" data-full="img/clock-world-map.png"><img src="img/clock-world-map.png" width="480" height="272" alt="CLOCK, world map" loading="lazy"></button><span>CLOCK</span></li>
+        <li><button type="button" class="shot" data-full="img/digital-list.png"><img src="img/digital-list.png" width="480" height="272" alt="The DIGITAL list" loading="lazy"></button><span>DIGITAL list</span></li>
+        <li><button type="button" class="shot" data-full="img/menu-page2.png"><img src="img/menu-page2.png" width="480" height="272" alt="MENU page 2" loading="lazy"></button><span>MENU page 2</span></li>
+      </ul>
+      <button type="button" class="nav-arrow next" id="car-next" aria-label="Next screenshots">&#8250;</button>
+    </div>
+  </div>
+</section>
+
+<section id="get" class="sec alt" aria-labelledby="get-h">
+  <div class="wrap">
+    <h2 id="get-h" class="reveal">Get it</h2>
+    <p class="lead reveal">Three ways to make the SD card. All of them need your own copy of Icom's
+    firmware, because two files on the card are made from it on your computer. ShackBox never
+    hosts or sends Icom's files.</p>
+
+    <div class="get-grid">
+      <div class="get big reveal">
+        <span class="tag">Easiest</span>
+        <h3>The web installer</h3>
+        <p>Pick Icom's package in your browser, and the page makes the card's files and writes them
+        to the card (Chrome or Edge) or gives you a zip. Nothing is uploaded: everything happens in
+        the tab, and it works offline once loaded.</p>
+        <a class="btn primary wide" href="install/">Open the web installer</a>
+      </div>
+      <div class="get reveal">
+        <h3>The release zip</h3>
+        <p>The card files, the setup tool and the guide in one download from GitHub Releases.</p>
+        <p class="soon" id="release-state"><strong>Coming soon:</strong> no public release has been
+        published yet.</p>
+        <a class="btn ghost wide" href="https://github.com/bwattendorf/ShackBox/releases">GitHub Releases</a>
+      </div>
+      <div class="get reveal">
+        <h3>The setup script</h3>
+        <p>From the unzipped release, <code>shackbox-setup</code> (Python 3.8 or newer) checks your
+        package, makes the files and writes the card, reading every file back.</p>
+        <pre><code>python3 shackbox-setup.py --package 705E140.dat --card E:\</code></pre>
+        <p class="small">Windows: double-click <code>shackbox-setup.bat</code>. Add
+        <code>--gui</code> for file pickers or <code>--dry-run</code> to only look.</p>
+        <a class="btn ghost wide" href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md">Step-by-step guide</a>
+      </div>
+    </div>
+
+    <h3 class="reveal" id="icom-h">Getting Icom's firmware from Icom</h3>
+    <p class="reveal">Download it only from Icom's own website. Check your radio's version first:
+    MENU &gt; SET &gt; Others &gt; Information &gt; Version.</p>
+    <div class="tabs reveal" id="fw-tabs">
+      <div role="tablist" aria-label="Radio model">
+        <button type="button" role="tab" id="tab-e" aria-controls="panel-e" aria-selected="true">Export radios (E)</button>
+        <button type="button" role="tab" id="tab-j" aria-controls="panel-j" aria-selected="false" tabindex="-1">Japanese radios (J)</button>
+      </div>
+      <div role="tabpanel" id="panel-e" aria-labelledby="tab-e" tabindex="0">
+        <ol class="howto">
+          <li>Open Icom's <a href="https://www.icomjapan.com/support/firmware_driver/">Firmware / Software
+          page</a> (icomjapan.com, Support).</li>
+          <li>Choose <strong>Search by Model name</strong>, type <strong>IC-705</strong> and search.</li>
+          <li>Open the IC-705 firmware entry, read Icom's terms, and download it.</li>
+          <li>Unzip the download. The file you need is <strong><code>705E140.dat</code></strong>
+          (version 1.40). Leave it unchanged and keep its name.</li>
+          <li>ShackBox knows version 1.40 only. Any other version is refused, because a hook for the
+          wrong version could stop the radio from starting. If Icom offers only a newer one, wait for
+          a ShackBox release that lists it.</li>
+        </ol>
+      </div>
+      <div role="tabpanel" id="panel-j" aria-labelledby="tab-j" tabindex="0" hidden>
+        <p class="warnbox"><strong>Untested.</strong> ShackBox has never been installed on a Japanese
+        radio. The tools build a card from <code>705J140.dat</code> 1.40 only when you say so
+        (a tick box in the web installer, <code>--japanese-untested</code> for the setup script).
+        Band limits, menus and the hook are unchecked on a J radio. Have a full backup.</p>
+        <ol class="howto">
+          <li>Open Icom Japan's <a href="https://www.icom.co.jp/support/personal/firmware_driver/" hreflang="ja">firmware
+          download page</a> (icom.co.jp, in Japanese).</li>
+          <li>Use the free-word search and type <strong>IC-705</strong>.</li>
+          <li>Open the IC-705 firmware entry, read Icom's terms, and download it.</li>
+          <li>Unzip it. The file you need is <strong><code>705J140.dat</code></strong> (version 1.40),
+          unchanged. Other Japanese versions are refused.</li>
+        </ol>
+      </div>
+    </div>
+    <p class="small reveal">Icom's terms allow its firmware for your own radio. The files made from it
+    (<code>FPGA.BIN</code> and <code>705SDB40.dat</code>) contain Icom's code: keep them for your
+    radio, never share them, and never use ones someone else made.</p>
+  </div>
+</section>
+
+<section id="safety" class="sec" aria-labelledby="safety-h">
+  <div class="wrap">
+    <h2 id="safety-h" class="reveal">Safety and status</h2>
+    <div class="safety">
+      <div class="sbox warn reveal">
+        <h3>It is a beta</h3>
+        <p>A card made by the web installer or <code>shackbox-setup</code> has not yet been tried on
+        a radio. The hook install itself is Open705's and has been done on real radios with
+        <code>705E140.dat</code>.</p>
+      </div>
+      <div class="sbox warn reveal">
+        <h3>Transmit is locked</h3>
+        <p>No ShackBox build has been bench-checked for transmit. ShackBox's own transmit features
+        (FT8 replies, the SWR sweep, DTMF send, the BBS, the hotspot's transmit) are locked, PTT
+        Lock is on at every power-up, and drive is held near 10%. You are the control operator.</p>
+      </div>
+      <div class="sbox reveal">
+        <h3>Back up first</h3>
+        <p>Installing the hook is the one risky moment: a power cut while the radio writes it can
+        leave a radio that only a flash programmer and a backup can bring back. Use a full battery
+        or a steady supply, and follow the backup steps in
+        <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md#0-back-up-first">INSTALL.md</a>.</p>
+      </div>
+      <div class="sbox reveal">
+        <h3>The way back to stock</h3>
+        <p>For one session, hold POWER at switch-on or take the card out. To remove the hook
+        completely, install Icom's official package again with MENU &gt; SET &gt; SD Card &gt;
+        Firmware Update. Calibration and stock settings were never changed.</p>
+      </div>
+      <div class="sbox reveal">
+        <h3>Not made by Icom</h3>
+        <p>ShackBox is an independent hobby project, not made, supported or endorsed by Icom. "Icom"
+        and "IC-705" are Icom's trademarks, used only to say which radio this runs on.</p>
+      </div>
+      <div class="sbox reveal">
+        <h3>Japanese radios: untested</h3>
+        <p>The tools can build a card from <code>705J140.dat</code> 1.40, but none has been
+        installed on a Japanese radio. A J beta tester with a backup is wanted.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq" class="sec alt" aria-labelledby="faq-h">
+  <div class="wrap narrow">
+    <h2 id="faq-h" class="reveal">Questions</h2>
+    <div class="faq reveal">
+      <details>
+        <summary>Does ShackBox replace Icom's firmware?</summary>
+        <p>No. Icom's firmware stays in the radio. ShackBox runs from the SD card when you start with a
+        short press of POWER; hold POWER, or take the card out, for Icom's firmware.</p>
+      </details>
+      <details>
+        <summary>Can it change my radio's calibration?</summary>
+        <p>ShackBox reads the calibration from the EEPROM but never writes it, and never writes the
+        radio's flash. The only change to the radio is the boot hook, which Icom's own package
+        removes again.</p>
+      </details>
+      <details>
+        <summary>Why do I need Icom's firmware file?</summary>
+        <p>The FPGA configuration (<code>FPGA.BIN</code>) and the hook package (<code>705SDB40.dat</code>)
+        are made from Icom's package. They contain Icom's code, so ShackBox cannot ship them: they are
+        made on your computer, from your own download, for your radio.</p>
+      </details>
+      <details>
+        <summary>Does the web installer upload my file?</summary>
+        <p>No. The page reads your file inside the browser tab and makes the card's files there. The
+        site has no server program, no tracking and no analytics, and its security policy only lets
+        it fetch its own files. Once it says the release files are loaded, you can go offline.</p>
+      </details>
+      <details>
+        <summary>Which SD card?</summary>
+        <p>microSD of 32 GB or less, formatted FAT32. The easiest way is to format it in the radio
+        under Icom's firmware: MENU &gt; SET &gt; SD Card &gt; Format (this erases it).</p>
+      </details>
+      <details>
+        <summary>Can I transmit with it?</summary>
+        <p>Not with ShackBox's own transmit features yet: they are locked until each has been tried at
+        low power into a dummy load with deviation and spectrum measured. Open705 reports its
+        digital-voice transmit working into a dummy load; ShackBox builds have not been re-tested.</p>
+      </details>
+      <details>
+        <summary>What does not work yet?</summary>
+        <p>From Open705's own limits: no CI-V or USB audio yet, and new Bluetooth devices must be
+        paired under the stock firmware first. Daylight saving is not automatic. Logbook and map
+        screens are planned. The README's roadmap lists the rest.</p>
+      </details>
+      <details>
+        <summary>Can I update without taking the card out?</summary>
+        <p>Yes, once ShackBox runs: Open705's update tool sends new files over USB or Wi-Fi, and a file
+        reaches the card only if its checksum and header are right. See INSTALL.md, step 6.</p>
+      </details>
+      <details>
+        <summary>Is it free? Can I sell it?</summary>
+        <p>It is free and open source. ShackBox's own code is MIT, but the firmware includes
+        digital-voice files whose licence forbids commercial use without their author's permission,
+        so the card files may not be sold or used commercially.</p>
+      </details>
+      <details>
+        <summary>I found a problem. Where do I report it?</summary>
+        <p>Open a <a href="https://github.com/bwattendorf/ShackBox/issues/new?template=finding.yml">finding</a>
+        on GitHub: which release, which radio version, what you did and what you saw, with the log
+        and a screenshot if you can. Leave out your callsign, location and serial numbers if you
+        prefer not to publish them.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section id="credits" class="sec" aria-labelledby="credits-h">
+  <div class="wrap">
+    <h2 id="credits-h" class="reveal">Credits and licences</h2>
+    <div class="credits">
+      <div class="reveal">
+        <h3>Built on Open705</h3>
+        <p>ShackBox is a fork of <a href="https://github.com/va3bpf/Open705">Open705 by va3bpf</a>
+        (MIT), which did the hard work: the SD-card start-up, its own DSP program, the drivers, the
+        main screen and the digital-voice modes. ShackBox keeps its copyright and licence notices.
+        Thank you, va3bpf.</p>
+      </div>
+      <div class="reveal">
+        <h3>And thanks to</h3>
+        <ul>
+          <li>SQ6EMM's IC-705 package decoder (MIT), used to read Icom's package</li>
+          <li>Atkinson Hyperlegible and Saira fonts on the radio (SIL Open Font License)</li>
+          <li>Natural Earth (public domain) for the world map</li>
+          <li>kgoba's ft8_lib (MIT) for the FT8 LDPC tables, ardopcf (MIT) as the ARDOP reference,
+          and whatthebaud's vara-by-ear (MIT) for the VARA monitor method</li>
+        </ul>
+      </div>
+      <div class="reveal">
+        <h3>The fine print</h3>
+        <ul>
+          <li><a href="https://github.com/bwattendorf/ShackBox/blob/master/LICENSE">LICENSE</a> (MIT)</li>
+          <li><a href="https://github.com/bwattendorf/ShackBox/blob/master/firmware/THIRD_PARTY_NOTICES.txt">THIRD_PARTY_NOTICES</a></li>
+          <li><a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/PROVENANCE.md">Where every outside piece comes from</a></li>
+          <li>No GPL code and no Icom code in the project.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p class="brand small-brand"><img src="assets/icon.svg" alt="" width="22" height="22"> <span>Shack<b>Box</b></span> <span id="foot-version"></span></p>
+    <ul class="foot-links">
+      <li><a href="https://github.com/bwattendorf/ShackBox">Source on GitHub</a></li>
+      <li><a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md">INSTALL.md</a></li>
+      <li><a href="install/">Web installer</a></li>
+      <li><a href="https://github.com/bwattendorf/ShackBox/issues/new?template=finding.yml">Report a finding</a></li>
+    </ul>
+    <p class="small">Icom and IC-705 are trademarks of Icom Inc. ShackBox is not affiliated with
+    Icom. This site has no tracking, no analytics and no cookies, and loads nothing from other sites.</p>
+  </div>
+</footer>
+
+<dialog id="lightbox" aria-label="Screenshot">
+  <figure>
+    <img id="lb-img" src="data:," alt="">
+    <figcaption id="lb-cap"></figcaption>
+  </figure>
+  <button type="button" class="lb-btn lb-prev" id="lb-prev" aria-label="Previous screenshot">&#8249;</button>
+  <button type="button" class="lb-btn lb-next" id="lb-next" aria-label="Next screenshot">&#8250;</button>
+  <button type="button" class="lb-close" id="lb-close" aria-label="Close">&times;</button>
+</dialog>
+</body>
+</html>
