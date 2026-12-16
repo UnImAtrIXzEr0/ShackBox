@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="How to reach the ShackBox project: findings and bugs, questions and ideas, and security reports.">
+<meta name="color-scheme" content="light dark">
+<title>Contact: ShackBox</title>
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/home.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/home.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="bar" id="top">
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="../" aria-label="ShackBox home">
+      <img src="../assets/icon.svg" alt="" width="28" height="28">
+      <span>Shack<b>Box</b></span>
+    </a>
+    <button type="button" class="menu-btn" aria-expanded="false" aria-controls="nav-links">
+      <span class="sr">Menu</span><span class="burger" aria-hidden="true"></span>
+    </button>
+    <ul id="nav-links" class="links">
+      <li><a href="../#how">How it works</a></li>
+      <li><a href="../#features">Features</a></li>
+      <li><a href="../#screens">Screens</a></li>
+      <li><a href="../#get">Get it</a></li>
+      <li><a href="../#safety">Safety</a></li>
+      <li><a href="../#faq">FAQ</a></li>
+      <li><a href="../#credits">Credits</a></li>
+      <li><a class="active" href="./" aria-current="page">Contact</a></li>
+    </ul>
+    <button type="button" class="theme-btn" id="theme-btn" aria-label="Colour theme" title="Colour theme">
+      <span class="theme-ico" aria-hidden="true"></span>
+    </button>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero hero-small" aria-labelledby="contact-h">
+  <div class="stars" aria-hidden="true"></div>
+  <div class="hero-in one">
+    <div class="hero-text">
+      <h1 id="contact-h">Contact</h1>
+      <p class="tagline">ShackBox is a small, free hobby project. Everything happens in the open on
+      GitHub, so the answer to your question can help the next person too.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="ways-h">
+  <div class="wrap">
+    <h2 id="ways-h" class="sr">Ways to reach the project</h2>
+    <div class="contact-grid">
+      <div class="get big">
+        <span class="tag">Most useful</span>
+        <h3>Report a bug or a finding</h3>
+        <p>Something wrong, missing or odd on the radio, in the installer, the setup tool or the
+        docs. The finding form asks for the details that help.</p>
+        <a class="btn primary wide" href="https://github.com/bwattendorf/ShackBox/issues/new?template=finding.yml">Open a finding on GitHub</a>
+      </div>
+      <div class="get">
+        <h3>Questions and ideas</h3>
+        <p>How do I..., would it be possible to..., which mode next: ask in GitHub Discussions.
+        Answers stay there for the next person.</p>
+        <a class="btn ghost wide" href="https://github.com/bwattendorf/ShackBox/discussions">GitHub Discussions</a>
+      </div>
+      <div class="get">
+        <h3>Security problems</h3>
+        <p>Please report anything that could hurt users (for example in the web installer, the
+        setup tool or the radio's network features) privately, not in a public issue, using
+        GitHub's "Report a vulnerability" form, or by email to
+        <a href="mailto:contact@shackbox.app">contact@shackbox.app</a>.</p>
+        <a class="btn ghost wide" href="https://github.com/bwattendorf/ShackBox/security/advisories/new">Report a vulnerability</a>
+      </div>
+    </div>
+
+    <div class="sbox email-box" id="contact-email">
+      <h3>Email</h3>
+      <p>For anything that does not fit on GitHub:
+      <a href="mailto:contact@shackbox.app">contact@shackbox.app</a>. GitHub is faster for bugs and
+      questions.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec alt" aria-labelledby="report-h">
+  <div class="wrap narrow">
+    <h2 id="report-h">What to put in a report</h2>
+    <ol class="howto big-list">
+      <li><strong>The build.</strong> The ShackBox release you installed (and the version lines at SET &gt; Others), and
+      the radio's own firmware version (MENU &gt; SET &gt; Others &gt; Information &gt; Version under
+      Icom's firmware). Say whether it is an export (E) or Japanese (J) radio.</li>
+      <li><strong>What you did.</strong> The screen or menu path, and the steps, in order, so someone
+      else can do the same.</li>
+      <li><strong>What happened</strong>, and what you expected instead. A screenshot
+      (<code>python3 tools/ic705_update.py --shot screen.png</code>) and the console log help a
+      lot.</li>
+    </ol>
+    <div class="warnbox">
+      <p><strong>Please do not post:</strong> your radio's serial number, EEPROM or flash backup
+      files (they hold your radio's calibration), Icom's firmware files or anything made from them
+      (<code>705E140.dat</code>, <code>705J140.dat</code>, <code>FPGA.BIN</code>,
+      <code>705SDB40.dat</code>), or Wi-Fi names and passwords from <code>WIFI.TXT</code>. Leave out
+      your callsign, grid locator and position if you would rather not publish them; N0CALL is fine
+      in examples.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p class="brand small-brand"><img src="../assets/icon.svg" alt="" width="22" height="22"> <span>Shack<b>Box</b></span> <span id="foot-version"></span></p>
+    <ul class="foot-links">
+      <li><a href="https://github.com/bwattendorf/ShackBox">Source on GitHub</a></li>
+      <li><a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md">INSTALL.md</a></li>
+      <li><a href="../install/">Web installer</a></li>
+      <li><a href="https://github.com/bwattendorf/ShackBox/issues/new?template=finding.yml">Report a finding</a></li>
+      <li><a href="./" aria-current="page">Contact</a></li>
+    </ul>
+    <p class="small">Email: <a href="mailto:contact@shackbox.app">contact@shackbox.app</a></p>
+    <p class="small">Icom and IC-705 are trademarks of Icom Inc. ShackBox is not affiliated with
+    Icom. This site has no tracking, no analytics and no cookies, and loads nothing from other sites.</p>
+  </div>
+</footer>
+</body>
+</html>
