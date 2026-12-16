@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Host test of tools/make_release.py: the easy-install archive holds what
+shackbox-setup and the guide need, and still refuses Icom's files.
+
+    python3 tools/test_make_release.py
+
+Made-up files only, in a temporary folder. Prints "test_make_release: N
+checks, M failed" as the other tests do.
+"""
+import contextlib
+import hashlib
+import io
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import make_release as M  # noqa: E402
+import release  # noqa: E402
+import test_release as TR  # noqa: E402
+
+checks = failed = 0
+
+
+def ok(cond, what):
+    global checks, failed
+    checks += 1
+    if not cond:
+        failed += 1
+        print("FAIL: " + what)
+
+
+write = TR.write
+
+GUIDE = (b"# Installing ShackBox {version}\n\n![The start screen](images/start-screen.png)\n\n"
+         b"See [the README](../README.md), [Icom](https://www.icomjapan.com/) and [step 3](#step-3).\n"
+         b"![Time](images/time-set.png) and again ![x](images/start-screen.png)\n")
+
+
+@contextlib.contextmanager
+def using(root):
+    """release.py's and make_release.py's inputs pointed at a made-up tree."""
+    card, tools, docs, readme = TR.tree(root)
+    extra = {n: write(root / "e" / n, b"extra " + n.encode()) for n in M.EXTRA_TOOLS}
+    setup = write(root / "s/shackbox_setup.py", b"#!/usr/bin/env python3\nprint('setup')\n")
+    guide = write(root / "docs/INSTALL.md", GUIDE)
+    for img in ("start-screen.png", "time-set.png"):
+        write(root / "docs/images" / img, b"\x89PNG fake " + img.encode())
+    saved_r = release.CARD_DEFAULT, release.TOOLS, release.DOCS, release.README
+    saved_m = M.SETUP, M.EXTRA_TOOLS, M.INSTALL_MD, M.DOCS_DIR
+    release.CARD_DEFAULT, release.TOOLS, release.DOCS, release.README = card, tools, docs, readme
+    M.SETUP, M.EXTRA_TOOLS, M.INSTALL_MD, M.DOCS_DIR = setup, extra, guide, root / "docs"
+    try:
+        yield card, tools, docs, extra, setup, guide
+    finally:
+        release.CARD_DEFAULT, release.TOOLS, release.DOCS, release.README = saved_r
+        M.SETUP, M.EXTRA_TOOLS, M.INSTALL_MD, M.DOCS_DIR = saved_m
+
+
+def run(argv):
+    err = io.StringIO()
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+        status = M.main(argv)
+    return status, err.getvalue()
+
+
+def main():
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        with using(root) as (card, tools, docs, extra, setup, guide):
+            out = root / "dist"
+            status, err = run(["--version", "0.5.0", "--out", str(out)])
+            z = out / "ShackBox-0.5.0.zip"
+            ok(status == 0 and z.is_file(), "a clean build: archive written (%s %s)" % (status, err))
+            zf = zipfile.ZipFile(z)
+            names = set(zf.namelist())
+            p = "ShackBox-0.5.0/"
+            want = {p + "IC-705/" + n for n in card} | {p + n for n in tools} | {p + n for n in docs}
+            want |= {p + n for n in extra}
+            want |= {p + n for n in ("shackbox-setup.py", "shackbox-setup.bat", "INSTALL.md", "INSTALL.txt",
+                                     "images/start-screen.png", "images/time-set.png", "SHA256SUMS.txt")}
+            ok(names == want, "archive's files: %s" % sorted(names ^ want))
+            ok(not any("FPGA" in n.upper() or n.upper().endswith(".DAT") for n in names), "no FPGA.BIN, no .dat")
+            ok(p + "README-INSTALL.txt" not in names, "the guide is INSTALL.md/.txt, not the old README-INSTALL")
+            for n in ("tools/decoder/LICENSE", "tools/hook/make_dat.py", "tools/hook/hook.bin",
+                      "tools/hook/hook_diag.bin", "tools/dsp_split.py", "THIRD_PARTY_NOTICES.txt", "LICENSE.txt"):
+                ok(p + n in names, "%s in the archive" % n)
+            ok(zf.read(p + "shackbox-setup.py") == setup.read_bytes(), "shackbox-setup.py is tools/shackbox_setup.py")
+            md = zf.read(p + "INSTALL.md").decode()
+            ok(md.startswith("# Installing ShackBox 0.5.0"), "INSTALL.md: version filled in")
+            txt = zf.read(p + "INSTALL.txt").decode()
+            ok("[picture: images/start-screen.png: The start screen]" in txt, "INSTALL.txt: pictures written out")
+            ok("Icom (https://www.icomjapan.com/)" in txt and "step 3" in txt and "](#" not in txt,
+               "INSTALL.txt: links written out")
+            ok("\r\n" in txt, "INSTALL.txt: Windows line ends, for Notepad")
+            bat = zf.read(p + "shackbox-setup.bat").decode()
+            ok("shackbox-setup.py" in bat and "\r\n" in bat, "shackbox-setup.bat starts the setup")
+            lines = zf.read(p + "SHA256SUMS.txt").decode().splitlines()
+            listed = {ln.split("  ", 1)[1]: ln.split("  ", 1)[0] for ln in lines}
+            ok(set(listed) == {n[len(p):] for n in names} - {"SHA256SUMS.txt"}, "SHA256SUMS.txt lists every file")
+            ok(all(hashlib.sha256(zf.read(p + n)).hexdigest() == h for n, h in listed.items()),
+               "SHA256SUMS.txt: every hash matches")
+            ok(listed.get("IC-705/APP.BIN") == hashlib.sha256(card["APP.BIN"].read_bytes()).hexdigest(),
+               "SHA256SUMS.txt: IC-705/APP.BIN as shackbox-setup reads it")
+            info = zf.getinfo(p + "shackbox-setup.py")
+            ok((info.external_attr >> 16) & 0o111, "shackbox-setup.py is executable in the archive")
+            first = zf.read(p + "IC-705/APP.BIN")
+            status, _ = run(["--version", "0.5.0", "--out", str(root / "dist-again")])
+            ok((root / "dist-again/ShackBox-0.5.0.zip").read_bytes() == z.read_bytes(),
+               "the same inputs make the same archive")
+            ok(first == card["APP.BIN"].read_bytes(), "APP.BIN copied as it is")
+
+            # the Icom refusals still apply, to every kind of file in it
+            out2 = root / "dist2"
+            fpga = write(root / "x/FPGA.BIN", b"\xff" * 64)
+            status, err = run(["--version", "0.5.0", "--add", str(fpga), "--out", str(out2)])
+            ok(status == 2 and "Icom's" in err and not out2.exists(), "--add FPGA.BIN: refused, nothing written")
+            bc = root / "build/card/IC-705"
+            for n, f in card.items():
+                write(bc / n, f.read_bytes())
+            write(bc / "FPGA.BIN", b"\xff" * 64)
+            write(bc / "Firmware/705SDB40.dat", release.ICOM_PACKAGE_MAGIC + bytes(64))
+            status, err = run(["--version", "0.5.0", "--card", str(bc), "--out", str(out2)])
+            ok(status == 2 and "FPGA.BIN" in err and "705SDB40.dat" in err and not out2.exists(),
+               "--card build/card/IC-705 with FPGA.BIN and the hook package: refused")
+            # Icom's package passed off as one of the new pieces
+            for key, holder in (("tools/eeprom_backup.py", M.EXTRA_TOOLS), ("tools/hook/hook_diag.bin", M.EXTRA_TOOLS)):
+                good = holder[key]
+                holder[key] = write(root / "y" / Path(key).name, release.ICOM_PACKAGE_MAGIC + bytes(80))
+                status, err = run(["--version", "0.5.0", "--out", str(out2)])
+                ok(status == 2 and "starts as an Icom update package" in err and not out2.exists(),
+                   "a package as %s: refused (%s)" % (key, err.strip()[:200]))
+                holder[key] = good
+            saved = M.SETUP
+            M.SETUP = write(root / "y/setup.py", release.ICOM_PACKAGE_MAGIC + bytes(80))
+            status, err = run(["--version", "0.5.0", "--out", str(out2)])
+            ok(status == 2 and "shackbox-setup.py" in err, "a package as shackbox-setup.py: refused")
+            M.SETUP = saved
+            img = root / "docs/images/time-set.png"
+            keep = img.read_bytes()
+            image = bytearray(b"\xff" * release.FLASH_IMAGE)
+            image[0x180000:0x180008] = b"30001010"
+            img.write_bytes(bytes(image))
+            status, err = run(["--version", "0.5.0", "--out", str(out2)])
+            ok(status == 2 and "image of the DSP/FPGA flash" in err, "a flash image as a picture: refused")
+            img.write_bytes(keep)
+            # pieces missing, or too big
+            hd = M.EXTRA_TOOLS["tools/hook/hook_diag.bin"]
+            hd.rename(hd.with_name("away"))
+            status, err = run(["--version", "0.5.0", "--out", str(out2)])
+            ok(status == 2 and "hook_diag.bin: missing" in err, "no hook_diag.bin: refused")
+            hd.with_name("away").rename(hd)
+            big = hd.read_bytes()
+            hd.write_bytes(bytes(release.HOOK_MAX + 1))
+            status, err = run(["--version", "0.5.0", "--out", str(out2)])
+            ok(status == 2 and "more than the hook's room" in err, "a hook_diag.bin too big: refused")
+            hd.write_bytes(big)
+            img.rename(img.with_name("away.png"))
+            status, err = run(["--version", "0.5.0", "--out", str(out2)])
+            ok(status == 2 and "images/time-set.png: missing" in err, "a picture INSTALL.md shows is missing: refused")
+            img.with_name("away.png").rename(img)
+            status, _ = run(["--out", str(out2)])
+            ok(status == 1, "no --version: usage error")
+            ok(not out2.exists(), "no archive from any refused run")
+
+        ok(M.images_of("![a](images/x.png) ![b](images/x.png) ![c](images/y.jpg)") == ["images/x.png", "images/y.jpg"],
+           "images_of: each picture once")
+
+    print("test_make_release: %d checks, %d failed" % (checks, failed))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
