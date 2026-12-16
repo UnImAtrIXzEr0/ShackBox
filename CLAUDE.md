@@ -452,6 +452,21 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   default if it is bad. Ship the default and Wires-X-style looks as themes
   made with the same tool.
 
+- Portability to other radios (added 2026-12-16, Bruce's request): Bruce,
+  Nick and John want ShackBox on mobile rigs next: the IC-7100 (which they
+  own; two processors, with an STM32 in the control head and a Windows EXE
+  updater) and later its successor, the IC-7110 (announced; HF to 430 MHz,
+  4.3-inch touchscreen; no release date yet). Keep the radio-independent
+  parts (mode crates, decoders, logbook, maps, menus, themes, language
+  packs, the SD card layout, the web page, the transmit switch, power cap,
+  SWR trip and watchdog logic) apart from a thin per-radio layer (drivers,
+  screen size, keys and dials, audio and transmit paths, band tables,
+  boot/update method). New code should go through that layer rather than
+  call Open705 or IC-705 specifics directly, so a new radio needs new
+  drivers and a screen layout, not a rewrite. Themes must allow other
+  screen sizes. Document the per-radio interface in docs/PORTING.md when it
+  takes shape.
+
 ## Release must-pass (before ShackBox goes public)
 
 - **Japanese IC-705 compatibility** (added 2026-12-16, Bruce: must pass, not
