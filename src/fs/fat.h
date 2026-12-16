@@ -17,6 +17,10 @@ int fat_write(uint32_t dir, const char *name, const uint8_t *data, uint32_t size
               uint16_t date, uint16_t time);
 /* Delete file @name from @dir; E_NOFILE if there is none. */
 int fat_delete(uint32_t dir, const char *name);
+/* Directory @name in @dir: made (one cluster; it holds what fits in it),
+ * or found if there is one; its first cluster into *@cluster. E_UNUSABLE
+ * if a file has the name. */
+int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint32_t *cluster);
 /* A file written in parts, bigger than RAM holds: fat_stream_add() each
  * part (4-byte aligned; all but the last a whole number of clusters: a
  * multiple of 64 KB is), then fat_stream_end() names it, replacing a file

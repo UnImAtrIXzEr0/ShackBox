@@ -626,6 +626,79 @@ void fat_stream_cancel(struct fat_stream *s)
     s->first = s->last = s->size = 0;
 }
 
+/* A directory: one cluster, zeroed, with its "." and ".." entries, then
+ * its entry in @dir. Power lost before that entry is written leaves a
+ * lost cluster only. */
+int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint32_t *cluster)
+{
+    static uint8_t blank[512] __attribute__((aligned(4)));
+    char n83[11];
+    uint32_t c, lba, size;
+    int index, found, r;
+    uint8_t *e;
+
+    if (!fat_find_in(dir, name, 1, cluster, &size))
+        return 0;                       /* there already */
+    name83(name, n83);
+    if ((r = dir_slot(dir, n83, &lba, &index, &found)))
+        return r;
+    if (found)
+        return E_UNUSABLE;              /* a file has the name */
+    if ((r = alloc(0, &c)) || (r = write_back()))
+        return r;
+    cache_valid = 0;                    /* sec[] is the first sector's now, not a cache */
+    for (uint32_t i = 1; i < v.spc; i++)
+        if ((r = write_run(cluster_lba(c) + i, 1, blank)))
+            goto fail;
+    memset(sec, 0, sizeof sec);
+    for (int k = 0; k < 2; k++) {       /* "." itself, ".." the parent (0: the root) */
+        uint32_t to = k ? dir : c;
+
+        e = sec + 32 * k;
+        memset(e, ' ', 11);
+        e[0] = '.';
+        if (k)
+            e[1] = '.';
+        e[11] = 0x10;
+        put16(e + 14, time);
+        put16(e + 16, date);
+        put16(e + 18, date);
+        put16(e + 20, v.fat32 ? to >> 16 : 0);
+        put16(e + 22, time);
+        put16(e + 24, date);
+        put16(e + 26, to);
+    }
+    if ((r = write_run(cluster_lba(c), 1, sec)) || (r = read_sector(lba)))
+        goto fail;
+    e = sec + 32 * index;
+    memset(e, 0, 32);
+    memcpy(e, n83, 11);
+    e[11] = 0x10;                       /* a directory, size 0 */
+    put16(e + 14, time);
+    put16(e + 16, date);
+    put16(e + 18, date);
+    put16(e + 20, v.fat32 ? c >> 16 : 0);
+    put16(e + 22, time);
+    put16(e + 24, date);
+    put16(e + 26, c);
+    dirty = 1;
+    if ((r = write_back()))
+        goto fail;
+    *cluster = c;
+    if (v.fsinfo_lba && !(r = read_sector(v.fsinfo_lba)) &&
+        le32(sec) == 0x41615252u && le32(sec + 484) == 0x61417272u) {
+        put32(sec + 488, 0xFFFFFFFFu);  /* free count: unknown */
+        dirty = 1;
+    }
+    return write_back();
+
+fail:
+    cache_valid = 0;
+    free_chain(c);
+    write_back();
+    return r;
+}
+
 void fat_size(uint32_t *clusters, uint32_t *cluster_bytes)
 {
     *clusters = v.clusters;

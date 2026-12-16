@@ -48,6 +48,8 @@
 #include "memory.h"
 #include "mpad.h"
 #include "sdcard.h"
+#include "audio_ui.h"
+#include "rec.h"
 #include "call_ui.h"
 #include "dsp_files.h"
 #include "display.h"
@@ -279,6 +281,8 @@ static void audio_sample(int16_t s)
     ft8_rx_sample(s);
     dig_rx_sample(s);
     aprs_rx_sample(s);
+    audio_ui_sample(s);                 /* MENU > AUDIO */
+    rec_sample(s);                      /* MENU > RECORD */
 }
 
 static void info(void)
@@ -302,6 +306,7 @@ void app_switch_off(void)
         wifi_file_poll();               /* a Wi-Fi change not yet on the card */
         memory_flush();                 /* a memory channel just written */
         mpad_flush();                   /* ... or a memo */
+        rec_flush();                    /* a recording: ended and kept */
     }
     for (int i = 0; i < LCD_W * LCD_H; i++)
         FB[i] = 0;
@@ -318,6 +323,7 @@ void app_leaving(void)
     wifi_file_poll();
     memory_flush();
     mpad_flush();
+    rec_flush();
 }
 
 static void power_task(void *arg)
@@ -447,6 +453,7 @@ static void card_poll(void)
     memory_poll();
     mpad_poll();
     sdcard_poll();                      /* SET > SD Card's jobs */
+    rec_poll();                         /* MENU > RECORD: the recording to the card */
 }
 
 

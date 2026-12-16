@@ -32,6 +32,8 @@
 #include "station_ui.h"
 #include "conn_ui.h"
 #include "tone_ui.h"
+#include "audio_ui.h"
+#include "rec_ui.h"
 #include "keys.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -251,7 +253,7 @@ static void on_icon_draw(lv_event_t *e)
 
 /* ------------------------------------------------------------ what the pages hold */
 
-enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD };
+enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD, A_AUDIO, A_RECORD };
 
 struct tile_def {
     const char *name;
@@ -260,9 +262,9 @@ struct tile_def {
 };
 
 static const struct tile_def menu_tiles[2][10] = {
-    { { "SCOPE", I_SCOPE, A_SCOPE }, { "AUDIO", I_AUDIO, A_NONE }, { "VOICE", I_VOICE, A_NONE },
+    { { "SCOPE", I_SCOPE, A_SCOPE }, { "AUDIO", I_AUDIO, A_AUDIO }, { "VOICE", I_VOICE, A_NONE },
       { "METER", I_METER, A_METER }, { "SWR", I_SWR, A_SWR }, { "MEMORY", I_MEMORY, A_MEMORY },
-      { "SCAN", I_SCAN, A_SCAN }, { "MPAD", I_MPAD, A_MPAD }, { "RECORD", I_RECORD, A_NONE },
+      { "SCAN", I_SCAN, A_SCAN }, { "MPAD", I_MPAD, A_MPAD }, { "RECORD", I_RECORD, A_RECORD },
       { "SET", I_SET, A_SET } },
     { { "DV MEMORY", I_DVMEM, A_NONE }, { "CS", I_CS, A_NONE }, { "CD", I_CD, A_HISTORY },
       { "DV A-RPLY", I_REPLY, A_NONE }, { "DV GW", I_GW, A_NONE }, { "PICTURE", I_PICTURE, A_NONE },
@@ -311,7 +313,7 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 /* ------------------------------------------------------------ the pages */
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
-            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN };
+            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI)
 
@@ -403,6 +405,8 @@ static void act(enum act a, const char *name)
     case A_METER: want(P_METER); break;
     case A_SWR: want(P_SWR); break;
     case A_MPAD: want(P_MPAD); break;
+    case A_AUDIO: want(P_AUDIO); break;
+    case A_RECORD: want(P_REC); break;
     default:
         lv_snprintf(t, sizeof t, "%s: not yet", name);
         menu_ui_note(t);
@@ -563,6 +567,18 @@ static void build_aprs(void)
 {
     pg.root = frame(0, "APRS");
     aprs_ui_build(pg.root, BAR_H, digi_exit);
+}
+
+static void build_audio(void)
+{
+    pg.root = frame(0, "AUDIO");
+    audio_ui_build(pg.root, BAR_H, mem_exit);           /* back to MENU, as MEMORY */
+}
+
+static void build_rec(void)
+{
+    pg.root = frame(0, "RECORD");
+    rec_ui_build(pg.root, BAR_H, mem_exit);             /* back to MENU, as MEMORY */
 }
 
 static void build_ft8(void)
@@ -983,6 +999,8 @@ int menu_ui_input(const struct input_event *e)
                 refcal_ui_dial(counts / 4);
             else if (pg.at == P_MEM)
                 memory_ui_dial(counts / 4);
+            else if (pg.at == P_REC)
+                rec_ui_dial(counts / 4);
             else if (IS_LIST(pg.at))
                 list_move(counts / 4);
         }
@@ -1028,7 +1046,7 @@ int menu_ui_input(const struct input_event *e)
         else if (pg.at == P_GPS || pg.at == P_DIGI)
             want(P_MENU2);
         else if (pg.at == P_MEM || pg.at == P_SCAN || pg.at == P_METER || pg.at == P_SWR ||
-                 pg.at == P_MPAD)
+                 pg.at == P_MPAD || pg.at == P_AUDIO || pg.at == P_REC)
             want(P_MENU1);
         else if (pg.at == P_SET)
             want(P_MENU1);
@@ -1109,6 +1127,10 @@ void menu_ui_update(int dv)
             log_ui_closed();
         if (pg.at == P_STATION)
             station_ui_closed();
+        if (pg.at == P_AUDIO)
+            audio_ui_closed();
+        if (pg.at == P_REC)
+            rec_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1160,6 +1182,10 @@ void menu_ui_update(int dv)
                 build_log();
             else if (pg.at == P_STATION)
                 build_station();
+            else if (pg.at == P_AUDIO)
+                build_audio();
+            else if (pg.at == P_REC)
+                build_rec();
             else
                 build_list(pg.at);
         }
@@ -1210,4 +1236,8 @@ void menu_ui_update(int dv)
         log_ui_update();
     if (pg.at == P_STATION)
         station_ui_update();
+    if (pg.at == P_AUDIO)
+        audio_ui_update();
+    if (pg.at == P_REC)
+        rec_ui_update();
 }

@@ -162,6 +162,35 @@ static void test_volume(const char *file, const char *mkfs, int kbytes, const ch
     CHECK_EQ(fat_mount(), 0);
     CHECK(holds("HELLO.TXT", 10));
 
+    /* a directory, one in it, and files in them; made again: the same one */
+    {
+        uint32_t d, d2, sub, again, f;
+
+        free0 = free_now();
+        CHECK_EQ(fat_mkdir(0, "IC-705", DATE, 0, &d), 0);
+        CHECK(d >= 2);
+        CHECK_EQ(free_now(), free0 - 1);
+        CHECK_EQ(fat_find_in(0, "IC-705", 1, &f, &size), 0);
+        CHECK_EQ(f, d);
+        CHECK_EQ(fat_mkdir(0, "ic-705", DATE, 0, &again), 0);
+        CHECK_EQ(again, d);
+        CHECK_EQ(free_now(), free0 - 1);
+        CHECK_EQ(fat_mkdir(d, "REC", DATE, 0, &sub), 0);
+        CHECK(sub != d);
+        CHECK_EQ(fat_write(sub, "REC00001.WAV", data, 10, DATE, 0), 0);
+        CHECK_EQ(fat_find_in(sub, "REC00001.WAV", 0, &f, &size), 0);
+        CHECK_EQ(size, 10);
+        CHECK_EQ(fat_write(sub, "EMPTY.WAV", data, 0, DATE, 0), 0);    /* a name kept, no data */
+        CHECK_EQ(fat_find_in(sub, "EMPTY.WAV", 0, &f, &size), 0);
+        CHECK_EQ(size, 0);
+        listed = 0;
+        CHECK_EQ(fat_dir(sub, count_entry, "REC00001.WAV"), 0);
+        CHECK_EQ(listed, 1);
+        CHECK_EQ(fat_mkdir(0, "HELLO.TXT", DATE, 0, &d2), E_UNUSABLE);  /* a file's name */
+        CHECK(holds("HELLO.TXT", 10));
+        CHECK(fsck(file));
+    }
+
     /* files until the directory is full: the error, and nothing broken */
     for (n = 0; n < 2000 && !(r = fat_write(0, (format(name, sizeof name, "F%d.DAT", n), name),
                                             data, 10, DATE, 0)); n++)
