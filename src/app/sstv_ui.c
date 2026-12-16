@@ -208,7 +208,7 @@ void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     l = text_at(&ui_font_semi_12, UI_AMBER, INFO_X, 170);
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(l, INFO_W);
-    lv_label_set_text(l, "Martin M1/M2; not yet checked on a real signal. TX locked (bench check first)");
+    lv_label_set_text(l, "Martin M1/M2, PD50-PD290; not yet checked on a real signal. TX locked (bench check first)");
     v.status = text_at(&ui_font_semi_12, UI_DIM, 8, STATUS_Y);
     lv_label_set_long_mode(v.status, LV_LABEL_LONG_DOT);
     lv_obj_set_width(v.status, KEYS_X - 12);
@@ -303,7 +303,7 @@ void sstv_ui_update(void)
     static const uint32_t state_colour[] = { UI_DIM, UI_GREEN, UI_CYAN, UI_AMBER, UI_CYAN };
     const char *problem;
     char t[96];
-    int x, st;
+    int x, st, rows;
 
     if (!v.root)
         return;
@@ -317,17 +317,18 @@ void sstv_ui_update(void)
     st = v.s.state >= 0 && v.s.state <= SSTV_S_FILE ? v.s.state : SSTV_S_WAIT;
     set_text(v.state, v.s.on ? state_name[st] : "STARTING");
     set_colour(v.state, state_colour[st]);
-    if (v.s.mode == 1 || v.s.mode == 2)
-        lv_snprintf(t, sizeof t, "Martin M%d", v.s.mode);
+    if (*sstv_rx_mode_name(v.s.mode))
+        lv_snprintf(t, sizeof t, "%s", sstv_rx_mode_name(v.s.mode));
     else
         lv_snprintf(t, sizeof t, "%s", st == SSTV_S_FILE ? "" : "VIS: none yet");
     set_text(v.vis, t);
+    rows = v.s.rows > 0 ? v.s.rows : SSTV_H;
     if (st == SSTV_S_FILE)
         t[0] = 0;
     else if (v.s.missed)
-        lv_snprintf(t, sizeof t, "Line %d of 256, %d lost", v.s.line, v.s.missed);
+        lv_snprintf(t, sizeof t, "Line %d of %d, %d lost", v.s.line, rows, v.s.missed);
     else
-        lv_snprintf(t, sizeof t, "Line %d of 256", v.s.line);
+        lv_snprintf(t, sizeof t, "Line %d of %d", v.s.line, rows);
     set_text(v.line, t);
     lv_snprintf(t, sizeof t, "Audio %d dB", (v.s.level10 - 5) / 10);
     set_text(v.level, t);
@@ -373,13 +374,13 @@ void sstv_ui_update(void)
         else if (!v.s.on)
             lv_snprintf(t, sizeof t, "Starting the decoder");
         else if (st == SSTV_S_RX && v.s.seconds)
-            lv_snprintf(t, sizeof t, "Receiving: about %d s left", v.s.seconds * (SSTV_H - v.s.line) / SSTV_H);
+            lv_snprintf(t, sizeof t, "Receiving: about %d s left", v.s.seconds * (rows - v.s.line) / rows);
         else if (st == SSTV_S_LOST)
             lv_snprintf(t, sizeof t, "The signal's sync was lost: listening for the next VIS");
         else if (st == SSTV_S_DONE)
             lv_snprintf(t, sizeof t, "Picture done: listening for the next VIS");
         else
-            lv_snprintf(t, sizeof t, "Listening for a Martin M1 or M2 VIS header");
+            lv_snprintf(t, sizeof t, "Listening for a VIS header: Martin M1/M2, PD50-PD290");
     }
     set_text(v.status, t);
 }

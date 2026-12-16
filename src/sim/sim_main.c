@@ -216,6 +216,24 @@ static void tenth(void)
         menu_ui_note(t);
 }
 
+/* the receive audio from a file (script line "audio FILE"): 16-bit
+ * little-endian mono at 16 kHz, the feed's own rate, in place of the
+ * made-up audio until it ends; 0 none */
+static FILE *audio_file;
+
+static int16_t next_sample(uint32_t i, int32_t utc)
+{
+    uint8_t b[2];
+
+    if (audio_file) {
+        if (fread(b, 1, 2, audio_file) == 2)
+            return (int16_t)(b[0] | b[1] << 8);
+        fclose(audio_file);
+        audio_file = 0;
+    }
+    return sim_audio_sample(i, utc < 0 ? -1 : (int)(utc + i / 16));
+}
+
 void sim_step(void)
 {
     inputs();
@@ -230,7 +248,7 @@ void sim_step(void)
         int32_t utc = ft8_rx_utc_ms();
 
         for (uint32_t i = 0; i < 80; i++)
-            audio_sample(sim_audio_sample(i, utc < 0 ? -1 : (int)(utc + i / 16)));
+            audio_sample(next_sample(i, utc));
     }
     sim_tasks_run();
     sim_ms += 5;
@@ -348,6 +366,18 @@ int sim_command(char *line)
         if (argc == 3)
             radio_want_scope_fix = same_text(argv[2], "FIX");
         sim_run(20);
+        return 0;
+    }
+    if (same_text(argv[0], "audio") && argc == 2) {   /* audio pd120.raw, or audio off */
+        if (audio_file)
+            fclose(audio_file);
+        audio_file = 0;
+        if (same_text(argv[1], "off"))
+            return 0;
+        if (!(audio_file = fopen(argv[1], "rb"))) {
+            fprintf(stderr, "sim: audio: %s not opened\n", argv[1]);
+            return -1;
+        }
         return 0;
     }
     if (same_text(argv[0], "echo")) {
