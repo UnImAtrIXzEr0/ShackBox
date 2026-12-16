@@ -13,6 +13,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_FAULT] = "transmit fault (latched)",
     [TXG_TIME_OUT] = "time-out timer",
     [TXG_HOT] = "PA temperature",
+    [TXG_NO_OPERATOR] = "no operator: touch a key",
 };
 
 const char *tx_guard_why_text(int why)
@@ -177,6 +178,66 @@ static volatile struct {
 static volatile int tot_min = TX_GUARD_TOT_DEFAULT;
 static volatile int ptt_lock = 1;       /* on at power-on */
 
+/* the automatic-transmit watchdog: the radio task's alone, but for
+ * @touch, counted by any task (one word, so no lock) */
+static volatile struct {
+    unsigned touch, touch_seen;         /* tx_guard_operator's count, the last taken */
+    uint32_t idle_ms;                   /* since the last touch taken */
+} au;
+static volatile int auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
+
+static uint32_t add_sat(uint32_t a, uint32_t b)
+{
+    return a + b < a ? 0xFFFFFFFFu : a + b;
+}
+
+int tx_guard_auto_min(void)
+{
+    return auto_min;
+}
+
+void tx_guard_set_auto_min(int min)
+{
+    auto_min = min <= 0 ? TX_GUARD_AUTO_MIN_DEFAULT : min > TX_GUARD_AUTO_MIN_MAX ? TX_GUARD_AUTO_MIN_MAX : min;
+}
+
+void tx_guard_operator(void)
+{
+    au.touch++;
+}
+
+/* a touch since the last look: the time starts again */
+static void take_touch(void)
+{
+    unsigned t = au.touch;
+
+    if (t == au.touch_seen)
+        return;
+    au.touch_seen = t;
+    au.idle_ms = 0;
+}
+
+void tx_guard_clock(uint32_t ms)
+{
+    take_touch();
+    au.idle_ms = add_sat(au.idle_ms, ms);
+}
+
+uint32_t tx_guard_idle_ms(void)
+{
+    return au.idle_ms;
+}
+
+/* TXG_OK, or why the automatic kind @src may not key now */
+static int auto_check(int src)
+{
+    (void)src;
+    take_touch();
+    if (au.idle_ms >= (uint32_t)auto_min * 60000u)
+        return TXG_NO_OPERATOR;
+    return TXG_OK;
+}
+
 int tx_guard_latched(void)
 {
     if (st.fault)
@@ -249,6 +310,8 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
 {
     int why = (src == TXG_SRC_MIC || src == TXG_SRC_BT) && ptt_lock ? TXG_PTT_LOCK : tx_guard_latched();
 
+    if (why == TXG_OK && TXG_SRC_AUTOMATIC(src))
+        why = auto_check(src);
     if (why == TXG_OK)
         why = tx_guard_freq(hz, mode, digital);
     if (why != TXG_OK)
@@ -270,6 +333,8 @@ void tx_guard_keyed(int on)
 
 void tx_guard_ptt(int held)
 {
+    if (held && !st.ptt)
+        tx_guard_operator();            /* a press: a touch (held down is not a new one) */
     st.ptt = held != 0;
     if (!held && !st.keyed)
         st.tot_latch = 0;               /* as stock's: let go, and it may key again */
@@ -477,6 +542,9 @@ void tx_guard_init(void)
     tot_min = TX_GUARD_TOT_DEFAULT;
     st.seen = st.beats;
     ptt_lock = 1;
+    au.touch_seen = au.touch;           /* power-on: a press of POWER, a touch */
+    au.idle_ms = 0;
+    auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
     note.seq = note.shown = 0;
     note.text[0] = 0;
 }

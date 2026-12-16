@@ -271,6 +271,9 @@ static void guard_state(void)
         tx_guard_latched() == TXG_OK ? "no" : tx_guard_why_text(tx_guard_latched()),
         tx_guard_folded() ? "folded back to MIN" : "normal", TX_GUARD_POWER_MAX_PCT,
         tx_guard_expert() ? "on" : "off", tx_guard_ptt_lock() ? "on" : "off", tx_guard_tot_min());
+    say("automatic TX: %s; last touch %lu s ago, stops at %d min (docs/TX_WATCHDOG.md)\n",
+        tx_guard_idle_ms() >= (uint32_t)tx_guard_auto_min() * 60000u ? "stopped, touch a key" : "armed",
+        (unsigned long)(tx_guard_idle_ms() / 1000), tx_guard_auto_min());
 }
 
 /* raw drive and bias: only in expert mode, and only from USB */

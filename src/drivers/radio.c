@@ -2291,6 +2291,20 @@ static int tx_poll(void)
 
     tx_guard_ptt(ptt_down);
     tx_guard_beat();                    /* the transmit owner is alive (tx_guard_watch) */
+    {   /* the automatic-transmit watchdog's clock: ms since the last poll */
+        static uint32_t clk_at, clk_frac;
+        static int clk_started;
+        uint32_t d;
+
+        if (!clk_started) {
+            clk_at = now;
+            clk_started = 1;
+        }
+        d = now - clk_at + clk_frac;
+        clk_at = now;
+        clk_frac = d % TICKS_PER_MS;
+        tx_guard_clock(d / TICKS_PER_MS);
+    }
 
     if (ptt == 1 && want < 0 && !radio_tx.on) {
         want = 1;                       /* kept going while held (tx_open) */

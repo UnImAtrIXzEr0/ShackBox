@@ -733,6 +733,109 @@ static void swr_fast(void)
     tx_guard_init();
 }
 
+#define FT8_HZ MHZ(14.074)
+#define FT8_OK() (tx_guard_may_key(TXG_SRC_FT8, FT8_HZ, RADIO_USB, 1) == TXG_OK)
+
+/* Automatic transmit stops once the operator has touched nothing (key,
+ * touch, dial, PTT press) for tx_guard_auto_min() minutes */
+static void operator_budget(void)
+{
+    char t[64];
+
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_auto_min(), TX_GUARD_AUTO_MIN_DEFAULT);
+    CHECK_EQ(TX_GUARD_AUTO_MIN_DEFAULT, 10);
+    tx_guard_set_auto_min(0);
+    CHECK_EQ(tx_guard_auto_min(), 10);
+    tx_guard_set_auto_min(90);
+    CHECK_EQ(tx_guard_auto_min(), TX_GUARD_AUTO_MIN_MAX);
+    CHECK_EQ(TX_GUARD_AUTO_MIN_MAX, 60);
+    tx_guard_set_auto_min(-5);
+    CHECK_EQ(tx_guard_auto_min(), 10);
+    tx_guard_set_auto_min(1);
+    CHECK_EQ(tx_guard_auto_min(), 1);
+    tx_guard_set_auto_min(10);
+
+    /* the kinds: the PTTs and the console are the operator's, the rest
+     * automatic */
+    CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_MIC));
+    CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_BT));
+    CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_ASKED));
+    for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++)
+        CHECK(TXG_SRC_AUTOMATIC(s));
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_N + 3));    /* not known: automatic */
+    CHECK(TXG_SRC_AUTOMATIC(-1));
+
+    /* power-on (a press of POWER) counts as a touch */
+    CHECK(FT8_OK());
+    /* 1 ms short of the time, then exactly the time with no touch */
+    tx_guard_clock(10 * 60000 - 1);
+    CHECK(FT8_OK());
+    CHECK(!tx_guard_note(t, sizeof t));
+    tx_guard_clock(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, FT8_HZ, RADIO_USB, 1), TXG_NO_OPERATOR);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\nno operator: touch a key");
+    /* every automatic kind, the unknown too */
+    for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++)
+        CHECK_EQ(tx_guard_may_key(s, FT8_HZ, RADIO_USB, 1), TXG_NO_OPERATOR);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_N, FT8_HZ, RADIO_USB, 1), TXG_NO_OPERATOR);
+    CHECK_EQ(tx_guard_may_key(-1, FT8_HZ, RADIO_USB, 1), TXG_NO_OPERATOR);
+    /* the operator's own keying is not held by it, nor is anything latched */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    /* still refused much later: it does not wrap */
+    for (int i = 0; i < 3000; i++)
+        tx_guard_clock(0x7FFFFFFFu);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, FT8_HZ, RADIO_USB, 1), TXG_NO_OPERATOR);
+
+    /* a touch re-arms; the clock in poll-sized steps adds up the same */
+    tx_guard_operator();
+    tx_guard_clock(20000);
+    CHECK(FT8_OK());
+    for (int i = 0; i < 57900; i++)
+        tx_guard_clock(10);
+    CHECK(FT8_OK());                            /* 599 s */
+    for (int i = 0; i < 100; i++)
+        tx_guard_clock(10);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, FT8_HZ, RADIO_USB, 1), TXG_NO_OPERATOR);
+
+    /* a press of the PTT is a touch; a PTT held (stuck) is not, nor a
+     * console request */
+    tx_guard_clock(20000);
+    tx_guard_ptt(1);
+    tx_guard_ptt(0);
+    CHECK(FT8_OK());
+    tx_guard_ptt(1);
+    for (int i = 0; i < 700; i++) {
+        tx_guard_clock(1000);
+        tx_guard_ptt(1);
+    }
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, FT8_HZ, RADIO_USB, 1), TXG_NO_OPERATOR);
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, FT8_HZ, RADIO_USB, 1), TXG_NO_OPERATOR);
+
+    /* a touch counts even with no clock call between (taken at the next
+     * request) */
+    tx_guard_operator();
+    CHECK(FT8_OK());
+    /* a shorter setting takes effect at once */
+    tx_guard_clock(60000);
+    tx_guard_set_auto_min(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, FT8_HZ, RADIO_USB, 1), TXG_NO_OPERATOR);
+    tx_guard_set_auto_min(10);
+    CHECK(FT8_OK());
+
+    /* the next power-on starts armed */
+    tx_guard_clock(3600000);
+    tx_guard_init();
+    CHECK(FT8_OK());
+    tx_guard_init();
+}
+
 int main(void)
 {
     edges();
@@ -747,5 +850,6 @@ int main(void)
     time_out();
     temperature();
     swr_fast();
+    operator_budget();
     return check_done("test_tx_guard");
 }

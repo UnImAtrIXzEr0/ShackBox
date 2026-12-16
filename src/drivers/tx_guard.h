@@ -29,6 +29,7 @@ enum tx_guard_why {
     TXG_FAULT,                          /* forced off (the radio task stopped beating): latched */
     TXG_TIME_OUT,                       /* the time-out timer stopped it: until the PTT is let go */
     TXG_HOT,                            /* the PA's temperature (or its sensor): until it cools */
+    TXG_NO_OPERATOR,                    /* automatic: no operator touch for a while; until one */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -69,11 +70,24 @@ int tx_guard_band_of(uint32_t lo, uint32_t hi);
 int tx_guard_freq(uint32_t hz, int mode, int digital);
 
 /* -- keying */
+/* Who keys. The first three are the operator's own; from TXG_SRC_AUTO on
+ * the transmitter is keyed with no one at the PTT (docs/TX_WATCHDOG.md):
+ * those are held by the automatic-transmit watchdog below as well. */
 enum tx_guard_src {
     TXG_SRC_MIC,                        /* the microphone's PTT */
     TXG_SRC_BT,                         /* a Bluetooth headset's PTT */
-    TXG_SRC_ASKED,                      /* radio_want_tx: console "tx on", FT8 */
+    TXG_SRC_ASKED,                      /* the console's "tx on" (radio_tx_ask) */
+    TXG_SRC_AUTO,                       /* automatic, its kind not said: the strictest */
+    TXG_SRC_FT8,                        /* FT8 (app/ft8_tx.c) */
+    TXG_SRC_WSPR,                       /* WSPR beacon (not in the firmware yet) */
+    TXG_SRC_BEACON,                     /* APRS beacon, SmartBeaconing (not yet) */
+    TXG_SRC_DIGI,                       /* APRS digipeater (not yet) */
+    TXG_SRC_BBS,                        /* the packet BBS (BBS_TX_LOCKED) */
+    TXG_SRC_CW,                         /* CW sent by the program: memory, beacon (not yet) */
+    TXG_SRC_N
 };
+/* anything not the operator's own, an unknown number included */
+#define TXG_SRC_AUTOMATIC(s) ((s) < TXG_SRC_MIC || (s) > TXG_SRC_ASKED)
 /* The radio task, before it keys: TXG_OK, or why not (also made the
  * screen's note) */
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital);
@@ -124,6 +138,26 @@ int tx_guard_watch(void);
 /* the screen's AUTO TUNE, XFC, VOX: always TXG_LOCKED until they exist and
  * are bench-checked (the note is made); @what names it */
 int tx_guard_feature(const char *what);
+
+/* -- the automatic-transmit watchdog (docs/TX_WATCHDOG.md): the operator
+ * stays the control operator. Every automatic keying (TXG_SRC_AUTOMATIC)
+ * is refused, TXG_NO_OPERATOR, once nobody has touched the radio for
+ * tx_guard_auto_min() minutes, until somebody does. A touch: a key, the
+ * screen, a dial (main.c, the panel's own input only, not the console's
+ * injected input) or a press of the PTT (tx_guard_ptt; a PTT held down
+ * is not a new touch). Power-on counts as one. A transmission under way
+ * is not cut by it (its own key-down limit ends it); the next is
+ * refused. The PTTs and the console's "tx on" are not held by it. */
+#define TX_GUARD_AUTO_MIN_DEFAULT 10
+#define TX_GUARD_AUTO_MIN_MAX     60
+int tx_guard_auto_min(void);
+void tx_guard_set_auto_min(int min);    /* 1..60; 0 or less: the default */
+/* a touch, from any task */
+void tx_guard_operator(void);
+/* The radio task, every poll: @ms since its last call (keyed or not) */
+void tx_guard_clock(uint32_t ms);
+/* ms since the last touch, as last taken (for the console) */
+uint32_t tx_guard_idle_ms(void);
 
 /* -- power. Nothing here measures watts well enough to control them (Po
  * is a meter made from FORL with the radio's own calibration), so the
