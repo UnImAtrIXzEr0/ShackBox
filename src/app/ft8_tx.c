@@ -23,7 +23,7 @@
 #define KEY_AT_MS    400                /* into our slot: the symbols start about 0.5 s in */
 #define KEY_LATE_MS  2000               /* later than this: this slot is skipped */
 #define TX_MAX_S     14                 /* 79 x 0.16 s = 12.64 s, and the margin */
-#define CQ_TIMES     10                 /* CQ this often unanswered, then stop */
+#define CQ_TIMES     5                  /* CQ this often unanswered, then stop (tx_guard's FT8 tries) */
 #define TEXT_N       40
 
 extern const struct dv_mode dv_ft8;     /* ft8_mode.c */
@@ -47,6 +47,7 @@ static struct {
     int32_t slot;
     /* the transmitter */
     int keyed;
+    int went_on;                        /* the transmitter came on for this key-up */
     TickType_t keyed_at;
     char sent[TEXT_N];                  /* the last sent, for the status */
     char note[48];                      /* the last thing gone wrong */
@@ -246,8 +247,8 @@ int ft8_tx_ours(uint32_t slot_s)
 
 void ft8_tx_heard(const char *text, int snr_db)
 {
-    if (t.active)
-        o705_ft8q_hear(text, snr_db);
+    if (t.active && o705_ft8q_hear(text, snr_db) == 1)
+        tx_guard_auto_reply(TXG_SRC_FT8);       /* they answered: the tries start again */
 }
 
 void ft8_tx_heard_done(uint32_t slot_s)
@@ -275,9 +276,18 @@ void ft8_tx_poll(void)
         if ((on > pdMS_TO_TICKS(1000) && !o705_ft8_tx_pending()) || on > pdMS_TO_TICKS(TX_MAX_S * 1000) ||
             !t.unlocked)
             radio_want_tx = 0;
+        if (radio_tx.on)
+            t.went_on = 1;
         if (on > pdMS_TO_TICKS(500) && !radio_tx.on) {
             t.keyed = 0;
             radio_tx_digital = 0;
+            if (!t.went_on) {           /* refused (tx_guard's note says why): the contact ends */
+                lock();
+                t.req = REQ_STOP;
+                t.slot = -1;
+                unlock();
+                lv_snprintf(t.note, sizeof t.note, "transmit refused: contact stopped");
+            }
         }
         return;
     }
@@ -309,6 +319,7 @@ void ft8_tx_poll(void)
     t.slot = -1;
     unlock();
     radio_tx_digital = 1;
+    t.went_on = 0;
     t.keyed = 1;
     t.keyed_at = xTaskGetTickCount();
     radio_tx_ask(TX_MAX_S, TXG_SRC_FT8);     /* tx_guard.h: FT8's limits */

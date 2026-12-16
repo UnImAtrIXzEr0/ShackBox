@@ -30,6 +30,9 @@ enum tx_guard_why {
     TXG_TIME_OUT,                       /* the time-out timer stopped it: until the PTT is let go */
     TXG_HOT,                            /* the PA's temperature (or its sensor): until it cools */
     TXG_NO_OPERATOR,                    /* automatic: no operator touch for a while; until one */
+    TXG_NO_REPLY,                       /* automatic: its tries used with no reply; until one, or a touch */
+    TXG_BUDGET,                         /* automatic: its key-ups for this hour used */
+    TXG_TOO_SOON,                       /* automatic: nearer its last key-up than its gap */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -93,11 +96,26 @@ enum tx_guard_src {
  * time-out timer alone. A transmission is cut at the lower of this and
  * the TOT (tx_guard_elapse), whoever keyed it; an automatic one cut so
  * has gone wrong, and automatic transmit stops (TXG_NO_OPERATOR) until
- * an operator touch. An unknown source has TXG_SRC_AUTO's. */
+ * an operator touch. An unknown source has TXG_SRC_AUTO's (and counts
+ * with it).
+ * The automatic sources also have, each counted on its own:
+ *   tries: key-ups in a row with no reply (tx_guard_auto_reply) and no
+ *     operator touch; then TXG_NO_REPLY. 0: no limit (the digipeater,
+ *     which waits for no reply: its hourly budget holds it).
+ *   per_hour: key-ups in an hour, the hour from the first; then
+ *     TXG_BUDGET until it is over. A touch does not reset it.
+ *   gap_s: key-up to key-up at least; nearer, TXG_TOO_SOON.
+ * Every key-up granted counts; a refusal does not. */
 struct tx_guard_rule {
     uint16_t key_s;
+    uint8_t tries;
+    uint8_t per_hour;
+    uint16_t gap_s;
 };
 extern const struct tx_guard_rule tx_guard_rules[TXG_SRC_N];
+/* the far station answered automatic source @src (FT8's sequencer moved
+ * on, a BBS's acknowledgement): its tries start again. Any task. */
+void tx_guard_auto_reply(int src);
 /* The radio task, before it keys: TXG_OK, or why not (also made the
  * screen's note). TXG_OK also makes @src the next key-up's
  * (tx_guard_keyed), for its key-down limit. */

@@ -14,6 +14,9 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_TIME_OUT] = "time-out timer",
     [TXG_HOT] = "PA temperature",
     [TXG_NO_OPERATOR] = "no operator: touch a key",
+    [TXG_NO_REPLY] = "no reply: tries used",
+    [TXG_BUDGET] = "hourly transmit budget used",
+    [TXG_TOO_SOON] = "too soon after the last",
 };
 
 const char *tx_guard_why_text(int why)
@@ -179,27 +182,34 @@ static volatile int tot_min = TX_GUARD_TOT_DEFAULT;
 static volatile int ptt_lock = 1;       /* on at power-on */
 
 /* the automatic-transmit watchdog: the radio task's alone, but for
- * @touch, counted by any task (one word, so no lock) */
+ * @touch and @replied, written by any task (one word or byte each, so no
+ * lock) */
 static volatile struct {
     unsigned touch, touch_seen;         /* tx_guard_operator's count, the last taken */
     uint32_t idle_ms;                   /* since the last touch taken */
     int stopped;                        /* an automatic one ran to its limit: until a touch */
     int granted;                        /* the source of the last TXG_OK (tx_guard_keyed takes it) */
     int keyed_src;                      /* the transmission's now */
+    uint8_t tries[TXG_SRC_N];           /* key-ups with no reply and no touch */
+    uint8_t hour_n[TXG_SRC_N];          /* key-ups in this hour */
+    uint8_t replied[TXG_SRC_N];         /* tx_guard_auto_reply, not taken yet */
+    uint32_t since_ms[TXG_SRC_N];       /* since the last key-up */
+    uint32_t hour_ms[TXG_SRC_N];        /* since this hour's first key-up */
 } au;
 
-/* docs/TX_WATCHDOG.md: the table, and why these numbers */
+/* docs/TX_WATCHDOG.md: the table, and why these numbers.
+ *                      key_s tries /hour gap_s */
 const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
-    [TXG_SRC_MIC]    = {   0 },         /* the TOT alone */
-    [TXG_SRC_BT]     = {   0 },
-    [TXG_SRC_ASKED]  = {  31 },         /* radio.c asks 30 at most */
-    [TXG_SRC_AUTO]   = {  16 },
-    [TXG_SRC_FT8]    = {  16 },         /* 12.64 s of symbols; radio.c 14 s + 0.8 s tail */
-    [TXG_SRC_WSPR]   = { 120 },         /* 110.6 s */
-    [TXG_SRC_BEACON] = {   5 },         /* a long APRS frame at 1200 bd, with TXDELAY */
-    [TXG_SRC_DIGI]   = {   5 },
-    [TXG_SRC_BBS]    = {  10 },
-    [TXG_SRC_CW]     = {  60 },
+    [TXG_SRC_MIC]    = {   0,  0,  0,   0 },    /* the TOT alone */
+    [TXG_SRC_BT]     = {   0,  0,  0,   0 },
+    [TXG_SRC_ASKED]  = {  31,  0,  0,   0 },    /* radio.c asks 30 at most */
+    [TXG_SRC_AUTO]   = {  16,  3, 12,  60 },    /* not said: the strictest */
+    [TXG_SRC_FT8]    = {  16,  5, 60,  14 },    /* 12.64 s of symbols; radio.c 14 s + 0.8 s tail */
+    [TXG_SRC_WSPR]   = { 120,  5,  6, 230 },    /* 110.6 s; a slot free between, 20 % at most */
+    [TXG_SRC_BEACON] = {   5, 10, 30,  60 },    /* a long APRS frame at 1200 bd, with TXDELAY */
+    [TXG_SRC_DIGI]   = {   5,  0, 30,   0 },    /* no reply to wait for: the budget alone */
+    [TXG_SRC_BBS]    = {  10,  5, 30,   3 },
+    [TXG_SRC_CW]     = {  60,  5, 12,  60 },
 };
 
 static int rule_of(int src)
@@ -228,22 +238,44 @@ void tx_guard_operator(void)
     au.touch++;
 }
 
-/* a touch since the last look: the time starts again */
+void tx_guard_auto_reply(int src)
+{
+    if (src >= 0 && src < TXG_SRC_N && TXG_SRC_AUTOMATIC(src))
+        au.replied[src] = 1;
+}
+
+/* a touch since the last look: the time starts again, every source's
+ * tries too; a reply: that source's tries */
 static void take_touch(void)
 {
     unsigned t = au.touch;
 
+    for (int k = 0; k < TXG_SRC_N; k++)
+        if (au.replied[k]) {
+            au.replied[k] = 0;
+            au.tries[k] = 0;
+        }
     if (t == au.touch_seen)
         return;
     au.touch_seen = t;
     au.idle_ms = 0;
     au.stopped = 0;
+    for (int k = 0; k < TXG_SRC_N; k++)
+        au.tries[k] = 0;
 }
 
 void tx_guard_clock(uint32_t ms)
 {
     take_touch();
     au.idle_ms = add_sat(au.idle_ms, ms);
+    for (int k = 0; k < TXG_SRC_N; k++) {
+        au.since_ms[k] = add_sat(au.since_ms[k], ms);
+        if (!au.hour_n[k])
+            continue;
+        au.hour_ms[k] = add_sat(au.hour_ms[k], ms);
+        if (au.hour_ms[k] >= 3600000u)
+            au.hour_n[k] = 0;           /* the hour is over */
+    }
 }
 
 uint32_t tx_guard_idle_ms(void)
@@ -251,14 +283,36 @@ uint32_t tx_guard_idle_ms(void)
     return au.idle_ms;
 }
 
-/* TXG_OK, or why the automatic kind @src may not key now */
+/* TXG_OK, or why the automatic source @src may not key now */
 static int auto_check(int src)
 {
-    (void)src;
+    int k = rule_of(src);
+    const struct tx_guard_rule *r = &tx_guard_rules[k];
+
     take_touch();
     if (au.stopped || au.idle_ms >= (uint32_t)auto_min * 60000u)
         return TXG_NO_OPERATOR;
+    if (r->tries && au.tries[k] >= r->tries)
+        return TXG_NO_REPLY;
+    if (r->per_hour && au.hour_n[k] >= r->per_hour)
+        return TXG_BUDGET;
+    if (au.since_ms[k] < r->gap_s * 1000u)
+        return TXG_TOO_SOON;
     return TXG_OK;
+}
+
+/* automatic source @src keys: counted */
+static void auto_count(int src)
+{
+    int k = rule_of(src);
+
+    if (au.tries[k] < 0xFF)
+        au.tries[k]++;
+    if (!au.hour_n[k])
+        au.hour_ms[k] = 0;              /* this hour starts now */
+    if (au.hour_n[k] < 0xFF)
+        au.hour_n[k]++;
+    au.since_ms[k] = 0;
 }
 
 int tx_guard_latched(void)
@@ -343,10 +397,13 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
         why = auto_check(src);
     if (why == TXG_OK)
         why = tx_guard_freq(hz, mode, digital);
-    if (why != TXG_OK)
+    if (why != TXG_OK) {
         note_set("TX refused:", tx_guard_why_text(why));
-    else
+    } else {
         au.granted = src;               /* the next key-up's */
+        if (TXG_SRC_AUTOMATIC(src))
+            auto_count(src);
+    }
     return why;
 }
 
@@ -578,6 +635,11 @@ void tx_guard_init(void)
     au.idle_ms = 0;
     au.stopped = 0;
     au.granted = au.keyed_src = TXG_SRC_MIC;    /* radio.c keys only after TXG_OK, which sets it */
+    for (int k = 0; k < TXG_SRC_N; k++) {
+        au.tries[k] = au.hour_n[k] = au.replied[k] = 0;
+        au.since_ms[k] = 0xFFFFFFFFu;   /* none yet: no gap to wait */
+        au.hour_ms[k] = 0;
+    }
     auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
     note.seq = note.shown = 0;
     note.text[0] = 0;

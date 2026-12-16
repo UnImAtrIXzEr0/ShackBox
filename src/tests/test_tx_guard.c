@@ -929,6 +929,179 @@ static void key_caps(void)
     tx_guard_init();
 }
 
+/* a request from automatic source @s on 20 m FT8 (the band plan the same
+ * for every source) */
+static int ask(int s)
+{
+    return tx_guard_may_key(s, FT8_HZ, RADIO_USB, 1);
+}
+
+/* (a) each automatic source's tries without a reply, its hourly budget
+ * and its gap, kept apart from every other source's */
+static void auto_limits(void)
+{
+    char t[64];
+
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    /* the table: the operator's own have none of these; every automatic
+     * kind an hourly budget, and a try limit but the digipeater's (no
+     * reply to wait for: its budget alone) */
+    for (int s = TXG_SRC_MIC; s <= TXG_SRC_ASKED; s++) {
+        CHECK_EQ(tx_guard_rules[s].tries, 0);
+        CHECK_EQ(tx_guard_rules[s].per_hour, 0);
+        CHECK_EQ(tx_guard_rules[s].gap_s, 0);
+    }
+    for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++) {
+        CHECK(tx_guard_rules[s].per_hour > 0);
+        CHECK(tx_guard_rules[s].per_hour <= 60);
+        if (s != TXG_SRC_DIGI) {
+            CHECK(tx_guard_rules[s].tries > 0);
+            CHECK(tx_guard_rules[s].tries <= 10);
+        }
+    }
+    CHECK_EQ(tx_guard_rules[TXG_SRC_FT8].tries, 5);
+    CHECK_EQ(tx_guard_rules[TXG_SRC_DIGI].tries, 0);
+    CHECK_EQ(tx_guard_rules[TXG_SRC_WSPR].gap_s, 230);
+
+    /* FT8: 5 sends with no reply, then refused */
+    for (int i = 0; i < 5; i++) {
+        tx_guard_clock(15000);
+        CHECK_EQ(ask(TXG_SRC_FT8), TXG_OK);
+    }
+    tx_guard_clock(15000);
+    CHECK_EQ(ask(TXG_SRC_FT8), TXG_NO_REPLY);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\nno reply: tries used");
+    CHECK_EQ(ask(TXG_SRC_FT8), TXG_NO_REPLY);       /* refusals do not count, nor clear it */
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    /* the others are counted on their own, the operator's not at all */
+    CHECK_EQ(ask(TXG_SRC_WSPR), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    /* a reply sets FT8's back to 0 */
+    tx_guard_auto_reply(TXG_SRC_FT8);
+    CHECK_EQ(ask(TXG_SRC_FT8), TXG_OK);
+    for (int i = 0; i < 4; i++) {
+        tx_guard_clock(15000);
+        CHECK_EQ(ask(TXG_SRC_FT8), TXG_OK);
+    }
+    /* another source's reply does not; nor do nonsense ones */
+    tx_guard_clock(15000);
+    tx_guard_auto_reply(TXG_SRC_WSPR);
+    tx_guard_auto_reply(TXG_SRC_MIC);
+    tx_guard_auto_reply(-1);
+    tx_guard_auto_reply(TXG_SRC_N + 5);
+    CHECK_EQ(ask(TXG_SRC_FT8), TXG_NO_REPLY);
+    /* a touch sets every source's back */
+    tx_guard_operator();
+    CHECK_EQ(ask(TXG_SRC_FT8), TXG_OK);
+    /* refused for the band plan: not a try */
+    tx_guard_operator();
+    for (int i = 0; i < 10; i++) {
+        tx_guard_clock(15000);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(14.4), RADIO_USB, 1), TXG_OUT_OF_BAND);
+    }
+    CHECK_EQ(ask(TXG_SRC_FT8), TXG_OK);
+
+    /* the gap: FT8's 14 s, from key-up to key-up */
+    tx_guard_operator();
+    tx_guard_clock(13999);
+    CHECK_EQ(ask(TXG_SRC_FT8), TXG_TOO_SOON);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\ntoo soon after the last");
+    tx_guard_clock(1);
+    CHECK_EQ(ask(TXG_SRC_FT8), TXG_OK);
+
+    /* APRS beacon: 30 an hour, the window from the first key-up; a touch
+     * before each so the tries do not stop it first */
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_rules[TXG_SRC_BEACON].per_hour, 30);
+    CHECK_EQ(tx_guard_rules[TXG_SRC_BEACON].gap_s, 60);
+    CHECK_EQ(ask(TXG_SRC_BEACON), TXG_OK);          /* the hour starts here */
+    for (int i = 1; i < 30; i++) {
+        tx_guard_clock(60000);
+        tx_guard_operator();
+        CHECK_EQ(ask(TXG_SRC_BEACON), TXG_OK);
+    }
+    tx_guard_clock(60000);
+    tx_guard_operator();
+    CHECK_EQ(ask(TXG_SRC_BEACON), TXG_BUDGET);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\nhourly transmit budget used");
+    /* until the hour is over: 1800 s gone, 1800 s to go */
+    tx_guard_clock(1799999);
+    tx_guard_operator();
+    CHECK_EQ(ask(TXG_SRC_BEACON), TXG_BUDGET);
+    tx_guard_clock(1);
+    CHECK_EQ(ask(TXG_SRC_BEACON), TXG_OK);
+    /* and its tries: 10 beacons with no touch, 60 s apart (that one just
+     * now the first); the 11th, at 10 min, meets the operator limit too:
+     * with it at 60 min, the tries alone */
+    tx_guard_set_auto_min(60);
+    for (int i = 1; i < 10; i++) {
+        tx_guard_clock(60000);
+        CHECK_EQ(ask(TXG_SRC_BEACON), TXG_OK);
+    }
+    tx_guard_clock(60000);
+    CHECK_EQ(ask(TXG_SRC_BEACON), TXG_NO_REPLY);
+    tx_guard_set_auto_min(10);
+    CHECK_EQ(ask(TXG_SRC_BEACON), TXG_NO_OPERATOR);
+
+    /* WSPR: 230 s apart, 5 with no touch, 6 an hour (with the operator
+     * limit at 60 min, or that one comes first) */
+    tx_guard_init();
+    tx_guard_set_auto_min(60);
+    CHECK_EQ(ask(TXG_SRC_WSPR), TXG_OK);
+    tx_guard_clock(229999);
+    CHECK_EQ(ask(TXG_SRC_WSPR), TXG_TOO_SOON);
+    tx_guard_clock(1);
+    CHECK_EQ(ask(TXG_SRC_WSPR), TXG_OK);
+    for (int i = 2; i < 5; i++) {
+        tx_guard_clock(230000);
+        CHECK_EQ(ask(TXG_SRC_WSPR), TXG_OK);
+    }
+    tx_guard_clock(230000);
+    CHECK_EQ(ask(TXG_SRC_WSPR), TXG_NO_REPLY);
+    tx_guard_operator();
+    CHECK_EQ(ask(TXG_SRC_WSPR), TXG_OK);            /* the 6th in the hour */
+    tx_guard_clock(230000);
+    tx_guard_operator();
+    CHECK_EQ(ask(TXG_SRC_WSPR), TXG_BUDGET);
+    /* with the default 10 minutes, only 3 fit before the operator limit */
+    tx_guard_init();
+    for (int i = 0; i < 3; i++) {
+        CHECK_EQ(ask(TXG_SRC_WSPR), TXG_OK);
+        tx_guard_clock(230000);
+    }
+    CHECK_EQ(ask(TXG_SRC_WSPR), TXG_NO_OPERATOR);
+
+    /* the digipeater: no try limit, its budget alone */
+    tx_guard_init();
+    tx_guard_set_auto_min(60);
+    for (int i = 0; i < 30; i++) {
+        tx_guard_clock(1000);
+        CHECK_EQ(ask(TXG_SRC_DIGI), TXG_OK);
+    }
+    tx_guard_clock(1000);
+    CHECK_EQ(ask(TXG_SRC_DIGI), TXG_BUDGET);
+
+    /* an unknown source counts as TXG_SRC_AUTO, with it */
+    tx_guard_init();
+    CHECK_EQ(ask(TXG_SRC_N + 3), TXG_OK);
+    tx_guard_clock(59999);
+    CHECK_EQ(ask(TXG_SRC_AUTO), TXG_TOO_SOON);
+    CHECK_EQ(ask(-7), TXG_TOO_SOON);
+    tx_guard_clock(1);
+    CHECK_EQ(ask(TXG_SRC_AUTO), TXG_OK);
+    tx_guard_clock(60000);
+    CHECK_EQ(ask(-7), TXG_OK);
+    tx_guard_clock(60000);
+    CHECK_EQ(ask(TXG_SRC_AUTO), TXG_NO_REPLY);      /* 3 tries */
+    tx_guard_init();
+}
+
 int main(void)
 {
     edges();
@@ -945,5 +1118,6 @@ int main(void)
     swr_fast();
     operator_budget();
     key_caps();
+    auto_limits();
     return check_done("test_tx_guard");
 }
