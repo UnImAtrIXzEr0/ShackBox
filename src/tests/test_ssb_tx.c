@@ -1,0 +1,318 @@
+/* ssb_tx: the SHARC's SSB transmitter on the host (src/dsp: tx.c and
+ * txlim.c, the peak limiter; filt.c), fed with tones; its complex
+ * baseband measured with a windowed DFT.
+ *
+ * The SHARC parts stay out: tx.c's only outside calls are armlink.c's
+ * transmitter for the digital voice modes (link_tx_start, link_tx),
+ * stubbed below. The figures printed are the ones docs quote
+ * (src/dsp/TX_AUDIO.md). */
+#include "host.h"
+#include <math.h>
+#include <stdio.h>
+#include "../dsp/filt.c"
+#include "../dsp/txlim.c"
+#include "../dsp/tx.c"
+
+/* the seams: the digital voice modes' transmitter (armlink.c) */
+void link_tx_start(void) {}
+float link_tx(float mic) { return 0.0f; }
+
+#define N_DFT 24000                     /* 0.5 s: 2 Hz bins */
+static double zr[N_DFT], zj[N_DFT], win[N_DFT];
+static double win_sum;
+
+/* Blackman-Harris, 4 terms: sidelobes 92 dB down */
+static void window_make(void)
+{
+    int n;
+
+    win_sum = 0.0;
+    for (n = 0; n < N_DFT; n++) {
+        double x = 2.0 * M_PI * n / N_DFT;
+
+        win[n] = 0.35875 - 0.48829 * cos(x) + 0.14128 * cos(2 * x) - 0.01168 * cos(3 * x);
+        win_sum += win[n];
+    }
+}
+
+/* the amplitude of e^(j 2 pi f t) in zr + j zj */
+static double amp(double f)
+{
+    double c = 1.0, s = 0.0, dc = cos(-2.0 * M_PI * f / 48000.0), ds = sin(-2.0 * M_PI * f / 48000.0);
+    double ar = 0.0, aj = 0.0;
+    int n;
+
+    for (n = 0; n < N_DFT; n++) {
+        double t;
+
+        ar += win[n] * (zr[n] * c - zj[n] * s);
+        aj += win[n] * (zr[n] * s + zj[n] * c);
+        t = c * dc - s * ds;
+        s = c * ds + s * dc;
+        c = t;
+    }
+    return sqrt(ar * ar + aj * aj) / win_sum;
+}
+
+static double db(double x)
+{
+    return 20.0 * log10(x + 1e-30);
+}
+
+/* the largest component in -24 .. 24 kHz (50 Hz steps) away from the
+ * listed frequencies by more than 30 Hz; its frequency into *at */
+static double worst_other(const double *skip, int n_skip, double *at)
+{
+    double worst = 0.0, f;
+    int k;
+
+    *at = 0.0;
+    for (f = -24000.0; f < 24000.0; f += 50.0) {
+        double a;
+
+        for (k = 0; k < n_skip; k++)
+            if (fabs(f - skip[k]) < 30.0)
+                break;
+        if (k < n_skip)
+            continue;
+        a = amp(f);
+        if (a > worst) {
+            worst = a;
+            *at = f;
+        }
+    }
+    return worst;
+}
+
+/* ---------------------------------------------------------- the limiter alone */
+
+static double ceil_err;                 /* the largest |out| / C - 1 seen */
+
+static void lim_feed(double a, double f, int n, int *t, double *peak)
+{
+    int k;
+
+    for (k = 0; k < n; k++, (*t)++) {
+        float zi = (float)(a * cos(2.0 * M_PI * f * *t / 48000.0));
+        float zq = (float)(a * sin(2.0 * M_PI * f * *t / 48000.0));
+        double m;
+
+        lim_run(&zi, &zq);
+        m = sqrt((double)zi * zi + (double)zq * zq);
+        if (m > *peak)
+            *peak = m;
+        if (m / LIM_CEIL - 1.0 > ceil_err)
+            ceil_err = m / LIM_CEIL - 1.0;
+    }
+}
+
+/* A 1 kHz burst 12 dB over the ceiling: never above it, not even in the
+ * attack (the look-ahead); the ceiling itself once the attack is done;
+ * below the ceiling untouched; then the gain back at the release rate. */
+static void limiter_burst(void)
+{
+    double peak = 0.0, a = 4.0 * LIM_CEIL, r = 0.25, g, want, worst = 0.0, g_tau = 0.0;
+    int t = 0, k, t_end;
+    float zi, zq;
+
+    lim_ceiling(0.0f);
+    lim_reset();
+    lim_guard_hits = 0;
+    ceil_err = 0.0;
+    lim_feed(0.5 * LIM_CEIL, 1000.0, 4800, &t, &peak);
+    CHECK(fabs(peak - 0.5 * LIM_CEIL) < 1e-6);          /* below: as it was */
+    CHECK(lim_gain() == 1.0f);
+    peak = 0.0;
+    lim_feed(a, 1000.0, LIM_DELAY, &t, &peak);          /* the attack */
+    lim_feed(a, 1000.0, 9600 - LIM_DELAY, &t, &peak);   /* 0.2 s */
+    CHECK(fabs(peak - LIM_CEIL) < 1e-6 * LIM_CEIL);     /* at the ceiling, not over */
+    CHECK(fabs(lim_gain() - r) < 1e-5);
+    t_end = t;
+    /* the release: h (and so g, M - 1 samples later) from r back towards
+     * 1 with the time constant LIM_RELEASE_S once the burst's last
+     * sample has left the minimum's window */
+    for (k = 0; k < 4 * 4800; k++, t++) {
+        zi = zq = 0.0f;
+        lim_run(&zi, &zq);
+        int steps = t - t_end - (LIM_HOLD - 1) - (LIM_M - 1);
+
+        want = steps <= 0 ? r : 1.0 - (1.0 - r) * pow(1.0 - LIM_K, steps);
+        g = lim_gain();
+        if (steps == (int)(LIM_RELEASE_S * 48000))
+            g_tau = g;
+        if (k > 2 * LIM_M + LIM_HOLD && fabs(g - want) > worst)
+            worst = fabs(g - want);
+    }
+    CHECK(worst < 0.002);
+    CHECK(fabs(g_tau - (1.0 - (1.0 - r) * exp(-1.0))) < 0.002);
+    printf("limiter: burst +12 dB: peak out %.6f, ceiling %.3f (worst %+.1e); "
+           "release: gain %.4f one time constant (%.0f ms) on, 1 - 0.75/e = %.4f; "
+           "worst error from the curve %.4f\n",
+           peak, LIM_CEIL, ceil_err, g_tau, LIM_RELEASE_S * 1000, 1.0 - (1.0 - r) * exp(-1.0),
+           worst);
+    CHECK(ceil_err <= 1e-6);
+    CHECK_EQ(lim_guard_hits, 0);
+}
+
+/* Random tones and jumps, up to 30 dB over: never above the ceiling. */
+static void limiter_random(void)
+{
+    unsigned seed = 12345;
+    int t = 0, k;
+    double peak = 0.0;
+
+    lim_reset();
+    lim_guard_hits = 0;
+    ceil_err = 0.0;
+    for (k = 0; k < 400; k++) {
+        double a, f;
+
+        seed = seed * 1103515245u + 12345u;
+        a = LIM_CEIL * pow(10.0, ((seed >> 8) % 4000) / 4000.0 * 1.5 - 0.5);   /* -10 .. +20 dB */
+        seed = seed * 1103515245u + 12345u;
+        f = ((seed >> 8) % 6000) - 3000.0;
+        seed = seed * 1103515245u + 12345u;
+        lim_feed(a, f, 1 + (seed >> 8) % 600, &t, &peak);
+    }
+    printf("limiter: random bursts: worst |out| / ceiling - 1 = %+.2e\n", ceil_err);
+    CHECK(ceil_err <= 1e-6);
+    CHECK_EQ(lim_guard_hits, 0);
+    /* a non-finite sample: zeroed, counted */
+    {
+        float zi = NAN, zq = 0.0f;
+        int j;
+
+        for (j = 0; j <= LIM_DELAY; j++) {
+            lim_run(&zi, &zq);
+            CHECK(zi == zi && zq == zq);
+            zi = zq = 0.0f;
+        }
+        CHECK_EQ(lim_guard_hits, 1);
+        CHECK(zi == 0.0f && zq == 0.0f);
+    }
+    /* the bench word: 7E 10 LLLL, clamped; 0 the default */
+    tx_test(0x7E100000 | 1966);         /* 0.06 */
+    CHECK(fabs(lim_get_ceiling() - 0.06) < 1e-4);
+    tx_test(0x7E107FFF);
+    CHECK(lim_get_ceiling() == LIM_CEIL_MAX);
+    tx_test(0x7E100000);
+    CHECK(lim_get_ceiling() == LIM_CEIL);
+    CHECK_EQ(test, 0);                  /* not a test signal */
+    lim_reset();
+}
+
+/* ---------------------------------------------------------- through tx.c */
+
+static void tx_off(void)
+{
+    float i, q;
+    int k;
+
+    for (k = 0; k < 2 * RAMP_N; k++)
+        tx_frame(0, RX_USB, 0.0f, &i, &q);
+}
+
+/* @mode on, its microphone a1 cos(f1) + a2 cos(f2); after @settle
+ * samples, N_DFT of z (the true baseband: the FPGA gets its conjugate)
+ * into zr, zj. Returns the largest |z| over all of it. */
+static double tx_run(int mode, double a1, double f1, double a2, double f2, int settle)
+{
+    double peak = 0.0;
+    int t;
+
+    tx_off();
+    for (t = 0; t < settle + N_DFT; t++) {
+        double ph = 2.0 * M_PI * t / 48000.0;
+        float mic = (float)(a1 * cos(f1 * ph) + a2 * cos(f2 * ph)), i, q, m;
+
+        tx_frame(1, mode, mic, &i, &q);
+        m = sqrtf(i * i + q * q);
+        if (m > peak)
+            peak = m;
+        if (t >= settle) {
+            zr[t - settle] = i;
+            zj[t - settle] = -q;
+        }
+    }
+    return peak;
+}
+
+/* Two tones from the microphone path, below the ceiling, then 6 and
+ * 12 dB above it: 700 and 1900 Hz (the 7E 02 test's), and 1000 and
+ * 1300 Hz. The limiter's gain can only move with the envelope (beat
+ * period 1 / (f2 - f1)) where that period is longer than its look-ahead
+ * window (2 ms): for 700 + 1900 the gain stays put; for 1000 + 1300
+ * (3.3 ms) it ripples a little. Its products are at f1 - k d and
+ * f2 + k d (d = f2 - f1): IM3 at k = 1, IM5 at k = 2. Anything else
+ * would be new: none may stand above the chain's own floor (the Weaver
+ * filter's opposite sideband, about -80 dBc). */
+static void two_tone(double f1, double f2, double im3_max, double im5_max)
+{
+    double d = f2 - f1, skip[8] = { f1, f2, f1 - d, f2 + d, f1 - 2 * d, f2 + 2 * d,
+                                    f1 - 3 * d, f2 + 3 * d };
+    double over[] = { -6.0, 6.0, 12.0 };
+    int k;
+
+    lim_ceiling(0.0f);
+    tx_test(0x7E000000);
+    for (k = 0; k < 3; k++) {
+        /* each tone: MIC_GAIN a gives |z| = PEAK a (the Weaver stage), so
+         * the PEP is 2 PEAK a; over[k] dB above the ceiling */
+        double a = LIM_CEIL / (2.0 * PEAK) * pow(10.0, over[k] / 20.0) / MIC_GAIN;
+        double peak = tx_run(RX_USB, a, f1, a, f2, 9600);
+        double t1 = amp(f1), t2 = amp(f2), at;
+        double im3 = fmax(amp(f1 - d), amp(f2 + d)), im5 = fmax(amp(f1 - 2 * d), amp(f2 + 2 * d));
+        double other = worst_other(skip, 8, &at);
+        double ref = fmax(t1, t2);
+
+        printf("limiter: two tones %.0f + %.0f Hz, PEP %+.0f dB on the ceiling: tones %.2f %.2f dBFS, "
+               "peak |z| / ceiling - 1 %+.1e; IM3 %.1f dBc, IM5 %.1f dBc, worst other %.1f dBc at %.0f Hz\n",
+               f1, f2, over[k], db(t1), db(t2), peak / LIM_CEIL - 1.0, db(im3 / ref), db(im5 / ref),
+               db(other / ref), at);
+        CHECK(peak <= LIM_CEIL * (1.0 + 1e-6));
+        CHECK(fabs(db(t1 / t2)) < 0.6);    /* the elliptic filter: 0.5 dB ripple */
+        CHECK(db(other / ref) < -78.0);
+        if (over[k] < 0) {
+            CHECK(db(im3 / ref) < -100.0);      /* nothing limited: no products at all */
+            CHECK(db(im5 / ref) < -100.0);
+        } else {
+            CHECK(db(im3 / ref) < im3_max);
+            CHECK(db(im5 / ref) < im5_max);
+        }
+    }
+    /* the same +6 dB, the limiter out of the way (its ceiling 2x, as
+     * the bench word may) and |z| clipped hard at LIM_CEIL instead */
+    {
+        double a = LIM_CEIL / (2.0 * PEAK) * 2.0 / MIC_GAIN, t1, t2, im3, at, other;
+        int n;
+
+        lim_ceiling(LIM_CEIL_MAX);
+        tx_run(RX_USB, a, f1, a, f2, 9600);
+        for (n = 0; n < N_DFT; n++) {
+            double m = sqrt(zr[n] * zr[n] + zj[n] * zj[n]);
+
+            if (m > LIM_CEIL) {
+                zr[n] *= LIM_CEIL / m;
+                zj[n] *= LIM_CEIL / m;
+            }
+        }
+        t1 = amp(f1);
+        t2 = amp(f2);
+        im3 = fmax(amp(f1 - d), amp(f2 + d));
+        other = worst_other(skip, 2, &at);
+        printf("compare: the same +6 dB clipped hard instead: IM3 %.1f dBc, worst other %.1f dBc at %.0f Hz\n",
+               db(im3 / fmax(t1, t2)), db(other / fmax(t1, t2)), at);
+        CHECK(db(im3 / fmax(t1, t2)) > -30.0);  /* the measurement sees splatter */
+        lim_ceiling(0.0f);
+    }
+}
+
+int main(void)
+{
+    window_make();
+    limiter_burst();
+    limiter_random();
+    two_tone(700.0, 1900.0, -100.0, -100.0);
+    two_tone(1000.0, 1300.0, -45.0, -55.0);
+    return check_done("test_ssb_tx");
+}

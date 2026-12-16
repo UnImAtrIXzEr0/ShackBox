@@ -27,7 +27,10 @@
      then up by fa: the upper sideband, audio f at +f, 300..2700 Hz of
      the audio. LSB is its conjugate, audio f at -f. (Shifting down by
      fa instead, as before, put f at f - 3000 Hz: the lower sideband but
-     upside down, 1 kHz at -2 kHz [HackRF, 2026-12-12].) Peak PEAK.
+     upside down, 1 kHz at -2 kHz [HackRF, 2026-12-12].) A full-scale
+     tone gives |z| = PEAK; then the peak limiter (txlim.c) keeps |z| at
+     most its ceiling, LIM_CEIL = PEAK unless the bench word below sets
+     another.
    - CW, CW-R, RTTY, RTTY-R: a carrier (key down for as long as the
      transmit bit is on; RTTY's mark), level FM_LEVEL.
    - The digital voice modes: the ARM's frequency (armlink.c link_tx()),
@@ -42,6 +45,10 @@
      7E 03 LLLL   in any mode, the transmit IF itself: e^(j 2 pi f t)
                   at level L, f the tone's (7D), to measure the
                   transmitter's passband with its power meter
+     7E 10 LLLL   (not a signal) SSB's limiter ceiling, |z| at most
+                  LLLL / 32768 of full scale, up to LIM_CEIL_MAX;
+                  7E 10 0000 back to LIM_CEIL (txlim.h). For the
+                  bench's two-tone test only: the ARM never sends it.
      7D ffffff    the tone, Hz (signed 24 bits: below the carrier for
                   7E 03) */
 
@@ -49,6 +56,7 @@
 #include "rx.h"
 #include "filt.h"
 #include "armlink.h"
+#include "txlim.h"
 
 #define PI 3.14159265f
 #define FM_LEVEL 0.25f
@@ -81,6 +89,10 @@ static int dv;                  /* a digital voice mode transmits */
 
 void tx_test(int w)
 {
+  if (((w >> 16) & 0xFF) == 0x10) {     /* the limiter's ceiling */
+    lim_ceiling((float)(w & 0xFFFF) / 32768.0f);
+    return;
+  }
   test = (w >> 16) & 0xFF;
   test_level = (float)(short)(w & 0xFFFF) / 32768.0f;
   nco_set(&tone_b, 1900.0f);
@@ -111,6 +123,7 @@ static void tx_reset(int mode)
   lp_copy(&lp_q, &lp_i);
   nco_set(&down, -1500.0f);
   nco_set(&up, 1500.0f);
+  lim_reset();
   pre1 = 0.0f;
   phase = 0.0f;
   dev = (mode == RX_FMN ? 2500.0f : 5000.0f) / FS;
@@ -169,6 +182,8 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
   if (on ? ramp < RAMP_N : ramp > 0) {
     ramp += on ? 1 : -1;
     env = 0.5f - 0.5f * cos_(PI * (float)ramp / (float)RAMP_N);
+    if (ramp == RAMP_N)
+      env = 1.0f;               /* cos_(PI) is -1 only to 2e-5: not over 1 */
   }
   a = audio(mic);               /* always: the high-pass settled at the start */
   if (ramp == 0) {
@@ -200,6 +215,7 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
     p = zi * up.c - zq * up.s;  /* then up by fa: USB */
     zq = 2.0f * PEAK * (zi * up.s + zq * up.c);
     zi = 2.0f * PEAK * p;
+    lim_run(&zi, &zq);          /* |z| at most the ceiling (txlim.c) */
     if (mode_now == RX_LSB)
       zq = -zq;                 /* LSB: USB's conjugate */
     break;

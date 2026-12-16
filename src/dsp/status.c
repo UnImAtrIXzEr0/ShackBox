@@ -23,6 +23,7 @@
 #include "status.h"
 #include "rx.h"
 #include "tx.h"
+#include "txlim.h"
 
 #define SM_FRAMES 480           /* frames per reading: 10 ms */
 #define SM_PER_DB 5.184f        /* 103.68 per decade of amplitude [stock] */
@@ -104,10 +105,19 @@ int status_command(int w)
                    0x40020014 (CRAT 2, PLLM 20, PLLD 2) once board.c's
                    pll_init() has the PLL running; bit 15 or 24: still in
                    bypass
+         DB000070  the SSB limiter's least gain since the last DB000070
+                   (txlim.c), x 32768, + 0x10000: 0x18000 is 1 (no
+                   limiting), 0x14000 -6 dB
+         DB000071  the limiter's level guard hits (txlim.h) + 0x10000:
+                   should stay 0x10000
          DB0001F0  (no answer) main.c's maxima cleared */
     int k = w & 0xFF;
 
-    if (k == 0x20) {
+    if (k == 0x70) {
+      dbg_word = (int)(lim_least() * 32768.0f) + 0x10000;
+    } else if (k == 0x71) {
+      dbg_word = lim_guard_hits + 0x10000;
+    } else if (k == 0x20) {
       dbg_word = backlog_max;
     } else if (k == 0x21) {
       dbg_word = frame_max;
