@@ -188,6 +188,7 @@ struct view {
     uint16_t *px;
     int stride, w, cx, vy, front, amp, marker_x;
     int pb0, pb1;                       /* the passband's front columns, [pb0, pb1) */
+    const int16_t *cmap;                /* window column -> sweep column, 0..w */
     const uint16_t *lut;
     uint16_t marker;
 };
@@ -215,19 +216,19 @@ static void strip(const struct view *v, int16_t *horizon, int z, const uint8_t *
             continue;
         if (sx2 <= sx)
             sx2 = sx + 1;
-        c = sx * S3D_COLS / v->w;
-        c2 = sx2 * S3D_COLS / v->w;
+        c = v->cmap[sx];                            /* sx * S3D_COLS / w */
+        c2 = v->cmap[sx2 < v->w ? sx2 : v->w];
         if (c2 <= c)
             c2 = c + 1;
-        if (c2 > S3D_COLS)
-            c2 = S3D_COLS;
         for (int j = c; j < c2; j++) {              /* its highest: a narrow signal stays */
             if (a[j] > la)
                 la = a[j];
             if (b[j] > lb)
                 lb = b[j];
         }
-        level = (la * (K - k) + lb * k) / K;
+        /* (no division where there is nothing to blend: a divide is a
+         * library call on the Cortex-A9) */
+        level = k && la != lb ? (la * (K - k) + lb * k) / K : la;
         top = base - level * amp / 255;
         if (top < 0)
             top = 0;
@@ -280,6 +281,7 @@ void scope3d_draw_marks(const struct scope3d *d, uint16_t *px, int stride, int w
                         const uint16_t *lut, uint16_t bg, const struct scope3d_marks *m)
 {
     static int16_t horizon[S3D_MAXW];   /* each column's highest row drawn */
+    static int16_t cmap[S3D_MAXW + 1], cmap_w;
     struct view v;
     int zb = Z0 + ZSPAN, back, n = d->count, last = S3D_LINES > 1 ? S3D_LINES - 1 : 1;
 
@@ -292,6 +294,12 @@ void scope3d_draw_marks(const struct scope3d *d, uint16_t *px, int stride, int w
         return;
     for (int x = 0; x < w; x++)
         horizon[x] = (int16_t)h;
+    if (cmap_w != w) {                  /* the sweep column of each window column, once */
+        for (int s = 0; s <= w; s++)
+            cmap[s] = (int16_t)(s * S3D_COLS / w);
+        cmap_w = (int16_t)w;
+    }
+    v.cmap = cmap;
     v.px = px, v.stride = stride, v.w = w, v.cx = w / 2, v.lut = lut;
     v.front = h - 1, v.amp = amp_of(h), v.marker_x = m->vfo_x, v.marker = m->vfo;
     v.pb0 = m->pb_x0, v.pb1 = m->pb_x1;
@@ -321,7 +329,7 @@ void scope3d_draw_marks(const struct scope3d *d, uint16_t *px, int stride, int w
         int prev = -1;
 
         for (int x = 0; x < w; x++) {
-            int l = d->peak[x * S3D_COLS / w], y = v.front - l * v.amp / 255;
+            int l = d->peak[cmap[x]], y = v.front - l * v.amp / 255;
             int y0 = prev < 0 || prev > y ? y : prev, y1 = prev > y ? prev : y;
 
             if (l < m->peak_min) {
