@@ -190,6 +190,20 @@ static void test_layouts(void)
         settings_get(&s);
         CHECK_EQ(s.scope3d_plain, 0);
     }
+    /* the layout before tx_tot_min: 276 bytes, its padding 273..275
+     * anything; the time-out timer keeps its default (0: 3 min) */
+    {
+        uint8_t old[276];
+        struct settings s;
+
+        CHECK_EQ((int)offsetof(struct settings, tx_tot_min), 276);
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 60, old, sizeof old, 1);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.tx_tot_min, 0);
+    }
 }
 
 /* a change goes to the card SETTINGS_SAVE_DELAY_MS after the last one, once */
