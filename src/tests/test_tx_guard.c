@@ -1102,8 +1102,26 @@ static void auto_limits(void)
     tx_guard_init();
 }
 
+static void console_words(void)
+{
+    static const char *const keyed[] = { "on", "ON", "unlock", "sub", "subcmd", "flash",
+                                         "drive", "bias", "level", "power", "ref" };
+    static const char *const free_words[] = { "off", "lock", "guard", "st", "clear",
+                                              "tot", "expert", "readings", "call", "grid" };
+
+    for (unsigned i = 0; i < sizeof keyed / sizeof keyed[0]; i++) {
+        CHECK(!tx_guard_console_ok(keyed[i], 0));       /* refused off USB */
+        CHECK(tx_guard_console_ok(keyed[i], 1));        /* fine on USB */
+    }
+    for (unsigned i = 0; i < sizeof free_words / sizeof free_words[0]; i++)
+        CHECK(tx_guard_console_ok(free_words[i], 0));   /* stopping and reading: any link */
+    CHECK(tx_guard_console_ok("onx", 0));
+    CHECK(tx_guard_console_ok(0, 0));
+}
+
 int main(void)
 {
+    console_words();
     edges();
     sidebands();
     modes();

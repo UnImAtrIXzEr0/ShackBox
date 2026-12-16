@@ -374,6 +374,8 @@ int ft8_cmd(int argc, char **argv)
         memset(s.ft8_grid, 0, sizeof s.ft8_grid);
         memcpy(s.ft8_grid, g, STATION_GRID_LEN);
         settings_set(&s);
+    } else if (argc >= 1 && same_text(argv[0], "unlock") && !tx_guard_console_ok("unlock", remote_local())) {
+        say("ft8 unlock: refused; the USB console only (not Wi-Fi or Bluetooth)\n");
     } else if (argc >= 1 && same_text(argv[0], "unlock")) {
         t.unlocked = 1;
         LOGW("FT8 TX unlocked from the console");

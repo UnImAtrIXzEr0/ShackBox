@@ -527,6 +527,11 @@ int cmd_tx(int argc, char **argv)
 {
     int ok = 1;
 
+    if (argc >= 1 && !tx_guard_console_ok(argv[0], remote_local())) {
+        say("tx %s: refused; the USB console only (not Wi-Fi or Bluetooth)\n", argv[0]);
+        return CMD_OK;
+    }
+
     if (argc == 1 && same_text(argv[0], "guard")) {
         guard_state();
         return CMD_OK;

@@ -231,6 +231,14 @@ uint8_t tx_guard_bias(uint8_t cal, int by_hand);
  * while it is on. Set only from the local (USB) console, never saved, off
  * at power-on. @local: the command came from USB. 0 done, -1 refused. */
 int tx_guard_set_expert(int on, int local);
+
+/* May a console "tx" or "ft8" word run on this link? Anything that keys the
+ * transmitter, unlocks a transmit mode or writes raw values to the sub-CPU
+ * ("on", "unlock", "sub", "subcmd", "flash", "drive", "bias", "level",
+ * "power", "ref") needs the USB console (local = 1): nobody on Wi-Fi or
+ * Bluetooth can key the radio. Stopping and reading ("off", "lock", "guard",
+ * "st", "clear", ...) work from any link. 1 = yes. */
+int tx_guard_console_ok(const char *word, int local);
 int tx_guard_expert(void);
 
 /* -- SWR, from the radio's own bridge, every meter pass while keyed

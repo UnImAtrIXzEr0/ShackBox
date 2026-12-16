@@ -606,6 +606,32 @@ uint8_t tx_guard_bias(uint8_t cal, int by_hand)
     return (uint8_t)(by_hand > top ? top : by_hand);
 }
 
+static int word_is(const char *a, const char *b)       /* case ignored */
+{
+    for (; *a && *b; a++, b++) {
+        char x = (char)(*a >= 'A' && *a <= 'Z' ? *a + 32 : *a);
+        char y = (char)(*b >= 'A' && *b <= 'Z' ? *b + 32 : *b);
+
+        if (x != y)
+            return 0;
+    }
+    return *a == *b;
+}
+
+int tx_guard_console_ok(const char *word, int local)
+{
+    static const char *const usb_only[] = {
+        "on", "unlock", "sub", "subcmd", "flash", "drive", "bias", "level", "power", "ref",
+    };
+
+    if (local || !word)
+        return 1;
+    for (unsigned i = 0; i < sizeof usb_only / sizeof usb_only[0]; i++)
+        if (word_is(word, usb_only[i]))
+            return 0;
+    return 1;
+}
+
 int tx_guard_set_expert(int on, int local)
 {
     if (on && !local)
