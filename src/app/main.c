@@ -53,6 +53,7 @@
 #include "audio_ui.h"
 #include "rec.h"
 #include "pic.h"
+#include "sstv_rx.h"
 #include "call_ui.h"
 #include "dsp_files.h"
 #include "display.h"
@@ -289,6 +290,7 @@ static void audio_sample(int16_t s)
     aprs_rx_sample(s);
     audio_ui_sample(s);                 /* MENU > AUDIO */
     rec_sample(s);                      /* MENU > RECORD */
+    sstv_rx_sample(s);                  /* MENU > DIGITAL > SSTV */
 }
 
 static void info(void)
@@ -469,6 +471,7 @@ static void card_poll(void)
     sdcard_poll();                      /* SET > SD Card's jobs */
     rec_poll();                         /* MENU > RECORD: the recording to the card */
     pic_poll();                         /* MENU > PICTURE: D-STAR calls with data to the card */
+    sstv_rx_poll();                     /* MENU > DIGITAL > SSTV: pictures to and from the card */
 }
 
 

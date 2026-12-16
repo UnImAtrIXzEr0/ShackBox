@@ -1,0 +1,90 @@
+/* SSTV receive (sstv_rx.c): Martin M1 and M2 pictures from the receive
+ * audio, decoded by open705-modes' SSTV decoder (include/open705_sstv.h,
+ * linked from libopen705_modes.a), and kept on the card.
+ *
+ * The format was written from memory of the published Martin descriptions
+ * and has NOT been checked against a real SSTV signal yet.
+ *
+ * Audio: the DSP's 16 kHz remote-audio feed (radio_audio_use,
+ * RADIO_AUDIO_SSTV) into a ring of its own (sstv_rx_sample, from
+ * main.c's audio_sample), taken to 12 kHz (sstv_pic.c's resampler) in a
+ * task of its own, "sstv", one over the idle task, made the first time
+ * the page opens; nothing runs before. It decodes only while the page is
+ * open (sstv_rx_on). The audio is what the speaker gets before its
+ * volume: the squelch must be open.
+ *
+ * The picture: 320 x 256 RGB565, laid out as its BMP file (sstv_pic.h),
+ * SSTV_BMP_BYTES from the FreeRTOS heap while the page is open, given
+ * back when it closes (once any save asked is done): leave the page and
+ * the picture is gone unless saved. A mutex keeps the decoder's lines and
+ * the card's reads and writes apart; a line that comes while the card has
+ * the picture (a save, a second or so) is not kept, and counted.
+ *
+ * The card (the remote task, its owner: sstv_rx_poll from main.c's
+ * card_poll): SAVE writes the picture to \IC-705\SSTV\SSTVnnnn.BMP; AUTO
+ * SAVE (on at start) does so at each picture's end with SSTV_SAVE_MIN
+ * lines or more, and when the page closes on one; LOOK lists the folder;
+ * VIEW reads a file back into the picture (not while one is being
+ * received; a picture starting replaces it).
+ *
+ * Receive only: nothing here keys or transmits. */
+#ifndef SSTV_RX_H
+#define SSTV_RX_H
+
+#include <stdint.h>
+#include "sstv_pic.h"
+
+enum { SSTV_J_LOOK = 1, SSTV_J_SAVE = 2, SSTV_J_VIEW = 4 };     /* the card's jobs, any together */
+enum { SSTV_S_WAIT, SSTV_S_RX, SSTV_S_DONE, SSTV_S_LOST, SSTV_S_FILE };
+
+#define SSTV_LIST     64                /* the files listed: the newest */
+#define SSTV_SAVE_MIN 32                /* AUTO SAVE: a picture with this many lines or more */
+
+struct sstv_file {
+    char name[13];
+    uint32_t bytes;
+};
+
+struct sstv_status {
+    int on;                             /* the task decoding */
+    int no_mem;                         /* no heap for the picture */
+    int state;                          /* SSTV_S_* */
+    int mode;                           /* 1 Martin M1, 2 M2; 0 none yet */
+    int seconds;                        /* a whole picture of the mode takes; 0 unknown */
+    int line;                           /* the last line in, 1..256; 0 none */
+    int lines;                          /* lines in this picture */
+    int missed;                         /* ... of them not kept (the card had the picture) */
+    int has;                            /* the picture holds something to save */
+    int saved;                          /* ... and it is on the card, as name[] */
+    char name[13];                      /* saved as, or the file shown */
+    int level10;                        /* the audio, tenths of a dB under full scale */
+    uint32_t pictures;                  /* begun since start */
+    uint32_t seq;                       /* moves on when the pixels change */
+    uint32_t lost;                      /* audio dropped: the task fell behind, samples */
+    uint32_t stack_free;                /* the task's stack never used, bytes */
+    /* the card's side */
+    int open;                           /* \IC-705 open (card_open) */
+    int looked;                         /* the folder read */
+    int busy;                           /* SSTV_J_* waiting */
+    int n;                              /* files listed */
+    unsigned list_seq;                  /* moves on when the list changes */
+    int error;                          /* the last job's E_ code, 0 none */
+    char note[64];                      /* what the last job came to */
+};
+
+void sstv_rx_sample(int16_t s);         /* the radio task: a sample of the feed */
+/* the gui task */
+void sstv_rx_on(int on);                /* the page open (the task made the first time) or closed */
+void sstv_rx_clear(void);               /* the picture blanked, the decoder looking anew */
+void sstv_rx_auto(int on);              /* AUTO SAVE */
+int sstv_rx_auto_on(void);
+/* any task: a card job; @name for SSTV_J_VIEW */
+void sstv_rx_ask(int job, const char *name);
+void sstv_rx_status(struct sstv_status *out);
+int sstv_rx_list(int i, struct sstv_file *out);    /* the @i-th, newest first: 0, or -1 */
+/* the picture's buffer (SSTV_BMP_BYTES, the pixels at SSTV_BMP_OFF), or 0:
+ * the gui task's, valid while the page it opened is open */
+const uint8_t *sstv_rx_pixels(void);
+void sstv_rx_poll(void);                /* the remote task */
+
+#endif
