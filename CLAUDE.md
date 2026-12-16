@@ -1,5 +1,15 @@
 # Handoff: open705-modes
 
+**Read first, every session, and keep checking (Bruce, 2026-12-16):** this
+file is updated from Bruce's phone chats while you work (new ideas, the
+release must-pass list, safety rules). At the start of every session, before
+every new task, and about every 5 minutes during long work, run
+`git pull --rebase` in this repo and re-read the "Ideas list" and "Release
+must-pass" sections below. If ShackBox work happens in another repo, that
+repo's CLAUDE.md must point here
+(https://github.com/bwattendorf/open705-modes/blob/master/CLAUDE.md) and do
+the same. Tell Bruce in one line when something new has appeared.
+
 Started in a Claude chat on 2026-12-14 and moved here so the work can use
 the real radio, toolchains and git. Read this first.
 
