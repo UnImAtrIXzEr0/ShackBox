@@ -1,0 +1,18 @@
+# Hand-built frames (python3 test/make_vectors.py --demo);
+# not captured from a meter. Format: <family> <hex bytes>
+# families: owon+ owon-old bdm unit
+owon+ 23 00 04 00 6A 31
+owon+ 23 00 04 00 60 31
+owon+ 23 00 04 00 42 31
+owon+ 23 00 04 00 C0 30
+owon+ 23 00 04 00 3E 30
+owon+ 23 00 04 00 2A 30
+owon+ 23 00 04 00 48 30
+owon+ 23 00 04 00 D4 30
+owon+ 23 00 04 00 38 31
+owon+ 23 00 04 00 60 31
+owon+ 2F 01 04 00 00 00
+owon-old 2B 31 33 38 36 20 32 30 00 00 80 00 0D 0A
+bdm 1B 84 70 45 A2 6B EF 76 6E 9A 3B
+unit AB CD 10 02 31 20 31 33 2E 38 36 32 00 00 00 00 00 03 0D
+owon+ A0 03 00 00 00 00

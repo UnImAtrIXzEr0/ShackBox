@@ -1,0 +1,32 @@
+# ShackBox DMM bridge defaults (ESP-IDF v5, ESP32-C3).
+CONFIG_IDF_TARGET="esp32c3"
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+# Wi-Fi + NimBLE + console may not fit the default 1 MB app partition.
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+
+# Bluetooth LE: NimBLE host, central role only, one link.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=y
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=y
+# CONFIG_BT_NIMBLE_ROLE_PERIPHERAL is not set
+# CONFIG_BT_NIMBLE_ROLE_BROADCASTER is not set
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+# CONFIG_BT_NIMBLE_NVS_PERSIST is not set
+
+# Wi-Fi and BLE share the radio.
+CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y
+
+# Serial console on the chip's built-in USB (ESP32-C3 SuperMini).
+# For the ESP32-C3-DevKitM-1 (its USB socket goes to a USB-UART chip)
+# choose UART0 instead: idf.py menuconfig > Component config >
+# ESP System Settings > Channel for console output > Default: UART0.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# Bridge settings; each can be changed later on the console (set ...).
+CONFIG_DMM_STA_SSID=""
+CONFIG_DMM_STA_PASSWORD=""
+CONFIG_DMM_AP_SSID="ShackBox-DMM"
+CONFIG_DMM_AP_PASSWORD="shackbox705"
+CONFIG_DMM_AP_CHANNEL=6
+CONFIG_DMM_METER_MAC=""

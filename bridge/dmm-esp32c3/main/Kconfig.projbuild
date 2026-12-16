@@ -1,0 +1,30 @@
+menu "ShackBox DMM bridge"
+
+    config DMM_STA_SSID
+        string "Wi-Fi network to join (empty: run our own AP only)"
+        default ""
+
+    config DMM_STA_PASSWORD
+        string "Password of that network (empty for an open network)"
+        default ""
+
+    config DMM_AP_SSID
+        string "Our own access point name"
+        default "ShackBox-DMM"
+
+    config DMM_AP_PASSWORD
+        string "Our own access point WPA2 password (8 to 63 characters)"
+        default "shackbox705"
+        help
+            Change it with the serial console: set ap_pass <password>.
+
+    config DMM_AP_CHANNEL
+        int "Our own access point channel"
+        range 1 13
+        default 6
+
+    config DMM_METER_MAC
+        string "Only connect to this meter (aa:bb:cc:dd:ee:ff), empty for any known one"
+        default ""
+
+endmenu
