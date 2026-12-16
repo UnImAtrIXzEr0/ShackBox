@@ -626,6 +626,28 @@ void fat_stream_cancel(struct fat_stream *s)
     s->first = s->last = s->size = 0;
 }
 
+void fat_size(uint32_t *clusters, uint32_t *cluster_bytes)
+{
+    *clusters = v.clusters;
+    *cluster_bytes = v.spc * 512;
+}
+
+/* each FAT sector read once: read_sector() keeps the last */
+int fat_count_free(uint32_t *at, uint32_t n, uint32_t *free)
+{
+    if (*at < 2)
+        *at = 2;
+    for (; n && *at < v.clusters + 2; n--, ++*at) {
+        uint32_t e;
+        int r;
+
+        if ((r = fat_get(*at, &e)))
+            return r;
+        *free += !e;
+    }
+    return 0;
+}
+
 /* Call @fn for each file and directory in directory @dir (0: the root). */
 struct each {
     void (*fn)(const char *name, uint32_t size, int is_dir, void *ctx);

@@ -40,4 +40,14 @@ int fat_map(uint32_t cluster, uint32_t size, uint32_t *lba, int max, uint32_t *s
 int fat_dir(uint32_t dir, void (*fn)(const char *name, uint32_t size, int is_dir, void *ctx),
             void *ctx);
 
+/* The volume's size: its data clusters, and the bytes of one (after
+ * fat_mount()) */
+void fat_size(uint32_t *clusters, uint32_t *cluster_bytes);
+/* The free clusters, counted a part at a time (a big card's FAT is
+ * megabytes): *@at, the cluster to start at (2 the first time), moves on
+ * by at most @n and the free ones among them are added to *@free; all are
+ * counted when *@at is past the last (clusters + 1). Reads only; 0 or an
+ * E_ code. */
+int fat_count_free(uint32_t *at, uint32_t n, uint32_t *free);
+
 #endif

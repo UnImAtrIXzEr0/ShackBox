@@ -83,4 +83,15 @@ void settings_poll(void);
 #define SETTINGS_SAVE_DELAY_MS 5000
 void settings_info(void);               /* a line for "info" */
 
+/* A copy kept apart (SET > SD Card), in the files' layout; the remote
+ * task. _save: the settings now into it, 0 or an E_ code (E_UNUSABLE: a
+ * file of that name that is not a settings file, left alone). _load: the
+ * copy becomes the settings and is saved; from then on, until the program
+ * starts again, changes are not taken (the running radio's would go over
+ * it). 0 or an E_ code (E_NOFILE: no copy). */
+#define SETTINGS_COPY "SETBAK.BIN"
+int settings_copy_save(void);
+int settings_copy_load(void);
+int settings_held(void);                /* 1: the copy was loaded, used at the next start */
+
 #endif
