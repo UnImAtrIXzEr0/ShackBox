@@ -26,9 +26,9 @@ enum { K_AUTO, K_DOWN, K_UP };
 
 static struct {
     lv_obj_t *root;
-    lv_obj_t *k_auto, *k_saver[4], *value, *now;
+    lv_obj_t *k_auto, *k_saver[4], *k_splash[2], *value, *now;
     void (*exit)(void);
-    int light_shown, saver_shown;
+    int light_shown, saver_shown, splash_shown;
     unsigned pwm_shown, sensor_shown;
 } d;
 
@@ -104,6 +104,17 @@ static void on_light(lv_event_t *e)
     save();
 }
 
+/* the start screen (app/splash.h): ON 0, OFF 1, kept in the settings
+ * only (it is read at the next start) */
+static void on_splash(lv_event_t *e)
+{
+    struct settings s;
+
+    settings_get(&s);
+    s.splash_off = (uint8_t)(intptr_t)lv_event_get_user_data(e);
+    settings_set(&s);
+}
+
 static void on_saver(lv_event_t *e)
 {
     display_saver_min = savers[(int)(intptr_t)lv_event_get_user_data(e)];
@@ -135,7 +146,7 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     d.root = root;
     d.exit = exit;
-    d.light_shown = d.saver_shown = -2;
+    d.light_shown = d.saver_shown = d.splash_shown = -2;
     d.pwm_shown = d.sensor_shown = ~0u;
 
     label(y, "LCD Backlight", UI_DIM);
@@ -150,6 +161,11 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     label(y, "Screen Saver", UI_DIM);
     for (int i = 0; i < 4; i++)
         d.k_saver[i] = key(VAL_X + i * 80, y, 74, KEY_H, on_saver, i, saver_names[i]);
+    y += ROW_H;
+
+    label(y, "Start screen", UI_DIM);   /* SPLASH.BMP at start-up */
+    d.k_splash[0] = key(VAL_X, y, 74, KEY_H, on_splash, 0, "ON");
+    d.k_splash[1] = key(VAL_X + 80, y, 74, KEY_H, on_splash, 1, "OFF");
     y += ROW_H;
 
     for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += 26) {
@@ -188,6 +204,16 @@ void display_ui_update(void)
         d.saver_shown = min;
         for (int i = 0; i < 4; i++)
             pick_style(d.k_saver[i], savers[i] == min);
+    }
+    {
+        struct settings s;
+
+        settings_get(&s);
+        if (!!s.splash_off != d.splash_shown) {
+            d.splash_shown = !!s.splash_off;
+            pick_style(d.k_splash[0], !s.splash_off);
+            pick_style(d.k_splash[1], s.splash_off);
+        }
     }
     /* the sensor's reading wanders by a count or two: shown in steps of 8 */
     if (pwm != d.pwm_shown || sensor / 8 != d.sensor_shown / 8) {

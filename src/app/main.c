@@ -53,6 +53,7 @@
 #include "rpt_file.h"
 #include "dtmf.h"
 #include "sdcard.h"
+#include "splash.h"
 #include "audio_ui.h"
 #include "rec.h"
 #include "pic.h"
@@ -220,6 +221,7 @@ static void gui_task(void *arg)
         if (xTaskGetTickCount() - last >= pdMS_TO_TICKS(100)) {
             last += pdMS_TO_TICKS(100);
             display_ui_tick();          /* the backlight, as SET > Display says */
+            splash_poll();              /* the start screen, read from the card: shown, then gone */
             if (radio_tx.on || !apo_min)    /* never while transmitting; counted from when set */
                 apo_last = now_ms();
             else if (apo_due(apo_min, apo_last, now_ms()) && !apo_off) {
@@ -495,6 +497,7 @@ static void card_ready(void)
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer (tx_guard.h) */                /* SET > Function > Auto Power OFF (apo.h) */
     dvmode_ui_load(&s);                 /* SET > DV Modes: the receive filters (dvmode_ui.h) */
     dsp_files_load();                   /* first: the dsp task waits for it */
+    splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
     ui_cmd_started();
     call_log_load();
     wifi_file_load();
