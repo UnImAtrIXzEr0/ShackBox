@@ -19,7 +19,9 @@ The address map (from Open705's eeprom.c): the stock space is 64-byte
 stripes, IC705 and IC706 in turn. For a logical address A:
 chip = (A >> 6) & 1, chip address = (A >> 7) << 6 | (A & 63).
 
-Read only: the only command this sends is `eeprom`. Usage:
+Read only: the only commands this sends are `log off` and `echo` (once, at
+the start: the log's lines would come between the answers) and `eeprom`.
+Usage:
 
   python3 eeprom_backup.py --tcp IC705.local [--password PW] [--out DIR]
   python3 eeprom_backup.py --serial /dev/ttyACM0 [--out DIR]   (pyserial)
@@ -30,6 +32,7 @@ MIT licence, W1BAW. Not tested on a real radio yet: check the result
 import argparse
 import hashlib
 import os
+import random
 import re
 import socket
 import sys
@@ -71,6 +74,20 @@ class Link:
             got = self.until([PROMPT, b"wrong password"])
             if got.endswith(b"wrong password"):
                 raise SystemExit("wrong console password")
+        self.log_off()
+
+    def log_off(self):
+        """No log lines as they come (the console follows the log from the
+        start of every session): a line, and the prompt the console prints
+        after it, between two answers would be taken for the next answer,
+        which then looks empty. Lines already on their way end with a
+        prompt of their own, so synced after it on a unique echo, as
+        tools/ic705_update.py does."""
+        mark = b"SYNC%08X" % random.getrandbits(32)
+        self.write(b"\x15log off\r\necho " + mark + b"\r\n")   # Ctrl-U: half typed goes
+        self.until([b"\n" + mark + b"\r\n"])                  # the answer, not the echo
+        self.until([PROMPT])
+        self.buf = b""
 
     def write(self, b):
         if self.sock:
