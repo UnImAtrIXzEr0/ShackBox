@@ -596,6 +596,19 @@ Licensing and release:
   openings. The map keeps the last scan with its time on it after
   switching. Add it to shackbox.app once built and tested on the radio.
 
+- Satellite mode (added 2026-12-16, Bruce's request; already in the README
+  roadmap as PLANNED, nothing built). In this order:
+  (1) receive only: orbit prediction (SGP4, our own code from the published
+  model, MIT-compatible; elements from a file on the SD card), GPS time and
+  position, a pass list and sky plot, and the downlink kept tuned for
+  Doppler through a pass (FM birds such as SO-50 first, then SSB);
+  (2) satellite digital receive: APRS via the ISS, SSTV for ISS events,
+  1200 BPSK telemetry, 9600 later once the DSP gives a wide discriminator;
+  (3) transmit only after the bench check: FM uplinks with split, tone and
+  Doppler, then linear transponders, all behind the transmit switch, power
+  cap and watchdog. The 705 is half duplex: no full-duplex monitoring of
+  your own downlink. Add it to shackbox.app once tested on the radio.
+
 - FPGA choice in the menu (added 2026-12-16, Bruce's request; Open705's
   FPGA support is already merged into ShackBox): a setting such as
   SET > Function > FPGA: Stock / Open705 (test). Today Open705's
