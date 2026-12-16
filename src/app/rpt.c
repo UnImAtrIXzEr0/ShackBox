@@ -268,15 +268,12 @@ uint32_t rpt_km(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2)
 
 void rpt_near(const struct rpt *list, int n, int32_t lat, int32_t lon, uint8_t *order, uint32_t *km)
 {
-    static uint32_t d[RPT_N];
+    uint32_t *d = km;
 
     if (n > RPT_N)
         n = RPT_N;
-    for (int i = 0; i < n; i++) {
+    for (int i = 0; i < n; i++)
         d[i] = list[i].has_pos ? rpt_km(lat, lon, list[i].lat_e6, list[i].lon_e6) : 0xFFFFFFFFu;
-        if (km)
-            km[i] = d[i];
-    }
     /* insertion sort: the same distances keep the file's order */
     for (int i = 0; i < n; i++) {
         int j = i;

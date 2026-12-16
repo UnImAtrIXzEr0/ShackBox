@@ -231,7 +231,7 @@ static void test_near(void)
     CHECK_EQ(km[2], 11);
     CHECK_EQ(km[1], 0xFFFFFFFFu);
     CHECK(km[3] >= 78 && km[3] <= 79);
-    rpt_near(r, 0, 0, 0, order, 0);     /* nothing: no harm */
+    rpt_near(r, 0, 0, 0, order, km);    /* nothing: no harm */
 }
 
 int main(void)

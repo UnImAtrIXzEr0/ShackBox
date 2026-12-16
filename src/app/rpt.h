@@ -86,8 +86,8 @@ uint32_t rpt_km(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2);
 
 /* @n entries of @list in order of distance from (@lat, @lon) into @order
  * (indexes into @list): those with a position nearest first, then those
- * without in the file's order. @km (n entries; may be 0) gets each one's
- * distance, 0xFFFFFFFF without a position. */
+ * without in the file's order. @km (n entries) gets each one's distance,
+ * 0xFFFFFFFF without a position. */
 void rpt_near(const struct rpt *list, int n, int32_t lat, int32_t lon, uint8_t *order, uint32_t *km);
 
 #endif
