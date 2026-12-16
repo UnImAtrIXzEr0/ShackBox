@@ -34,6 +34,7 @@
 #include "tone_ui.h"
 #include "audio_ui.h"
 #include "rec_ui.h"
+#include "dvmode_ui.h"
 #include "keys.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -276,23 +277,25 @@ static const struct tile_def menu_tiles[2][10] = {
  * (P_FUNC, P_REF), Time Set's (P_TIME) and the groups in set_page[] are
  * here yet, each with stock's other items greyed; Battery (P_BATT) is ours */
 static const char *const set_groups[] = {
-    "Tone Control/TBW", "Function", "My Station", "DV Set", "DV Repeater Monitor Set", "QSO/RX Log",
-    "Connectors", "Display", "Time Set", "Bluetooth Set", "WLAN Set", "SD Card", "Others",
+    "Tone Control/TBW", "Function", "My Station", "DV Set", "DV Repeater Monitor Set",
+    "DV Modes",                         /* not stock's: DMR, YSF, P25, NXDN, M17 (P_DVM) */
+    "QSO/RX Log", "Connectors", "Display", "Time Set", "Bluetooth Set", "WLAN Set", "SD Card", "Others",
     "Battery",                          /* not stock's: charging while on, what the charger measures */
 };
 #define N_SET ((int)(sizeof set_groups / sizeof set_groups[0]))
 
 #define SET_FUNC 1                      /* "Function": its page (P_FUNC) */
-#define SET_TIME 8                      /* "Time Set": its page (P_TIME) */
-#define SET_WLAN 10                     /* "WLAN Set": its page (P_WLAN, wifi_ui.c) */
-#define SET_BATT 13                     /* "Battery": its page (P_BATT, battery_ui.c) */
-#define SET_BT 9                        /* "Bluetooth Set": its page (P_BT, bt_ui.c) */
-#define SET_OTHERS 12                   /* "Others": its page (P_OTHERS, others_ui.c) */
-#define SET_DISP 7                      /* "Display": its page (P_DISP, display_ui.c) */
-#define SET_SD 11                       /* "SD Card": its page (P_SD, sdcard_ui.c) */
-#define SET_LOG 5                       /* "QSO/RX Log": its page (P_LOG, log_ui.c) */
+#define SET_DVM 5                       /* "DV Modes": its list (P_DVM), a page a mode (P_DVMODE) */
+#define SET_TIME 9                      /* "Time Set": its page (P_TIME) */
+#define SET_WLAN 11                     /* "WLAN Set": its page (P_WLAN, wifi_ui.c) */
+#define SET_BATT 14                     /* "Battery": its page (P_BATT, battery_ui.c) */
+#define SET_BT 10                       /* "Bluetooth Set": its page (P_BT, bt_ui.c) */
+#define SET_OTHERS 13                   /* "Others": its page (P_OTHERS, others_ui.c) */
+#define SET_DISP 8                      /* "Display": its page (P_DISP, display_ui.c) */
+#define SET_SD 12                       /* "SD Card": its page (P_SD, sdcard_ui.c) */
+#define SET_LOG 6                       /* "QSO/RX Log": its page (P_LOG, log_ui.c) */
 #define SET_STATION 2                   /* "My Station": its page (P_STATION, station_ui.c) */
-#define SET_CONN 6                      /* "Connectors": its page (P_CONN, conn_ui.c) */
+#define SET_CONN 7                      /* "Connectors": its page (P_CONN, conn_ui.c) */
 #define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
 
 /* FUNCTION's rows */
@@ -313,9 +316,11 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 /* ------------------------------------------------------------ the pages */
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
-            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC };
+            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC,
+            P_DVM, P_DVMODE };
 /* the pages that are lists */
-#define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI)
+#define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI \
+                    || (p) == P_DVM)
 
 /* MENU > DIGITAL: the digital modes, each its page (P_NONE: not here yet) */
 static const struct { const char *name, *what; enum page page; } digi_modes[] = {
@@ -362,6 +367,7 @@ static struct {
     lv_obj_t *row[ROWS], *row_text[ROWS], *row_value[ROWS], *thumb;
     int list_x;                         /* a list's left edge */
     int edit;                           /* TIME SET: the value being changed by the MAIN dial */
+    int dv_mode;                        /* DV MODES: the mode whose page is open (DVMODE_*) */
 } pg;
 
 static lv_obj_t *note;
@@ -427,11 +433,21 @@ static void on_page_no(lv_event_t *e)
     want((int)(intptr_t)lv_event_get_user_data(e) ? P_MENU2 : P_MENU1);
 }
 
+/* DV MODES back to SET, on its row */
+static void dvm_exit_to_set(void)
+{
+    pg.sel = SET_DVM;
+    pg.top = SET_DVM / ROWS * ROWS;
+    want(P_SET);
+}
+
 static void on_return(lv_event_t *e)
 {
     (void)e;
     if (pg.at == P_TIME || pg.at == P_FUNC)
         want(P_SET);
+    else if (pg.at == P_DVM)
+        dvm_exit_to_set();
     else if (pg.at == P_SET)
         want(P_MENU1);
     else if (pg.at == P_DIGI)
@@ -642,6 +658,20 @@ static void build_conn(void)
     conn_ui_build(pg.root, BAR_H, wlan_exit);           /* its return: back to SET */
 }
 
+/* a DV mode's page's return: back to the DV MODES list, on its row */
+static void dvmode_exit(void)
+{
+    pg.sel = pg.dv_mode;
+    pg.top = pg.dv_mode / ROWS * ROWS;
+    want(P_DVM);
+}
+
+static void build_dvmode(void)
+{
+    pg.root = frame(0, dvmode_ui_name(pg.dv_mode));
+    dvmode_ui_build(pg.root, BAR_H, pg.dv_mode, dvmode_exit);
+}
+
 static void build_batt(void)
 {
     pg.root = frame(0, "BATTERY");
@@ -775,6 +805,11 @@ static void list_open(int i)
         func_open(i);
         return;
     }
+    if (pg.at == P_DVM) {
+        pg.dv_mode = i;
+        want(P_DVMODE);
+        return;
+    }
     if (pg.at == P_DIGI) {
         if (digi_modes[i].page != P_NONE) {
             want(digi_modes[i].page);
@@ -789,9 +824,9 @@ static void list_open(int i)
             want(set_page(i));
             return;
         }
-        if (i == SET_TIME || i == SET_FUNC) {
+        if (i == SET_TIME || i == SET_FUNC || i == SET_DVM) {
             pg.sel = pg.top = 0;
-            want(i == SET_TIME ? P_TIME : P_FUNC);
+            want(i == SET_TIME ? P_TIME : i == SET_FUNC ? P_FUNC : P_DVM);
             return;
         }
         lv_snprintf(t, sizeof t, "%s: not yet", set_groups[i]);
@@ -839,9 +874,10 @@ static void build_list(enum page p)
 
     pg.list_x = x;
     pg.root = frame(x, p == P_QUICK ? "QUICK MENU" : p == P_TIME ? "TIME SET"
-                       : p == P_FUNC ? "FUNCTION" : p == P_DIGI ? "DIGITAL" : "SET");
+                       : p == P_FUNC ? "FUNCTION" : p == P_DIGI ? "DIGITAL"
+                       : p == P_DVM ? "DV MODES" : "SET");
     pg.n = p == P_QUICK ? (pg.dv ? Q_N : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
-           : p == P_DIGI ? N_DIGI : N_SET;
+           : p == P_DIGI ? N_DIGI : p == P_DVM ? DVMODE_N : N_SET;
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b = ui_box(pg.root, 0, BAR_H + r * rh, w, rh);
 
@@ -936,6 +972,10 @@ static void list_update(void)
             } else if (pg.at == P_DIGI) {
                 name = digi_modes[i].name;
                 value = digi_modes[i].what;
+            } else if (pg.at == P_DVM) {
+                name = dvmode_ui_name(i);
+                dvmode_ui_summary(i, t, sizeof t);
+                value = t;
             } else {
                 name = quick_name(i);
                 if (i == Q_CALL)
@@ -1001,6 +1041,8 @@ int menu_ui_input(const struct input_event *e)
                 memory_ui_dial(counts / 4);
             else if (pg.at == P_REC)
                 rec_ui_dial(counts / 4);
+            else if (pg.at == P_DVMODE)
+                dvmode_ui_dial(counts / 4);
             else if (IS_LIST(pg.at))
                 list_move(counts / 4);
         }
@@ -1038,6 +1080,10 @@ int menu_ui_input(const struct input_event *e)
             want(P_SET);
         else if (pg.at == P_REF)
             want(P_FUNC);
+        else if (pg.at == P_DVM)
+            dvm_exit_to_set();
+        else if (pg.at == P_DVMODE)
+            dvmode_exit();
         else if (pg.at == P_WLAN) {
             if (!wifi_ui_back())        /* the list or the keyboard first */
                 want(P_SET);
@@ -1131,6 +1177,8 @@ void menu_ui_update(int dv)
             audio_ui_closed();
         if (pg.at == P_REC)
             rec_ui_closed();
+        if (pg.at == P_DVMODE)
+            dvmode_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1186,6 +1234,8 @@ void menu_ui_update(int dv)
                 build_audio();
             else if (pg.at == P_REC)
                 build_rec();
+            else if (pg.at == P_DVMODE)
+                build_dvmode();
             else
                 build_list(pg.at);
         }
@@ -1240,4 +1290,6 @@ void menu_ui_update(int dv)
         audio_ui_update();
     if (pg.at == P_REC)
         rec_ui_update();
+    if (pg.at == P_DVMODE)
+        dvmode_ui_update();
 }

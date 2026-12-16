@@ -5,7 +5,8 @@
  * YSF's 20-symbol sync (the same C4FM as P25: 4800 symbols/s, root raised
  * cosine 0.2), ysf_core.c the frames (FICH, DCH, voice), each AMBE+2
  * frame to the vocoder (modes.h dv_voice, codec 1) as soon as it is in.
- * The calls, without filters (DG-ID):
+ * The calls, through SET > DV Modes' DG-ID (dv_filter.h; 0, the default,
+ * all: a frame of another DG-ID is not taken):
  *   - a call starts with a header (HC), or late, with a V/D frame whose
  *     FICH decoded;
  *   - the voice of V/D mode 1 and 2 frames is played (5 AMBE+2 frames
@@ -30,6 +31,7 @@
 #include "p25_demod.h"
 #include "ysf_core.h"
 #include "dv_call.h"
+#include "dv_filter.h"
 #include "txmod.h"
 #include "ambe.h"
 
@@ -64,6 +66,7 @@ static void call_begin(void)
     if (!active) {
         active = 1;
         ysf_stats.calls++;
+        dvf_heard_pass(DVF_YSF, 1);
         call_src[0] = call_dst[0] = 0;
         dv_call_begin(DV_MODE_YSF);
     }
@@ -88,6 +91,7 @@ static void call_sign(int field, char *sent, const uint8_t *in)
         return;
     strcpy(sent, c);
     dv_call_text(field, c, (int)strlen(c));
+    dvf_heard_call(DVF_YSF, field == DV_T_DST, c);
 }
 
 /* the frame's data channel: the callsigns, as OpenDMR's ysf_radio.c reads
@@ -136,6 +140,13 @@ static void on_fich(void)
     if (!yrx.fich_ok)
         ysf_stats.fich_bad++;
     ysf_stats.last_fich = (uint32_t)(f->dt << 8 | f->fi << 4 | (yrx.sync_wrong & 15));
+    if (yrx.fich_ok) {
+        dvf_heard_code(DVF_YSF, f->sc);
+        if (!dvf_ysf_ok(&dv_filter, f->sc)) {
+            dvf_heard_pass(DVF_YSF, 0);
+            return;                     /* another DG-ID: not taken, its TC neither */
+        }
+    }
     if (f->fi == YSF_FI_TC) {
         call_end();
         return;

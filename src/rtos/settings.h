@@ -68,6 +68,20 @@ struct settings {
     uint8_t ssb_lpf;                    /* ... SSB RX LPF, Hz / 100, 0 OFF */
     uint8_t dial_fast_off;              /* SET > Function > MAIN Dial Auto TS: 1 OFF; 0 ON, as at first */
     uint8_t apo_min;                    /* ... Auto Power OFF, minutes: 0 OFF, 30, 60, 90, 120 (app/apo.h) */
+    /* bytes 165..167 were the struct's padding after apo_min: files saved
+     * then hold whatever it had there, so they are not used */
+    uint8_t old_padding5[3];
+    /* SET > DV Modes: the receive filters (modes/dv_filter.h); 0 each,
+     * the default, lets every call through, as before there were filters */
+    uint32_t dv_dmr_tg;                 /* DMR: group calls to this talk group only; 0 any */
+    uint16_t dv_p25_nac;                /* P25: the NAC + 1; 0 any */
+    uint8_t dv_dmr_cc;                  /* DMR: the colour code + 1; 0 any */
+    uint8_t dv_dmr_ts;                  /* DMR: the timeslot, 1 or 2; 0 both */
+    uint8_t dv_ysf_dgid;                /* YSF: the DG-ID, 1..99; 0 all */
+    uint8_t dv_nxdn_ran;                /* NXDN: the RAN, 1..63; 0 any */
+    uint8_t dv_m17_can;                 /* M17: the CAN + 1; 0 any */
+    /* byte 179 is padding: files saved from now hold whatever it has, so a
+     * field added later starts at 180 */
 };
 
 /* the remote task, once the card is open: the newer good file, or the

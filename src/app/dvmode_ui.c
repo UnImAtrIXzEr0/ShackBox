@@ -1,0 +1,391 @@
+/* SET > DV Modes' pages: see dvmode_ui.h */
+#include <stdint.h>
+#include "FreeRTOS.h"
+#include "task.h"
+#include "dvmode_ui.h"
+#include "dv_filter.h"
+#include "dmr.h"
+#include "ysf.h"
+#include "p25.h"
+#include "nxdn.h"
+#include "m17.h"
+#include "lib.h"
+#include "popup.h"
+#include "radio.h"
+#include "settings.h"
+#include "theme.h"
+
+#define LBL_X   10
+#define ANY_X   104
+#define DOWN_X  160
+#define VAL_X   204
+#define UP_X    292
+#define USE_X   336
+#define ROW_H   34
+#define KEY_H   28
+#define LINE_H  17
+#define INFO_W  368                     /* the lines clear of the return key */
+#define MAX_F   3                       /* filter rows a page */
+#define UPDATE_MS 250
+
+static const char *const field_name[DVF_F_N] = {
+    [DVF_F_DMR_CC] = "Colour Code", [DVF_F_DMR_TS] = "Time Slot", [DVF_F_DMR_TG] = "Talk Group",
+    [DVF_F_YSF_DGID] = "DG-ID", [DVF_F_P25_NAC] = "NAC", [DVF_F_NXDN_RAN] = "RAN",
+    [DVF_F_M17_CAN] = "CAN",
+};
+static const char *const field_short[DVF_F_N] = {
+    [DVF_F_DMR_CC] = "CC", [DVF_F_DMR_TS] = "TS", [DVF_F_DMR_TG] = "TG",
+    [DVF_F_YSF_DGID] = "DG-ID", [DVF_F_P25_NAC] = "NAC", [DVF_F_NXDN_RAN] = "RAN",
+    [DVF_F_M17_CAN] = "CAN",
+};
+
+static const struct {
+    const char *name;
+    int nf, field[MAX_F];
+    const char *tx;                     /* transmit's settings: greyed */
+    const char *not_yet;                /* what the receiver does not do yet */
+} modes[DVMODE_N] = {
+    [DVMODE_DMR] = { "DMR", 3, { DVF_F_DMR_CC, DVF_F_DMR_TS, DVF_F_DMR_TG },
+                     "TX Talkgroup, TX Contact, Radio ID", "Private call filter, data, SMS: not yet" },
+    [DVMODE_YSF] = { "YSF (C4FM)", 1, { DVF_F_YSF_DGID },
+                     "TX DG-ID, Callsign", "VW (full rate) voice: not played yet; DN played" },
+    [DVMODE_P25] = { "P25", 1, { DVF_F_P25_NAC },
+                     "TX NAC, TX Talkgroup, Unit ID", "Talk group filter: not yet; encrypted calls muted" },
+    [DVMODE_NXDN] = { "NXDN", 1, { DVF_F_NXDN_RAN },
+                      "TX RAN, TX Group, Unit ID", "NXDN48 / NXDN96: the radio's mode; unit filter: not yet" },
+    [DVMODE_M17] = { "M17", 1, { DVF_F_M17_CAN },
+                     "TX CAN, Destination, Callsign", "Destination filter: not yet; packets not shown" },
+};
+
+static struct {
+    lv_obj_t *root;
+    int mode;
+    int pick, pick_shown;               /* the row the MAIN dial steps; the one shown */
+    lv_obj_t *val_box[MAX_F], *val[MAX_F], *any[MAX_F], *now, *heard, *stats;
+    void (*exit)(void);
+    TickType_t note_until, info_at;     /* a note on the Now line until; the lines' last time */
+    int shown[MAX_F];
+} d;
+
+const char *dvmode_ui_name(int mode)
+{
+    return mode >= 0 && mode < DVMODE_N ? modes[mode].name : "";
+}
+
+void dvmode_ui_summary(int mode, char *t, int size)
+{
+    int n = 0, any = 1;
+
+    if (size <= 0)
+        return;
+    t[0] = 0;
+    if (mode < 0 || mode >= DVMODE_N)
+        return;
+    for (int i = 0; i < modes[mode].nf; i++) {
+        int f = modes[mode].field[i], v = dvf_get(&dv_filter, f);
+        char s[16];
+
+        if (v == dvf_any(f))
+            continue;
+        any = 0;
+        dvf_text(f, v, s, sizeof s);
+        n += format(t + n, size - n, "%s%s %s", n ? ", " : "", field_short[f], s);
+        if (n >= size)
+            break;
+    }
+    if (any)
+        format(t, size, "all calls");
+}
+
+void dvmode_ui_load(const struct settings *s)
+{
+    dvf_load(&dv_filter, s);
+}
+
+static void save(void)
+{
+    struct settings s;
+
+    settings_get(&s);
+    dvf_store(&dv_filter, &s);
+    settings_set(&s);
+}
+
+static int field_of(int row)
+{
+    return modes[d.mode].field[row];
+}
+
+static void on_return(lv_event_t *e)
+{
+    (void)e;
+    if (d.exit)
+        d.exit();
+}
+
+enum { K_ANY, K_DOWN, K_UP, K_USE, K_VAL };
+
+/* a row's key: the row in the user data's high bits, the key in the low */
+static void on_key(lv_event_t *e)
+{
+    int id = (int)(intptr_t)lv_event_get_user_data(e), row = id >> 4, k = id & 15, f;
+
+    if (!d.root || row < 0 || row >= modes[d.mode].nf)
+        return;
+    f = field_of(row);
+    d.pick = row;
+    switch (k) {
+    case K_ANY:
+        dvf_set(&dv_filter, f, dvf_any(f));
+        break;
+    case K_DOWN:
+    case K_UP:
+        dvf_set(&dv_filter, f, dvf_step(f, dvf_get(&dv_filter, f), k == K_UP ? 1 : -1));
+        break;
+    case K_USE:
+        if (!dvf_use_heard(&dv_filter, f, &dv_heard[d.mode])) {
+            lv_label_set_text(d.now, f == DVF_F_DMR_TG ? "USE HEARD: no group call heard yet"
+                                                      : "USE HEARD: nothing heard yet");
+            d.note_until = xTaskGetTickCount() + pdMS_TO_TICKS(2000);
+            return;
+        }
+        break;
+    default:                            /* the value: the MAIN dial's from now */
+        dvmode_ui_update();
+        return;
+    }
+    save();
+    dvmode_ui_update();
+}
+
+static lv_obj_t *key(int x, int y, int w, int id, const char *name)
+{
+    lv_obj_t *k = ui_box(d.root, x, y, w, KEY_H);
+
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, on_key, LV_EVENT_CLICKED, (void *)(intptr_t)id);
+    if (name)
+        lv_obj_center(ui_text(k, &ui_font_semi_14, UI_FG, name));
+    return k;
+}
+
+static lv_obj_t *line(int y, uint32_t colour)
+{
+    lv_obj_t *l = ui_text(d.root, &ui_font_semi_12, colour, "");
+
+    lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
+    lv_obj_set_width(l, INFO_W);
+    lv_obj_set_pos(l, LBL_X, y);
+    return l;
+}
+
+static void show_info(void);
+
+void dvmode_ui_build(lv_obj_t *root, int top, int mode, void (*exit)(void))
+{
+    int y = top + 6;
+    lv_obj_t *l;
+    char t[96];
+
+    d.root = root;
+    d.exit = exit;
+    d.mode = mode >= 0 && mode < DVMODE_N ? mode : 0;
+    d.pick = 0;
+    d.pick_shown = -1;
+    d.note_until = xTaskGetTickCount();
+    for (int r = 0; r < MAX_F; r++) {
+        d.shown[r] = -2;
+        d.val[r] = d.val_box[r] = d.any[r] = 0;
+    }
+
+    for (int r = 0; r < modes[d.mode].nf; r++, y += ROW_H) {
+        int f = field_of(r);
+
+        lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_DIM, field_name[f]), LBL_X, y + 6);
+        d.any[r] = key(ANY_X, y, 52, r << 4 | K_ANY, f == DVF_F_DMR_TS ? "BOTH"
+                                                   : f == DVF_F_YSF_DGID ? "ALL" : "ANY");
+        key(DOWN_X, y, 40, r << 4 | K_DOWN, "-");
+        d.val_box[r] = key(VAL_X, y, 84, r << 4 | K_VAL, 0);
+        d.val[r] = ui_text(d.val_box[r], &ui_font_bold_16, UI_FG, "");
+        lv_obj_center(d.val[r]);
+        key(UP_X, y, 40, r << 4 | K_UP, "+");
+        key(USE_X, y, 96, r << 4 | K_USE, "USE HEARD");
+    }
+    y += 2;
+    l = line(y, UI_FAINT);
+    lv_obj_set_width(l, LV_HOR_RES - 2 * LBL_X);
+    format(t, sizeof t, "%s: TX locked (bench check first)", modes[d.mode].tx);
+    lv_label_set_text(l, t);
+    y += LINE_H;
+    l = line(y, UI_FAINT);
+    lv_obj_set_width(l, LV_HOR_RES - 2 * LBL_X);
+    lv_label_set_text(l, modes[d.mode].not_yet);
+    y += LINE_H + 4;
+    d.now = line(y, UI_FG);
+    d.heard = line(y + LINE_H + 2, UI_CYAN);
+    d.stats = line(y + 2 * (LINE_H + 2), UI_DIM);
+
+    l = ui_box(root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
+               UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
+    ui_tile_style(l, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(l, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(l, on_return, LV_EVENT_CLICKED, 0);
+    ui_return_icon(l);
+    d.info_at = xTaskGetTickCount();
+    show_info();
+    dvmode_ui_update();
+}
+
+void dvmode_ui_closed(void)
+{
+    d.root = 0;
+}
+
+void dvmode_ui_dial(int steps)
+{
+    int f;
+
+    if (!d.root || d.pick < 0 || d.pick >= modes[d.mode].nf || !steps)
+        return;
+    f = field_of(d.pick);
+    dvf_set(&dv_filter, f, dvf_step(f, dvf_get(&dv_filter, f), steps));
+    save();
+    dvmode_ui_update();
+}
+
+/* the radio in this page's mode */
+static int receiving(void)
+{
+    int m = radio.mode;
+
+    switch (d.mode) {
+    case DVMODE_DMR:  return m == RADIO_DMR;
+    case DVMODE_YSF:  return m == RADIO_YSF;
+    case DVMODE_P25:  return m == RADIO_P25;
+    case DVMODE_NXDN: return m == RADIO_NXDN48 || m == RADIO_NXDN96;
+    default:          return m == RADIO_M17;
+    }
+}
+
+/* an ID heard: "1234567 > TG 3100", "" none */
+static void ids_text(const struct dv_heard *h, char *t, int size)
+{
+    if (!h->ids)
+        t[0] = 0;
+    else if (h->src)
+        format(t, size, ", %lu > %s %lu", (unsigned long)h->src, h->group ? "TG" : "ID",
+               (unsigned long)h->dst);
+    else
+        format(t, size, ", > %s %lu", h->group ? "TG" : "ID", (unsigned long)h->dst);
+}
+
+static void show_info(void)
+{
+    const struct dv_heard *h = &dv_heard[d.mode];
+    char t[112], code[16], ids[48];
+    int m = radio.mode;
+
+    if ((int32_t)(xTaskGetTickCount() - d.note_until) >= 0) {
+        format(t, sizeof t, "Now: %s; %lu calls played, %lu held back", receiving()
+               ? (d.mode == DVMODE_NXDN ? (m == RADIO_NXDN96 ? "receiving NXDN96" : "receiving NXDN48")
+                  : "receiving this mode") : "the radio is in another mode",
+               (unsigned long)h->passed, (unsigned long)h->blocked);
+        lv_label_set_text(d.now, t);
+    }
+
+    if (h->code < 0) {
+        format(code, sizeof code, "nothing yet");
+    } else {
+        int f = modes[d.mode].field[0];
+
+        if (f == DVF_F_P25_NAC)
+            format(code, sizeof code, "NAC %03X", h->code);
+        else
+            format(code, sizeof code, "%s %d", field_short[f], h->code);
+    }
+    switch (d.mode) {
+    case DVMODE_DMR:
+        ids_text(h, ids, sizeof ids);
+        if (h->ts)
+            format(t, sizeof t, "Heard: %s, TS %d%s", code, h->ts, ids);
+        else
+            format(t, sizeof t, "Heard: %s%s", code, ids);
+        break;
+    case DVMODE_P25:
+    case DVMODE_NXDN:
+        ids_text(h, ids, sizeof ids);
+        format(t, sizeof t, "Heard: %s%s", code, ids);
+        break;
+    default:                            /* YSF, M17: callsigns */
+        if (h->src_call[0] || h->dst_call[0])
+            format(t, sizeof t, "Heard: %s, %s > %s", code, h->src_call[0] ? h->src_call : "?",
+                   h->dst_call[0] ? h->dst_call : "?");
+        else
+            format(t, sizeof t, "Heard: %s", code);
+        break;
+    }
+    lv_label_set_text(d.heard, t);
+
+    switch (d.mode) {
+    case DVMODE_DMR:
+        format(t, sizeof t, "%lu syncs, %lu bursts, %lu lost, %lu bad EMB, MSE %d",
+               (unsigned long)dmr_stats.syncs, (unsigned long)dmr_stats.bursts,
+               (unsigned long)dmr_stats.lost, (unsigned long)dmr_stats.bad_emb, (int)dmr_stats.last_mse);
+        break;
+    case DVMODE_YSF:
+        format(t, sizeof t, "%lu syncs, FICH %lu bad of %lu, voice %lu bad of %lu",
+               (unsigned long)ysf_stats.syncs, (unsigned long)ysf_stats.fich_bad,
+               (unsigned long)ysf_stats.fichs, (unsigned long)ysf_stats.voice_bad,
+               (unsigned long)ysf_stats.voice);
+        break;
+    case DVMODE_P25:
+        format(t, sizeof t, "%lu syncs, %lu units, %lu LDUs, %lu LC bad, %lu lost",
+               (unsigned long)p25_stats.syncs, (unsigned long)p25_stats.units,
+               (unsigned long)p25_stats.ldus, (unsigned long)p25_stats.lc_bad,
+               (unsigned long)p25_stats.lost);
+        break;
+    case DVMODE_NXDN:
+        format(t, sizeof t, "%lu frames, %lu LICH bad, %lu SACCH, %lu FACCH1, %lu lost",
+               (unsigned long)nxdn_stats.frames, (unsigned long)nxdn_stats.lich_bad,
+               (unsigned long)nxdn_stats.sacchs, (unsigned long)nxdn_stats.facchs,
+               (unsigned long)nxdn_stats.lost);
+        break;
+    default:
+        format(t, sizeof t, "%lu syncs, %lu LSFs, stream frames %lu bad of %lu",
+               (unsigned long)m17_stats.syncs, (unsigned long)m17_stats.lsfs,
+               (unsigned long)m17_stats.stream_bad, (unsigned long)m17_stats.streams);
+        break;
+    }
+    lv_label_set_text(d.stats, t);
+}
+
+void dvmode_ui_update(void)
+{
+    char t[16];
+
+    if (!d.root)
+        return;
+    for (int r = 0; r < modes[d.mode].nf; r++) {
+        int f = field_of(r), v = dvf_get(&dv_filter, f);
+
+        if (v != d.shown[r]) {
+            d.shown[r] = v;
+            dvf_text(f, v, t, sizeof t);
+            lv_label_set_text(d.val[r], t);
+            lv_obj_set_style_text_color(d.val[r], ui_c(v == dvf_any(f) ? UI_DIM : UI_FG), 0);
+            lv_obj_set_style_bg_color(d.any[r], ui_c(v == dvf_any(f) ? 0x0E6A80 : 0x1C2533), 0);
+        }
+    }
+    if (d.pick != d.pick_shown) {       /* the value the MAIN dial steps: amber */
+        for (int r = 0; r < modes[d.mode].nf; r++)
+            ui_tile_style(d.val_box[r], r == d.pick ? UI_TILE_AMBER : UI_TILE_NORMAL);
+        d.pick_shown = d.pick;
+    }
+    if (xTaskGetTickCount() - d.info_at >= pdMS_TO_TICKS(UPDATE_MS)) {
+        d.info_at = xTaskGetTickCount();
+        show_info();
+    }
+}

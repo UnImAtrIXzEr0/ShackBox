@@ -5,9 +5,10 @@
  * frame sync), p25_frame.c's receiver takes the dibits one by one (sync,
  * NID, status dibits, data units), and each IMBE frame of an LDU goes to
  * the vocoder (modes.h dv_voice, codec 3) as soon as it is in, not 180 ms
- * later with the whole LDU. The calls, without filters (NAC, talk groups)
- * and without trunking: every call on the channel is played, except an
- * encrypted one (no key):
+ * later with the whole LDU. The calls, without a talk group filter and
+ * without trunking, through SET > DV Modes' NAC (dv_filter.h; any by
+ * default, as F7E): every call on the channel of that NAC is played,
+ * except an encrypted one (no key):
  *   - a call starts with an HDU or an LDU;
  *   - its LDUs' voice frames are played;
  *   - it is over with a TDU or TDULC, or with no LDU for CALL_TIMEOUT.
@@ -29,6 +30,7 @@
 #include "p25_demod.h"
 #include "p25_frame.h"
 #include "dv_call.h"
+#include "dv_filter.h"
 #include "txmod.h"
 #include "imbe.h"
 
@@ -53,6 +55,7 @@ static void call_begin(void)
         active = 1;
         encrypted = 0;
         p25_stats.calls++;
+        dvf_heard_pass(DVF_P25, 1);
         dv_call_begin(DV_MODE_P25);
     }
     last_ldu = now;
@@ -91,9 +94,11 @@ static void call_ids(const p25_frame *f, int duid)
     int crypt = encrypted ? DV_F_CRYPT : 0;
 
     if (duid == P25_DUID_HDU) {
+        dvf_heard_ids(DVF_P25, 1, 0, f->tgid);
         dv_call_ids(DV_F_GROUP | crypt, 0, f->tgid, (f->nac >> 8) & 0xFF, f->nac & 0xFF);
     } else if (lc->ok && !lc->protect && (lc->lco == 0x00 || lc->lco == 0x03)
                && (lc->mfid == 0x00 || lc->mfid == 0x01)) {
+        dvf_heard_ids(DVF_P25, lc->lco == 0x00, lc->src, lc->lco == 0x00 ? lc->tgid : lc->dst);
         dv_call_ids(lc->lco == 0x00 ? DV_F_GROUP | crypt : crypt, lc->src,
                     lc->lco == 0x00 ? lc->tgid : lc->dst, (f->nac >> 8) & 0xFF, f->nac & 0xFF);
     }
@@ -106,6 +111,12 @@ static void unit(int duid)
 
     p25_stats.units++;
     p25_stats.last_nac = f->nac;
+    dvf_heard_code(DVF_P25, f->nac);
+    if (!dvf_p25_ok(&dv_filter, f->nac)) {
+        if (duid == P25_DUID_HDU || duid == P25_DUID_LDU1 || duid == P25_DUID_LDU2)
+            dvf_heard_pass(DVF_P25, 0);
+        return;                         /* another NAC: not heard, its TDU neither */
+    }
     switch (duid) {
     case P25_DUID_HDU:
         call_begin();
@@ -154,7 +165,7 @@ static void on_dibit(void *ctx, int dibit)
     ready = p25_rx_ldu_frames(&prx);
     if (ready < 0) {
         voiced = 0;
-    } else if (ready > voiced) {
+    } else if (ready > voiced && dvf_p25_ok(&dv_filter, prx.frame.nac)) {
         call_begin();
         while (voiced < ready) {
             uint8_t imbe[18];

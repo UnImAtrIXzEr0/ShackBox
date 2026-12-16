@@ -6,7 +6,11 @@
  * Receiving: the discriminator at 24 kHz into m17_demod.c (soft symbols,
  * 4FSK, 4800 symbols/s), m17_core.c the frames (LSF, LICH, stream frames,
  * their Viterbi); each stream frame's two Codec 2 frames to the vocoder.
- * The calls, as m17_radio.c follows them, without packets (SMS):
+ * The calls, as m17_radio.c follows them, without packets (SMS), through
+ * SET > DV Modes' CAN (dv_filter.h; any by default):
+ *   - a transmission whose LSF has another CAN is held back to its end
+ *     (EOS, EoT, or CALL_TIMEOUT without a stream frame); with a CAN set,
+ *     a late entry waits for the LSF from the LICH;
  *   - a call starts with an LSF, or late, with a stream frame that looks
  *     right (at most VOICE_METRIC coded bits wrong);
  *   - its voice is played, a frame with more bits wrong as silence, and
@@ -34,6 +38,7 @@
 #include "c2enc.h"
 #include "txmod.h"
 #include "call_rx.h"
+#include "dv_filter.h"
 
 void (*dv_voice)(int codec, const uint8_t *b, int n);
 
@@ -66,6 +71,8 @@ static m17_demod demod;
 static m17_rx mrx;
 static int active;              /* a call is played */
 static int muted;               /* ... but its stream is not voice */
+static int held;                /* the transmission heard is of another CAN */
+static uint32_t held_at;        /* now at its last stream frame */
 static uint32_t now;            /* M17_RATE samples */
 static uint32_t last_frame, last_alive;
 static char sent_src[10], sent_dst[10];
@@ -96,6 +103,7 @@ static void call_begin(void)
         active = 1;
         muted = 0;
         m17_stats.calls++;
+        dvf_heard_pass(DVF_M17, 1);
         sent_src[0] = sent_dst[0] = 0;
         post_mode(CI_ALIVE);
         last_alive = now;
@@ -123,10 +131,12 @@ static void call_lsf(void)
     if (strcmp(src, sent_src)) {
         strcpy(sent_src, src);
         post_text(CI_T_SRC, src);
+        dvf_heard_call(DVF_M17, 0, src);
     }
     if (strcmp(dst, sent_dst)) {
         strcpy(sent_dst, dst);
         post_text(CI_T_DST, dst);
+        dvf_heard_call(DVF_M17, 1, dst);
     }
 }
 
@@ -141,6 +151,24 @@ static void voice(int good)
         if (dv_voice)
             dv_voice(4, q, 9);
     }
+}
+
+/* the LSF's CAN heard; 1 when it is the one listened to, else the
+ * transmission held back */
+static int can_ok(void)
+{
+    int can = dvf_m17_can(mrx.lsf);
+
+    dvf_heard_code(DVF_M17, can);
+    if (dvf_m17_ok(&dv_filter, can)) {
+        held = 0;
+        return 1;
+    }
+    if (!held)
+        dvf_heard_pass(DVF_M17, 0);
+    held = 1;
+    held_at = now;
+    return 0;
 }
 
 static void on_symbol(void *ctx, int z)
@@ -160,6 +188,10 @@ static void on_symbol(void *ctx, int z)
             mrx.lsf_valid = 0;
             break;
         }
+        if (!can_ok()) {
+            mrx.lsf_valid = 0;
+            break;
+        }
         call_begin();
         muted = !m17_lsf_voice(mrx.lsf);
         call_lsf();
@@ -172,6 +204,14 @@ static void on_symbol(void *ctx, int z)
             if (!active)
                 break;                  /* noise taken for a frame */
         }
+        if (mrx.lsf_valid && !can_ok())
+            mrx.lsf_valid = 0;
+        if (held || (!active && dv_filter.m17_can >= 0 && !mrx.lsf_valid)) {
+            held_at = now;
+            if (mrx.eos)
+                held = 0;
+            break;                      /* another CAN's, or its CAN not known yet */
+        }
         call_begin();
         if (mrx.lsf_valid) {            /* the LSF from the LICH, late entry */
             muted = !m17_lsf_voice(mrx.lsf);
@@ -183,6 +223,7 @@ static void on_symbol(void *ctx, int z)
             call_end();
         break;
     case M17_RX_EOT:
+        held = 0;
         call_end();
         break;
     default:
@@ -194,8 +235,8 @@ static void m17_rx_start(void)
 {
     m17_demod_init(&demod, on_symbol, NULL);
     m17_rx_init(&mrx);
-    active = muted = 0;
-    now = last_frame = last_alive = 0;
+    active = muted = held = 0;
+    now = last_frame = last_alive = held_at = 0;
 }
 
 static void m17_rx_samples(const int16_t *x, int n)
@@ -206,6 +247,8 @@ static void m17_rx_samples(const int16_t *x, int n)
     m17_stats.syncs = demod.syncs;
     if (active && now - last_frame >= CALL_TIMEOUT)
         call_end();
+    if (held && now - held_at >= CALL_TIMEOUT)
+        held = 0;
     if (active && now - last_alive >= ALIVE_EVERY) {
         post_mode(CI_ALIVE);
         last_alive = now;
