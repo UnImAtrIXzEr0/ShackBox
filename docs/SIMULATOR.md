@@ -69,6 +69,7 @@ pictures every time.
 | `pos LAT LON` | the GPS's position, degrees (default 41.714 -72.727, FN31pr) |
 | `radio HZ [MODE]` | tune, as a band key would: `LSB USB CW CW-R RTTY AM FM WFM DV DMR YSF P25 M17 NXDN48 NXDN96` |
 | `scope KHZ [FIX\|CENTER]` | the band scope's span (kHz across) and mode |
+| `audio FILE` | the receive audio from FILE (raw 16-bit little-endian mono at 16 kHz, the feed's rate) instead of the made-up audio, while a page has the feed on, until the file ends; `audio off` stops it |
 | `echo TEXT` | TEXT on stdout |
 
 To find where to touch: take a shot and read the pixel position off it
@@ -133,7 +134,10 @@ The callsigns in the canned data are made up, apart from W1AW.
 - No DSP: no audio out, the S-meter and scope are the made-up ones above;
   RDS, digital voice calls, D-STAR, the hotspot and network clients have
   nothing coming in (they say so on their pages).
-- Hellschreiber and SSTV receive nothing; BBS has no connections.
+- Hellschreiber and SSTV receive nothing from the made-up audio; BBS has
+  no connections. SSTV's PD modes (our own receiver, `app/sstv_pd.c`)
+  decode a recording played with `audio FILE`; Martin M1/M2 (open705-modes)
+  do not, as the simulator has a stand-in for that library.
 - Wi-Fi never connects; the web page and the network console are not
   there.
 - Timing: one thread, no preemption. A page that depends on two tasks
