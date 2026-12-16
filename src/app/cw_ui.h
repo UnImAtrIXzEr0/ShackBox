@@ -14,5 +14,9 @@ void cw_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void cw_ui_update(void);                /* often, while the page is open */
 void cw_ui_closed(void);                /* the page's @root deleted: decoding stops */
 void cw_ui_dial(int steps);             /* MULTI turned: the pitch */
+/* before the page opens (a mode label touched, autoid.h): the pitch on
+ * @hz (kept in range) and LOCKed there, as a touch on the waterfall does */
+void cw_ui_tune(int hz);
+int cw_ui_pitch(void);                  /* the pitch now */
 
 #endif

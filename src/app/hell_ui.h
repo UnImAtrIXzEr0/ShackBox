@@ -17,5 +17,9 @@ void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void hell_ui_update(void);              /* often, while the page is open */
 void hell_ui_closed(void);              /* the page's @root deleted: receiving stops */
 void hell_ui_dial(int steps);           /* MULTI turned: the tone */
+/* before the page opens (a mode label touched, autoid.h): the tone on @hz
+ * (kept in range, on a 10 Hz step) */
+void hell_ui_tune(int hz);
+int hell_ui_tone(void);                 /* the tone now */
 
 #endif

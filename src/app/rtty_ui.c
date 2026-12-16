@@ -172,3 +172,14 @@ void rtty_ui_closed(void)
     r.p.root = 0;
     dig_rx_off();
 }
+
+void rtty_ui_tune(int mark_hz, int shift_hz, int reverse)
+{
+    for (int i = 0; i < DIG_SHIFTS; i++)
+        if (dig_shift_hz[i] == shift_hz)
+            shift_i = i;
+    mark = mark_hz;
+    rev = !!reverse;
+    if (r.p.root)
+        start();
+}
