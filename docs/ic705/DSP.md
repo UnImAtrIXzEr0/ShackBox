@@ -1725,3 +1725,106 @@ D-STAR end pattern), 800 ms at most.
 
 Tested [HW, 438.5 MHz, OpenDMR handhelds]: every mode receives and
 transmits but NXDN96 receive (no source for it).
+
+## Audio codec detection, and a receive-only test on a radio  (2026-12-15)
+
+Each of the SHARC's two codecs, the USB codec (IC301) and the speaker
+codec (IC251), is either an AKM AK4951 at I2C address 0x12 or a
+TLV320AIC310x-like codec at 0x18 (`src/dsp/board.c`). The stock program
+picks one per codec from the FLAG12 and FLAG11 pins, read at its start
+(high: an AK4951). Ours reads the pins the same way and, since this
+change, also asks the bus:
+
+1. Each codec, once out of reset and with the TWI routed to it, is
+   probed at 0x12 and at 0x18 (`twi_probe()`, `codec_probe()`): a write
+   of one byte, the register address 0x00, with no data byte. That is
+   the first half of a register read on both parts (set the register
+   pointer, then a repeated START and read), so no register is written,
+   whatever state the codec is in. Register 0x00 is Power Management 1
+   (00H) on the AK4951 (AKM's AK4951 brief, 2014/08, "Register Map") and
+   the Page Select Register on the TLV320AIC3104 (TI SLAS510G, Table
+   10-6). The AIC3104 answers only at 001 1000, 0x18 (SLAS510G section
+   10.5.1), and an absent device does not acknowledge (same section).
+   A write of 0x00 into register 0x00 was considered (it is the first
+   write of both of stock's AK4951 set-ups) and not used: if the two
+   codecs turned out to share one bus, it would power down a USB AK4951
+   already set up when the speaker codec is probed.
+   If neither address answers, both are tried once more after a pause,
+   in case a codec ignores its first access after reset (not something
+   either data sheet says; a precaution).
+2. Before every codec transaction, the TWI master status register's
+   sticky error bits (TWIMSTAT bits 5..1, write 1 to clear) are cleared,
+   so the probe sees its own NAK and not an older one (ADSP-214xx
+   Hardware Reference rev 0.3, Table A-141).
+3. The decision (`src/dsp/codec_pick.c`, tested on the PC by
+   `src/tests/test_codec_detect.c`): one address answers: that kind, and
+   if the pin said the other kind, the "disagree" bit. Neither answers:
+   the pin's kind, and the "no answer" bit. Both answer: the pin's kind,
+   and the "both" bit.
+4. The result is the DB000025 answer (`src/dsp/status.c` has the bit
+   layout). The ARM asks once after each start of our SHARC program and
+   writes it to the log (`drivers/radio.c` `codec_report()`), then sends
+   DB0001F1 so the S-meter comes back at once.
+
+### What the log should say
+
+On a radio with two AK4951s (the early production, as the radio this was
+built for):
+
+    I -      codec: DB000025 answered 00010c37
+    I -      codec USB (IC301): AK4951 at 0x12 (pin and I2C probe agree)
+    I -      codec speaker (IC251): AK4951 at 0x12 (pin and I2C probe agree)
+
+On a radio with the 0x18 codecs (upstream's radio, probably the later
+production):
+
+    I -      codec: DB000025 answered 00011044
+    I -      codec USB (IC301): TLV320AIC310x-like codec at 0x18 (pin and I2C probe agree)
+    I -      codec speaker (IC251): TLV320AIC310x-like codec at 0x18 (pin and I2C probe agree)
+
+Anything else comes as a W line, for example
+`codec USB (IC301): AK4951 at 0x12 by the I2C probe; the pin said
+TLV320AIC310x-like codec at 0x18 (pin and probe disagree)`, or `no I2C
+answer at 0x12 or 0x18; ... by the pin`. These are what we want to hear
+about.
+
+### The test (receive only; nothing is transmitted)
+
+Keep the transmitter alone: no PTT, nothing on the MIC jack's PTT line,
+and a dummy load on the antenna jack anyway. Nothing here writes the
+radio's flash or EEPROM.
+
+1. Put the new `DSPPROG.BIN` (and `APP.BIN`, for the log lines) on the
+   card, start Open705, and open the console (USB, or the web page's
+   console at `http://ic705.local/`). Run `log` and find the three
+   `codec` lines above. Note whether any is a W line.
+2. `dsp w DB000022`, then `fm`: the status words should show 00010000
+   (no TWI time-outs). `dsp w DB000023`, `fm`: the last codec write's
+   TWIIRPTL << 16 | TWIMSTAT, + 0x40000000. With the sticky bits now
+   cleared before each write, a working write should no longer show
+   TWIANAK (bit 2) or TWIMERR (bit 21 of the word); if it still does,
+   note the value.
+3. Speaker: receive a broadcast station (WFM) or a NOAA weather channel
+   (FM), and turn AF from 0 up and back. The audio should follow AF as
+   before this change.
+4. USB audio, radio to PC: record the radio's "USB Audio CODEC" at 48 kHz
+   on the PC while receiving the same station. A strong station gave -15
+   to -29 dBFS on the AK4951 radio before this change; digital silence
+   (about -97 dBFS or lower) is a failure.
+5. The S-meter should move within a second of the start (the codec
+   report hands it back with DB0001F1).
+
+### Reporting another radio
+
+Owners of other radios, in particular later production (a serial
+number beginning with 3), can help by sending:
+
+- the three `codec` lines from `log` (and any W line);
+- whether the speaker and USB audio work (steps 3 and 4);
+- the first digit of the serial number, or the version code on the
+  label (#12, #13, #32, ...). Not the whole serial number: it is not
+  needed and should stay private.
+
+One report from a 0x18 radio with "pin and I2C probe agree" confirms the
+other half of the detection; a "disagree" or "no answer" line from any
+radio is a bug to look at before relying on the probe.
