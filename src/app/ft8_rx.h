@@ -1,5 +1,6 @@
 /* FT8 receive on the radio (ft8_rx.c): the receive audio (the DSP's 16 kHz
- * remote-audio feed, scope_rx.h) cut into 15 s UTC slots and decoded by
+ * remote-audio feed, scope_rx.h) cut into 15 s UTC slots (FT4: 7.5 s
+ * cycles, ft8_rx_set_ft4, open705_ft4.h) and decoded by
  * open705-modes' FT8 receiver (include/open705_ft8.h, linked from
  * libopen705_modes.a) in a task of its own, "ft8", one over the idle task.
  *
@@ -19,6 +20,10 @@
 void ft8_rx_init(void);                 /* the task, once, from main */
 void ft8_rx_sample(int16_t s);          /* the radio task: a sample of the feed */
 void ft8_rx_on(int on);                 /* decode from the next slot; or stop */
+/* FT4 (7.5 s cycles, open705_ft4.h, receive only) instead of FT8, from the
+ * next cycle; 0 FT8 again. Kept while the page is closed. */
+void ft8_rx_set_ft4(int on);
+int ft8_rx_ft4(void);                   /* the mode asked for: 1 FT4 */
 
 enum ft8_rx_state { FT8_RX_OFF, FT8_RX_BUSY, FT8_RX_NO_TIME, FT8_RX_WAITING, FT8_RX_LISTENING, FT8_RX_DECODING };
 
@@ -29,6 +34,7 @@ struct ft8_rx_status {
     uint32_t last_ms;                   /* how long the last slot took to decode */
     uint32_t slots, lost;               /* slots decoded; slots dropped (the audio overran) */
     uint32_t stack_free;                /* the task's stack never used, bytes */
+    int ft4;                            /* the mode running: 1 FT4, 0 FT8 */
 };
 
 void ft8_rx_status(struct ft8_rx_status *out);

@@ -11,7 +11,10 @@
  * waterfall picks the decode at that audio frequency; held, it hides the
  * waterfall (a row more; a tap on the bar left shows it); a tap on its
  * kHz scale sets the TX offset (the red mark). Transmit is ft8_tx.h's:
- * locked until the bench check. TUNE goes to the band's FT8 frequency. */
+ * locked until the bench check. TUNE goes to the band's FT8 frequency.
+ * The key under RETURN switches between FT8 and FT4 (7.5 s cycles,
+ * receive only: CQ and REPLY refuse; TUNE goes to the band's FT4
+ * frequency); the title line shows FT4 while it is on. */
 #ifndef FT8_UI_H
 #define FT8_UI_H
 

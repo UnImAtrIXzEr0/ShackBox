@@ -7,6 +7,7 @@
 #include "gps.h"
 #include "log.h"
 #include "open705_audio.h"
+#include "open705_ft4.h"
 #include "open705_ft8.h"
 #include "open705_rxmode.h"
 #include "radio.h"
@@ -16,15 +17,17 @@
 
 #define RATE       16000                /* the feed (radio_want_audio: 48 kHz / 3) */
 #define RING_N     (1u << 18)           /* 16 s of it: a slot's decode must take less */
-#define FAST_MS    10000                /* a decode longer: the next one in one round (finish_fast) */
-#define SLOT_N     (RATE * FT8_SLOT_MS / 1000)
+/* a decode longer than two thirds of a slot (FT8 10 s, FT4 5 s): the next
+ * one in one round (finish_fast) */
+#define FAST_MS(slot_ms) ((uint32_t)(slot_ms) * 2 / 3)
 #define HURRY_N    (RATE * 13200 / 1000)  /* a contact on: the slot decoded this far in */
 #define STACK      (40 * 1024)          /* words: 160 kB; the decode took 64-96 kB on a PC */
 #define POLL_MS    20
 
 static int16_t ring[RING_N];
 static volatile uint32_t ring_w;        /* samples written */
-static volatile int want;
+static volatile int want, want_ft4;
+static int ft4;                         /* the mode the task runs: FT4, else FT8 (the task's) */
 static struct ft8_lines lines;
 static struct ft8_rx_status st = { .state = FT8_RX_OFF, .last_n = -1 };
 static TaskHandle_t task;
@@ -41,9 +44,22 @@ void ft8_rx_on(int on)
     want = on;
 }
 
+void ft8_rx_set_ft4(int on)
+{
+    want_ft4 = !!on;
+}
+
+int ft8_rx_ft4(void)
+{
+    return want_ft4;
+}
+
 static void push12k(const int16_t *x, int n)
 {
-    o705_ft8_push(x, (uint32_t)n);
+    if (ft4)
+        o705_ft4_push(x, (uint32_t)n);
+    else
+        o705_ft8_push(x, (uint32_t)n);
 }
 
 static uint32_t now_ms(void)
@@ -79,7 +95,7 @@ static void publish(int n, uint32_t slot_s)
         struct o705_ft8_spot sp;
         struct ft8_line l;
 
-        if (o705_ft8_spot(i, &sp))
+        if (ft4 ? o705_ft4_spot(i, &sp) : o705_ft8_spot(i, &sp))
             continue;
         memcpy(l.text, sp.text, FT8_TEXT);
         l.text[FT8_TEXT - 1] = 0;
@@ -89,18 +105,36 @@ static void publish(int n, uint32_t slot_s)
         taskENTER_CRITICAL();
         ft8_lines_put(&lines, &l);
         taskEXIT_CRITICAL();
-        ft8_tx_heard(l.text, l.snr_db);  /* the contact's sequencer hears it too */
+        if (!ft4)
+            ft8_tx_heard(l.text, l.snr_db);  /* the contact's sequencer hears it too (FT8 only) */
     }
 }
 
-/* a new slot from sample @first: what it is, and the receiver ready */
-static void slot_begin(uint32_t first, uint32_t slot_s, int *ours, uint32_t *end)
+static int slot_ms(void)
 {
-    *ours = ft8_tx_ours(slot_s);        /* our own transmission: nothing to hear */
+    return ft4 ? FT4_SLOT_MS : FT8_SLOT_MS;
+}
+
+static uint32_t slot_n(void)
+{
+    return (uint32_t)RATE / 1000u * (uint32_t)slot_ms();
+}
+
+/* a new slot from sample @first, starting @slot_t (UTC ms of the day):
+ * what it is, and the receiver ready */
+static void slot_begin(uint32_t first, uint32_t slot_t, int *ours, uint32_t *end)
+{
+    uint32_t slot_s = slot_t / 1000u;
+
+    /* our own transmission: nothing to hear. FT4 is receive only. */
+    *ours = !ft4 && ft8_tx_ours(slot_s);
     /* a contact on: decoded at 13.2 s (the last tones end by 13.14 s), in
      * one round, so the answer is ready for the next slot's start */
-    *end = first + (ft8_tx_hurry() ? HURRY_N : SLOT_N);
-    o705_ft8_start();
+    *end = first + (!ft4 && ft8_tx_hurry() ? HURRY_N : slot_n());
+    if (ft4)
+        o705_ft4_start();
+    else
+        o705_ft8_start();
     taskENTER_CRITICAL();
     st.state = FT8_RX_LISTENING;
     st.slot_s = slot_s;
@@ -109,7 +143,7 @@ static void slot_begin(uint32_t first, uint32_t slot_s, int *ours, uint32_t *end
 
 static void ft8_task(void *arg)
 {
-    uint32_t first = 0, r = 0, end = 0, slot_s = 0;
+    uint32_t first = 0, r = 0, end = 0, slot_t = 0;
     int on = 0, listening = 0, ours = 0, held = 0;
 
     (void)arg;
@@ -120,42 +154,56 @@ static void ft8_task(void *arg)
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         ft8_tx_work();                  /* CQ, answer, stop: the sequencer is this task's */
-        if (want != on) {
+        if (want != on || (held && want_ft4 != ft4)) {
             on = want;
             listening = 0;
             radio_audio_use(RADIO_AUDIO_FT8, on);
             set_state(on ? FT8_RX_WAITING : FT8_RX_OFF);
-            if (!on && held) {          /* off: the decoder's memory free for WSPR */
-                o705_rxmode_release(O705_RXMODE_FT8);
+            if (held) {                 /* off, or the other mode: the decoder's memory let go */
+                o705_rxmode_release(ft4 ? O705_RXMODE_FT4 : O705_RXMODE_FT8);
                 held = 0;
             }
         }
         if (!on)
             continue;
         if (!held) {                    /* the decoder's memory: WSPR may still hold it */
-            if (o705_rxmode_claim(O705_RXMODE_FT8)) {
+            int mode = want_ft4;
+
+            if (o705_rxmode_claim(mode ? O705_RXMODE_FT4 : O705_RXMODE_FT8)) {
                 set_state(FT8_RX_BUSY);
                 continue;
             }
             held = 1;
+            if (mode != ft4) {          /* the other mode's timings do not count */
+                taskENTER_CRITICAL();
+                st.last_n = -1;
+                st.last_ms = 0;
+                taskEXIT_CRITICAL();
+            }
+            ft4 = mode;
+            taskENTER_CRITICAL();
+            st.ft4 = ft4;
+            taskEXIT_CRITICAL();
             set_state(FT8_RX_WAITING);
         }
         if (!listening) {               /* waiting for a slot to start */
             int32_t utc = ft8_rx_utc_ms();
-            int late = ft8_slot_late(utc);
+            int late = ft8_slot_late_in(utc, slot_ms());
 
             set_state(utc < 0 ? FT8_RX_NO_TIME : FT8_RX_WAITING);
             if (late < 0)
                 continue;
             first = r = ft8_slot_first(ring_w, late, RATE);
-            slot_s = (uint32_t)(utc - late) / 1000u;
+            slot_t = (uint32_t)(utc - late);
             listening = 1;
-            slot_begin(first, slot_s, &ours, &end);
+            slot_begin(first, slot_t, &ours, &end);
         }
         {
             uint32_t w = ring_w, to;
 
             if (w - r > RING_N - RATE) {     /* the audio overran: this slot is gone */
+                uint32_t slot_s = slot_t / 1000u;
+
                 listening = 0;
                 st.lost++;
                 LOGW("slot %02lu:%02lu:%02lu lost: the decode was too slow", (unsigned long)(slot_s / 3600),
@@ -163,11 +211,11 @@ static void ft8_task(void *arg)
                 continue;
             }
             if (ours) {                 /* ours: past it, unheard */
-                if ((int32_t)(w - (first + SLOT_N)) < 0)
+                if ((int32_t)(w - (first + slot_n())) < 0)
                     continue;
-                first = r = first + SLOT_N;
-                slot_s = (slot_s + FT8_SLOT_MS / 1000) % 86400u;
-                slot_begin(first, slot_s, &ours, &end);
+                first = r = first + slot_n();
+                slot_t = ft8_slot_next(slot_t, slot_ms());
+                slot_begin(first, slot_t, &ours, &end);
                 continue;
             }
             to = (int32_t)(w - end) >= 0 ? end : w;
@@ -179,14 +227,18 @@ static void ft8_task(void *arg)
         /* the slot is in: decode it, then straight on with the next, from
          * its first sample (the audio meanwhile kept in the ring) */
         {
-            uint32_t t0 = now_ms(), took;
-            int n, fast = st.last_ms > FAST_MS || ft8_tx_hurry();
+            uint32_t t0 = now_ms(), took, slot_s = slot_t / 1000u;
+            int n, fast = st.last_ms > FAST_MS(slot_ms()) || (!ft4 && ft8_tx_hurry());
 
             set_state(FT8_RX_DECODING);
             /* All rounds took 14 s a slot on the radio at the idle task's
              * priority, 7.3 s one level up [HW, 2026-12-15]: one round when
-             * the last was slow, or a contact waits */
-            n = fast ? o705_ft8_finish_fast() : o705_ft8_finish();
+             * the last was slow, or a contact waits. FT4's round cost
+             * 0.4-0.5 of FT8's on a PC (open705-modes); not measured here. */
+            if (ft4)
+                n = fast ? o705_ft4_finish_fast() : o705_ft4_finish();
+            else
+                n = fast ? o705_ft8_finish_fast() : o705_ft8_finish();
             took = now_ms() - t0;
             publish(n, slot_s);
             taskENTER_CRITICAL();
@@ -195,17 +247,18 @@ static void ft8_task(void *arg)
             st.slots++;
             st.stack_free = (uint32_t)uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t);
             taskEXIT_CRITICAL();
-            LOGI("%02lu:%02lu:%02lu %d decoded in %lu ms (%s), %lu bytes of stack never used",
-                 (unsigned long)(slot_s / 3600), (unsigned long)(slot_s / 60 % 60),
+            LOGI("%s %02lu:%02lu:%02lu %d decoded in %lu ms (%s), %lu bytes of stack never used",
+                 ft4 ? "FT4" : "FT8", (unsigned long)(slot_s / 3600), (unsigned long)(slot_s / 60 % 60),
                  (unsigned long)(slot_s % 60), n, (unsigned long)took, fast ? "one round" : "all rounds",
                  (unsigned long)st.stack_free);
             ft8_tx_work();
-            ft8_tx_heard_done(slot_s);
-            first = r = first + SLOT_N;
-            slot_s = (slot_s + FT8_SLOT_MS / 1000) % 86400u;
-            if (!want)
+            if (!ft4)
+                ft8_tx_heard_done(slot_s);
+            first = r = first + slot_n();
+            slot_t = ft8_slot_next(slot_t, slot_ms());
+            if (!want || want_ft4 != ft4)
                 continue;
-            slot_begin(first, slot_s, &ours, &end);
+            slot_begin(first, slot_t, &ours, &end);
         }
     }
 }

@@ -38,17 +38,24 @@ static const uint32_t ft8_hz[] = {
     1840000, 3573000, 7074000, 10136000, 14074000, 18100000, 21074000,
     24915000, 28074000, 50313000, 144174000,
 };
+/* FT4's (no 160 m): the list asked for, NOT checked against a published
+ * table (WSJT-X's guide has none; its 2019 FT4 paper gave 3.595, 7.090 and
+ * 14.140 for the first, experimental FT4) */
+static const uint32_t ft4_hz[] = {
+    3575000, 7047500, 10140000, 14080000, 18104000, 21140000,
+    24919000, 28180000, 50318000, 144170000,
+};
 
 static struct {
     lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *call[ROWS], *msg[ROWS];
-    lv_obj_t *status, *tx_status, *freq, *mode, *wf, *mark, *scale[4], *bar, *scale_tap;
+    lv_obj_t *status, *tx_status, *freq, *mode, *wf, *mark, *scale[4], *bar, *scale_tap, *mode_key;
     int top;
     void (*exit)(void);
     uint32_t seq_shown;
     uint32_t sel;                       /* the decode picked (its number); 0: none */
     int sel_shown, mark_shown;
     uint32_t hz_shown;
-    int mode_shown;
+    int mode_shown, ft4_shown;
     TickType_t wf_at;
     int32_t floor10;                    /* the noise's level, tenths of a dB, 0 not yet */
     char status_shown[64], tx_shown[64];
@@ -74,32 +81,57 @@ static uint32_t row_seq(int r)
 
 static void on_tune(lv_event_t *e)
 {
-    uint32_t lo, hi, hz = 7074000;      /* outside the bands: 40 m, the busiest at night */
+    int ft4 = ft8_rx_ft4();
+    const uint32_t *tab = ft4 ? ft4_hz : ft8_hz;
+    unsigned n = ft4 ? sizeof ft4_hz / sizeof ft4_hz[0] : sizeof ft8_hz / sizeof ft8_hz[0];
+    uint32_t lo, hi, hz = ft4 ? 7047500 : 7074000;     /* outside the bands: 40 m, the busiest at night */
     char t[40];
 
     (void)e;
     if (radio_ui_band_edges(tuned_hz(), &lo, &hi))
-        for (unsigned i = 0; i < sizeof ft8_hz / sizeof ft8_hz[0]; i++)
-            if (ft8_hz[i] >= lo && ft8_hz[i] <= hi)
-                hz = ft8_hz[i];
+        for (unsigned i = 0; i < n; i++)
+            if (tab[i] >= lo && tab[i] <= hi)
+                hz = tab[i];
     if (!radio_can_tune(hz) || !radio_mode_ok(RADIO_USB, hz))
         return;
     radio_request(hz, RADIO_USB);
-    lv_snprintf(t, sizeof t, "FT8: %lu.%03lu MHz USB", (unsigned long)(hz / 1000000),
-                (unsigned long)(hz / 1000 % 1000));
+    lv_snprintf(t, sizeof t, "%s: %lu.%04lu MHz USB", ft4 ? "FT4" : "FT8", (unsigned long)(hz / 1000000),
+                (unsigned long)(hz / 100 % 10000));
     menu_ui_note(t);
+}
+
+/* FT4 is receive only: no CQ, no answer */
+static int ft4_refused(void)
+{
+    if (!ft8_rx_ft4())
+        return 0;
+    menu_ui_note("FT4: receive only");
+    return 1;
+}
+
+/* the key: FT8 or FT4, from the next slot */
+static void on_mode(lv_event_t *e)
+{
+    (void)e;
+    if (!ft8_rx_ft4())
+        ft8_tx_stop();                  /* no FT8 contact left running under FT4 */
+    ft8_rx_set_ft4(!ft8_rx_ft4());
+    menu_ui_note(ft8_rx_ft4() ? "FT4: 7.5 s cycles, receive only" : "FT8");
 }
 
 static void on_cq(lv_event_t *e)
 {
     (void)e;
-    ft8_tx_cq();
+    if (!ft4_refused())
+        ft8_tx_cq();
 }
 
 static void reply(void)
 {
     struct ft8_line l;
 
+    if (ft4_refused())
+        return;
     if (!f.sel || ft8_rx_line(f.sel - 1, &l)) {
         menu_ui_note("FT8: pick a call first (MULTI)");
         return;
@@ -290,6 +322,7 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     f.exit = exit;
     f.seq_shown = ft8_rx_seq() + 1;     /* draw at once */
     f.mode_shown = -1;
+    f.ft4_shown = -1;
     f.sel_shown = -1;
     f.mark_shown = -1;
     if (!palette[255])
@@ -357,6 +390,8 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 82, 36, on_stop, "STOP", UI_RED);
     key(top + 122, 36, on_tune, "TUNE", UI_FG);
     ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0, 0));
+    f.mode_key = ui_text(key(top + 212, 36, on_mode, 0, 0), &ui_font_bold_16, UI_CYAN, "");    /* FT8 / FT4 */
+    lv_obj_center(f.mode_key);
     ft8_rx_on(1);
 }
 
@@ -370,7 +405,7 @@ static void status_text(char *t, int size)
         lv_snprintf(last, sizeof last, ", last %d in %lu.%lu s", s.last_n,
                     (unsigned long)(s.last_ms / 1000), (unsigned long)(s.last_ms / 100 % 10));
     if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
-        lv_snprintf(t, size, "FT8 is USB: press TUNE");
+        lv_snprintf(t, size, "%s is USB: press TUNE", ft8_rx_ft4() ? "FT4" : "FT8");
     else if (!radio.squelch_open && !ft8_tx_on_air())
         lv_snprintf(t, size, "The squelch is closed: SQL to 0");
     else if (s.state == FT8_RX_BUSY)
@@ -411,9 +446,13 @@ void ft8_ui_update(void)
                     (unsigned long)(hz / 1000 % 1000), (unsigned long)(hz % 1000 / 10));
         lv_label_set_text(f.freq, t);
     }
-    if (radio.mode != f.mode_shown) {
+    if (radio.mode != f.mode_shown || ft8_rx_ft4() != f.ft4_shown) {
         f.mode_shown = radio.mode;
-        lv_label_set_text(f.mode, radio.mode == RADIO_USB ? "USB" : radio.mode == RADIO_LSB ? "LSB" : "");
+        f.ft4_shown = ft8_rx_ft4();
+        lv_label_set_text(f.mode, radio.mode == RADIO_USB ? (f.ft4_shown ? "USB  FT4" : "USB")
+                                  : radio.mode == RADIO_LSB ? (f.ft4_shown ? "LSB  FT4" : "LSB")
+                                  : (f.ft4_shown ? "FT4" : ""));
+        lv_label_set_text(f.mode_key, f.ft4_shown ? "FT4" : "FT8");
     }
     if (xTaskGetTickCount() - f.wf_at >= pdMS_TO_TICKS(WF_MS)) {
         f.wf_at = xTaskGetTickCount();
