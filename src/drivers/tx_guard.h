@@ -79,6 +79,10 @@ const char *tx_guard_region_name(int region);
  *     transmit (tx_guard_console_ok). Into Japan's plan: from anywhere.
  * Any task (one word). */
 int tx_guard_set_region(int region, int local);
+/* Would tx_guard_set_region(@region, @local) be taken now? 0 yes, -1 no;
+ * nothing changes. For the screen (SET > Function > TX Band Plan), which
+ * offers only what the rules above allow from it (@local 0). */
+int tx_guard_region_may(int region, int local);
 /* The radio is a Japanese (J) model: Japan's plan from now on, and
  * tx_guard_set_region takes nothing else, until power-off. How an IC-705
  * records E or J is not known yet (Icom's Japanese firmware package is

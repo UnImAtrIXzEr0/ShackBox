@@ -1216,11 +1216,19 @@ static void regions(void)
     CHECK(!strcmp(tx_guard_region_name(TXG_REGION_JP), "jp"));
     CHECK(!strcmp(tx_guard_region_name(TXG_REGION_N), "?"));
     CHECK(!strcmp(tx_guard_region_name(-1), "?"));
+    /* asking changes nothing; the answer is what setting would get */
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_JP, 0), 0);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 0), 0);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_US);
     /* narrowing to Japan's plan: from any link */
     CHECK_EQ(tx_guard_set_region(TXG_REGION_JP, 0), 0);
     CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
     CHECK(!ok(MHZ(146.520), RADIO_FM));
     /* widening back: the USB console only, as anything that unlocks */
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 0), -1);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 1), 0);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_JP, 0), 0);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
     CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 0), -1);
     CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
     CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), 0);
@@ -1230,6 +1238,8 @@ static void regions(void)
     CHECK_EQ(tx_guard_set_region(TXG_REGION_N, 1), -1);
     CHECK_EQ(tx_guard_set_region(-1, 1), -1);
     CHECK_EQ(tx_guard_set_region(99, 1), -1);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_N, 1), -1);
+    CHECK_EQ(tx_guard_region_may(-1, 1), -1);
     CHECK_EQ(tx_guard_region(), TXG_REGION_US);
     /* the US plan's edges, every one, after a trip to Japan's and back */
     tx_guard_set_region(TXG_REGION_JP, 1);
@@ -1243,6 +1253,9 @@ static void regions(void)
     CHECK(tx_guard_radio_jp());
     CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
     CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), -1);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 1), -1);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 0), -1);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_JP, 0), 0);
     CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
     CHECK_EQ(tx_guard_set_region(TXG_REGION_JP, 1), 0);
     CHECK(!ok(MHZ(146.520), RADIO_FM));

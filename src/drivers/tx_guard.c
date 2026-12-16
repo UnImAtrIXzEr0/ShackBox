@@ -113,7 +113,7 @@ const char *tx_guard_region_name(int r)
     return r == TXG_REGION_US ? "us" : r == TXG_REGION_JP ? "jp" : "?";
 }
 
-int tx_guard_set_region(int r, int local)
+int tx_guard_region_may(int r, int local)
 {
     if (r < 0 || r >= TXG_REGION_N)
         return -1;
@@ -121,6 +121,13 @@ int tx_guard_set_region(int r, int local)
         return -1;
     if (region == TXG_REGION_JP && r != TXG_REGION_JP && !local)
         return -1;                      /* widening: USB only */
+    return 0;
+}
+
+int tx_guard_set_region(int r, int local)
+{
+    if (tx_guard_region_may(r, local))
+        return -1;
     region = r;
     return 0;
 }

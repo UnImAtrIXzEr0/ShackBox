@@ -22,6 +22,8 @@ static void power_on(void)
     /* the saved setting at start, the USB console: nothing widens it */
     CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), -1);
     CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 0), -1);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 1), -1);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_JP, 0), 0);
     CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
     CHECK_EQ(tx_guard_set_region(TXG_REGION_JP, 0), 0);
     CHECK(!ok(MHZ(7.250), RADIO_CW));
