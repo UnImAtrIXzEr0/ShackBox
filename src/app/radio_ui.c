@@ -1703,6 +1703,17 @@ void radio_ui_update(void)
         }
         ui_scope_set_span(scope, centre, (uint32_t)khz * 1000, fix);
         ui_scope_set_tuning(scope, rx);
+        /* the receive passband, for the 3D view's lane and its flag */
+        {
+            int lo, hi, f = filter_now();
+            char name[8] = "";
+
+            if (demo || !radio_rx_passband(&lo, &hi))
+                lo = hi = 0;
+            else if (f >= 0)
+                lv_snprintf(name, sizeof name, "FIL%d", f + 1);
+            ui_scope_set_passband(scope, lo, hi, name);
+        }
     }
     /* each new sweep: the spectrum, and a waterfall line */
     if (scope && !demo && radio.rx) {

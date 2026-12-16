@@ -50,13 +50,15 @@ static uint16_t wf_px[W * MAXR] __attribute__((aligned(4)));
 static struct scope3d hist3d;
 
 struct scope {
-    lv_obj_t *spec, *wf, *note, *marker_wf, *spot[UI_SCOPE_SPOTS];
+    lv_obj_t *spec, *wf, *note, *marker_wf, *spot[UI_SCOPE_SPOTS], *flag;
     lv_obj_t *mode, *grid, *edge[2], *axis[COLS - 1], *tick[COLS - 1];
     void (*mode_cb)(void);
     void (*grid_cb)(void);
     int ref, db_row;                    /* the scale (ui_scope_set_scale) */
     int adjusting;                      /* UI_SCOPE_ADJ_* */
     uint32_t centre, span, tuned;
+    int pb_lo, pb_hi;                   /* the receive passband, Hz from the station (ui_scope_set_passband) */
+    char pb_name[8];                    /* its filter, for the flag */
     bool fixed;
     uint32_t spot_hz[UI_SCOPE_SPOTS];
     int nspots;
@@ -149,7 +151,11 @@ static void draw_spectrum(struct scope *s)
     int mx = x_of(s, s->tuned), prev = -1;
 
     if (s->show == UI_SCOPE_3D) {       /* the 3D view takes the spectrum's place */
-        scope3d_draw(&hist3d, spec_px, W, W, SH, s->lut, bg, mx >= 0 && mx < W ? mx : -1, mark);
+        struct scope3d_marks m = { mx >= 0 && mx < W ? mx : -1, mark, 0, 0 };
+
+        if (!scope3d_lane(mx, s->pb_lo, s->pb_hi, s->span, W, &m.pb_x0, &m.pb_x1))
+            m.pb_x0 = m.pb_x1 = 0;
+        scope3d_draw_marks(&hist3d, spec_px, W, W, SH, s->lut, bg, &m);
         lv_obj_invalidate(s->spec);
         return;
     }
@@ -202,10 +208,31 @@ static void hold_peaks(struct scope *s)
     }
 }
 
+/* the 3D view's filter flag: at the front, just left of the passband's
+ * lane (right of it when there is no room), on the bottom rows */
+static void place_flag(struct scope *s)
+{
+    int x0, x1, w, h, x;
+
+    if (s->show != UI_SCOPE_3D || !s->pb_name[0] ||
+        !scope3d_lane(x_of(s, s->tuned), s->pb_lo, s->pb_hi, s->span, W, &x0, &x1) ||
+        x1 <= 0 || x0 >= W) {
+        lv_obj_add_flag(s->flag, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    lv_obj_update_layout(s->flag);
+    w = lv_obj_get_width(s->flag);
+    h = lv_obj_get_height(s->flag);
+    x = x0 - 2 - w >= 0 ? x0 - 2 - w : x1 + 2;
+    lv_obj_set_pos(s->flag, x > W - w ? W - w : x, SY + SH - h);
+    lv_obj_remove_flag(s->flag, LV_OBJ_FLAG_HIDDEN);
+}
+
 static void place_marker(struct scope *s)
 {
     int mx = x_of(s, s->tuned);
 
+    place_flag(s);
     lv_obj_set_style_bg_color(s->marker_wf, ui_c(s->fixed ? C_MARK_F : C_MARK), 0);
     if (mx >= 0 && mx < W) {
         lv_obj_set_x(s->marker_wf, mx);
@@ -480,6 +507,13 @@ lv_obj_t *ui_scope_create(lv_obj_t *parent, int y)
         lv_obj_set_style_pad_ver(s->spot[i], 1, 0);
         lv_obj_add_flag(s->spot[i], LV_OBJ_FLAG_HIDDEN);
     }
+    /* the 3D view's filter flag (place_flag): dark on the lane's tint */
+    s->flag = label(o, 0x101830, "");
+    lv_obj_set_style_bg_opa(s->flag, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(s->flag, ui_c(0xC8D0F0), 0);
+    lv_obj_set_style_radius(s->flag, 2, 0);
+    lv_obj_set_style_pad_hor(s->flag, 3, 0);
+    lv_obj_add_flag(s->flag, LV_OBJ_FLAG_HIDDEN);
     s->note = ui_text(o, &ui_font_semi_14, 0xB4C8FF, "");
     for (int i = 0; i < W * MAXR; i++)
         wf_px[i] = s->lut[0];
@@ -532,6 +566,24 @@ void ui_scope_set_tuning(lv_obj_t *o, uint32_t hz)
     s->tuned = hz;
     place_marker(s);
     draw_spectrum(s);
+}
+
+void ui_scope_set_passband(lv_obj_t *o, int lo_hz, int hi_hz, const char *name)
+{
+    struct scope *s = lv_obj_get_user_data(o);
+    char n[sizeof s->pb_name];
+
+    if (lo_hz >= hi_hz)
+        lo_hz = hi_hz = 0, name = 0;
+    lv_snprintf(n, sizeof n, "%s", name ? name : "");
+    if (lo_hz == s->pb_lo && hi_hz == s->pb_hi && !memcmp(n, s->pb_name, sizeof n))
+        return;
+    s->pb_lo = lo_hz, s->pb_hi = hi_hz;
+    memcpy(s->pb_name, n, sizeof n);
+    lv_label_set_text(s->flag, n);
+    place_flag(s);
+    if (s->show == UI_SCOPE_3D)
+        draw_spectrum(s);
 }
 
 void ui_scope_set_spots(lv_obj_t *o, const struct ui_spot *spots, int n)

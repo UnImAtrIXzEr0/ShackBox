@@ -57,6 +57,10 @@ void ui_scope_set_view(lv_obj_t *scope, bool expd, enum ui_scope_show show);
 void ui_scope_set_span(lv_obj_t *scope, uint32_t centre, uint32_t span, bool fixed);
 /* The station's frequency: the marker */
 void ui_scope_set_tuning(lv_obj_t *scope, uint32_t hz);
+/* The receive passband, Hz from the station's frequency (@lo_hz >=
+ * @hi_hz: none), and its filter's name for the flag at its front (0 or
+ * "": no flag): the 3D view shows it as a lighter lane running back */
+void ui_scope_set_passband(lv_obj_t *scope, int lo_hz, int hi_hz, const char *name);
 void ui_scope_set_spots(lv_obj_t *scope, const struct ui_spot *spots, int n);
 /* a touch on the header's CENTER / FIX chip calls @cb */
 void ui_scope_on_mode_tap(lv_obj_t *scope, void (*cb)(void));

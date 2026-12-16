@@ -16,7 +16,12 @@
  * where it rises above that. A real sweep's top pixel gets the level's
  * colour (its crest), the rest a darker one down to what is in front, so
  * each sweep is a lit line over a shaded surface. The station is marked
- * on every row's top, a line along the surface going back. */
+ * on every row's top, a line along the surface going back.
+ *
+ * The receive passband is a lane: where a row's column shows a part of
+ * the window inside it, the surface is a quarter lighter (scope3d_tint),
+ * so the lane narrows towards the back with everything else. It costs a
+ * compare a column; no buffer of its own. */
 #include "scope3d.h"
 
 #define Z0    256                       /* the front's depth, Q8 */
@@ -75,6 +80,7 @@ int scope3d_front_y(int h, int level)
 struct view {
     uint16_t *px;
     int stride, w, cx, vy, front, amp, marker_x;
+    int pb0, pb1;                       /* the passband's front columns, [pb0, pb1) */
     const uint16_t *lut;
     uint16_t marker;
 };
@@ -96,10 +102,12 @@ static void strip(const struct view *v, int16_t *horizon, int z, const uint8_t *
         /* the part of the window this column shows, further back the more */
         int sx = v->cx + (x - v->cx) * z / Z0, sx2 = v->cx + (x + 1 - v->cx) * z / Z0;
         int c, c2, la = 0, lb = 0, level, top, bottom;
-        uint16_t side;
+        uint16_t side, crest;
 
         if (sx < 0 || sx >= v->w)
             continue;
+        if (sx2 <= sx)
+            sx2 = sx + 1;
         c = sx * S3D_COLS / v->w;
         c2 = sx2 * S3D_COLS / v->w;
         if (c2 <= c)
@@ -120,16 +128,49 @@ static void strip(const struct view *v, int16_t *horizon, int z, const uint8_t *
         if (top > bottom)
             continue;
         side = shade(v->lut[level], fog * SIDE >> 8);
+        crest = k ? side : shade(v->lut[level], fog);
+        if (sx < v->pb1 && sx2 > v->pb0) {          /* in the passband's lane: lighter */
+            side = scope3d_tint(side);
+            crest = scope3d_tint(crest);
+        }
         /* the top: the station's mark, a sweep's lit crest, or the surface */
-        v->px[top * v->stride + x] = x == mx ? v->marker : k ? side : shade(v->lut[level], fog);
+        v->px[top * v->stride + x] = x == mx ? v->marker : crest;
         for (int y = top + 1; y <= bottom; y++)
             v->px[y * v->stride + x] = side;
         horizon[x] = (int16_t)top;
     }
 }
 
+/* @a / @b rounded down (@b > 0) */
+static int div_floor(int64_t a, int64_t b)
+{
+    return (int)(a >= 0 ? a / b : -((-a + b - 1) / b));
+}
+
+int scope3d_lane(int vfo_x, int lo_hz, int hi_hz, uint32_t span_hz, int w, int *x0, int *x1)
+{
+    if (lo_hz >= hi_hz || !span_hz || w <= 0)
+        return 0;
+    /* each edge to the nearest column boundary */
+    *x0 = vfo_x + div_floor((int64_t)lo_hz * w + span_hz / 2, span_hz);
+    *x1 = vfo_x + div_floor((int64_t)hi_hz * w + span_hz / 2, span_hz);
+    if (*x1 <= *x0) {                   /* narrower than a column: the one it is in */
+        *x0 = vfo_x + div_floor(((int64_t)lo_hz + hi_hz) * w / 2, span_hz);
+        *x1 = *x0 + 1;
+    }
+    return 1;
+}
+
 void scope3d_draw(const struct scope3d *d, uint16_t *px, int stride, int w, int h,
                   const uint16_t *lut, uint16_t bg, int marker_x, uint16_t marker)
+{
+    struct scope3d_marks m = { marker_x, marker, 0, 0 };
+
+    scope3d_draw_marks(d, px, stride, w, h, lut, bg, &m);
+}
+
+void scope3d_draw_marks(const struct scope3d *d, uint16_t *px, int stride, int w, int h,
+                        const uint16_t *lut, uint16_t bg, const struct scope3d_marks *m)
 {
     static int16_t horizon[S3D_MAXW];   /* each column's highest row drawn */
     struct view v;
@@ -145,7 +186,8 @@ void scope3d_draw(const struct scope3d *d, uint16_t *px, int stride, int w, int 
     for (int x = 0; x < w; x++)
         horizon[x] = (int16_t)h;
     v.px = px, v.stride = stride, v.w = w, v.cx = w / 2, v.lut = lut;
-    v.front = h - 1, v.amp = amp_of(h), v.marker_x = marker_x, v.marker = marker;
+    v.front = h - 1, v.amp = amp_of(h), v.marker_x = m->vfo_x, v.marker = m->vfo;
+    v.pb0 = m->pb_x0, v.pb1 = m->pb_x1;
     /* the back sweep's base: just low enough for its full-scale peak to
      * fit; then the vanishing row that puts it there */
     back = v.amp * Z0 / zb + 1;

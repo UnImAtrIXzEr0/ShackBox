@@ -91,9 +91,33 @@ static void steps(void)
     CHECK_EQ(passband_lpf_hz(255), 0);
 }
 
+/* the edges as radio frequencies, Hz from the display (the scope's lane) */
+static void rf(uint32_t w, int lower, int bfo, int lo, int hi)
+{
+    int a, b, l = -1, h = -1;
+
+    CHECK(passband_edges(w, &a, &b));
+    passband_rf(a, b, lower, bfo, &l, &h);
+    CHECK_EQ(l, lo);
+    CHECK_EQ(h, hi);
+}
+
+static void radio_side(void)
+{
+    rf(USB_FIL2, 0, 0, 300, 2700);                      /* USB: above */
+    rf(0x20C2986Cu, 1, 0, -2700, -300);                 /* LSB FIL2: below */
+    rf(0x200118B4u, 0, 0, -4500, 4500);                 /* AM: either side */
+    rf(0x2103C20Au, 0, 600, 1 - 250, 1 + 250);          /* CW FIL2: on the display */
+    rf(0x2042983Cu, 0, 600, -300, 900);                 /* CW FIL1: 300 .. 1500 Hz audio */
+    /* RTTY FIL1, 1000 .. 3400 Hz, mark 2125 on the display: the lane
+     * from 1275 below it to 1125 above, the space (170 below) inside */
+    rf(0x2042D088u, 1, 2125, -1275, 1125);
+}
+
 int main(void)
 {
     words();
+    radio_side();
     steps();
     return check_done("test_passband");
 }

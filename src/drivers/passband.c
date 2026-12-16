@@ -103,3 +103,14 @@ int passband_edges(uint32_t w, int *lo, int *hi)
     }
     return 0;
 }
+
+void passband_rf(int lo, int hi, int lower, int bfo, int *rf_lo, int *rf_hi)
+{
+    if (lower) {
+        *rf_lo = bfo - hi;
+        *rf_hi = bfo - lo;
+    } else {
+        *rf_lo = lo - bfo;
+        *rf_hi = hi - bfo;
+    }
+}

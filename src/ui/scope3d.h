@@ -33,6 +33,29 @@ void scope3d_push(struct scope3d *d, const uint8_t *levels, int n);
  * none), marked in @marker on each sweep's crest where it shows. */
 void scope3d_draw(const struct scope3d *d, uint16_t *px, int stride, int w, int h,
                   const uint16_t *lut, uint16_t bg, int marker_x, uint16_t marker);
+
+/* What goes over the sweeps, in front columns (the window's, 0..w-1) */
+struct scope3d_marks {
+    int vfo_x;                          /* the station's column; -1 none */
+    uint16_t vfo;                       /* its line's colour */
+    /* the receive passband, columns [pb_x0, pb_x1) (may reach past the
+     * edges; pb_x1 <= pb_x0: none): a lane of lighter surface from the
+     * front to the back, at least a pixel wide at every depth */
+    int pb_x0, pb_x1;
+};
+/* scope3d_draw with the marks */
+void scope3d_draw_marks(const struct scope3d *d, uint16_t *px, int stride, int w, int h,
+                        const uint16_t *lut, uint16_t bg, const struct scope3d_marks *m);
+/* @c a quarter of the way to white: the lane's surface */
+static inline uint16_t scope3d_tint(uint16_t c)
+{
+    return (uint16_t)(((c >> 1) & 0x7BEF) + ((c >> 2) & 0x39E7) + 0x39E7);
+}
+/* The passband @lo_hz..@hi_hz (from the station, scope3d_marks) as front
+ * columns of a window @w wide showing @span_hz with the station at column
+ * @vfo_x: *@x0 < *@x1, at least one column; 0 when there is none
+ * (lo >= hi, no span) */
+int scope3d_lane(int vfo_x, int lo_hz, int hi_hz, uint32_t span_hz, int w, int *x0, int *x1);
 /* the row of a level's top in the newest (front) sweep, for labels */
 int scope3d_front_y(int h, int level);
 

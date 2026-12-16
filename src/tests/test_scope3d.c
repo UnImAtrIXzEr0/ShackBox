@@ -43,7 +43,7 @@ static int top_of(int x)
     return H;
 }
 
-static void save(const char *name)
+static void save_h(const char *name, int h)
 {
     const char *dir = getenv("S3D_PNG");
     char path[512];
@@ -54,8 +54,8 @@ static void save(const char *name)
     snprintf(path, sizeof path, "%s/%s.ppm", dir, name);
     if (!(f = fopen(path, "wb")))
         return;
-    fprintf(f, "P6\n%d %d\n255\n", W, H);
-    for (int i = 0; i < W * H; i++) {
+    fprintf(f, "P6\n%d %d\n255\n", W, h);
+    for (int i = 0; i < W * h; i++) {
         unsigned c = px[i];
 
         fputc((c >> 11) << 3, f), fputc((c >> 5 & 0x3F) << 2, f), fputc((c & 0x1F) << 3, f);
@@ -82,6 +82,84 @@ static void band(int t, unsigned *seed)
         l[i] = (uint8_t)v;
     }
     scope3d_push(&d, l, 475);
+}
+
+/* The receive passband's lane: its columns, then its pixels */
+static void lane(void)
+{
+    struct scope3d_marks m = { -1, MARK, 0, 0 };
+    uint16_t keep[256];
+    int x0 = -1, x1 = -1;
+
+    /* USB 300 .. 2700 Hz, 50 kHz across 480, the station at 240: each edge
+     * to the nearest column (2.9 -> 3, 25.9 -> 26) */
+    CHECK(scope3d_lane(240, 300, 2700, 50000, W, &x0, &x1));
+    CHECK_EQ(x0, 243);
+    CHECK_EQ(x1, 266);
+    /* LSB: below the station */
+    CHECK(scope3d_lane(240, -2700, -300, 50000, W, &x0, &x1));
+    CHECK_EQ(x0, 214);
+    CHECK_EQ(x1, 237);
+    /* CW 250 Hz in 500 kHz: under a column, still one */
+    CHECK(scope3d_lane(240, -125, 125, 500000, W, &x0, &x1));
+    CHECK_EQ(x0, 240);
+    CHECK_EQ(x1, 241);
+    /* the station off the window: the lane where it would be */
+    CHECK(scope3d_lane(-100, 300, 2700, 50000, W, &x0, &x1));
+    CHECK_EQ(x0, -97);
+    /* none */
+    CHECK(!scope3d_lane(240, 0, 0, 50000, W, &x0, &x1));
+    CHECK(!scope3d_lane(240, 300, 2700, 0, W, &x0, &x1));
+
+    /* the pixels: a black surface (every level black), so the lane is
+     * exactly what is tinted */
+    for (int i = 0; i < 256; i++)
+        keep[i] = lut[i], lut[i] = 0;
+    scope3d_clear(&d);
+    for (int i = 0; i < S3D_LINES; i++)
+        flat(5);
+    m.pb_x0 = 200, m.pb_x1 = 220;
+    scope3d_draw_marks(&d, px, W, W, H, lut, BG, &m);
+    CHECK_EQ(at(210, H - 1), scope3d_tint(0));          /* the front: in it */
+    CHECK_EQ(at(199, H - 1), 0);                        /* beside it: not */
+    CHECK_EQ(at(220, H - 1), 0);
+    /* at the back narrower and nearer the middle: the back's top row has
+     * it at 240 + (200..220 - 240) / 3, not at 210 */
+    {
+        int y = top_of(W / 2);
+
+        CHECK_EQ(at(210, y), 0);
+        CHECK_EQ(at(229, y), scope3d_tint(0));
+        CHECK_EQ(at(232, y), scope3d_tint(0));
+        CHECK_EQ(at(235, y), 0);
+    }
+    /* a lane a column wide: at least a pixel in every row of the surface */
+    m.pb_x0 = 100, m.pb_x1 = 101;
+    scope3d_draw_marks(&d, px, W, W, H, lut, BG, &m);
+    {
+        int rows = 0, lit = 0;
+
+        for (int y = top_of(W / 2); y < H; y++) {
+            int n = 0;
+
+            for (int x = 0; x < W; x++)
+                n += at(x, y) == scope3d_tint(0);
+            rows++;
+            lit += n > 0;
+        }
+        CHECK(rows > 10);
+        CHECK_EQ(lit, rows);
+    }
+    /* the station's line over the lane */
+    m.vfo_x = 210, m.pb_x0 = 200, m.pb_x1 = 220;
+    scope3d_draw_marks(&d, px, W, W, H, lut, BG, &m);
+    CHECK_EQ(at(210, scope3d_front_y(H, 5)), MARK);
+    /* none: as scope3d_draw */
+    m.vfo_x = -1, m.pb_x0 = m.pb_x1 = 0;
+    scope3d_draw_marks(&d, px, W, W, H, lut, BG, &m);
+    CHECK_EQ(at(210, H - 1), 0);
+    for (int i = 0; i < 256; i++)
+        lut[i] = keep[i];
 }
 
 int main(void)
@@ -237,6 +315,8 @@ int main(void)
     CHECK_EQ(top_of(W / 2) <= scope3d_front_y(H, (S3D_LINES * 3 + 4) % 200), 1);
     CHECK_EQ(at(W / 2, H - 1), shade(lut[(S3D_LINES * 3 + 4) % 200], 256 * SIDE >> 8));
 
+    lane();
+
     /* a picture to look at: a band with stations, the waterfall's colours */
     {
         static const struct { int at; uint32_t c; } stops[] = {
@@ -260,7 +340,15 @@ int main(void)
         for (int t = 0; t < 120; t++)
             band(t, &seed);
         scope3d_draw(&d, px, W, W, H, lut, 0, 240, 0xFFFF);
-        save("band");
+        save_h("band", H);
+        /* the main screen's size (54 rows), with USB's 2.4 kHz lane in 50 kHz */
+        {
+            struct scope3d_marks m = { 240, 0xFFFF, 0, 0 };
+
+            scope3d_lane(240, 300, 2700, 50000, W, &m.pb_x0, &m.pb_x1);
+            scope3d_draw_marks(&d, px, W, W, 54, lut, 0, &m);
+            save_h("band_lane", 54);
+        }
     }
 
     return check_done("test_scope3d");

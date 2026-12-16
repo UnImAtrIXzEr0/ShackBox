@@ -35,5 +35,12 @@ int passband_lpf_hz(uint8_t code);
 uint32_t passband_word(uint32_t w, int hpf, int lpf);
 /* the edges, Hz, of a 20 or 21 word: 1; else 0 */
 int passband_edges(uint32_t w, int *lo, int *hi);
+/* The audio edges @lo..@hi (passband_edges) as radio frequencies, Hz from
+ * the station's displayed frequency, for the scope. @bfo: the carrier's
+ * offset from the display, the 11 word's (CW: the pitch, 600; SSB, AM,
+ * FM: 0). The upper side (USB, CW, AM, FM): audio = rf - display + bfo;
+ * the lower (@lower: LSB, and RTTY, whose display is the mark):
+ * audio = display + bfo - rf. *@rf_lo <= *@rf_hi. */
+void passband_rf(int lo, int hi, int lower, int bfo, int *rf_lo, int *rf_hi);
 
 #endif
