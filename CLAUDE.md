@@ -750,6 +750,18 @@ priority, before the public announcement:
 - Also must pass: the SWR trip in the transmit path and the transmit
   watchdog, dummy-load transmit tests, a backup-and-restore guide, and a bug
   report template.
+- Beta bug report template (Bruce, 2026-12-16: do this next): today only
+  .github/ISSUE_TEMPLATE/finding.yml exists (where, what, build optional,
+  kind). Add a separate "Beta bug report" form for testers (keep Finding as
+  it is for Nick) that REQUIRES: ShackBox build (APP.BIN date or the `info`
+  line), radio model E or J, Icom firmware version, mode, band and
+  frequency, steps to reproduce, what was expected and what happened; and
+  asks for, optional: the USB console log, a photo or screenshot, whether
+  stock firmware (hold POWER) does the same, the SD card size and format.
+  Keep the privacy line (no grid squares, Bluetooth addresses, serial
+  numbers, EEPROM files) and say "never paste WIFI.TXT or passwords". Label
+  it `beta-bug`, not `finding`, so Nick's to-do rule does not act on public
+  reports. Link it from docs/INSTALL.md and the release notes.
 
 
 - Easy install release (added 2026-12-16, Bruce): a release anyone can put
