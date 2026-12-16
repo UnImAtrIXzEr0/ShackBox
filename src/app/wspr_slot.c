@@ -286,3 +286,18 @@ int wspr_path(const char *from, const char *to, int32_t *km, int *deg)
     *deg = (int)((br + UDEG / 2) / UDEG) % 360;
     return 0;
 }
+
+int wspr_spot_hz(const struct wspr_spot *x)
+{
+    return (int)((x->freq_dhz + 22 + 5) / 10);      /* + 2.2 Hz: the middle; + 0.5 rounds */
+}
+
+int wspr_recent(uint32_t slot_s, int32_t utc_ms)
+{
+    uint32_t day = 86400000u, age;
+
+    if (utc_ms < 0 || slot_s >= 86400u)
+        return 0;
+    age = ((uint32_t)utc_ms + day - slot_s * 1000u) % day;
+    return age < 3u * WSPR_SLOT_MS;
+}

@@ -4,6 +4,8 @@
 #include "task.h"
 #include "heap_room.h"
 #include "audio_spec.h"
+#include "ft8_rx.h"
+#include "lanes.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
@@ -24,6 +26,11 @@
 #define BAND_LO 1400                    /* WSPR's audio, USB on its dial frequency */
 #define BAND_HI 1600
 #define SEL_BG  0x0E6A80                /* the row picked, as MEMORY's */
+/* over the waterfall: the last slot's calls, each at its signal, as the
+ * FT8 page's; all of WSPR's 200 Hz is 26 pixels, so mostly two show */
+#define LABELS  8                       /* calls drawn, at most */
+#define LAB_IN  16                      /* of the last slot's spots, the newest this many */
+#define LAB_H   13                      /* a row of calls; two of them */
 #define RGB565(r, g, b) (uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
 
 static uint16_t wf_px[WF_H * WF_W];
@@ -39,6 +46,8 @@ static struct {
     lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *hz[ROWS], *call[ROWS], *grid[ROWS], *dbm[ROWS],
         *path[ROWS];
     lv_obj_t *status, *freq, *mode, *wf;
+    lv_obj_t *over, *lab[LABELS];       /* over the waterfall: the calls */
+    uint32_t lab_slot;                  /* the calls' slot (UTC s of the day); 0xFFFFFFFF none */
     void (*exit)(void);
     uint32_t seq_shown;
     uint32_t sel;                       /* the spot picked (its number + 1); 0: none */
@@ -148,6 +157,63 @@ static void waterfall_row(void)
     lv_obj_invalidate(f.wf);
 }
 
+/* the calls of the last slot's spots over the waterfall, each at its
+ * signal, and the one picked (@picked, its number + 1) from an earlier
+ * slot too; where they would overlap, two rows, then the others left
+ * out: the one picked first (teal), then the newest. A call heard in
+ * one slot only is dim, as in its row. */
+static void labels(uint32_t picked)
+{
+    static struct wspr_spot x[LAB_IN + 1];
+    static int cx[LAB_IN + 1], w[LAB_IN + 1], rank[LAB_IN + 1], lx[LAB_IN + 1], lane[LAB_IN + 1];
+    static uint32_t num[LAB_IN + 1];
+    uint32_t seq = wspr_rx_seq(), slot = 0xFFFFFFFFu;
+    int n = 0, shown = 0, have_picked = 0;
+
+    for (uint32_t i = seq; i > 0 && seq - i < LAB_IN; i--) {
+        if (wspr_rx_spot(i - 1, &x[n]) || (slot != 0xFFFFFFFFu && x[n].slot_s != slot))
+            break;
+        slot = x[n].slot_s;
+        num[n] = i;
+        have_picked |= i == picked;
+        n++;
+    }
+    if (picked && !have_picked && !wspr_rx_spot(picked - 1, &x[n]))
+        num[n++] = picked;
+    for (int i = 0; i < n; i++) {
+        cx[i] = wspr_spot_hz(&x[i]) * WF_W / 3000;
+        w[i] = lv_text_get_width(x[i].call, strlen(x[i].call), &ui_font_semi_12, 0) + 2;
+        rank[i] = num[i] == picked ? 1000 : -(int)(seq - num[i]);     /* the newest first */
+    }
+    ui_lanes(n, cx, w, rank, WF_W, 2, 3, lx, lane);
+    for (int i = 0; i < n && shown < LABELS; i++) {
+        lv_obj_t *o = f.lab[shown];
+
+        if (lane[i] < 0)
+            continue;
+        lv_label_set_text(o, x[i].call);
+        lv_obj_set_pos(o, lx[i], lane[i] * LAB_H);
+        lv_obj_set_style_text_color(o, ui_c(num[i] == picked || x[i].heard > 1 ? UI_FG : UI_DIM), 0);
+        lv_obj_set_style_bg_color(o, num[i] == picked ? ui_c(SEL_BG) : lv_color_black(), 0);
+        lv_obj_set_style_bg_opa(o, num[i] == picked ? LV_OPA_COVER : LV_OPA_50, 0);
+        lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+        shown++;
+    }
+    for (int i = shown; i < LABELS; i++)
+        lv_obj_add_flag(f.lab[i], LV_OBJ_FLAG_HIDDEN);
+    f.lab_slot = n ? slot : 0xFFFFFFFFu;
+}
+
+/* the calls gone once their slot is old (wspr_recent: decoding stopped) */
+static void labels_age(void)
+{
+    if (f.lab_slot == 0xFFFFFFFFu || wspr_recent(f.lab_slot, ft8_rx_utc_ms()))
+        return;
+    for (int i = 0; i < LABELS; i++)
+        lv_obj_add_flag(f.lab[i], LV_OBJ_FLAG_HIDDEN);
+    f.lab_slot = 0xFFFFFFFFu;
+}
+
 static lv_obj_t *cell(lv_obj_t *b, const lv_font_t *font, uint32_t color, lv_align_t align, int x)
 {
     lv_obj_t *l = ui_text(b, font, color, "");
@@ -169,6 +235,7 @@ void wspr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     f.seq_shown = wspr_rx_seq() + 1;    /* draw at once */
     f.mode_shown = -1;
     f.sel_shown = -1;
+    f.lab_slot = 0xFFFFFFFFu;
     if (!palette[255])
         make_palette();
     memset(wf_px, 0, sizeof wf_px);
@@ -189,6 +256,15 @@ void wspr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     l = ui_box(root, WF_X + BAND_LO * WF_W / 3000, top + 2 + WF_H, (BAND_HI - BAND_LO) * WF_W / 3000, 3);
     lv_obj_set_style_bg_opa(l, LV_OPA_COVER, 0);           /* WSPR's 200 Hz, green */
     lv_obj_set_style_bg_color(l, ui_c(UI_GREEN), 0);
+    f.over = ui_box(root, WF_X, top + 2, WF_W, WF_H);      /* the calls; not touched */
+    for (int i = 0; i < LABELS; i++) {
+        l = ui_text(f.over, &ui_font_semi_12, UI_FG, "");
+        lv_obj_set_style_bg_color(l, lv_color_black(), 0);
+        lv_obj_set_style_bg_opa(l, LV_OPA_50, 0);
+        lv_obj_set_style_pad_hor(l, 1, 0);
+        lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+        f.lab[i] = l;
+    }
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b = ui_box(root, 0, top + strip + r * ROW_H, w, ROW_H);
 
@@ -250,7 +326,7 @@ static void status_text(char *t, int size)
 /* the spot picked: its RF frequency (the signal's centre), time, slots */
 static void sel_text(char *t, int size, const struct wspr_spot *x)
 {
-    uint32_t hz = x->dial_hz + (uint32_t)((x->freq_dhz + 22 + 5) / 10);
+    uint32_t hz = x->dial_hz + (uint32_t)wspr_spot_hz(x);
     int dt = x->dt_ds < 0 ? -x->dt_ds : x->dt_ds;
 
     char n[24] = "once (unconfirmed)";
@@ -284,6 +360,7 @@ void wspr_ui_update(void)
         f.wf_at = xTaskGetTickCount();
         waterfall_row();
     }
+    labels_age();
     seq = wspr_rx_seq();
     for (int r = 0; r < ROWS; r++)
         if (f.sel && row_seq(r) == f.sel)
@@ -327,7 +404,7 @@ void wspr_ui_update(void)
         lv_label_set_text(f.time[r], t);
         lv_snprintf(t, sizeof t, "%+d dB", x.snr_db);
         lv_label_set_text(f.snr[r], t);
-        lv_snprintf(t, sizeof t, "%ld", (long)((x.freq_dhz + 22 + 5) / 10));      /* the centre */
+        lv_snprintf(t, sizeof t, "%d", wspr_spot_hz(&x));      /* the centre */
         lv_label_set_text(f.hz[r], t);
         lv_label_set_text(f.call[r], x.call);
         lv_obj_set_style_text_color(f.call[r], ui_c(x.heard > 1 ? UI_CYAN : UI_DIM), 0);
@@ -340,6 +417,7 @@ void wspr_ui_update(void)
             t[0] = 0;
         lv_label_set_text(f.path[r], t);
     }
+    labels(f.sel);
 }
 
 void wspr_ui_dial(int steps)

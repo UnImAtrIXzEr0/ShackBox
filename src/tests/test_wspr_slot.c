@@ -53,8 +53,30 @@ static void check_path(const char *a, const char *b, int km, int deg)
         CHECK_EQ(k * 1000 + d, km * 1000 + deg);       /* what it gave */
 }
 
+/* where a spot goes on the waterfall, and for how long */
+static void test_spot_marks(void)
+{
+    struct wspr_spot x = { .freq_dhz = 14980 };     /* lowest tone 1498.0 Hz */
+    int32_t t = 12 * 3600000;
+
+    CHECK_EQ(wspr_spot_hz(&x), 1500);               /* 1498 + 2.2, rounded */
+    x.freq_dhz = 14000;
+    CHECK_EQ(wspr_spot_hz(&x), 1402);
+    x.freq_dhz = 14003;
+    CHECK_EQ(wspr_spot_hz(&x), 1403);               /* 1400.3 + 2.2 = 1402.5: up */
+
+    CHECK(wspr_recent(43200, t + 130000));          /* 12:00 slot, decoded at 12:02:10 */
+    CHECK(wspr_recent(43200, t + 359999));
+    CHECK(!wspr_recent(43200, t + 360000));         /* 12:06: gone */
+    CHECK(!wspr_recent(43200, -1));                 /* no time */
+    CHECK(wspr_recent(86280, 100000));              /* 23:58, now 00:01:40 */
+    CHECK(!wspr_recent(86280, 240000));
+    CHECK(!wspr_recent(43320, t));                  /* a slot not begun yet */
+}
+
 int main(void)
 {
+    test_spot_marks();
     static int16_t y[13000];
     int n;
 

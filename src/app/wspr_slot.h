@@ -55,6 +55,13 @@ struct wspr_spots {
 void wspr_spots_put(struct wspr_spots *l, struct wspr_spot *x);
 int wspr_spots_get(const struct wspr_spots *l, uint32_t i, struct wspr_spot *out);   /* 0, or -1 */
 
+/* a spot's audio Hz: the middle of its four tones (1.46 Hz apart), rounded */
+int wspr_spot_hz(const struct wspr_spot *x);
+/* a spot of the slot starting @slot_s (UTC s of the day) still shown at
+ * UTC @utc_ms: in its slot or the two after it (6 minutes; it is decoded
+ * after its slot ends), past midnight too; 0 with no time (< 0) */
+int wspr_recent(uint32_t slot_s, int32_t utc_ms);
+
 /* a locator's centre (4 or 6 characters, "FN41", "FN41hl"), micro-degrees;
  * 0, or -1 not a locator */
 int wspr_grid_pos(const char *g, int32_t *lat_udeg, int32_t *lon_udeg);
