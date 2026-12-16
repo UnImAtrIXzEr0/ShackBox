@@ -17,6 +17,19 @@ export const KNOWN_PACKAGES = {
     fpga_size: 348812,
   },
 };
+// Icom packages setup can use but that have never been tried on a radio with
+// ShackBox (shackbox_setup.py UNTESTED_PACKAGES): only with the tick box.
+export const UNTESTED_PACKAGES = {
+  '2522f62211ad5fdb313e793f94bb0574a22327660bdbde47ba9124f424114e45': {
+    name: '705J140.dat', region: 'J', version: '1.40', size: 12259086,
+    fpga_sha256: '723e9067ac935e7d73299377912a5f04b4f18525837e3b3cabea482c96cda240',
+    fpga_size: 348812,
+  },
+};
+// Packages without the aux1+aux2 group, a zeroed MD5 placeholder in its place:
+// only a hook package made from one of these may read 'omitted_zero_placeholder'
+// for the auxiliary check (make_dat.py and shackbox_setup.py AUX_OMITTED_PACKAGES).
+export const AUX_OMITTED_PACKAGES = ['2522f62211ad5fdb313e793f94bb0574a22327660bdbde47ba9124f424114e45']; // 705J140.dat
 export const STOCK_BOOTSTRAP_MD5 = '9f97d0004c205a5d5bb247578098e153'; // E/J 1.40 and 1.41
 export const PACKAGE_MAGIC = [0x44, 0x00, 0x77, 0x55];                 // "D\0wU"
 export const MAIN_SIZE = 0x9C0000;
@@ -169,6 +182,7 @@ export function bootstrapMd5(data) {
  */
 export async function checkPackage(name, data, opts = {}) {
   const known = opts.known || KNOWN_PACKAGES;
+  const untested = opts.untested || UNTESTED_PACKAGES;
   const stockMd5 = opts.stockMd5 || STOCK_BOOTSTRAP_MD5;
   const mainSize = opts.mainSize || MAIN_SIZE;
   const size = data.length;
@@ -190,16 +204,17 @@ export async function checkPackage(name, data, opts = {}) {
   const region = packageRegion(name, data);
   const info = known[digest];
   if (info) return { ...info, sha256: digest, tested: true };
-  if (region === 'J' && u32(data, 0x38) === mainSize && bootstrapMd5(data) === stockMd5) {
+  const u = untested[digest];
+  if (u && u.region === 'J' && region === 'J' && u32(data, 0x38) === mainSize && bootstrapMd5(data) === stockMd5) {
     if (!opts.japaneseUntested) {
       throw new SetupError(`${name} looks like the Japanese package (705J...). ShackBox has NEVER been tried on a ` +
         `Japanese radio or with this package: band limits, menus and the boot hook are unchecked. Only if you ` +
         `accept that, and have a full backup, tick the box to go on`, { japanese: true, sha256: digest });
     }
-    return { name: String(name).split(/[\\/]/).pop(), region: 'J', version: '?', size, sha256: digest,
-      fpga_sha256: null, fpga_size: null, tested: false };
+    return { ...u, sha256: digest, tested: false };
   }
-  const names = Object.entries(known).map(([k, v]) => `${v.name} (SHA-256 ${k.slice(0, 16)}...)`).join(', ');
+  const names = [...Object.entries(known).map(([k, v]) => `${v.name} (SHA-256 ${k.slice(0, 16)}...)`),
+    ...Object.entries(untested).map(([k, v]) => `${v.name} (SHA-256 ${k.slice(0, 16)}..., untested)`)].join(', ');
   throw new SetupError(`${name}: not a package version ShackBox setup knows (SHA-256 ${digest}). It knows only: ` +
     `${names}. A newer or older Icom version has not been checked with ShackBox's boot hook, and a wrong hook ` +
     `can leave a radio that does not start. Use 705E140.dat from Icom's site, or wait for a ShackBox release ` +
@@ -251,10 +266,11 @@ const ff = (n) => new Uint8Array(n).fill(0xff);
 /**
  * hook/make_dat.py: @raw (the stock package) with @hook put into its
  * bootstrap. Returns { dat, line }; throws SetupError where make_dat.py exits.
- * opts.stockMd5 and opts.mainSize exist for tests on made-up packages.
+ * opts.stockMd5, opts.mainSize and opts.auxOmitted exist for tests on made-up packages.
  */
 export async function makeDat(raw, hook, opts = {}) {
   const stockMd5 = opts.stockMd5 || STOCK_BOOTSTRAP_MD5;
+  const packageSha256 = await sha256hex(raw);
   const mainEnd = 0x64 + (opts.mainSize || MAIN_SIZE);
   const out = raw.slice();
   if (!equal(md5(out.subarray(0x64, mainEnd)), out.subarray(mainEnd, mainEnd + 16))) {
@@ -278,15 +294,15 @@ export async function makeDat(raw, hook, opts = {}) {
   out.set(stored, 0x64);
   out.set(md5(stored), mainEnd);
   // decode it back, as make_dat.py does: container checks, IV, bootstrap.
-  // make_dat.py wants every container check to be True: a package without
-  // the aux parts (705J140.dat) reads 'omitted_zero_placeholder' and is refused.
+  // Every container check must be True; only a package on AUX_OMITTED_PACKAGES
+  // (705J140.dat 1.40, by SHA-256) may read 'omitted_zero_placeholder' for aux.
   let checks;
   try {
     checks = parse(out).checks;
   } catch (e) {
     throw new SetupError(`make_dat: container checks failed (${e.message})`);
   }
-  if (!Object.values(checks).every((v) => v === true)) {
+  if (!containerChecksOk(checks, packageSha256, opts.auxOmitted)) {
     const text = Object.entries(checks).map(([k, v]) => `'${k}': ${v === true ? 'True' : `'${v}'`}`).join(', ');
     throw new SetupError(`make_dat: container checks failed {${text}}`, { containerChecks: checks });
   }
@@ -301,17 +317,36 @@ export async function makeDat(raw, hook, opts = {}) {
 }
 
 /**
+ * make_dat.py container_refusal: every check True; only the auxiliary check of
+ * a package whose SHA-256 is in @auxOmitted (AUX_OMITTED_PACKAGES by default)
+ * may instead be exactly 'omitted_zero_placeholder'.
+ */
+export function containerChecksOk(checks, packageSha256, auxOmitted = AUX_OMITTED_PACKAGES) {
+  const list = auxOmitted || AUX_OMITTED_PACKAGES;
+  return Object.entries(checks).every(([k, v]) => v === true
+    || (k === 'auxiliary' && v === 'omitted_zero_placeholder' && list.includes(packageSha256)));
+}
+
+/**
  * shackbox_setup.check_hook_package: an independent check of hook package
  * @neu made from @orig with @hook. Returns [] if good, else the reasons.
+ * opts.origSha256 is @orig's SHA-256: without it a package without aux parts
+ * is refused (opts.auxOmitted, AUX_OMITTED_PACKAGES by default, lists those allowed).
  */
 export function checkHookPackage(orig, neu, hook, opts = {}) {
   const stockMd5 = opts.stockMd5 || STOCK_BOOTSTRAP_MD5;
   const why = [];
   if (neu.length !== orig.length) return [`its size differs from the package's (${neu.length}, ${orig.length})`];
+  let container = null;
   try {
-    parse(neu);
+    container = parse(neu).checks;
   } catch (e) {
     why.push(`its checksums do not hold (${e.message})`);
+  }
+  if (container && !containerChecksOk(container, opts.origSha256, opts.auxOmitted)) {
+    const text = Object.entries(container).map(([k, v]) => `'${k}': ${v === true ? 'True' : `'${v}'`}`).join(', ');
+    why.push(`its container checks do not all hold ({${text}}); only a package known to have no aux ` +
+      'parts (705J140.dat 1.40) may read omitted_zero_placeholder');
   }
   const main = u32(orig, 0x38);
   const lo = 0x64, hi = 0x64 + main + 16;
@@ -340,7 +375,7 @@ export function checkHookPackage(orig, neu, hook, opts = {}) {
 /** make_dat, then the independent check: { name, dat, line }. */
 export async function makeHookPackage(data, hook, opts = {}) {
   const { dat, line } = await makeDat(data, hook, opts);
-  const why = checkHookPackage(data, dat, hook, opts);
+  const why = checkHookPackage(data, dat, hook, { ...opts, origSha256: await sha256hex(data) });
   if (why.length) throw new SetupError('the hook package failed its check, nothing written:\n  ' + why.join('\n  '));
   return { name: HOOK_DAT, dat, line };
 }

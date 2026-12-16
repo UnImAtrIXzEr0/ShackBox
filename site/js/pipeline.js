@@ -9,7 +9,7 @@ const pause = () => new Promise((r) => setTimeout(r, 0));   // let the page draw
 /**
  * @name, @data: the user's package. @release: loadRelease's result.
  * @splash: optional [name, bytes] of the user's own picture.
- * @opts: japaneseUntested, noStockCopy, and known / stockMd5 / mainSize for tests.
+ * @opts: japaneseUntested, noStockCopy, and known / untested / stockMd5 / mainSize / auxOmitted for tests.
  * @log(text): progress lines, like shackbox-setup's.
  */
 export async function build({ name, data, release, splash = null, opts = {}, log = () => {} }) {
@@ -17,12 +17,15 @@ export async function build({ name, data, release, splash = null, opts = {}, log
   await pause();
   const info = await checkPackage(name, data, opts);
   if (info.tested) log(`   ${info.name}, version ${info.version} (${info.region}): known, SHA-256 ${info.sha256}`);
-  else log(`   ${info.name}: Japanese package, NOT TESTED with ShackBox (box ticked). SHA-256 ${info.sha256}`);
+  else {
+    log(`   ${String(name).split(/[\\/]/).pop()}, version ${info.version} (${info.region}): Japanese package, ` +
+      `NOT TESTED with ShackBox (box ticked). SHA-256 ${info.sha256}`);
+  }
 
   log('2. Making FPGA.BIN');
   await pause();
   const { fpga, tag } = await makeFpga(data, info);
-  log(`   FPGA.BIN, tag ${tag}, ${fpga.length} bytes${info.tested ? ', SHA-256 as expected' : ''}`);
+  log(`   FPGA.BIN, tag ${tag}, ${fpga.length} bytes${info.fpga_sha256 ? ', SHA-256 as expected' : ''}`);
 
   log('3. Making the hook package');
   await pause();
@@ -42,7 +45,7 @@ export async function build({ name, data, release, splash = null, opts = {}, log
   if (info.fpga_sha256 && (await sha256hex(final['IC-705/FPGA.BIN'])) !== info.fpga_sha256) {
     throw new SetupError('FPGA.BIN changed after it was checked; nothing saved');
   }
-  const why = checkHookPackage(data, final['IC-705/Firmware/' + datName], release.hook, opts);
+  const why = checkHookPackage(data, final['IC-705/Firmware/' + datName], release.hook, { ...opts, origSha256: info.sha256 });
   if (why.length) throw new SetupError('the hook package failed its second check: ' + why.join('; '));
   const sums = readSums(new TextDecoder().decode(final['IC-705/SHA256SUMS.txt']));
   for (const [rel, d] of layout) {

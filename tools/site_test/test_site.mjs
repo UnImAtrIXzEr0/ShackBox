@@ -124,6 +124,10 @@ const hook = Uint8Array.from({ length: 160 }, (_, i) => [0x00, 0x00, 0xa0, 0xe1]
 const fake = fakePackage();
 const knownOf = (f, extra = {}) => ({ [sha(f.data)]: { name: '705E140.dat', region: 'E', version: '1.40',
   size: f.data.length, fpga_sha256: sha(f.fpga), fpga_size: f.fpga.length, ...extra } });
+const untestedOf = (f) => ({ [sha(f.data)]: { name: '705J140.dat', region: 'J', version: '1.40',
+  size: f.data.length, fpga_sha256: sha(f.fpga), fpga_size: f.fpga.length } });
+const J140 = '2522f62211ad5fdb313e793f94bb0574a22327660bdbde47ba9124f424114e45';   // 705J140.dat
+const E140 = '132383f8388641d02d0fadaccf9878d01a1960fa77a028328f0eb33dcfbc147b';   // 705E140.dat
 const known = knownOf(fake);
 const stockMd5 = Buffer.from(md5(fake.body.subarray(0, P.BOOT))).toString('hex');
 const opts = { known, stockMd5, mainSize: MAIN };
@@ -179,15 +183,31 @@ ok(P.packageRegion('x.dat', enc('D\0wU????????????')) === null, 'no region');
   await refuses(() => P.checkPackage('a.dat', fake.data, { stockMd5, mainSize: MAIN }), 'It knows only: 705E140.dat',
     'unknown to the real list');
 
-  // Japanese: only with the box ticked, and said to be untested
-  const j = fakePackage({ region: 'J', seed: 2 });
-  const jopts = { known, mainSize: MAIN, stockMd5: Buffer.from(md5(j.body.subarray(0, P.BOOT))).toString('hex') };
+  // the real lists, as shackbox-setup's: 705J140.dat 1.40 untested, the one package without aux parts
+  ok(JSON.stringify(Object.keys(P.UNTESTED_PACKAGES)) === JSON.stringify([J140]) && P.UNTESTED_PACKAGES[J140].name === '705J140.dat'
+    && P.UNTESTED_PACKAGES[J140].region === 'J', 'untested: 705J140.dat 1.40 only, by SHA-256');
+  ok(JSON.stringify(P.AUX_OMITTED_PACKAGES) === JSON.stringify([J140]), 'without aux parts: 705J140.dat 1.40 only');
+
+  // Japanese (made up, laid out as 705J140.dat: no aux parts): only with the
+  // box ticked, only by its SHA-256, and said to be untested
+  const j = fakePackage({ region: 'J', seed: 2, aux: false });
+  const untested = untestedOf(j);
+  const jopts = { known, untested, mainSize: MAIN, stockMd5: Buffer.from(md5(j.body.subarray(0, P.BOOT))).toString('hex') };
   const e = await refuses(() => P.checkPackage('705J140.dat', j.data, jopts), 'NEVER', 'J without the tick');
   ok(e && e.japanese === true && /tick the box/.test(e.message), 'J: the page is told to show the tick box');
   const jinfo = await P.checkPackage('705J140.dat', j.data, { ...jopts, japaneseUntested: true });
-  ok(jinfo.region === 'J' && jinfo.tested === false && jinfo.fpga_sha256 === null, 'J with the tick: accepted as untested');
+  ok(jinfo.region === 'J' && jinfo.tested === false && jinfo.version === '1.40' && jinfo.fpga_sha256 === sha(j.fpga),
+    'J with the tick: accepted as untested');
   const { fpga: jf } = await P.makeFpga(j.data, jinfo);
-  ok(same(jf, j.fpga), 'J: FPGA.BIN made (no known hash to check)');
+  ok(same(jf, j.fpga), 'J: FPGA.BIN made, its SHA-256 checked');
+  await refuses(() => P.makeFpga(j.data, { ...jinfo, fpga_sha256: '0'.repeat(64) }), 'not the expected one', 'J: FPGA.BIN with an unexpected hash');
+  await refuses(() => P.checkPackage('705J140.dat', j.data, { ...jopts, japaneseUntested: true, untested: {} }),
+    'not a package version', 'a J package not on the list: refused even with the tick');
+  await refuses(() => P.checkPackage('705J140.dat', j.data, { ...jopts, japaneseUntested: true, untested: undefined }),
+    '705J140.dat (SHA-256 2522f62211ad5fdb..., untested)', 'a J package not on the real list: refused even with the tick, the list named');
+  await refuses(() => P.checkPackage('705J140.dat', j.data, { ...jopts, japaneseUntested: true,
+    untested: { [sha(j.data)]: { ...untested[sha(j.data)], region: 'E' } } }),
+  'not a package version', 'a J package listed as another region: refused');
   await refuses(() => P.checkPackage('705J140.dat', j.data, { ...jopts, japaneseUntested: true, mainSize: 0x9C0000 }),
     'not a package version', 'J of another layout: refused even with the tick');
   await refuses(() => P.checkPackage('705J140.dat', j.data, { ...jopts, japaneseUntested: true, stockMd5: '0'.repeat(32) }),
@@ -231,6 +251,43 @@ ok(P.packageRegion('x.dat', enc('D\0wU????????????')) === null, 'no region');
   const noAux = fakePackage({ aux: false });
   await refuses(() => P.makeDat(noAux.data, hook, { ...opts, stockMd5: Buffer.from(md5(noAux.body.subarray(0, P.BOOT))).toString('hex') }),
     "container checks failed {'main': True, 'auxiliary': 'omitted_zero_placeholder'", 'makeDat: no aux parts (as 705J140.dat), as make_dat.py');
+
+  // no aux parts: accepted only for a package on the list (705J140.dat 1.40, by SHA-256)
+  const naOpts = { ...opts, stockMd5: Buffer.from(md5(noAux.body.subarray(0, P.BOOT))).toString('hex') };
+  const na = await P.makeDat(noAux.data, hook, { ...naOpts, auxOmitted: [sha(noAux.data)] });
+  ok(same(na.dat, applyHook(noAux, hook)), 'makeDat: no aux parts, its SHA-256 on the list: made, the same bytes');
+  for (const [what, list] of [['the real list (J 1.40 only)', undefined], ['E 1.40 on the list', [E140]], ['an empty list', []]]) {
+    await refuses(() => P.makeDat(noAux.data, hook, { ...naOpts, auxOmitted: list }),
+      "'auxiliary': 'omitted_zero_placeholder'", `makeDat: no aux parts, not on ${what}`);
+  }
+  ok((await P.makeDat(fake.data, hook, { ...opts, auxOmitted: [] })).dat.length === fake.data.length,
+    'makeDat: aux parts, every check True: made with an empty list');
+  const naGood = applyHook(noAux, hook);
+  ok(P.checkHookPackage(noAux.data, naGood, hook, { ...naOpts, origSha256: sha(noAux.data), auxOmitted: [sha(noAux.data)] }).length === 0,
+    'checkHookPackage: no aux parts, on the list: passes');
+  for (const [what, o] of [['without its SHA-256', { auxOmitted: [sha(noAux.data)] }],
+    ['not on the real list', { origSha256: sha(noAux.data) }],
+    ['the J hash given for another package', { origSha256: J140, auxOmitted: [sha(noAux.data)] }]]) {
+    const why = P.checkHookPackage(noAux.data, naGood, hook, { ...naOpts, ...o });
+    ok(why.some((w) => w.includes('container checks') && w.includes('omitted_zero_placeholder')),
+      `checkHookPackage: no aux parts, ${what}: caught: ${why}`);
+  }
+  ok(P.checkHookPackage(fake.data, good, hook, { ...opts, auxOmitted: [] }).length === 0,
+    'checkHookPackage: aux parts, every check True: passes with an empty list');
+
+  // the rule itself, as make_dat.py container_refusal
+  const allTrue = { main: true, auxiliary: true, dsp: true, wlan: true };
+  const noAuxChecks = { ...allTrue, auxiliary: 'omitted_zero_placeholder' };
+  ok(P.containerChecksOk(noAuxChecks, J140), 'rule: no aux, the J hash: accepted');
+  ok(!P.containerChecksOk(noAuxChecks, E140), 'rule: no aux, the E hash: refused');
+  ok(!P.containerChecksOk(noAuxChecks, undefined), 'rule: no aux, no hash: refused');
+  ok(!P.containerChecksOk(noAuxChecks, J140.slice(0, -1) + 'f'), 'rule: no aux, a J hash with one character changed: refused');
+  ok(P.containerChecksOk(allTrue, E140) && P.containerChecksOk(allTrue, '0'.repeat(64)), 'rule: every check True: accepted, as before');
+  for (const [what, c] of [['dsp false', { ...noAuxChecks, dsp: false }], ['main the placeholder', { ...noAuxChecks, main: 'omitted_zero_placeholder' }],
+    ['aux another value', { ...noAuxChecks, auxiliary: 'something_else' }], ['aux false', { ...noAuxChecks, auxiliary: false }],
+    ['aux a truthy non-true', { ...noAuxChecks, auxiliary: 1 }]]) {
+    ok(!P.containerChecksOk(c, J140) && !P.containerChecksOk(c, E140), `rule: ${what}: refused for J and E`);
+  }
   const broken = fake.data.slice(); broken[0x64 + 0x15000] ^= 1;
   await refuses(() => P.makeDat(broken, hook, opts), "main MD5 does not check", 'makeDat: a broken main MD5');
   const r = await P.makeHookPackage(fake.data, hook, opts);
@@ -393,10 +450,24 @@ function site(files) {
   await refuses(() => build({ name: '705E140.dat', data: fake.data, release, opts: { ...opts, known: {} } }),
     'not a package version', 'build: an unknown package stops at step 1');
   const j = fakePackage({ region: 'J', seed: 3 });
-  const jo = { known, mainSize: MAIN, stockMd5: Buffer.from(md5(j.body.subarray(0, P.BOOT))).toString('hex'), japaneseUntested: true };
+  const jo = { known, untested: untestedOf(j), mainSize: MAIN, stockMd5: Buffer.from(md5(j.body.subarray(0, P.BOOT))).toString('hex'), japaneseUntested: true };
   const rj = await build({ name: '705J140.dat', data: j.data, release, opts: jo });
   ok(rj.stockName === '705J140.dat' && rj.files.some(([n]) => n === 'IC-705/Firmware/705J140.dat') && !rj.info.tested,
     'build: a (made-up, with aux) J package with the tick: the user\'s own file name on the card');
+
+  // a made-up J laid out as 705J140.dat (no aux parts): only with its SHA-256 on the no-aux list
+  const jn = fakePackage({ region: 'J', seed: 4, aux: false });
+  const jno = { known, untested: untestedOf(jn), mainSize: MAIN, stockMd5: Buffer.from(md5(jn.body.subarray(0, P.BOOT))).toString('hex'),
+    japaneseUntested: true };
+  const jlines = [];
+  const rjn = await build({ name: '705J140.dat', data: jn.data, release, opts: { ...jno, auxOmitted: [sha(jn.data)] }, log: (l) => jlines.push(l) });
+  ok(same(rjn.dat, applyHook(jn, hook)) && !rjn.info.tested, 'build: a no-aux J on the list, with the tick: its 705SDB40.dat');
+  ok(jlines.some((l) => l.includes('NOT TESTED')) && jlines.some((l) => l.includes('SHA-256 as expected')),
+    'build: the no-aux J said to be untested, its FPGA.BIN hash checked');
+  await refuses(() => build({ name: '705J140.dat', data: jn.data, release, opts: jno }),
+    "'auxiliary': 'omitted_zero_placeholder'", 'build: a no-aux J not on the real no-aux list: refused at make_dat');
+  await refuses(() => build({ name: '705J140.dat', data: jn.data, release, opts: { ...jno, auxOmitted: [sha(jn.data)], japaneseUntested: false } }),
+    'NEVER', 'build: a no-aux J on the list, without the tick: refused');
 }
 
 // ------------------------------------------------------------------ shackbox_setup.py's own checks, on the page's results
@@ -408,7 +479,11 @@ if (py.status === 0 && fs.existsSync(path.join(FW, 'tools', 'shackbox_setup.py')
     const { dat } = await P.makeDat(fake.data, hook, opts);
     const info = await P.checkPackage('705E140.dat', fake.data, opts);
     const { fpga } = await P.makeFpga(fake.data, info);
-    for (const [n, d] of [['pkg.dat', fake.data], ['new.dat', dat], ['hook.bin', hook], ['fpga.bin', fpga]]) fs.writeFileSync(path.join(tmp, n), d);
+    const noAux = fakePackage({ region: 'J', seed: 5, aux: false });
+    const naMd5 = Buffer.from(md5(noAux.body.subarray(0, P.BOOT))).toString('hex');
+    const { dat: naDat } = await P.makeDat(noAux.data, hook, { ...opts, stockMd5: naMd5, auxOmitted: [sha(noAux.data)] });
+    for (const [n, d] of [['pkg.dat', fake.data], ['new.dat', dat], ['hook.bin', hook], ['fpga.bin', fpga],
+      ['na.dat', noAux.data], ['na-new.dat', naDat]]) fs.writeFileSync(path.join(tmp, n), d);
     const r = spawnSync('python3', ['-c', `
 import sys, os
 sys.path.insert(0, os.path.join(sys.argv[1], "tools")); sys.path.insert(0, os.path.join(sys.argv[1], "decoder"))
@@ -420,10 +495,20 @@ print("check_hook_package", S.check_hook_package(pkg, new, hook, t, stock_md5=sy
 f, tag = S.make_fpga(pkg, dict(fpga_sha256=None), t)
 print("make_fpga", f == fpga, tag)
 import extract_streams
-print("parse", extract_streams.parse(new)["checks"])`, FW, tmp, stockMd5], { encoding: 'utf8' });
+print("parse", extract_streams.parse(new)["checks"])
+import hashlib
+na, nanew = rd("na.dat"), rd("na-new.dat")
+print("no-aux listed", S.check_hook_package(na, nanew, hook, t, stock_md5=sys.argv[4], aux_omitted={hashlib.sha256(na).hexdigest()}))
+print("no-aux unlisted", any("container checks" in w for w in S.check_hook_package(na, nanew, hook, t, stock_md5=sys.argv[4])))
+print("lists", sorted(S.AUX_OMITTED_PACKAGES), sorted(S.UNTESTED_PACKAGES), sorted(S.KNOWN_PACKAGES))`, FW, tmp, stockMd5, naMd5], { encoding: 'utf8' });
     ok(r.status === 0, 'python: ran ' + r.stderr);
     ok(r.stdout.includes('check_hook_package []'), "python's check_hook_package passes the page's 705SDB40.dat: " + r.stdout.trim());
     ok(r.stdout.includes('make_fpga True 30001010'), "python's make_fpga makes the page's FPGA.BIN");
+    ok(r.stdout.includes('no-aux listed []'), "python's check_hook_package passes the page's no-aux 705SDB40.dat when listed");
+    ok(r.stdout.includes('no-aux unlisted True'), "python's check_hook_package refuses the page's no-aux 705SDB40.dat when not listed");
+    const lists = `lists ${JSON.stringify(P.AUX_OMITTED_PACKAGES)} ${JSON.stringify(Object.keys(P.UNTESTED_PACKAGES).sort())} ` +
+      JSON.stringify(Object.keys(P.KNOWN_PACKAGES).sort());
+    ok(r.stdout.includes(lists.replace(/"/g, "'").replace(/,/g, ', ')), "the page's package lists are shackbox-setup's: " + lists);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
