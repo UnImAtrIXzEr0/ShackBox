@@ -9,7 +9,7 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT"
 authors = ["Bruce, W1BAW"]
-repository = "https://github.com/w1baw/shackbox-modes"
+repository = "https://github.com/bwattendorf/ShackBox"
 
 [profile.dev]
 panic = "abort"

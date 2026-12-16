@@ -8,9 +8,10 @@
 
 ShackBox runs on the IC-705 in place of the stock firmware and adds digital
 modes, decoders and screens, so that more can be done with the radio alone,
-without a laptop. It has two parts: a firmware fork of
-[Open705](https://github.com/va3bpf/Open705), and this repository, a Rust
-library of digital modes that the firmware links in.
+without a laptop. This repository holds both parts: the firmware, a fork of
+[Open705](https://github.com/va3bpf/Open705), in [`firmware/`](firmware/),
+and a Rust library of digital modes that the firmware links in, at the top
+level.
 
 > **ShackBox is built on Open705 by va3bpf** (MIT licence). Open705 did the
 > hard work that makes ShackBox possible: the SD-card start-up, its own DSP
@@ -408,7 +409,7 @@ A file reaches the card only if its CRC is right, and `BOOT.BIN` and
 
 ## Building from source
 
-### The library (this repository)
+### The library (top level)
 
 The Rust toolchain is pinned in `rust-toolchain.toml` (Rust 1.97.0 with the
 `armv7a-none-eabihf` target); `rustup` picks it up.
@@ -428,11 +429,12 @@ the `abi_guard` test enforces it), are in
 
 ### The firmware
 
-The firmware builds with Open705's `build.py`, which fetches and checks its
+The firmware is in [`firmware/`](firmware/) and builds with Open705's `build.py`, which fetches and checks its
 pinned toolchains on the first run (Arm GNU toolchain 9-2020-q2, FreeRTOS,
 LVGL and va3bpf's SHARC toolchain). On Windows it runs inside WSL:
 
 ```sh
+cd firmware
 python3 build.py           # results in build/card/IC-705/
 python3 build.py --test    # also runs the host tests
 ```
@@ -508,5 +510,5 @@ renamed `libshackbox_modes.a` and `sbx_` symbols is pending.
   specifications, not from Dire Wolf, fldigi, WSJT-X, JS8Call, slowrx or other
   GPL programs. **No Icom code** is included.
 - Every outside fixture, constant and data source is listed with its source
-  and licence in [docs/PROVENANCE.md](docs/PROVENANCE.md). A full licence
-  inventory of the firmware is being prepared.
+  and licence in [docs/PROVENANCE.md](docs/PROVENANCE.md). The firmware's
+  licence inventory is [firmware/docs/LICENSES.md](firmware/docs/LICENSES.md).

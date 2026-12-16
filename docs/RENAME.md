@@ -14,7 +14,7 @@ Counts: 246 exported functions, 12 C types and callback typedefs,
 
 | Old | New |
 |---|---|
-| repository `open705-modes` | repository `shackbox-modes` |
+| repository `open705-modes` | repository `ShackBox` (github.com/bwattendorf/ShackBox; the old address redirects) |
 | crate (package) `open705-ffi` | crate (package) `shackbox-ffi` |
 | library name `open705_modes` | library name `shackbox_modes` |
 | `crates/open705-ffi/` | `crates/shackbox-ffi/` |
