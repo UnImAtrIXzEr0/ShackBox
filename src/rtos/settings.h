@@ -91,6 +91,12 @@ struct settings {
     char dv_r2[8];                      /* R2, its gateway (G); not set: DIRECT, or blank with R1 */
     char dv_my[8];                      /* MY; not set: ft8_call when it fits in 8 */
     char dv_note[4];                    /* MY's note (MY2) */
+    /* SET > DV Set, DV Repeater Monitor Set; MENU > DV A-RPLY, DTMF (app/dv_set.h, app/dtmf.h) */
+    uint8_t dv_dsql;                    /* digital squelch: DV_DSQL_* (0 OFF) */
+    uint8_t dv_rx_latest;               /* RX HISTORY: 1 only a caller's latest call kept; 0 all */
+    uint8_t dv_rpt_shift;               /* DV Repeater Monitor: the input's shift, dv_rpt_shifts[] index */
+    uint8_t dv_reply;                   /* Auto Reply: DV_REPLY_* (0 OFF); kept, nothing is sent */
+    uint8_t dtmf_speed;                 /* DTMF speed: dtmf_speed_ms[] index (0 100 ms); nothing is sent */
 };
 
 /* the remote task, once the card is open: the newer good file, or the

@@ -48,6 +48,7 @@
 #include "memory.h"
 #include "mpad.h"
 #include "rpt_file.h"
+#include "dtmf.h"
 #include "sdcard.h"
 #include "audio_ui.h"
 #include "rec.h"
@@ -55,6 +56,7 @@
 #include "dsp_files.h"
 #include "display.h"
 #include "display_ui.h"
+#include "dv_set_ui.h"
 #include "apo.h"
 #include "dvmode_ui.h"
 #include "passband.h"
@@ -225,6 +227,7 @@ static void gui_task(void *arg)
                 settings_get(&set);     /* charging while on, as SET (or "charger") says */
                 charger.enabled = !set.charge_off;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+                dv_set_ui_apply(&set);  /* SET > DV Set's squelch and our call, to the D-STAR receiver */
 
                 lv_label_set_text_fmt(uptime, "Uptime:  %02u:%02u:%02u",
                                       (unsigned)(s / 3600 % 100), (unsigned)(s / 60 % 60),
@@ -308,6 +311,7 @@ void app_switch_off(void)
         wifi_file_poll();               /* a Wi-Fi change not yet on the card */
         memory_flush();                 /* a memory channel just written */
         mpad_flush();                   /* ... or a memo */
+        dtmf_flush();                   /* ... or a DTMF channel */
         rec_flush();                    /* a recording: ended and kept */
     }
     for (int i = 0; i < LCD_W * LCD_H; i++)
@@ -325,6 +329,7 @@ void app_leaving(void)
     wifi_file_poll();
     memory_flush();
     mpad_flush();
+    dtmf_flush();
     rec_flush();
 }
 
@@ -445,6 +450,7 @@ static void card_ready(void)
     wifi_file_load();
     memory_load();
     mpad_load();
+    dtmf_load();                        /* MENU > DTMF (dtmf.h) */
 }
 
 /* the remote task's turn, as the card's owner: ID lookups, the RX HISTORY */
@@ -456,6 +462,7 @@ static void card_poll(void)
     memory_poll();
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */
+    dtmf_poll();
     sdcard_poll();                      /* SET > SD Card's jobs */
     rec_poll();                         /* MENU > RECORD: the recording to the card */
 }
