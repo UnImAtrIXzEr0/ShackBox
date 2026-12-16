@@ -2297,7 +2297,7 @@ static int tx_poll(void)
 
         radio_want_tx = -1;
         /* every keying path comes here. Both sets of checks hold, each
-           can only refuse: the transmit path and SET > My Station
+           can only refuse: the transmit path and SET > DV My Station
            (upstream's), then the band plan and the latches (tx_guard.h) */
         if (want > 0 && !radio_tx.on && !tx_path_at(radio.hz)) {
             radio_tx_refused = "200-400 MHz: receive only";

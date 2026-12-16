@@ -956,9 +956,9 @@ static void func_open(int i)
 
 /* ------------------------------------------------------------ My Station */
 
-/* SET > My Station: who we are on the air, kept in the settings. The call
- * sign (and D-STAR's note to it) goes out in D-STAR, M17 and YSF; the IDs in
- * DMR, NXDN and P25. Not set (empty, 0): those modes do not transmit
+/* SET > DV My Station (upstream's My Station): who we are on the air, kept
+ * in the settings. The call sign (and D-STAR's note to it) goes out in
+ * D-STAR, M17 and YSF; the IDs in DMR, NXDN and P25. Not set (empty, 0): those modes do not transmit
  * (menu_ui_tx_missing). */
 enum { MY_CALL, MY_NOTE, MY_DMR, MY_NXDN, MY_P25, MY_N };
 static const char *const my_names[MY_N] = {

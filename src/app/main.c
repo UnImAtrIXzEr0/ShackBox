@@ -404,7 +404,7 @@ static void dsp_task(void *arg)
             radio_ref_trim(s.ref_trim - 1);  /* radio_init() starts its PWM with it */
 
     }
-    radio_tx_check = menu_ui_tx_missing;        /* who we are (SET > My Station) */
+    radio_tx_check = menu_ui_tx_missing;        /* who we are (SET > DV My Station) */
     /* Our FPGA (FPGATEST.BIN on the card) if it is there, else stock's;
      * and stock's if ours does not start: the radio always comes up
      * (with FPGATEST.BIN, fpga is 0: stock's from the image flash) */
