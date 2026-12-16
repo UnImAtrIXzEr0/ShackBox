@@ -21,6 +21,9 @@
 void menu_ui_open(void);                /* the MENU key */
 void menu_ui_quick(void);               /* the QUICK key */
 int menu_ui_is_open(void);
+/* the page open, as its title says ("SET", "CLOCK"), "none" (menu_nav.h):
+ * the console's "ui page" */
+const char *menu_ui_page(void);
 /* the keys and dials while a page is open: 1 if taken */
 int menu_ui_input(const struct input_event *e);
 /* often (radio_ui_update); @dv: the radio in a digital voice mode */

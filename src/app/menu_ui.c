@@ -1211,6 +1211,11 @@ int menu_ui_is_open(void)
     return pg.at != P_NONE;
 }
 
+const char *menu_ui_page(void)
+{
+    return menu_nav_name(pg.at);
+}
+
 int menu_ui_input(const struct input_event *e)
 {
     if (pg.at == P_NONE)
