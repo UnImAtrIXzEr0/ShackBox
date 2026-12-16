@@ -278,24 +278,24 @@ static const struct tile_def menu_tiles[2][10] = {
  * here yet, each with stock's other items greyed; Battery (P_BATT) is ours */
 static const char *const set_groups[] = {
     "Tone Control/TBW", "Function", "My Station", "DV Set", "DV Repeater Monitor Set",
-    "DV Modes",                         /* not stock's: DMR, YSF, P25, NXDN, M17 (P_DVM) */
     "QSO/RX Log", "Connectors", "Display", "Time Set", "Bluetooth Set", "WLAN Set", "SD Card", "Others",
     "Battery",                          /* not stock's: charging while on, what the charger measures */
+    "DV Modes",                         /* not stock's: DMR, YSF, P25, NXDN, M17 (P_DVM) */
 };
 #define N_SET ((int)(sizeof set_groups / sizeof set_groups[0]))
 
 #define SET_FUNC 1                      /* "Function": its page (P_FUNC) */
-#define SET_DVM 5                       /* "DV Modes": its list (P_DVM), a page a mode (P_DVMODE) */
-#define SET_TIME 9                      /* "Time Set": its page (P_TIME) */
-#define SET_WLAN 11                     /* "WLAN Set": its page (P_WLAN, wifi_ui.c) */
-#define SET_BATT 14                     /* "Battery": its page (P_BATT, battery_ui.c) */
-#define SET_BT 10                       /* "Bluetooth Set": its page (P_BT, bt_ui.c) */
-#define SET_OTHERS 13                   /* "Others": its page (P_OTHERS, others_ui.c) */
-#define SET_DISP 8                      /* "Display": its page (P_DISP, display_ui.c) */
-#define SET_SD 12                       /* "SD Card": its page (P_SD, sdcard_ui.c) */
-#define SET_LOG 6                       /* "QSO/RX Log": its page (P_LOG, log_ui.c) */
+#define SET_DVM 14                      /* "DV Modes": its list (P_DVM), a page a mode (P_DVMODE) */
+#define SET_TIME 8                      /* "Time Set": its page (P_TIME) */
+#define SET_WLAN 10                     /* "WLAN Set": its page (P_WLAN, wifi_ui.c) */
+#define SET_BATT 13                     /* "Battery": its page (P_BATT, battery_ui.c) */
+#define SET_BT 9                       /* "Bluetooth Set": its page (P_BT, bt_ui.c) */
+#define SET_OTHERS 12                   /* "Others": its page (P_OTHERS, others_ui.c) */
+#define SET_DISP 7                      /* "Display": its page (P_DISP, display_ui.c) */
+#define SET_SD 11                       /* "SD Card": its page (P_SD, sdcard_ui.c) */
+#define SET_LOG 5                       /* "QSO/RX Log": its page (P_LOG, log_ui.c) */
 #define SET_STATION 2                   /* "My Station": its page (P_STATION, station_ui.c) */
-#define SET_CONN 7                      /* "Connectors": its page (P_CONN, conn_ui.c) */
+#define SET_CONN 6                      /* "Connectors": its page (P_CONN, conn_ui.c) */
 #define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
 
 /* FUNCTION's rows */
