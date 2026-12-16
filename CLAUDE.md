@@ -363,3 +363,43 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   jack, upper in one ear and lower in the other. Software only, but transmit
   takes twice the bandwidth of SSB, so mind busy bands. Only after SSB
   transmit, power control and the SWR cutoff are bench-tested.
+
+## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
+
+Status as of 2026-12-16. Firmware items are on the firmware branch
+`merge-v040` (local, WSL /root/open705-try), not in this repo.
+
+Safety first (before any transmit test, target Friday):
+- SWR trip inside the transmit path, latched until the operator resets it:
+  built in the firmware (tx_guard: fold back over 3:1, latch over 5:1;
+  plus Open705 v0.4.0's PA fold-back). Not bench-tested.
+- Watchdog on every automatic transmit (FT8 auto-sequence, WSPR, beacons,
+  BBS): try limits and a maximum key-down time. 3-minute TOT, heartbeat and
+  FT8 give-up after 5 sends are built; the other paths are being audited.
+- First transmit tests: low power, dummy load, deviation and spectrum.
+
+Ideas:
+- HamClock-style home screen: built as MENU > DIGITAL > CLOCK (world map
+  from Natural Earth on the card, gray line, stations from FT8/FT4/WSPR/
+  APRS/DV, hotspot panel). Runs on the radio. No solar data (no source).
+  DV callers placed by prefix until D-STAR DPRS is decoded.
+- Splash screen: built, \IC-705\SPLASH.BMP, SET > Display > Start screen.
+- Bluetooth multimeter (e.g. OWON): to research; the radio's Bluetooth
+  module has its own firmware and no raw HCI, so BLE may not be reachable.
+- Screen simulator on the PC (480x272, same pixels) for quick UI work with
+  screenshots; WaveX-style tiles as a reference look.
+
+Testing and process:
+- Nightly run with screenshots, and a morning report of what broke since
+  the day before. Add the new pages to it.
+- FT8 A-B test: stock firmware + WSJT-X over USB against ShackBox's own
+  decoder, same band and time, 10 minutes, count decodes. Needs Bruce.
+- Menus: every menu has a way back; fix the Bluetooth menu's loose ends.
+
+Licensing and release:
+- Keep VA3BPF's MIT notices and credits with ours; some vocoder files have
+  their own licence (one forbids commercial use: fine for a free release,
+  but list them).
+- Release: a ready SD card file set with no Icom code (hold POWER for
+  stock). Offer the audio-chip fix to Open705 first (post only with Bruce's
+  OK). Move to the ShackBox repo on Friday and bring this file.
