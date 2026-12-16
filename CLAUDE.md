@@ -137,6 +137,13 @@ plans change.
 - MIT only. No GPL code copied (Dire Wolf, fldigi, slowrx, JS8Call, WSJT-X):
   write from the specs. BI1BIF's IC-705 firmware has no open license: don't
   use it unless they relicense.
+- GPL protocol specifications (Bruce, 2026-12-16): a protocol or format
+  specification document under the GPL (or another copyleft licence) may be
+  read to write a compatible mode in our own code. Never read the project's
+  GPL source code; never copy the document's wording, code snippets or tables
+  verbatim (rebuild tables from the rules the document describes); cite the
+  document in docs/PROVENANCE.md as the source of the format. First use:
+  MarsChat (m0nka/mcHF doc/MarsChat_Protocol_Specification_v1.md, GPLv3).
 - Nothing goes on the air until it's been checked on the bench: low power,
   dummy load, deviation and spectrum.
 
