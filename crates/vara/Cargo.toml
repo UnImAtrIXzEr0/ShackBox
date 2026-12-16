@@ -1,6 +1,6 @@
 [package]
 name = "vara"
-description = "no_std receive-only VARA HF monitor for Shackbox: tone-shift frames, seeds learned from the signal"
+description = "no_std receive-only VARA HF monitor for ShackBox: tone-shift frames, seeds learned from the signal"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

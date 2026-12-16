@@ -1,4 +1,4 @@
-/* Host check of the VARA monitor's C interface the way the Shackbox firmware
+/* Host check of the VARA monitor's C interface the way the ShackBox firmware
  * would call it: claim the shared work area, push 12 kHz audio, run the
  * work function, read events and status, and the seeds buffer.
  *

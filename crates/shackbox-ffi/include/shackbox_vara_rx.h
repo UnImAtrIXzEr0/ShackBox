@@ -1,4 +1,4 @@
-/* Receive-only VARA HF monitor for Shackbox (shackbox-modes, crates/vara and
+/* Receive-only VARA HF monitor for ShackBox (shackbox-modes, crates/vara and
  * crates/shackbox-ffi/src/vara_rx_if.rs; docs/VARA_RX.md). Nothing here
  * transmits or connects.
  *

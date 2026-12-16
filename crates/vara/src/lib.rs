@@ -1,4 +1,4 @@
-//! Receive-only VARA HF monitor for Shackbox. Nothing here transmits.
+//! Receive-only VARA HF monitor for ShackBox. Nothing here transmits.
 //!
 //! A port to Rust of the signal-derived approach of vara-by-ear
 //! (github.com/whatthebaud/vara-by-ear, MIT): VARA draws its interleavers,
