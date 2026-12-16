@@ -208,7 +208,7 @@ void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     l = text_at(&ui_font_semi_12, UI_AMBER, INFO_X, 170);
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(l, INFO_W);
-    lv_label_set_text(l, "Martin M1/M2, PD50-PD290; not yet checked on a real signal. TX locked (bench check first)");
+    lv_label_set_text(l, "Martin, Scottie, Robot 36/72, PD; not yet checked on a real signal. TX locked (bench check first)");
     v.status = text_at(&ui_font_semi_12, UI_DIM, 8, STATUS_Y);
     lv_label_set_long_mode(v.status, LV_LABEL_LONG_DOT);
     lv_obj_set_width(v.status, KEYS_X - 12);
@@ -389,7 +389,7 @@ void sstv_ui_update(void)
         else if (st == SSTV_S_DONE)
             lv_snprintf(t, sizeof t, "Picture done: listening for the next VIS");
         else
-            lv_snprintf(t, sizeof t, "Listening for a VIS header: Martin M1/M2, PD50-PD290");
+            lv_snprintf(t, sizeof t, "Listening for a VIS: Martin, Scottie, Robot 36/72, PD");
     }
     set_text(v.status, t);
 }
