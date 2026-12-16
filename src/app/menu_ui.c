@@ -18,6 +18,7 @@
 #include "scan_ui.h"
 #include "ft8_ui.h"
 #include "meter_ui.h"
+#include "swr_ui.h"
 #include "keys.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -236,7 +237,7 @@ static void on_icon_draw(lv_event_t *e)
 
 /* ------------------------------------------------------------ what the pages hold */
 
-enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER };
+enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR };
 
 struct tile_def {
     const char *name;
@@ -246,7 +247,7 @@ struct tile_def {
 
 static const struct tile_def menu_tiles[2][10] = {
     { { "SCOPE", I_SCOPE, A_SCOPE }, { "AUDIO", I_AUDIO, A_NONE }, { "VOICE", I_VOICE, A_NONE },
-      { "METER", I_METER, A_METER }, { "SWR", I_SWR, A_NONE }, { "MEMORY", I_MEMORY, A_MEMORY },
+      { "METER", I_METER, A_METER }, { "SWR", I_SWR, A_SWR }, { "MEMORY", I_MEMORY, A_MEMORY },
       { "SCAN", I_SCAN, A_SCAN }, { "MPAD", I_MPAD, A_NONE }, { "RECORD", I_RECORD, A_NONE },
       { "SET", I_SET, A_SET } },
     { { "DV MEMORY", I_DVMEM, A_NONE }, { "CS", I_CS, A_NONE }, { "CD", I_CD, A_HISTORY },
@@ -277,7 +278,7 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 /* ------------------------------------------------------------ the pages */
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
-            P_MEM, P_SCAN, P_FT8, P_BT, P_METER };
+            P_MEM, P_SCAN, P_FT8, P_BT, P_METER, P_SWR };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC)
 #define ROWS 4
@@ -332,6 +333,7 @@ static void act(enum act a, const char *name)
     case A_SCAN: want(P_SCAN); break;
     case A_FT8: want(P_FT8); break;
     case A_METER: want(P_METER); break;
+    case A_SWR: want(P_SWR); break;
     default:
         lv_snprintf(t, sizeof t, "%s: not yet", name);
         menu_ui_note(t);
@@ -454,6 +456,12 @@ static void build_meter(void)
 {
     pg.root = frame(0, "METER");
     meter_ui_build(pg.root, BAR_H, mem_exit);           /* back to MENU, as MEMORY */
+}
+
+static void build_swr(void)
+{
+    pg.root = frame(0, "SWR");
+    swr_ui_build(pg.root, BAR_H, mem_exit);             /* back to MENU, as MEMORY */
 }
 
 static void build_ft8(void)
@@ -757,7 +765,7 @@ int menu_ui_input(const struct input_event *e)
                 want(P_SET);
         } else if (pg.at == P_GPS || pg.at == P_FT8)
             want(P_MENU2);
-        else if (pg.at == P_MEM || pg.at == P_SCAN || pg.at == P_METER)
+        else if (pg.at == P_MEM || pg.at == P_SCAN || pg.at == P_METER || pg.at == P_SWR)
             want(P_MENU1);
         else if (pg.at == P_SET)
             want(P_MENU1);
@@ -814,6 +822,8 @@ void menu_ui_update(int dv)
             ft8_ui_closed();
         if (pg.at == P_METER)
             meter_ui_closed();
+        if (pg.at == P_SWR)
+            swr_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -841,6 +851,8 @@ void menu_ui_update(int dv)
                 build_ft8();
             else if (pg.at == P_METER)
                 build_meter();
+            else if (pg.at == P_SWR)
+                build_swr();
             else
                 build_list(pg.at);
         }
@@ -867,4 +879,6 @@ void menu_ui_update(int dv)
         ft8_ui_update();
     if (pg.at == P_METER)
         meter_ui_update();
+    if (pg.at == P_SWR)
+        swr_ui_update();
 }
