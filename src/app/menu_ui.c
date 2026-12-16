@@ -14,6 +14,7 @@
 #include "wifi_ui.h"
 #include "battery_ui.h"
 #include "bt_ui.h"
+#include "display_ui.h"
 #include "memory_ui.h"
 #include "scan_ui.h"
 #include "ft8_ui.h"
@@ -256,7 +257,7 @@ static const struct tile_def menu_tiles[2][10] = {
 
 /* stock's SET groups, in its order; of their settings only Function's
  * REF Adjust (P_FUNC, P_REF), Time Set's UTC offset (P_TIME) and WLAN Set
- * (P_WLAN) and Bluetooth Set (P_BT) are here yet; Battery (P_BATT) is ours */
+ * (P_WLAN), Bluetooth Set (P_BT) and Display (P_DISP) are here yet; Battery (P_BATT) is ours */
 static const char *const set_groups[] = {
     "Tone Control/TBW", "Function", "My Station", "DV Set", "DV Repeater Monitor Set", "QSO/RX Log",
     "Connectors", "Display", "Time Set", "Bluetooth Set", "WLAN Set", "SD Card", "Others",
@@ -269,6 +270,7 @@ static const char *const set_groups[] = {
 #define SET_WLAN 10                     /* "WLAN Set": its page (P_WLAN, wifi_ui.c) */
 #define SET_BATT 13                     /* "Battery": its page (P_BATT, battery_ui.c) */
 #define SET_BT 9                        /* "Bluetooth Set": its page (P_BT, bt_ui.c) */
+#define SET_DISP 7                      /* "Display": its page (P_DISP, display_ui.c) */
 
 /* the QUICK MENU's items */
 enum { Q_HISTORY, Q_CALL, Q_N };
@@ -276,7 +278,7 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 /* ------------------------------------------------------------ the pages */
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
-            P_MEM, P_SCAN, P_FT8, P_BT };
+            P_MEM, P_SCAN, P_FT8, P_BT, P_DISP };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC)
 #define ROWS 4
@@ -460,6 +462,12 @@ static void build_bt(void)
     bt_ui_build(pg.root, BAR_H, wlan_exit);             /* its return: back to SET */
 }
 
+static void build_disp(void)
+{
+    pg.root = frame(0, "DISPLAY");
+    display_ui_build(pg.root, BAR_H, wlan_exit);        /* its return: back to SET */
+}
+
 static void build_batt(void)
 {
     pg.root = frame(0, "BATTERY");
@@ -531,8 +539,8 @@ static void list_open(int i)
         return;
     }
     if (pg.at == P_SET) {
-        if (i == SET_WLAN || i == SET_BATT || i == SET_BT) {
-            want(i == SET_WLAN ? P_WLAN : i == SET_BT ? P_BT : P_BATT);
+        if (i == SET_WLAN || i == SET_BATT || i == SET_BT || i == SET_DISP) {
+            want(i == SET_WLAN ? P_WLAN : i == SET_BT ? P_BT : i == SET_DISP ? P_DISP : P_BATT);
             return;
         }
         if (i == SET_TIME || i == SET_FUNC) {
@@ -720,7 +728,8 @@ int menu_ui_input(const struct input_event *e)
                 refcal_ui_dial(counts / 4);
             else if (pg.at == P_MEM)
                 memory_ui_dial(counts / 4);
-            else if (pg.at != P_GPS && pg.at != P_WLAN && pg.at != P_BATT && pg.at != P_SCAN && pg.at != P_FT8 && pg.at != P_BT)
+            else if (pg.at != P_GPS && pg.at != P_WLAN && pg.at != P_BATT && pg.at != P_SCAN && pg.at != P_FT8 && pg.at != P_BT
+                     && pg.at != P_DISP)
                 list_move(counts / 4);
         }
         counts %= 4;
@@ -740,7 +749,7 @@ int menu_ui_input(const struct input_event *e)
     case KEY_EXIT:
         if (pg.at == P_TIME && pg.edit)
             pg.edit = 0;
-        else if (pg.at == P_TIME || pg.at == P_FUNC || pg.at == P_BATT || pg.at == P_BT)
+        else if (pg.at == P_TIME || pg.at == P_FUNC || pg.at == P_BATT || pg.at == P_BT || pg.at == P_DISP)
             want(P_SET);
         else if (pg.at == P_REF)
             want(P_FUNC);
@@ -798,6 +807,8 @@ void menu_ui_update(int dv)
             battery_ui_closed();
         if (pg.at == P_BT)
             bt_ui_closed();
+        if (pg.at == P_DISP)
+            display_ui_closed();
         if (pg.at == P_MEM)
             memory_ui_closed();
         if (pg.at == P_SCAN)
@@ -823,6 +834,8 @@ void menu_ui_update(int dv)
                 build_batt();
             else if (pg.at == P_BT)
                 build_bt();
+            else if (pg.at == P_DISP)
+                build_disp();
             else if (pg.at == P_MEM)
                 build_mem();
             else if (pg.at == P_SCAN)
@@ -847,6 +860,8 @@ void menu_ui_update(int dv)
         battery_ui_update();
     if (pg.at == P_BT)
         bt_ui_update();
+    if (pg.at == P_DISP)
+        display_ui_update();
     if (pg.at == P_MEM)
         memory_ui_update();
     if (pg.at == P_SCAN)
