@@ -68,6 +68,15 @@ struct settings {
     uint8_t ssb_lpf;                    /* ... SSB RX LPF, Hz / 100, 0 OFF */
     uint8_t dial_fast_off;              /* SET > Function > MAIN Dial Auto TS: 1 OFF; 0 ON, as at first */
     uint8_t apo_min;                    /* ... Auto Power OFF, minutes: 0 OFF, 30, 60, 90, 120 (app/apo.h) */
+    /* bytes 165..167 were the padding after apo_min: files saved then
+     * hold whatever it had there, so they are not used */
+    uint8_t old_padding5[3];
+    /* SET > DV Set, DV Repeater Monitor Set; MENU > DV A-RPLY, DTMF (app/dv_set.h, app/dtmf.h) */
+    uint8_t dv_dsql;                    /* digital squelch: DV_DSQL_* (0 OFF) */
+    uint8_t dv_rx_latest;               /* RX HISTORY: 1 only a caller's latest call kept; 0 all */
+    uint8_t dv_rpt_shift;               /* DV Repeater Monitor: the input's shift, dv_rpt_shifts[] index */
+    uint8_t dv_reply;                   /* Auto Reply: DV_REPLY_* (0 OFF); kept, nothing is sent */
+    uint8_t dtmf_speed;                 /* DTMF speed: dtmf_speed_ms[] index (0 100 ms); nothing is sent */
 };
 
 /* the remote task, once the card is open: the newer good file, or the
