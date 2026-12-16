@@ -240,7 +240,7 @@ static void on_icon_draw(lv_event_t *e)
 
 /* ------------------------------------------------------------ what the pages hold */
 
-enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR };
+enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI };
 
 struct tile_def {
     const char *name;
@@ -255,7 +255,7 @@ static const struct tile_def menu_tiles[2][10] = {
       { "SET", I_SET, A_SET } },
     { { "DV MEMORY", I_DVMEM, A_NONE }, { "CS", I_CS, A_NONE }, { "CD", I_CD, A_HISTORY },
       { "DV A-RPLY", I_REPLY, A_NONE }, { "DV GW", I_GW, A_NONE }, { "PICTURE", I_PICTURE, A_NONE },
-      { "GPS", I_GPS, A_GPS }, { "DTMF", I_DTMF, A_NONE }, { "FT8", I_PRESET, A_FT8 },
+      { "GPS", I_GPS, A_GPS }, { "DTMF", I_DTMF, A_NONE }, { "DIGITAL", I_PRESET, A_DIGI },
       { "SET", I_SET, A_SET } },
 };
 
@@ -284,9 +284,19 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 /* ------------------------------------------------------------ the pages */
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
-            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD };
+            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI };
 /* the pages that are lists */
-#define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC)
+#define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI)
+
+/* MENU > DIGITAL: the digital modes, each its page (P_NONE: not here yet) */
+static const struct { const char *name, *what; enum page page; } digi_modes[] = {
+    { "FT8", "receive; send locked", P_FT8 },
+    { "CW", "decoder: coming", P_NONE },
+    { "RTTY", "decoder: coming", P_NONE },
+    { "WSPR", "receive: coming", P_NONE },
+    { "APRS", "receive: coming", P_NONE },
+};
+#define N_DIGI ((int)(sizeof digi_modes / sizeof digi_modes[0]))
 
 /* the SET groups that open a page of their own: their EXIT is back to SET */
 static const struct { int group; enum page page; } set_pages[] = {
@@ -359,6 +369,7 @@ static void act(enum act a, const char *name)
     case A_MEMORY: want(P_MEM); break;
     case A_SCAN: want(P_SCAN); break;
     case A_FT8: want(P_FT8); break;
+    case A_DIGI: pg.sel = pg.top = 0; want(P_DIGI); break;
     case A_METER: want(P_METER); break;
     case A_SWR: want(P_SWR); break;
     default:
@@ -388,6 +399,8 @@ static void on_return(lv_event_t *e)
         want(P_SET);
     else if (pg.at == P_SET)
         want(P_MENU1);
+    else if (pg.at == P_DIGI)
+        want(P_MENU2);
     else
         close_all();
 }
@@ -429,6 +442,12 @@ static lv_obj_t *key(lv_obj_t *parent, int x, int y, int w, int h, lv_event_cb_t
 static void gps_exit(void)
 {
     want(P_MENU2);
+}
+
+/* a digital mode's page's return: back to the DIGITAL list */
+static void digi_exit(void)
+{
+    want(P_DIGI);
 }
 
 static void build_gps(void)
@@ -494,7 +513,7 @@ static void build_swr(void)
 static void build_ft8(void)
 {
     pg.root = frame(0, "FT8");
-    ft8_ui_build(pg.root, BAR_H, gps_exit);     /* back to MENU's second page, as GPS */
+    ft8_ui_build(pg.root, BAR_H, digi_exit);    /* back to the DIGITAL list */
 }
 
 static void build_bt(void)
@@ -591,6 +610,15 @@ static void list_open(int i)
         want(P_REF);
         return;
     }
+    if (pg.at == P_DIGI) {
+        if (digi_modes[i].page != P_NONE) {
+            want(digi_modes[i].page);
+        } else {
+            lv_snprintf(t, sizeof t, "%s: not yet", digi_modes[i].name);
+            menu_ui_note(t);
+        }
+        return;
+    }
     if (pg.at == P_SET) {
         if (set_page(i) != P_NONE) {
             want(set_page(i));
@@ -644,8 +672,8 @@ static void build_list(enum page p)
 
     pg.list_x = x;
     pg.root = frame(x, p == P_QUICK ? "QUICK MENU" : p == P_TIME ? "TIME SET"
-                       : p == P_FUNC ? "FUNCTION" : "SET");
-    pg.n = p == P_QUICK ? (pg.dv ? Q_N : 0) : p == P_TIME || p == P_FUNC ? 1 : N_SET;
+                       : p == P_FUNC ? "FUNCTION" : p == P_DIGI ? "DIGITAL" : "SET");
+    pg.n = p == P_QUICK ? (pg.dv ? Q_N : 0) : p == P_TIME || p == P_FUNC ? 1 : p == P_DIGI ? N_DIGI : N_SET;
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b = ui_box(pg.root, 0, BAR_H + r * rh, w, rh);
 
@@ -719,6 +747,9 @@ static void list_update(void)
                 value = t;
             } else if (pg.at == P_SET) {
                 name = set_groups[i];
+            } else if (pg.at == P_DIGI) {
+                name = digi_modes[i].name;
+                value = digi_modes[i].what;
             } else {
                 name = quick_name(i);
                 if (i == Q_CALL)
@@ -808,7 +839,9 @@ int menu_ui_input(const struct input_event *e)
         else if (pg.at == P_WLAN) {
             if (!wifi_ui_back())        /* the list or the keyboard first */
                 want(P_SET);
-        } else if (pg.at == P_GPS || pg.at == P_FT8)
+        } else if (pg.at == P_FT8)
+            want(P_DIGI);
+        else if (pg.at == P_GPS || pg.at == P_DIGI)
             want(P_MENU2);
         else if (pg.at == P_MEM || pg.at == P_SCAN || pg.at == P_METER || pg.at == P_SWR)
             want(P_MENU1);
