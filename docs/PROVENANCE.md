@@ -27,3 +27,27 @@ The world map page's picture, `\IC-705\WORLD.MAP` on the card (5,620 bytes;
   sea, land, polar land, coast, borders between countries, lakes. The
   result is committed so a build needs no network; running the tool again
   makes the same file.
+
+## Callsign prefixes (`src/app/prefix_tab.c`)
+
+The approximate places of digital voice callers on the world map, who send
+no position: a call's prefix to a point in its country (or call district).
+
+- **Prefixes:** the ITU's allocation of international call sign series
+  (Radio Regulations, Appendix 42), written out by hand in
+  `tools/mkprefix.py`, with a few prefixes amateurs use for territories
+  (Alaska, Hawaii, Puerto Rico, Guam, the Canaries, Balearics, Madeira,
+  Azores, Sardinia, Sicily, Liechtenstein, Falklands, Bermuda, Hong Kong,
+  Gibraltar, Newfoundland, Labrador, Yukon, Prince Edward Island) and
+  Fiji's 3D2. Facts, not copied from any program or list.
+- **Points:** Natural Earth 1:110m countries' label points (`LABEL_Y`,
+  `LABEL_X`; the same public-domain file and hash as the world map), else
+  points near the capital typed into the tool for countries too small for
+  that scale; the USA's ten call districts, Canada's VE areas and
+  Australia's VK states by a point in each region's populated part, typed
+  into the tool.
+- **Made by:** `python3 tools/mkprefix.py` (writes `src/app/prefix_tab.c`,
+  committed).
+- **Approximate:** a country's label point, or a district's; a call kept
+  after its holder moved is placed where it was issued. The map draws these
+  dots hollow.
