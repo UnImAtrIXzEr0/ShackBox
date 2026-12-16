@@ -14,6 +14,7 @@
 CROSS   ?= arm-none-eabi-
 CC      := $(CROSS)gcc
 OBJCOPY := $(CROSS)objcopy
+NM      := $(CROSS)nm
 MKBOOT  := python3 ../tools/mkboot.py
 OUT     := build
 
@@ -94,11 +95,12 @@ all: boot app
 boot: $(OUT)/BOOT.BIN
 app: $(OUT)/app/APP.BIN
 
-# image NAME, objects, link script, load address
+# image NAME, objects, link script, load address[, a check of the .elf]
 define image
 $(OUT)/$(1): $(2) $(3)
 	@mkdir -p $$(dir $$@)
 	$(CC) $(CFLAGS) -T $(3) $(2) $$(LDLIBS) -o $$(basename $$@).elf
+	$(5)
 	$(OBJCOPY) -O binary $$(basename $$@).elf $$(basename $$@).raw
 	$(MKBOOT) $$(basename $$@).raw $$@ --load $(4)
 endef
@@ -108,7 +110,12 @@ $(eval $(call image,BOOT.BIN,$(call objs,$(BOOT_SRC)),boot/link.ld,0x20700000))
 # objects here link with it once ld is told not to mind the tag
 O705_MODES_LIB ?= $(HOME)/open705-modes/target/armv7a-none-eabihf/release/libopen705_modes.a
 $(OUT)/app/APP.BIN: LDLIBS := $(O705_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
-$(eval $(call image,app/APP.BIN,$(call objs,$(APP_SRC)),rtos/app.ld,0x20100000))
+# The room left in the 6 MB under the MMU table (rtos/app.ld), printed
+# each build; the build fails under RAM_MARGIN bytes, so that a merge that
+# eats it up shows at once
+RAM_MARGIN := 32768
+$(eval $(call image,app/APP.BIN,$(call objs,$(APP_SRC)),rtos/app.ld,0x20100000,\
+    @python3 ../tools/ram_margin.py $(NM) $(OUT)/app/APP.elf $(RAM_MARGIN)))
 
 # -Os, for room in RAM (the code is in the 6 MB with everything else),
 # where speed does not count: the pages and the menus, and LVGL's widgets
