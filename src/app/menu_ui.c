@@ -1211,6 +1211,12 @@ void menu_ui_quick(void)
     }
 }
 
+void menu_ui_show(enum page p)
+{
+    if (p > P_NONE && p < P_N)
+        want(p);
+}
+
 int menu_ui_is_open(void)
 {
     return pg.at != P_NONE;

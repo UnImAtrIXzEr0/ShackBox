@@ -1881,8 +1881,17 @@ static int key_xfc(void) { return no_transmit("XFC"); }              /* listenin
 static int key_vox(void) { return no_transmit("VOX"); }              /* VOX on / off */
 static int key_speech(void) { return not_yet(KEY_SPEECH); }     /* the frequency and mode spoken */
 static int key_call(void) { return not_yet(KEY_CALL); }         /* the call channel */
-static int key_mpad(void) { return not_yet(KEY_MPAD); }         /* a memo pad entry */
-static int key_scan(void) { return not_yet(KEY_SCAN); }         /* the SCAN screen */
+static int key_mpad(void)               /* the MPAD page: its memos, WRITE */
+{
+    menu_ui_show(P_MPAD);
+    return 1;
+}
+
+static int key_scan(void)               /* the SCAN page, as stock */
+{
+    menu_ui_show(P_SCAN);
+    return 1;
+}
 
 static int key_rit(void)                /* RIT on / off */
 {

@@ -17,9 +17,12 @@
 #define MENU_UI_H
 
 #include "input.h"
+#include "menu_nav.h"
 
 void menu_ui_open(void);                /* the MENU key */
 void menu_ui_quick(void);               /* the QUICK key */
+/* page @p open, from a key (SCAN, MPAD); EXIT goes back as from MENU */
+void menu_ui_show(enum page p);
 int menu_ui_is_open(void);
 /* the page open, as its title says ("SET", "CLOCK"), "none" (menu_nav.h):
  * the console's "ui page" */
