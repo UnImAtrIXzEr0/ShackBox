@@ -490,6 +490,20 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   screen sizes. Document the per-radio interface in docs/PORTING.md when it
   takes shape.
 
+- FPGA choice in the menu (added 2026-12-16, Bruce's request; Open705's
+  FPGA support is already merged into ShackBox): a setting such as
+  SET > Function > FPGA: Stock / Open705 (test). Today Open705's
+  src/app/main.c starts FPGATEST.BIN whenever the file is on the card;
+  change it so the file is used only when the setting says Open705 (the
+  settings are already read before the FPGA starts there), and fall back to
+  stock's as now if it fails or is missing. Takes effect at the next start
+  (say so on screen, offer a restart). Default: Stock. Show which FPGA is
+  running (status bar or SET page, from `radio_fpga_ours`). While running
+  on the Open705 FPGA, keep transmit off unless the operator confirms,
+  until VA3BPF's harmonics and spurs checks are done; the transmit switch
+  and power cap still apply. A missing FPGATEST.BIN with the setting on
+  Open705: say so, run stock's.
+
 ## Release must-pass (before ShackBox goes public)
 
 - **Japanese IC-705 compatibility** (added 2026-12-16, Bruce: must pass, not
