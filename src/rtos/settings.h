@@ -62,6 +62,8 @@ struct settings {
     uint8_t bt_off;                     /* SET > Bluetooth Set: 1 the module off (app/bt_ui.h) */
     uint8_t bt_out;                     /* ... AF output, radio_audio_out: 0 auto, 1 speaker, 2 headset, 3 both */
     uint8_t bt_addr[6];                 /* ... the headset to connect (bt_prefer), all 0 the first */
+    uint8_t lcd_light;                  /* SET > Display: the backlight, 0 AUTO, else % + 1 (app/display.h) */
+    uint8_t saver_min;                  /* ... the screen saver, minutes: 0 OFF, 15, 30, 60 */
 };
 
 /* the remote task, once the card is open: the newer good file, or the

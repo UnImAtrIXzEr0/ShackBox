@@ -46,6 +46,8 @@
 #include "memory.h"
 #include "call_ui.h"
 #include "dsp_files.h"
+#include "display.h"
+#include "display_ui.h"
 #include "settings.h"
 #include "sublink.h"
 #include "usb.h"
@@ -92,6 +94,8 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
     int turned_now = 0;
 
     while (input_get(&e) || ui_inject_get(&e)) {       /* the panel's, then the console's */
+        if (display_ui_input(&e))       /* it only woke the screen saver */
+            continue;
         radio_ui_input(&e);
         switch (e.type) {
         case INPUT_KEY:
@@ -181,7 +185,7 @@ static void gui_task(void *arg)
 
         if (xTaskGetTickCount() - last >= pdMS_TO_TICKS(100)) {
             last += pdMS_TO_TICKS(100);
-            lcd_auto_backlight(0);
+            display_ui_tick();          /* the backlight, as SET > Display says */
             if (sublink_stats()->received != received) {
                 received = sublink_stats()->received;
                 lv_label_set_text_fmt(link, "Sub-CPU link: %u/%u frames acknowledged, %u received",
@@ -392,6 +396,7 @@ static void card_ready(void)
     radio_audio_out = s.bt_out <= 3 ? s.bt_out : 0;
     if (s.bt_off)
         bt_stop();
+    display_load(s.lcd_light, s.saver_min);     /* SET > Display (display_ui.c) */
     dsp_files_load();                   /* first: the dsp task waits for it */
     ui_cmd_started();
     call_log_load();
