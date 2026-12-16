@@ -48,6 +48,7 @@ Read [Safety and the rules](#safety-and-the-rules) before you key up.
 - [Building from source](#building-from-source)
 - [Testing](#testing)
 - [Safety and the rules](#safety-and-the-rules)
+- [Support](#support)
 - [Licences and credits](#licences-and-credits)
 
 ## How it starts
@@ -490,6 +491,13 @@ renamed `libshackbox_modes.a` and `sbx_` symbols is pending.
   anything that must be secure.
 - **Use at your own risk.** This is experimental firmware for a radio you
   own. Back up the radio before installing.
+
+## Support
+
+ShackBox is free and stays free. If it is useful to you, a donation on
+[Buy Me a Coffee](https://buymeacoffee.com/bwattendorf) helps pay for the
+next radio to bring ShackBox to and for the test gear on the bench.
+Donations do not unlock features or priority support.
 
 ## Licences and credits
 
