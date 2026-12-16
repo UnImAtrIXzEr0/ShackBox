@@ -224,7 +224,7 @@ warning at the top).
 
 | Feature | Status | Notes |
 |---|---|---|
-| ARDOP modem and ARQ | **PC-TESTED**, **TX LOCKED** | A `no_std` Rust ARDOP v1 modem and ARQ session (4FSK, 4PSK, 8PSK, 16QAM; 200 to 2000 Hz), written from the public ARDOP specification with ardopcf (MIT) as a reference. Tested only against itself on the PC; never against ardopcf, Winlink or another station, so interoperation is unverified. Not in the firmware yet, and transmit needs an SSB audio transmit path the firmware does not have. Lives on the `ardop` branch, not yet merged. |
+| ARDOP modem and ARQ | **PC-TESTED**, **TX LOCKED** | A `no_std` Rust ARDOP v1 modem and ARQ session (4FSK, 4PSK, 8PSK, 16QAM; 200 to 2000 Hz), written from the public ARDOP specification with ardopcf (MIT) as a reference. Tested on the PC against ardopcf 1.0.4.1.3: byte-identical frames for all 55 frame types tried, every data mode decoded both ways, and 12 live ARQ sessions (200 to 2000 Hz, clean and noisy) delivered every byte both ways. Not yet tried against ARDOP_Win, Winlink/Pat, real radio audio or a station on the air. Not in the firmware yet, and transmit needs an SSB audio transmit path the firmware does not have. |
 | VARA HF monitor | **PC-TESTED**, **RX ONLY** | Listens to VARA HF and decodes what it can: bursts, the callsign frame, and the 500 Hz tone-shift levels 1 to 3. It learns VARA's two seeds from the signal. On real recordings from vara-by-ear it learned the seeds and decoded all six tone-shift frames with valid checksums. It never transmits or connects; VARA itself is closed software and ShackBox does not implement it. Not on the radio yet. See [docs/VARA_RX.md](docs/VARA_RX.md). |
 
 ### From Open705 v0.4.0
