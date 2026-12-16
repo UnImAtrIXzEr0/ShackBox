@@ -47,6 +47,7 @@ static void back_to_where_it_came_from(void)
         CHECK(p != P_NONE);
         CHECK_EQ(menu_nav_back(p), p == P_WORLD ? P_NONE : P_DIGI);
     }
+    CHECK_EQ(menu_nav_back(P_DMM), P_DIGI);
     CHECK_EQ(menu_nav_back(P_REF), P_FUNC);
     CHECK_EQ(menu_nav_back(P_DVMODE), P_DVM);
     {
@@ -94,6 +95,7 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_FUNC), SET_FUNC);
     CHECK_EQ(menu_nav_back_row(P_MYST), SET_MYST);
     CHECK_EQ(menu_nav_back_row(P_DVM), SET_DVM);
+    CHECK_EQ(menu_nav_back_row(P_DMM), 10);         /* DIGITAL's DMM row */
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
     CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
     CHECK_EQ(menu_nav_back_row(P_MEM), -1);         /* to MENU: tiles, no row */
@@ -113,6 +115,8 @@ static void names(void)
     CHECK_STR(menu_set_groups[SET_BT], "Bluetooth Set");
     CHECK_STR(menu_set_groups[SET_MYST], "DV My Station");
     CHECK_STR(menu_digi_modes[9].name, "CLOCK");
+    CHECK_STR(menu_digi_modes[10].name, "DMM");
+    CHECK_STR(menu_nav_name(P_DMM), "DMM");
 }
 
 int main(void)

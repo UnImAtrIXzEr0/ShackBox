@@ -23,6 +23,7 @@
 #include "bbs_ui.h"
 #include "hell_ui.h"
 #include "sstv_ui.h"
+#include "dmm_ui.h"
 #include "home_ui.h"
 #include "others_ui.h"
 #include "display_ui.h"
@@ -549,6 +550,13 @@ static void build_home(void)
 {
     pg.root = frame(0, "HOME");
     home_ui_build(pg.root, BAR_H, go_back);
+}
+
+/* MENU > DIGITAL > DMM: a Bluetooth multimeter through a Wi-Fi bridge */
+static void build_dmm(void)
+{
+    pg.root = frame(0, "DMM");
+    dmm_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > CLOCK: the world map; its return (and EXIT): the radio's screen */
@@ -1263,6 +1271,8 @@ int menu_ui_input(const struct input_event *e)
                 pic_ui_dial(counts / 4);
             else if (pg.at == P_BT)
                 bt_ui_dial(counts / 4);         /* the paired list, past three */
+            else if (pg.at == P_DMM)
+                dmm_ui_dial(counts / 4);        /* the alarm limit picked */
             else if (IS_LIST(pg.at))
                 list_move(counts / 4);
         }
@@ -1320,6 +1330,8 @@ int menu_ui_input(const struct input_event *e)
             ;                           /* the keyboard or the RX>CS list closed first */
         else if (pg.at == P_DTMF && dtmf_ui_back())
             ;                           /* the keypad closed first */
+        else if (pg.at == P_DMM && dmm_ui_back())
+            ;                           /* the alarm limit let go first */
         else if (pg.at == P_WLAN && wifi_ui_back())
             ;                           /* the list or the keyboard first */
         else if (pg.at == P_SSTV && sstv_ui_back())
@@ -1443,6 +1455,8 @@ void menu_ui_update(int dv)
             hotspot_ui_closed();
         if (pg.at == P_WORLD)
             world_ui_closed();
+        if (pg.at == P_DMM)
+            dmm_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1528,6 +1542,8 @@ void menu_ui_update(int dv)
                 build_hotspot();
             else if (pg.at == P_WORLD)
                 build_world();
+            else if (pg.at == P_DMM)
+                build_dmm();
             else
                 build_list(pg.at);
         }
@@ -1612,4 +1628,7 @@ void menu_ui_update(int dv)
         hotspot_ui_update();
     if (pg.at == P_WORLD)
         world_ui_update();
+    if (pg.at == P_DMM)
+        dmm_ui_update();
+    dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }

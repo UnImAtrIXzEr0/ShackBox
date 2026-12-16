@@ -98,6 +98,7 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | SSTV | 7 | right column | DIGITAL; saved pictures first | "TX locked" tile |
 | HOME | 8 | bottom right | DIGITAL | |
 | CLOCK | 9 | bottom right | the radio (straight back, by design) | |
+| DMM | 10 | bottom right | DIGITAL; a picked alarm limit let go first | |
 
 ## Keys on the radio's screen
 

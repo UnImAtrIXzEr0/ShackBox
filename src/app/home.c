@@ -23,6 +23,7 @@
 #define POLL_MS     20
 #define ACT_MS      8000                /* an action's exchange, at most */
 #define ACT_GRACE_MS 4000               /* ... and then this long for the Wi-Fi task to say so */
+#define WAIT_NET_MS 3000                /* the TCP client another's (MENU > DIGITAL > DMM's poll): waited for */
 #define FREQ_TOL_HZ 1000
 #define KEEPALIVE_S 30
 #define TEXT_ROOM   (HOME_FILE_MAX + 512)  /* fat_load reads whole sectors; the NUL after */
@@ -38,6 +39,7 @@ struct home {
     struct home_entry act;              /* the action under way */
     int act_test;
     uint32_t act_t0;
+    uint32_t ticket;                    /* the action's TCP job (tcp_client.h) */
     char req[TCP_CLIENT_OUT_MAX];
 };
 
@@ -344,7 +346,11 @@ static int act_start(struct home *l, int i, int test)
     if (!why) {
         j.out = l->req;
         j.out_n = n;
-        if (!tcp_client_start(&j))
+        /* the client shared (the DMM page polls its bridge): its turn
+         * waited for, a short while; the DTMF heard meanwhile is lost */
+        for (int k = 0; !(l->ticket = tcp_client_start(&j)) && k < WAIT_NET_MS / POLL_MS; k++)
+            vTaskDelay(pdMS_TO_TICKS(POLL_MS));
+        if (!l->ticket)
             why = "network busy, not sent";
     }
     memset(l->req, 0, sizeof l->req);   /* it may hold the broker's password */
@@ -368,12 +374,12 @@ static void act_poll(struct home *l)
     uint8_t in[64];
     char res[48], t[HOME_TEXT];
     int n, err, ok = 0;
-    enum tcp_client_state s = tcp_client_result(in, sizeof in - 1, &n, &err);
+    enum tcp_client_state s = tcp_client_result(l->ticket, in, sizeof in - 1, &n, &err);
 
     if (s == TCPC_RUNNING) {
         if (now_ms() - l->act_t0 < ACT_MS + ACT_GRACE_MS)
             return;
-        tcp_client_cancel();            /* the Wi-Fi task never got to it */
+        tcp_client_cancel(l->ticket);   /* the Wi-Fi task never got to it */
         s = TCPC_TIMEOUT;
     }
     if (s == TCPC_DONE && l->act.type == HOME_MQTT) {

@@ -76,6 +76,7 @@
 #include "netcon.h"
 #include "web.h"
 #include "bbs.h"
+#include "dmm.h"
 #include "home.h"
 #include "world_feed.h"
 #include "world_file.h"
@@ -534,6 +535,7 @@ static void card_poll(void)
     bbs_card_poll();                    /* MENU > DIGITAL > BBS: its mail (nothing until opened) */
     sstv_rx_poll();                     /* MENU > DIGITAL > SSTV: pictures to and from the card */
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
+    dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */
     world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
 }

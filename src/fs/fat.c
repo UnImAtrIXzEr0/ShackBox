@@ -597,6 +597,109 @@ int fat_write(uint32_t dir, const char *name, const uint8_t *data, uint32_t size
     return fat_stream_end(&s, dir, name, date, time);
 }
 
+/* Append to a file: the data into the last cluster's free part and new
+ * clusters linked after it, a sector at a time through vbuf's second
+ * sector (write_run reads one sector back into its first), then the
+ * entry's size. Power lost before the entry is written leaves the file
+ * as it was, perhaps with clusters past its size. A failure gives the
+ * new clusters back. */
+int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, uint16_t date,
+               uint16_t time)
+{
+    uint8_t *stage = vbuf + 512;
+    uint32_t bytes = v.spc * 512, lba, first = 0, size = 0, cur = 0, old_last = 0, pos, done = 0;
+    char n83[11];
+    int index, found, r, grew = 0;
+    uint8_t *e;
+
+    name83(name, n83);
+    if ((r = dir_slot(dir, n83, &lba, &index, &found)))
+        return r;
+    if (found) {
+        if ((r = read_sector(lba)))
+            return r;
+        e = sec + 32 * index;
+        first = le16(e + 26) | (v.fat32 ? le16(e + 20) << 16 : 0);
+        size = le32(e + 28);
+        if (!first && size)
+            return E_CHAIN;
+    } else if ((r = set_entry(dir, name, 0, 0, date, time))) {
+        return r;                       /* the name, empty, to append to */
+    }
+    if (!n)
+        return 0;
+    if (size > 0xFFFFFFFFu - n)
+        return E_TOOBIG;
+    /* the cluster holding the file's last byte (or its first, empty) */
+    if (first) {
+        uint32_t k = size ? (size - 1) / bytes : 0;
+
+        cur = first;
+        for (uint32_t i = 0; i < k; i++)
+            if (!(cur = next(cur)))
+                return E_CHAIN;
+        old_last = cur;
+    }
+    for (pos = size; done < n;) {
+        uint32_t in = pos % bytes, so = pos % 512, k = 512 - so, s_lba;
+
+        if (k > n - done)
+            k = n - done;
+        if (!cur || (!in && pos)) {     /* a new cluster after @cur */
+            if ((r = alloc(cur, &cur)))
+                goto fail;
+            if (!first)
+                first = cur;
+            grew = 1;
+        }
+        s_lba = cluster_lba(cur) + in / 512;
+        if (so) {                       /* the sector's start is the file's: read it */
+            if ((r = write_back()) || (r = sd_read(s_lba, 1, stage)))
+                goto fail;
+        } else {
+            memset(stage, 0, 512);
+        }
+        memcpy(stage + so, data + done, k);
+        if ((r = write_run(s_lba, 1, stage)))
+            goto fail;
+        pos += k;
+        done += k;
+    }
+    if ((r = write_back()) || (r = read_sector(lba)))
+        goto fail;
+    e = sec + 32 * index;
+    put16(e + 18, date);                /* accessed */
+    put16(e + 20, v.fat32 ? first >> 16 : 0);
+    put16(e + 22, time);                /* written */
+    put16(e + 24, date);
+    put16(e + 26, first);
+    put32(e + 28, pos);
+    dirty = 1;
+    if ((r = write_back()))
+        return r;
+    if (grew && v.fsinfo_lba && !(r = read_sector(v.fsinfo_lba)) &&
+        le32(sec) == 0x41615252u && le32(sec + 484) == 0x61417272u) {
+        put32(sec + 488, 0xFFFFFFFFu);  /* free count: unknown */
+        dirty = 1;
+    }
+    return write_back();
+
+fail:
+    if (grew) {                         /* the clusters added: back */
+        if (old_last) {
+            uint32_t added = next(old_last);
+
+            if (added)
+                free_chain(added);
+            fat_set(old_last, eoc());
+        } else if (first) {
+            free_chain(first);
+        }
+        write_back();
+    }
+    return r;
+}
+
 /* A file written in parts: the data go to a chain of their own, and the
  * file is the chain only at the end. */
 int fat_stream_add(struct fat_stream *s, const uint8_t *data, uint32_t n)
