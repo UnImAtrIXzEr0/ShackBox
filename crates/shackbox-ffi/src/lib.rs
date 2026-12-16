@@ -15,6 +15,7 @@
 #![cfg_attr(target_os = "none", no_std)]
 
 pub mod ant_if;
+pub mod ardop_if;
 pub mod ax25_if;
 pub mod axsw_if;
 pub mod bbs_if;
@@ -527,6 +528,7 @@ mod abi_guard {
             include_str!("sstv_if.rs"),
             include_str!("bbs_if.rs"),
             include_str!("wspr_if.rs"),
+            include_str!("ardop_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -574,6 +576,7 @@ mod abi_guard {
             include_str!("../include/shackbox_sstv.h"),
             include_str!("../include/shackbox_bbs.h"),
             include_str!("../include/shackbox_wspr.h"),
+            include_str!("../include/shackbox_ardop.h"),
         ];
         for line in hs
             .iter()

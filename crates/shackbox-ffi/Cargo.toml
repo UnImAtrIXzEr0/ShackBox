@@ -26,3 +26,4 @@ detect = { path = "../detect" }
 audio = { path = "../audio" }
 sstv = { path = "../sstv" }
 mapfile = { path = "../mapfile" }
+ardop = { path = "../ardop" }
