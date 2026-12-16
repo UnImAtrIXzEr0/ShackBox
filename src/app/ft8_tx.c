@@ -14,6 +14,7 @@
 #include "radio.h"
 #include "remote.h"
 #include "settings.h"
+#include "station.h"
 
 #undef LOG_TAG
 #define LOG_TAG "ft8"
@@ -340,16 +341,26 @@ int ft8_cmd(int argc, char **argv)
     struct settings s;
 
     if (argc >= 2 && same_text(argv[0], "call")) {
+        char c[STATION_CALL_MAX + 1];
+
+        if (station_call(argv[1], c, sizeof c)) {
+            say("not a call: 3 to %d letters, digits and '/'\n", STATION_CALL_MAX);
+            return CMD_USAGE;
+        }
         settings_get(&s);
         memset(s.ft8_call, 0, sizeof s.ft8_call);
-        for (int i = 0; argv[1][i] && i < (int)sizeof s.ft8_call - 1; i++)
-            s.ft8_call[i] = (char)(argv[1][i] >= 'a' && argv[1][i] <= 'z' ? argv[1][i] - 32 : argv[1][i]);
+        memcpy(s.ft8_call, c, strlen(c));
         settings_set(&s);
     } else if (argc >= 2 && same_text(argv[0], "grid")) {
+        char g[STATION_GRID_LEN + 1];
+
+        if (station_grid(argv[1], g)) {
+            say("not a grid square: two letters A..R, two digits (FN31)\n");
+            return CMD_USAGE;
+        }
         settings_get(&s);
         memset(s.ft8_grid, 0, sizeof s.ft8_grid);
-        for (int i = 0; argv[1][i] && i < 4; i++)
-            s.ft8_grid[i] = (char)(i < 2 && argv[1][i] >= 'a' && argv[1][i] <= 'z' ? argv[1][i] - 32 : argv[1][i]);
+        memcpy(s.ft8_grid, g, STATION_GRID_LEN);
         settings_set(&s);
     } else if (argc >= 1 && same_text(argv[0], "unlock")) {
         t.unlocked = 1;
