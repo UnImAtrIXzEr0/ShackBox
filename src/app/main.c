@@ -58,6 +58,7 @@
 #include "rec.h"
 #include "pic.h"
 #include "sstv_rx.h"
+#include "eebackup.h"
 #include "call_ui.h"
 #include "dsp_files.h"
 #include "display.h"
@@ -431,6 +432,8 @@ static void dsp_task(void *arg)
             e = dsp_start(fpga, prog);
         started = e == DSP_OK;
     }
+    if (!started)
+        eebackup_hold = 0;              /* no radio: the EEPROM backup may start */
     if (started) {
         struct settings s;
 
@@ -451,6 +454,7 @@ static void dsp_task(void *arg)
         /* the span left, else stock's in WFM: +-25 kHz */
         radio_scope_span(s.scope_khz ? s.scope_khz : 50);
         radio_scope_fix(s.scope_fix);
+        eebackup_hold = 0;              /* the radio is up: the EEPROM backup may start */
         for (;;) {
             vTaskDelay(pdMS_TO_TICKS(10));
             radio_poll();
@@ -526,6 +530,7 @@ static void card_poll(void)
     sstv_rx_poll();                     /* MENU > DIGITAL > SSTV: pictures to and from the card */
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
     world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */
+    eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
 }
 
 
@@ -539,6 +544,7 @@ int main(void)
     irq_init();
 
     input_start();                      /* before the tasks: it reads the EEPROM */
+    eebackup_hold = 1;                  /* no EEPROM backup until the radio has started */
     xTaskCreate(gui_task, "gui", 8192, 0, 2, 0);
     xTaskCreate(power_task, "power", 512, 0, 3, 0);
     xTaskCreate(dsp_task, "dsp", 1024, 0, 1, 0);
