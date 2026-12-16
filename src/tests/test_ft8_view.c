@@ -2,6 +2,7 @@
 #include "host.h"
 #include "../app/ft8_slot.c"
 #include "../app/ft8_view.c"
+#include "../ui/lanes.c"
 
 static void test_bar(void)
 {

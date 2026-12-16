@@ -1,5 +1,6 @@
 /* The FT8 page's pure parts: see ft8_view.h */
 #include "ft8_view.h"
+#include "../ui/lanes.h"
 
 void ft8_bar(int32_t utc_ms, int rx_state, int on_air, int width, struct ft8_bar *out)
 {
@@ -137,34 +138,7 @@ void ft8_bracket(int hz, int width, int edge, int *x, int *w)
 int ft8_labels(int n, const int *cx, const int *w, const int *rank, int width, int lanes, int gap,
                int *x, int *lane)
 {
-    int placed = 0;
-
-    for (int i = 0; i < n; i++)
-        lane[i] = -2;                   /* not tried yet */
-    for (int k = 0; k < n; k++) {
-        int i = -1;
-
-        for (int j = 0; j < n; j++)     /* the highest rank not tried */
-            if (lane[j] == -2 && (i < 0 || rank[j] > rank[i]))
-                i = j;
-        x[i] = cx[i] - w[i] / 2;
-        if (x[i] > width - w[i])
-            x[i] = width - w[i];
-        if (x[i] < 0)
-            x[i] = 0;
-        lane[i] = -1;
-        for (int l = 0; l < lanes && lane[i] < 0; l++) {
-            int clear = 1;
-
-            for (int j = 0; j < n && clear; j++)
-                if (lane[j] == l && x[i] < x[j] + w[j] + gap && x[j] < x[i] + w[i] + gap)
-                    clear = 0;
-            if (clear)
-                lane[i] = l;
-        }
-        placed += lane[i] >= 0;
-    }
-    return placed;
+    return ui_lanes(n, cx, w, rank, width, lanes, gap, x, lane);
 }
 
 int ft8_label_rank(int picked, int kind, int age)
