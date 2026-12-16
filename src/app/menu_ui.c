@@ -282,6 +282,9 @@ static const char *const set_groups[] = {
 #define SET_CONN 6                      /* "Connectors": its page (P_CONN, conn_ui.c) */
 #define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
 
+/* FUNCTION's rows */
+enum { F_REF, F_AUTO_TS, F_N };
+
 /* the QUICK MENU's items */
 enum { Q_HISTORY, Q_CALL, Q_N };
 
@@ -597,6 +600,47 @@ static const char *quick_name(int i)
     return i == Q_HISTORY ? "RX History" : "Call Display";
 }
 
+/* FUNCTION's row @i: its name, its value into @t; 1 when it is greyed */
+static int func_row(int i, const char **name, char *t, int size)
+{
+    struct settings s;
+
+    settings_get(&s);
+    switch (i) {
+    case F_REF:
+        *name = "REF Adjust";           /* the reference's trim */
+        lv_snprintf(t, size, "%03X", radio_ref);
+        return 0;
+    case F_AUTO_TS:                     /* TS off: ten times faster turned fast (radio_ui.c) */
+        *name = "MAIN Dial Auto TS";
+        lv_snprintf(t, size, "%s", s.dial_fast_off ? "OFF" : "ON");
+        return 0;
+    default:
+        *name = "";
+        t[0] = 0;
+        return 1;
+    }
+}
+
+/* FUNCTION's row @i chosen: its page, the next value, or "not yet" */
+static void func_open(int i)
+{
+    struct settings s;
+
+    settings_get(&s);
+    switch (i) {
+    case F_REF:
+        want(P_REF);
+        break;
+    case F_AUTO_TS:
+        s.dial_fast_off = !s.dial_fast_off;
+        settings_set(&s);
+        break;
+    default:
+        break;
+    }
+}
+
 static void list_open(int i)
 {
     char t[48];
@@ -605,8 +649,8 @@ static void list_open(int i)
         pg.edit = !pg.edit;
         return;
     }
-    if (pg.at == P_FUNC) {              /* REF Adjust */
-        want(P_REF);
+    if (pg.at == P_FUNC) {
+        func_open(i);
         return;
     }
     if (pg.at == P_SET) {
@@ -663,7 +707,7 @@ static void build_list(enum page p)
     pg.list_x = x;
     pg.root = frame(x, p == P_QUICK ? "QUICK MENU" : p == P_TIME ? "TIME SET"
                        : p == P_FUNC ? "FUNCTION" : "SET");
-    pg.n = p == P_QUICK ? (pg.dv ? Q_N : 0) : p == P_TIME || p == P_FUNC ? 1 : N_SET;
+    pg.n = p == P_QUICK ? (pg.dv ? Q_N : 0) : p == P_TIME ? 1 : p == P_FUNC ? F_N : N_SET;
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b = ui_box(pg.root, 0, BAR_H + r * rh, w, rh);
 
@@ -725,6 +769,7 @@ static void list_update(void)
     for (int r = 0; r < ROWS; r++) {
         int i = pg.top + r;
         const char *name = "", *value = "";
+        int grey = 0;
 
         if (i < pg.n) {
             if (pg.at == P_TIME) {
@@ -732,8 +777,7 @@ static void list_update(void)
                 offset_text(t, sizeof t, utc_offset());
                 value = t;
             } else if (pg.at == P_FUNC) {
-                name = "REF Adjust";    /* the reference's trim */
-                lv_snprintf(t, sizeof t, "%03X", radio_ref);
+                grey = func_row(i, &name, t, sizeof t);
                 value = t;
             } else if (pg.at == P_SET) {
                 name = set_groups[i];
@@ -746,9 +790,10 @@ static void list_update(void)
             name = "Nothing for this mode yet";
         }
         lv_label_set_text(pg.row_text[r], name);
-        lv_obj_set_style_text_color(pg.row_text[r], ui_c(i < pg.n ? UI_FG : UI_DIM), 0);
+        lv_obj_set_style_text_color(pg.row_text[r], ui_c(grey ? UI_FAINT : i < pg.n ? UI_FG : UI_DIM), 0);
         lv_label_set_text(pg.row_value[r], value);
-        lv_obj_set_style_text_color(pg.row_value[r], ui_c(pg.at == P_TIME && pg.edit ? UI_AMBER : UI_CYAN), 0);
+        lv_obj_set_style_text_color(pg.row_value[r], ui_c(grey ? UI_FAINT : pg.at == P_TIME && pg.edit
+                                                          ? UI_AMBER : UI_CYAN), 0);
         lv_obj_set_style_bg_opa(pg.row[r], i == pg.sel && i < pg.n ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     }
     if (pages < 1)
