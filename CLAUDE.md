@@ -468,6 +468,24 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
 
 ## Ideas list (after transmit is solid)
 
+- Fix: the log is lost at a battery pull (added 2026-12-16, Bruce; do
+  first, it is what will pin down the lockup bug below). Today the log
+  (src/lib/log.c) is a 32 KiB ring in RAM: it survives a crash and a warm
+  restart and the console reads it ("log"), but nothing is written to the
+  SD card, so pulling the battery wipes it, and a long run pushes old lines
+  out. Wanted: (1) write the log to the card as it runs, in batches, with
+  E and W lines flushed at once; (2) at start-up, save the previous run's
+  ring to the card if it is sound, before a new log begins (so a hang plus
+  a restart keeps what happened); (3) keep the last few files (rotate,
+  bounded size; logs folder per the modular SD layout, \IC-705 until
+  then); (4) the card write must never block or hang start-up: a time-out
+  on every card write, and a card error only stops the file log, never the
+  radio; (5) never write secrets (Wi-Fi password, console password) to the
+  log. Tests on the PC harness: rotation, a full card, a card error, a
+  power cut mid-write (the file still readable), no secret strings. Then
+  on the radio: hang it, pull the battery, read the file. Shown on the
+  site as Fixing.
+
 - DSB and ISB (added 2026-12-15, Bruce's request): double sideband with
   suppressed carrier (AM without the carrier), and independent sideband with
   different audio on upper and lower. Receive ISB into the stereo headphone
