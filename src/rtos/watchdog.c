@@ -13,10 +13,10 @@
  * Transmit: every 0.1 s it also watches the radio task's heartbeat while
  * it transmits (tx_guard_watch) and forces the transmitter off if it
  * stops. Every interrupt, while keyed, it checks the SWR itself
- * (radio_tx_swr_fast; tx_guard.h tx_guard_swr_fast): over 5:1 for 10 ms
- * and the transmitter is off within the next 2 ms, whatever task is hung
- * or busy, the screen's included. recover_main() turns it off first of
- * all.
+ * (radio_tx_swr_fast; tx_guard.h tx_guard_swr_fast): over 5:1 on five
+ * samples in a row (8-10 ms) and the transmitter is off at the fifth,
+ * whatever task is hung or busy, the screen's included. recover_main()
+ * turns it off first of all.
  *
  * Not caught: a hang with interrupts off. */
 #include "board.h"

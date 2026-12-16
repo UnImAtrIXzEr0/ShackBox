@@ -4,8 +4,13 @@
  * docs/TX_SAFETY.md (open705-modes) is the audit this follows.
  *
  * Who calls what:
- *   the radio task (radio.c tx_poll)    tx_guard_may_key, before keying
- *   the gui task                         tx_guard_note, for the screen
+ *   the radio task (radio.c tx_poll)    tx_guard_may_key, before keying;
+ *                                        tx_guard_clock, every poll
+ *   the watchdog's interrupt             tx_guard_watch, tx_guard_swr_fast
+ *   the gui task                         tx_guard_note, for the screen;
+ *                                        tx_guard_operator, at each touch
+ *   a mode's task (FT8 ...)              tx_guard_auto_reply
+ * docs/TX_WATCHDOG.md (this tree) is the automatic-transmit audit.
  *
  * The band plan is a programmer's reading of 47 CFR 97.301 and 97.303
  * (eCFR, 2026-12-01; open705-modes docs/PART97.md), NOT legal advice and
