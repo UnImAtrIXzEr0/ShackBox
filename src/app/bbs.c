@@ -6,11 +6,14 @@
 #include "semphr.h"
 #include "aprs_rx.h"
 #include "bbs.h"
+#include "bbs_card.h"
+#include "errors.h"
 #include "gps.h"
 #include "lib.h"
 #include "log.h"
 #include "open705_bbs.h"
 #include "radio.h"
+#include "remote.h"
 #include "settings.h"
 
 #if !BBS_TX_LOCKED
@@ -30,6 +33,10 @@ struct live {
     uint8_t card;                       /* BBS_CARD_* */
     int16_t card_err;
     uint16_t bad_files;
+    /* the remote task's own: a file, a message, when to try again */
+    uint32_t file[BBS_FILE_MAX / 4];
+    o705_bbs_msg msg;
+    TickType_t retry_at;
 };
 
 static struct live *volatile L;         /* 0 until the page is first opened */
@@ -305,12 +312,75 @@ int bbs_mark_read(uint16_t number)
 
 /* ------------------------------------------------------------ the card */
 
+/* The remote task's, as the card's owner (main.c card_poll, every tick):
+ * once, the files read into the mailbox; then what changed in it written
+ * (a file a message) or deleted, one a turn. The lock is held only to
+ * move a message in or out of the mailbox, never across the card's work.
+ * A write that fails is tried again RETRY_MS later; a deletion that fails
+ * is said in the log and left (the file comes back at the next start). */
+#define RETRY_MS 5000
+
+static void put_loaded(const o705_bbs_msg *m, void *ctx)
+{
+    (void)ctx;
+    take();
+    bbs_box_put(&L->box, m);
+    give(1);
+}
+
+static void card_load(void)
+{
+    int bad = 0, r = ic705_dir ? bbs_card_load(ic705_dir, (uint8_t *)L->file, &L->msg, put_loaded, 0, &bad)
+                               : E_NOCARD;
+
+    take();
+    L->card = r == E_NOCARD ? BBS_CARD_NONE : r < 0 ? BBS_CARD_ERR : BBS_CARD_OK;
+    L->card_err = (int16_t)(r < 0 && r != E_NOCARD ? r : 0);
+    L->bad_files = (uint16_t)bad;
+    L->box.ready = 1;                   /* adding allowed: to RAM only without a card */
+    give(1);
+    if (r < 0)
+        LOGW("\\IC-705\\%s: %s: the mail is kept in RAM only", BBS_DIR, error_name(r));
+    else
+        LOGI("\\IC-705\\%s: %d messages read, %d files skipped, %u not kept", BBS_DIR, r, bad,
+             (unsigned)L->box.dropped);
+}
+
 void bbs_card_poll(void)
 {
-    if (!L || L->card != BBS_CARD_WAIT)
+    uint16_t number;
+    int r, got;
+
+    if (!L)
+        return;                         /* the page never opened: the card is not touched */
+    if (L->card == BBS_CARD_WAIT) {
+        card_load();
         return;
+    }
+    if (L->card != BBS_CARD_OK || !ic705_dir || (L->retry_at && (int32_t)(xTaskGetTickCount() - L->retry_at) < 0))
+        return;
+    L->retry_at = 0;
     take();
-    L->card = BBS_CARD_NONE;            /* kept in RAM only */
-    L->box.ready = 1;
-    give(1);
+    got = bbs_box_take_write(&L->box, &L->msg);
+    give(0);
+    if (got) {
+        if ((r = bbs_card_write(ic705_dir, &L->msg, (uint8_t *)L->file))) {
+            LOGW("message %u: %s; again in %d s", (unsigned)L->msg.number, error_name(r), RETRY_MS / 1000);
+            take();
+            bbs_box_retry(&L->box, L->msg.number);
+            L->card_err = (int16_t)r;
+            give(1);
+            L->retry_at = (xTaskGetTickCount() + pdMS_TO_TICKS(RETRY_MS)) | 1;
+        }
+        return;
+    }
+    take();
+    got = bbs_box_take_delete(&L->box, &number);
+    give(0);
+    if (got && (r = bbs_card_delete(ic705_dir, number))) {
+        LOGW("message %u: not deleted: %s", (unsigned)number, error_name(r));
+        take();
+        L->card_err = (int16_t)r;
+        give(1);
+    }
 }
