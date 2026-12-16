@@ -145,9 +145,14 @@ struct settings {
      * FT8 page closed (app/ft8_bg.h); 0 OFF, the default, as files before
      * it (312 bytes) read */
     uint8_t ft8_bg;
-    /* bytes 313..315: padding, named so files saved from now hold 0 there;
+    /* SET > Time Set > UTC Offset Mode: 1 Auto (GPS), the time zone and its
+     * DST from the GPS position (app/tz_clock.h); anything else Manual,
+     * utc_offset_q, the default, as files before it (313 bytes; or 316
+     * with 0 here) read. Only the choice is kept: no position or zone. */
+    uint8_t utc_auto;
+    /* bytes 314..315: padding, named so files saved from now hold 0 there;
      * a field added later may use them */
-    uint8_t pad313[3];
+    uint8_t pad314[2];
 };
 
 /* the remote task, once the card is open: the newer good file, or the

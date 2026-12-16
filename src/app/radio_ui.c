@@ -81,6 +81,7 @@
 #include "radio_ui.h"
 #include "remote.h"
 #include "settings.h"
+#include "tz_clock.h"
 #include "scope.h"
 #include "scope_scale.h"
 #include "scope_view.h"
@@ -1438,16 +1439,15 @@ static const char *milli_text(char *text, int size, int milli, int decimals, con
     return text;
 }
 
-/* the status bar's clock: the GPS's UTC with SET > Time Set's offset */
+/* the status bar's clock: the GPS's UTC with SET > Time Set's offset,
+ * Manual or Auto (GPS) (tz_clock.h) */
 static int local_minutes(void)
 {
-    struct settings s;
     int m = gps_utc_minutes();
 
     if (m < 0)
         return -1;
-    settings_get(&s);
-    return ((m + s.utc_offset_q * 15) % 1440 + 1440) % 1440;
+    return ((m + tz_clock_offset_q() * 15) % 1440 + 1440) % 1440;
 }
 
 /* the status bar's icons (status_bar.h) */

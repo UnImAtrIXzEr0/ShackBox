@@ -58,6 +58,7 @@
 #include "settings.h"
 #include "theme.h"
 #include "timeset.h"
+#include "tz_clock.h"
 #include "tx_guard.h"
 #define LOG_TAG "menu"
 #include "log.h"
@@ -302,9 +303,10 @@ static const char *const func_not_yet[] = {
     [F_CAPTURE] = "Screen Capture",     /* the console's screenshots only */
 };
 
-/* TIME SET's rows: the offset, then what the clock is now (the GPS's
- * time: no clock chip of its own; timeset.h) */
-enum { T_OFFSET, T_DATE, T_UTC, T_LOCAL, T_SYNC, T_NTP, T_N };
+/* TIME SET's rows: where the offset comes from (Manual, or Auto from the
+ * GPS position: tz_clock.h), the offset, the zone Auto picked, then what
+ * the clock is now (the GPS's time: no clock chip of its own; timeset.h) */
+enum { T_MODE, T_OFFSET, T_ZONE, T_LOCAL, T_DATE, T_UTC, T_SYNC, T_NTP, T_N };
 
 /* the QUICK MENU's items */
 enum { Q_HISTORY, Q_CALL, Q_N };
@@ -985,9 +987,17 @@ static void list_open(int i)
     char t[48];
 
     if (pg.at == P_TIME) {
-        if (i == T_OFFSET)              /* UTC Offset: the MAIN dial changes it, or stops */
+        if (i == T_MODE) {              /* UTC Offset Mode: Manual <-> Auto (GPS), in place */
+            tz_clock_set_auto(!tz_clock_auto());
+            pg.edit = 0;
+        } else if (i == T_OFFSET && tz_clock_auto()) {
+            menu_ui_note("Auto (GPS): from the time zone.\nUTC Offset Mode: Manual to set it");
+        } else if (i == T_OFFSET) {     /* UTC Offset: the MAIN dial changes it, or stops */
             pg.edit = !pg.edit;
-        else if (i == T_NTP)
+        } else if (i == T_ZONE) {
+            menu_ui_note(tz_clock_auto() ? "From the GPS position; coarse\nnear borders: Manual if wrong"
+                                         : "Time Zone: with Auto (GPS) only");
+        } else if (i == T_NTP)
             menu_ui_note("NTP Function: not yet");
         else                            /* the clock's rows: read only */
             menu_ui_note("From the GPS:\nnothing to set here");
@@ -1109,20 +1119,15 @@ static void offset_text(char *t, int size, int q)
     lv_snprintf(t, size, "UTC%c%02d:%02d", q < 0 ? '-' : '+', m / 60, m % 60);
 }
 
-static int utc_offset(void)
-{
-    struct settings s;
-
-    settings_get(&s);
-    return s.utc_offset_q;
-}
-
-/* the MAIN dial while TIME SET's value is being changed: @steps quarter hours */
+/* the MAIN dial while TIME SET's value is being changed: @steps quarter
+ * hours (Manual's offset; in Auto it is not changed) */
 static void offset_move(int steps)
 {
     struct settings s;
     int q;
 
+    if (tz_clock_auto())
+        return;
     settings_get(&s);
     q = s.utc_offset_q + steps;
     s.utc_offset_q = (int8_t)(q < -56 ? -56 : q > 56 ? 56 : q);    /* UTC-14:00 .. UTC+14:00 */
@@ -1133,16 +1138,23 @@ static void offset_move(int steps)
 static int time_row(int i, const char **name, char *t, int size)
 {
     static const char *const names[T_N] = {
-        "UTC Offset", "Date (UTC)", "Time (UTC)", "Local Time", "GPS Time Sync", "NTP Function",
+        "UTC Offset Mode", "UTC Offset", "Time Zone", "Local Time", "Date (UTC)", "Time (UTC)",
+        "GPS Time Sync", "NTP Function",
     };
     uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;  /* as gps.c's */
 
     *name = i >= 0 && i < T_N ? names[i] : "";
     switch (i) {
-    case T_OFFSET: offset_text(t, size, utc_offset()); return 0;
+    case T_MODE:   lv_snprintf(t, size, "%s", tz_clock_auto() ? "Auto (GPS)" : "Manual"); return 0;
+    case T_OFFSET:
+        offset_text(t, size, tz_clock_offset_q());
+        if (tz_clock_auto())
+            lv_snprintf(t + lv_strlen(t), size - (int)lv_strlen(t), " auto");
+        return 0;
+    case T_ZONE:   tz_clock_zone(t, size); return !tz_clock_auto();
     case T_DATE:   timeset_date(t, size, &gps, now); return 0;
     case T_UTC:    timeset_utc(t, size, &gps, now); return 0;
-    case T_LOCAL:  timeset_local(t, size, &gps, now, utc_offset()); return 0;
+    case T_LOCAL:  timeset_local(t, size, &gps, now, tz_clock_offset_q()); return 0;
     case T_SYNC:   timeset_sync(t, size, &gps, now); return 0;
     default:       lv_snprintf(t, size, "not yet"); return 1;     /* NTP: Wi-Fi has none yet */
     }
@@ -1150,7 +1162,7 @@ static int time_row(int i, const char **name, char *t, int size)
 
 static void list_update(void)
 {
-    char t[32];
+    char t[48];
     int pages = (pg.n + ROWS - 1) / ROWS, h = LV_VER_RES - TOP - BAR_H;
 
     for (int r = 0; r < ROWS; r++) {
