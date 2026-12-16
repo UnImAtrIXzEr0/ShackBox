@@ -981,6 +981,8 @@ static void list_open(int i)
             pg.edit = !pg.edit;
         else if (i == T_NTP)
             menu_ui_note("NTP Function: not yet");
+        else                            /* the clock's rows: read only */
+            menu_ui_note("From the GPS:\nnothing to set here");
         return;
     }
     if (pg.at == P_FUNC) {
@@ -1030,8 +1032,11 @@ static void on_row(lv_event_t *e)
 {
     int i = pg.top + (int)(intptr_t)lv_event_get_user_data(e);
 
-    if (i >= pg.n)
+    if (i >= pg.n) {
+        if (pg.at == P_QUICK && !pg.n)  /* its one row: "Nothing for this mode yet" */
+            menu_ui_note("QUICK: not yet in this mode");
         return;
+    }
     if (i == pg.sel) {
         list_open(i);                   /* a second touch opens it */
     } else {

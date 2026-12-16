@@ -90,8 +90,12 @@ static void on_pad(lv_event_t *e)
 {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
 
-    if (i < 0 || i >= 16 || d.edit_n >= DTMF_LEN)
+    if (i < 0 || i >= 16)
         return;
+    if (d.edit_n >= DTMF_LEN) {
+        menu_ui_note("DTMF: the code is full");
+        return;
+    }
     d.edit[d.edit_n++] = pad_keys[i];
     d.edit[d.edit_n] = 0;
     pad_show_code();

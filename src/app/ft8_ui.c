@@ -113,8 +113,10 @@ static void on_tune(lv_event_t *e)
         for (int i = 0; i < n; i++)
             if (tab[i] >= lo && tab[i] <= hi)
                 hz = tab[i];
-    if (!radio_can_tune(hz) || !radio_mode_ok(RADIO_USB, hz))
+    if (!radio_can_tune(hz) || !radio_mode_ok(RADIO_USB, hz)) {
+        menu_ui_note(ft4 ? "FT4: can't tune there" : "FT8: can't tune there");
         return;
+    }
     radio_request(hz, RADIO_USB);
     lv_snprintf(t, sizeof t, "%s: %lu.%04lu MHz USB", ft4 ? "FT4" : "FT8", (unsigned long)(hz / 1000000),
                 (unsigned long)(hz / 100 % 10000));

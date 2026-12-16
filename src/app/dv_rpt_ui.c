@@ -95,8 +95,10 @@ static void on_listen(lv_event_t *e)
         back();
         return;
     }
-    if (!out)
+    if (!out) {
+        menu_ui_note("Listen: no frequency yet");
         return;
+    }
     if (to_input(out)) {
         d.out_hz = out;
         d.listening = 1;

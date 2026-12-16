@@ -1,6 +1,7 @@
 /* The TONE CONTROL/TBW page: see tone_ui.h */
 #include <stdint.h>
 #include "lib.h"
+#include "menu_ui.h"
 #include "passband.h"
 #include "popup.h"
 #include "radio.h"
@@ -49,8 +50,10 @@ static void on_step(lv_event_t *e)
         hpf = passband_hpf_step(hpf, lpf, k == K_HPF_UP ? 1 : -1);
     else
         lpf = passband_lpf_step(lpf, hpf, k == K_LPF_UP ? 1 : -1);
-    if (hpf == radio_ssb_hpf && lpf == radio_ssb_lpf)
+    if (hpf == radio_ssb_hpf && lpf == radio_ssb_lpf) {
+        menu_ui_note(k == K_HPF_DOWN || k == K_HPF_UP ? "HPF: at its limit" : "LPF: at its limit");
         return;
+    }
     radio_ssb_hpf = hpf;
     radio_ssb_lpf = lpf;
     radio_want_passband = 1;            /* radio_poll(): SSB's passband again */
