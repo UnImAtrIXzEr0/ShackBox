@@ -13,10 +13,17 @@
      when bits 9..8 of the ARM's 02 word are 1 (020001A6, as our ARM sends
      it), and FLAG13, the speaker amplifier's enable, must be high. Without
      these two the speaker was silent [HW].
-   Both are TLV320AIC3x-like at I2C address 0x18. The schematic shows
-   AK4951s; the stock program has a set-up for those too (address 0x12)
-   and picks one per codec from the FLAG11 and FLAG12 pins read as inputs
-   at its start. On the user's radio both read low: this set-up [HW].
+   Each is one of two kinds, and the stock program has a set-up for
+   both: a TLV320AIC3x-like codec at I2C address 0x18, or an AKM AK4951
+   (the schematic's part) at 0x12. It picks one per codec from a pin read
+   at its start, with the pin still an input: FLAG12 for the USB codec,
+   FLAG11 for the speaker codec; high, an AK4951 [stock]. On one radio
+   both read low and the 0x18 set-up gave sound [HW]; on another, with
+   only the 0x18 set-up, there was no sound at all, USB or speaker, and
+   both read high: with the AK4951 set-up it plays on both [HW]. (twi_last
+   was 00700144 there with either set-up: not a sign of which is right.)
+   codec_kinds() reads the pins the same way, and the tables have both
+   set-ups (T_IF).
 
    The devices on the SHARC's own SPI port (chip selects SCS_ADC,
    SCS_DAC, SCS_ATT on p81: the receive ADC, the transmit DAC, the
@@ -75,6 +82,20 @@ volatile int twi_last;
 #define T_RST1  3               /* the USB codec out of reset: FLAG12 high */
 #define T_RST2  4               /* the speaker codec out of reset: FLAG11 high */
 #define T_PLL   5               /* the PLL to 245.76 MHz (pll_init) */
+#define T_IF    6               /* value: which codec kind the steps up to
+                                   the next T_IF are for (IF_...) */
+
+/* T_IF's values, and codec_ak's bits: an AK4951, not the 0x18 codec */
+#define AK_USB  1               /* the USB codec (FLAG12 read high) */
+#define AK_SPK  2               /* the speaker codec (FLAG11 read high) */
+#define IF_ALL  0               /* every radio */
+#define IF_USB_18  1
+#define IF_USB_AK  2
+#define IF_SPK_18  3
+#define IF_SPK_AK  4
+
+#define SYSCTL  0x30024
+volatile int codec_ak;          /* AK_USB | AK_SPK (status.c DB000025) */
 
 /* The PLL, the pin routing, both codecs and the SPORTs' modes: all the
    stock program's values, in its order [stock]. */
@@ -110,9 +131,9 @@ static const int init_board[] = {
   0x4400, 0x6464,
   0x4428, 0x10,
 
-  /* The USB codec, I2C address 0x18. Out of reset first, as stock does it
-     just before writing it: without that pulse it gave no audio at all
-     [HW]. Then its TWI pins routed, then its registers. */
+  /* The USB codec. Out of reset first, as stock does it just before
+     writing it: without that pulse it gave no audio at all [HW]. Then its
+     TWI pins routed, then its registers, at 0x18 or (an AK4951) 0x12. */
   T_RST1, 0,
   0x1C12, 0,
   0x1C22, 0x24,
@@ -122,14 +143,28 @@ static const int init_board[] = {
   0x1C01, 0x16C000C7,
   0x1C12, 0,
   0x1C22, 0x24,
+  T_IF, IF_USB_18,
   TWIMADDR, 0x18,
   T_CODEC, 0x070A, T_CODEC, 0x0920, T_CODEC, 0x0E80, T_CODEC, 0x0F00,
   T_CODEC, 0x1000, T_CODEC, 0x1304, T_CODEC, 0x1604, T_CODEC, 0x25E0,
   T_CODEC, 0x2610,
   T_CODEC, 0x2B00, T_CODEC, 0x2C00,     /* DAC volumes: 0 dB */
   T_CODEC, 0x3680, T_CODEC, 0x3A2F, T_CODEC, 0x4780, T_CODEC, 0x480F,
+  /* an AK4951: stock's writes for it (its function 0x127890) [stock].
+     By the data sheet's register map (AKM's AK4951 brief, 2014/08):
+     power management 1 = C7, PMPFIL, PMVCM, PMDAC, PMADR, PMADL; power
+     management 2 = 03, PMSL and LOSEL, the stereo line output; mode
+     control 1 = 5B, BCKO (BICK 64 fs) and DIF1-0 = 11. */
+  T_IF, IF_USB_AK,
+  TWIMADDR, 0x12,
+  T_CODEC, 0x0000, T_CODEC, 0x00C7, T_CODEC, 0x0101, T_CODEC, 0x0280,
+  T_CODEC, 0x0103, T_CODEC, 0x0300, T_CODEC, 0x0424, T_CODEC, 0x055B,
+  T_CODEC, 0x060B, T_CODEC, 0x0700, T_CODEC, 0x0D91, T_CODEC, 0x0E91,
+  T_CODEC, 0x1280, T_CODEC, 0x1318, T_CODEC, 0x1418,
+  T_IF, IF_ALL,
 
-  /* The speaker codec: out of reset, its TWI pins, the stock set-up */
+  /* The speaker codec: out of reset, its TWI pins, the stock set-up for
+     its kind */
   T_RST2, 0,
   0x1C12, 0,
   0x1C22, 0x900024,
@@ -141,6 +176,7 @@ static const int init_board[] = {
   0x1C22, 0x925000,
   0x1C11, 0x700,
   0x1C21, 0x40,
+  T_IF, IF_SPK_18,
   TWIMADDR, 0x18,
   T_CODEC, 0x0000, T_CODEC, 0x0180, T_CODEC, 0x070A, T_CODEC, 0x0920,
   T_CODEC, 0x0E80, T_CODEC, 0x0F2A, T_CODEC, 0x102A, T_CODEC, 0x1300,
@@ -154,6 +190,19 @@ static const int init_board[] = {
      gain on the audio (main.c), as stock. */
   T_CODEC, 0x25A0, T_CODEC, 0x3306, T_CODEC, 0x3A6F, T_CODEC, 0x4106,
   T_CODEC, 0x486F,
+  /* an AK4951: stock's set-up for it (its function 0x1276DB: power
+     management 1 = C3, the ADCs (the microphone) without the DAC), then
+     the speaker's writes of 0x127AA8 for it: the DAC on (C7), the line
+     output (power management 2 = 03) [stock] */
+  T_IF, IF_SPK_AK,
+  TWIMADDR, 0x12,
+  T_CODEC, 0x0000, T_CODEC, 0x00C3, T_CODEC, 0x0101, T_CODEC, 0x0207,
+  T_CODEC, 0x0300, T_CODEC, 0x0404, T_CODEC, 0x055B, T_CODEC, 0x060B,
+  T_CODEC, 0x0700, T_CODEC, 0x0D91, T_CODEC, 0x0E91, T_CODEC, 0x1280,
+  T_CODEC, 0x1318, T_CODEC, 0x1418, T_CODEC, 0x1B00,
+  T_CODEC, 0x00C7, T_CODEC, 0x0101, T_CODEC, 0x0287, T_CODEC, 0x0103,
+  T_CODEC, 0x04E4,
+  T_IF, IF_ALL,
 
   /* DAI routing (SRU): pin drivers off while it changes */
   0x2478, 0, 0x2479, 0, 0x247A, 0, 0x247B, 0,
@@ -300,12 +349,28 @@ static void pll_init(void)
   pll_bypass = (REG(PMCTL) & PLLBP) != 0;
 }
 
+/* Whether the steps after T_IF with this value are for this radio */
+static int for_this(int c)
+{
+  if (c == IF_USB_18 || c == IF_USB_AK)
+    return (c == IF_USB_AK) == ((codec_ak & AK_USB) != 0);
+  if (c == IF_SPK_18 || c == IF_SPK_AK)
+    return (c == IF_SPK_AK) == ((codec_ak & AK_SPK) != 0);
+  return 1;
+}
+
 static void run_table(const int *t)
 {
+  int on = 1;
+
   for (;; t += 2) {
     if (t[0] == T_END)
       return;
-    if (t[0] == T_DELAY)
+    if (t[0] == T_IF)
+      on = for_this(t[1]);
+    else if (!on)
+      ;
+    else if (t[0] == T_DELAY)
       delay(t[1]);
     else if (t[0] == T_CODEC)
       board_codec(t[1]);
@@ -318,6 +383,23 @@ static void run_table(const int *t)
     else
       REG(t[0]) = t[1];
   }
+}
+
+/* Which kind each codec is, as the stock program reads it at its start:
+   SYSCTL bit 20 off and bits 22..21 on, a pause, then FLAG11 and FLAG12,
+   still inputs, read in FLAGS (bits 22, 24); high, an AK4951 [stock].
+   SYSCTL is put back afterwards: the rest of this program ran with it
+   unchanged on a radio with the 0x18 codecs [HW]. */
+static void codec_kinds(void)
+{
+  int sys = REG(SYSCTL);
+  int f;
+
+  REG(SYSCTL) = (sys & ~0x100000) | 0x600000;
+  delay(100);
+  asm volatile ("%0 = flags;" : "=d" (f));
+  REG(SYSCTL) = sys;
+  codec_ak = (f >> 24 & 1 ? AK_USB : 0) | (f >> 22 & 1 ? AK_SPK : 0);
 }
 
 /* A TCB for ring buf, chained to itself. */
@@ -341,6 +423,8 @@ void board_start(void)
      did not move P7_7; high first, then low, does. */
   asm("flags = 0x3c;");
   asm("flags = 0x38;");
+  /* before FLAG11 and FLAG12 become outputs */
+  codec_kinds();
   /* Flags 4..14 as the stock program sets them at its start, FLAG1 still
      low, and both codecs held in reset (FLAG11 and FLAG12 low) until the
      table lets each out just before its set-up. */

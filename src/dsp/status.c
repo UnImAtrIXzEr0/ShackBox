@@ -78,6 +78,9 @@ int status_command(int w)
          DB000020  main.c's backlog_max, DB000021 its frame_max,
          DB000022  board.c's twi_err + 0x10000
          DB000024  main.c's resyncs + 0x10000
+         DB000025  board.c's codec_ak + 0x10000: bit 0 the USB codec, bit 1
+                   the speaker codec an AK4951 (I2C 0x12), not the 0x18
+                   codec
          DB00005k  play_dbg[k], the words from the ARM on DCR_PLAY (main.c,
                    experiment)
          DB000060  (answers 1) main.c's play_echo on: the last word from
@@ -110,6 +113,8 @@ int status_command(int w)
       dbg_word = frame_max;
     } else if (k == 0x24) {
       dbg_word = resyncs | 0x10000;
+    } else if (k == 0x25) {
+      dbg_word = codec_ak | 0x10000;
     } else if (k == 0x23) {
       dbg_word = twi_last | 0x40000000;
     } else if (k == 0x22) {
