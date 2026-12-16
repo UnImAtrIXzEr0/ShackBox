@@ -1,12 +1,24 @@
 /* APP.BIN: everything in RAM from 0x20100000, the exception vectors first
  * (src/rtos/start.S): they are the entry point, and VBAR wants them 32-byte
- * aligned. */
+ * aligned.
+ *
+ * The MMU translation table (lib/mmu.c, 16 KB, which TTBR0 wants 16 KB
+ * aligned) has the top 16 KB of the 6 MB to itself: left among the rest of
+ * .bss its alignment cost anything from 0 to 16 KB of padding, as the code
+ * before it grew. __bss_end is its end, so start.S clears all of it (the
+ * free RAM between too) and "load" (remote/transfer.c) keeps off it. */
 ENTRY(_start)
 MEMORY { RAM (rwx) : ORIGIN = 0x20100000, LENGTH = 6M }
 SECTIONS {
     __image_start = ORIGIN(RAM);
     .text : { KEEP(*(.vectors)) *(.text*) *(.rodata*) . = ALIGN(4); } > RAM
     .data : { *(.data*) . = ALIGN(4); } > RAM
-    .bss (NOLOAD) : { __bss_start = .; *(.bss*) *(COMMON) . = ALIGN(4); __bss_end = .; } > RAM
+    .bss (NOLOAD) : {
+        __bss_start = .;
+        *(EXCLUDE_FILE(*lib/mmu.o) .bss*) *(COMMON) *lib/mmu.o(.bss)
+        . = ALIGN(4);
+        __bss_used = .;
+    } > RAM
+    .mmu_table (ORIGIN(RAM) + LENGTH(RAM) - 0x4000) (NOLOAD) : { *lib/mmu.o(.bss.table) __bss_end = .; } > RAM
     /DISCARD/ : { *(.ARM.exidx*) *(.comment) }
 }
