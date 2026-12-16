@@ -584,6 +584,18 @@ Licensing and release:
   Website: once this is built, running on the radio and tested, add it to
   the feature list on shackbox.app (and the README), with its real status.
 
+- Scout mode (added 2026-12-16, Bruce's request; name not final): a
+  receive-only band watch for picking a band. The radio hops the FT8
+  frequencies band by band (one receiver, so one band at a time, a couple
+  of 15-second slots each), decodes what it hears and plots the stations
+  by grid on the map (the HamClock-style screen), giving a rough picture
+  of which bands are open and to where, offline, like PSK Reporter on the
+  radio. Never transmits. It can't run at the same time as the MMDVM
+  hotspot (same receiver), so these are two modes the operator flips
+  between: hotspot mode shows who is talking, scout mode shows band
+  openings. The map keeps the last scan with its time on it after
+  switching. Add it to shackbox.app once built and tested on the radio.
+
 - FPGA choice in the menu (added 2026-12-16, Bruce's request; Open705's
   FPGA support is already merged into ShackBox): a setting such as
   SET > Function > FPGA: Stock / Open705 (test). Today Open705's
