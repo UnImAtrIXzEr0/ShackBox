@@ -11,7 +11,8 @@
  * and is built hard-float): the page reads a copy, struct aprs_snap, made
  * once a second and on each frame. Nothing here sends: no call, beacon,
  * digipeater or message is ever set up, and the library's transmitter
- * (dv_aprs) is not given to the modes' task. */
+ * (dv_aprs) is not given to the modes' task; o705_aprs_tx_pending(), the
+ * only way a frame reaches the modulator, is called nowhere. */
 #ifndef APRS_RX_H
 #define APRS_RX_H
 
@@ -59,7 +60,24 @@ struct aprs_snap {
 };
 
 void aprs_rx_sample(int16_t s);         /* the radio task: a sample of the feed */
-void aprs_rx_on(int on);                /* decode (the feed on), or stop */
+void aprs_rx_on(int on);                /* the APRS page: aprs_rx_use(APRS_RX_PAGE, on) */
+/* The receive path is shared: it runs (the feed on, the modem decoding)
+ * while any user wants it, so the APRS page closing does not stop the
+ * BBS's monitor, nor the other way round. The first use makes the task. */
+#define APRS_RX_PAGE 1u                 /* the APRS page (its copy is made only for it) */
+#define APRS_RX_BBS  2u                 /* the BBS's monitor (bbs.h) */
+void aprs_rx_use(unsigned who, int on);
+/* A listener in the aprs task (one, set once: the BBS). @frame gets each
+ * good frame's TNC2 text (@len bytes, NUL-ended) inside the library's
+ * frame callback, on top of its ~17 kB frame: it must be small on the
+ * stack and must not call the library. @poll runs every 100 ms while the
+ * task runs (decoding or not); library calls are allowed there (the
+ * library keeps one state, this task's alone). */
+struct aprs_rx_hook {
+    void (*frame)(const char *tnc2, int len);
+    void (*poll)(void);
+};
+void aprs_rx_hook(const struct aprs_rx_hook *h);
 /* the radar's window, pixels, and scale, metres a pixel (aprs_scale_step) */
 void aprs_rx_view(uint16_t w, uint16_t h, uint32_t m_per_px);
 uint32_t aprs_rx_seq(void);             /* the copy's number: a new one to draw */
