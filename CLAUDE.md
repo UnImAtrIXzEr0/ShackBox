@@ -37,8 +37,11 @@ working, retest it once on its own to make sure it is real (not test
 setup), then add it to the top of the Ideas list as a "Fix:" item (what
 broke, how to repeat it, screenshot or log, build), ahead of new features,
 and fix it with a test that fails without the fix. Mark it fixed in place
-with the commit and the radio retest. Fixes are not added to the website's
-workbench list unless Bruce says so. Never transmit to test: anything that
+with the commit and the radio retest. Fixes also go on the website's
+workbench list (Bruce, 2026-12-16), as status "fix" (shown as Fixing) at
+the top, and become Added (crossed off, with the version) once the fix is
+retested on the radio. Keep them short and plain; no personal details,
+logs or serial numbers on the site. Never transmit to test: anything that
 needs keying waits for Bruce at the bench with the dummy load.
 
 **Ideas progress on the website (Bruce, 2026-12-16):** shackbox.app has an

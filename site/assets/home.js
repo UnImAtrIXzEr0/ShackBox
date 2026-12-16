@@ -219,7 +219,8 @@ function countIdeas() {
   if (!list || !out) return;
   const all = list.querySelectorAll('li[data-status]');
   const n = (st) => list.querySelectorAll(`li[data-status="${st}"]`).length;
-  out.textContent = `${all.length} ideas: ${n('done')} added, ${n('wip')} in progress, ${n('plan')} planned.`;
+  const fixes = n('fix') ? `, ${n('fix')} being fixed` : '';
+  out.textContent = `${all.length} items: ${n('done')} added${fixes}, ${n('wip')} in progress, ${n('plan')} planned.`;
 }
 
 $('#theme-btn').addEventListener('click', toggleTheme);
