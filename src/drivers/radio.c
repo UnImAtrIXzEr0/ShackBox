@@ -208,6 +208,11 @@ int radio_af_is_bt(void)
     return bt_out_sent == 2;
 }
 
+int radio_audio_route(void)
+{
+    return bt_out_sent;
+}
+
 void radio_init(void)
 {
     dsp_words();

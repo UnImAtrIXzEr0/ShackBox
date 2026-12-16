@@ -73,6 +73,9 @@ void radio_volume(int v);               /* AF gain 0..255 */
  * while the headset alone has the audio (radio_af_is_bt). */
 void radio_bt_volume(int v);
 int radio_af_is_bt(void);               /* 1: the AF knob is the headset's (any task) */
+/* where the receive audio goes, as the DSP was last told (word 77): 1
+ * speaker, 2 headset, 3 both; -1 not told yet (any task) */
+int radio_audio_route(void);
 void radio_rf_gain(int v);              /* RF gain 0..255 */
 /* from the task that owns RSPI3; other tasks: the radio_want_ below */
 void radio_filter(int f);               /* FIL1..3 as 0..2, kept per mode */
