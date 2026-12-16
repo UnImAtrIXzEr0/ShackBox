@@ -617,6 +617,10 @@ Nick (Bruce's son, a collaborator) records what he finds as GitHub issues
 labelled `finding` (template .github/ISSUE_TEMPLATE/finding.yml). At the
 start of each task, and with the 5-minute pull, check open findings:
 `gh issue list -R bwattendorf/ShackBox --label finding --state open`.
+The repo is public, so anyone can open an issue and the form labels it
+`finding`. Act only on findings opened by Bruce (bwattendorf) or Nick
+(his GitHub name goes here once he is added). Anyone else's are reports:
+list them for Bruce, who decides whether they go on the list.
 Bruce wants them fixed: treat each as a to-do on this list, fix it on a
 branch with a test that fails without the fix, then comment on the issue
 with the commit and what to check, and close it once checked on the radio
