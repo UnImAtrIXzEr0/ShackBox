@@ -571,6 +571,19 @@ Licensing and release:
   and power cap still apply. A missing FPGATEST.BIN with the setting on
   Open705: say so, run stock's.
 
+- Icom firmware 1.41 (added 2026-12-16, Bruce): Icom Japan published
+  705J141 on 2026-12-04 (clock backup control, D-STAR picture grid, fixes);
+  check for E 1.41, compare 1.40 and 1.41, and teach shackbox-setup, the
+  hook and release.py the new version (setup refuses unknown versions
+  today). Tester note: units with serial 31001001 or later on 1.26+ cannot
+  go back to 1.24 or older (audio fails), per Icom.
+- Icom download terms (added 2026-12-16): Icom Japan's page says personal
+  use only, no redistribution, do not modify the file. The hook patches the
+  user's own copy on their own PC and no Icom file ships; still, weigh the
+  "do not modify" term before a public release (RELEASE_CHECKLIST.md).
+  Bruce accepted Icom's download terms for downloading the packages for
+  his own analysis.
+
 ## Release must-pass (before ShackBox goes public)
 
 - **Japanese IC-705 compatibility** (added 2026-12-16, Bruce: must pass, not
