@@ -51,3 +51,26 @@ no position: a call's prefix to a point in its country (or call district).
 - **Approximate:** a country's label point, or a district's; a call kept
   after its holder moved is placed where it was issued. The map draws these
   dots hollow.
+
+## Japan's band plan (`src/drivers/tx_guard.c`, `tx_guard_bands_jp`)
+
+The transmit guard's Japanese plan (`tx region jp`): the edges of Japan's
+amateur allocations from 1.9 MHz to 430 MHz.
+
+- **Source:** the Ministry of Internal Affairs and Communications' use
+  classification for the amateur service, 「アマチュア業務に使用する電波の
+  型式及び周波数の使用区別」, 令和5年3月22日 総務省告示第80号 (in force
+  2023-09-25), last amended by 令和7年7月17日 総務省告示第259号 (which
+  changed only the 2.4, 5.7 and 10 GHz repeater segments), as drawn in the
+  MIC's own chart of it
+  (`https://www.soumu.go.jp/main_content/001040318.pdf`, "最終改正 令和７年
+  ７月17日総務省告示第259号").
+- **Checked against:** the JARL band plan in force from 2025-07-17
+  (`https://www.jarl.org/Japanese/A_Shiryo/A-3_Band_Plan/bandplan20250717.pdf`);
+  every edge the IC-705 covers agrees. Both read 2026-12-16.
+- **Licence:** facts (frequency edges from a government notice), typed in
+  by hand; no text or table copied.
+- **Not legal advice:** a programmer's reading, not checked by anyone
+  licensed in Japan. The segments by emission within each band, the
+  500 Hz limit in 1907.5-1912.5 kHz, the 2 kHz limit in 10.12-10.15 MHz
+  and the J model's power limits are not modelled.

@@ -508,6 +508,7 @@ static void card_ready(void)
     radio_want_passband = 1;
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer (tx_guard.h) */                /* SET > Function > Auto Power OFF (apo.h) */
+    tx_guard_set_region(s.tx_region, 1);    /* "tx region": whose band plan (tx_guard.h) */
     dvmode_ui_load(&s);                 /* SET > DV Modes: the receive filters (dvmode_ui.h) */
     dsp_files_load();                   /* first: the dsp task waits for it */
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */

@@ -20,6 +20,7 @@
 #include "rf.h"
 #include "remote.h"
 #include "scope_rx.h"
+#include "settings.h"
 #include "play_tx.h"
 #include "sublink.h"
 #include "tx_guard.h"
@@ -32,6 +33,10 @@ void watchdog_feed(void) __attribute__((weak));
 void dsp_files_wait(uint32_t ms, const struct dsp_image **fpga, const struct dsp_image **prog)
     __attribute__((weak));
 const struct dsp_image *dsp_files_fpga(const char *name) __attribute__((weak));
+
+/* rtos/settings.c, in the app only (for "tx region": BOOT.BIN has none) */
+void settings_get(struct settings *s) __attribute__((weak));
+void settings_set(const struct settings *s) __attribute__((weak));
 
 static void show_pins(void)
 {
@@ -267,10 +272,11 @@ int cmd_dsp(int argc, char **argv)
 /* "tx guard": the safeguards' state (drivers/tx_guard.h) */
 static void guard_state(void)
 {
-    say("guard: latched %s; drive %s; ceiling %d%% RF POWER; expert %s; PTT lock %s; TOT %d min\n",
+    say("guard: latched %s; drive %s; ceiling %d%% RF POWER; expert %s; PTT lock %s; TOT %d min; plan %s\n",
         tx_guard_latched() == TXG_OK ? "no" : tx_guard_why_text(tx_guard_latched()),
         tx_guard_folded() ? "folded back to MIN" : "normal", TX_GUARD_POWER_MAX_PCT,
-        tx_guard_expert() ? "on" : "off", tx_guard_ptt_lock() ? "on" : "off", tx_guard_tot_min());
+        tx_guard_expert() ? "on" : "off", tx_guard_ptt_lock() ? "on" : "off", tx_guard_tot_min(),
+        tx_guard_region_name(tx_guard_region()));
     say("automatic TX: %s; last touch %lu s ago, stops at %d min (docs/TX_WATCHDOG.md)\n",
         tx_guard_idle_ms() >= (uint32_t)tx_guard_auto_min() * 60000u ? "stopped, touch a key" : "armed",
         (unsigned long)(tx_guard_idle_ms() / 1000), tx_guard_auto_min());
@@ -567,6 +573,29 @@ int cmd_tx(int argc, char **argv)
             say("(until the next start: SET > Function > Time-Out Timer keeps it)\n");
         }
         say("time-out timer %d min\n", tx_guard_tot_min());
+        return CMD_OK;
+    }
+    if (argc >= 1 && argc <= 2 && same_text(argv[0], "region")) {   /* whose band plan */
+        if (argc == 2) {
+            int r = same_text(argv[1], "us") ? TXG_REGION_US : same_text(argv[1], "jp") ? TXG_REGION_JP : -1;
+            struct settings s;
+
+            if (r < 0)
+                return CMD_USAGE;
+            if (tx_guard_set_region(r, remote_local())) {
+                say("tx region: refused; %s\n", tx_guard_radio_jp() ? "a J radio keeps Japan's plan"
+                    : "the wider plan from the USB console only");
+                return CMD_OK;
+            }
+            if (settings_get && settings_set) {     /* kept for the next start */
+                settings_get(&s);
+                s.tx_region = (uint8_t)r;
+                settings_set(&s);
+            } else {
+                say("(until the next start: no settings here)\n");
+            }
+        }
+        say("band plan: %s%s\n", tx_guard_region_name(tx_guard_region()), tx_guard_radio_jp() ? " (J radio)" : "");
         return CMD_OK;
     }
     if (argc == 2 && same_text(argv[0], "expert")) {

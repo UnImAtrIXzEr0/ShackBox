@@ -17,7 +17,8 @@
  * not checked by anyone licensed to give it. It knows nothing of the
  * operator's licence class or of the band segments by emission
  * (97.305): it only keeps the whole emission inside a US amateur
- * allocation the IC-705 can transmit on. */
+ * allocation the IC-705 can transmit on. Japan's plan, chosen by
+ * tx_guard_set_region, does the same with Japan's allocations (below). */
 #ifndef TX_GUARD_H
 #define TX_GUARD_H
 
@@ -48,8 +49,47 @@ struct tx_guard_band {
     uint32_t lo, hi;                    /* Hz, both inside */
     const char *name;
 };
+/* the US plan (TXG_REGION_US) */
 extern const struct tx_guard_band tx_guard_bands[];
 extern const int tx_guard_n_bands;
+/* Japan's (TXG_REGION_JP): the MIC's use classification for the amateur
+ * service (令和5年総務省告示第80号, last amended by 令和7年 告示第259号,
+ * 2025-07-17) and the JARL band plan in force from 2025-07-17; see
+ * tx_guard.c. A programmer's reading, not legal advice. */
+extern const struct tx_guard_band tx_guard_bands_jp[];
+extern const int tx_guard_n_bands_jp;
+
+/* -- the region: whose plan tx_guard_band_of and tx_guard_freq hold to.
+ * The US plan at power-on, as before regions existed (an E radio is
+ * unchanged). Every segment of Japan's plan lies inside the US plan, so
+ * choosing it only ever narrows where transmit may be allowed. */
+enum tx_guard_region {
+    TXG_REGION_US,
+    TXG_REGION_JP,
+    TXG_REGION_N
+};
+int tx_guard_region(void);
+/* "us", "jp"; "?" for anything else */
+const char *tx_guard_region_name(int region);
+/* Choose @region's plan. 0 done, -1 refused (nothing changed):
+ *   - no such region;
+ *   - a J radio (tx_guard_set_radio_jp): Japan's plan only;
+ *   - out of Japan's plan, the wider US one, except from the USB console
+ *     (@local 1) or the saved setting at start: as anything that unlocks
+ *     transmit (tx_guard_console_ok). Into Japan's plan: from anywhere.
+ * Any task (one word). */
+int tx_guard_set_region(int region, int local);
+/* The radio is a Japanese (J) model: Japan's plan from now on, and
+ * tx_guard_set_region takes nothing else, until power-off. How an IC-705
+ * records E or J is not known yet (Icom's Japanese firmware package is
+ * 705J140.dat; where the radio keeps its version is unfound): once it is,
+ * the code that reads it calls this at start. Until then a J build sets
+ * TX_GUARD_RADIO_JP 1, which makes power-on (and tx_guard_init) a J radio's. */
+void tx_guard_set_radio_jp(void);
+int tx_guard_radio_jp(void);
+#ifndef TX_GUARD_RADIO_JP
+#define TX_GUARD_RADIO_JP 0
+#endif
 
 /* 70 cm from 420 MHz: 97.303(m)(1) takes 420-430 MHz away north of Line A
  * (near the Canadian border), so the plan starts at 430 unless this is 1
@@ -70,8 +110,8 @@ extern const int tx_guard_n_bands;
  * *lo <= 0 <= *hi. @digital: the digital modes' modulator in a non-DV
  * mode (radio_tx_digital: FT8). 0, or -1 for a mode with no transmit. */
 int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *hi);
-/* the allocation holding all of @lo..@hi Hz: its index in tx_guard_bands,
- * -1 none */
+/* the allocation holding all of @lo..@hi Hz in the region's plan: its
+ * index there (tx_guard_bands or tx_guard_bands_jp), -1 none */
 int tx_guard_band_of(uint32_t lo, uint32_t hi);
 /* TXG_OK if @mode at @hz may transmit as far as the band plan goes, else
  * TXG_OUT_OF_BAND or TXG_NO_MODE */
