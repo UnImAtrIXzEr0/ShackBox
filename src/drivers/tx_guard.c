@@ -1,0 +1,459 @@
+/* Transmit safeguards: see tx_guard.h. No hardware here. */
+#include "lib.h"
+#include "radio.h"
+#include "tx_guard.h"
+
+static const char *const why_text[TXG_WHY_N] = {
+    [TXG_OK] = "ok",
+    [TXG_OUT_OF_BAND] = "outside the amateur band",
+    [TXG_NO_MODE] = "no transmit in this mode",
+    [TXG_LOCKED] = "locked until bench-checked",
+    [TXG_HIGH_SWR] = "high SWR (latched)",
+    [TXG_PTT_LOCK] = "PTT Lock is on",
+    [TXG_FAULT] = "transmit fault (latched)",
+    [TXG_TIME_OUT] = "time-out timer",
+    [TXG_HOT] = "PA temperature",
+};
+
+const char *tx_guard_why_text(int why)
+{
+    return why >= 0 && why < TXG_WHY_N && why_text[why] ? why_text[why] : "?";
+}
+
+/* -------------------------------------------------------- the band plan */
+
+/* US amateur allocations the IC-705 transmits on (160 m .. 70 cm), from
+ * 47 CFR 97.301(a)-(d) and 97.303 as read on eCFR 2026-12-01 (a
+ * programmer's reading, not legal advice). The union over the licence
+ * classes: the class is not known here. Left out on purpose:
+ *   - 2200 m, 630 m: below the radio's 160 m filter, and 97.303(g).
+ *   - 60 m: five channels (97.303(h)) of 2.8 kHz each, plus the
+ *     5351.5-5366.5 kHz segment at 9.15 W ERP (97.313(i)), an ERP that
+ *     depends on the antenna. Refused here until it is done properly.
+ *   - 4 m (70 MHz): no US allocation.
+ *   - 1.25 m and up: the IC-705 does not transmit there.
+ *   - 420-430 MHz: see TX_GUARD_70CM_FROM_420 (Line A).
+ *   - 4630 kHz (Alaska emergency, 97.401(c)): not amateur service. */
+const struct tx_guard_band tx_guard_bands[] = {
+    {   1800000,   2000000, "160 m" },
+    {   3500000,   4000000, "80 m" },
+    {   7000000,   7300000, "40 m" },
+    {  10100000,  10150000, "30 m" },
+    {  14000000,  14350000, "20 m" },
+    {  18068000,  18168000, "17 m" },
+    {  21000000,  21450000, "15 m" },
+    {  24890000,  24990000, "12 m" },
+    {  28000000,  29700000, "10 m" },
+    {  50000000,  54000000, "6 m" },
+    { 144000000, 148000000, "2 m" },
+#if TX_GUARD_70CM_FROM_420
+    { 420000000, 450000000, "70 cm" },
+#else
+    { 430000000, 450000000, "70 cm" },
+#endif
+};
+const int tx_guard_n_bands = (int)(sizeof tx_guard_bands / sizeof tx_guard_bands[0]);
+
+/* Each mode's emission around the frequency shown, Hz. Wider than the
+ * signal (dsp/tx.c) so a small error stays inside:
+ *   SSB: 300..2700 Hz audio on one side, taken as 0..3000;
+ *   CW, RTTY: a keyed carrier on the frequency; +-1000 Hz, room for the
+ *     keying's sidebands and for a later CW offset by the pitch (<= 900);
+ *   AM: 3 kHz audio both sides, +-5000;
+ *   FM and the digital voice modes: 5 kHz deviation, 3 kHz audio
+ *     (Carson: 16 kHz), +-8000; DMR/P25/NXDN/YSF/M17/D-STAR fit in that;
+ *   the digital modulator in a non-DV mode (FT8): the tones 300..2650 Hz
+ *     above the carrier in USB, taken as SSB. */
+#define SSB_W   3000
+#define CW_W    1000
+#define AM_W    5000
+#define FM_W    8000
+#define HF_TOP  30000000u
+
+int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *hi)
+{
+    int both = !TX_GUARD_HF_SIDEBAND_CHECKED && hz < HF_TOP;
+
+    if (digital && !RADIO_MODE_DV(mode) && mode != RADIO_WFM)
+        mode = mode == RADIO_LSB ? RADIO_LSB : RADIO_USB;
+    switch (mode) {
+    case RADIO_USB:
+        *lo = both ? -SSB_W : 0;
+        *hi = SSB_W;
+        return 0;
+    case RADIO_LSB:
+        *lo = -SSB_W;
+        *hi = both ? SSB_W : 0;
+        return 0;
+    case RADIO_CW:
+    case RADIO_CWR:
+    case RADIO_RTTY:
+        *lo = -CW_W;
+        *hi = CW_W;
+        return 0;
+    case RADIO_AM:
+        *lo = -AM_W;
+        *hi = AM_W;
+        return 0;
+    case RADIO_WFM:
+        *lo = *hi = 0;
+        return -1;                      /* broadcast receive only */
+    default:
+        if (mode == RADIO_FM || RADIO_MODE_DV(mode)) {
+            *lo = -FM_W;
+            *hi = FM_W;
+            return 0;
+        }
+        *lo = *hi = 0;
+        return -1;                      /* not a mode */
+    }
+}
+
+int tx_guard_band_of(uint32_t lo, uint32_t hi)
+{
+    if (lo > hi)
+        return -1;
+    for (int i = 0; i < tx_guard_n_bands; i++)
+        if (lo >= tx_guard_bands[i].lo && hi <= tx_guard_bands[i].hi)
+            return i;
+    return -1;
+}
+
+int tx_guard_freq(uint32_t hz, int mode, int digital)
+{
+    int32_t lo, hi;
+
+    if (tx_guard_emission(mode, digital, hz, &lo, &hi))
+        return TXG_NO_MODE;
+    /* the edges as unsigned Hz, without wrapping */
+    if (hz < (uint32_t)-lo || hz > 0xFFFFFFFFu - (uint32_t)hi)
+        return TXG_OUT_OF_BAND;
+    if (tx_guard_band_of(hz - (uint32_t)-lo, hz + (uint32_t)hi) < 0)
+        return TXG_OUT_OF_BAND;
+    return TXG_OK;
+}
+
+/* ------------------------------------------------------------ the notes */
+
+static struct {
+    volatile unsigned seq, shown;       /* written by anyone, the gui task reads */
+    char text[64];
+} note;
+
+static void note_set(const char *head, const char *why)
+{
+    format(note.text, sizeof note.text, "%s\n%s", head, why);
+    __asm__ volatile("" ::: "memory");
+    note.seq++;
+}
+
+int tx_guard_note(char *out, int size)
+{
+    unsigned s = note.seq;
+
+    if (s == note.shown || size <= 0)
+        return 0;
+    note.shown = s;
+    format(out, size, "%s", note.text);
+    return 1;
+}
+
+/* --------------------------------------------------------------- keying */
+
+static volatile struct {
+    int keyed;                          /* between tx_guard_keyed(1) and (0) */
+    int ptt;                            /* the PTT held, as last told */
+    int swr_latch;                      /* SWR over 5:1 stopped one */
+    int folded;                         /* this transmission held at MIN */
+    int hi_fold, hi_trip;               /* passes in a row over 3:1, over 5:1 */
+    int fault;                          /* forced off by tx_guard_watch */
+    unsigned beats, seen;               /* the heartbeat, and the last one the watch saw */
+    int missed;                         /* watch calls in a row without a beat */
+    uint32_t keyed_ms;                  /* this transmission so far */
+    int tot_latch;                      /* the time-out timer stopped one */
+    int temp_down, temp_stop;           /* stock's power-down and inhibit flags */
+} st;
+static volatile int tot_min = TX_GUARD_TOT_DEFAULT;
+static volatile int ptt_lock = 1;       /* on at power-on */
+
+int tx_guard_latched(void)
+{
+    if (st.fault)
+        return TXG_FAULT;
+    if (st.temp_stop)
+        return TXG_HOT;
+    if (st.swr_latch)
+        return TXG_HIGH_SWR;
+    if (st.tot_latch)
+        return TXG_TIME_OUT;
+    return TXG_OK;
+}
+
+int tx_guard_ptt_lock(void)
+{
+    return ptt_lock;
+}
+
+void tx_guard_set_ptt_lock(int on)
+{
+    ptt_lock = on != 0;
+}
+
+int tx_guard_tot_min(void)
+{
+    return tot_min;
+}
+
+void tx_guard_set_tot(int min)
+{
+    tot_min = min <= 0 ? TX_GUARD_TOT_DEFAULT : min > TX_GUARD_TOT_MAX ? TX_GUARD_TOT_MAX : min;
+}
+
+int tx_guard_elapse(uint32_t ms)
+{
+    if (!st.keyed)
+        return TXG_OK;
+    st.keyed_ms = st.keyed_ms + ms < st.keyed_ms ? 0xFFFFFFFFu : st.keyed_ms + ms;
+    if (st.keyed_ms < (uint32_t)tot_min * 60000u)
+        return TXG_OK;
+    if (!st.tot_latch) {
+        st.tot_latch = 1;
+        note_set("TX off:", tx_guard_why_text(TXG_TIME_OUT));
+    }
+    return TXG_TIME_OUT;
+}
+
+void tx_guard_beat(void)
+{
+    st.beats++;
+}
+
+int tx_guard_watch(void)
+{
+    unsigned b = st.beats;
+
+    if (!st.keyed || b != st.seen) {
+        st.seen = b;
+        st.missed = 0;
+        return 0;
+    }
+    if (++st.missed < TX_GUARD_WATCH_TICKS || st.fault)
+        return 0;
+    st.fault = 1;
+    note_set("TX off:", tx_guard_why_text(TXG_FAULT));
+    return 1;
+}
+
+int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
+{
+    int why = (src == TXG_SRC_MIC || src == TXG_SRC_BT) && ptt_lock ? TXG_PTT_LOCK : tx_guard_latched();
+
+    if (why == TXG_OK)
+        why = tx_guard_freq(hz, mode, digital);
+    if (why != TXG_OK)
+        note_set("TX refused:", tx_guard_why_text(why));
+    return why;
+}
+
+void tx_guard_keyed(int on)
+{
+    if (on) {
+        st.folded = 0;
+        st.hi_fold = st.hi_trip = 0;
+        st.keyed_ms = 0;
+    }
+    st.keyed = on != 0;
+    st.beats++;
+}
+
+void tx_guard_ptt(int held)
+{
+    st.ptt = held != 0;
+    if (!held && !st.keyed)
+        st.tot_latch = 0;               /* as stock's: let go, and it may key again */
+}
+
+int tx_guard_clear(void)
+{
+    if (st.keyed || st.ptt)
+        return -1;
+    st.swr_latch = 0;
+    st.fault = 0;
+    st.tot_latch = 0;
+    return 0;
+}
+
+int tx_guard_feature(const char *what)
+{
+    char t[40];
+
+    format(t, sizeof t, "%s:", what);
+    note_set(t, tx_guard_why_text(TXG_LOCKED));
+    return TXG_LOCKED;
+}
+
+/* ---------------------------------------------------------- temperature */
+
+int tx_guard_temp(int counts)
+{
+    int level = counts >= TX_GUARD_TEMP_STOP ? 3 : counts >= TX_GUARD_TEMP_DOWN ? 2
+                : counts >= TX_GUARD_TEMP_CLEAR ? 1 : 0;
+
+    if (counts >= TX_GUARD_TEMP_OPEN || counts <= TX_GUARD_TEMP_SHORT) {
+        if (!st.temp_stop)
+            note_set("TX inhibited:", "PA temperature sensor");
+        st.temp_stop = 1;
+        return -1;
+    }
+    switch (level) {
+    case 0:
+        st.temp_down = st.temp_stop = 0;
+        break;
+    case 1:                             /* as it was */
+        break;
+    case 2:
+        st.temp_down = 1;
+        break;
+    default:
+        if (!st.temp_stop)
+            note_set("TX inhibited:", tx_guard_why_text(TXG_HOT));
+        st.temp_down = st.temp_stop = 1;
+        break;
+    }
+    return level;
+}
+
+int tx_guard_hot(void)
+{
+    return st.temp_stop;
+}
+
+/* ------------------------------------------------------------------ SWR */
+
+int tx_guard_gamma_of(int swr_x10)
+{
+    return swr_x10 <= 10 ? 0 : 1023 * (swr_x10 - 10) / (swr_x10 + 10);
+}
+
+int tx_guard_folded(void)
+{
+    return st.folded;
+}
+
+int tx_guard_swr(int gamma, int forl)
+{
+    if (!st.keyed)
+        return TXG_SWR_OK;
+    if (gamma < 0) {                    /* no calibration: no trust */
+        if (st.folded)
+            return TXG_SWR_OK;
+        st.folded = 1;
+        note_set("TX power held at MIN:", "no SWR calibration");
+        return TXG_SWR_FOLD;
+    }
+    if (forl <= TX_GUARD_FORL_MIN) {    /* too little to tell */
+        st.hi_fold = st.hi_trip = 0;
+        return TXG_SWR_OK;
+    }
+    st.hi_fold = gamma > tx_guard_gamma_of(TX_GUARD_FOLD_SWR10) ? st.hi_fold + 1 : 0;
+    st.hi_trip = gamma > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10) ? st.hi_trip + 1 : 0;
+    if (st.hi_trip >= TX_GUARD_TRIP_PASSES && !st.swr_latch) {
+        st.swr_latch = 1;
+        st.folded = 1;
+        note_set("TX off:", tx_guard_why_text(TXG_HIGH_SWR));
+        return TXG_SWR_TRIP;
+    }
+    if (st.hi_fold >= TX_GUARD_FOLD_PASSES && !st.folded) {
+        st.folded = 1;
+        note_set("TX power folded back:", "SWR above 3:1");
+        return TXG_SWR_FOLD;
+    }
+    return TXG_SWR_OK;
+}
+
+/* ---------------------------------------------------------------- power */
+
+static volatile int expert;             /* RAM only: off at every start */
+
+int tx_guard_power(int pct)
+{
+    return pct < 0 ? 0 : pct > TX_GUARD_POWER_MAX_PCT ? TX_GUARD_POWER_MAX_PCT : pct;
+}
+
+uint8_t tx_guard_drive_of(const uint8_t *t, int pct)
+{
+    static const uint8_t at[7] = { 0, 1, 5, 10, 25, 50, 100 };
+    int i;
+
+    if (!t)
+        return 0;
+    if (pct <= 0)
+        return t[0];
+    if (pct >= 100)
+        return t[6];
+    for (i = 1; pct > at[i + 1]; i++)
+        ;
+    return (uint8_t)(t[i] + (t[i + 1] - t[i]) * (pct - at[i]) / (at[i + 1] - at[i]));
+}
+
+uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand)
+{
+    uint8_t cap, d;
+
+    if (!t)
+        return 0;
+    cap = tx_guard_drive_of(t, TX_GUARD_POWER_MAX_PCT);
+    if (st.folded || st.temp_down)
+        d = t[0];                       /* MIN */
+    else if (by_hand >= 0)
+        d = (uint8_t)(by_hand > 0xFF ? 0xFF : by_hand);
+    else
+        d = tx_guard_drive_of(t, tx_guard_power(pct));
+    return d > cap ? cap : d;
+}
+
+uint8_t tx_guard_slew(uint8_t now, uint8_t target)
+{
+    if (target > now)
+        return (uint8_t)(now + 1);
+    return target;
+}
+
+uint8_t tx_guard_bias(uint8_t cal, int by_hand)
+{
+    int top = cal + TX_GUARD_BIAS_MARGIN;
+
+    if (!cal || by_hand < 0)
+        return cal;
+    if (top > 0xFF)
+        top = 0xFF;
+    return (uint8_t)(by_hand > top ? top : by_hand);
+}
+
+int tx_guard_set_expert(int on, int local)
+{
+    if (on && !local)
+        return -1;
+    expert = on != 0;
+    return 0;
+}
+
+int tx_guard_expert(void)
+{
+    return expert;
+}
+
+void tx_guard_init(void)
+{
+    expert = 0;
+    st.keyed = st.ptt = st.swr_latch = st.folded = st.hi_fold = st.hi_trip = 0;
+    st.fault = st.missed = 0;
+    st.keyed_ms = 0;
+    st.tot_latch = 0;
+    st.temp_down = st.temp_stop = 0;
+    tot_min = TX_GUARD_TOT_DEFAULT;
+    st.seen = st.beats;
+    ptt_lock = 1;
+    note.seq = note.shown = 0;
+    note.text[0] = 0;
+}

@@ -64,6 +64,7 @@ struct remote_link {
 #define REMOTE_LINKS 4                  /* USB and at most three more */
 void remote_add_link(const struct remote_link *link);
 int remote_open(void);                  /* the current link has a client */
+int remote_local(void);                 /* the current link is USB (not the network or web) */
 int remote_read(void *p, int n);        /* from the current link */
 int remote_busy(void);                  /* a transfer under way: poll again soon */
 unsigned remote_lines(void);            /* command lines run so far */

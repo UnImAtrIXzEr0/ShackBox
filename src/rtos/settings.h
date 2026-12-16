@@ -112,6 +112,10 @@ struct settings {
      * switches it. Bytes 273..275 are padding: a field added later starts
      * at 276. */
     uint8_t scope3d_plain;
+    /* bytes 273..275 were the struct's padding after scope3d_plain: files
+     * saved then hold whatever it had there, so they are not used */
+    uint8_t old_padding7[3];
+    uint8_t tx_tot_min;                 /* SET > Function > Time-Out Timer, minutes 1..30; 0 the default, 3 (tx_guard.h) */
 };
 
 /* the remote task, once the card is open: the newer good file, or the

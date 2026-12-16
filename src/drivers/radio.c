@@ -31,6 +31,7 @@
 #include "bt.h"
 #include "call_rx.h"
 #include "codec_info.h"
+#include "tx_guard.h"
 
 static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
@@ -1637,25 +1638,13 @@ static int bias_group(int band)
 }
 
 /* The drive for @band at @pct percent: the power table's points, MIN for
- * 0 %, straight lines between them; radio_tx_drive instead when set */
+ * 0 %, straight lines between them; radio_tx_drive instead when set; never
+ * above the ceiling (tx_guard.h, TX_GUARD_POWER_MAX_PCT) */
 static uint8_t tx_drive_of(int band, int pct)
 {
-    static const uint8_t at[7] = { 0, 1, 5, 10, 25, 50, 100 };
-    int g = bias_group(band), i;
-    const uint8_t *p;
+    int g = bias_group(band);
 
-    if (radio_tx_drive >= 0)
-        return (uint8_t)radio_tx_drive;
-    if (g < 0)
-        return 0;
-    p = cal_power[g];
-    if (pct <= 0)
-        return p[0];
-    if (pct >= 100)
-        return p[6];
-    for (i = 1; pct > at[i + 1]; i++)
-        ;
-    return (uint8_t)(p[i] + (p[i + 1] - p[i]) * (pct - at[i]) / (at[i + 1] - at[i]));
+    return tx_guard_drive_target(g < 0 ? 0 : cal_power[g], pct, radio_tx_drive);
 }
 
 /* Po in mW from a FORL reading on @band: the Po table's points, straight
@@ -1763,17 +1752,19 @@ static void tx_bias_of(int band, uint8_t *f, uint8_t *d)
 {
     int g = bias_group(band);
 
-    *f = g < 0 ? 0 : cal_fidv[g];
-    *d = g < 0 ? 0 : cal_didv[g];
-    if (radio_tx_fidv >= 0)
-        *f = (uint8_t)radio_tx_fidv;
-    if (radio_tx_didv >= 0)
-        *d = (uint8_t)radio_tx_didv;
+    /* by hand (console "tx bias", expert mode) held near the radio's own */
+    *f = tx_guard_bias(g < 0 ? 0 : cal_fidv[g], radio_tx_fidv);
+    *d = tx_guard_bias(g < 0 ? 0 : cal_didv[g], radio_tx_didv);
 }
 volatile int radio_want_tx = -1;        /* seconds to transmit, 0 stop; -1 nothing asked */
 volatile int radio_tx_hold, radio_tx_end;       /* radio.h: a digital mode's terminator */
 volatile int radio_tx_digital;          /* radio.h */
 static int tx_forced;                   /* the 74 word sent for this transmission */
+static int tx_digital;                  /* radio_tx_digital as it was at key-up */
+static int tx_cut;                      /* a safeguard (tx_guard.h) ends it now, no tail */
+static volatile int tx_ever;            /* keyed at least once since the start */
+static int tx_open;                     /* keyed by PTT: no end of its own */
+static uint32_t tot_at, tot_frac;       /* the time-out timer's last poll (ticks), and the rest */
 #define TX_TAIL_MAX_MS 800              /* its time at most (P25: up to two LDUs, 360 ms, and a TDU) */
 volatile int radio_want_dsp_flash;      /* 1: boot the SHARC from its flash (stock's program) */
 struct radio_tx_state radio_tx;
@@ -1806,11 +1797,35 @@ static uint8_t tx_bias(int band)        /* DAC 1 channel 1 while transmitting */
     return band <= 18 ? 0x61 : band == 28 ? 0x6A : 0x6C;
 }
 
+/* Off NOW, from anywhere (an interrupt, an abort, the way to BOOT.BIN,
+ * switching off): no delays, no RTOS, no log. The PA's bias and the
+ * drive first, as tx_off(), then TRAS (P5_0, T/R) and SCTXS (P4_9, the
+ * sub-CPU's transmit line). @irq: from an interrupt that may have come
+ * in the middle of a DAC word (rf_busy): then TRAS and SCTXS only, which
+ * take the transmit path away, and the radio task's tx_off() finishes
+ * (it sees TXG_FAULT). Nothing if this program never keyed. The DSP's
+ * and the sub-CPU's words are not sent: the radio task (tx_off) or the
+ * next program's start does that. */
+void radio_tx_force_off(int irq)
+{
+    if (!tx_ever)
+        return;
+    if (!irq || !rf_busy()) {
+        rf_dac(RF_DAC2, 0, 0);          /* the PA's bias */
+        rf_dac(RF_DAC2, 1, 0);
+        rf_dac(RF_DAC1, 0, 0);          /* the drive */
+    }
+    pin_set(5, P5_TRAS, 0);
+    pin_set(4, P4_SCTXS, 0);
+}
+
 static void tx_on(void)
 {
     int band = radio.band, fm = radio.mode == RADIO_FM;
     uint32_t dd = rx_func_byte() << 8;
     uint8_t f40[5];
+
+    tx_ever = 1;
 
     memcpy(f40, rx_f40, sizeof f40);
     if (band <= 18) {
@@ -1841,12 +1856,18 @@ static void tx_on(void)
     }
     if (fm || dsp_from_sd)
         mic_word();
-    radio_tx.drive = tx_drive_of(band, radio_tx_power);
+    {   /* the drive from the MIN point up, a step a poll (tx_poll) */
+        int g = bias_group(band);
+        uint8_t to = tx_drive_of(band, radio_tx_power), min = g < 0 ? 0 : cal_power[g][0];
+
+        radio_tx.drive = min < to ? min : to;
+    }
     rf_dac(RF_DAC1, 0, radio_tx.drive);
     for (uint32_t t0 = ticks(); sub_tx_sent != 1 && ticks() - t0 < 100 * TICKS_PER_MS;)
         ;                               /* the gui task's turn (it runs above us) */
     if (sub_tx_sent != 1)
         LOGW("TX: the sub-CPU was not told");
+    tx_guard_beat();                    /* the wait above was the long part */
     if (radio_tx_digital && !RADIO_MODE_DV(radio.mode)) {
         /* the digital modes' modulator in this mode: their rates (LINK_WORD), then
            M17's modulator (dsp/tx.h, 74 00 00 mm), the ARM's frequency on the carrier */
@@ -1867,6 +1888,9 @@ static void tx_on(void)
         cmd(0x00800412 | dd);
     }
     delay_ms(5);
+    tx_guard_beat();
+    if (tx_guard_latched() == TXG_FAULT)
+        return;                         /* forced off meanwhile: no bias (tx_poll ends it) */
     rf_dac(RF_DAC1, 1, tx_bias(band));
     tx_bias_of(band, &radio_tx.fidv, &radio_tx.didv);
     rf_dac(RF_DAC2, 0, radio_tx.fidv);  /* the PA's bias, last */
@@ -1947,10 +1971,11 @@ static void tx_meters(void)
 /* The microphone's PTT: P5_5 (MICPTT), high while pressed [SM p85, VM;
  * low at rest on the user's radio, HW]. Taken as pressed or released
  * once it reads the same for PTT_DEBOUNCE_MS; a transmission by PTT lasts
- * while it is held, PTT_MAX_S at most (the time-out timer). */
+ * while it is held, the time-out timer's minutes at most (tx_guard.h). */
 #define P5_MICPTT       (1u << 5)
 #define PTT_DEBOUNCE_MS 20
-#define PTT_MAX_S       180
+
+static int ptt_down;                    /* the PTT held, debounced (ptt_poll) */
 
 static int ptt_poll(uint32_t now)
 {
@@ -1963,6 +1988,7 @@ static int ptt_poll(uint32_t now)
         since = now;
     } else if (v != stable && now - since >= PTT_DEBOUNCE_MS * TICKS_PER_MS) {
         stable = v;
+        ptt_down = v;
         return v ? 1 : 0;               /* an edge: pressed, released */
     }
     return -1;
@@ -1976,8 +2002,11 @@ static int tx_poll(void)
     int ptt = ptt_poll(now);
     static int by_ptt;
 
+    tx_guard_ptt(ptt_down);
+    tx_guard_beat();                    /* the transmit owner is alive (tx_guard_watch) */
+
     if (ptt == 1 && want < 0 && !radio_tx.on) {
-        want = PTT_MAX_S;
+        want = 1;                       /* kept going while held (tx_open) */
         by_ptt = 1;
         ptt_src = (PPR(5) & P5_MICPTT) ? 0 : 2; /* whose PTT: whose audio */
         bt_audio_words();
@@ -1995,10 +2024,25 @@ static int tx_poll(void)
             radio_restart(radio.hz, radio.mode);
     }
     if (want >= 0) {
+        int why = TXG_OK;
+
         radio_want_tx = -1;
         if (want > 0 && !radio_tx.on && radio.rx) {
+            /* every keying path comes here: the band plan and the latches
+               first (tx_guard.h) */
+            why = tx_guard_may_key(!by_ptt ? TXG_SRC_ASKED : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
+                                   radio.hz, radio.mode, radio_tx_digital);
+            if (why != TXG_OK)
+                LOGW("TX refused: %s (%lu.%06lu MHz, mode %d, %s)", tx_guard_why_text(why),
+                     (unsigned long)(radio.hz / 1000000), (unsigned long)(radio.hz % 1000000), radio.mode,
+                     !by_ptt ? "asked" : ptt_src == 2 ? "BT PTT" : "mic PTT");
+        }
+        if (want > 0 && !radio_tx.on && radio.rx && why == TXG_OK) {
             if (want > 30 && !by_ptt)
                 want = 30;
+            tx_digital = radio_tx_digital;
+            tx_cut = 0;
+            tx_open = by_ptt;           /* until let go; the TOT (tx_guard_elapse) ends it */
             for (int i = 0; i < 3; i++)
                 radio_tx.max[i] = 0;
             radio_tx.alcl_max = 0, radio_tx.alcl_min = 0x3FFF;
@@ -2009,6 +2053,9 @@ static int tx_poll(void)
             memcpy(radio_tx.sub_rx, sublink_regs() + 0x20, sizeof radio_tx.sub_rx);
             LOGI("TX on: %lu.%06lu MHz, mode %d, drive %02x, %d s", (unsigned long)(radio.hz / 1000000),
                  (unsigned long)(radio.hz % 1000000), radio.mode, tx_drive_of(radio.band, radio_tx_power), want);
+            tx_guard_keyed(1);
+            tot_at = ticks();
+            tot_frac = 0;
             tx_on();
             radio_tx.band = radio.band;     /* for its meters afterwards (the SWR page) */
             radio_tx.hz = radio.hz;
@@ -2017,6 +2064,7 @@ static int tx_poll(void)
             radio_tx.until = now + (uint32_t)want * 1000u * TICKS_PER_MS;
         } else if (want == 0 && radio_tx.on) {
             radio_tx.until = now;
+            tx_open = 0;
         }
     }
     if (!radio_tx.on) {
@@ -2028,7 +2076,59 @@ static int tx_poll(void)
         }
         return 0;
     }
+    {   /* the time-out timer: ms since the last poll (ticks() wraps in 12 min) */
+        uint32_t d = now - tot_at + tot_frac;
+
+        tot_at = now;
+        tot_frac = d % TICKS_PER_MS;
+        if (tx_guard_elapse(d / TICKS_PER_MS) == TXG_TIME_OUT && !tx_cut) {
+            LOGW("TX cut: time-out timer, %d min; let go of the PTT to transmit again", tx_guard_tot_min());
+            tx_cut = 1;
+        }
+    }
+    if (tx_open && !tx_cut)             /* by PTT: on while held */
+        radio_tx.until = now + 1000u * TICKS_PER_MS;
+    if (tx_guard_latched() == TXG_FAULT && !tx_cut) {
+        LOGW("TX cut: forced off by the watchdog (no radio task heartbeat); latched: \"tx clear\"");
+        tx_cut = 1;
+    }
     tx_meters();
+    {   /* SWR from this pass's FORL and REFL: fold back, or off (tx_guard.h) */
+        int f = radio_tx.now[0], r = radio_tx.now[1], g = radio_tx_gamma(radio.band, f, r);
+
+        switch (tx_guard_swr(g, f)) {
+        case TXG_SWR_TRIP:
+            LOGW("TX cut: SWR above 5:1 (|G| %d/1023, FORL %d REFL %d); latched: let go of PTT, then \"tx clear\"",
+                 g, f, r);
+            tx_cut = 1;
+            break;
+        case TXG_SWR_FOLD:
+            LOGW("TX power folded back to MIN: %s (|G| %d/1023, FORL %d REFL %d)",
+                 g < 0 ? "no SWR calibration on this band" : "SWR above 3:1", g, f, r);
+            break;
+        }
+    }
+    {   /* still inside the band plan (the frequency waits while transmitting,
+           so this is the belt to those braces) */
+        int why = tx_guard_freq(radio.hz, radio.mode, tx_digital);
+
+        if (why != TXG_OK && !tx_cut) {
+            LOGW("TX cut: %s", tx_guard_why_text(why));
+            tx_cut = 1;
+        }
+    }
+    if (tx_cut) {                       /* a guard stopped it: no tail */
+        radio_tx.until = now;
+        radio_tx_hold = 0;
+    }
+    if (!tx_cut) {  /* the drive toward its target, one step a poll (tx_guard_slew) */
+        uint8_t d = tx_guard_slew(radio_tx.drive, tx_drive_of(radio.band, radio_tx_power));
+
+        if (d != radio_tx.drive) {
+            rf_dac(RF_DAC1, 0, d);
+            radio_tx.drive = d;
+        }
+    }
     if (radio_mic_gain != mic_sent && (radio.mode == RADIO_FM || dsp_from_sd))
         mic_word();                     /* MIC GAIN turned while transmitting */
     if (radio_status_on)
@@ -2037,15 +2137,18 @@ static int tx_poll(void)
         radio_tx.until = now;           /* the terminator sent */
     if ((int32_t)(now - radio_tx.until) < 0)
         return 1;
-    if (radio_tx_hold && !radio_tx_end) {       /* a digital mode: its terminator first */
+    if (radio_tx_hold && !radio_tx_end && !tx_cut) {    /* a digital mode: its terminator first */
         radio_tx_end = 1;
         radio_tx.until = now + TX_TAIL_MAX_MS * TICKS_PER_MS;
         return 1;
     }
     radio_tx_end = 0;
+    tx_cut = 0;
+    tx_open = 0;
     memcpy(radio_tx.sub_tx, sublink_regs() + 0x20, sizeof radio_tx.sub_tx);
     tx_off();
     radio_tx.on = 0;
+    tx_guard_keyed(0);
     radio_tx.ms = (now - radio_tx.t0) / TICKS_PER_MS;
     LOGI("TX off after %lu ms: FORL %d max %d, REFL %d max %d, IDL %d max %d (idle %d %d %d)",
          (unsigned long)radio_tx.ms, radio_tx.now[0], radio_tx.max[0], radio_tx.now[1], radio_tx.max[1],

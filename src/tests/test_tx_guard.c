@@ -1,0 +1,665 @@
+/* tx_guard.c: the transmit safeguards' decisions. The band edges below are
+ * written out from 47 CFR 97.301 (eCFR 2026-12-01), not taken from the
+ * table under test, so a wrong table entry fails here. */
+#include "host.h"
+#include "lib.h"
+#include "../drivers/tx_guard.c"
+
+#define MHZ(x) ((uint32_t)((x) * 1000000.0 + 0.5))
+
+static int ok(uint32_t hz, int mode)
+{
+    return tx_guard_freq(hz, mode, 0) == TXG_OK;
+}
+
+/* the US allocations the plan must hold, edge to edge */
+static const struct { uint32_t lo, hi; } law[] = {
+    { 1800000, 2000000 }, { 3500000, 4000000 }, { 7000000, 7300000 },
+    { 10100000, 10150000 }, { 14000000, 14350000 }, { 18068000, 18168000 },
+    { 21000000, 21450000 }, { 24890000, 24990000 }, { 28000000, 29700000 },
+    { 50000000, 54000000 }, { 144000000, 148000000 }, { 430000000, 450000000 },
+};
+
+static void edges(void)
+{
+    int n = (int)(sizeof law / sizeof law[0]);
+
+    CHECK_EQ(tx_guard_n_bands, n);
+    for (int i = 0; i < n; i++) {
+        /* a keyed carrier (CW, +-1000 Hz): inside by its width, not 1 Hz more */
+        CHECK(ok(law[i].lo + 1000, RADIO_CW));
+        CHECK(!ok(law[i].lo + 999, RADIO_CW));
+        CHECK(ok(law[i].hi - 1000, RADIO_CW));
+        CHECK(!ok(law[i].hi - 999, RADIO_CW));
+        /* the allocation itself, and 1 Hz past each edge */
+        CHECK(tx_guard_band_of(law[i].lo, law[i].hi) >= 0);
+        CHECK_EQ(tx_guard_band_of(law[i].lo - 1, law[i].lo + 10), -1);
+        CHECK_EQ(tx_guard_band_of(law[i].hi - 10, law[i].hi + 1), -1);
+        /* the middle, in each transmitting mode */
+        for (int m = RADIO_LSB; m < RADIO_MODES; m++)
+            if (m != RADIO_WFM)
+                CHECK(ok(law[i].lo / 2 + law[i].hi / 2, m));
+    }
+}
+
+static void sidebands(void)
+{
+    /* V/UHF, where the IF's sideband is known (dsp/tx.c): USB above, LSB below */
+    CHECK(ok(MHZ(144.000), RADIO_USB));
+    CHECK(!ok(MHZ(144.000), RADIO_LSB));
+    CHECK(ok(MHZ(144.003), RADIO_LSB));
+    CHECK(!ok(MHZ(144.0029), RADIO_LSB));
+    CHECK(ok(MHZ(147.997), RADIO_USB));
+    CHECK(!ok(MHZ(147.9971), RADIO_USB));
+    CHECK(ok(MHZ(148.000), RADIO_LSB));
+    CHECK(!ok(MHZ(148.000), RADIO_USB));
+    CHECK(ok(MHZ(430.000), RADIO_USB));
+    CHECK(!ok(MHZ(430.000), RADIO_LSB));
+    CHECK(!ok(MHZ(449.999), RADIO_USB));
+    /* HF: not checked, so both sides must fit, whichever is asked */
+    CHECK(!TX_GUARD_HF_SIDEBAND_CHECKED);
+    CHECK(!ok(MHZ(7.0002), RADIO_LSB));
+    CHECK(!ok(MHZ(7.0002), RADIO_USB));
+    CHECK(ok(MHZ(7.003), RADIO_LSB));
+    CHECK(ok(MHZ(7.003), RADIO_USB));
+    CHECK(!ok(MHZ(14.3499), RADIO_USB));
+    CHECK(!ok(MHZ(14.3480), RADIO_USB));
+    CHECK(ok(MHZ(14.347), RADIO_USB));
+    CHECK(ok(MHZ(14.200), RADIO_USB));
+    CHECK(!ok(MHZ(14.400), RADIO_USB));
+    CHECK(!ok(MHZ(28.000), RADIO_USB));
+    CHECK(ok(MHZ(29.697), RADIO_LSB));
+    /* 6 m is above 30 MHz: its sideband is the V/UHF one */
+    CHECK(ok(MHZ(50.000), RADIO_USB));
+    CHECK(!ok(MHZ(50.000), RADIO_LSB));
+}
+
+static void modes(void)
+{
+    /* FM +-8 kHz */
+    CHECK(ok(MHZ(146.520), RADIO_FM));
+    CHECK(ok(MHZ(147.992), RADIO_FM));
+    CHECK(!ok(MHZ(147.995), RADIO_FM));
+    CHECK(!ok(MHZ(144.005), RADIO_FM));
+    CHECK(!ok(MHZ(144.005), RADIO_DMR));
+    CHECK(ok(MHZ(438.500), RADIO_DV));
+    CHECK(ok(MHZ(433.000), RADIO_M17));
+    CHECK(!ok(MHZ(449.995), RADIO_FM));
+    /* AM +-5 kHz */
+    CHECK(ok(MHZ(29.000), RADIO_AM));
+    CHECK(!ok(MHZ(29.697), RADIO_AM));
+    /* WFM never, in a band or not */
+    CHECK_EQ(tx_guard_freq(MHZ(146.520), RADIO_WFM, 0), TXG_NO_MODE);
+    CHECK_EQ(tx_guard_freq(MHZ(98.100), RADIO_WFM, 0), TXG_NO_MODE);
+    CHECK_EQ(tx_guard_freq(MHZ(146.520), RADIO_MODES, 0), TXG_NO_MODE);
+    CHECK_EQ(tx_guard_freq(MHZ(146.520), -1, 0), TXG_NO_MODE);
+    /* the digital modulator (FT8) as SSB */
+    CHECK_EQ(tx_guard_freq(MHZ(14.074), RADIO_USB, 1), TXG_OK);
+    CHECK_EQ(tx_guard_freq(MHZ(50.313), RADIO_USB, 1), TXG_OK);
+    CHECK_EQ(tx_guard_freq(MHZ(144.174), RADIO_USB, 1), TXG_OK);
+    CHECK_EQ(tx_guard_freq(MHZ(147.998), RADIO_USB, 1), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(MHZ(147.998), RADIO_FM, 1), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(MHZ(14.074), RADIO_WFM, 1), TXG_NO_MODE);
+}
+
+static void not_amateur(void)
+{
+    /* the ones the audit names */
+    CHECK_EQ(tx_guard_freq(MHZ(121.5), RADIO_AM, 0), TXG_OUT_OF_BAND);     /* aviation emergency */
+    CHECK_EQ(tx_guard_freq(MHZ(156.8), RADIO_FM, 0), TXG_OUT_OF_BAND);     /* marine 16 */
+    CHECK_EQ(tx_guard_freq(MHZ(406.025), RADIO_FM, 0), TXG_OUT_OF_BAND);   /* EPIRB */
+    CHECK_EQ(tx_guard_freq(MHZ(1.0), RADIO_AM, 0), TXG_OUT_OF_BAND);       /* AM broadcast */
+    CHECK_EQ(tx_guard_freq(MHZ(151.0), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(MHZ(162.55), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(4630000, RADIO_USB, 0), TXG_OUT_OF_BAND);       /* Alaska emergency */
+    CHECK_EQ(tx_guard_freq(MHZ(11.175), RADIO_USB, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(MHZ(27.185), RADIO_AM, 0), TXG_OUT_OF_BAND);    /* CB 19 */
+    CHECK_EQ(tx_guard_freq(MHZ(70.200), RADIO_FM, 0), TXG_OUT_OF_BAND);    /* 4 m: not US */
+    CHECK_EQ(tx_guard_freq(MHZ(223.5), RADIO_FM, 0), TXG_OUT_OF_BAND);     /* 1.25 m: not this radio */
+    /* 60 m: refused, every channel (97.303(h)) and the segment */
+    CHECK_EQ(tx_guard_freq(5330500, RADIO_USB, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(5346500, RADIO_USB, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(5357000, RADIO_USB, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(5371500, RADIO_CW, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(5403500, RADIO_USB, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(5360000, RADIO_USB, 0), TXG_OUT_OF_BAND);
+    /* 420-430 MHz: north of Line A not allowed; left out by default */
+    CHECK(!TX_GUARD_70CM_FROM_420);
+    CHECK_EQ(tx_guard_freq(MHZ(425.0), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    /* the receive coverage the PA has bias on: 108-200 and 400-470 MHz,
+     * every 5 kHz in FM; only 144-148 (with FM's width) and 430-450 pass */
+    {
+        int bad = 0, good = 0;
+
+        for (uint32_t hz = 108000000; hz <= 200000000; hz += 5000) {
+            int in = hz >= 144008000 && hz <= 147992000;
+
+            if (ok(hz, RADIO_FM) != in)
+                bad++;
+            good += in;
+        }
+        for (uint32_t hz = 400000000; hz <= 470000000; hz += 5000) {
+            int in = hz >= 430008000 && hz <= 449992000;
+
+            if (ok(hz, RADIO_FM) != in)
+                bad++;
+            good += in;
+        }
+        CHECK_EQ(bad, 0);
+        CHECK(good > 4000);
+    }
+    /* all of HF coverage, every 1 kHz in CW: inside the HF allocations only */
+    {
+        int bad = 0;
+
+        for (uint32_t hz = 30000; hz <= 30000000; hz += 1000) {
+            int in = 0;
+
+            for (int i = 0; i < 9; i++)
+                if (hz >= law[i].lo + 1000 && hz <= law[i].hi - 1000)
+                    in = 1;
+            if (ok(hz, RADIO_CW) != in)
+                bad++;
+        }
+        CHECK_EQ(bad, 0);
+    }
+    /* no wrap at the ends of 32 bits */
+    CHECK_EQ(tx_guard_freq(0, RADIO_FM, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(500, RADIO_LSB, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_freq(0xFFFFFFFFu, RADIO_FM, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_band_of(5, 4), -1);
+}
+
+static void keying(void)
+{
+    char t[64];
+
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    CHECK(!tx_guard_note(t, sizeof t));
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK(!tx_guard_note(t, sizeof t));                 /* nothing to say */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(151.0), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\noutside the amateur band");
+    CHECK(!tx_guard_note(t, sizeof t));                 /* once */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BT, MHZ(156.8), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(121.5), RADIO_AM, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_WFM, 0), TXG_NO_MODE);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\nno transmit in this mode");
+    CHECK_EQ(tx_guard_feature("AUTO TUNE"), TXG_LOCKED);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "AUTO TUNE:\nlocked until bench-checked");
+    CHECK_STR(tx_guard_why_text(-1), "?");
+    CHECK_STR(tx_guard_why_text(TXG_WHY_N), "?");
+}
+
+/* made-up drive tables (MIN 1 5 10 25 50 100 TUNE), not any radio's */
+static const uint8_t table_a[8] = { 0x20, 0x20, 0x34, 0x48, 0x68, 0x90, 0xC4, 0xC4 };
+static const uint8_t table_b[8] = { 0x10, 0x18, 0x30, 0x40, 0x70, 0xA0, 0xE0, 0xF0 };
+static const uint8_t table_odd[8] = { 0x10, 0x60, 0x30, 0x40, 0x50, 0x60, 0x70, 0x70 };   /* not rising */
+
+static void power(void)
+{
+    const uint8_t *tables[] = { table_a, table_b, table_odd };
+
+    tx_guard_init();
+    CHECK(TX_GUARD_POWER_MAX_PCT < 100);
+    CHECK_EQ(tx_guard_power(-5), 0);
+    CHECK_EQ(tx_guard_power(5), 5);
+    CHECK_EQ(tx_guard_power(100), TX_GUARD_POWER_MAX_PCT);
+
+    /* the table's own points, and straight lines between them */
+    CHECK_EQ(tx_guard_drive_of(table_a, 0), 0x20);
+    CHECK_EQ(tx_guard_drive_of(table_a, 10), 0x48);
+    CHECK_EQ(tx_guard_drive_of(table_a, 100), 0xC4);
+    CHECK_EQ(tx_guard_drive_of(table_a, 75), (0x90 + 0xC4) / 2);
+    CHECK_EQ(tx_guard_drive_of(0, 50), 0);
+
+    for (int k = 0; k < 3; k++) {
+        const uint8_t *t = tables[k];
+        uint8_t cap = tx_guard_drive_of(t, TX_GUARD_POWER_MAX_PCT);
+        int over = 0;
+
+        CHECK(cap < t[6] || t == table_odd);
+        /* every RF POWER, every drive by hand: never above the ceiling */
+        for (int pct = -10; pct <= 110; pct++)
+            if (tx_guard_drive_target(t, pct, -1) > cap)
+                over++;
+        for (int hand = 0; hand <= 0x1FF; hand++)
+            if (tx_guard_drive_target(t, 50, hand) > cap)
+                over++;
+        CHECK_EQ(over, 0);
+        CHECK_EQ(tx_guard_drive_target(t, 100, -1), cap);
+        CHECK_EQ(tx_guard_drive_target(t, 0, -1), t[0] < cap ? t[0] : cap);
+        CHECK_EQ(tx_guard_drive_target(t, 50, 0xFF), cap);
+        CHECK_EQ(tx_guard_drive_target(t, 50, 0x05), 0x05);       /* lower by hand: as asked */
+    }
+    /* in table_odd the 1 % point is above the 10 % one: still held there */
+    CHECK_EQ(tx_guard_drive_target(table_odd, 1, -1), 0x40);
+    CHECK_EQ(tx_guard_drive_target(0, 100, 0xFF), 0);             /* no table, no drive */
+
+    /* the ramp: one step a call up, at once down, never past the target */
+    {
+        uint8_t d = table_a[0], to = tx_guard_drive_target(table_a, 100, -1);
+        int calls = 0, past = 0;
+
+        while (d != to && calls < 1000) {
+            uint8_t n = tx_guard_slew(d, to);
+
+            if (n != d + 1 || n > to)
+                past++;
+            d = n;
+            calls++;
+        }
+        CHECK_EQ(past, 0);
+        CHECK_EQ(calls, to - table_a[0]);
+        CHECK_EQ(tx_guard_slew(to, table_a[0]), table_a[0]);
+        CHECK_EQ(tx_guard_slew(0xFF, 0xFF), 0xFF);
+        CHECK_EQ(tx_guard_slew(0, 0), 0);
+    }
+
+    /* the bias: the radio's own; by hand held near it; none where none */
+    CHECK_EQ(tx_guard_bias(0xB0, -1), 0xB0);
+    CHECK_EQ(tx_guard_bias(0xB0, 0x20), 0x20);
+    CHECK_EQ(tx_guard_bias(0xB0, 0xFF), 0xB0 + TX_GUARD_BIAS_MARGIN);
+    CHECK_EQ(tx_guard_bias(0xB0, 0xB0 + TX_GUARD_BIAS_MARGIN), 0xB0 + TX_GUARD_BIAS_MARGIN);
+    CHECK_EQ(tx_guard_bias(0xF8, 0xFF), 0xFF);
+    CHECK_EQ(tx_guard_bias(0, 0xC0), 0);
+    CHECK_EQ(tx_guard_bias(0, -1), 0);
+
+    /* expert mode: off at the start, on only from the local console */
+    CHECK(!tx_guard_expert());
+    CHECK_EQ(tx_guard_set_expert(1, 0), -1);
+    CHECK(!tx_guard_expert());
+    CHECK_EQ(tx_guard_set_expert(1, 1), 0);
+    CHECK(tx_guard_expert());
+    CHECK_EQ(tx_guard_set_expert(0, 0), 0);                     /* off from anywhere */
+    CHECK(!tx_guard_expert());
+    tx_guard_set_expert(1, 1);
+    tx_guard_init();
+    CHECK(!tx_guard_expert());
+}
+
+/* |G| x 1023 for an SWR, worked here from (s - 1) / (s + 1) */
+#define G(s10) (1023 * ((s10) - 10) / ((s10) + 10))
+#define FORL 200                        /* a fair reading, well over the floor */
+
+/* @n passes of @g at @forl: how many of each event */
+static void passes(int g, int forl, int n, int *fold, int *trip)
+{
+    for (int i = 0; i < n; i++) {
+        int a = tx_guard_swr(g, forl);
+
+        *fold += a == TXG_SWR_FOLD;
+        *trip += a == TXG_SWR_TRIP;
+    }
+}
+
+static void swr(void)
+{
+    int fold = 0, trip = 0;
+    char t[64];
+
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    /* the thresholds against SWR worked out independently: 3:1 is |G| 1/2,
+     * 5:1 is 2/3 */
+    CHECK_EQ(tx_guard_gamma_of(TX_GUARD_FOLD_SWR10), 1023 / 2);
+    CHECK_EQ(tx_guard_gamma_of(TX_GUARD_TRIP_SWR10), 1023 * 2 / 3);
+    CHECK_EQ(tx_guard_gamma_of(10), 0);
+    CHECK_EQ(tx_guard_gamma_of(5), 0);
+
+    /* not keyed: nothing counts */
+    passes(1023, FORL, 10, &fold, &trip);
+    CHECK_EQ(fold + trip, 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+
+    /* a matched load, and 2:1: nothing, for a long time */
+    tx_guard_keyed(1);
+    passes(0, FORL, 500, &fold, &trip);
+    passes(G(20), FORL, 500, &fold, &trip);
+    passes(G(29), FORL, 500, &fold, &trip);
+    CHECK_EQ(fold + trip, 0);
+    CHECK(!tx_guard_folded());
+
+    /* 3:1 spikes shorter than the fold time, between good readings: nothing */
+    for (int i = 0; i < 50; i++) {
+        passes(G(35), FORL, TX_GUARD_FOLD_PASSES - 1, &fold, &trip);
+        passes(G(15), FORL, 1, &fold, &trip);
+    }
+    /* 5:1 spikes, one pass each: nothing either */
+    for (int i = 0; i < 50; i++) {
+        passes(G(80), FORL, TX_GUARD_TRIP_PASSES - 1, &fold, &trip);
+        passes(G(12), FORL, 1, &fold, &trip);
+    }
+    CHECK_EQ(fold + trip, 0);
+    CHECK(!tx_guard_folded());
+
+    /* sustained 4:1: folds back once, after exactly the fold passes, and
+     * stays folded (drive at MIN) when it comes good again */
+    passes(G(40), FORL, TX_GUARD_FOLD_PASSES - 1, &fold, &trip);
+    CHECK_EQ(fold, 0);
+    passes(G(40), FORL, 1, &fold, &trip);
+    CHECK_EQ(fold, 1);
+    CHECK(tx_guard_folded());
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX power folded back:\nSWR above 3:1");
+    CHECK_EQ(tx_guard_drive_target(table_a, 100, -1), table_a[0]);
+    CHECK_EQ(tx_guard_drive_target(table_a, 100, 0xFF), table_a[0]);
+    passes(G(40), FORL, 200, &fold, &trip);
+    passes(G(11), FORL, 200, &fold, &trip);
+    CHECK_EQ(fold, 1);
+    CHECK_EQ(trip, 0);
+    CHECK(tx_guard_folded());
+    CHECK_EQ(tx_guard_latched(), TXG_OK);       /* folding is no latch */
+    tx_guard_keyed(0);
+
+    /* the next transmission starts with full drive again */
+    tx_guard_keyed(1);
+    CHECK(!tx_guard_folded());
+    CHECK(tx_guard_drive_target(table_a, 100, -1) > table_a[0]);
+
+    /* an open (|G| full): off after the trip passes, latched */
+    fold = trip = 0;
+    passes(1023, FORL, TX_GUARD_TRIP_PASSES - 1, &fold, &trip);
+    CHECK_EQ(trip, 0);
+    passes(1023, FORL, 1, &fold, &trip);
+    CHECK_EQ(trip, 1);
+    CHECK(tx_guard_folded());
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX off:\nhigh SWR (latched)");
+    passes(1023, FORL, 20, &fold, &trip);
+    CHECK_EQ(trip, 1);                          /* once */
+
+    /* latched: no keying, from any source, anywhere */
+    CHECK_EQ(tx_guard_clear(), -1);             /* still keyed */
+    tx_guard_keyed(0);
+    tx_guard_ptt(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_HIGH_SWR);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_HIGH_SWR);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\nhigh SWR (latched)");
+    CHECK_EQ(tx_guard_clear(), -1);             /* the PTT still held */
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR); /* letting go alone does not clear it */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_HIGH_SWR);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+
+    /* a 5:1 reading at or under the FORL floor never counts */
+    tx_guard_keyed(1);
+    fold = trip = 0;
+    passes(1023, TX_GUARD_FORL_MIN, 100, &fold, &trip);
+    passes(1023, 0, 100, &fold, &trip);
+    CHECK_EQ(fold + trip, 0);
+    /* ... and breaks a run: high, floor, high is not two in a row */
+    for (int i = 0; i < 50; i++) {
+        passes(1023, FORL, TX_GUARD_TRIP_PASSES - 1, &fold, &trip);
+        passes(1023, TX_GUARD_FORL_MIN, 1, &fold, &trip);
+    }
+    CHECK_EQ(fold + trip, 0);
+    /* recovery inside the run: 4:1, 4:1, good, 4:1, 4:1, good ... never folds */
+    for (int i = 0; i < 50; i++) {
+        passes(G(40), FORL, TX_GUARD_FOLD_PASSES - 1, &fold, &trip);
+        passes(0, FORL, 1, &fold, &trip);
+    }
+    CHECK_EQ(fold + trip, 0);
+    tx_guard_keyed(0);
+
+    /* no SWR calibration on the band: MIN from the first pass, no latch */
+    tx_guard_keyed(1);
+    fold = trip = 0;
+    passes(-1, FORL, 1, &fold, &trip);
+    CHECK_EQ(fold, 1);
+    CHECK(tx_guard_folded());
+    passes(-1, FORL, 100, &fold, &trip);
+    CHECK_EQ(fold, 1);
+    CHECK_EQ(trip, 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX power held at MIN:\nno SWR calibration");
+    tx_guard_keyed(0);
+}
+
+static void heartbeat(void)
+{
+    char t[64];
+    int fired = 0;
+
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    /* receiving: no beats for ever is fine */
+    for (int i = 0; i < 1000; i++)
+        fired += tx_guard_watch();
+    CHECK_EQ(fired, 0);
+
+    /* keyed and beating every poll (10 ms; the watch every 100 ms) */
+    tx_guard_keyed(1);
+    for (int i = 0; i < 1000; i++) {
+        tx_guard_beat();
+        if (i % 10 == 9)
+            fired += tx_guard_watch();
+    }
+    CHECK_EQ(fired, 0);
+    /* a slow beat, one every other watch: still alive */
+    CHECK(TX_GUARD_WATCH_TICKS > 2);
+    for (int i = 0; i < 100; i++) {
+        tx_guard_beat();
+        fired += tx_guard_watch();
+        fired += tx_guard_watch();
+    }
+    CHECK_EQ(fired, 0);
+
+    /* the beat stops: the next watch still sees the last beat; then off on
+     * exactly the WATCH_TICKS-th watch with nothing new, once */
+    tx_guard_beat();
+    fired += tx_guard_watch();
+    for (int i = 0; i < TX_GUARD_WATCH_TICKS - 1; i++)
+        fired += tx_guard_watch();
+    CHECK_EQ(fired, 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    fired += tx_guard_watch();
+    CHECK_EQ(fired, 1);
+    CHECK_EQ(tx_guard_latched(), TXG_FAULT);
+    for (int i = 0; i < 20; i++)
+        fired += tx_guard_watch();
+    CHECK_EQ(fired, 1);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX off:\ntransmit fault (latched)");
+
+    /* latched: nothing keys until cleared, with the transmitter off */
+    CHECK_EQ(tx_guard_clear(), -1);
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_FAULT);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_FAULT);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+
+    /* key-up counts as a beat: a watch right after keying does not fire
+     * on the beats it has not seen yet */
+    for (int i = 0; i < 5; i++)
+        tx_guard_watch();                   /* receiving: the watch idles */
+    tx_guard_keyed(1);
+    fired = 0;
+    for (int i = 0; i < TX_GUARD_WATCH_TICKS - 1; i++)
+        fired += tx_guard_watch();
+    CHECK_EQ(fired, 0);
+    tx_guard_keyed(0);
+}
+
+static void lock_test(void)
+{
+    char t[64];
+
+    tx_guard_init();
+    CHECK(tx_guard_ptt_lock());                 /* on at power-on */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_PTT_LOCK);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\nPTT Lock is on");
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BT, MHZ(146.52), RADIO_FM, 0), TXG_PTT_LOCK);
+    /* not a PTT: the band plan alone */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(151.0), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BT, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(151.0), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    tx_guard_init();                            /* the next power-on */
+    CHECK(tx_guard_ptt_lock());
+}
+
+/* @ms in polls of 10 ms; the first poll that answered TXG_TIME_OUT, in ms
+ * (0: none) */
+static uint32_t run_for(uint32_t ms)
+{
+    uint32_t at = 0;
+
+    for (uint32_t t = 10; t <= ms; t += 10)
+        if (tx_guard_elapse(10) == TXG_TIME_OUT && !at)
+            at = t;
+    return at;
+}
+
+static void time_out(void)
+{
+    char t[64];
+
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_tot_min(), 3);            /* stock's default */
+    tx_guard_set_tot(0);
+    CHECK_EQ(tx_guard_tot_min(), 3);
+    tx_guard_set_tot(45);
+    CHECK_EQ(tx_guard_tot_min(), 30);
+    tx_guard_set_tot(-2);
+    CHECK_EQ(tx_guard_tot_min(), 3);
+
+    /* not keyed: time does not count */
+    CHECK_EQ(run_for(10 * 60000), 0);
+
+    /* each length: off at exactly its minutes, not before */
+    for (int m = 1; m <= 30; m += m < 5 ? 1 : 5) {
+        tx_guard_set_tot(m);
+        tx_guard_ptt(1);
+        tx_guard_keyed(1);
+        CHECK_EQ(run_for((uint32_t)m * 60000 + 5000), (uint32_t)m * 60000);
+        CHECK_EQ(tx_guard_latched(), TXG_TIME_OUT);
+        tx_guard_keyed(0);
+        /* still held: no keying, from the PTT or anything else */
+        tx_guard_ptt(1);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_TIME_OUT);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_TIME_OUT);
+        /* let go: free again, with no key or console needed */
+        tx_guard_ptt(0);
+        CHECK_EQ(tx_guard_latched(), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    }
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\ntime-out timer");
+
+    /* the count starts again at each key-up: short ones never add up */
+    tx_guard_set_tot(1);
+    for (int i = 0; i < 10; i++) {
+        tx_guard_keyed(1);
+        CHECK_EQ(run_for(50000), 0);
+        tx_guard_keyed(0);
+    }
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    /* a letting-go while still keyed (the tail) does not clear it early */
+    tx_guard_keyed(1);
+    tx_guard_ptt(1);
+    CHECK_EQ(run_for(61000), 60000);
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_latched(), TXG_TIME_OUT);
+    tx_guard_keyed(0);
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    /* big steps: no wrap */
+    tx_guard_set_tot(30);
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_elapse(0xFFFFFFF0u), TXG_TIME_OUT);
+    CHECK_EQ(tx_guard_elapse(0x100), TXG_TIME_OUT);
+    tx_guard_keyed(0);
+    tx_guard_ptt(0);
+    tx_guard_init();
+    CHECK_EQ(tx_guard_tot_min(), 3);
+}
+
+static void temperature(void)
+{
+    char t[64];
+
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    /* warming up from cold: level by level, power-down at 531, off at 598 */
+    for (int c = 100; c < TX_GUARD_TEMP_DOWN; c++)
+        tx_guard_temp(c);
+    CHECK(!tx_guard_hot());
+    CHECK_EQ(tx_guard_drive_target(table_a, 100, -1), tx_guard_drive_of(table_a, TX_GUARD_POWER_MAX_PCT));
+    CHECK_EQ(tx_guard_temp(TX_GUARD_TEMP_DOWN), 2);
+    CHECK(!tx_guard_hot());
+    CHECK_EQ(tx_guard_drive_target(table_a, 100, -1), table_a[0]);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_temp(TX_GUARD_TEMP_STOP - 1), 2);
+    CHECK(!tx_guard_hot());
+    CHECK_EQ(tx_guard_temp(TX_GUARD_TEMP_STOP), 3);
+    CHECK(tx_guard_hot());
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_HOT);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_HOT);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\nPA temperature");
+    /* cooling: still inhibited down to 371, clear below it */
+    for (int c = TX_GUARD_TEMP_STOP; c >= TX_GUARD_TEMP_CLEAR; c--)
+        tx_guard_temp(c);
+    CHECK(tx_guard_hot());
+    CHECK_EQ(tx_guard_drive_target(table_a, 100, -1), table_a[0]);
+    CHECK_EQ(tx_guard_temp(TX_GUARD_TEMP_CLEAR - 1), 0);
+    CHECK(!tx_guard_hot());
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK(tx_guard_drive_target(table_a, 100, -1) > table_a[0]);
+    /* power-down alone: kept through level 1, gone below it */
+    tx_guard_temp(550);
+    tx_guard_temp(400);
+    CHECK_EQ(tx_guard_drive_target(table_a, 100, -1), table_a[0]);
+    tx_guard_temp(300);
+    CHECK(tx_guard_drive_target(table_a, 100, -1) > table_a[0]);
+    /* the clear button does not clear heat */
+    tx_guard_temp(700);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK(tx_guard_hot());
+    tx_guard_temp(300);
+    /* the sensor open or shorted: inhibited until it reads again */
+    CHECK_EQ(tx_guard_temp(TX_GUARD_TEMP_OPEN), -1);
+    CHECK(tx_guard_hot());
+    CHECK_EQ(tx_guard_temp(300), 0);
+    CHECK(!tx_guard_hot());
+    CHECK_EQ(tx_guard_temp(TX_GUARD_TEMP_SHORT), -1);
+    CHECK(tx_guard_hot());
+    CHECK_EQ(tx_guard_temp(TX_GUARD_TEMP_SHORT + 1), 0);
+    CHECK(!tx_guard_hot());
+    CHECK_EQ(tx_guard_temp(1023), -1);
+    CHECK_EQ(tx_guard_temp(0), -1);
+    tx_guard_init();
+    CHECK(!tx_guard_hot());
+}
+
+int main(void)
+{
+    edges();
+    sidebands();
+    modes();
+    not_amateur();
+    keying();
+    power();
+    swr();
+    heartbeat();
+    lock_test();
+    time_out();
+    temperature();
+    return check_done("test_tx_guard");
+}

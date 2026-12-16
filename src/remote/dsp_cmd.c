@@ -21,6 +21,7 @@
 #include "scope_rx.h"
 #include "play_tx.h"
 #include "sublink.h"
+#include "tx_guard.h"
 #include "watchdog.h"
 
 /* the FreeRTOS programs' (rtos/watchdog.c); BOOT.BIN has none */
@@ -261,14 +262,87 @@ int cmd_dsp(int argc, char **argv)
     return CMD_OK;
 }
 
+/* "tx guard": the safeguards' state (drivers/tx_guard.h) */
+static void guard_state(void)
+{
+    say("guard: latched %s; drive %s; ceiling %d%% RF POWER; expert %s; PTT lock %s; TOT %d min\n",
+        tx_guard_latched() == TXG_OK ? "no" : tx_guard_why_text(tx_guard_latched()),
+        tx_guard_folded() ? "folded back to MIN" : "normal", TX_GUARD_POWER_MAX_PCT,
+        tx_guard_expert() ? "on" : "off", tx_guard_ptt_lock() ? "on" : "off", tx_guard_tot_min());
+}
+
+/* raw drive and bias: only in expert mode, and only from USB */
+static int raw_ok(const char *what)
+{
+    if (tx_guard_expert() && remote_local())
+        return 1;
+    say("tx %s: refused; raw values need \"tx expert on\" on the USB console\n", what);
+    return 0;
+}
+
 /* "tx on [S]|off|drive N|flash|st": transmit by hand (drivers/radio.c,
  * "transmit"), carried out by the task that owns the DSP link. "on"
  * transmits S seconds (default 2, at most 30) on the frequency and in the
  * mode received; "flash" boots stock's SHARC program first, which makes
- * the transmit signal. */
+ * the transmit signal. The safeguards (drivers/tx_guard.h) hold: the band
+ * plan, the power ceiling; "drive" and "bias" need "expert on" (USB
+ * console only, not saved). */
 int cmd_tx(int argc, char **argv)
 {
     int ok = 1;
+
+    if (argc == 1 && same_text(argv[0], "guard")) {
+        guard_state();
+        return CMD_OK;
+    }
+    if (argc == 1 && same_text(argv[0], "clear")) {    /* the latches (high SWR ...) */
+        int was = tx_guard_latched();
+
+        if (tx_guard_clear())
+            say("tx clear: not now; let go of the PTT and let the transmitter stop\n");
+        else if (was != TXG_OK)
+            say("tx clear: %s cleared\n", tx_guard_why_text(was));
+        else
+            say("tx clear: nothing latched\n");
+        return CMD_OK;
+    }
+    if (argc >= 1 && argc <= 2 && same_text(argv[0], "lock")) {     /* PTT Lock */
+        if (argc == 2 && same_text(argv[1], "on"))
+            tx_guard_set_ptt_lock(1);
+        else if (argc == 2 && same_text(argv[1], "off"))
+            say("PTT Lock goes off on the screen only: SET > Function > PTT Lock\n");
+        else if (argc == 2)
+            return CMD_USAGE;
+        say("PTT Lock %s\n", tx_guard_ptt_lock() ? "on: the mic and BT PTT key nothing" : "off");
+        return CMD_OK;
+    }
+    if (argc >= 1 && argc <= 2 && same_text(argv[0], "tot")) {      /* the time-out timer */
+        if (argc == 2) {
+            int m = parse_number(argv[1], 10, &ok);
+
+            if (!ok || m < 1 || m > TX_GUARD_TOT_MAX)
+                return CMD_USAGE;
+            tx_guard_set_tot(m);
+            say("(until the next start: SET > Function > Time-Out Timer keeps it)\n");
+        }
+        say("time-out timer %d min\n", tx_guard_tot_min());
+        return CMD_OK;
+    }
+    if (argc == 2 && same_text(argv[0], "expert")) {
+        int on = same_text(argv[1], "on");
+
+        if (!on && !same_text(argv[1], "off"))
+            return CMD_USAGE;
+        if (tx_guard_set_expert(on, remote_local())) {
+            say("tx expert: refused; the USB console only\n");
+            return CMD_OK;
+        }
+        if (!on)
+            radio_tx_drive = radio_tx_fidv = radio_tx_didv = -1;     /* by hand: gone */
+        say("expert %s%s\n", on ? "on" : "off",
+            on ? ": raw tx drive / tx bias from USB until off or power-off, under the ceiling" : "");
+        return CMD_OK;
+    }
 
     if (argc >= 1 && same_text(argv[0], "on")) {
         int sec = argc > 1 ? parse_number(argv[1], 10, &ok) : 2;
@@ -299,13 +373,17 @@ int cmd_tx(int argc, char **argv)
 
         if (!ok || v < 0 || v > 0xFF)
             return CMD_USAGE;
+        if (!raw_ok("drive"))
+            return CMD_OK;
         radio_tx_drive = v;
     } else if (argc == 2 && same_text(argv[0], "power")) {
         int v = parse_number(argv[1], 10, &ok);
 
         if (!ok || v < 0 || v > 100)
             return CMD_USAGE;
-        radio_tx_power = v;
+        if (v != tx_guard_power(v))
+            say("power %d%% asked: held at the ceiling, %d%% (TX_GUARD_POWER_MAX_PCT)\n", v, tx_guard_power(v));
+        radio_tx_power = tx_guard_power(v);
         radio_tx_drive = -1;            /* the drive from the power table */
     } else if (argc == 2 && same_text(argv[0], "level")) {
         int v = parse_number(argv[1], 16, &ok);
@@ -323,6 +401,8 @@ int cmd_tx(int argc, char **argv)
         d = parse_number(argv[2], 16, &ok);
         if (!ok || d < 0 || d > 0xFF)
             return CMD_USAGE;
+        if (!raw_ok("bias"))
+            return CMD_OK;
         radio_tx_fidv = f;              /* used from the next "tx on" */
         radio_tx_didv = d;
     } else if (argc == 2 && same_text(argv[0], "subcmd")) {

@@ -47,7 +47,7 @@ static const struct remote_command common[] = {
     { "mw",   "ADDR VALUE [8|16|32]",      2, "write memory or a register",        cmd_mw },
     { "dsp",  "pins|fpga|boot|ver|st|up|id|rd A|fl N B..|bb N B..|w W..|img [OFF [N]]|tr", 1, "the main DSP by hand (remote/dsp_cmd.c)", cmd_dsp },
     { "fm",   "[MHZ] [VOL|MODE]|status on|off|sql N", 0, "receive: tune, mode (lsb usb cw rtty am fm wfm dmr), AF gain; the DSP's status words (drivers/radio.c)", cmd_fm },
-    { "tx",   "on [S]|off|power PCT|drive HEX|ref HEX|bias F D|cal|level HEX|sub REG HEX|subcmd HEX|flash|st", 0, "transmit S seconds (2, at most 30) where it receives; the drive DAC; the reference trim; stock's SHARC from the flash (drivers/radio.c)", cmd_tx },
+    { "tx",   "on [S]|off|power PCT|drive HEX|ref HEX|bias F D|cal|level HEX|sub REG HEX|subcmd HEX|flash|st|expert on|off|guard|clear|lock [on]|tot [MIN]", 0, "transmit S seconds (2, at most 30) where it receives; the drive DAC; the reference trim; stock's SHARC from the flash (drivers/radio.c)", cmd_tx },
     { "bt",   "on|off|st|link on|off|out auto|spk|bt|both|send HEX..",        1, "the Bluetooth module: on (again: reconnects), off, its state, a frame FE F1 HEX.. FD (drivers/bt.c)", cmd_bt },
     { "gps",  "[on|off|raw on|off|send CMD..|cold]", 0, "the GNSS receiver: its state; on or off; its NMEA to the log; \"@CMD\" to it; a cold start (drivers/gps.c)", cmd_gps },
     { "scope", "[raw N]|cap|ssif 3|5|dv N|play on|off|st|lag",   0, "the band scope's data from the SHARC (drivers/scope_rx.c); dv N: the DSP's probe (its 7C word, src/dsp/main.c)", cmd_scope },
@@ -113,6 +113,13 @@ int remote_busy(void)
 int remote_open(void)
 {
     return cur->ops->session() != 0;
+}
+
+/* the command being run came over USB, the cable to the radio: the
+ * network console and the web page are other links (remote_add_link) */
+int remote_local(void)
+{
+    return cur == &links[0];
 }
 
 int remote_read(void *p, int n)

@@ -12,5 +12,8 @@ void rf_init(void);                     /* the power-on set-up: frames zero, DAC
 void rf_rx_path(int vrxs, int urxs);    /* RXS high, VRXS / URXS as given */
 void rf_frame(int which, const uint8_t *b);     /* RF_FRAME40: 5 bytes, RF_FRAME24: 3 */
 void rf_dac(int which, int channel, uint8_t value);     /* RF_DAC1 / RF_DAC2 */
+/* a frame or DAC word half clocked out (an interrupt that came in the
+ * middle of one must not start another: radio_tx_force_off) */
+int rf_busy(void);
 
 #endif
