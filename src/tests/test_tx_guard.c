@@ -194,6 +194,93 @@ static void keying(void)
     CHECK_STR(tx_guard_why_text(TXG_WHY_N), "?");
 }
 
+/* made-up drive tables (MIN 1 5 10 25 50 100 TUNE), not any radio's */
+static const uint8_t table_a[8] = { 0x20, 0x20, 0x34, 0x48, 0x68, 0x90, 0xC4, 0xC4 };
+static const uint8_t table_b[8] = { 0x10, 0x18, 0x30, 0x40, 0x70, 0xA0, 0xE0, 0xF0 };
+static const uint8_t table_odd[8] = { 0x10, 0x60, 0x30, 0x40, 0x50, 0x60, 0x70, 0x70 };   /* not rising */
+
+static void power(void)
+{
+    const uint8_t *tables[] = { table_a, table_b, table_odd };
+
+    tx_guard_init();
+    CHECK(TX_GUARD_POWER_MAX_PCT < 100);
+    CHECK_EQ(tx_guard_power(-5), 0);
+    CHECK_EQ(tx_guard_power(5), 5);
+    CHECK_EQ(tx_guard_power(100), TX_GUARD_POWER_MAX_PCT);
+
+    /* the table's own points, and straight lines between them */
+    CHECK_EQ(tx_guard_drive_of(table_a, 0), 0x20);
+    CHECK_EQ(tx_guard_drive_of(table_a, 10), 0x48);
+    CHECK_EQ(tx_guard_drive_of(table_a, 100), 0xC4);
+    CHECK_EQ(tx_guard_drive_of(table_a, 75), (0x90 + 0xC4) / 2);
+    CHECK_EQ(tx_guard_drive_of(0, 50), 0);
+
+    for (int k = 0; k < 3; k++) {
+        const uint8_t *t = tables[k];
+        uint8_t cap = tx_guard_drive_of(t, TX_GUARD_POWER_MAX_PCT);
+        int over = 0;
+
+        CHECK(cap < t[6] || t == table_odd);
+        /* every RF POWER, every drive by hand: never above the ceiling */
+        for (int pct = -10; pct <= 110; pct++)
+            if (tx_guard_drive_target(t, pct, -1) > cap)
+                over++;
+        for (int hand = 0; hand <= 0x1FF; hand++)
+            if (tx_guard_drive_target(t, 50, hand) > cap)
+                over++;
+        CHECK_EQ(over, 0);
+        CHECK_EQ(tx_guard_drive_target(t, 100, -1), cap);
+        CHECK_EQ(tx_guard_drive_target(t, 0, -1), t[0] < cap ? t[0] : cap);
+        CHECK_EQ(tx_guard_drive_target(t, 50, 0xFF), cap);
+        CHECK_EQ(tx_guard_drive_target(t, 50, 0x05), 0x05);       /* lower by hand: as asked */
+    }
+    /* in table_odd the 1 % point is above the 10 % one: still held there */
+    CHECK_EQ(tx_guard_drive_target(table_odd, 1, -1), 0x40);
+    CHECK_EQ(tx_guard_drive_target(0, 100, 0xFF), 0);             /* no table, no drive */
+
+    /* the ramp: one step a call up, at once down, never past the target */
+    {
+        uint8_t d = table_a[0], to = tx_guard_drive_target(table_a, 100, -1);
+        int calls = 0, past = 0;
+
+        while (d != to && calls < 1000) {
+            uint8_t n = tx_guard_slew(d, to);
+
+            if (n != d + 1 || n > to)
+                past++;
+            d = n;
+            calls++;
+        }
+        CHECK_EQ(past, 0);
+        CHECK_EQ(calls, to - table_a[0]);
+        CHECK_EQ(tx_guard_slew(to, table_a[0]), table_a[0]);
+        CHECK_EQ(tx_guard_slew(0xFF, 0xFF), 0xFF);
+        CHECK_EQ(tx_guard_slew(0, 0), 0);
+    }
+
+    /* the bias: the radio's own; by hand held near it; none where none */
+    CHECK_EQ(tx_guard_bias(0xB0, -1), 0xB0);
+    CHECK_EQ(tx_guard_bias(0xB0, 0x20), 0x20);
+    CHECK_EQ(tx_guard_bias(0xB0, 0xFF), 0xB0 + TX_GUARD_BIAS_MARGIN);
+    CHECK_EQ(tx_guard_bias(0xB0, 0xB0 + TX_GUARD_BIAS_MARGIN), 0xB0 + TX_GUARD_BIAS_MARGIN);
+    CHECK_EQ(tx_guard_bias(0xF8, 0xFF), 0xFF);
+    CHECK_EQ(tx_guard_bias(0, 0xC0), 0);
+    CHECK_EQ(tx_guard_bias(0, -1), 0);
+
+    /* expert mode: off at the start, on only from the local console */
+    CHECK(!tx_guard_expert());
+    CHECK_EQ(tx_guard_set_expert(1, 0), -1);
+    CHECK(!tx_guard_expert());
+    CHECK_EQ(tx_guard_set_expert(1, 1), 0);
+    CHECK(tx_guard_expert());
+    CHECK_EQ(tx_guard_set_expert(0, 0), 0);                     /* off from anywhere */
+    CHECK(!tx_guard_expert());
+    tx_guard_set_expert(1, 1);
+    tx_guard_init();
+    CHECK(!tx_guard_expert());
+}
+
 int main(void)
 {
     edges();
@@ -201,5 +288,6 @@ int main(void)
     modes();
     not_amateur();
     keying();
+    power();
     return check_done("test_tx_guard");
 }

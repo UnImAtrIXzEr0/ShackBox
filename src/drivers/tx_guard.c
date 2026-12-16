@@ -174,8 +174,79 @@ int tx_guard_feature(const char *what)
     return TXG_LOCKED;
 }
 
+/* ---------------------------------------------------------------- power */
+
+static volatile int expert;             /* RAM only: off at every start */
+
+int tx_guard_power(int pct)
+{
+    return pct < 0 ? 0 : pct > TX_GUARD_POWER_MAX_PCT ? TX_GUARD_POWER_MAX_PCT : pct;
+}
+
+uint8_t tx_guard_drive_of(const uint8_t *t, int pct)
+{
+    static const uint8_t at[7] = { 0, 1, 5, 10, 25, 50, 100 };
+    int i;
+
+    if (!t)
+        return 0;
+    if (pct <= 0)
+        return t[0];
+    if (pct >= 100)
+        return t[6];
+    for (i = 1; pct > at[i + 1]; i++)
+        ;
+    return (uint8_t)(t[i] + (t[i + 1] - t[i]) * (pct - at[i]) / (at[i + 1] - at[i]));
+}
+
+uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand)
+{
+    uint8_t cap, d;
+
+    if (!t)
+        return 0;
+    cap = tx_guard_drive_of(t, TX_GUARD_POWER_MAX_PCT);
+    if (by_hand >= 0)
+        d = (uint8_t)(by_hand > 0xFF ? 0xFF : by_hand);
+    else
+        d = tx_guard_drive_of(t, tx_guard_power(pct));
+    return d > cap ? cap : d;
+}
+
+uint8_t tx_guard_slew(uint8_t now, uint8_t target)
+{
+    if (target > now)
+        return (uint8_t)(now + 1);
+    return target;
+}
+
+uint8_t tx_guard_bias(uint8_t cal, int by_hand)
+{
+    int top = cal + TX_GUARD_BIAS_MARGIN;
+
+    if (!cal || by_hand < 0)
+        return cal;
+    if (top > 0xFF)
+        top = 0xFF;
+    return (uint8_t)(by_hand > top ? top : by_hand);
+}
+
+int tx_guard_set_expert(int on, int local)
+{
+    if (on && !local)
+        return -1;
+    expert = on != 0;
+    return 0;
+}
+
+int tx_guard_expert(void)
+{
+    return expert;
+}
+
 void tx_guard_init(void)
 {
+    expert = 0;
     note.seq = note.shown = 0;
     note.text[0] = 0;
 }

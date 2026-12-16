@@ -1543,25 +1543,13 @@ static int bias_group(int band)
 }
 
 /* The drive for @band at @pct percent: the power table's points, MIN for
- * 0 %, straight lines between them; radio_tx_drive instead when set */
+ * 0 %, straight lines between them; radio_tx_drive instead when set; never
+ * above the ceiling (tx_guard.h, TX_GUARD_POWER_MAX_PCT) */
 static uint8_t tx_drive_of(int band, int pct)
 {
-    static const uint8_t at[7] = { 0, 1, 5, 10, 25, 50, 100 };
-    int g = bias_group(band), i;
-    const uint8_t *p;
+    int g = bias_group(band);
 
-    if (radio_tx_drive >= 0)
-        return (uint8_t)radio_tx_drive;
-    if (g < 0)
-        return 0;
-    p = cal_power[g];
-    if (pct <= 0)
-        return p[0];
-    if (pct >= 100)
-        return p[6];
-    for (i = 1; pct > at[i + 1]; i++)
-        ;
-    return (uint8_t)(p[i] + (p[i + 1] - p[i]) * (pct - at[i]) / (at[i + 1] - at[i]));
+    return tx_guard_drive_target(g < 0 ? 0 : cal_power[g], pct, radio_tx_drive);
 }
 
 /* Po in mW from a FORL reading on @band: the Po table's points, straight
@@ -1669,12 +1657,9 @@ static void tx_bias_of(int band, uint8_t *f, uint8_t *d)
 {
     int g = bias_group(band);
 
-    *f = g < 0 ? 0 : cal_fidv[g];
-    *d = g < 0 ? 0 : cal_didv[g];
-    if (radio_tx_fidv >= 0)
-        *f = (uint8_t)radio_tx_fidv;
-    if (radio_tx_didv >= 0)
-        *d = (uint8_t)radio_tx_didv;
+    /* by hand (console "tx bias", expert mode) held near the radio's own */
+    *f = tx_guard_bias(g < 0 ? 0 : cal_fidv[g], radio_tx_fidv);
+    *d = tx_guard_bias(g < 0 ? 0 : cal_didv[g], radio_tx_didv);
 }
 volatile int radio_want_tx = -1;        /* seconds to transmit, 0 stop; -1 nothing asked */
 volatile int radio_tx_hold, radio_tx_end;       /* radio.h: a digital mode's terminator */
@@ -1749,7 +1734,12 @@ static void tx_on(void)
     }
     if (fm || dsp_from_sd)
         mic_word();
-    radio_tx.drive = tx_drive_of(band, radio_tx_power);
+    {   /* the drive from the MIN point up, a step a poll (tx_poll) */
+        int g = bias_group(band);
+        uint8_t to = tx_drive_of(band, radio_tx_power), min = g < 0 ? 0 : cal_power[g][0];
+
+        radio_tx.drive = min < to ? min : to;
+    }
     rf_dac(RF_DAC1, 0, radio_tx.drive);
     for (uint32_t t0 = ticks(); sub_tx_sent != 1 && ticks() - t0 < 100 * TICKS_PER_MS;)
         ;                               /* the gui task's turn (it runs above us) */
@@ -1963,6 +1953,14 @@ static int tx_poll(void)
     if (tx_cut) {                       /* a guard stopped it: no tail */
         radio_tx.until = now;
         radio_tx_hold = 0;
+    }
+    {   /* the drive toward its target, one step a poll (tx_guard_slew) */
+        uint8_t d = tx_guard_slew(radio_tx.drive, tx_drive_of(radio.band, radio_tx_power));
+
+        if (d != radio_tx.drive) {
+            rf_dac(RF_DAC1, 0, d);
+            radio_tx.drive = d;
+        }
     }
     if (radio_mic_gain != mic_sent && (radio.mode == RADIO_FM || dsp_from_sd))
         mic_word();                     /* MIC GAIN turned while transmitting */
