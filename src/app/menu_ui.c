@@ -1215,11 +1215,15 @@ int menu_ui_input(const struct input_event *e)
 {
     if (pg.at == P_NONE)
         return 0;
-    if (ui_popup_is_open() && pg.at == P_MYST) {        /* the entry over My Station */
-        if (e->type == INPUT_KEY && e->value && e->id == KEY_EXIT)
+    /* a popup over the page (the FUNCTION key's, My Station's entry):
+     * EXIT closes it first, the page stays */
+    if (ui_popup_is_open() && e->type == INPUT_KEY && e->id == KEY_EXIT) {
+        if (e->value)
             ui_popup_close();
         return 1;
     }
+    if (ui_popup_is_open() && pg.at == P_MYST)          /* the entry: the rest is its */
+        return 1;
     if (e->type == INPUT_DIAL && e->id == DIAL_MAIN) {
         static int counts;              /* a step a detent (4 counts) */
 
