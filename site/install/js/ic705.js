@@ -217,7 +217,7 @@ export async function checkPackage(name, data, opts = {}) {
     ...Object.entries(untested).map(([k, v]) => `${v.name} (SHA-256 ${k.slice(0, 16)}..., untested)`)].join(', ');
   throw new SetupError(`${name}: not a package version ShackBox setup knows (SHA-256 ${digest}). It knows only: ` +
     `${names}. A newer or older Icom version has not been checked with ShackBox's boot hook, and a wrong hook ` +
-    `can leave a radio that does not start. Use 705E140.dat from Icom's site, or wait for a ShackBox release ` +
+    `can leave a radio that does not start. Use version 1.40 from Icom's site (705E140.dat for export radios, 705J140.dat for Japanese radios), or wait for a ShackBox release ` +
     `that lists your version`);
 }
 

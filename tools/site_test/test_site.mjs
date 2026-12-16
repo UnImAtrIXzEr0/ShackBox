@@ -180,6 +180,7 @@ ok(P.packageRegion('x.dat', enc('D\0wU????????????')) === null, 'no region');
   await refuses(() => P.checkPackage('a.dat', big, opts), 'not an Icom IC-705 update package', 'not a package');
   await refuses(() => P.checkPackage('a.dat', damaged, opts), 'damaged', 'damaged');
   await refuses(() => P.checkPackage('a.dat', fake.data, { ...opts, known: {} }), 'not a package version ShackBox setup knows', 'unknown version');
+  await refuses(() => P.checkPackage('a.dat', fake.data, { ...opts, known: {} }), '705E140.dat for export radios, 705J140.dat for Japanese radios', 'unknown version: advice for both regions');
   await refuses(() => P.checkPackage('a.dat', fake.data, { stockMd5, mainSize: MAIN }), 'It knows only: 705E140.dat',
     'unknown to the real list');
 

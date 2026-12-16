@@ -233,10 +233,11 @@ def main():
                 ("too small", b"D\x00wU" + bytes(1000), "bytes; Icom's IC-705 package is about 12 MB"),
                 ("not a package", b"PK\x03\x04" + bytes(2 * 1024 * 1024), "not an Icom IC-705 update package"),
                 ("damaged", fake.data[:5000] + bytes([fake.data[5000] ^ 1]) + fake.data[5001:], "damaged"),
-                ("unknown version", fake.data, "not a package version ShackBox setup knows")]:
+                ("unknown version", fake.data, "not a package version ShackBox setup knows"),
+                ("unknown version: advice for both regions", fake.data, "705E140.dat for export radios, 705J140.dat for Japanese radios")]:
             p = write(root / "bad" / (what.replace(" ", "_") + ".dat"), blob)
             try:
-                S.check_package(p, tools, known=known if what != "unknown version" else {})
+                S.check_package(p, tools, known={} if what.startswith("unknown version") else known)
                 ok(False, "%s: refused" % what)
             except S.SetupError as e:
                 ok(expect in str(e), "%s: refused with '%s': %s" % (what, expect, e))
