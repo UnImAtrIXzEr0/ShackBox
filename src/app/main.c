@@ -47,6 +47,7 @@
 #include "call_log.h"
 #include "memory.h"
 #include "mpad.h"
+#include "dtmf.h"
 #include "sdcard.h"
 #include "audio_ui.h"
 #include "rec.h"
@@ -308,6 +309,7 @@ void app_switch_off(void)
         wifi_file_poll();               /* a Wi-Fi change not yet on the card */
         memory_flush();                 /* a memory channel just written */
         mpad_flush();                   /* ... or a memo */
+        dtmf_flush();                   /* ... or a DTMF channel */
         rec_flush();                    /* a recording: ended and kept */
     }
     for (int i = 0; i < LCD_W * LCD_H; i++)
@@ -325,6 +327,7 @@ void app_leaving(void)
     wifi_file_poll();
     memory_flush();
     mpad_flush();
+    dtmf_flush();
     rec_flush();
 }
 
@@ -444,6 +447,7 @@ static void card_ready(void)
     wifi_file_load();
     memory_load();
     mpad_load();
+    dtmf_load();                        /* MENU > DTMF (dtmf.h) */
 }
 
 /* the remote task's turn, as the card's owner: ID lookups, the RX HISTORY */
@@ -454,6 +458,7 @@ static void card_poll(void)
     wifi_file_poll();
     memory_poll();
     mpad_poll();
+    dtmf_poll();
     sdcard_poll();                      /* SET > SD Card's jobs */
     rec_poll();                         /* MENU > RECORD: the recording to the card */
 }
