@@ -34,6 +34,21 @@ uint32_t sbx_wsprrx_seconds(void);
 int      sbx_wsprrx_finish(void);                       /* number of spots; -1 area not held */
 int      sbx_wsprrx_spot(int i, struct sbx_wsprrx_spot *out);   /* 0, or -1 */
 
+/* MarsChat frames heard in the slot (shackbox_marschat.h): kept apart from
+ * the spots by sbx_wsprrx_finish. A decode that passes MarsChat's check is
+ * MarsChat even if it would unpack as WSPR (about 1 real WSPR message in
+ * 350 does). */
+struct sbx_wsprrx_frame {
+    uint8_t  bits[7];       /* the 50 bits, the first sent the top of bits[0] */
+    uint8_t  pad;
+    int32_t  freq_dhz;
+    int16_t  dt_ds;
+    int16_t  snr_db;
+};
+
+int      sbx_wsprrx_mc_count(void);
+int      sbx_wsprrx_mc_frame(int i, struct sbx_wsprrx_frame *out);  /* 0, or -1 */
+
 #ifdef __cplusplus
 }
 #endif

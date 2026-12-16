@@ -35,6 +35,7 @@ pub mod log_if;
 pub mod map_if;
 pub mod rxmode_if;
 pub mod wsprrx_if;
+pub mod marschat_if;
 pub mod vara_rx_if;
 pub mod ft4_if;
 pub mod ft8_if;
@@ -512,6 +513,7 @@ mod abi_guard {
             include_str!("map_if.rs"),
             include_str!("rxmode_if.rs"),
             include_str!("wsprrx_if.rs"),
+            include_str!("marschat_if.rs"),
             include_str!("vara_rx_if.rs"),
             include_str!("ft4_if.rs"),
             include_str!("ft8_if.rs"),
@@ -560,6 +562,7 @@ mod abi_guard {
             include_str!("../include/shackbox_map.h"),
             include_str!("../include/shackbox_rxmode.h"),
             include_str!("../include/shackbox_wsprrx.h"),
+            include_str!("../include/shackbox_marschat.h"),
             include_str!("../include/shackbox_vara_rx.h"),
             include_str!("../include/shackbox_ft4.h"),
             include_str!("../include/shackbox_ft8.h"),

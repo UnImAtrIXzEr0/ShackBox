@@ -8,12 +8,15 @@
 use core::cell::UnsafeCell;
 use core::ffi::c_int;
 use crate::rxmode_if;
-use wspr::rx::{Spot, MAX_SPOTS};
+use wspr::rx::{RawSpot, Spot, MAX_SPOTS};
 
-/// The last slot's spots (the receiver is in the shared work area).
+/// The last slot's spots and MarsChat frames (the receiver is in the
+/// shared work area).
 struct Inner {
     spots: [Option<Spot>; MAX_SPOTS],
     n: usize,
+    mc: [Option<RawSpot>; MAX_SPOTS],
+    n_mc: usize,
 }
 
 struct Global(UnsafeCell<Inner>);
@@ -23,6 +26,8 @@ unsafe impl Sync for Global {}
 static G: Global = Global(UnsafeCell::new(Inner {
     spots: [None; MAX_SPOTS],
     n: 0,
+    mc: [None; MAX_SPOTS],
+    n_mc: 0,
 }));
 
 fn st() -> &'static mut Inner {
@@ -56,6 +61,8 @@ pub extern "C" fn sbx_wsprrx_start() -> c_int {
     let s = st();
     s.spots = [None; MAX_SPOTS];
     s.n = 0;
+    s.mc = [None; MAX_SPOTS];
+    s.n_mc = 0;
     match rxmode_if::wspr() {
         Some(rx) => {
             rx.start();
@@ -90,21 +97,85 @@ pub extern "C" fn sbx_wsprrx_seconds() -> u32 {
 }
 
 /// Decode what has been heard (takes a second or two of CPU on the ARM:
-/// call from a low-priority task). Returns the number of spots, 0 if the
-/// slot was too short, -1 if WSPR does not hold the work area.
+/// call from a low-priority task). Returns the number of WSPR spots, 0 if
+/// the slot was too short, -1 if WSPR does not hold the work area.
+///
+/// MarsChat frames (the text chat sent as WSPR, `shackbox_marschat.h`)
+/// heard in the slot are kept apart: `sbx_wsprrx_mc_count` and
+/// `sbx_wsprrx_mc_frame`. A decode that passes MarsChat's check is
+/// MarsChat, not a spot, even if it would also unpack as a WSPR message
+/// (about 1 real WSPR message in 350 does; MarsChat's document says so).
 #[no_mangle]
 pub extern "C" fn sbx_wsprrx_finish() -> c_int {
     let s = st();
-    let mut out = [None; MAX_SPOTS];
+    s.spots = [None; MAX_SPOTS];
+    s.n = 0;
+    s.mc = [None; MAX_SPOTS];
+    s.n_mc = 0;
     let Some(rx) = rxmode_if::wspr() else {
-        s.spots = out;
-        s.n = 0;
         return -1;
     };
-    let n = rx.finish(&mut out);
-    s.spots = out;
-    s.n = n;
-    n as c_int
+    let mut raw = [None; MAX_SPOTS];
+    let n = rx.finish_raw(
+        |p| marschat::frame::is_marschat(p.bits()) || wspr::unpack(p).is_some(),
+        &mut raw,
+    );
+    for r in raw.iter().take(n).flatten() {
+        if marschat::frame::is_marschat(r.packed.bits()) {
+            s.mc[s.n_mc] = Some(*r);
+            s.n_mc += 1;
+        } else if let Some(message) = wspr::unpack(r.packed) {
+            s.spots[s.n] = Some(Spot {
+                message,
+                freq_hz: r.freq_hz,
+                dt_s: r.dt_s,
+                snr_db: r.snr_db,
+            });
+            s.n += 1;
+        }
+    }
+    s.n as c_int
+}
+
+/// A MarsChat frame as the WSPR receiver heard it.
+#[repr(C)]
+pub struct RxFrame {
+    /// The 50 bits, the first sent the top bit of `bits[0]`; the low 6
+    /// bits of `bits[6]` are 0 (the layout `sbx_marschat_heard` takes).
+    pub bits: [u8; 7],
+    pub _pad: u8,
+    /// As `RxSpot`.
+    pub freq_dhz: i32,
+    pub dt_ds: i16,
+    pub snr_db: i16,
+}
+
+/// MarsChat frames of the last `finish` (of any version: give each to
+/// `sbx_marschat_heard`, which keeps version 1's).
+#[no_mangle]
+pub extern "C" fn sbx_wsprrx_mc_count() -> c_int {
+    st().n_mc as c_int
+}
+
+/// MarsChat frame `i` of the last `finish`. 0, or -1 if there is none.
+///
+/// # Safety
+/// `out` is valid for one write.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_wsprrx_mc_frame(i: c_int, out: *mut RxFrame) -> c_int {
+    let s = st();
+    let (Some(o), true) = (unsafe { out.as_mut() }, i >= 0 && (i as usize) < s.n_mc) else {
+        return -1;
+    };
+    let Some(r) = s.mc[i as usize] else {
+        return -1;
+    };
+    o.bits = marschat::frame::to_bytes(r.packed.bits());
+    o._pad = 0;
+    o.freq_dhz = (r.freq_hz * 10.0) as i32;
+    o.dt_ds = (r.dt_s * 10.0) as i16;
+    o.snr_db = (r.snr_db + if r.snr_db < 0.0 { -0.5 } else { 0.5 }) as i16;
+    0
 }
 
 /// Spot `i` of the last `finish`. 0, or -1 if there is none.
@@ -141,13 +212,19 @@ mod tests {
     fn a_slot_of_audio_comes_out_as_integer_spots() {
         // A clean WSPR signal built here from the encoder.
         let sym = wspr::symbols("W1BAW", "FN42", 37).unwrap();
+        // And a MarsChat beacon frame, "HI", at 1440 Hz.
+        let head = (1u64 << 49) | ((8u64 << 24 | 9 << 18) << 8);
+        let mc = head | marschat::frame::crc_of(head) as u64;
+        let mc_sym = wspr::encode(wspr::Packed::from_bits(mc));
         let mut audio = vec![0i16; 120 * 12_000];
-        let mut phase = 0.0f64;
-        for (i, &t) in sym.iter().enumerate() {
-            let f = 1500.0 + t as f64 * 12_000.0 / 8192.0;
-            for n in 0..8192 {
-                audio[12_000 + i * 8192 + n] = (3000.0 * phase.sin()) as i16;
-                phase += 2.0 * std::f64::consts::PI * f / 12_000.0;
+        for (sym, base) in [(sym, 1500.0), (mc_sym, 1440.0)] {
+            let mut phase = 0.0f64;
+            for (i, &t) in sym.iter().enumerate() {
+                let f = base + t as f64 * 12_000.0 / 8192.0;
+                for n in 0..8192 {
+                    audio[12_000 + i * 8192 + n] += (3000.0 * phase.sin()) as i16;
+                    phase += 2.0 * std::f64::consts::PI * f / 12_000.0;
+                }
             }
         }
         let _g = rxmode_if::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -181,6 +258,15 @@ mod tests {
                 assert!(sp.dt_ds.abs() <= 3, "{}", sp.dt_ds);
                 assert_eq!(unsafe { sbx_wsprrx_spot(1, sp_ptr()) }, -1);
                 assert_eq!(unsafe { sbx_wsprrx_spot(-1, sp_ptr()) }, -1);
+                // The MarsChat frame apart, as heard, and taken as such.
+                assert_eq!(sbx_wsprrx_mc_count(), 1);
+                let mut fr = core::mem::MaybeUninit::<RxFrame>::uninit();
+                assert_eq!(unsafe { sbx_wsprrx_mc_frame(0, fr.as_mut_ptr()) }, 0);
+                let fr = unsafe { fr.assume_init() };
+                assert_eq!(fr.bits, marschat::frame::to_bytes(mc));
+                assert!((fr.freq_dhz - 14_400).abs() <= 10, "{}", fr.freq_dhz);
+                assert_eq!(unsafe { sbx_wsprrx_mc_frame(1, core::ptr::NonNull::dangling().as_ptr()) }, -1);
+                assert_eq!(unsafe { crate::marschat_if::sbx_marschat_classify(fr.bits.as_ptr()) }, 1);
                 assert_eq!(rxmode_if::sbx_rxmode_release(rxmode_if::SBX_RXMODE_WSPR), 0);
             })
             .unwrap()
