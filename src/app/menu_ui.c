@@ -1250,6 +1250,8 @@ int menu_ui_input(const struct input_event *e)
                 dvmode_ui_dial(counts / 4);
             else if (pg.at == P_PIC)
                 pic_ui_dial(counts / 4);
+            else if (pg.at == P_BT)
+                bt_ui_dial(counts / 4);         /* the paired list, past three */
             else if (IS_LIST(pg.at))
                 list_move(counts / 4);
         }
