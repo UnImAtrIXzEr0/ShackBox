@@ -6,7 +6,8 @@
  *
  *   MAIN dial      a step a detent (4 counts): with TS on the mode's TS
  *                  (SSB, CW, RTTY, AM 1 kHz, FM 20 kHz, WFM 100 kHz at
- *                  first), with TS off 10 Hz (100 Hz turned fast). Past the
+ *                  first), with TS off 10 Hz (100 Hz turned fast, SET >
+ *                  Function > MAIN Dial Auto TS). Past the
  *                  end of what the radio covers it goes on at the next part
  *                  it covers (30 MHz -> 74.8 MHz), and the front end follows.
  *   kHz digits     a touch: TS on/off; held: the TS popup, the mode's step
@@ -358,8 +359,17 @@ static uint32_t covered(uint32_t hz, int up)
     return 0;                           /* below 30 kHz, above 470 MHz */
 }
 
-/* @cycles detents of the MAIN dial. SSB, CW and RTTY go ten times faster
- * when the detents come less than 40 ms apart. The frequency stays on the
+/* SET > Function > MAIN Dial Auto TS: 1 ON (as at first) */
+static int dial_auto_ts(void)
+{
+    struct settings s;
+
+    settings_get(&s);
+    return !s.dial_fast_off;
+}
+
+/* @cycles detents of the MAIN dial. With TS off and MAIN Dial Auto TS on,
+ * it goes ten times faster when the detents come less than 40 ms apart. The frequency stays on the
  * step's grid; if the mode cannot go on where it lands (WFM past 108 MHz),
  * the band's own mode takes over. */
 static void tune_by(int cycles)
@@ -372,7 +382,7 @@ static void tune_by(int cycles)
 
     if (!cycles || !radio.rx)
         return;
-    to = step_from(hz, cycles, mode, step == 10 && now - last < pdMS_TO_TICKS(40));
+    to = step_from(hz, cycles, mode, step == 10 && now - last < pdMS_TO_TICKS(40) && dial_auto_ts());
     last = now;
     if (to < 0)
         return;

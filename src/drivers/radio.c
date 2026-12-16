@@ -22,6 +22,7 @@
 #include "lib.h"
 #include "log.h"
 #include "pins.h"
+#include "passband.h"
 #include "radio.h"
 #include "rf.h"
 #include "scope_rx.h"
@@ -205,6 +206,11 @@ static void bt_audio_words(void)
 int radio_af_is_bt(void)
 {
     return bt_out_sent == 2;
+}
+
+int radio_audio_route(void)
+{
+    return bt_out_sent;
 }
 
 void radio_init(void)
@@ -768,10 +774,21 @@ static uint32_t func_word(int mode)
     return 0x00400006 | dd << 8;
 }
 
-/* the filter's 20/21 word, then 22 (FM-N for FM's FIL2 and FIL3) */
+/* SET > Tone Control/TBW's SSB RX HPF / LPF, Hz (0 OFF; passband.h) */
+volatile int radio_ssb_hpf, radio_ssb_lpf;
+volatile int radio_want_passband;
+uint32_t radio_passband;
+
+/* the filter's 20/21 word (in SSB with the HPF / LPF), then 22 (FM-N for
+ * FM's FIL2 and FIL3) */
 static void filter_words(int mode, int f)
 {
-    cmd(modes[mode].filter[f]);
+    uint32_t w = modes[mode].filter[f];
+
+    if (mode == RADIO_LSB || mode == RADIO_USB)
+        w = passband_word(w, radio_ssb_hpf, radio_ssb_lpf);
+    cmd(w);
+    radio_passband = w;
     cmd(f && modes[mode].code_narrow ? modes[mode].code_narrow : modes[mode].code);
 }
 
@@ -786,10 +803,12 @@ static void mode_words(int mode, int band)
     if (modes[mode].dem)
         cmd(func_word(mode));
     cmd(modes[mode].bfo);
-    if (f >= 0)
+    if (f >= 0) {
         filter_words(mode, f);
-    else
+    } else {
         cmd(modes[mode].code);
+        radio_passband = 0;
+    }
     if (modes[mode].w42)
         cmd(modes[mode].w42);
     if (RADIO_MODE_DV(mode))
@@ -1991,6 +2010,17 @@ void radio_poll(void)
         radio_want_rit_on = -1;
         radio_want_rit = RADIO_RIT_NONE;
         radio_rit(on, hz != RADIO_RIT_NONE ? hz : radio.rit);
+    }
+    /* SSB RX HPF / LPF changed: SSB's passband again */
+    if (radio_want_passband) {
+        int mode = radio.mode, f = filter_of(mode);
+
+        radio_want_passband = 0;
+        if (radio.rx && (mode == RADIO_LSB || mode == RADIO_USB) && f >= 0) {
+            cmd(0x01845E51);            /* muted while the DSP changes, as radio_filter() */
+            filter_words(mode, f);
+            cmd(audio_word(radio.squelch_open));
+        }
     }
     /* filter, AGC, P.AMP, NB/NR/notch: taken once, then -1 again */
     if ((v = radio_want_filter) >= 0) {

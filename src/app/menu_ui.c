@@ -6,8 +6,10 @@
  * look (theme.h). The tiles' pictures are ours: a few lines each. */
 #include "FreeRTOS.h"
 #include "task.h"
+#include "apo.h"
 #include "call_ui.h"
 #include "dials.h"
+#include "gps.h"
 #include "gps_ui.h"
 #include "radio.h"
 #include "refcal_ui.h"
@@ -28,11 +30,14 @@
 #include "swr_ui.h"
 #include "log_ui.h"
 #include "station_ui.h"
+#include "conn_ui.h"
+#include "tone_ui.h"
 #include "keys.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "settings.h"
 #include "theme.h"
+#include "timeset.h"
 
 #define TOP      23                     /* under the status bar */
 #define BAR_H    22                     /* the title bar */
@@ -266,8 +271,8 @@ static const struct tile_def menu_tiles[2][10] = {
 };
 
 /* stock's SET groups, in its order; of their settings only Function's
- * REF Adjust (P_FUNC, P_REF), Time Set's UTC offset (P_TIME) and WLAN Set
- * (P_WLAN) and the groups in set_page[] are here yet; Battery (P_BATT) is ours */
+ * (P_FUNC, P_REF), Time Set's (P_TIME) and the groups in set_page[] are
+ * here yet, each with stock's other items greyed; Battery (P_BATT) is ours */
 static const char *const set_groups[] = {
     "Tone Control/TBW", "Function", "My Station", "DV Set", "DV Repeater Monitor Set", "QSO/RX Log",
     "Connectors", "Display", "Time Set", "Bluetooth Set", "WLAN Set", "SD Card", "Others",
@@ -285,6 +290,20 @@ static const char *const set_groups[] = {
 #define SET_SD 11                       /* "SD Card": its page (P_SD, sdcard_ui.c) */
 #define SET_LOG 5                       /* "QSO/RX Log": its page (P_LOG, log_ui.c) */
 #define SET_STATION 2                   /* "My Station": its page (P_STATION, station_ui.c) */
+#define SET_CONN 6                      /* "Connectors": its page (P_CONN, conn_ui.c) */
+#define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
+
+/* FUNCTION's rows */
+enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_N };
+/* stock's rows this firmware has nothing behind yet: greyed */
+static const char *const func_not_yet[] = {
+    [F_BEEP] = "Beep Level",            /* no beep sound is made */
+    [F_CAPTURE] = "Screen Capture",     /* the console's screenshots only */
+};
+
+/* TIME SET's rows: the offset, then what the clock is now (the GPS's
+ * time: no clock chip of its own; timeset.h) */
+enum { T_OFFSET, T_DATE, T_UTC, T_LOCAL, T_SYNC, T_NTP, T_N };
 
 /* the QUICK MENU's items */
 enum { Q_HISTORY, Q_CALL, Q_N };
@@ -292,7 +311,7 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 /* ------------------------------------------------------------ the pages */
 
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
-            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION };
+            P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY, P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN };
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC || (p) == P_DIGI)
 
@@ -310,6 +329,8 @@ static const struct { const char *name, *what; enum page page; } digi_modes[] = 
 static const struct { int group; enum page page; } set_pages[] = {
     { SET_WLAN, P_WLAN }, { SET_BATT, P_BATT }, { SET_BT, P_BT }, { SET_OTHERS, P_OTHERS }, { SET_DISP, P_DISP }, { SET_SD, P_SD },
     { SET_LOG, P_LOG }, { SET_STATION, P_STATION },
+    { SET_CONN, P_CONN },
+    { SET_TONE, P_TONE },
 };
 
 static enum page set_page(int group)
@@ -593,6 +614,18 @@ static void build_station(void)
     station_ui_build(pg.root, BAR_H, wlan_exit);        /* its return: back to SET */
 }
 
+static void build_tone(void)
+{
+    pg.root = frame(0, "TONE CONTROL/TBW");
+    tone_ui_build(pg.root, BAR_H, wlan_exit);           /* its return: back to SET */
+}
+
+static void build_conn(void)
+{
+    pg.root = frame(0, "CONNECTORS");
+    conn_ui_build(pg.root, BAR_H, wlan_exit);           /* its return: back to SET */
+}
+
 static void build_batt(void)
 {
     pg.root = frame(0, "BATTERY");
@@ -637,6 +670,7 @@ static void build_menu(int second)
 
 static void list_move(int by)
 {
+    pg.edit = 0;                        /* TIME SET: off the offset, it stops */
     pg.sel += by;
     if (pg.sel >= pg.n)
         pg.sel = pg.n - 1;
@@ -651,16 +685,78 @@ static const char *quick_name(int i)
     return i == Q_HISTORY ? "RX History" : "Call Display";
 }
 
+/* FUNCTION's row @i: its name, its value into @t; 1 when it is greyed */
+static int func_row(int i, const char **name, char *t, int size)
+{
+    struct settings s;
+
+    settings_get(&s);
+    switch (i) {
+    case F_REF:
+        *name = "REF Adjust";           /* the reference's trim */
+        lv_snprintf(t, size, "%03X", radio_ref);
+        return 0;
+    case F_AUTO_TS:                     /* TS off: ten times faster turned fast (radio_ui.c) */
+        *name = "MAIN Dial Auto TS";
+        lv_snprintf(t, size, "%s", s.dial_fast_off ? "OFF" : "ON");
+        return 0;
+    case F_APO:                         /* no input that long: off, as the POWER key (apo.h) */
+        *name = "Auto Power OFF";
+        if (apo_min)
+            lv_snprintf(t, size, "%d min", apo_min);
+        else
+            lv_snprintf(t, size, "OFF");
+        return 0;
+    default:
+        *name = i < F_N ? func_not_yet[i] : "";
+        lv_snprintf(t, size, "not yet");
+        return 1;
+    }
+}
+
+/* FUNCTION's row @i chosen: its page, the next value, or "not yet" */
+static void func_open(int i)
+{
+    struct settings s;
+
+    settings_get(&s);
+    switch (i) {
+    case F_REF:
+        want(P_REF);
+        break;
+    case F_AUTO_TS:
+        s.dial_fast_off = !s.dial_fast_off;
+        settings_set(&s);
+        break;
+    case F_APO:
+        apo_min = apo_next(apo_min);
+        s.apo_min = (uint8_t)apo_min;
+        settings_set(&s);
+        break;
+    default:
+        if (i < F_N) {
+            char t[40];
+
+            lv_snprintf(t, sizeof t, "%s: not yet", func_not_yet[i]);
+            menu_ui_note(t);
+        }
+        break;
+    }
+}
+
 static void list_open(int i)
 {
     char t[48];
 
-    if (pg.at == P_TIME) {              /* UTC Offset: the MAIN dial changes it, or stops */
-        pg.edit = !pg.edit;
+    if (pg.at == P_TIME) {
+        if (i == T_OFFSET)              /* UTC Offset: the MAIN dial changes it, or stops */
+            pg.edit = !pg.edit;
+        else if (i == T_NTP)
+            menu_ui_note("NTP Function: not yet");
         return;
     }
-    if (pg.at == P_FUNC) {              /* REF Adjust */
-        want(P_REF);
+    if (pg.at == P_FUNC) {
+        func_open(i);
         return;
     }
     if (pg.at == P_DIGI) {
@@ -700,10 +796,12 @@ static void on_row(lv_event_t *e)
 
     if (i >= pg.n)
         return;
-    if (i == pg.sel)
+    if (i == pg.sel) {
         list_open(i);                   /* a second touch opens it */
-    else
+    } else {
         pg.sel = i;
+        pg.edit = 0;
+    }
 }
 
 static void on_up(lv_event_t *e)
@@ -726,7 +824,8 @@ static void build_list(enum page p)
     pg.list_x = x;
     pg.root = frame(x, p == P_QUICK ? "QUICK MENU" : p == P_TIME ? "TIME SET"
                        : p == P_FUNC ? "FUNCTION" : p == P_DIGI ? "DIGITAL" : "SET");
-    pg.n = p == P_QUICK ? (pg.dv ? Q_N : 0) : p == P_TIME || p == P_FUNC ? 1 : p == P_DIGI ? N_DIGI : N_SET;
+    pg.n = p == P_QUICK ? (pg.dv ? Q_N : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
+           : p == P_DIGI ? N_DIGI : N_SET;
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b = ui_box(pg.root, 0, BAR_H + r * rh, w, rh);
 
@@ -780,23 +879,41 @@ static void offset_move(int steps)
     settings_set(&s);
 }
 
+/* TIME SET's row @i: its name, its value into @t; 1 when it is greyed */
+static int time_row(int i, const char **name, char *t, int size)
+{
+    static const char *const names[T_N] = {
+        "UTC Offset", "Date (UTC)", "Time (UTC)", "Local Time", "GPS Time Sync", "NTP Function",
+    };
+    uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;  /* as gps.c's */
+
+    *name = i >= 0 && i < T_N ? names[i] : "";
+    switch (i) {
+    case T_OFFSET: offset_text(t, size, utc_offset()); return 0;
+    case T_DATE:   timeset_date(t, size, &gps, now); return 0;
+    case T_UTC:    timeset_utc(t, size, &gps, now); return 0;
+    case T_LOCAL:  timeset_local(t, size, &gps, now, utc_offset()); return 0;
+    case T_SYNC:   timeset_sync(t, size, &gps, now); return 0;
+    default:       lv_snprintf(t, size, "not yet"); return 1;     /* NTP: Wi-Fi has none yet */
+    }
+}
+
 static void list_update(void)
 {
-    char t[16];
+    char t[32];
     int pages = (pg.n + ROWS - 1) / ROWS, h = LV_VER_RES - TOP - BAR_H;
 
     for (int r = 0; r < ROWS; r++) {
         int i = pg.top + r;
         const char *name = "", *value = "";
+        int grey = 0, editing;
 
         if (i < pg.n) {
             if (pg.at == P_TIME) {
-                name = "UTC Offset";
-                offset_text(t, sizeof t, utc_offset());
+                grey = time_row(i, &name, t, sizeof t);
                 value = t;
             } else if (pg.at == P_FUNC) {
-                name = "REF Adjust";    /* the reference's trim */
-                lv_snprintf(t, sizeof t, "%03X", radio_ref);
+                grey = func_row(i, &name, t, sizeof t);
                 value = t;
             } else if (pg.at == P_SET) {
                 name = set_groups[i];
@@ -812,9 +929,10 @@ static void list_update(void)
             name = "Nothing for this mode yet";
         }
         lv_label_set_text(pg.row_text[r], name);
-        lv_obj_set_style_text_color(pg.row_text[r], ui_c(i < pg.n ? UI_FG : UI_DIM), 0);
+        lv_obj_set_style_text_color(pg.row_text[r], ui_c(grey ? UI_FAINT : i < pg.n ? UI_FG : UI_DIM), 0);
         lv_label_set_text(pg.row_value[r], value);
-        lv_obj_set_style_text_color(pg.row_value[r], ui_c(pg.at == P_TIME && pg.edit ? UI_AMBER : UI_CYAN), 0);
+        editing = pg.at == P_TIME && pg.edit && i == T_OFFSET;
+        lv_obj_set_style_text_color(pg.row_value[r], ui_c(grey ? UI_FAINT : editing ? UI_AMBER : UI_CYAN), 0);
         lv_obj_set_style_bg_opa(pg.row[r], i == pg.sel && i < pg.n ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     }
     if (pages < 1)
@@ -965,6 +1083,10 @@ void menu_ui_update(int dv)
             display_ui_closed();
         if (pg.at == P_SD)
             sdcard_ui_closed();
+        if (pg.at == P_CONN)
+            conn_ui_closed();
+        if (pg.at == P_TONE)
+            tone_ui_closed();
         if (pg.at == P_MEM)
             memory_ui_closed();
         if (pg.at == P_SCAN)
@@ -1012,6 +1134,10 @@ void menu_ui_update(int dv)
                 build_disp();
             else if (pg.at == P_SD)
                 build_sd();
+            else if (pg.at == P_CONN)
+                build_conn();
+            else if (pg.at == P_TONE)
+                build_tone();
             else if (pg.at == P_MEM)
                 build_mem();
             else if (pg.at == P_SCAN)
@@ -1058,6 +1184,10 @@ void menu_ui_update(int dv)
         display_ui_update();
     if (pg.at == P_SD)
         sdcard_ui_update();
+    if (pg.at == P_CONN)
+        conn_ui_update();
+    if (pg.at == P_TONE)
+        tone_ui_update();
     if (pg.at == P_MEM)
         memory_ui_update();
     if (pg.at == P_SCAN)

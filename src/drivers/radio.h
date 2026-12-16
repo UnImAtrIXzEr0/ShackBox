@@ -73,6 +73,9 @@ void radio_volume(int v);               /* AF gain 0..255 */
  * while the headset alone has the audio (radio_af_is_bt). */
 void radio_bt_volume(int v);
 int radio_af_is_bt(void);               /* 1: the AF knob is the headset's (any task) */
+/* where the receive audio goes, as the DSP was last told (word 77): 1
+ * speaker, 2 headset, 3 both; -1 not told yet (any task) */
+int radio_audio_route(void);
 void radio_rf_gain(int v);              /* RF gain 0..255 */
 /* from the task that owns RSPI3; other tasks: the radio_want_ below */
 void radio_filter(int f);               /* FIL1..3 as 0..2, kept per mode */
@@ -197,6 +200,14 @@ void radio_scope_span(int khz);
 void radio_scope_fix(int fix);          /* CENTER (0) or FIX (1); the RSPI3 task */
 /* the window's centre for a station at @hz, with the span and mode now */
 uint32_t radio_scope_centre(uint32_t hz);
+
+/* SET > Tone Control/TBW: SSB's RX HPF and LPF, Hz, 0 OFF (passband.h);
+ * any task sets them, then radio_want_passband = 1 and radio_poll() sends
+ * the passband again. radio_passband: the 20/21 word last sent (0 none),
+ * for reading back what the DSP has. */
+extern volatile int radio_ssb_hpf, radio_ssb_lpf;
+extern volatile int radio_want_passband;
+extern uint32_t radio_passband;
 
 /* the reference oscillator's trim, 0..0x1FF (radio.c, REFV) */
 extern int radio_ref;
