@@ -1,0 +1,230 @@
+/* What the world map plots: see world_feed.h */
+#include "FreeRTOS.h"
+#include "task.h"
+#include "lvgl.h"
+#include "aprs_rx.h"
+#include "call_log.h"
+#include "ft8_rx.h"
+#include "ft8_view.h"
+#include "ids.h"
+#include "maiden.h"
+#include "prefix.h"
+#include "settings.h"
+#include "world_feed.h"
+#include "wspr_rx.h"
+
+#define PENDING   4                     /* DMR / P25 IDs waiting for IDS.BIN */
+#define PENDING_S 20                    /* given up after this long */
+
+static struct wst_list list;
+static struct world_dv dv[WORLD_DV_RECENT];
+static int dv_n;
+static uint32_t ft8_seen, wspr_seen, aprs_seen, log_seq, log_at = 0xFFFFFFFFu;
+static struct {
+    uint32_t id, at_s;
+    uint8_t mode;
+} pending[PENDING];
+static int n_pending;
+
+uint32_t world_feed_now(void)
+{
+    return (uint32_t)(xTaskGetTickCount() / configTICK_RATE_HZ);
+}
+
+const struct wst_list *world_feed_list(void)
+{
+    return &list;
+}
+
+int world_feed_dv(int i, struct world_dv *out)
+{
+    if (i < 0 || i >= dv_n)
+        return -1;
+    *out = dv[i];
+    return 0;
+}
+
+const char *world_feed_mode_name(int mode)
+{
+    switch (mode) {
+    case CALL_DSTAR:  return "D-STAR";
+    case CALL_DMR:    return "DMR";
+    case CALL_YSF:    return "YSF";
+    case CALL_P25:    return "P25";
+    case CALL_M17:    return "M17";
+    case CALL_NXDN48: case CALL_NXDN96: return "NXDN";
+    default:          return "DV";
+    }
+}
+
+static void copy(char *to, const char *from, int size)
+{
+    int n = 0;
+
+    while (from[n] && n < size - 1) {
+        to[n] = from[n];
+        n++;
+    }
+    to[n] = 0;
+}
+
+/* @call (or "ID n") of @mode to the top of the recent list; placed by
+ * its prefix on the map if @place */
+static void dv_call(const char *call, int mode, int place, uint32_t now)
+{
+    int32_t lat, lon;
+    struct world_dv d;
+
+    copy(d.call, call, sizeof d.call);
+    d.mode = (uint8_t)mode;
+    d.at_s = now;
+    d.placed = place && !prefix_pos(call, &lat, &lon) &&
+               !wst_put(&list, call, lat, lon, WST_DV, 1, mode, now);
+    for (int i = (dv_n < WORLD_DV_RECENT ? dv_n : WORLD_DV_RECENT - 1); i > 0; i--)
+        dv[i] = dv[i - 1];
+    dv[0] = d;
+    if (dv_n < WORLD_DV_RECENT)
+        dv_n++;
+}
+
+/* a call's text as sent, its spaces cut, "" if there is none */
+static void trim_call(char *to, const char *from, int size)
+{
+    int n = 0;
+
+    while (*from == ' ')
+        from++;
+    while (from[n] && from[n] != ' ' && n < size - 1) {
+        to[n] = from[n];
+        n++;
+    }
+    to[n] = 0;
+}
+
+static void ft8_poll(uint32_t now)
+{
+    uint32_t seq = ft8_rx_seq();
+    int src = ft8_rx_ft4() ? WST_FT4 : WST_FT8;
+
+    if (seq - ft8_seen > FT8_LINES)
+        ft8_seen = seq - FT8_LINES;
+    for (; ft8_seen != seq; ft8_seen++) {
+        struct ft8_line l;
+        char call[WST_CALL], grid[5];
+        int32_t lat, lon;
+
+        if (ft8_rx_line(ft8_seen, &l) || ft8_msg_grid(l.text, grid) || ft8_sender(l.text, call, sizeof call))
+            continue;
+        if (!maiden_pos(grid, &lat, &lon))
+            (void)wst_put(&list, call, lat, lon, src, 0, 0, now);
+    }
+}
+
+static void wspr_poll(uint32_t now)
+{
+    uint32_t seq = wspr_rx_seq();
+
+    if (seq - wspr_seen > WSPR_SPOTS)
+        wspr_seen = seq - WSPR_SPOTS;
+    for (; wspr_seen != seq; wspr_seen++) {
+        struct wspr_spot s;
+        int32_t lat, lon;
+
+        if (!wspr_rx_spot(wspr_seen, &s) && !maiden_pos(s.grid, &lat, &lon))
+            (void)wst_put(&list, s.call, lat, lon, WST_WSPR, 0, 0, now);
+    }
+}
+
+static void aprs_poll(uint32_t now)
+{
+    uint32_t seq = aprs_rx_pos_seq();
+
+    if (seq - aprs_seen > APRS_POS_N)
+        aprs_seen = seq - APRS_POS_N;
+    for (; aprs_seen != seq; aprs_seen++) {
+        struct aprs_pos p;
+
+        if (!aprs_rx_pos(aprs_seen, &p))
+            (void)wst_put(&list, p.call, p.lat_e6, p.lon_e6, WST_APRS, 0, 0, now);
+    }
+}
+
+/* the RX HISTORY's calls of this start that ended since the last look,
+ * oldest first */
+static void log_poll(uint32_t now)
+{
+    struct settings s;
+    struct call_entry e;
+    int n;
+
+    if (call_log_seq() == log_seq)
+        return;
+    log_seq = call_log_seq();
+    settings_get(&s);
+    /* the calls newer than the last taken: the newest first in the log */
+    for (n = 0; n < call_log_count() && call_log_get(n, &e); n++)
+        if (e.start != s.starts || (log_at != 0xFFFFFFFFu && e.at_s <= log_at))
+            break;
+    for (int i = n - 1; i >= 0; i--) {
+        char call[WST_CALL];
+
+        if (!call_log_get(i, &e))
+            continue;
+        log_at = e.at_s;
+        trim_call(call, e.text[CALL_T_SRC], sizeof call);
+        if (call[0] && e.mode != CALL_DMR && e.mode != CALL_P25) {
+            dv_call(call, e.mode, 1, now);
+        } else if ((e.mode == CALL_DMR || e.mode == CALL_P25) && e.have_ids && e.src) {
+            if (n_pending == PENDING) {         /* the oldest given up */
+                for (int k = 1; k < PENDING; k++)
+                    pending[k - 1] = pending[k];
+                n_pending--;
+            }
+            pending[n_pending].id = e.src;
+            pending[n_pending].mode = e.mode;
+            pending[n_pending].at_s = now;
+            n_pending++;
+            ids_want(e.src);
+        }
+    }
+}
+
+/* the IDs looked up in IDS.BIN: their calls */
+static void ids_poll_list(uint32_t now)
+{
+    int k = 0;
+
+    for (int i = 0; i < n_pending; i++) {
+        struct ids_info info;
+        int r = ids_get(pending[i].id, &info);
+
+        if (r < 0 && now - pending[i].at_s < PENDING_S) {
+            pending[k++] = pending[i];  /* not looked up yet */
+            continue;
+        }
+        if (r == 1 && info.callsign[0]) {
+            char call[WST_CALL];
+
+            trim_call(call, info.callsign, sizeof call);
+            dv_call(call, pending[i].mode, 1, now);
+        } else {                        /* not in IDS.BIN (or none): the ID alone, not placed */
+            char t[WST_CALL];
+
+            lv_snprintf(t, sizeof t, "ID %lu", (unsigned long)pending[i].id);
+            dv_call(t, pending[i].mode, 0, now);
+        }
+    }
+    n_pending = k;
+}
+
+void world_feed_poll(void)
+{
+    uint32_t now = world_feed_now();
+
+    ft8_poll(now);
+    wspr_poll(now);
+    aprs_poll(now);
+    log_poll(now);
+    ids_poll_list(now);
+    wst_expire(&list, now);
+}
