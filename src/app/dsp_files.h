@@ -17,8 +17,10 @@ void dsp_files_wait(uint32_t ms, const struct dsp_image **fpga, const struct dsp
  * into FPGA.BIN's buffer, which is not needed once the FPGA is configured
  * at start-up; 0 if it is not there or too big */
 const struct dsp_image *dsp_files_fpga(const char *name);
-/* our FPGA design, \IC-705\FPGATEST.BIN, read at start with the others:
- * the radio starts on it if it is there (app/main.c); 0 if not */
+/* our FPGA design, \IC-705\FPGATEST.BIN, read at start with the others,
+ * into FPGA.BIN's buffer: the radio starts on it if it is there
+ * (app/main.c), and FPGA.BIN is then not read (dsp_files_wait gives no
+ * FPGA image: stock's comes from the flash); 0 if not */
 const struct dsp_image *dsp_files_ours(void);
 
 #endif

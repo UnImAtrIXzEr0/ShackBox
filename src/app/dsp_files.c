@@ -17,12 +17,15 @@
 #define PROG_ROOM  (256 * 1024)         /* and 0x40000 for the program */
 
 /* read from the card before they are used, so in the RAM under the program
- * (app.ld .lowram, not cleared at start), out of the 6 MB it has */
+ * (app.ld .lowram, not cleared at start), out of the 6 MB it has. One FPGA
+ * buffer for FPGA.BIN and our FPGATEST.BIN both: there is no room for a
+ * second 512 KiB, in the 6 MB or under it. With FPGATEST.BIN on the card
+ * FPGA.BIN is not read; should ours not start, stock's FPGA comes from the
+ * image flash (dsp_start with no image), as when FPGA.BIN is not there. */
 static uint8_t fpga_data[FPGA_ROOM] __attribute__((section(".lowram"), aligned(4)));
 static uint8_t prog_data[PROG_ROOM] __attribute__((section(".lowram"), aligned(4)));
-static uint8_t ours_data[FPGA_ROOM] __attribute__((aligned(4)));
 static struct dsp_image fpga = { fpga_data, 0 }, prog = { prog_data, 0 };
-static struct dsp_image ours = { ours_data, 0 };
+static int fpga_ours;                   /* fpga holds FPGATEST.BIN, not FPGA.BIN */
 static volatile int done;               /* dsp_files_load() has run */
 
 /* \IC-705\@name into @img's buffer (@room bytes); its size, 0 if none */
@@ -53,9 +56,11 @@ static void load(const char *name, struct dsp_image *img, uint32_t room)
 void dsp_files_load(void)
 {
     if (ic705_dir || !card_open()) {
-        load(FPGA_FILE, &fpga, FPGA_ROOM);
+        load(OURS_FILE, &fpga, FPGA_ROOM);
+        fpga_ours = fpga.size != 0;
+        if (!fpga_ours)
+            load(FPGA_FILE, &fpga, FPGA_ROOM);
         load(PROG_FILE, &prog, PROG_ROOM);
-        load(OURS_FILE, &ours, FPGA_ROOM);
     }
     __asm__ volatile("" ::: "memory");  /* the files in place before the flag */
     done = 1;
@@ -65,19 +70,20 @@ void dsp_files_wait(uint32_t ms, const struct dsp_image **f, const struct dsp_im
 {
     for (uint32_t t = 0; !done && t < ms; t += 10)
         vTaskDelay(pdMS_TO_TICKS(10));
-    *f = done && fpga.size ? &fpga : 0;
+    *f = done && fpga.size && !fpga_ours ? &fpga : 0;
     *p = done && prog.size ? &prog : 0;
 }
 
 const struct dsp_image *dsp_files_ours(void)
 {
-    return done && ours.size ? &ours : 0;
+    return done && fpga_ours && fpga.size ? &fpga : 0;
 }
 
 const struct dsp_image *dsp_files_fpga(const char *name)
 {
     if (!ic705_dir && card_open())
         return 0;
+    fpga_ours = 0;                      /* the buffer is @name's from now on */
     load(name, &fpga, FPGA_ROOM);
     return fpga.size ? &fpga : 0;
 }

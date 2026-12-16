@@ -406,7 +406,8 @@ static void dsp_task(void *arg)
     }
     radio_tx_check = menu_ui_tx_missing;        /* who we are (SET > My Station) */
     /* Our FPGA (FPGATEST.BIN on the card) if it is there, else stock's;
-     * and stock's if ours does not start: the radio always comes up */
+     * and stock's if ours does not start: the radio always comes up
+     * (with FPGATEST.BIN, fpga is 0: stock's from the image flash) */
     {
         const struct dsp_image *ours = dsp_files_ours();
         int e = -1;                     /* not started yet */
