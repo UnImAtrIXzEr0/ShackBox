@@ -1,0 +1,10 @@
+[package]
+name = "ardop"
+description = "no_std ARDOP modem for Shackbox: frame coding, 4FSK/PSK/QAM modulator and demodulator, ARQ state machine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
