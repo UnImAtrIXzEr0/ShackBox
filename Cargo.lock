@@ -110,6 +110,7 @@ version = "0.1.0"
 dependencies = [
  "antenna",
  "aprs",
+ "ardop",
  "audio",
  "ax25link",
  "bbs",

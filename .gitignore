@@ -5,3 +5,4 @@ crates/shackbox-ffi/c/test_ft8
 crates/shackbox-ffi/c/test_rtty
 crates/shackbox-ffi/c/test_hell
 crates/shackbox-ffi/c/test_fmhell
+crates/shackbox-ffi/c/test_ardop
