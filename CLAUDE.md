@@ -599,3 +599,14 @@ Licensing and release:
   watchdog, dummy-load transmit tests, a backup-and-restore guide, and a bug
   report template.
 
+
+- Easy install release (added 2026-12-16, Bruce): a release anyone can put
+  on an SD card, with step-by-step instructions, for easy install and setup.
+  Pieces: firmware/tools/release.py (makes the card zip, refuses Icom files),
+  a setup helper that takes the user's own 705E140.dat (or 705J140.dat) and
+  makes FPGA.BIN and the hook package from it, then lays out the card; an
+  INSTALL guide with pictures (format the card, copy, install the hook
+  package with the stock updater, first start, hold POWER for stock, how to
+  go back, the EEPROM backup first). Blockers before publishing a release:
+  the SHARC runtime files' licence and VA3BPF's non-commercial clause
+  (firmware/docs/LICENSES.md). Publishing a GitHub release needs Bruce's OK.
