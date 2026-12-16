@@ -2,22 +2,24 @@
 //!
 //! 12 kHz audio is pushed in from the start of every 15 s slot
 //! (UTC seconds 0, 15, 30, 45); at the end of the slot `o705_ft8_finish()`
-//! decodes. The receiver is about 750 KB of static memory. Integers and
-//! pointers only; one task.
+//! decodes. The receiver (750 kB) is in the receivers' shared work area
+//! (`rxmode_if`): claim it for FT8 first. Integers and pointers only; one
+//! task.
 
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, CStr};
 use ft8::modulator::{self, Modulator};
-use ft8::rx::{Receiver, Spot, MAX_SPOTS};
+use crate::rxmode_if;
+use ft8::rx::{Spot, MAX_SPOTS};
 
 /// Frequency samples per mic sample (Open705 `LINK_TX_PER`).
 pub const LINK_TX_PER: usize = 3;
 
-/// Receive state. All zeros at start, so it lives in .bss and costs no flash.
-struct Rx {
-    rx: Receiver,
-    spots: [Option<Spot>; MAX_SPOTS],
-    n: usize,
+/// The last slot's decodes (the receiver itself is in the shared work
+/// area). All zeros at start, so it lives in .bss and costs no flash.
+pub(crate) struct Rx {
+    pub(crate) spots: [Option<Spot>; MAX_SPOTS],
+    pub(crate) n: usize,
 }
 
 /// Transmit state. Kept apart from the receiver: the modulator starts out
@@ -36,7 +38,6 @@ unsafe impl Sync for GlobalRx {}
 unsafe impl Sync for GlobalTx {}
 
 static RX: GlobalRx = GlobalRx(UnsafeCell::new(Rx {
-    rx: Receiver::new(),
     spots: [None; MAX_SPOTS],
     n: 0,
 }));
@@ -72,17 +73,24 @@ pub struct Ft8Spot {
 }
 
 /// Begin a slot. Call at the start of a 15 s UTC slot, then push audio from
-/// that instant. Forgets the last slot's spots.
+/// that instant. Forgets the last slot's spots. 0, or -1 if FT8 does not
+/// hold the work area (`o705_rxmode_claim`).
 #[no_mangle]
-pub extern "C" fn o705_ft8_start() {
+pub extern "C" fn o705_ft8_start() -> c_int {
     let s = st();
-    s.rx.start();
     s.spots = [None; MAX_SPOTS];
     s.n = 0;
+    match rxmode_if::ft8() {
+        Some(rx) => {
+            rx.start();
+            0
+        }
+        None => -1,
+    }
 }
 
 /// Feed 12 kHz signed 16-bit mono audio (any chunk size). Audio past the end
-/// of the slot is ignored.
+/// of the slot is ignored, and all of it while FT8 does not hold the area.
 ///
 /// # Safety
 /// `samples` points to `n` readable values.
@@ -92,38 +100,53 @@ pub unsafe extern "C" fn o705_ft8_push(samples: *const i16, n: u32) {
         return;
     }
     let x = unsafe { core::slice::from_raw_parts(samples, n as usize) };
-    st().rx.push(x);
+    if let Some(rx) = rxmode_if::ft8() {
+        rx.push(x);
+    }
 }
 
-/// Milliseconds of audio taken since `o705_ft8_start`.
+/// Milliseconds of audio taken since `o705_ft8_start` (0 while FT8 does not
+/// hold the area).
 #[no_mangle]
 pub extern "C" fn o705_ft8_ms() -> u32 {
-    (st().rx.frames() as u32) * 40
+    rxmode_if::ft8().map_or(0, |rx| rx.frames() as u32 * 40)
 }
 
-/// Decode what has been heard. Call a moment after the slot ends, from a
-/// low-priority task. Returns the number of messages.
-#[no_mangle]
-pub extern "C" fn o705_ft8_finish() -> c_int {
-    let s = st();
+/// Decode with `passes` rounds into `s`: the count, or -1 if there is no
+/// receiver (the area not held), with the spots forgotten either way.
+pub(crate) fn finish_into<const A: usize, const B: usize, const C: usize, const D: usize>(
+    s: &mut Rx,
+    rx: Option<&mut ft8::rx::Rx<A, B, C, D>>,
+    passes: usize,
+) -> c_int {
     let mut out = [None; MAX_SPOTS];
-    let n = s.rx.finish(&mut out);
+    let n = match rx {
+        Some(rx) => rx.finish_passes(&mut out, passes),
+        None => {
+            s.spots = out;
+            s.n = 0;
+            return -1;
+        }
+    };
     s.spots = out;
     s.n = n;
     n as c_int
+}
+
+/// Decode what has been heard. Call a moment after the slot ends, from a
+/// low-priority task. Returns the number of messages, or -1 if FT8 does not
+/// hold the work area.
+#[no_mangle]
+pub extern "C" fn o705_ft8_finish() -> c_int {
+    finish_into(st(), rxmode_if::ft8(), 3)
 }
 
 /// The quick look: one round only, a third of the work and about 70% of the
 /// decodes. For when a reply must be ready soon after the slot ends. Call
-/// this or `o705_ft8_finish`, once per slot, not both.
+/// this or `o705_ft8_finish`, once per slot, not both. -1 as `finish`.
 #[no_mangle]
 pub extern "C" fn o705_ft8_finish_fast() -> c_int {
-    let s = st();
-    let mut out = [None; MAX_SPOTS];
-    let n = s.rx.finish_passes(&mut out, 1);
-    s.spots = out;
-    s.n = n;
-    n as c_int
+    finish_into(st(), rxmode_if::ft8(), 1)
 }
 
 /// Message `i` of the last `finish`. 0, or -1 if there is none.
@@ -132,7 +155,14 @@ pub extern "C" fn o705_ft8_finish_fast() -> c_int {
 /// `out` is valid for one write.
 #[no_mangle]
 pub unsafe extern "C" fn o705_ft8_spot(i: c_int, out: *mut Ft8Spot) -> c_int {
-    let s = st();
+    unsafe { spot_of(st(), i, out) }
+}
+
+/// Decode `i` of `s` into `out`: 0, or -1.
+///
+/// # Safety
+/// `out` is null or valid for one write.
+pub(crate) unsafe fn spot_of(s: &Rx, i: c_int, out: *mut Ft8Spot) -> c_int {
     let (Some(o), true) = (unsafe { out.as_mut() }, i >= 0 && (i as usize) < s.n) else {
         return -1;
     };
@@ -283,10 +313,22 @@ mod tests {
                 phase += w;
             }
         }
+        let _g = rxmode_if::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         std::thread::Builder::new()
             .stack_size(16 << 20)
             .spawn(move || {
-                o705_ft8_start();
+                for m in 1..=3 {
+                    rxmode_if::o705_rxmode_release(m);
+                }
+                // Without the work area: nothing taken, nothing decoded.
+                assert_eq!(o705_ft8_start(), -1);
+                unsafe { o705_ft8_push(audio.as_ptr(), audio.len() as u32) };
+                assert_eq!(o705_ft8_ms(), 0);
+                assert_eq!(o705_ft8_finish(), -1);
+                assert_eq!(o705_ft8_finish_fast(), -1);
+
+                assert_eq!(rxmode_if::o705_rxmode_claim(rxmode_if::O705_RXMODE_FT8), 0);
+                assert_eq!(o705_ft8_start(), 0);
                 for c in audio.chunks(777) {
                     unsafe { o705_ft8_push(c.as_ptr(), c.len() as u32) };
                 }
@@ -301,10 +343,18 @@ mod tests {
                 let none = core::ptr::NonNull::<Ft8Spot>::dangling().as_ptr();
                 assert_eq!(unsafe { o705_ft8_spot(1, none) }, -1);
                 assert_eq!(unsafe { o705_ft8_spot(-1, none) }, -1);
+                assert_eq!(rxmode_if::o705_rxmode_release(rxmode_if::O705_RXMODE_FT8), 0);
+                // Released: the spots stay readable, but no more decoding.
+                assert_eq!(unsafe { o705_ft8_spot(0, sp_out()) }, 0);
+                assert_eq!(o705_ft8_start(), -1);
             })
             .unwrap()
             .join()
             .unwrap();
+    }
+
+    fn sp_out() -> *mut Ft8Spot {
+        Box::leak(Box::new(core::mem::MaybeUninit::<Ft8Spot>::uninit())).as_mut_ptr()
     }
 
     #[test]

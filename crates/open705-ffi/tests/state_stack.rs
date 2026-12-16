@@ -19,3 +19,30 @@ fn first_use_fits_a_small_task_stack() {
         .expect("thread");
     assert_eq!(t.join().expect("the call ran out of stack"), 0);
 }
+
+/// The receivers' work area (most of a megabyte) is made in place by a
+/// claim, and a slot started: none of it may be built on the caller's stack
+/// (Open705's mode tasks have tens of kB).
+#[test]
+fn claiming_the_receivers_work_area_fits_a_small_task_stack() {
+    use open705_modes::ft8_if::o705_ft8_start;
+    use open705_modes::rxmode_if::{o705_rxmode_claim, o705_rxmode_release};
+    use open705_modes::wsprrx_if::o705_wsprrx_start;
+    let t = std::thread::Builder::new()
+        .stack_size(SMALL_STACK)
+        .spawn(|| {
+            let mut r = Vec::new();
+            for mode in 1..=3 {
+                r.push(o705_rxmode_claim(mode));
+                r.push(match mode {
+                    1 => o705_ft8_start(),
+                    3 => o705_wsprrx_start(),
+                    _ => 0,
+                });
+                r.push(o705_rxmode_release(mode));
+            }
+            r
+        })
+        .expect("thread");
+    assert_eq!(t.join().expect("the call ran out of stack"), vec![0; 9]);
+}
