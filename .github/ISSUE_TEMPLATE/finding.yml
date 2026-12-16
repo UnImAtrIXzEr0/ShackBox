@@ -1,0 +1,32 @@
+name: Finding
+description: Something wrong, missing or odd on the radio, the PC tools or the docs
+title: "[finding] "
+labels: ["finding"]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Screen, menu path or file (e.g. MENU > DIGITAL > FT8, or docs/INSTALL.md)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you saw, what you expected. A photo or screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: The APP.BIN date or the `info` line, if you know it
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [bug, looks wrong, idea, docs, safety]
+  - type: markdown
+    attributes:
+      value: "Please leave out personal details: grid squares, Bluetooth addresses, serial numbers, IDs, EEPROM files."
