@@ -2,6 +2,7 @@
 """Build everything Open705 puts on the SD card, compilers included.
 
     python3 build.py [--test] [--system-gcc] [--distro NAME]
+    python3 build.py --sim
 
 Fetches what it needs the first time. The compilers go into
 ~/.cache/open705, once per machine, for every copy of the repository:
@@ -32,6 +33,9 @@ disk (~/open705), builds there and copies build/card/ and src/build/ back.
   --test        also run the host tests (make -C src test)
   --system-gcc  use the arm-none-eabi-gcc on the PATH instead of fetching one
   --distro      Windows: the WSL distribution (default: WSL's default)
+  --sim         only the screen simulator, with the PC's gcc (make -C src
+                sim; docs/SIMULATOR.md): src/build/sim/shackbox-sim, to run
+                on Linux (in WSL on Windows)
 """
 import argparse
 import hashlib
@@ -130,7 +134,17 @@ def find_package():
     return found[0] if found else None
 
 
+def build_sim():
+    """The screen simulator (docs/SIMULATOR.md): no ARM or SHARC compiler."""
+    run(["make", "-C", REPO / "src", "-j" + str(os.cpu_count() or 1), "sim"])
+    print(f"\nthe simulator: {REPO / 'src' / 'build' / 'sim' / 'shackbox-sim'}")
+    print("  a tour of the screens into sim/out/: src/build/sim/shackbox-sim sim/scripts/tour.txt")
+
+
 def build_linux(args):
+    if args.sim:
+        build_sim()
+        return
     env = dict(os.environ)
     if not args.system_gcc:
         env["PATH"] = f"{arm_gcc()}{os.pathsep}{env['PATH']}"
@@ -221,11 +235,15 @@ def build_windows(args):
     root.mkdir(exist_ok=True)
     mirror(files, root)
 
-    opts = (" --test" if args.test else "") + (" --system-gcc" if args.system_gcc else "")
+    opts = (" --test" if args.test else "") + (" --system-gcc" if args.system_gcc else "") + \
+           (" --sim" if args.sim else "")
     print(f"+ wsl: python3 build.py{opts}", flush=True)
     if wsl_run(wsl, f"cd ~/open705 && python3 build.py{opts}").returncode:
         sys.exit("build: failed in WSL")
 
+    if args.sim:
+        print("\nthe simulator is in WSL: ~/open705/src/build/sim/shackbox-sim (docs/SIMULATOR.md)")
+        return
     for sub in ("build/card", "src/build"):
         src, dst = root / sub, REPO / sub
         for f in src.rglob("*"):
@@ -241,6 +259,7 @@ def main():
     ap.add_argument("--test", action="store_true", help="also run the host tests")
     ap.add_argument("--system-gcc", action="store_true", help="use arm-none-eabi-gcc from the PATH")
     ap.add_argument("--distro", help="Windows: the WSL distribution")
+    ap.add_argument("--sim", action="store_true", help="only the screen simulator (docs/SIMULATOR.md)")
     args = ap.parse_args()
     if os.name == "nt":
         build_windows(args)

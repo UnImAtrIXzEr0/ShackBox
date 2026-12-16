@@ -1,0 +1,695 @@
+/* The screen simulator's radio (docs/SIMULATOR.md): what drivers/radio.c
+ * and the DSP give the screen, made up. radio.h's requests are done at
+ * once, as radio_poll() does them, without a DSP: the frequency, mode,
+ * filter, AGC, the scope's span and window. The band scope shows a noise
+ * floor and some stations at fixed frequencies (STATIONS below), so it
+ * moves with the dial; the S-meter reads the one the receiver is on.
+ * Nothing is sent and nothing transmits. */
+#include <stdlib.h>
+#include "FreeRTOS.h"
+#include "call_rx.h"
+#include "dsp.h"
+#include "passband.h"
+#include "play_tx.h"
+#include "radio.h"
+#include "radio_ui.h"
+#include "scope_rx.h"
+#include "settings.h"
+#include "sim.h"
+
+struct radio_state radio = { .band = -1, .mode = RADIO_WFM, .smeter = -1 };
+struct radio_tx_state radio_tx;
+
+volatile uint32_t radio_want_hz;
+volatile int radio_want_mode = -1;
+volatile unsigned radio_want_seq;
+volatile int radio_want_volume = -1;
+volatile int radio_want_bt_volume = -1;
+volatile int radio_want_rf_gain = -1;
+volatile int radio_want_scope_khz = -1;
+volatile uint32_t radio_want_scope_lo, radio_want_scope_hi;
+volatile int radio_want_scope_fix = -1;
+volatile int radio_want_rit_on = -1;
+volatile int radio_want_rit = RADIO_RIT_NONE;
+volatile int radio_want_filter = -1;
+volatile int radio_want_agc = -1;
+volatile int radio_want_preamp = -1;
+volatile int radio_want_nb = -1, radio_want_nr = -1, radio_want_notch = -1;
+volatile int radio_want_fcal = -1;
+volatile int radio_want_audio = -1;
+volatile int radio_want_tx, radio_want_dsp_flash;
+volatile int radio_hold, radio_held;
+volatile int radio_tx_hold, radio_tx_end;
+volatile int radio_tx_digital;
+volatile int radio_audio_out;
+volatile int radio_sub_readings = 1;
+volatile int radio_ssb_hpf, radio_ssb_lpf;
+volatile int radio_want_passband;
+volatile int radio_ssb_tbw = PASSBAND_TBW_MID;
+uint32_t radio_passband;
+int radio_tx_drive = -1, radio_tx_power = 100, radio_tx_level = 0x64;
+volatile int radio_mic_gain = 50;
+int radio_tx_fidv = -1, radio_tx_didv = -1;
+volatile int radio_vd_mv = 7800;        /* the supply: 7.8 V, as a charged battery */
+volatile int radio_sub_cmd = -1, radio_sub_reg = -1, radio_sub_val;
+volatile const char *radio_tx_refused;
+volatile int radio_tx_refused_band;
+volatile unsigned radio_tx_refusals;
+volatile const char *radio_tx_tripped;
+volatile unsigned radio_tx_trips;
+volatile int radio_tx_fold, radio_tx_fold_swr, radio_tx_fold_ma;
+volatile int radio_tx_swr = -1;
+volatile int radio_status_on = 1;
+int radio_ref = 0x100;
+int radio_fpga_ours;
+const char *(*radio_tx_check)(int mode);
+int dsp_from_sd = 1;                    /* our DSP program from the card: the digital voice modes */
+struct dsp_status dsp_status;
+
+/* ------------------------------------------------------------ the bands */
+
+/* the stock firmware's band records by their lower edge (drivers/radio.c) */
+static const uint32_t band_from[29] = {
+       30000,   1600000,   2000000,   3400000,   4700000,   6000000,   6900000,
+     7300001,   8000000,  11000000,  13900000,  14350001,  15000000,  20000000,
+    20900000,  21450001,  22000000,  25000000,  26000000,  30000000,  33000000,
+    40000000,  45000000,  50000000,  60000000,  74800000, 108000000, 137000000,
+   400000000,
+};
+#define BAND_TOP    470000000u
+#define HF_TOP_BAND 24
+
+static int band_of(uint32_t hz)
+{
+    int b = -1;
+
+    if (hz < band_from[0] || hz >= BAND_TOP)
+        return -1;
+    for (int i = 0; i < 29 && hz >= band_from[i]; i++)
+        b = i;
+    return b;
+}
+
+int radio_can_tune(uint32_t hz)
+{
+    return band_of(hz) >= 0;
+}
+
+int radio_mode_ok(int mode, uint32_t hz)
+{
+    return mode >= 0 && mode < RADIO_MODES && mode != RADIO_CWR && radio_can_tune(hz);
+}
+
+static uint8_t mode_filter[RADIO_MODES], mode_agc[RADIO_MODES], hf_pre[HF_TOP_BAND + 1];
+
+/* P.AMP per band, as radio.c: OFF below 11 MHz, P.AMP1 above */
+static int preamp_of(int band)
+{
+    if (band < 0 || band > HF_TOP_BAND)
+        return RADIO_PAMP1;
+    if (!hf_pre[band])
+        return band >= 9 ? RADIO_PAMP1 : RADIO_PAMP_OFF;
+    return hf_pre[band] - 1;
+}
+
+static int filter_of(int mode)
+{
+    if (mode == RADIO_WFM)
+        return -1;
+    if (RADIO_MODE_DV(mode))
+        return 0;
+    return mode_filter[mode] ? mode_filter[mode] - 1 : mode == RADIO_FM ? 0 : 1;
+}
+
+int radio_mode_filter(int mode)
+{
+    return mode >= 0 && mode < RADIO_MODES ? filter_of(mode) : -1;
+}
+
+static int agc_of(int mode)
+{
+    if (mode == RADIO_FM || mode == RADIO_WFM || RADIO_MODE_DV(mode))
+        return RADIO_AGC_FAST;
+    return mode_agc[mode] ? mode_agc[mode] - 1 : RADIO_AGC_MID;
+}
+
+int radio_func_ok(int func, int mode)
+{
+    if (func == RADIO_FUNC_PREAMP)
+        return radio.band >= 0 && radio.band <= HF_TOP_BAND;
+    if (RADIO_MODE_DV(mode))
+        return 0;
+    switch (func) {
+    case RADIO_FUNC_NB:     return mode != RADIO_FM && mode != RADIO_WFM;
+    case RADIO_FUNC_NR:     return mode != RADIO_WFM;
+    case RADIO_FUNC_NOTCH:  return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_AM ||
+                                   mode == RADIO_FM;
+    case RADIO_FUNC_AGC:    return mode != RADIO_FM && mode != RADIO_WFM;
+    case RADIO_FUNC_FILTER: return mode != RADIO_WFM;
+    default:                return 0;
+    }
+}
+
+uint32_t radio_rx_hz(uint32_t hz)
+{
+    return radio.rit_on ? (uint32_t)((int32_t)hz + radio.rit) : hz;
+}
+
+int radio_set(uint32_t shown, int mode)
+{
+    uint32_t hz = radio_rx_hz(shown);
+
+    if (!radio_mode_ok(mode, hz))
+        return -1;
+    radio.band = band_of(hz);
+    radio.preamp = preamp_of(radio.band);
+    radio.mode = mode;
+    radio.filter = filter_of(mode);
+    radio.agc = agc_of(mode);
+    radio.rx = 1;
+    radio.squelch_open = 1;
+    radio.hz = shown;
+    if (radio.scope_khz > radio_scope_max_khz())
+        radio_scope_span(radio_scope_max_khz());
+    return 0;
+}
+
+int radio_restart(uint32_t hz, int mode)
+{
+    return radio_set(hz, mode);
+}
+
+int radio_tune(uint32_t hz)
+{
+    return radio_set(hz, radio.mode);
+}
+
+void radio_rit(int on, int hz)
+{
+    if (hz > RADIO_RIT_MAX)
+        hz = RADIO_RIT_MAX;
+    if (hz < -RADIO_RIT_MAX)
+        hz = -RADIO_RIT_MAX;
+    if (on >= 0)
+        radio.rit_on = !!on;
+    radio.rit = hz;
+}
+
+void radio_filter(int f)
+{
+    if (!radio.rx || f < 0 || f > 2 || !radio_func_ok(RADIO_FUNC_FILTER, radio.mode))
+        return;
+    mode_filter[radio.mode] = (uint8_t)(f + 1);
+    radio.filter = f;
+}
+
+void radio_agc(int a)
+{
+    if (!radio.rx || a < 0 || a > 2 || !radio_func_ok(RADIO_FUNC_AGC, radio.mode))
+        return;
+    mode_agc[radio.mode] = (uint8_t)(a + 1);
+    radio.agc = a;
+}
+
+void radio_preamp(int p)
+{
+    if (!radio.rx || p < 0 || p >= RADIO_PREAMPS || !radio_func_ok(RADIO_FUNC_PREAMP, radio.mode))
+        return;
+    hf_pre[radio.band] = (uint8_t)(p + 1);
+    radio.preamp = p;
+}
+
+void radio_funcs(int nb, int nr, int notch)
+{
+    if (nb >= 0)
+        radio.nb = !!nb;
+    if (nr >= 0)
+        radio.nr = !!nr;
+    if (notch >= 0)
+        radio.notch = !!notch;
+}
+
+static int clamp255(int v)
+{
+    return v < 0 ? 0 : v > 255 ? 255 : v;
+}
+
+void radio_volume(int v)
+{
+    radio.volume = clamp255(v);
+}
+
+void radio_bt_volume(int v)
+{
+    radio.bt_volume = clamp255(v);
+}
+
+void radio_rf_gain(int v)
+{
+    radio.rf_gain = clamp255(v);
+}
+
+void radio_sql(int v)
+{
+    radio.sql = clamp255(v);
+}
+
+int radio_af_is_bt(void)
+{
+    return 0;
+}
+
+int radio_audio_route(void)
+{
+    return 1;                           /* the speaker */
+}
+
+void radio_ref_trim(int v)
+{
+    radio_ref = v;
+}
+
+void radio_init(void)
+{
+}
+
+/* the request kept as the bare write was; no transmitter here */
+void radio_tx_ask(int seconds, int src)
+{
+    radio_want_tx = seconds;
+}
+
+void radio_sub_apply(void)
+{
+}
+
+void radio_sub_resend(void)
+{
+}
+
+void radio_sub2_send(void)
+{
+}
+
+int radio_rx_led(void)
+{
+    return radio.squelch_open;
+}
+
+void radio_tx_force_off(int irq)
+{
+    (void)irq;
+    radio_tx.on = 0;
+}
+
+int radio_tx_audio_source(int src)
+{
+    (void)src;
+    return -1;
+}
+
+int radio_tx_audio_feed(const int16_t *s, int n)
+{
+    (void)s, (void)n;
+    return -1;
+}
+
+/* the meters: as they would read with nothing transmitting */
+int radio_tx_po_mw(int band, int forl)
+{
+    return -1;
+}
+
+int radio_tx_id_ma(int idl)
+{
+    return idl * 47 / 10;
+}
+
+int radio_tx_gamma(int band, int forl, int refl)
+{
+    return -1;
+}
+
+int radio_tx_swr_x10(int gamma)
+{
+    return gamma < 0 ? -1 : 10;
+}
+
+int radio_tx_alc_pct(int band, int alcl)
+{
+    return -1;
+}
+
+/* the S-meter field as stock's S value: 0x100 is S9, about 6 dB a 0x20 below */
+int radio_smeter_scaled(int m)
+{
+    int s = m <= 0x100 ? m * 8191 / 0x100 : 8191 + (m - 0x100) * 8192 / 0x100;
+
+    return s < 0 ? 0 : s > 17293 ? 17293 : s;
+}
+
+int radio_smeter_db(int m)
+{
+    int s = radio_smeter_scaled(m);
+
+    if (s <= 0)
+        return -54;
+    if (s < 8191)
+        return s * 54 / 8191 - 54;
+    s = (s - 8191) * 60 / 8192;
+    return s > 60 ? 60 : s;
+}
+
+/* the receive passband about the shown frequency, Hz: by the mode and its
+ * filter, as SSB's FIL1..3 3.0 / 2.4 / 1.8 kHz and the like */
+int radio_rx_passband(int *lo, int *hi)
+{
+    static const int ssb[3] = { 3000, 2400, 1800 }, cw[3] = { 1200, 500, 250 },
+                     am[3] = { 9000, 6000, 3000 }, fm[3] = { 15000, 10000, 7000 };
+    int f = radio.filter < 0 || radio.filter > 2 ? 1 : radio.filter, w;
+
+    if (!radio.rx || radio.mode == RADIO_WFM)
+        return 0;
+    switch (radio.mode) {
+    case RADIO_USB: *lo = 300; *hi = 300 + ssb[f]; break;
+    case RADIO_LSB: *lo = -300 - ssb[f]; *hi = -300; break;
+    case RADIO_CW: case RADIO_CWR: case RADIO_RTTY:
+        w = cw[f];
+        *lo = -w / 2, *hi = w / 2;
+        break;
+    case RADIO_AM: *lo = -am[f] / 2, *hi = am[f] / 2; break;
+    default:       *lo = -fm[f] / 2, *hi = fm[f] / 2; break;
+    }
+    return 1;
+}
+
+/* ------------------------------------------------------------- the scope */
+
+volatile uint32_t scope_sweeps;
+static uint8_t line[SCOPE_BINS];
+void (*scope_rx_sample)(int tag, int16_t s);
+void (*scope_fcal_sample)(int tag, int16_t s);
+void (*scope_audio_sample)(int16_t s);
+void (*scope_rds_sample)(int tag, int16_t s);
+
+const uint8_t *scope_line(void)
+{
+    return line;
+}
+
+void scope_expect_tag(int tag)
+{
+    (void)tag;
+}
+
+/* the stations on the air: where, how wide (Hz), how strong over the noise
+ * (scope steps, 0..255) */
+static const struct { uint32_t hz, width; uint8_t level; } stations[] = {
+    { 1215000, 9000, 120 }, { 3573000, 2500, 70 }, { 3750000, 2700, 90 },
+    { 7030000, 300, 110 }, { 7038000, 200, 80 }, { 7074000, 2500, 75 }, { 7076000, 300, 60 },
+    { 7150000, 2700, 105 }, { 7185000, 2700, 85 }, { 7200000, 2700, 70 },
+    { 10136000, 2500, 70 }, { 14025000, 300, 95 }, { 14074000, 2500, 85 }, { 14076500, 300, 70 },
+    { 14200000, 2700, 120 }, { 14230000, 2700, 90 }, { 14285000, 2700, 100 },
+    { 18100000, 2500, 65 }, { 21074000, 2500, 75 }, { 21300000, 2700, 90 },
+    { 28074000, 2500, 70 }, { 28400000, 2700, 80 }, { 50313000, 2500, 60 },
+    { 88500000, 150000, 160 }, { 95500000, 150000, 140 }, { 102100000, 150000, 170 },
+    { 144174000, 2500, 60 }, { 145500000, 12000, 120 }, { 146520000, 12000, 100 },
+    { 432100000, 2500, 50 }, { 438500000, 12000, 110 },
+};
+
+/* the strongest station's level at @hz over the noise, 0 none */
+static int level_at(uint32_t hz, uint32_t bin_hz)
+{
+    int best = 0;
+
+    for (unsigned i = 0; i < sizeof stations / sizeof stations[0]; i++) {
+        int64_t d = (int64_t)hz - stations[i].hz;
+        int64_t half = stations[i].width / 2 + bin_hz / 2;
+
+        if (d < 0)
+            d = -d;
+        if (d <= half) {
+            /* a flat top falling off at the edges */
+            int v = stations[i].level - (int)(d * 20 / (half + 1));
+
+            if (v > best)
+                best = v;
+        }
+    }
+    return best;
+}
+
+static uint32_t rng = 12345;
+
+static int noise(int n)
+{
+    rng = rng * 1103515245u + 12345u;
+    return (int)(rng >> 16) % n;
+}
+
+static void sweep(void)
+{
+    uint32_t span = (uint32_t)(radio.scope_khz > 0 ? radio.scope_khz : 100) * 1000;
+    uint32_t centre = radio_scope_centre(radio_rx_hz(radio.hz));
+    uint32_t bin = span / SCOPE_BINS, lo = centre - span / 2;
+
+    for (int i = 0; i < SCOPE_BINS; i++) {
+        int v = 28 + noise(14) + level_at(lo + (uint32_t)i * bin, bin);
+
+        line[i] = (uint8_t)(v > 255 ? 255 : v);
+    }
+    scope_sweeps++;
+}
+
+uint32_t radio_scope_centre(uint32_t hz)
+{
+    uint32_t span = (uint32_t)radio.scope_khz * 1000, c = hz;
+
+    if (radio.scope_fix && radio.scope_hi > radio.scope_lo)
+        c = radio.scope_lo + (radio.scope_hi - radio.scope_lo) / 2;
+    else if (radio.scope_fix && span)
+        c = hz / span * span + span / 2;
+    return c;
+}
+
+int radio_scope_max_khz(void)
+{
+    return 1000;
+}
+
+void radio_scope_span(int khz)
+{
+    if (khz < 1)
+        return;
+    if (khz > radio_scope_max_khz())
+        khz = radio_scope_max_khz();
+    radio.scope_lo = radio.scope_hi = 0;
+    radio.scope_khz = khz;
+}
+
+void radio_scope_fix(int fix)
+{
+    radio.scope_fix = !!fix;
+}
+
+static int audio_users;
+
+int sim_audio_on(void)
+{
+    return audio_users != 0;
+}
+
+void radio_audio_use(int who, int on)
+{
+    int was = audio_users;
+
+    audio_users = on ? was | who : was & ~who;
+    if (!was != !audio_users)
+        radio_want_audio = audio_users != 0;
+}
+
+void radio_request(uint32_t hz, int mode)
+{
+    radio_want_hz = hz;
+    radio_want_mode = mode;
+    radio_want_seq++;
+}
+
+/* as radio_poll(): what was asked, done */
+static void requests(void)
+{
+    static unsigned done;
+    int v;
+
+    if (radio_want_seq != done) {
+        int mode = radio_want_mode >= 0 ? radio_want_mode : radio.mode;
+
+        done = radio_want_seq;
+        if ((radio_want_hz != radio.hz || mode != radio.mode) && radio_set(radio_want_hz, mode) < 0) {
+            radio_want_hz = radio.hz;
+            radio_want_mode = radio.mode;
+        }
+    }
+    if ((v = radio_want_volume) >= 0 && v != radio.volume)
+        radio_volume(v);
+    if ((v = radio_want_bt_volume) >= 0 && v != radio.bt_volume)
+        radio_bt_volume(v);
+    if ((v = radio_want_rf_gain) >= 0 && v != radio.rf_gain)
+        radio_rf_gain(v);
+    if (radio_want_scope_hi) {
+        uint32_t lo = radio_want_scope_lo, hi = radio_want_scope_hi;
+
+        radio_want_scope_hi = 0;
+        if (hi > lo && hi - lo >= 1000) {
+            radio.scope_fix = 1;
+            radio_scope_span((int)((hi - lo) / 1000));
+            radio.scope_lo = lo;
+            radio.scope_hi = hi;
+        }
+    }
+    if ((v = radio_want_scope_khz) > 0) {
+        radio_want_scope_khz = -1;
+        if (v != radio.scope_khz)
+            radio_scope_span(v);
+    }
+    if ((v = radio_want_scope_fix) >= 0) {
+        radio_want_scope_fix = -1;
+        radio_scope_fix(v);
+    }
+    if (radio_want_rit_on >= 0 || radio_want_rit != RADIO_RIT_NONE) {
+        int on = radio_want_rit_on, hz = radio_want_rit;
+
+        radio_want_rit_on = -1;
+        radio_want_rit = RADIO_RIT_NONE;
+        radio_rit(on, hz != RADIO_RIT_NONE ? hz : radio.rit);
+    }
+    radio_want_passband = 0;
+    if ((v = radio_want_filter) >= 0) {
+        radio_want_filter = -1;
+        radio_filter(v);
+    }
+    if ((v = radio_want_agc) >= 0) {
+        radio_want_agc = -1;
+        radio_agc(v);
+    }
+    if ((v = radio_want_preamp) >= 0) {
+        radio_want_preamp = -1;
+        radio_preamp(v);
+    }
+    if (radio_want_nb >= 0 || radio_want_nr >= 0 || radio_want_notch >= 0) {
+        int nb = radio_want_nb, nr = radio_want_nr, notch = radio_want_notch;
+
+        radio_want_nb = radio_want_nr = radio_want_notch = -1;
+        radio_funcs(nb, nr, notch);
+    }
+    radio_want_fcal = -1;
+    radio_want_audio = -1;
+}
+
+/* the dsp task's start (app/main.c): where the radio was left */
+void sim_radio_start(void)
+{
+    struct settings s;
+
+    settings_get(&s);
+    radio_volume(s.rx_saved ? s.af : 0x36);
+    radio_bt_volume(s.bt_af);
+    radio_mic_gain = s.multi_saved ? s.mic_gain : 50;
+    radio_tx_power = s.multi_saved ? s.rf_power : 100;
+    radio.rf_gain = 255;
+    if (s.rx_saved) {
+        radio.rf_gain = s.rf;
+        radio_sql(s.sql);
+    }
+    radio_set(radio_ui_start_hz(), radio_ui_start_mode());
+    radio_scope_span(s.scope_khz ? s.scope_khz : 50);
+    radio_scope_fix(s.scope_fix);
+    radio.smeter = 0;
+}
+
+/* every 10 ms, as the dsp task's loop (app/main.c): the requests, a sweep
+ * every 50 ms, the S-meter, and the radio's state into the settings */
+void sim_radio_poll(void)
+{
+    struct settings s;
+    int sig;
+
+    requests();
+    if (!radio.rx)
+        return;
+    if (sim_ms % 50 < 10)
+        sweep();
+    sig = level_at(radio_rx_hz(radio.hz), 500);
+    radio.smeter = 0x40 + sig * 2 + noise(8);
+    settings_get(&s);
+    if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
+                     s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
+                     s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||
+                     !s.rx_saved)) {
+        radio_ui_remember(&s);
+        s.af = radio.volume;
+        s.bt_af = (uint8_t)radio.bt_volume;
+        s.rf = radio.rf_gain;
+        s.sql = radio.sql;
+        s.scope_khz = (uint16_t)radio.scope_khz;
+        s.scope_fix = (uint8_t)radio.scope_fix;
+        s.rx_saved = 1;
+        settings_set(&s);
+    }
+}
+
+/* ------------------------------------------- the DSP's other channels */
+
+struct call_rx_stats call_rx_stats;
+void (*call_rx_frame)(int codec, const uint8_t *b, int n);
+
+int call_rx_post(int type, const uint8_t *p, int n)
+{
+    return 0;
+}
+
+uint32_t call_rx_get(struct call *out)
+{
+    *out = (struct call){ 0 };
+    return 1;
+}
+
+int call_rx_active(void)
+{
+    return 0;
+}
+
+int call_rx_ended(struct call *out)
+{
+    return 0;
+}
+
+struct play_stats play_stats;
+
+void play_stop(void)
+{
+}
+
+void play_audio_start(void)
+{
+}
+
+int play_audio_put(const int16_t *s, int n)
+{
+    return n;
+}
+
+int play_tx_put(const int16_t *s, int n, int step)
+{
+    return n;
+}
+
+int play_ahead_ms(void)
+{
+    return 0;
+}
+
+uint32_t dsp_word(uint32_t w)
+{
+    return 0;
+}

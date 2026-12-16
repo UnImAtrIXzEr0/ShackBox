@@ -1,0 +1,72 @@
+# The screen simulator (docs/SIMULATOR.md): the radio's UI code, LVGL and
+# the fonts, built with the PC's gcc, on stand-ins for the radio.
+#
+#   make -C src sim             build/sim/shackbox-sim
+#   make -C src sim SDL=0       without the window, even if SDL2 is there
+#
+# The window needs SDL2 (zlib licence; apt install libsdl2-dev); without it
+# the simulator runs scripts and writes PNGs only.
+
+HOSTCC  ?= gcc
+SIM_OUT := build/sim
+SIM_BIN := $(SIM_OUT)/shackbox-sim
+LVGL    ?= third_party/lvgl
+
+SDL ?= $(if $(shell command -v sdl2-config 2>/dev/null),1,0)
+
+# the app's files, but main.c (sim/sim_main.c has its loop) and what the
+# simulator stands in for (sim/stubs.c, sim/feeds.c)
+SIM_NOT := app/main.c
+SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
+           $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
+           lib/lib.c lib/json.c fs/fat.c tests/host/host.c \
+           $(wildcard modes/*.c vocoder/*.c) rtos/settings.c remote/card.c \
+           drivers/keys.c drivers/dials.c drivers/passband.c drivers/tx_guard.c \
+           $(wildcard sim/*.c)
+LVGL_SRC := $(shell find $(LVGL)/src -name '*.c' 2>/dev/null)
+
+SIM_INC := -Isim/include -Isim -Iapp -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos \
+           -Igui -Iui -I$(LVGL) -Iwifi -Imodes -Ivocoder -DLV_CONF_INCLUDE_SIMPLE
+# as the host tests (src/Makefile, test): no format checks, as uint32_t is
+# unsigned long on ARM (%lu) and unsigned int here
+SIM_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builtin \
+              -fno-tree-loop-distribute-patterns -MMD -MP \
+              -include sim/include/sim_pre.h $(SIM_INC) -DSIM=1
+SIM_LIBS := -lm
+ifeq ($(SDL),1)
+SIM_CFLAGS += -DSIM_SDL=1 $(shell sdl2-config --cflags)
+SIM_LIBS   += $(shell sdl2-config --libs)
+endif
+
+sim_objs = $(patsubst %,$(SIM_OUT)/obj/%.o,$(basename $(1)))
+SIM_OBJ  := $(call sim_objs,$(SIM_SRC))
+LVGL_OBJ := $(call sim_objs,$(LVGL_SRC))
+
+sim: $(SIM_BIN)
+
+$(SIM_BIN): $(SIM_OBJ) $(SIM_OUT)/liblvgl.a
+	$(HOSTCC) $(SIM_OBJ) $(SIM_OUT)/liblvgl.a $(SIM_LIBS) -o $@
+
+$(SIM_OUT)/liblvgl.a: $(LVGL_OBJ)
+	@rm -f $@
+	ar rcs $@ $^
+
+# LVGL as it is, with our lv_conf.h (gui/) and without our warnings
+$(SIM_OUT)/obj/$(LVGL)/%.o: $(LVGL)/%.c
+	@mkdir -p $(dir $@)
+	@$(HOSTCC) -O2 -w -MMD -MP -Isim/include -Igui -Irtos -I$(LVGL) -DLV_CONF_INCLUDE_SIMPLE -c $< -o $@
+
+$(SIM_OUT)/obj/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(HOSTCC) $(SIM_CFLAGS) -c $< -o $@
+
+# gcc on the PC at -O1 sees a CRC of wd[0..n+1] as reading it before it
+# is written (dch_put: all n + 2 bytes are, first); the ARM build does not
+$(SIM_OUT)/obj/modes/ysf_core.o: SIM_CFLAGS += -Wno-maybe-uninitialized
+
+# the default layout goes in by .incbin, which -MMD does not see
+$(SIM_OUT)/obj/sim/layout.o: ui/layout/main.jsonc
+
+.PHONY: sim
+
+-include $(shell find $(SIM_OUT) -name '*.d' 2>/dev/null)

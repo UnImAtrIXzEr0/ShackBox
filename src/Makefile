@@ -194,10 +194,14 @@ test:
 clean:
 	rm -rf $(OUT)
 
-.PHONY: all boot app clean test
+# the screen simulator on the PC (docs/SIMULATOR.md): $(OUT)/sim/shackbox-sim
+sim:
+	$(MAKE) -f sim/sim.mk sim
+
+.PHONY: all boot app clean test sim
 
 # the default layout file goes in by .incbin, which -MMD does not see
 $(OUT)/obj/ui/layout_default.o: ui/layout/main.jsonc
 $(OUT)/obj/wifi/web_page.o: wifi/web_page.html wifi/hotspot_page.html
 $(OUT)/obj/wifi/bbs_page.o: wifi/bbs_page.html
--include $(shell find $(OUT) -name '*.d' 2>/dev/null)
+-include $(shell find $(OUT) -path $(OUT)/sim -prune -o -name '*.d' -print 2>/dev/null)
