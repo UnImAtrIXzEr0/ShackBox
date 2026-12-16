@@ -369,6 +369,12 @@ LRPT.
 
 ## Installing
 
+**Step by step, from a release zip:** [docs/INSTALL.md](docs/INSTALL.md).
+Its `shackbox-setup` tool makes `FPGA.BIN` and the hook package from your
+own copy of Icom's `705E140.dat` and lays out the SD card for you. It is
+beta: a card made by it has not been tried on a radio yet, and the release
+blockers are listed there and in [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
+
 ShackBox installs exactly the way Open705 does. **Follow Open705's
 installation guide**:
 [docs/install.md in Open705](https://github.com/va3bpf/Open705/blob/develop/docs/install.md).
