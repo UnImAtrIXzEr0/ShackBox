@@ -917,14 +917,26 @@ static void filter_words(int mode, int f)
     cmd(code);
 }
 
+int radio_rx_side(int *carrier, int *lower, int *bfo)
+{
+    int mode = radio.mode;
+
+    if (!radio.rx || mode < 0 || mode >= RADIO_MODES)
+        return 0;
+    *carrier = mode == RADIO_AM || mode == RADIO_FM;
+    *lower = mode == RADIO_LSB || mode == RADIO_RTTY;
+    /* the 11 word's low half: the carrier's offset, Hz (CW 600, RTTY's mark 2125) */
+    *bfo = (int)(modes[mode].bfo & 0xFFFF);
+    return 1;
+}
+
 int radio_rx_passband(int *lo, int *hi)
 {
-    int mode = radio.mode, a, b;
+    int a, b, carrier, lower, bfo;
 
-    if (!radio.rx || mode < 0 || mode >= RADIO_MODES || !passband_edges(radio_passband, &a, &b))
+    if (!radio_rx_side(&carrier, &lower, &bfo) || !passband_edges(radio_passband, &a, &b))
         return 0;
-    /* the 11 word's low half: the carrier's offset, Hz (CW 600, RTTY's mark 2125) */
-    passband_rf(a, b, mode == RADIO_LSB || mode == RADIO_RTTY, (int)(modes[mode].bfo & 0xFFFF), lo, hi);
+    passband_rf(a, b, lower, bfo, lo, hi);
     return *lo < *hi;
 }
 

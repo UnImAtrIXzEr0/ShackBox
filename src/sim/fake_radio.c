@@ -366,6 +366,17 @@ int radio_smeter_db(int m)
     return s > 60 ? 60 : s;
 }
 
+/* how RF becomes audio, as radio.c's (its modes' 11 words: CW 600, RTTY 2125) */
+int radio_rx_side(int *carrier, int *lower, int *bfo)
+{
+    if (!radio.rx)
+        return 0;
+    *carrier = radio.mode == RADIO_AM || radio.mode == RADIO_FM;
+    *lower = radio.mode == RADIO_LSB || radio.mode == RADIO_RTTY;
+    *bfo = radio.mode == RADIO_CW || radio.mode == RADIO_CWR ? 600 : radio.mode == RADIO_RTTY ? 2125 : 0;
+    return 1;
+}
+
 /* the receive passband about the shown frequency, Hz: by the mode and its
  * filter, as SSB's FIL1..3 3.0 / 2.4 / 1.8 kHz and the like */
 int radio_rx_passband(int *lo, int *hi)

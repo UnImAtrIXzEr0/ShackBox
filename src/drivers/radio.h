@@ -125,6 +125,7 @@ extern volatile int radio_want_audio;
 #define RADIO_AUDIO_HELL 256            /* Hellschreiber receive (app/hell_rx.c) */
 #define RADIO_AUDIO_HOME 512            /* MENU > DIGITAL > HOME, DTMF heard (app/home.c) */
 #define RADIO_AUDIO_WSPR 1024           /* WSPR receive (app/wspr_rx.c) */
+#define RADIO_AUDIO_AUTOID 2048         /* the scope's mode labels (app/autoid_rx.c) */
 void radio_audio_use(int who, int on);
 /* every 10 ms or so: the requests above, the DSP's status words (the
  * S-meter), the squelch */
@@ -289,6 +290,11 @@ extern uint32_t radio_passband;
  * station's displayed frequency, *@lo < *@hi (passband_rf), for the
  * scope; 0 when there is none (not receiving, WFM) */
 int radio_rx_passband(int *lo, int *hi);
+/* how the receiver turns RF into audio now, as radio_rx_passband has it
+ * (passband_rf): *@carrier AM / FM (the audio demodulated, not an
+ * offset), *@lower the lower side (LSB, RTTY), *@bfo the carrier's offset
+ * from the display, Hz (CW 600, RTTY 2125). 1; 0 when not receiving */
+int radio_rx_side(int *carrier, int *lower, int *bfo);
 /* SSB's TX bandwidth, passband.h's PASSBAND_TBW_WIDE / MID / NAR (default
  * MID), sent in the 22 word with the mode; set it, then
  * radio_want_passband = 1 to send it now (in USB / LSB). Our SHARC
