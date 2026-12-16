@@ -28,14 +28,17 @@
 #define PIC_X    8
 #define PIC_Y    66
 #define PIC_W    396                    /* 198 columns, 28 characters a line */
-#define PIC_LINES 4                     /* 45 s of picture */
-#define STATUS_Y 211
-#define NOTE_Y   227
+#define PIC_LINES 2                     /* 23 s of picture, 2 pixels a slot */
+#define STATUS_Y 188
+#define NOTE_Y   204
 #define DRAIN    32                     /* columns drawn a call at most */
+#define KEY_H    33
+#define KEY_DY   36
+#define SHIFT_BINS DIG_HZ_BIN(HELL_FSK_SHIFT)
 #define RGB565(r, g, b) (uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
 
 /* kept while the radio is on (not saved): as last left */
-static int tone = 980, mode = HELL_FELD, contrast = 1;
+static int tone = 980, mode = HELL_FELD, contrast = 1, autos = 1;
 /* the heap, while the page is open (the picture goes with it) */
 static uint8_t *pic;                    /* HELL_STRIP_BYTES(PIC_W, PIC_LINES), L8 */
 static uint16_t *wf_px;                 /* WF_W x WF_H, RGB565 */
@@ -44,13 +47,13 @@ static uint16_t palette[256];
 
 static struct {
     struct dig_page p;                  /* only its root and exit: for the keys */
-    lv_obj_t *root, *freq, *rmode, *wf, *line, *info, *status, *pic, *mode_val, *con_val;
+    lv_obj_t *root, *freq, *rmode, *wf, *line, *line2, *info, *status, *pic, *mode_val, *con_val, *auto_val;
     int top, bins;
     int16_t db[DIG_UI_BINS];
     int32_t floor10;
     TickType_t wf_at;
     uint32_t hz_shown;
-    int rmode_shown, line_shown, mode_shown, con_shown;
+    int rmode_shown, line_shown, line2_shown, mode_shown, con_shown, auto_shown;
     char info_shown[96], status_shown[96];
 } h;
 
@@ -88,31 +91,55 @@ static int alloc(void)
     wf_px = (uint16_t *)(void *)b;      /* first: the heap's alignment */
     pic = b + wb;
     memset(wf_px, 0, wb);
-    hell_strip_init(&strip, pic, PIC_W, PIC_LINES, mode == HELL_TALL ? HELL_ROWS_MAX : 7);
+    hell_strip_init(&strip, pic, PIC_W, PIC_LINES);
     make_palette();
     LOGI("picture %u + waterfall %u bytes from the heap: %u free before, %u after", (unsigned)pb,
          (unsigned)wb, (unsigned)before, (unsigned)xPortGetFreeHeapSize());
     return 1;
 }
 
+/* the blank tone, or 0 (Feld) */
+static int blank_tone(void)
+{
+    return mode == HELL_FSK ? tone + HELL_FSK_SHIFT : mode == HELL_FSKR ? tone - HELL_FSK_SHIFT : 0;
+}
+
 static void restart(void)
 {
     tone = hell_tone(tone);
+    if (mode == HELL_FSK && tone + HELL_FSK_SHIFT > HELL_TONE_MAX + HELL_FSK_SHIFT / 2)
+        tone = hell_tone(HELL_TONE_MAX - HELL_FSK_SHIFT / 2);   /* the blank tone in the passband */
+    if (mode == HELL_FSKR && tone - HELL_FSK_SHIFT < HELL_TONE_MIN)
+        tone = hell_tone(HELL_TONE_MIN + HELL_FSK_SHIFT);       /* the blank tone in range */
     hell_rx_start(mode, tone);
 }
 
 static void on_mode(lv_event_t *e)
 {
     (void)e;
-    mode = mode == HELL_FELD ? HELL_TALL : HELL_FELD;
-    hell_strip_rows(&strip, mode == HELL_TALL ? HELL_ROWS_MAX : 7);
-    lv_obj_invalidate(h.pic);
+    /* FSK-R's ink is FSK's blank: the same pair of tones, read the other way */
+    if (mode == HELL_FSK)
+        tone += HELL_FSK_SHIFT;
+    else if (mode == HELL_FSKR)
+        tone -= HELL_FSK_SHIFT;
+    mode = mode == HELL_FELD ? HELL_FSK : mode == HELL_FSK ? HELL_FSKR : HELL_FELD;
     restart();
+}
+
+static void on_auto(lv_event_t *e)
+{
+    (void)e;
+    autos = !autos;
+    hell_rx_auto(autos);
 }
 
 static void on_slip(lv_event_t *e)
 {
     (void)e;
+    if (autos) {                        /* auto would put it back */
+        autos = 0;
+        hell_rx_auto(0);
+    }
     hell_rx_slip();
 }
 
@@ -141,7 +168,12 @@ static void on_wf(lv_event_t *e)
     lv_obj_get_coords(h.wf, &a);
     bin = DIG_HZ_BIN(hell_x_tone(pt.x - a.x1, WF_W, SPAN_HZ));
     bin = dig_snap(h.db, h.bins, bin, SNAP, h.floor10, SNAP_MIN10);
-    tone = DIG_BIN_HZ(bin);
+    if (mode != HELL_FELD) {            /* the pair: ink low (FSK) or high (FSK-R) */
+        bin = hell_pair_low(h.db, h.bins, bin, SHIFT_BINS);
+        tone = DIG_BIN_HZ(bin) + (mode == HELL_FSKR ? HELL_FSK_SHIFT : 0);
+    } else {
+        tone = DIG_BIN_HZ(bin);
+    }
     restart();
 }
 
@@ -163,10 +195,10 @@ void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     h.p.exit = exit;
     h.top = top;
     h.bins = DIG_HZ_BIN(SPAN_HZ);
-    h.rmode_shown = h.line_shown = h.mode_shown = h.con_shown = -1;
+    h.rmode_shown = h.line_shown = h.line2_shown = h.mode_shown = h.con_shown = h.auto_shown = -1;
     if (!alloc()) {
         label(8, top + 60, &ui_font_semi_14, UI_RED, HEAP_NO_ROOM);
-        dig_page_return(&h.p, top + 172);
+        dig_page_return(&h.p, top + 190);
         return;
     }
     h.freq = label(8, 2, &ui_font_bold_16, UI_FG, "");
@@ -186,6 +218,10 @@ void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     h.line = ui_box(root, WF_X, top, 2, WF_H + 4);
     lv_obj_set_style_bg_opa(h.line, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(h.line, ui_c(UI_RED), 0);
+    h.line2 = ui_box(root, WF_X, top, 2, WF_H + 4);    /* FSK's blank tone */
+    lv_obj_set_style_bg_opa(h.line2, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(h.line2, ui_c(UI_GREEN), 0);
+    lv_obj_add_flag(h.line2, LV_OBJ_FLAG_HIDDEN);
     h.info = label(8, top + INFO_Y, &ui_font_semi_14, UI_FG, "");
     box = ui_box(root, PIC_X - 3, top + PIC_Y - 3, PIC_W + 6, strip.h + 6);
     ui_panel_style(box, 4, UI_PANEL, UI_PANEL_HI, UI_EDGE);
@@ -194,14 +230,16 @@ void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_pos(h.pic, PIC_X, top + PIC_Y);
     h.status = label(8, top + STATUS_Y, &ui_font_semi_12, UI_DIM, "");
     l = label(8, top + NOTE_Y, &ui_font_semi_12, UI_DIM,
-              "Feld Hell; real-signal decoding not yet proven. TX locked (bench check first)");
+              "Read a real Feld Hell recording on the PC; not yet on the air. TX locked");
     lv_obj_set_width(l, LV_HOR_RES - 16);
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
-    dig_page_key(&h.p, top + 2, 36, on_mode, "MODE", &h.mode_val);
-    dig_page_key(&h.p, top + 42, 34, on_slip, "SLIP", 0);
-    dig_page_key(&h.p, top + 80, 36, on_contrast, "CONTRAST", &h.con_val);
-    dig_page_key(&h.p, top + 120, 34, on_clear, "CLEAR", 0);
-    dig_page_return(&h.p, top + 172);
+    dig_page_key(&h.p, top + 2, KEY_H, on_mode, "MODE", &h.mode_val);
+    dig_page_key(&h.p, top + 2 + KEY_DY, KEY_H, on_auto, "AUTO", &h.auto_val);
+    dig_page_key(&h.p, top + 2 + 2 * KEY_DY, KEY_H, on_slip, "SLIP", 0);
+    dig_page_key(&h.p, top + 2 + 3 * KEY_DY, KEY_H, on_contrast, "CONTRAST", &h.con_val);
+    dig_page_key(&h.p, top + 2 + 4 * KEY_DY, KEY_H, on_clear, "CLEAR", 0);
+    dig_page_return(&h.p, top + 190);
+    hell_rx_auto(autos);
     restart();
 }
 
@@ -230,13 +268,13 @@ static void waterfall_row(void)
 /* the columns received since last time, into the picture */
 static void draw_cols(void)
 {
-    static uint8_t c[DRAIN * HELL_ROWS_MAX];
-    int rows, n = hell_rx_cols(c, DRAIN, &rows), moved = 0, x0 = -1, x, y;
+    static uint8_t c[DRAIN * HELL_ROWS];
+    int n = hell_rx_cols(c, DRAIN), moved = 0, x0 = -1, x, y;
 
-    if (!n || rows != strip.rows)       /* the mode just changed: the old one's last */
+    if (!n)
         return;
     for (int i = 0; i < n; i++) {
-        if (hell_strip_put(&strip, c + i * HELL_ROWS_MAX, contrast)) {
+        if (hell_strip_put(&strip, c + i * HELL_ROWS, contrast)) {
             moved = 1;
             x0 = -1;
         }
@@ -287,17 +325,40 @@ void hell_ui_update(void)
         h.line_shown = tone;
         lv_obj_set_x(h.line, WF_X + hell_tone_x(tone, WF_W, SPAN_HZ) - 1);
     }
+    if (blank_tone() != h.line2_shown) {
+        h.line2_shown = blank_tone();
+        if (h.line2_shown) {
+            lv_obj_set_x(h.line2, WF_X + hell_tone_x(h.line2_shown, WF_W, SPAN_HZ) - 1);
+            lv_obj_remove_flag(h.line2, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(h.line2, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
     if (mode != h.mode_shown) {
         h.mode_shown = mode;
-        lv_label_set_text(h.mode_val, mode == HELL_TALL ? "TALL" : "FELD");
+        lv_label_set_text(h.mode_val, mode == HELL_FSK ? "FSK" : mode == HELL_FSKR ? "FSK-R" : "FELD");
+    }
+    if (autos != h.auto_shown) {
+        h.auto_shown = autos;
+        lv_label_set_text(h.auto_val, autos ? "ON" : "OFF");
     }
     if (contrast != h.con_shown) {
         h.con_shown = contrast;
         lv_label_set_text_fmt(h.con_val, "%d", contrast + 1);
     }
     hell_rx_status(&s);
-    lv_snprintf(t, sizeof t, "%s    tone %d Hz    %s    lost %lu", mode == HELL_TALL ? "Feld Hell, 14 rows"
-                : "Feld Hell", tone, s.signal ? "SIGNAL" : "no signal", (unsigned long)s.cols_lost);
+    {
+        int a = s.clock_ppm < 0 ? -s.clock_ppm : s.clock_ppm;
+        char clk[16];
+
+        lv_snprintf(clk, sizeof clk, "%c%d.%02d%%", s.clock_ppm < 0 ? '-' : '+', a / 10000, a / 100 % 100);
+        if (mode == HELL_FELD)
+            lv_snprintf(t, sizeof t, "Feld Hell   tone %d Hz   %s   clock %s", tone,
+                        s.signal ? "SIGNAL" : "no signal", clk);
+        else
+            lv_snprintf(t, sizeof t, "FM Hell (FSK)   ink %d, blank %d Hz   %s   clock %s", tone, blank_tone(),
+                        s.signal ? "SIGNAL" : "no signal", clk);
+    }
     dig_page_set(h.info, h.info_shown, t);
     if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
         lv_snprintf(t, sizeof t, "HELL: the radio in USB or LSB");
@@ -309,8 +370,12 @@ void hell_ui_update(void)
         lv_snprintf(t, sizeof t, "Starting the receiver");
     else if (s.bad)
         lv_snprintf(t, sizeof t, "The receiver refused the tone");
+    else if (s.signal && autos && s.locked)
+        lv_snprintf(t, sizeof t, "AUTO is following the text (lost %lu)", (unsigned long)s.cols_lost);
+    else if (s.signal && autos)
+        lv_snprintf(t, sizeof t, "Signal: AUTO stands the letters up after a few seconds of text");
     else if (s.signal)
-        lv_snprintf(t, sizeof t, "Tone heard: SLIP until the letters stand upright");
+        lv_snprintf(t, sizeof t, "Signal: SLIP until the letters stand upright, or AUTO");
     else
         lv_snprintf(t, sizeof t, "Listening: touch the signal on the waterfall, or MULTI");
     dig_page_set(h.status, h.status_shown, t);
@@ -322,6 +387,13 @@ void hell_ui_dial(int steps)
         return;
     tone += steps * HELL_TONE_STEP;
     restart();
+}
+
+void hell_ui_preset(int tone_hz)
+{
+    tone = hell_tone(tone_hz);
+    if (h.root && h.pic)
+        restart();
 }
 
 void hell_ui_closed(void)

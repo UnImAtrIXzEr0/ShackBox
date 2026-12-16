@@ -7,7 +7,6 @@
 #include "hell_rx.h"
 #include "hell_strip.h"
 #include "log.h"
-#include "open705_hell.h"
 #include "open705_hellt.h"
 #include "radio.h"
 
@@ -19,12 +18,12 @@
 #define WF_N    1024u                   /* 8 kHz audio for the waterfall */
 #define BLK     160                     /* 20 ms at 8 kHz to the receiver at a time */
 #define COLS_N  64u                     /* columns for the page: 3.6 s of them */
-#define STACK   1536                    /* words: 6 kB. Measured (objdump, the frames on the
-                                         * deepest path): o705_hellt_rx_init 928 bytes (libm's sinf),
-                                         * o705_hellt_rx_push 240 (+ the column closure), log_write
-                                         * 632, this task 104; with the saved FPU context under 2 kB.
-                                         * The receivers' state is static. Each stop logs what was
-                                         * never used. */
+#define STACK   1536                    /* words: 6 kB. Measured for the earlier receiver
+                                         * (objdump, the frames on the deepest path):
+                                         * o705_hellt_rx_init 928 bytes (libm's sinf), the push 240
+                                         * (+ the column closure), log_write 632, this task 104;
+                                         * with the saved FPU context under 2 kB. The receiver's
+                                         * state is static. Each stop logs what was never used. */
 #define POLL_MS 20
 
 static int16_t ring[RING_N];
@@ -33,12 +32,12 @@ static int16_t wf[WF_N];
 static volatile uint32_t wf_w;
 static int16_t blk[BLK];
 static struct dig_half half;            /* this page's own: dig_rx has its */
-static uint8_t cols[COLS_N][HELL_ROWS_MAX];
+static uint8_t cols[COLS_N][HELL_ROWS];
 static uint32_t cols_w, cols_r;         /* under the critical section */
 static struct {
-    int mode, tone;
+    int mode, tone, autos;
     uint32_t gen, slips;
-} want;
+} want = { .autos = 1 };
 static struct hell_rx_status st;
 static TaskHandle_t task;
 
@@ -52,8 +51,9 @@ void hell_rx_sample(int16_t s)
 /* the receiver (re)started as asked */
 static void apply(int mode, int tone)
 {
-    int bad = mode == HELL_TALL ? o705_hellt_rx_init(HELL_RATE, tone) != 0
-                                : o705_hell_rx_init(HELL_RATE, tone) != 0;
+    int bad = mode == HELL_FSK    ? o705_hellt_rx_fsk(HELL_RATE, tone, tone + HELL_FSK_SHIFT) != 0
+              : mode == HELL_FSKR ? o705_hellt_rx_fsk(HELL_RATE, tone, tone - HELL_FSK_SHIFT) != 0
+                                  : o705_hellt_rx_init(HELL_RATE, tone) != 0;
 
     if (bad)
         LOGW("the receiver refused the tone %d Hz", tone);
@@ -61,32 +61,33 @@ static void apply(int mode, int tone)
     st.bad = bad;
     st.tone = tone;
     st.signal = 0;
+    st.locked = 0;
     cols_r = cols_w;                    /* nothing from before */
     taskEXIT_CRITICAL();
 }
 
-static void push(int mode, const int16_t *x, int n)
+/* auto on or off; off keeps the clock it found */
+static void set_auto(int on)
 {
-    if (mode == HELL_TALL)
-        o705_hellt_rx_push(x, n);
-    else
-        o705_hell_rx_push(x, n);
+    if (!on)
+        o705_hellt_rx_trim(o705_hellt_rx_clock());
+    o705_hellt_rx_auto(on);
 }
 
 /* the receiver's columns to the page's queue (the oldest lost if it is full) */
-static void take_cols(int mode)
+static void take_cols(void)
 {
-    uint8_t b[4 * HELL_ROWS_MAX];
-    int rows = mode == HELL_TALL ? HELL_ROWS_MAX : 7, k;
+    uint8_t b[4 * HELL_ROWS];
+    int k;
 
-    while ((k = mode == HELL_TALL ? o705_hellt_rx_read(b, 4) : o705_hell_rx_read(b, 4)) > 0) {
+    while ((k = o705_hellt_rx_read(b, 4)) > 0) {
         taskENTER_CRITICAL();
         for (int i = 0; i < k; i++) {
             if (cols_w - cols_r >= COLS_N) {
                 cols_r++;
                 st.cols_lost++;
             }
-            memcpy(cols[cols_w % COLS_N], b + i * rows, (size_t)rows);
+            memcpy(cols[cols_w % COLS_N], b + i * HELL_ROWS, HELL_ROWS);
             cols_w++;
         }
         taskEXIT_CRITICAL();
@@ -111,7 +112,7 @@ static int leave(void)
 static void hell_task(void *arg)
 {
     uint32_t gen = 0, slips = 0, r = 0;
-    int mode = HELL_OFF, lib_lost = 0;
+    int mode = HELL_OFF, lib_lost = 0, autos = -1;
 
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* the receivers are built hard-float */
@@ -131,7 +132,7 @@ static void hell_task(void *arg)
                 r = ring_w;             /* from now: nothing heard before */
                 dig_half_reset(&half);
                 taskENTER_CRITICAL();
-                st.mode = m;            /* the queue's columns and their rows together */
+                st.mode = m;            /* the queue's columns and their mode together */
                 cols_r = cols_w;
                 taskEXIT_CRITICAL();
                 if (m == HELL_OFF)
@@ -148,12 +149,13 @@ static void hell_task(void *arg)
                 break;
             continue;
         }
+        if (want.autos != autos) {
+            autos = want.autos;
+            set_auto(autos);
+        }
         while (slips != want.slips) {
             slips++;
-            if (mode == HELL_TALL)
-                o705_hellt_rx_slip();
-            else
-                o705_hell_rx_slip();
+            o705_hellt_rx_slip();
         }
         {
             uint32_t w = ring_w, lost = 0;
@@ -172,20 +174,22 @@ static void hell_task(void *arg)
                 wf_w++;
                 blk[n++] = y;
                 if (n == BLK) {
-                    push(mode, blk, n);
+                    o705_hellt_rx_push(blk, n);
                     n = 0;
-                    take_cols(mode);    /* the library keeps 20: take them as they come */
+                    take_cols();        /* the library keeps 20: take them as they come */
                 }
             }
             if (n)
-                push(mode, blk, n);
-            take_cols(mode);
-            ll = mode == HELL_TALL ? o705_hellt_rx_lost() : o705_hell_rx_lost();
+                o705_hellt_rx_push(blk, n);
+            take_cols();
+            ll = o705_hellt_rx_lost();
             taskENTER_CRITICAL();
             st.lost += lost;
             if (ll > lib_lost)
                 st.cols_lost += (uint32_t)(ll - lib_lost);
-            st.signal = mode == HELL_TALL ? o705_hellt_rx_signal() : o705_hell_rx_signal();
+            st.signal = o705_hellt_rx_signal();
+            st.locked = o705_hellt_rx_locked();
+            st.clock_ppm = o705_hellt_rx_clock();
             st.stack_free = (uint32_t)uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t);
             taskEXIT_CRITICAL();
             lib_lost = ll;
@@ -223,12 +227,19 @@ static void ask(int mode, int tone)
 
 void hell_rx_start(int mode, int tone_hz)
 {
-    ask(mode == HELL_TALL ? HELL_TALL : HELL_FELD, tone_hz);
+    ask(mode == HELL_FSK || mode == HELL_FSKR ? mode : HELL_FELD, tone_hz);
 }
 
 void hell_rx_off(void)
 {
     ask(HELL_OFF, 0);
+}
+
+void hell_rx_auto(int on)
+{
+    taskENTER_CRITICAL();
+    want.autos = !!on;
+    taskEXIT_CRITICAL();
 }
 
 void hell_rx_slip(void)
@@ -238,14 +249,13 @@ void hell_rx_slip(void)
     taskEXIT_CRITICAL();
 }
 
-int hell_rx_cols(uint8_t *out, int max, int *rows)
+int hell_rx_cols(uint8_t *out, int max)
 {
     int n = 0;
 
     taskENTER_CRITICAL();
-    *rows = st.mode == HELL_TALL ? HELL_ROWS_MAX : 7;
     for (; n < max && cols_r != cols_w; n++, cols_r++)
-        memcpy(out + n * HELL_ROWS_MAX, cols[cols_r % COLS_N], HELL_ROWS_MAX);
+        memcpy(out + n * HELL_ROWS, cols[cols_r % COLS_N], HELL_ROWS);
     taskEXIT_CRITICAL();
     return n;
 }

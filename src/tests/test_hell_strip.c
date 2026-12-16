@@ -16,27 +16,29 @@ static int at(int x, int y)
 int main(void)
 {
     struct hell_strip s;
-    uint8_t col[HELL_ROWS_MAX];
+    uint8_t col[HELL_ROWS];
     int x, y, ink;
 
-    /* a 7-row column: each row 2 pixels down, in both copies, 2 across */
+    /* a column: each of its 14 slots 2 pixels down, in both copies, 2 across */
     memset(px, 0x55, sizeof px);
-    hell_strip_init(&s, px, W, LINES, 7);
+    hell_strip_init(&s, px, W, LINES);
     CHECK_EQ(s.h, LINES * HELL_LINE_H);
+    CHECK_EQ(HELL_COPY_H, 28);
     CHECK_EQ(at(3, 5), 0);              /* cleared */
-    for (int r = 0; r < 7; r++)
-        col[r] = r == 0 || r == 6 ? 255 : 0;
+    for (int r = 0; r < HELL_ROWS; r++)
+        col[r] = r == 0 || r == 13 ? 255 : 0;
     CHECK_EQ(hell_strip_put(&s, col, 0), 0);
     hell_strip_last(&s, &x, &y);
     CHECK_EQ(x, 0);
     CHECK_EQ(y, (LINES - 1) * HELL_LINE_H);
-    CHECK_EQ(at(0, y), 255);            /* row 0, copy 1 */
+    CHECK_EQ(at(0, y), 255);            /* slot 0 (the top), copy 1 */
     CHECK_EQ(at(1, y + 1), 255);
-    CHECK_EQ(at(0, y + 2), 0);          /* row 1 */
-    CHECK_EQ(at(0, y + 12), 255);       /* row 6 */
-    CHECK_EQ(at(1, y + 13), 255);
-    CHECK_EQ(at(0, y + HELL_COPY_H), 255);          /* copy 2, row 0 */
-    CHECK_EQ(at(0, y + HELL_COPY_H + 13), 255);     /* copy 2, row 6 */
+    CHECK_EQ(at(0, y + 2), 0);          /* slot 1 */
+    CHECK_EQ(at(0, y + 25), 0);         /* slot 12 */
+    CHECK_EQ(at(0, y + 26), 255);       /* slot 13 */
+    CHECK_EQ(at(1, y + 27), 255);
+    CHECK_EQ(at(0, y + HELL_COPY_H), 255);          /* copy 2, slot 0 */
+    CHECK_EQ(at(0, y + HELL_COPY_H + 27), 255);     /* copy 2, slot 13 */
     CHECK_EQ(at(0, y + 2 * HELL_COPY_H), 0);        /* the gap */
     CHECK_EQ(at(2, y), 0);              /* the next column's place */
     ink = 0;
@@ -56,33 +58,26 @@ int main(void)
     CHECK_EQ(x, 0);
     y = (LINES - 2) * HELL_LINE_H;      /* the old bottom line, now one up */
     CHECK_EQ(at(0, y), 255);
-    CHECK_EQ(at(W - 1, y + 13), 255);
+    CHECK_EQ(at(W - 1, y + 27), 255);
     y = (LINES - 1) * HELL_LINE_H;      /* the new bottom line: the new column only */
     CHECK_EQ(at(0, y), 0);
     CHECK_EQ(at(1, y + 6), 200);
     CHECK_EQ(at(1, y + 7), 200);
+    CHECK_EQ(at(1, y + 8), 0);
     CHECK_EQ(at(0, y + HELL_COPY_H + 6), 200);
     CHECK_EQ(at(2, y + 6), 0);
 
-    /* 14 rows: one pixel each; changing the rows clears the picture */
-    hell_strip_rows(&s, 14);
-    CHECK_EQ(s.rows, 14);
-    CHECK_EQ(s.x, 0);
-    CHECK_EQ(at(0, (LINES - 2) * HELL_LINE_H), 0);
-    for (int r = 0; r < 14; r++)
+    /* grey levels as they come, each slot in its place */
+    for (int r = 0; r < HELL_ROWS; r++)
         col[r] = (uint8_t)(r * 10);
     hell_strip_put(&s, col, 0);
-    y = (LINES - 1) * HELL_LINE_H;
-    for (int r = 0; r < 14; r++) {
-        CHECK_EQ(at(1, y + r), r * 10);
-        CHECK_EQ(at(1, y + HELL_COPY_H + r), r * 10);
+    for (int r = 0; r < HELL_ROWS; r++) {
+        CHECK_EQ(at(3, y + 2 * r + 1), r * 10);
+        CHECK_EQ(at(3, y + HELL_COPY_H + 2 * r), r * 10);
     }
-    hell_strip_rows(&s, 14);            /* the same: kept */
-    CHECK_EQ(at(1, y + 13), 130);
     hell_strip_clear(&s);
-    CHECK_EQ(at(1, y + 13), 0);
-    hell_strip_rows(&s, 3);             /* anything else: 7 */
-    CHECK_EQ(s.rows, 7);
+    CHECK_EQ(at(3, y + 27), 0);
+    CHECK_EQ(s.x, 0);
 
     /* contrast */
     CHECK_EQ(hell_grey(0, 0), 0);
@@ -118,6 +113,19 @@ int main(void)
         int back = hell_x_tone(hell_tone_x(hz, 384, 3000), 384, 3000);
 
         CHECK(back - hz <= 10 && hz - back <= 10);  /* a pixel is 7.8 Hz */
+    }
+    /* FSK: the touched line and the one a shift above or below */
+    {
+        int16_t db[64];
+
+        for (int i = 0; i < 64; i++)
+            db[i] = -900;
+        db[20] = db[36] = -300;         /* lines at bins 20 and 36 */
+        CHECK_EQ(hell_pair_low(db, 64, 20, 16), 20);  /* the lower touched */
+        CHECK_EQ(hell_pair_low(db, 64, 36, 16), 20);  /* the upper touched */
+        CHECK_EQ(hell_pair_low(db, 64, 10, 16), 10);  /* nothing either side: as touched */
+        CHECK_EQ(hell_pair_low(db, 64, 60, 16), 44);  /* nothing above the top: the upper */
+        CHECK_EQ(hell_pair_low(db, 64, 2, 16), 2);    /* nothing below the bottom: the lower */
     }
     return check_done("hell_strip");
 }
