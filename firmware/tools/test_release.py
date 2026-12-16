@@ -154,6 +154,29 @@ def main():
         ok(status == 2 and "Icom's" in err, "--add FPGA.BIN: refused (status %s)" % status)
         ok(not out2.exists() or not any(out2.iterdir()), "--add FPGA.BIN: no archive written")
 
+        # the user's private files from a card: refused by name, as private, wherever they come from
+        for name in ("EEPR705.BIN", "EEPR706.BIN", "EEPROM.TXT", "A261216.BIN", "B270101.BIN", "SETTINGS.BIN",
+                     "SETTINGS.BAK", "SETBAK.BIN", "WIFI.TXT", "RADIO.LOG", "DMM/0001.CSV", "LOG/N0CALL.ADI",
+                     "FT8.ADIF", "REC/0001.WAV", "SSTV/0001.BMP", "BBS/MAIL.TXT", "MEMORY.CSV", "CALLLOG.BIN"):
+            f = write(root / "p" / name, b"mine")
+            refused(good + [(name, f, True)], name, "private")
+            refused(good + [("tools/" + name, f, False)], "tools/" + name, "private")
+        ok(release.private_reasons("APP.BIN") == [] and release.private_reasons("WORLD.MAP") == [],
+           "our own card files are not private")
+        pc = root / "privcard/IC-705"
+        for n, p in card.items():
+            write(pc / n, p.read_bytes())
+        write(pc / "EEPR705.BIN", bytes(128))
+        write(pc / "WIFI.TXT", b"SSID=home\nPASSWORD=secret\n")
+        write(pc / "DMM/0001.CSV", b"1,2\n")
+        out3 = root / "dist3"
+        with using(card, tools, docs, readme):
+            status, err = run(["--version", "0.4.0", "--card", str(pc), "--out", str(out3)])
+        ok(status == 2, "--card with the user's EEPROM backup, WIFI.TXT, DMM log: refused (status %s)" % status)
+        ok(all(n in err for n in ("EEPR705.BIN", "WIFI.TXT", "DMM/0001.CSV")) and "private" in err,
+           "--card: names each private file: %s" % err)
+        ok(not out3.exists() or not any(out3.iterdir()), "--card with private files: no archive written")
+
         # card files that are not what our build makes
         other = write(root / "w/NOTES.TXT", b"hello")
         refused(good + [("NOTES.TXT", other, True)], "an unknown card file", "not a file ShackBox puts")

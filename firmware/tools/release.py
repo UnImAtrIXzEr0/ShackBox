@@ -17,9 +17,10 @@ It refuses, and writes no archive, if any input is Icom's or made from
 Icom's firmware: FPGA.BIN, an update package (.dat, or anything with the
 package header), a DSP/FPGA flash image or what the decoder cuts out of a
 package, a backup of the radio's chips, or a file with the SHA-256 of
-Icom's FPGA.BIN or DSPPROG.BIN. It also refuses card files it does not
-know, and card files that are not what our build makes (BOOT.BIN and
-APP.BIN with mkboot's header, DSPPROG.BIN with the build's dsp.dump next
+Icom's FPGA.BIN or DSPPROG.BIN. It refuses the user's private files
+from a card (EEPROM backups, settings, WIFI.TXT, logs, recordings) the
+same way. It also refuses card files it does not know, and card files
+that are not what our build makes (BOOT.BIN and APP.BIN with mkboot's header, DSPPROG.BIN with the build's dsp.dump next
 to it, WORLD.MAP with its header, SPLASH.BMP a BMP).
 
     --card DIR      take every file in DIR as the card's (e.g. build/card/IC-705);
@@ -84,6 +85,16 @@ ICOM_SHA256 = {
     "00ff825b4fccbe3793020d003db910aa27ade0e3e568c85ec41db1f8b108fe47": "Icom's DSPPROG.BIN (705E140)",
 }
 
+# the user's own files on a card: never packed, whatever folder they come from.
+# EEPROM backups (c/open705/eebackup.c: EEPR705/706.BIN, EEPROM.TXT, dated
+# A/B<YYMMDD>.BIN), settings, Wi-Fi password, logs, contacts, recordings and
+# pictures (README, "How it starts"). Matched on the upper-case path.
+PRIVATE_NAMES = [
+    r"EEPR70[56]\.BIN", r"EEPROM\.TXT", r"[AB]\d{6}\.BIN", r"SETTINGS\.(BIN|BAK)", r"SETBAK\.BIN",
+    r"WIFI\.TXT", r".*\.LOG", r".*\.ADIF?", r"CALLLOG\.BIN", r"(MEMORY|MPAD|DTMF|RPT|HOME)\.CSV",
+]
+PRIVATE_DIRS = {"DMM", "REC", "BBS", "SSTV", "PICTURE", "LOG", "LOGS"}
+
 VERSION = re.compile(r"\d+\.\d+\.\d+([-+.][0-9A-Za-z.]+)?")
 ZIP_TIME = (2026, 1, 1, 0, 0, 0)        # fixed, so the same inputs make the same archive
 
@@ -102,6 +113,14 @@ def icom_reasons(name, data):
     if known:
         why.append("it is " + known)
     return why
+
+
+def private_reasons(name):
+    """Why @name is one of the user's private files from a card: [] if it is not."""
+    parts = Path(name).as_posix().upper().split("/")
+    if any(re.fullmatch(p, parts[-1]) for p in PRIVATE_NAMES) or PRIVATE_DIRS & set(parts[:-1]):
+        return ["the user's private file (EEPROM backup, settings, Wi-Fi, logs or recordings): never packed"]
+    return []
 
 
 def card_reasons(name, path, data):
@@ -152,6 +171,8 @@ def check(items):
         data = path.read_bytes()
         for why in icom_reasons(name, data):
             problems.append("%s (%s): Icom's, may not be shipped: %s" % (name, path, why))
+        for why in private_reasons(name):
+            problems.append("%s (%s): private, may not be shipped: %s" % (name, path, why))
         if is_card:
             if name in seen:
                 problems.append("%s: given twice" % name)

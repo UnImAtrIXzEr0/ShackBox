@@ -1,0 +1,369 @@
+# Installing ShackBox on your IC-705
+
+A step-by-step guide for putting ShackBox on an Icom IC-705 from a release
+zip. You do not need to be a programmer. Read it all once before you start.
+
+> **Beta, and not affiliated with Icom.** ShackBox is an independent,
+> free, hobby project (a fork of va3bpf's Open705). It is not made,
+> supported or endorsed by Icom. You install it at your own risk.
+>
+> **What has and has not been tried.** The way the boot hook is installed
+> (step 3) is Open705's, and Open705 has installed it on real radios with
+> `705E140.dat`. The `shackbox-setup` tool in this release makes the same
+> files as Open705's build (checked byte for byte on a computer), but **a
+> card made by `shackbox-setup` has not yet been tried on a radio.** Nothing
+> has been tried on a Japanese radio (`705J140.dat`). See
+> [What is tested](#what-is-tested-and-what-is-not) and
+> [Release blockers](#release-blockers) at the end.
+>
+> **Transmit is locked.** No ShackBox build has been bench-checked for
+> transmit yet. See [step 9, Safety](#9-safety-and-the-rules).
+
+![The ShackBox start screen](images/start-screen.png)
+
+## Contents
+
+- [What you need](#what-you-need)
+- [What changes on your radio](#what-changes-on-your-radio)
+- [0. Back up first](#0-back-up-first)
+- [1. Download and unzip](#1-download-and-unzip)
+- [2. Make the card with shackbox-setup](#2-make-the-card-with-shackbox-setup)
+- [3. Install the boot hook](#3-install-the-boot-hook)
+- [4. First start](#4-first-start)
+- [5. Set up](#5-set-up)
+- [6. Updating later](#6-updating-later)
+- [7. Going back to stock completely](#7-going-back-to-stock-completely)
+- [8. Troubleshooting](#8-troubleshooting)
+- [9. Safety and the rules](#9-safety-and-the-rules)
+- [What is tested and what is not](#what-is-tested-and-what-is-not)
+- [Release blockers](#release-blockers)
+- [Doing it by hand](#doing-it-by-hand)
+- [Licences](#licences)
+
+## What you need
+
+- **An Icom IC-705**, with a full battery or a steady DC supply.
+- **A microSD card of 32 GB or less, formatted FAT32.** The IC-705 takes
+  microSD and microSDHC cards up to 32 GB. Cards bigger than 32 GB usually
+  come formatted exFAT, which the radio cannot boot from. The simplest way
+  to get the right format is to format the card in the radio itself while
+  it runs Icom's firmware: MENU > SET > SD Card > Format (this erases the
+  card).
+- **A computer** (Windows, macOS or Linux) with **Python 3.8 or newer**.
+  Windows: install it from python.org and tick "Add python.exe to PATH".
+  macOS: from python.org, or `python3` from the Xcode command line tools.
+  Linux: it is usually there already (`python3 --version`).
+- **Icom's official IC-705 firmware**, downloaded from Icom's website (the
+  IC-705 firmware update page). Inside the download is the package file,
+  **`705E140.dat`** (version 1.40, export radios). Check that your radio
+  runs that version: MENU > SET > Others > Information > Version. This
+  release contains **no Icom code**: the two files on the card that come
+  from Icom's firmware are made on your own computer from your own copy.
+- **A way to get files onto the card**: a card reader for your computer
+  (or the radio's USB cable, see step 6, once ShackBox runs).
+
+## What changes on your radio
+
+Only one thing: a small **boot hook** is added to the radio's bootstrap
+(its first-stage loader), using the radio's own firmware update menu.
+After that:
+
+| At power-on | Starts |
+|---|---|
+| short press of POWER, card with ShackBox in the slot | **ShackBox** |
+| POWER held down at switch-on (about half a second) | **Icom's stock firmware** |
+| no card, or a card without ShackBox | **Icom's stock firmware** |
+
+Icom's firmware stays on the radio as it is. ShackBox runs from the card
+and keeps its settings on the card. It never writes the radio's flash
+memory or its EEPROMs (the chips holding your radio's calibration).
+
+The one risky moment is installing the hook (step 3): if the power fails
+while the radio writes it, the radio may not start at all, and only a
+flash programmer on the opened radio, with a backup, can bring it back.
+That is why the backup comes first, and why you use a full battery or a
+steady supply.
+
+## 0. Back up first
+
+Do this before anything else.
+
+1. **Save your stock settings** the stock way: put a card in the radio,
+   MENU > SET > SD Card > Save Setting. Copy the saved file to your
+   computer.
+2. **A full backup of the radio's chips** (main flash, EEPROMs). Open705's
+   guide explains why and how: the
+   [ic705-backup-firmware](https://github.com/Curium-3391/ic705-backup-firmware)
+   tool reads all the chips to the card and writes nothing. **At the time
+   of writing it supports only the Japanese package (`705J140.dat`)**; for
+   export radios (`705E140.dat`) it needs a port. So for most radios a full
+   backup before the install is not yet possible without opening the radio
+   and using a flash programmer. Decide whether you accept that.
+3. **The EEPROM backup** (your radio's calibration): ShackBox's
+   `tools/eeprom_backup.py` reads both EEPROMs through ShackBox's console,
+   twice, and keeps them only if both reads match. It needs ShackBox
+   running, so you do it right after the first start (step 4). It has been
+   tested only against a simulated radio so far.
+
+Keep backups off the card, in two places, and do not publish them: they
+hold your radio's calibration and network settings.
+
+## 1. Download and unzip
+
+1. Download `ShackBox-<version>.zip` from the ShackBox releases page.
+2. Unzip it into a folder of its own (for example `Downloads\ShackBox`).
+   Inside you find `shackbox-setup.py`, `shackbox-setup.bat`, `INSTALL.md`
+   (this guide), an `IC-705` folder and a `tools` folder.
+3. Optional: `SHA256SUMS.txt` lists a checksum for every file; the setup
+   tool checks the card files against it for you.
+4. Put Icom's `705E140.dat` somewhere you can find it (the same folder is
+   fine).
+
+## 2. Make the card with shackbox-setup
+
+Put the microSD card in your computer's card reader. Then:
+
+- **Windows:** double-click `shackbox-setup.bat`. A window opens and asks
+  for the package and the card. Or, in a command prompt in that folder:
+  `py -3 shackbox-setup.py --package 705E140.dat --card E:\`
+  (use your card's drive letter).
+- **macOS:** in Terminal, in that folder:
+  `python3 shackbox-setup.py --package 705E140.dat --card "/Volumes/NO NAME"`
+- **Linux:**
+  `python3 shackbox-setup.py --package 705E140.dat --card /media/$USER/CARD`
+- **With file pickers instead of typing:** add `--gui`.
+- **To see what it would do, without writing anything:** add `--dry-run`.
+
+What it does (it prints each step):
+
+1. **Checks your package**: that it is an Icom IC-705 package, that its
+   own checksums are right (a damaged download is refused), and that it is
+   a version ShackBox knows (`705E140.dat`). Any other version is refused
+   with a message, because a hook made for the wrong version could stop
+   the radio from starting.
+2. **Makes `FPGA.BIN`** (the FPGA's configuration, Icom's) from your
+   package, and checks it against the known checksum.
+3. **Makes the hook package `705SDB40.dat`** from your package with
+   Open705's tool, then checks it again on its own: it must differ from
+   your package only in the four places the hook changes. This takes a
+   minute or two.
+4. **Checks the card**: FAT32, not bigger than 32 GB (a warning), and not
+   your computer's own disk.
+5. **Writes the card**, asking first if it would replace a different file
+   already there. It never touches other files on the card, and never
+   writes, replaces or deletes your own ones (EEPROM backups, settings,
+   `WIFI.TXT`, logs, recordings). It reads every file back to check it.
+
+The card then holds:
+
+```
+\IC-705\BOOT.BIN                    ShackBox's boot stage        (from the release)
+\IC-705\APP.BIN                     ShackBox                     (from the release)
+\IC-705\DSPPROG.BIN                 ShackBox's DSP program       (from the release)
+\IC-705\WORLD.MAP                   the world map                (from the release)
+\IC-705\FPGA.BIN                    made from your package       (Icom's; do not share)
+\IC-705\SHA256SUMS.txt              checksums of the files above
+\IC-705\Firmware\705SDB40.dat       the hook package             (Icom's + our hook; do not share)
+\IC-705\Firmware\705E140.dat        your own package, to go back to stock
+```
+
+`FPGA.BIN` and `705SDB40.dat` contain Icom's code: they are for your radio
+only. Do not pass them on, and do not use files someone else made.
+
+Optional: `--splash MYPIC.BMP` puts your own 480 x 272 BMP on the card as
+the start screen picture.
+
+Eject the card safely before you take it out.
+
+## 3. Install the boot hook
+
+This is Open705's procedure, unchanged.
+
+1. **Power:** a full battery or a steady DC supply. Do not touch the radio,
+   its power or the card while it updates.
+2. Put the card in the radio and switch it on normally (Icom's firmware).
+3. **MENU > SET > SD Card > Firmware Update**, choose **`705SDB40.dat`**,
+   and confirm. The radio writes the package and restarts into Icom's
+   stock firmware. It looks exactly as before; that is expected.
+
+## 4. First start
+
+1. Switch off.
+2. **Switch on with a short press of POWER.** ShackBox starts from the card
+   (you see the start screen above, then the ShackBox radio).
+3. Switch off. **Switch on and keep holding POWER**: Icom's stock firmware
+   starts. Check this once now, so you know your way back works.
+4. **After the stock firmware, mind the cables.** If the stock firmware ran
+   and you switch off with the DC supply or the USB cable plugged in, the
+   next short press starts the stock firmware again: it never fully
+   switched off. Unplug both, switch off, then short press. (If ShackBox ran
+   last, this does not apply.)
+5. **Make the EEPROM backup now** (step 0, point 3): with ShackBox running
+   and the USB cable in,
+   `python3 tools/eeprom_backup.py --serial COM5` (Windows; your COM port)
+   or `--serial /dev/ttyACM0` (Linux), or over Wi-Fi once set up,
+   `python3 tools/eeprom_backup.py --tcp ic705.local`. It needs pyserial
+   for USB (`pip install pyserial`).
+
+![SET, on page 2 of the ShackBox MENU](images/menu-page2.png)
+
+## 5. Set up
+
+All on the radio: MENU, then SET (page 2 of the MENU).
+
+- **Time offset:** SET > Time Set. Set your UTC offset (quarter-hour
+  steps), and the date and time if there is no GPS fix. Daylight saving is
+  not automatic yet: change the offset by hand when the clocks change.
+
+  ![SET > Time Set](images/time-set.png)
+
+- **Callsign:** SET > My Station (callsign and grid locator, used by FT8,
+  APRS, the BBS and the CLOCK page), and SET > DV My Station for the
+  digital-voice identity (callsign, D-STAR note, DMR, NXDN and P25 IDs).
+  Use your own callsign; examples here use N0CALL.
+- **Wi-Fi:** SET > WLAN Set on the radio, or edit `\IC-705\WIFI.TXT` on
+  the card with a text editor:
+
+  ```
+  WLAN=ON
+  SSID=MyHomeNetwork
+  PASSWORD=my-wifi-password
+  NAME=IC705
+  CONSOLE_PASSWORD=pick-one
+  ```
+
+  The radio is then found as `ic705.local`, and a browser at
+  `http://ic705.local/` shows its front panel, screen, receive audio and
+  console. The password is stored in plain text on the card. Set
+  `CONSOLE_PASSWORD` if others share the network.
+
+## 6. Updating later
+
+New ShackBox versions only change files on the card; the hook and
+`FPGA.BIN` stay.
+
+- **Easiest:** take the card out, run the new release's
+  `shackbox-setup` again with the same package and card. It replaces the
+  changed files (it asks first) and leaves the rest.
+- **By hand:** copy `BOOT.BIN`, `APP.BIN`, `DSPPROG.BIN` and `WORLD.MAP`
+  from the new release's `IC-705` folder to `\IC-705\` on the card.
+- **Over USB, card in the radio** (needs `pip install pyserial`): start
+  the tool, then switch the radio on with the USB cable in:
+  `python3 tools/ic705_update.py IC-705/APP.BIN --run`
+- **Over Wi-Fi:**
+  `python3 tools/ic705_update.py --host ic705.local IC-705/APP.BIN --restart`
+  (add `--password` if you set `CONSOLE_PASSWORD`).
+
+A file reaches the card only if its checksum is right, and `BOOT.BIN` and
+`APP.BIN` only with a valid header.
+
+## 7. Going back to stock completely
+
+- **For one session:** switch on holding POWER, or take the card out.
+- **To remove the hook:** with Icom's firmware running, MENU > SET > SD
+  Card > Firmware Update, and choose **`705E140.dat`** (your own copy,
+  which `shackbox-setup` put in `\IC-705\Firmware\`), or any newer official
+  package from Icom. It writes the stock bootstrap back and the hook is
+  gone. Your radio's calibration and stock settings were never changed.
+
+## 8. Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| A short press starts the stock firmware, though the card is in | Stock ran last and was switched off with DC or USB plugged in. **Cold start:** unplug the DC supply and the USB cable, take the battery off for 30 seconds, put it back, short press. |
+| Still only stock after a cold start | Check the card: `\IC-705\BOOT.BIN` at the top level of a FAT32 card (run `shackbox-setup` again; it checks the card and re-reads every file). Then try the **diagnostic hook**: run `shackbox-setup` with `--diag`, install `705SDB4D.dat` instead (step 3). At each short press it blinks a code on the POWER LED saying why it did not start the card (no card, card errors, no FAT, no `\IC-705`, no `BOOT.BIN`, bad header or CRC), then starts the stock firmware. The codes are listed in `firmware/hook/README.md` of the source repository (from Open705). Install `705SDB40.dat` again afterwards. |
+| `shackbox-setup` says the card is exFAT or NTFS | Format it FAT32, best in the radio: MENU > SET > SD Card > Format (stock firmware). Cards over 32 GB: use a 32 GB or smaller card. |
+| `shackbox-setup` refuses the package | Use `705E140.dat` straight from Icom's download (not renamed, not changed). A damaged download: download it again. Another version: wait for a ShackBox release that lists it. |
+| "read back differs" or card errors | The card may be failing or was pulled out. Format it, or use another card. |
+| ShackBox crashes or hangs | It goes back to its boot stage by itself and shows why on the screen. Switch on holding POWER for stock. Report it (below). |
+| ShackBox does not switch off | Hold POWER for 1 s; if that fails, take the battery off. |
+| Settings look wrong | ShackBox keeps its own settings on the card (`\IC-705\SETTINGS.BIN`); the stock settings are untouched. |
+| The radio does not start at all, with or without card or POWER held | The bootstrap is damaged (power cut during step 3). Only a flash programmer on the opened radio with a full backup can fix it: Open705's docs/install.md, "If the radio does not start". This has not happened or been tried so far. |
+
+**Where the logs are.** ShackBox writes its log to its console: on the web
+page (`http://ic705.local/`, console under the front panel) or the USB
+serial port (`python3 tools/ic705_update.py --cmd "log on"`, or any serial
+terminal). After a crash, the reason is on the radio's screen. When you
+report a problem, say which release, which radio version, what you did,
+what you saw, and include the log and a screenshot
+(`python3 tools/ic705_update.py --shot screen.png`).
+
+## 9. Safety and the rules
+
+- **Transmit is locked in this beta.** No ShackBox build has been
+  bench-checked for transmit (low power into a dummy load, deviation and
+  spectrum measured). ShackBox's own transmit features (FT8 replies, the
+  SWR sweep, the BBS, the hotspot's transmit and others) are locked; PTT
+  Lock is on at every power-up (SET > Function). Drive is held at or under
+  about 10 % power. Open705 reports low-power transmit into a dummy load
+  working for its digital-voice modes; ShackBox builds have not been
+  re-tested.
+- **If you do transmit**, you are the control operator and responsible
+  for a clean, legal signal (in the US, FCC Part 97). Use a dummy load and
+  low power first, and check the signal with a receiver or SDR. The
+  README's "Safety and the rules" and docs/PART97.md in the source
+  repository say more.
+
+## What is tested and what is not
+
+| Step | Status |
+|---|---|
+| Hook install through MENU > SET > SD Card > Firmware Update, `705E140.dat` | Done on real radios by Open705 (and its diagnostic hook `705SDB4D.dat`). |
+| `shackbox-setup`'s `FPGA.BIN` and `705SDB40.dat` | Byte-identical to the files Open705's build makes from the same `705E140.dat` (checked on a computer). |
+| A card made by `shackbox-setup`, on a radio | **Not tried yet.** |
+| `shackbox-setup` on Windows, macOS, Linux | Unit tests on Windows and Linux with made-up files; one real run on Linux into a folder. Not run against a real SD card or on macOS yet. |
+| `705J140.dat` (Japanese radios) | **Never tried.** Refused unless you add `--japanese-untested`. |
+| EEPROM backup tool | Tested against a simulated radio only. |
+| Transmit on ShackBox builds | **Not bench-checked.** Locked. |
+
+## Release blockers
+
+These must be settled before a public release. They are listed here, not
+solved.
+
+1. **SHARC runtime files without a licence.** `DSPPROG.BIN` contains small
+   start-up and division routines from va3bpf's sharc-toolchain whose
+   files state no licence (firmware/docs/LICENSES.md, "Open questions").
+2. **VA3BPF's non-commercial clause.** 21 OpenDMR files in `APP.BIN` carry
+   a clause forbidding commercial use without written permission. A free
+   hobby release is allowed; a written word from VA3BPF for ShackBox would
+   remove any doubt (firmware/docs/LICENSES.md).
+3. **Japanese radios are untested.** `705J140.dat` has never been used
+   with ShackBox: the hook, FPGA, band limits and menus need a Japanese
+   beta tester with a backup.
+4. **The EEPROM backup must pass on a real radio** before release: the
+   backup tool (and the planned automatic backup at start) checked against
+   a real radio's chips.
+5. **Bench transmit tests:** dummy-load transmit tests, the SWR trip and
+   the transmit watchdog checked on the bench.
+6. **`FPGA.BIN` is made by the user.** Until ShackBox's own FPGA design
+   replaces it, every user needs Python and Icom's package to make it; it
+   can never be shipped.
+7. **A card made by `shackbox-setup` has not been tried on a radio yet.**
+
+## Doing it by hand
+
+`shackbox-setup` runs these steps; you can run them yourself in the
+unzipped folder (Python 3):
+
+```
+python3 tools/decoder/ic705_decode.py 705E140.dat dec
+python3 tools/dsp_split.py dec/dsp.image.bin split
+python3 tools/hook/make_dat.py 705E140.dat tools/hook/hook.bin 705SDB40.dat
+```
+
+Copy only `split/FPGA.BIN` to `\IC-705\` (the `DSPPROG.BIN` next to it is
+Icom's own; use ShackBox's from the `IC-705` folder), `705SDB40.dat` to
+`\IC-705\Firmware\`, and the four files from `IC-705` to `\IC-705\`.
+Delete `dec` and `split` afterwards. `make_dat.py` refuses anything but the
+stock 1.40/1.41 bootstrap; if it stops with an error, nothing was written:
+install nothing.
+
+## Licences
+
+`THIRD_PARTY_NOTICES.txt` has the notices of every part inside the card
+files; `LICENSE.txt` is ShackBox's and Open705's MIT licence;
+`tools/decoder/LICENSE` is the package decoder's (sq6emm, MIT). ShackBox is
+free for hobby use. `APP.BIN` contains files whose licence forbids
+commercial use without their author's written permission, so it may not be
+sold, or used or passed on for commercial purposes.

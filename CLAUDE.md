@@ -610,6 +610,15 @@ Licensing and release:
   go back, the EEPROM backup first). Blockers before publishing a release:
   the SHARC runtime files' licence and VA3BPF's non-commercial clause
   (firmware/docs/LICENSES.md). Publishing a GitHub release needs Bruce's OK.
+  Status (2026-12-16, branch easy-install): built. firmware/tools/
+  shackbox_setup.py (shipped as shackbox-setup.py), make_release.py
+  (dist/ShackBox-<version>.zip), docs/INSTALL.md, docs/RELEASE_CHECKLIST.md;
+  release.py and shackbox-setup also refuse/never touch the user's private
+  card files (EEPROM backups, settings, WIFI.TXT, logs, recordings).
+  Tested: host tests (setup 96, make_release 35, release 72 checks), one
+  real run from the unzipped zip on Linux with 705E140.dat into a folder
+  (FPGA.BIN and 705SDB40.dat byte-identical to build.py's). Not tested: a
+  card made by it on a radio, a real SD card, macOS, 705J140.dat, the GUI.
 
 ## Findings from Nick (added 2026-12-16, Bruce)
 
