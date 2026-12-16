@@ -11,6 +11,9 @@ void sim_tasks_run(void);               /* each task whose time has come, to its
 void sim_radio_start(void);             /* the dsp task's start: where the radio was left */
 void sim_radio_poll(void);              /* every 10 ms, as the dsp task's loop */
 int sim_audio_on(void);                 /* some page wants the receive audio */
+/* what the made-up mode detector answers each six seconds it runs
+ * (fake_modes.c): O705_DET_* (-1 none), the signal's Hz, RTTY's shift */
+void sim_detect(int code, int hz, int shift);
 
 /* the fake hardware (fake_hw.c) */
 extern int sim_verbose;                 /* say(), fail(), the log onto stderr */

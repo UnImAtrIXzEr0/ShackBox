@@ -34,6 +34,7 @@
 #include "refcal.h"
 #include "watchdog.h"
 #include "ft8_tx.h"
+#include "autoid_rx.h"
 #include "wifi.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 
@@ -336,6 +337,26 @@ static int cmd_smeter(int argc, char **argv)
     return CMD_OK;
 }
 
+/* "autoid": the mode detector behind the scope's mode labels (autoid_rx.h) */
+static int cmd_autoid(int argc, char **argv)
+{
+    static const char *const run[] = { "run", "off", "hidden (a page over the scope)", "not in this mode",
+                                       "paused (FT8, FT4 or WSPR has the work area)" };
+    struct autoid_rx_status s;
+
+    (void)argv;
+    if (argc)
+        return CMD_USAGE;
+    autoid_rx_status(&s);
+    say("task %s%s, told %s, %s the work area\n", s.task ? "on" : "off", s.no_mem ? " (no heap for it)" : "",
+        s.run >= 0 && s.run < (int)(sizeof run / sizeof run[0]) ? run[s.run] : "?", s.held ? "holds" : "does not hold");
+    say("%lu answers; the last: code %d, confidence %d, %d Hz, shift %d, on %lu Hz in mode %d\n",
+        (unsigned long)s.windows, s.code, s.confidence, s.freq_hz, s.shift_hz, (unsigned long)s.dial_hz, s.mode);
+    say("analysis of six seconds: last %lu us, slowest %lu us; %lu samples lost; %lu bytes of stack never used\n",
+        (unsigned long)s.last_us, (unsigned long)s.worst_us, (unsigned long)s.lost, (unsigned long)s.stack_free);
+    return CMD_OK;
+}
+
 /* "rds [clear]": WFM's RDS (modes/rds.c), what the station sends and how
  * the decoder does */
 static int cmd_rds(int argc, char **argv)
@@ -429,6 +450,7 @@ const struct remote_command ui_commands[] = {
     { "call", "[show OFF|LINE|CARD]", 0, "the digital voice call now, or the last (drivers/call_rx.c); how it shows", cmd_call },
     { "refcal", "[start|stop|meas]", 0, "the reference's calibration; meas: a carrier near here, measured (refcal.c)", cmd_refcal },
     { "smeter", "", 0, "the S-meter: the DSP's field, stock's S value, dB over S9 (radio.c)", cmd_smeter },
+    { "autoid", "", 0, "the mode detector behind the scope's mode labels: its state, last answer, time and stack (autoid_rx.c)", cmd_autoid },
     { "rds", "[clear]", 0, "WFM's RDS: the station's PI, PTY, PS name, radio text, time; the decoder's state (modes/rds.c)", cmd_rds },
     { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save (wifi/wifi.c)", cmd_wifi },
     { "ids", "[ID]", 0, "the ID database, " IDS_FILE ", or an ID in it (ids.c)", cmd_ids },

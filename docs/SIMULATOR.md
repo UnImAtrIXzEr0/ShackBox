@@ -69,6 +69,7 @@ pictures every time.
 | `pos LAT LON` | the GPS's position, degrees (default 41.714 -72.727, FN31pr) |
 | `radio HZ [MODE]` | tune, as a band key would: `LSB USB CW CW-R RTTY AM FM WFM DV DMR YSF P25 M17 NXDN48 NXDN96` |
 | `scope KHZ [FIX\|CENTER]` | the band scope's span (kHz across) and mode |
+| `detect CODE HZ [SHIFT]` | what the made-up mode detector answers for each six seconds it runs (SET > Function > Mode Labels on Scope): `include/open705_detect.h`'s code (2 CW, 3 RTTY, 4 AFSK, 5 Hell, 6 FT8, 8 PSK31, 9 WSPR, 10 PSK63, 11 SSTV; 0 noise; -1 none), the signal's audio Hz (the lower tone), RTTY's shift. The real detector is not in the simulator: it does not look at the audio |
 | `echo TEXT` | TEXT on stdout |
 
 To find where to touch: take a shot and read the pixel position off it
@@ -110,7 +111,7 @@ Made up (`src/sim/`):
 | FreeRTOS: one thread, the tasks as coroutines, run to their next wait; the heap counted (576 kB, as on the radio) | `sim_rtos.c`, `include/` |
 | the radio (`drivers/radio.c`): requests done at once, no DSP; the band scope's noise and stations at fixed frequencies (`stations[]`), the S-meter from them | `fake_radio.c` |
 | the GPS (a 3D fix, 9 satellites, the time from `utc`), Bluetooth on, Wi-Fi off (a scan finds three made-up networks), USB connected, 7.8 V, the backlight | `fake_hw.c` |
-| the decoders (open705-modes): FT8 / FT4 decodes each slot (`ft8_heard[]`), WSPR spots (`wspr_heard[]`), APRS stations about the GPS's position (`aprs_heard[]`), CW and RTTY text; the receive audio is noise with the FT8 stations' tones, for the waterfalls | `fake_modes.c` |
+| the decoders (open705-modes): FT8 / FT4 decodes each slot (`ft8_heard[]`), WSPR spots (`wspr_heard[]`), APRS stations about the GPS's position (`aprs_heard[]`), CW and RTTY text; the mode detector's answer from the script's `detect`; the receive audio is noise with the FT8 stations' tones, for the waterfalls | `fake_modes.c` |
 | the card: `sim/card/` copied onto a FAT32 image in memory at each start | `sim_main.c` |
 
 The callsigns in the canned data are made up, apart from W1AW.

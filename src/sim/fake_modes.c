@@ -2,8 +2,10 @@
  * functions (include/open705_*.h), with canned answers. The app's tasks
  * run as on the radio (sim_rtos.c) and call these, so the pages show
  * what they would: FT8 / FT4 decodes each slot, WSPR spots, APRS
- * stations around the GPS's position, CW and RTTY text. Hellschreiber,
- * SSTV and transmitting give nothing.
+ * stations around the GPS's position, CW and RTTY text, and the mode
+ * detector the answer a script sets (sim_detect: the script's "detect"
+ * line; it does not look at the audio). Hellschreiber, SSTV and
+ * transmitting give nothing.
  *
  * To change what is heard: the tables below (FT8_HEARD, WSPR_HEARD,
  * APRS_HEARD, CW_TEXT, RTTY_TEXT). The receive audio (sim_audio_sample)
@@ -15,6 +17,7 @@
 #include "open705_aprs.h"
 #include "open705_audio.h"
 #include "open705_cw.h"
+#include "open705_detect.h"
 #include "open705_ft4.h"
 #include "open705_ft8.h"
 #include "open705_ft8q.h"
@@ -30,20 +33,27 @@
 /* ---------------------------------------------- the decoders' work area */
 
 static int rxmode;
+/* the mode detector (below): the answer each six seconds of audio gives
+ * while it holds the work area, as the script's "detect CODE HZ [SHIFT]"
+ * set it (-1 none); what it has counted and said */
+static struct { int code, hz, shift; } det_fake = { -1, 0, 0 };
+static struct { int have, code, hz, shift; uint32_t n; } det;
 
 int o705_rxmode_claim(int mode)
 {
-    if (mode < O705_RXMODE_FT8 || mode > O705_RXMODE_WSPR)
+    if (mode < O705_RXMODE_FT8 || mode > O705_RXMODE_DETECT)
         return O705_RXMODE_BAD;
     if (rxmode && rxmode != mode)
         return O705_RXMODE_BUSY;
+    if (mode == O705_RXMODE_DETECT && rxmode != mode)
+        det.n = 0;                      /* a claim: the six seconds from empty */
     rxmode = mode;
     return 0;
 }
 
 int o705_rxmode_release(int mode)
 {
-    if (mode < O705_RXMODE_FT8 || mode > O705_RXMODE_WSPR)
+    if (mode < O705_RXMODE_FT8 || mode > O705_RXMODE_DETECT)
         return O705_RXMODE_BAD;
     if (rxmode != mode)
         return O705_RXMODE_BUSY;
@@ -54,6 +64,49 @@ int o705_rxmode_release(int mode)
 int o705_rxmode_owner(void)
 {
     return rxmode;
+}
+
+/* ------------------------------------------------------- the mode detector */
+
+void sim_detect(int code, int hz, int shift)
+{
+    det_fake.code = code;
+    det_fake.hz = hz;
+    det_fake.shift = shift;
+}
+
+int o705_detect_push(const int16_t *x, int n)
+{
+    if (!x || n <= 0 || rxmode != O705_RXMODE_DETECT)
+        return 0;
+    det.n += (uint32_t)n;
+    if (det.n < 72000)
+        return 0;
+    det.n -= 72000;
+    det.have = det_fake.code >= 0;
+    det.code = det_fake.code;
+    det.hz = det_fake.hz;
+    det.shift = det_fake.shift;
+    return 1;
+}
+
+void o705_detect_reset(void)
+{
+    det.n = 0;
+    det.have = 0;
+}
+
+int o705_detect_result(int *confidence, int *freq_hz, int *shift_hz)
+{
+    if (!det.have)
+        return -1;
+    if (confidence)
+        *confidence = 70;
+    if (freq_hz)
+        *freq_hz = det.hz;
+    if (shift_hz)
+        *shift_hz = det.shift;
+    return det.code;
 }
 
 /* ------------------------------------------------------------ FT8, FT4 */

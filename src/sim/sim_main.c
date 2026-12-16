@@ -36,6 +36,7 @@
 #include "radio.h"
 #include "bt.h"
 #include "aprs_rx.h"
+#include "autoid_rx.h"
 #include "apo.h"
 #include "audio_ui.h"
 #include "bbs.h"
@@ -169,6 +170,7 @@ static void audio_sample(int16_t s)
     sstv_rx_sample(s);
     home_sample(s);
     wspr_rx_sample(s);
+    autoid_rx_sample(s);
 }
 
 /* app/main.c's show_input(), without the debugging screen */
@@ -347,6 +349,10 @@ int sim_command(char *line)
         if (argc == 3)
             radio_want_scope_fix = same_text(argv[2], "FIX");
         sim_run(20);
+        return 0;
+    }
+    if (same_text(argv[0], "detect") && (argc == 3 || argc == 4)) {   /* detect 3 1000 170 */
+        sim_detect(atoi(argv[1]), atoi(argv[2]), argc == 4 ? atoi(argv[3]) : 0);
         return 0;
     }
     if (same_text(argv[0], "echo")) {
