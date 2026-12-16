@@ -10,6 +10,18 @@ repo's CLAUDE.md must point here
 (https://github.com/bwattendorf/open705-modes/blob/master/CLAUDE.md) and do
 the same. Tell Bruce in one line when something new has appeared.
 
+**When you run out of asked-for work (Bruce, 2026-12-16):** keep going on
+whatever in this file is not done yet, in this order, one item per commit:
+(1) the release must-pass safety items: SWR trip in the transmit path,
+transmit watchdog; (2) the other release must-pass items that can be done
+without a Japanese radio (backup guide, bug report template, EEPROM backup
+tool run on the real radio, report the result); (3) the "not done yet" doc
+updates (OPEN705_ISSUE.md, INTEGRATION.md, README for the audio feed);
+(4) the Ideas list, top to bottom. Never transmit unattended: anything that
+keys up waits for Bruce at the bench with the dummy load. Never post to
+va3bpf/Open705 or make a release without asking. Mark each item done here
+with what was tested and what was not.
+
 Started in a Claude chat on 2026-12-14 and moved here so the work can use
 the real radio, toolchains and git. Read this first.
 
