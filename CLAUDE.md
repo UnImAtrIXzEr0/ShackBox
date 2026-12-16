@@ -185,6 +185,17 @@ Done (phase 1 start), PC-tested only:
   `c/rtty_mode.c`, transmit only). Tested on synthetic audio only (see
   README for the noise figures); no real recordings, nothing on air. Not
   done: the SSB audio tap, the screen, auto-tune, RTTY contest logging.
+- `crates/vara` + `shackbox_vara_rx.h`: receive-only VARA HF monitor
+  (never transmits or connects), a Rust port of vara-by-ear's method (MIT):
+  bursts reported, VARA's two seeds learned from the signal (incremental
+  search, saved to a caller's 18-byte buffer for the SD card), 500 Hz
+  tone-shift levels 1-3 and the callsign frame decoded. On vara-by-ear's
+  real recordings it learns the seeds and decodes all 6 tone-shift frames
+  with valid checksums. 235 kB in the shared work area (`SBX_RXMODE_VARA`).
+  Not done: PSK/OFDM levels, control frames, compressed text, beacon
+  unpacking; ARM time not measured. Format facts only in
+  `crates/vara/src/format.rs`; see `docs/VARA_RX.md` (including the open
+  provenance question about vara-by-ear's level table).
 - `docs/OPEN705_ISSUE.md`: draft issue, not posted yet.
 - `docs/INTEGRATION.md`: how to link into the Shackbox firmware (Open705-based).
 

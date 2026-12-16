@@ -11,6 +11,7 @@ deviation and spectrum).
 | Independent sideband in stereo: LSB in the left ear, USB in the right | receive only | wanted, not started |
 | FT4 receive | receive only | built (crates/ft8/src/ft4.rs, shackbox_ft4.h) and on the radio branch ft4-mem (FT8 page, FT8/FT4 key); tested on synthesised signals only, never a real FT4 signal; decode time on the ARM not measured |
 | FT8, FT4 and WSPR receive sharing one work area, so WSPR receive fits | receive only | built (shackbox_rxmode.h): one 911 kB area, claimed by one mode at a time; WSPR page in MENU > DIGITAL on ft4-mem |
+| VARA HF monitor (receive only, never connects) | receive only | built on the PC (crates/vara, shackbox_vara_rx.h, docs/VARA_RX.md), not on the radio: detects VARA bursts, learns the two seeds from the signal (vara-by-ear's method) and decodes 500 Hz tone-shift levels 1-3 and the callsign frame after a CQ. On vara-by-ear's real recordings: seeds learned, 3 of 3 level-2 beacons and 3 of 3 level-1 frames decoded with valid checksums. Not done: PSK/OFDM levels (most connection data), wider tone shift, control frames, compressed text, beacon unpacking. ARM time not measured (seed search guessed at minutes, once, then saved to the SD card); 235 kB in the shared work area |
 
 ## Independent sideband in stereo
 

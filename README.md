@@ -35,6 +35,7 @@ recordings; "radio" means it has run on an IC-705.
 | Feld Hell, FM Hell | `hell` | PC, synthetic. A real Feld Hell recording showed shapes but was not read as text. |
 | SSTV Martin M1/M2 | `sstv` | PC, synthetic only. The format is from memory of the published descriptions and has not been checked against a real station or program. |
 | Mode detector | `detect` | PC, synthetic; a short survey on real samples. It only guesses: the screen may offer a mode, never switch or transmit on it. |
+| VARA HF monitor | `vara` | PC, real audio: on vara-by-ear's two recordings it learns the seeds from the signal and decodes every 500 Hz tone-shift frame in them (3 level-2 beacons, 3 level-1 frames), checksums valid. Receive only; PSK/OFDM levels, control frames and compressed text are not decoded. Not tried on the radio. See `docs/VARA_RX.md`. |
 
 Receiving SSB modes (FT8, FT4, WSPR, CW, RTTY, Hell, SSTV, the detector)
 needs receive audio on the ARM; `audio` fans one audio feed out to several
