@@ -98,6 +98,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "marschat"
+version = "0.1.0"
+dependencies = [
+ "wspr",
+]
+
+[[package]]
 name = "rtty"
 version = "0.1.0"
 dependencies = [
@@ -120,6 +127,7 @@ dependencies = [
  "hell",
  "logbook",
  "mapfile",
+ "marschat",
  "rtty",
  "sstv",
  "vara",
