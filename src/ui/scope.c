@@ -42,6 +42,7 @@
 #define C_MARK   0xFFFFFF               /* the station, CENTER */
 #define C_MARK_F 0x30D050               /* the station, FIX (stock: green, dashed) */
 #define C_HEAD   0x1C1C20               /* the header strip */
+#define C_PEAK3D 0xFFD820               /* the 3D view's peak trace (auto look) */
 
 static uint16_t spec_px[W * MAXR] __attribute__((aligned(4)));
 static uint16_t wf_px[W * MAXR] __attribute__((aligned(4)));
@@ -50,13 +51,19 @@ static uint16_t wf_px[W * MAXR] __attribute__((aligned(4)));
 static struct scope3d hist3d;
 
 struct scope {
-    lv_obj_t *spec, *wf, *note, *marker_wf, *spot[UI_SCOPE_SPOTS];
+    lv_obj_t *spec, *wf, *note, *marker_wf, *spot[UI_SCOPE_SPOTS], *flag;
     lv_obj_t *mode, *grid, *edge[2], *axis[COLS - 1], *tick[COLS - 1];
     void (*mode_cb)(void);
     void (*grid_cb)(void);
+    void (*auto_cb)(void);
+    lv_obj_t *peak_chip;                /* PEAK; AUTO in 3D with the auto look */
+    bool auto3d;                        /* the 3D view's auto look (ui_scope_set_auto) */
     int ref, db_row;                    /* the scale (ui_scope_set_scale) */
     int adjusting;                      /* UI_SCOPE_ADJ_* */
     uint32_t centre, span, tuned;
+    int64_t shift_rest;                 /* the 3D history's part column (scope3d_shift_cols) */
+    int pb_lo, pb_hi;                   /* the receive passband, Hz from the station (ui_scope_set_passband) */
+    char pb_name[8];                    /* its filter, for the flag */
     bool fixed;
     uint32_t spot_hz[UI_SCOPE_SPOTS];
     int nspots;
@@ -64,6 +71,7 @@ struct scope {
     uint8_t peak[W], hold[W];           /* the peak hold; lines left before it sinks */
     int have_data;
     uint16_t lut[256];                  /* waterfall: level -> colour */
+    uint16_t lut3d[256];                /* ... dark near the floor: the 3D view's auto look */
     int sh, wh;                         /* the pictures' rows now */
     int y, h, expd_y;                   /* the geometry (ui_scope_set_geometry) */
     bool expd;
@@ -104,6 +112,7 @@ static void make_lut(struct scope *s)
         s->lut[i] = to565(blend(stops[k + 1].c, stops[k].c,
                                 (i - stops[k].at) * 255 / (stops[k + 1].at - stops[k].at)));
     }
+    scope3d_auto_lut(s->lut, s->lut3d);
 }
 
 /* ------------------------------------------------------------ geometry */
@@ -149,7 +158,16 @@ static void draw_spectrum(struct scope *s)
     int mx = x_of(s, s->tuned), prev = -1;
 
     if (s->show == UI_SCOPE_3D) {       /* the 3D view takes the spectrum's place */
-        scope3d_draw(&hist3d, spec_px, W, W, SH, s->lut, bg, mx >= 0 && mx < W ? mx : -1, mark);
+        struct scope3d_marks m = { mx >= 0 && mx < W ? mx : -1, mark, 0, 0, 0, to565(C_PEAK3D) };
+
+        if (!scope3d_lane(mx, s->pb_lo, s->pb_hi, s->span, W, &m.pb_x0, &m.pb_x1))
+            m.pb_x0 = m.pb_x1 = 0;
+        if (s->auto3d) {                /* the peak trace: where it stands out of the floor */
+            m.peak_min = scope_scale(S3D_FLOOR_BASE + S3D_PEAK_OVER, s->ref, s->db_row);
+            if (m.peak_min < 1)
+                m.peak_min = 1;
+        }
+        scope3d_draw_marks(&hist3d, spec_px, W, W, SH, s->auto3d ? s->lut3d : s->lut, bg, &m);
         lv_obj_invalidate(s->spec);
         return;
     }
@@ -202,10 +220,31 @@ static void hold_peaks(struct scope *s)
     }
 }
 
+/* the 3D view's filter flag: at the front, just left of the passband's
+ * lane (right of it when there is no room), on the bottom rows */
+static void place_flag(struct scope *s)
+{
+    int x0, x1, w, h, x;
+
+    if (s->show != UI_SCOPE_3D || !s->pb_name[0] ||
+        !scope3d_lane(x_of(s, s->tuned), s->pb_lo, s->pb_hi, s->span, W, &x0, &x1) ||
+        x1 <= 0 || x0 >= W) {
+        lv_obj_add_flag(s->flag, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    lv_obj_update_layout(s->flag);
+    w = lv_obj_get_width(s->flag);
+    h = lv_obj_get_height(s->flag);
+    x = x0 - 2 - w >= 0 ? x0 - 2 - w : x1 + 2;
+    lv_obj_set_pos(s->flag, x > W - w ? W - w : x, SY + SH - h);
+    lv_obj_remove_flag(s->flag, LV_OBJ_FLAG_HIDDEN);
+}
+
 static void place_marker(struct scope *s)
 {
     int mx = x_of(s, s->tuned);
 
+    place_flag(s);
     lv_obj_set_style_bg_color(s->marker_wf, ui_c(s->fixed ? C_MARK_F : C_MARK), 0);
     if (mx >= 0 && mx < W) {
         lv_obj_set_x(s->marker_wf, mx);
@@ -335,6 +374,23 @@ static void on_mode(lv_event_t *e)
         s->mode_cb();
 }
 
+/* the header's left chip: PEAK, or AUTO in the 3D view with the auto look */
+static void show_peak_chip(struct scope *s)
+{
+    int a = s->show == UI_SCOPE_3D && s->auto3d;
+
+    lv_label_set_text(s->peak_chip, a ? "AUTO" : "PEAK");
+    lv_obj_set_style_text_color(s->peak_chip, ui_c(a ? C_PEAK3D : C_PEAK), 0);
+}
+
+static void on_auto(lv_event_t *e)
+{
+    struct scope *s = lv_event_get_user_data(e);
+
+    if (s->show == UI_SCOPE_3D && s->auto_cb)
+        s->auto_cb();
+}
+
 static void on_grid(lv_event_t *e)
 {
     struct scope *s = lv_event_get_user_data(e);
@@ -404,6 +460,7 @@ static void relayout(lv_obj_t *o, struct scope *s)
         lv_obj_set_y(s->axis[k], AY + 2);
     }
     lv_obj_align(s->note, LV_ALIGN_TOP_MID, 0, HH + (SH + WH) / 2 - 8);
+    show_peak_chip(s);
     place_marker(s);
     place_spots(s);
     draw_spectrum(s);
@@ -425,12 +482,16 @@ lv_obj_t *ui_scope_create(lv_obj_t *parent, int y)
     h = ui_box(o, 0, 0, W, HH);
     lv_obj_set_style_bg_opa(h, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(h, ui_c(C_HEAD), 0);
-    l = label(h, C_PEAK, "PEAK");
+    /* PEAK: in the 3D view a touch switches the auto look (AUTO) */
+    l = s->peak_chip = label(h, C_PEAK, "PEAK");
     lv_obj_set_style_bg_opa(l, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(l, ui_c(0x3A3A40), 0);
     lv_obj_set_style_radius(l, 2, 0);
     lv_obj_set_style_pad_hor(l, 4, 0);
     lv_obj_align(l, LV_ALIGN_LEFT_MID, 4, 0);
+    lv_obj_set_ext_click_area(l, 8);
+    lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(l, on_auto, LV_EVENT_CLICKED, s);
     l = label(h, UI_FG, "SPECTRUM SCOPE");
     lv_obj_align(l, LV_ALIGN_CENTER, 0, 0);
     s->mode = label(h, 0xDCEBFF, "CENTER");
@@ -480,6 +541,13 @@ lv_obj_t *ui_scope_create(lv_obj_t *parent, int y)
         lv_obj_set_style_pad_ver(s->spot[i], 1, 0);
         lv_obj_add_flag(s->spot[i], LV_OBJ_FLAG_HIDDEN);
     }
+    /* the 3D view's filter flag (place_flag): dark on the lane's tint */
+    s->flag = label(o, 0x101830, "");
+    lv_obj_set_style_bg_opa(s->flag, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(s->flag, ui_c(0xC8D0F0), 0);
+    lv_obj_set_style_radius(s->flag, 2, 0);
+    lv_obj_set_style_pad_hor(s->flag, 3, 0);
+    lv_obj_add_flag(s->flag, LV_OBJ_FLAG_HIDDEN);
     s->note = ui_text(o, &ui_font_semi_14, 0xB4C8FF, "");
     for (int i = 0; i < W * MAXR; i++)
         wf_px[i] = s->lut[0];
@@ -513,10 +581,18 @@ void ui_scope_set_span(lv_obj_t *o, uint32_t centre, uint32_t span, bool fixed)
 
     if (centre == s->centre && span == s->span && fixed == s->fixed)
         return;
+    if (!fixed && !s->fixed && span == s->span && s->centre) {
+        /* CENTER, a new station: the 3D view's sweeps move with the
+         * window, whole columns at a time, so a station stays in its
+         * lane rather than smearing across (far: they start again) */
+        scope3d_shift(&hist3d, scope3d_shift_cols(&s->shift_rest, (int64_t)centre - s->centre, span));
+    } else {
+        scope3d_clear(&hist3d);                 /* the old sweeps were of another window */
+        s->shift_rest = 0;
+    }
     s->centre = centre, s->span = span, s->fixed = fixed;
     memset(s->peak, 0, sizeof s->peak);         /* the old peaks were elsewhere */
     memset(s->hold, 0, sizeof s->hold);
-    scope3d_clear(&hist3d);                     /* and the old sweeps */
     place_labels(s);
     place_marker(s);
     place_spots(s);
@@ -532,6 +608,24 @@ void ui_scope_set_tuning(lv_obj_t *o, uint32_t hz)
     s->tuned = hz;
     place_marker(s);
     draw_spectrum(s);
+}
+
+void ui_scope_set_passband(lv_obj_t *o, int lo_hz, int hi_hz, const char *name)
+{
+    struct scope *s = lv_obj_get_user_data(o);
+    char n[sizeof s->pb_name];
+
+    if (lo_hz >= hi_hz)
+        lo_hz = hi_hz = 0, name = 0;
+    lv_snprintf(n, sizeof n, "%s", name ? name : "");
+    if (lo_hz == s->pb_lo && hi_hz == s->pb_hi && !memcmp(n, s->pb_name, sizeof n))
+        return;
+    s->pb_lo = lo_hz, s->pb_hi = hi_hz;
+    memcpy(s->pb_name, n, sizeof n);
+    lv_label_set_text(s->flag, n);
+    place_flag(s);
+    if (s->show == UI_SCOPE_3D)
+        draw_spectrum(s);
 }
 
 void ui_scope_set_spots(lv_obj_t *o, const struct ui_spot *spots, int n)
@@ -573,6 +667,25 @@ void ui_scope_set_scale(lv_obj_t *o, int ref_db, int db_row)
     place_labels(s);
 }
 
+void ui_scope_set_auto(lv_obj_t *o, bool on)
+{
+    struct scope *s = lv_obj_get_user_data(o);
+
+    if (s->auto3d == on)
+        return;
+    s->auto3d = on;
+    scope3d_clear(&hist3d);             /* its sweeps were on the other scale */
+    show_peak_chip(s);
+    draw_spectrum(s);
+}
+
+void ui_scope_on_auto_tap(lv_obj_t *o, void (*cb)(void))
+{
+    struct scope *s = lv_obj_get_user_data(o);
+
+    s->auto_cb = cb;
+}
+
 void ui_scope_set_adjusting(lv_obj_t *o, int what)
 {
     struct scope *s = lv_obj_get_user_data(o);
@@ -593,7 +706,16 @@ void ui_scope_push(lv_obj_t *o, const uint8_t *levels, int n)
      * one of the DSP's bins is in it) */
     for (int x = 0; x < W; x++)
         s->last[x] = scope_scale(levels[x * n / W], s->ref, s->db_row);
-    scope3d_push(&hist3d, s->last, W);
+    if (s->auto3d) {                    /* the 3D view's auto look: over the line's floor */
+        uint8_t rel[W];
+        int f = scope3d_auto_floor(&hist3d, levels, n);
+
+        for (int x = 0; x < W; x++)
+            rel[x] = scope_scale(scope3d_auto_level(levels[x * n / W], f), s->ref, s->db_row);
+        scope3d_push(&hist3d, rel, W);
+    } else {
+        scope3d_push(&hist3d, s->last, W);
+    }
     if (!s->have_data) {
         s->have_data = 1;
         lv_obj_add_flag(s->note, LV_OBJ_FLAG_HIDDEN);

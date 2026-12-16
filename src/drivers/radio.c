@@ -792,6 +792,17 @@ static void filter_words(int mode, int f)
     cmd(f && modes[mode].code_narrow ? modes[mode].code_narrow : modes[mode].code);
 }
 
+int radio_rx_passband(int *lo, int *hi)
+{
+    int mode = radio.mode, a, b;
+
+    if (!radio.rx || mode < 0 || mode >= RADIO_MODES || !passband_edges(radio_passband, &a, &b))
+        return 0;
+    /* the 11 word's low half: the carrier's offset, Hz (CW 600, RTTY's mark 2125) */
+    passband_rf(a, b, mode == RADIO_LSB || mode == RADIO_RTTY, (int)(modes[mode].bfo & 0xFFFF), lo, hi);
+    return *lo < *hi;
+}
+
 static void mode_words(int mode, int band)
 {
     int group = modes[mode].group, f = filter_of(mode);

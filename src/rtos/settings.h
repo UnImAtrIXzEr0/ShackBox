@@ -103,6 +103,15 @@ struct settings {
     uint8_t hs_mod;                     /* its module, 'A'..'Z'; 0: 'A' */
     char hs_host[40];                   /* its host, a name or IPv4; "": the reflector's xreflector.net name */
     uint8_t bbs_ssid;                   /* MENU > DIGITAL > BBS: its call's SSID + 1; 0 the default, -1 (app/bbs.h) */
+    /* bytes 270..271 were the struct's padding after bbs_ssid: files saved
+     * then hold whatever it had there, so they are not used */
+    uint8_t old_padding6[2];
+    /* the scope's 3D view: 1 the plain look (the levels as the other views
+     * have them); 0, the default, the auto look: over each line's noise
+     * floor, with the peak trace (ui_scope_set_auto); the AUTO / PEAK chip
+     * switches it. Bytes 273..275 are padding: a field added later starts
+     * at 276. */
+    uint8_t scope3d_plain;
 };
 
 /* the remote task, once the card is open: the newer good file, or the

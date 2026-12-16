@@ -176,6 +176,20 @@ static void test_layouts(void)
         settings_get(&s);
         CHECK_EQ(s.bt_af, 0x33);        /* stock's default, not the padding */
     }
+    /* the layout before scope3d_plain: 272 bytes, its padding 270..271
+     * anything; the 3D view's auto look, the default, stays */
+    {
+        uint8_t old[272];
+        struct settings s;
+
+        CHECK_EQ((int)offsetof(struct settings, scope3d_plain), 272);
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 60, old, sizeof old, 1);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.scope3d_plain, 0);
+    }
 }
 
 /* a change goes to the card SETTINGS_SAVE_DELAY_MS after the last one, once */

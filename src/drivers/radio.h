@@ -212,6 +212,10 @@ uint32_t radio_scope_centre(uint32_t hz);
 extern volatile int radio_ssb_hpf, radio_ssb_lpf;
 extern volatile int radio_want_passband;
 extern uint32_t radio_passband;
+/* the passband radio_passband gives, in radio frequency: Hz from the
+ * station's displayed frequency, *@lo < *@hi (passband_rf), for the
+ * scope; 0 when there is none (not receiving, WFM) */
+int radio_rx_passband(int *lo, int *hi);
 
 /* the reference oscillator's trim, 0..0x1FF (radio.c, REFV) */
 extern int radio_ref;
