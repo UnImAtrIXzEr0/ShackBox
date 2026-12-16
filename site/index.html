@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>ShackBox web installer for the Icom IC-705</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#step1">Skip to step 1</a>
+<header>
+  <h1>ShackBox web installer</h1>
+  <p class="lead">Make the microSD card for ShackBox, the open replacement firmware for the
+  Icom IC-705, from your own copy of Icom's firmware, in this browser.</p>
+</header>
+
+<main>
+<section class="notice" aria-labelledby="beta-h">
+  <h2 id="beta-h">Before you start</h2>
+  <ul>
+    <li><strong>Beta, and not made by Icom.</strong> ShackBox is a free hobby project (a fork of
+      va3bpf's Open705). It is not made, supported or endorsed by Icom. You use it at your own risk.</li>
+    <li><strong>Not yet tried on a radio this way.</strong> The boot hook install itself is Open705's
+      and has been done on real radios with <code>705E140.dat</code>. This page makes the same files
+      as the <code>shackbox-setup</code> tool, byte for byte (checked on a computer), but a card made
+      by this page or by <code>shackbox-setup</code> has <strong>not been tried on a radio</strong> yet.</li>
+    <li><strong>Transmit is locked.</strong> No ShackBox build has been bench-checked for transmit yet.</li>
+    <li>Read the full guide too: <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md">INSTALL.md</a>
+      (backups first, the one risky moment, and the way back to stock).</li>
+  </ul>
+</section>
+
+<section aria-labelledby="private-h">
+  <h2 id="private-h">Your Icom file never leaves your computer</h2>
+  <p>Everything happens inside this browser tab. Your <code>705E140.dat</code> is read from your disk
+  by the page's own code, and the two files made from it, <code>FPGA.BIN</code> and
+  <code>705SDB40.dat</code>, are made right here. Nothing is uploaded: this site has no server
+  program, no tracking and no analytics, and the page is not allowed to send anything anywhere
+  (its security policy lets it fetch only its own files).</p>
+  <p><strong>How to check:</strong> once this page has loaded and shows
+  "ShackBox release files: loaded and checked" below, switch off Wi-Fi or unplug the network
+  cable. Everything after that still works offline. You can also open your browser's developer
+  tools (F12), Network tab: after the page's own files, nothing is sent.</p>
+  <p>Icom's terms allow its firmware for your own radio only. <code>FPGA.BIN</code> and
+  <code>705SDB40.dat</code> contain Icom's code: they are for your radio only. Do not pass them on,
+  and do not use files someone else made.</p>
+  <p id="release-status" class="status" role="status" aria-live="polite">Loading the ShackBox release files...</p>
+</section>
+
+<section id="step1" aria-labelledby="step1-h">
+  <h2 id="step1-h"><span class="num">1</span> Your Icom firmware file</h2>
+  <p>Download Icom's official IC-705 firmware from Icom's own website
+  (<a href="https://www.icomjapan.com/support/firmware_driver/">Icom firmware and drivers</a>,
+  search for IC-705). Unzip the download. Inside is the package file
+  <strong><code>705E140.dat</code></strong> (version 1.40, export radios). Check your radio runs that
+  version: MENU &gt; SET &gt; Others &gt; Information &gt; Version.</p>
+  <p class="label-row"><label for="pkg">Pick your <code>705E140.dat</code>:</label>
+  <input type="file" id="pkg" accept=".dat"></p>
+  <div id="japanese" class="warn" hidden>
+    <h3>Japanese radios (705J140.dat): untested</h3>
+    <p>This is the Japanese package. ShackBox has <strong>never</strong> been tried on a Japanese radio
+    or with this package. A comparison of the two packages found that the Japanese 1.40 bootstrap,
+    loader and DSP/FPGA image are identical to the export 1.40 ones, so the same hook should apply,
+    but band limits, menus and the boot hook are unchecked on a Japanese radio.</p>
+    <p><strong>Known today:</strong> the hook tool this page follows exactly (Open705's
+    <code>make_dat.py</code>, as <code>shackbox-setup</code> runs it) refuses the Japanese package at
+    its final re-check, because that package has no "aux" part. So step 2 stops with a message for
+    <code>705J140.dat</code>, exactly as <code>shackbox-setup --japanese-untested</code> does, until
+    that tool is changed and the result checked.</p>
+    <p class="label-row"><input type="checkbox" id="japanese-ok">
+    <label for="japanese-ok">I understand this is untested on Japanese radios, and I have a full backup.</label></p>
+  </div>
+  <p id="pkg-status" class="status" role="status" aria-live="polite"></p>
+</section>
+
+<section id="step2" aria-labelledby="step2-h">
+  <h2 id="step2-h"><span class="num">2</span> Make the card's files</h2>
+  <fieldset>
+    <legend>Start screen picture (optional)</legend>
+    <p class="label-row"><input type="radio" name="splash" id="splash-none" value="none" checked>
+    <label for="splash-none">None (ShackBox's own start screen)</label></p>
+    <p class="label-row" id="splash-release-row" hidden><input type="radio" name="splash" id="splash-release" value="release">
+    <label for="splash-release">The release's picture</label></p>
+    <p class="label-row"><input type="radio" name="splash" id="splash-own" value="own">
+    <label for="splash-own">My own 480 x 272 BMP:</label>
+    <input type="file" id="splash-file" accept=".bmp" aria-label="Your own start screen picture (BMP)"></p>
+  </fieldset>
+  <p><button type="button" id="make" disabled>Make the files</button></p>
+  <p>This checks your file, makes <code>FPGA.BIN</code> and the hook package <code>705SDB40.dat</code>,
+  checks them again on their own, and lists every file for the card. It takes a few seconds.</p>
+  <ol id="log" class="log" aria-live="polite"></ol>
+  <div id="error" class="error" role="alert" hidden></div>
+</section>
+
+<section id="step3" aria-labelledby="step3-h">
+  <h2 id="step3-h"><span class="num">3</span> Put them on the card</h2>
+  <p>You need a microSD card of <strong>32 GB or less, formatted FAT32</strong> (the simplest way:
+  format it in the radio, MENU &gt; SET &gt; SD Card &gt; Format, which erases the card), and a card
+  reader. This page cannot check the card's format or size for you.</p>
+  <div id="results" hidden>
+    <table id="files">
+      <caption>The files for the card</caption>
+      <thead><tr><th scope="col">On the card</th><th scope="col">Size</th><th scope="col">What it is</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <h3>Either: download a zip</h3>
+    <p><button type="button" id="download">Download the zip</button></p>
+    <p>Unzip it to the <strong>top of the card</strong> (for example <code>E:\</code>, not a folder
+    on it), so the card has <code>\IC-705\</code> at its top. On Windows, "Extract All" suggests a
+    new folder: change the path to the card's drive. The zip holds only ShackBox's files, the two
+    made from yours, and your own package: none of your files on the card has the same name, so
+    none is replaced.</p>
+    <h3>Or: write straight to the card</h3>
+    <div id="fsa">
+      <p><button type="button" id="write">Write to the SD card...</button></p>
+      <p>Pick the card's drive (its top folder) or its <code>IC-705</code> folder. The page writes only
+      the files listed above, asks before replacing a different file already there, never deletes
+      anything, never touches your own files (EEPROM backups, <code>SETTINGS.*</code>,
+      <code>WIFI.TXT</code>, logs, recordings), and reads every file back to check it.</p>
+    </div>
+    <p id="no-fsa" hidden>Writing straight to the card needs Chrome or Edge on a computer. In this
+    browser, use the zip.</p>
+    <ol id="write-log" class="log" aria-live="polite"></ol>
+    <div id="write-error" class="error" role="alert" hidden></div>
+  </div>
+  <p id="results-wait">The files appear here after step 2.</p>
+</section>
+
+<section id="step4" aria-labelledby="step4-h">
+  <h2 id="step4-h"><span class="num">4</span> On the radio</h2>
+  <ol>
+    <li>Eject the card safely, and put it in the radio (power off).</li>
+    <li>Full battery or a steady DC supply. Then on the radio:
+      <strong>MENU &gt; SET &gt; SD Card &gt; Firmware Update</strong>, choose
+      <strong><code>705SDB40.dat</code></strong>, confirm. Do not touch the radio or its power while it
+      updates. It restarts into Icom's stock firmware when done; that is expected.</li>
+    <li>Switch off. Switch on with a <strong>short press of POWER</strong>: ShackBox starts.</li>
+    <li>Switch off. Switch on <strong>holding POWER</strong> (about half a second): Icom's stock firmware
+      starts. Check this once now, so you know your way back works.</li>
+    <li>Back up the radio's EEPROMs (INSTALL.md, step 0 and step 4).</li>
+  </ol>
+  <p>If a short press starts the stock firmware: unplug the DC supply and the USB cable, take the
+  battery off for 30 seconds, then try again (INSTALL.md, Troubleshooting).</p>
+  <p>To go back to stock completely: MENU &gt; SET &gt; SD Card &gt; Firmware Update, choose your
+  <code>705E140.dat</code> (it is on the card in <code>\IC-705\Firmware\</code>).</p>
+  <h3>Safety</h3>
+  <ul>
+    <li>Installing the hook (step 2 of the list above) is the one risky moment: if the power fails while the radio
+      writes it, the radio may not start at all, and only a flash programmer on the opened radio, with
+      a backup, can bring it back. Back up first (INSTALL.md, step 0).</li>
+    <li>Transmit is locked in this beta until it has been bench-checked: low power, dummy load,
+      deviation and spectrum.</li>
+    <li>ShackBox never writes the radio's flash memory or its EEPROMs (your calibration).</li>
+  </ul>
+  <p>The full guide: <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md">INSTALL.md</a>.</p>
+</section>
+
+<section aria-labelledby="tested-h">
+  <h2 id="tested-h">What is tested and what is not</h2>
+  <ul>
+    <li>Tested on a computer: with Icom's <code>705E140.dat</code>, this page's <code>FPGA.BIN</code>,
+      <code>705SDB40.dat</code>, <code>SHA256SUMS.txt</code> and the whole <code>\IC-705\</code> folder
+      are byte-identical to <code>shackbox-setup</code>'s.</li>
+    <li>Not tried on a radio: a card made by this page.</li>
+    <li>Japanese radios: never tried; the hook tool refuses <code>705J140.dat</code> today (see step 1).</li>
+    <li>Writing straight to the card: Chrome and Edge on a computer. Firefox and Safari, and phones:
+      the zip only.</li>
+  </ul>
+</section>
+</main>
+
+<footer>
+  <p>ShackBox: MIT licence. Built on <a href="https://github.com/va3bpf/Open705">Open705</a> (va3bpf, MIT)
+  and SQ6EMM's IC-705 package decoder (MIT). Source:
+  <a href="https://github.com/bwattendorf/ShackBox">github.com/bwattendorf/ShackBox</a>.
+  Icom and IC-705 are trademarks of Icom Inc.; this site is not affiliated with Icom.</p>
+  <noscript><p class="error">This page needs JavaScript to read your file and make the card's files
+  (all inside your browser). Without it, use the release zip and <code>shackbox-setup</code> (INSTALL.md).</p></noscript>
+</footer>
+</body>
+</html>
