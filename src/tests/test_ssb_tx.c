@@ -419,6 +419,22 @@ static void tbw(void)
     CHECK(fabs(db(tone_at(RX_USB, 300.0, 0) / ref)) <= 1.0);
     CHECK(db(tone_at(RX_USB, 3200.0, 0) / ref) < -60.0);
     tx_tbw(0x22000019);
+    /* no carrier: none with a tone, nothing at all with silence */
+    {
+        double peak, c;
+        int n;
+
+        a = tone_at(RX_USB, 1000.0, 0);
+        c = amp(0.0);
+        printf("carrier: %.1f dBc with a 1 kHz tone (MID)\n", db(c / a));
+        CHECK(db(c / a) < -80.0);
+        tx_test(0x7E000000);
+        tx_run(RX_USB, 0.0, 0.0, 0.0, 0.0, 9600);  /* the high-pass's old state gone */
+        for (peak = 0.0, n = 0; n < N_DFT; n++)
+            peak = fmax(peak, hypot(zr[n], zj[n]));
+        printf("carrier: silence gives |z| at most %.1e\n", peak);
+        CHECK(peak < 1e-9);
+    }
     tx_test(0x7E000000);
 }
 
