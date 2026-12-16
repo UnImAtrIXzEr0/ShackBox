@@ -1,0 +1,32 @@
+/* The OTHERS page (others_ui.c), SET > Others: stock's Information, from
+ * the running program, and its other items, not here yet.
+ *
+ *                            OTHERS
+ *   Open705       IC-705 LVGL 0.2 (FreeRTOS V11.1.0, LVGL 9.2.2)
+ *   Radio FW      not read yet
+ *   DSP           30601120 / 30601120, from the flash
+ *   FPGA          30601120
+ *   GPS           3D fix, 9 satellites used
+ *   SD card       SDHC, FAT32; started 12 times
+ *   Uptime        1:02:03
+ *   Memory        81234 bytes of heap free, 11 tasks
+ *   [Touch Cal.] [ Clone ] [ Reset ]                     [ return ]
+ *                  (greyed: not yet)
+ *
+ * The values as the console's "info" and "dsp" give them; the lines'
+ * text is others.c's. Touch Screen Calibration is the radio's own (its
+ * EEPROM, drivers/touch.c), so not here; Clone and Reset not yet. */
+#ifndef OTHERS_UI_H
+#define OTHERS_UI_H
+
+#include "lvgl.h"
+
+extern const char app_name[];           /* main.c: the program's name and version */
+
+/* the page's contents in @root (under its title bar, @top high); @exit is
+ * called by the return key */
+void others_ui_build(lv_obj_t *root, int top, void (*exit)(void));
+void others_ui_update(void);            /* often, while it is open */
+void others_ui_closed(void);            /* @root deleted */
+
+#endif
