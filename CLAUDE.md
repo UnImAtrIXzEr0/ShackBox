@@ -609,6 +609,35 @@ Licensing and release:
   cap and watchdog. The 705 is half duplex: no full-duplex monitoring of
   your own downlink. Add it to shackbox.app once tested on the radio.
 
+- MMDVM and the hotspot: check, verify, finish (added 2026-12-16, Bruce's
+  request; he thought it was already worked on). Today (README): MENU > DV
+  GW is a receive-only D-STAR DExtra link to a reflector over Wi-Fi,
+  PC-tested in the firmware, not tried on a radio; transmit to the
+  reflector is TX LOCKED. Not built: the 705 as an MMDVM modem for
+  Pi-Star/WPSD, the other modes (DMR, YSF, P25, NXDN, M17) on the hotspot,
+  D-STAR Terminal/AP mode. First verify what exists on the radio and report
+  what works; then fill the gaps (protocols from published docs only, no
+  GPL code), transmit behind the switch, cap and watchdog.
+
+- More modes, in the README roadmap's ranked order (added to this list
+  2026-12-16, Bruce's request; all PLANNED, MIT-compatible specifications
+  only): (1) more SSTV modes: PD120/PD90/PD180 (ISS events), Scottie
+  S1/S2/DX, Robot 36/72 (only Martin is built); (2) PSK31/63/125 decoder
+  and keyer (the detector already names PSK31); (3) NAVTEX (SITOR-B),
+  reusing the RTTY demodulator; (4) POCSAG paging (for example DAPNET,
+  439.9875 MHz); (5) IL2P and FX.25 on the packet and APRS stack; (6) a CW
+  skimmer; (7) Olivia; (8) WEFAX; (9) MSK144 and JT65/JT9; (10) 9600 baud
+  packet (then AIS and 9600 satellite telemetry), after DSP work.
+
+- Stock parity and older items (moved here 2026-12-16 from "Added late in
+  the chat", Bruce's request): restore what stock has and ShackBox drops
+  (D-STAR DR and Terminal/AP, CI-V, USB audio, RTTY decoder screen, voice
+  memories, GPS track logger, BT data device, RS-BA1/wfview remote); APRS
+  alerts and QSY from beacons; audio peak filter and audio scope; the
+  repeater directory by GPS; memory auto grouping; firmware and repeater
+  list updates over Wi-Fi. Check each against the README first: some may
+  be partly done.
+
 - FPGA choice in the menu (added 2026-12-16, Bruce's request; Open705's
   FPGA support is already merged into ShackBox): a setting such as
   SET > Function > FPGA: Stock / Open705 (test). Today Open705's
