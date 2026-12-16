@@ -162,8 +162,9 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS  := lib fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect tx_guard wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg dv_area eebackup menu_nav dmm_line dmm_stat console
+TESTS  := lib fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect tx_guard wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg dv_area eebackup menu_nav dmm_line dmm_stat console psk_dec
 # a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
+export TEST_SRC_psk_dec := app/psk_dec.c vocoder/vmath.c tests/host/psk_gen.c
 export TEST_SRC_dv_area := $(filter-out modes/rds.c,$(MODES)) \
                            $(addprefix vocoder/,ambe_enc.c ambe_frame.c ambe_parms.c ambe_tables.c \
                                ambe_dstar_tables.c vmath.c imbe_ana.c imbe_ana_tables.c imbe_enc.c \

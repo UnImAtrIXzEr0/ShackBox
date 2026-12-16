@@ -51,3 +51,28 @@ no position: a call's prefix to a point in its country (or call district).
 - **Approximate:** a country's label point, or a district's; a call kept
   after its holder moved is placed where it was issued. The map draws these
   dots hollow.
+
+## PSK31 Varicode (`src/app/psk_dec.c`)
+
+The PSK receive page's character table (128 codes, ASCII 0 to 127).
+
+- **Source:** G3PLX's Varicode, published with PSK31 (Peter Martinez, G3PLX,
+  "PSK31: A New Radio-Teletype Mode", Radio Communication, December 1998
+  and January 1999), as printed in the ARRL's "PSK31 Spec" (prepared by
+  Steven L. Karty, N5SK; arrl.org/psk31-spec, read 2026-12-16) and checked
+  code by code against the table in Wikipedia's "Varicode" article (read
+  the same day). The ARRL page's flattened layout gives `Z` the code of
+  `Y`, shifts `Z` to `` ` `` one place, and prints `p` as `1111111` (the
+  code of `I`); Wikipedia's table, with every code different, is the one
+  used. Typed as data from the published table; no program's source (fldigi
+  and the other GPL PSK31 programs included) was read.
+- **The same table** as ShackBox's library (shackbox-modes,
+  `crates/psk/src/varicode.rs`, branch `psk31-rx`), compared there entry by
+  entry with Wikipedia's.
+- **Licence:** a published standard's code table; facts.
+
+The receiver itself (`src/app/psk_dec.c`) is our own, a C port of the
+library's `crates/psk/src/rx.rs`, written from the published descriptions
+above (and Steve Ford, WB8IMY, "PSK31 - Has RTTY's Replacement Arrived?",
+QST, May 1999). The test signal (`src/tests/host/psk_gen.c`) is written from
+the same descriptions.
