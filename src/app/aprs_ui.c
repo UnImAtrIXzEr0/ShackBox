@@ -1,0 +1,409 @@
+/* The APRS page: see aprs_ui.h */
+#include <string.h>
+#include "aprs_rx.h"
+#include "aprs_ui.h"
+#include "menu_ui.h"
+#include "popup.h"
+#include "radio.h"
+#include "theme.h"
+
+#define APRS_HZ 144390000u              /* the US APRS channel */
+#define ROWS    6
+#define ROW_H   34
+#define KEYS_X  (LV_HOR_RES - 70)
+#define LIST_W  (KEYS_X - 6)
+#define RADAR_W LIST_W                  /* the radar's window */
+#define RADAR_H (ROWS * ROW_H)
+#define DOT     6
+#define SEL_BG  0x0E6A80                /* the row picked, as MEMORY's */
+#define SCALE0  500u                    /* m a pixel at the start: 50 km to the window's top */
+
+static struct aprs_snap snap;           /* the receiver's copy, drawn */
+static uint32_t scale = SCALE0;         /* kept from one opening to the next */
+static int radar_on;                    /* the view: kept too */
+
+static struct {
+    lv_obj_t *root, *freq, *mode, *status, *view_key;
+    lv_obj_t *list, *row[ROWS], *call[ROWS], *sym[ROWS], *dist[ROWS], *brg[ROWS], *age[ROWS];
+    lv_obj_t *cmt[ROWS], *path[ROWS];
+    lv_obj_t *radar, *none, *north, *ring[APRS_RINGS], *ring_l[APRS_RINGS];
+    lv_obj_t *dot[APRS_DOTS], *dot_l[APRS_DOTS];
+    void (*exit)(void);
+    uint32_t seq_shown, hz_shown;
+    int mode_shown, dirty;
+    int first;                          /* the list's row at the top */
+    char sel[APRS_CALL];                /* the station picked ("" none) */
+} a;
+
+static uint32_t tuned_hz(void)
+{
+    return radio_want_hz ? radio_want_hz : radio.hz;
+}
+
+static int same(const char *x, const char *y)
+{
+    return !strcmp(x, y);
+}
+
+/* the picked station's row in the copy, -1 none */
+static int sel_row(void)
+{
+    if (!a.sel[0])
+        return -1;
+    for (int i = 0; i < snap.n_rows; i++)
+        if (same(snap.row[i].call, a.sel))
+            return i;
+    return -1;
+}
+
+static void pick(int i)
+{
+    if (i < 0 || i >= snap.n_rows)
+        return;
+    memcpy(a.sel, snap.row[i].call, APRS_CALL);
+    if (i < a.first)
+        a.first = i;
+    if (i >= a.first + ROWS)
+        a.first = i - ROWS + 1;
+    a.dirty = 1;
+}
+
+static void zoom(int steps)
+{
+    scale = aprs_scale_step(scale, steps);
+    aprs_rx_view(RADAR_W, RADAR_H, scale);
+}
+
+static void on_tune(lv_event_t *e)
+{
+    (void)e;
+    if (!radio_can_tune(APRS_HZ) || !radio_mode_ok(RADIO_FM, APRS_HZ)) {
+        menu_ui_note("APRS: 144.390 MHz FM is not available");
+        return;
+    }
+    radio_request(APRS_HZ, RADIO_FM);   /* receive tuning only */
+    menu_ui_note("APRS: 144.390 MHz FM");
+}
+
+static void show_view(void)
+{
+    if (radar_on) {
+        lv_obj_add_flag(a.list, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(a.radar, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(a.radar, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(a.list, LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_label_set_text(lv_obj_get_child(a.view_key, 0), radar_on ? "LIST" : "RADAR");
+    a.dirty = 1;
+}
+
+static void on_view(lv_event_t *e)
+{
+    (void)e;
+    radar_on = !radar_on;
+    show_view();
+}
+
+static void on_in(lv_event_t *e)
+{
+    (void)e;
+    zoom(-1);
+}
+
+static void on_out(lv_event_t *e)
+{
+    (void)e;
+    zoom(1);
+}
+
+static void on_return(lv_event_t *e)
+{
+    (void)e;
+    if (a.exit)
+        a.exit();
+}
+
+static void on_row(lv_event_t *e)
+{
+    pick(a.first + (int)(intptr_t)lv_event_get_user_data(e));
+}
+
+static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name)
+{
+    lv_obj_t *k = ui_box(a.root, KEYS_X, y, 64, h);
+
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
+    if (name)
+        lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, name));
+    return k;
+}
+
+/* a label cut at @w pixels */
+static lv_obj_t *clipped(lv_obj_t *parent, const lv_font_t *font, uint32_t colour, int w)
+{
+    lv_obj_t *l = ui_text(parent, font, colour, "");
+
+    lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
+    lv_obj_set_width(l, w);
+    return l;
+}
+
+static void build_list(int top)
+{
+    a.list = ui_box(a.root, 0, top + 2, LIST_W, RADAR_H);
+    for (int r = 0; r < ROWS; r++) {
+        lv_obj_t *b = ui_box(a.list, 0, r * ROW_H, LIST_W, ROW_H);
+        lv_obj_t *l;
+
+        lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
+        lv_obj_set_style_border_width(b, 1, 0);
+        lv_obj_set_style_border_color(b, ui_c(UI_EDGE), 0);
+        lv_obj_set_style_bg_color(b, ui_c(SEL_BG), 0);
+        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
+        a.row[r] = b;
+        a.call[r] = l = clipped(b, &ui_font_bold_16, UI_CYAN, 98);
+        lv_obj_set_pos(l, 6, 1);
+        a.sym[r] = l = ui_text(b, &ui_font_semi_14, UI_DIM, "");
+        lv_obj_set_pos(l, 106, 2);
+        a.dist[r] = l = clipped(b, &ui_font_semi_14, UI_FG, 68);
+        lv_obj_set_pos(l, 134, 2);
+        a.brg[r] = l = ui_text(b, &ui_font_semi_14, UI_FG, "");
+        lv_obj_set_pos(l, 208, 2);
+        a.age[r] = l = ui_text(b, &ui_font_semi_14, UI_AMBER, "");
+        lv_obj_align(l, LV_ALIGN_TOP_RIGHT, -6, 2);
+        a.cmt[r] = l = clipped(b, &ui_font_semi_12, UI_FG, 236);
+        lv_obj_set_pos(l, 6, 19);
+        a.path[r] = l = clipped(b, &ui_font_semi_12, UI_DIM, 150);
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_RIGHT, 0);
+        lv_obj_align(l, LV_ALIGN_TOP_RIGHT, -6, 19);
+    }
+}
+
+static void build_radar(int top)
+{
+    lv_obj_t *c;
+
+    a.radar = ui_box(a.root, 0, top + 2, RADAR_W, RADAR_H);
+    lv_obj_set_style_bg_opa(a.radar, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(a.radar, ui_c(0x05080C), 0);
+    lv_obj_set_style_border_width(a.radar, 1, 0);
+    lv_obj_set_style_border_color(a.radar, ui_c(UI_EDGE_DIM), 0);
+    for (int i = 0; i < APRS_RINGS; i++) {
+        a.ring[i] = c = ui_box(a.radar, 0, 0, 2, 2);
+        lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_border_width(c, 1, 0);
+        lv_obj_set_style_border_color(c, ui_c(UI_EDGE), 0);
+        a.ring_l[i] = ui_text(a.radar, &ui_font_semi_12, UI_DIM, "");
+    }
+    c = ui_box(a.radar, RADAR_W / 2 - 5, RADAR_H / 2, 11, 1);     /* us: a cross */
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(c, ui_c(UI_GREEN), 0);
+    c = ui_box(a.radar, RADAR_W / 2, RADAR_H / 2 - 5, 1, 11);
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(c, ui_c(UI_GREEN), 0);
+    a.north = ui_text(a.radar, &ui_font_semi_12, UI_DIM, "N");
+    lv_obj_align(a.north, LV_ALIGN_TOP_MID, 0, 1);
+    for (int i = 0; i < APRS_DOTS; i++) {
+        a.dot[i] = c = ui_box(a.radar, 0, 0, DOT, DOT);
+        lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+        a.dot_l[i] = ui_text(a.radar, &ui_font_semi_12, UI_FG, "");
+    }
+    a.none = ui_text(a.radar, &ui_font_semi_14, UI_DIM, "No GPS position: no radar");
+    lv_obj_center(a.none);
+}
+
+void aprs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
+{
+    memset(&a, 0, sizeof a);
+    a.root = root;
+    a.exit = exit;
+    a.mode_shown = -1;
+    a.seq_shown = aprs_rx_seq() + 1;    /* draw at once */
+    /* the frequency on the title's line, left of the title */
+    a.freq = ui_text(root, &ui_font_bold_16, UI_FG, "");
+    lv_obj_set_pos(a.freq, 8, 2);
+    a.mode = ui_text(root, &ui_font_bold_16, UI_GREEN, "");
+    lv_obj_set_pos(a.mode, 92, 2);
+    build_list(top);
+    build_radar(top);
+    a.status = clipped(root, &ui_font_semi_12, UI_DIM, LIST_W - 8);
+    lv_obj_set_pos(a.status, 8, top + 2 + RADAR_H + 3);
+    a.view_key = key(top + 2, 36, on_view, "RADAR");
+    key(top + 42, 36, on_in, "IN");
+    key(top + 82, 36, on_out, "OUT");
+    key(top + 122, 36, on_tune, "TUNE");
+    ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0));
+    show_view();
+    aprs_rx_view(RADAR_W, RADAR_H, scale);
+    aprs_rx_on(1);
+}
+
+static void draw_list(void)
+{
+    int sel = sel_row();
+    char t[24];
+
+    if (a.first > snap.n_rows - ROWS)
+        a.first = snap.n_rows - ROWS;
+    if (a.first < 0)
+        a.first = 0;
+    for (int r = 0; r < ROWS; r++) {
+        int i = a.first + r;
+        const struct aprs_row *w = &snap.row[i];
+
+        lv_obj_set_style_bg_opa(a.row[r], i == sel ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        if (i >= snap.n_rows) {
+            lv_label_set_text(a.call[r], "");
+            lv_label_set_text(a.sym[r], "");
+            lv_label_set_text(a.dist[r], "");
+            lv_label_set_text(a.brg[r], "");
+            lv_label_set_text(a.age[r], "");
+            lv_label_set_text(a.cmt[r], "");
+            lv_label_set_text(a.path[r], "");
+            continue;
+        }
+        lv_label_set_text(a.call[r], w->call);
+        lv_label_set_text(a.sym[r], w->sym);
+        lv_label_set_text(a.dist[r], w->dist);
+        if (w->brg >= 0)
+            lv_snprintf(t, sizeof t, "%d %s", w->brg, aprs_compass(w->brg));
+        else
+            t[0] = 0;
+        lv_label_set_text(a.brg[r], t);
+        aprs_age_text(w->age_s, t, sizeof t);
+        lv_label_set_text(a.age[r], t);
+        lv_label_set_text(a.cmt[r], w->comment);
+        lv_label_set_text(a.path[r], w->path[0] ? w->path : "direct");
+    }
+}
+
+static void draw_radar(void)
+{
+    int cx = RADAR_W / 2, cy = RADAR_H / 2, sel = sel_row();
+    const char *sel_call = sel >= 0 ? snap.row[sel].call : "";
+
+    if (snap.fix)
+        lv_obj_add_flag(a.none, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_clear_flag(a.none, LV_OBJ_FLAG_HIDDEN);
+    for (int i = 0; i < APRS_RINGS; i++) {
+        if (i >= snap.n_rings) {
+            lv_obj_add_flag(a.ring[i], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(a.ring_l[i], LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        int r = snap.ring[i].r;
+
+        lv_obj_set_pos(a.ring[i], cx - r, cy - r);
+        lv_obj_set_size(a.ring[i], 2 * r + 1, 2 * r + 1);
+        lv_obj_clear_flag(a.ring[i], LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(a.ring_l[i], snap.ring[i].label);
+        lv_obj_set_pos(a.ring_l[i], cx + 3, cy - r + 1);   /* inside the ring, right of north */
+        lv_obj_clear_flag(a.ring_l[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    for (int i = 0; i < APRS_DOTS; i++) {
+        const struct aprs_dot *d = &snap.dot[i];
+        int picked;
+
+        if (i >= snap.n_dots) {
+            lv_obj_add_flag(a.dot[i], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(a.dot_l[i], LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        picked = sel_call[0] && same(d->call, sel_call);
+        lv_obj_set_pos(a.dot[i], d->x - DOT / 2, d->y - DOT / 2);
+        lv_obj_set_style_bg_color(a.dot[i], ui_c(picked ? UI_AMBER : UI_CYAN), 0);
+        lv_obj_set_style_opa(a.dot[i], d->fade, 0);
+        lv_obj_clear_flag(a.dot[i], LV_OBJ_FLAG_HIDDEN);
+        if (d->draw || picked) {        /* the call, unless a nearer one is in its way */
+            lv_label_set_text(a.dot_l[i], d->call);
+            lv_obj_set_style_text_color(a.dot_l[i], ui_c(picked ? UI_AMBER : UI_FG), 0);
+            lv_obj_set_style_opa(a.dot_l[i], d->fade, 0);
+            lv_obj_set_pos(a.dot_l[i], d->x + DOT, d->y - 8);
+            lv_obj_clear_flag(a.dot_l[i], LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(a.dot_l[i], LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+}
+
+static void draw_status(void)
+{
+    char t[96], lost[24] = "";
+
+    if (snap.lost)
+        lv_snprintf(lost, sizeof lost, ", audio lost %lu", (unsigned long)snap.lost);
+    if (radio.mode != RADIO_FM)
+        lv_snprintf(t, sizeof t, "APRS is FM on 144.390: press TUNE");
+    else if (!snap.fix)
+        lv_snprintf(t, sizeof t, "%d stations, %lu frames; no GPS fix: no distances%s", snap.stations,
+                    (unsigned long)snap.frames, lost);
+    else
+        lv_snprintf(t, sizeof t, "%d stations, %lu frames%s", snap.stations, (unsigned long)snap.frames, lost);
+    lv_label_set_text(a.status, t);
+}
+
+void aprs_ui_update(void)
+{
+    char t[24];
+    uint32_t seq;
+
+    if (!a.root)
+        return;
+    if (tuned_hz() != a.hz_shown) {
+        uint32_t hz = a.hz_shown = tuned_hz();
+
+        lv_snprintf(t, sizeof t, "%lu.%03lu.%02lu", (unsigned long)(hz / 1000000),
+                    (unsigned long)(hz / 1000 % 1000), (unsigned long)(hz % 1000 / 10));
+        lv_label_set_text(a.freq, t);
+        a.dirty = 1;
+    }
+    if (radio.mode != a.mode_shown) {
+        a.mode_shown = radio.mode;
+        lv_label_set_text(a.mode, radio.mode == RADIO_FM ? "FM" : "");
+        a.dirty = 1;
+    }
+    seq = aprs_rx_seq();
+    if (seq == a.seq_shown && !a.dirty)
+        return;
+    if (seq != a.seq_shown)
+        aprs_rx_snap(&snap);
+    a.seq_shown = seq;
+    a.dirty = 0;
+    draw_status();
+    if (radar_on)
+        draw_radar();
+    else
+        draw_list();
+}
+
+void aprs_ui_dial(int steps)
+{
+    int r;
+
+    if (!a.root || !steps)
+        return;
+    if (radar_on) {
+        zoom(-steps);                   /* clockwise: in */
+        return;
+    }
+    r = sel_row();
+    r = r < 0 ? (steps > 0 ? a.first : a.first + ROWS - 1) : r + steps;  /* clockwise: down the list */
+    if (r > snap.n_rows - 1)
+        r = snap.n_rows - 1;
+    if (r < 0)
+        r = 0;
+    pick(r);
+}
+
+void aprs_ui_closed(void)
+{
+    a.root = 0;
+    aprs_rx_on(0);
+}
