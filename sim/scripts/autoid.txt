@@ -12,7 +12,7 @@ utc 2026-12-16 16:49:00
 radio 14070000 USB
 scope 5 CENTER
 wait 1000
-# SET > Function: the 11th row; OFF at first (the default)
+# SET > Function: the 12th row; OFF at first (the default)
 ui key MENU
 wait 300
 ui touch 425 180
@@ -21,7 +21,7 @@ ui dial MAIN 4
 wait 300
 ui key MULTI_push
 wait 500
-ui dial MAIN 40
+ui dial MAIN 44
 wait 300
 ui key MULTI_push
 wait 300
@@ -101,7 +101,7 @@ radio 7040000 LSB
 detect 5 1000 0
 wait 6500
 shot autoid_12_lsb_hell.png
-# FT8 in Background ON (SET > Function's 10th row) on 20 m's FT8 dial:
+# FT8 in Background ON (SET > Function's 11th row) on 20 m's FT8 dial:
 # the work area is FT8's and the labels say they are paused
 ui key MENU
 wait 300
@@ -111,7 +111,7 @@ ui dial MAIN 4
 wait 300
 ui key MULTI_push
 wait 500
-ui dial MAIN 36
+ui dial MAIN 40
 wait 300
 ui key MULTI_push
 wait 300
