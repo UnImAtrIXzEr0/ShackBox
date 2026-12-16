@@ -268,7 +268,7 @@ static int dch_bit_pos(int n, int second, int k)
 
 static void dch_put(const uint8_t *data, int n, int second, uint8_t *frame)
 {
-    uint8_t wd[22];
+    uint8_t wd[22] = { 0 };            /* the host's gcc: n is never 0, which it cannot see */
     for (int i = 0; i < n; i++) {
         wd[i] = data[i] ^ WHITE[i];
     }
@@ -288,7 +288,7 @@ static bool dch_get(const uint8_t *frame, int n, int second, uint8_t *data)
         w.air[k] = (uint8_t)get_bit(frame, dch_bit_pos(n, second, k));
     }
     unconv_il(8 * n + 16, (n == 10) ? 5 : 9);
-    uint8_t wd[22];
+    uint8_t wd[22] = { 0 };            /* the host's gcc: n is never 0, which it cannot see */
     msg_to_bytes(wd, n + 2);
     if (crc16(&CRC16_DMR, wd, n) != (uint16_t)((wd[n] << 8) | wd[n + 1])) {
         return false;

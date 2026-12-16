@@ -39,6 +39,7 @@
 #include "txmod.h"
 #include "ambe.h"
 #include "settings.h"
+#include "dv_area.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (400 * (RATE / 1000))     /* samples */
@@ -59,7 +60,7 @@ struct slot {
     uint32_t last;              /* the last voice burst or header (now) */
 };
 
-static dmr_demod dmd;
+static dmr_demod *const dmd = &dv_area.dmr.demod;     /* dv_area.h */
 static struct slot slots[2];
 static int playing;             /* the timeslot played; -1 none */
 static int phase;               /* the timeslot of burst n: (n + phase) & 1 */
@@ -243,7 +244,7 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
 
 static void dmr_rx_start(void)
 {
-    dmr_demod_init(&dmd, on_burst, NULL);
+    dmr_demod_init(dmd, on_burst, NULL);
     memset(slots, 0, sizeof slots);
     for (int ts = 0; ts < 2; ts++) {
         slots[ts].pos = -1;
@@ -260,11 +261,11 @@ static void dmr_rx_start(void)
 
 static void dmr_rx_samples(const int16_t *x, int n)
 {
-    dmr_demod_samples(&dmd, x, n);
+    dmr_demod_samples(dmd, x, n);
     now += (uint32_t)n;
-    dmr_stats.syncs = dmd.syncs;
-    dmr_stats.bursts = dmd.bursts;
-    dmr_stats.lost = dmd.lost;
+    dmr_stats.syncs = dmd->syncs;
+    dmr_stats.bursts = dmd->bursts;
+    dmr_stats.lost = dmd->lost;
     for (int ts = 0; ts < 2; ts++) {
         uint32_t t = slots[ts].pos < 0 ? LOST_TIMEOUT : CALL_TIMEOUT;
 
@@ -292,7 +293,7 @@ static int seq;                 /* bursts made: headers, then voice A .. F */
 static int ending, done;        /* tx_stop() asked; the terminator sent */
 static int term;                /* the burst is the terminator */
 static uint8_t lc[9], frags[4][4], silence[9];
-static ambe_encoder enc;
+static ambe_encoder *const enc = &dv_area.dmr.enc;
 static int16_t pcm[AMBE_N];
 static int nin;
 static uint8_t queue[QN][9];
@@ -382,11 +383,11 @@ static void dmr_tx_start(void)
     txmod_rrc(&mod, RATE, 4800, 0.2f, 648.0f);
     dmr_lc_make(lc, DMR_FLCO_GROUP, 0, TX_DST, TX_SRC);
     dmr_emb_lc_make(lc, frags);
-    ambe_enc_init(&enc);
+    ambe_enc_init(enc);
     memset(zero, 0, sizeof zero);
     for (int i = 0; i <= AMBE_ENC_DELAY; i++)   /* a silent frame, for underruns */
-        ambe_enc_frame(&enc, zero, silence);
-    ambe_enc_init(&enc);
+        ambe_enc_frame(enc, zero, silence);
+    ambe_enc_init(enc);
     nin = 0;
     q_rd = q_n = 0;
     seq = 0;
@@ -409,7 +410,7 @@ static void encode(int16_t mic)
         uint8_t f[9];
 
         nin = 0;
-        if (ambe_enc_frame(&enc, pcm, f) && q_n < QN) {
+        if (ambe_enc_frame(enc, pcm, f) && q_n < QN) {
             memcpy(queue[(q_rd + q_n) % QN], f, 9);
             q_n++;
         }

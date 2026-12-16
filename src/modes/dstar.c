@@ -33,6 +33,7 @@
 #include "ambe.h"
 #include "../app/dv_set.h"
 #include "settings.h"
+#include "dv_area.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (300 * (RATE / 1000))     /* samples: 15 frames (dstar_radio.c's) */
@@ -46,7 +47,7 @@ void (*dstar_tap)(int what, const uint8_t *p, int n);
 
 /* ---- receiving ---- */
 
-static dstar_demod demod;
+static dstar_demod *const demod = &dv_area.dstar.demod;   /* dv_area.h */
 static dstar_rx drx;
 static int active;              /* a call is played */
 static int header_seen;         /* this transmission's header received */
@@ -227,7 +228,7 @@ static void on_bit(void *ctx, int bit)
 
 static void dstar_rx_start(void)
 {
-    dstar_demod_init(&demod, on_bit, NULL);
+    dstar_demod_init(demod, on_bit, NULL);
     dstar_rx_init(&drx);
     call_end();
     header_seen = 0;
@@ -236,10 +237,10 @@ static void dstar_rx_start(void)
 
 static void dstar_rx_samples(const int16_t *x, int n)
 {
-    dstar_demod_samples(&demod, x, n);
+    dstar_demod_samples(demod, x, n);
     now += (uint32_t)n;
-    dstar_stats.syncs = demod.syncs;
-    dstar_stats.lost = demod.lost;
+    dstar_stats.syncs = demod->syncs;
+    dstar_stats.lost = demod->lost;
     dstar_stats.syncs_missed = drx.syncs_missed;
     if (active && now - last_frame >= CALL_TIMEOUT)
         call_end();
@@ -252,7 +253,7 @@ static void dstar_rx_samples(const int16_t *x, int n)
 #define QN 12                   /* AMBE frames queued at most */
 
 static struct txmod mod;
-static ambe_encoder enc;
+static ambe_encoder *const enc = &dv_area.dstar.enc;
 static uint8_t header[DSTAR_HEADER_BYTES];
 static uint8_t bits[TX_LEAD + DSTAR_SYNC_BITS + DSTAR_HEADER_BITS];     /* being sent, a bit a byte */
 static int bit_n, bit_i;        /* how many, the next */
@@ -314,11 +315,11 @@ static void dstar_tx_start(void)
     int n = 0;
 
     txmod_gmsk(&mod, RATE, 4800, 0.5f, 1200.0f);
-    ambe_enc_init_dstar(&enc);
+    ambe_enc_init_dstar(enc);
     memset(zero, 0, sizeof zero);
     for (int i = 0; i <= AMBE_ENC_DELAY; i++)   /* the silence frame, for underruns */
-        ambe_enc_frame(&enc, zero, silence);
-    ambe_enc_init_dstar(&enc);
+        ambe_enc_frame(enc, zero, silence);
+    ambe_enc_init_dstar(enc);
     nin = 0;
     q_rd = q_n = 0;
     {
@@ -352,7 +353,7 @@ static void encode(int16_t mic)
         uint8_t f[9];
 
         nin = 0;
-        if (ambe_enc_frame(&enc, pcm, f) && q_n < QN) {
+        if (ambe_enc_frame(enc, pcm, f) && q_n < QN) {
             memcpy(queue[(q_rd + q_n) % QN], f, 9);
             q_n++;
         }
