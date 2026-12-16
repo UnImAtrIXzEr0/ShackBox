@@ -1,7 +1,11 @@
-/* dig_rx.c's task (CW and RTTY): made when a page starts a decoder, gone
- * when it stops, the heap as it was before and the audio feed let go;
- * started again at once, the task that has not yet ended goes on. */
+/* dig_rx.c's task (CW, RTTY and PSK): made when a page starts a decoder,
+ * gone when it stops, the heap as it was before and the audio feed let go;
+ * started again at once, the task that has not yet ended goes on. PSK31
+ * through the whole path: the 16 kHz feed, the half-band filter, the
+ * decoder, the text. */
 #include "rtos.h"
+#include "psk_gen.h"
+#include "../tests/host/psk_gen.c"
 #include "../app/dig_half.c"
 #include "../app/dig_text.c"
 #include "../app/dig_tune.c"
@@ -114,9 +118,57 @@ static void test_no_room(void)
     CHECK_EQ(host_heap_used, used);
 }
 
+/* PSK31 at 16 kHz into the feed, 20 ms a turn of the task: the text read,
+ * the AFC on the signal; the AFC turned off and on again leaves the tuning
+ * where the AFC had it (a new tuning would start again) */
+static void test_psk(void)
+{
+    static const char sent[] = "CQ CQ de W1BAW k\n";
+    struct dig_psk_cfg pc = { 0, 1006, 1, 30, 1 };
+    struct dig_rx_status s;
+    struct psk_gen g;
+    static char got[DIG_TEXT_N + 1];
+    size_t used = host_heap_used;
+
+    dig_rx_psk(&pc);
+    CHECK_EQ(host_tasks_run(2), 1);
+    CHECK_EQ(audio_users, RADIO_AUDIO_PSK);
+    psk_gen_init(&g, 16000, 31.25, 1000, 8000, sent, 64);
+    for (int i = 0; i < 50 * 8; i++) {
+        for (int j = 0; j < 320; j++)
+            dig_rx_sample((int16_t)psk_gen_next(&g));
+        host_tasks_run(1);
+    }
+    dig_rx_text(got, sizeof got, 0);
+    CHECK(strstr(got, "CQ CQ de W1BAW k") != 0);
+    dig_rx_status(&s);
+    CHECK_EQ(s.mode, DIG_PSK);
+    CHECK(s.signal && s.psk_quality > 90);
+    CHECK(s.psk_centihz > 99970 && s.psk_centihz < 100030);
+    CHECK_EQ(s.lost, 0);
+    pc.afc = 0;
+    dig_rx_psk(&pc);
+    host_tasks_run(2);
+    pc.afc = 1;
+    dig_rx_psk(&pc);
+    host_tasks_run(2);
+    dig_rx_status(&s);
+    CHECK(s.psk_centihz > 99970 && s.psk_centihz < 100030);
+    pc.tune++;                          /* a new tuning: back to 1006 */
+    dig_rx_psk(&pc);
+    host_tasks_run(2);
+    dig_rx_status(&s);
+    CHECK_EQ(s.psk_centihz, 100600);
+    dig_rx_off();
+    CHECK_EQ(host_tasks_run(2), 0);
+    CHECK_EQ(audio_users, 0);
+    CHECK_EQ(host_heap_used, used);
+}
+
 int main(void)
 {
     test_cycles();
+    test_psk();
     test_quick();
     test_no_room();
     return check_done("dig_rx");
