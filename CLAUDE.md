@@ -544,7 +544,7 @@ or CLAUDE.md (no conflicts with this session). Started 2026-12-17:
   pass list, sky position and Doppler, as a no_std crate.
 - `cloud/sstv-modes`: Scottie S1/S2/DX, Robot 36/72, PD90/120/180 in the
   sstv crate; then `cloud/contest`: Cabrillo export, contest and Field Day
-  scoring in the logbook crate.
+  scoring (merged as its own crate, crates/contest).
 Each branch ends with docs/cloud/<branch>.md: what was built, what was
 tested, what was not.
 TIMING (Bruce, 2026-12-17 07:42, changed): he wants these MERGED before
@@ -796,7 +796,9 @@ Licensing and release:
   the GPS position and apply daylight saving by the date, so local time
   follows the RV across zones and the DST changes. Today it is a manual
   SET > Time Set offset (set to UTC-05:00 on 2026-12-16; change to -04:00
-  on 2027-03-08 until this is built). Needs a small zone-boundary table
+  on 2027-03-08 until this is built). Status (2026-12-17): built in the
+  firmware (tz.c, SET > Time Set Auto (GPS); merged in beta2-next) and a
+  library branch cloud/tz; NOT on a radio. Needs a small zone-boundary table
   (public domain or MIT data, listed in docs/PROVENANCE.md).
 - README (added 2026-12-16, Bruce): a very good, detailed README page with
   every feature, its real status and screenshots, for the ShackBox repo.
