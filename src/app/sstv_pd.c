@@ -1,23 +1,39 @@
-/* SSTV PD modes, receive: see sstv_pd.h (the format and its source) */
+/* SSTV receive, the PD, Scottie and Robot modes: see sstv_pd.h (the
+ * format and its source) */
 #include <string.h>
 #include "sstv_pd.h"
 
-/* Barber's PD table (sstv_pd.h): VIS code, size, scan time */
+/* Barber's tables (sstv_pd.h): VIS code, size, scan time */
 static const struct sstv_pd_mode modes[] = {
-    { 93, "PD50", 320, 256, 91520 },
-    { 99, "PD90", 320, 256, 170240 },
-    { 95, "PD120", 640, 496, 121600 },
-    { 98, "PD160", 512, 400, 195584 },
-    { 96, "PD180", 640, 496, 183040 },
-    { 97, "PD240", 640, 496, 244480 },
-    { 94, "PD290", 800, 616, 228800 },
+    { 93, "PD50", 320, 256, 91520, SSTV_F_PD },
+    { 99, "PD90", 320, 256, 170240, SSTV_F_PD },
+    { 95, "PD120", 640, 496, 121600, SSTV_F_PD },
+    { 98, "PD160", 512, 400, 195584, SSTV_F_PD },
+    { 96, "PD180", 640, 496, 183040, SSTV_F_PD },
+    { 97, "PD240", 640, 496, 244480, SSTV_F_PD },
+    { 94, "PD290", 800, 616, 228800, SSTV_F_PD },
+    { 60, "Scottie S1", 320, 256, 138240, SSTV_F_SCOTTIE },
+    { 56, "Scottie S2", 320, 256, 88064, SSTV_F_SCOTTIE },
+    { 76, "Scottie DX", 320, 256, 345600, SSTV_F_SCOTTIE },
+    { 8, "Robot 36", 320, 240, 88000, SSTV_F_R36 },
+    { 12, "Robot 72", 320, 240, 138000, SSTV_F_R72 },
 };
 
-#define SYNC_US   20000                 /* the paper's sync, 1200 Hz */
-#define PORCH_US  2080                  /* ... and porch, 1500 Hz */
+/* the paper's timing sequences (sstv_pd.h), microseconds */
+#define PD_SYNC_US    20000             /* PD: sync 1200 Hz, */
+#define PD_PORCH_US   2080              /* ... porch 1500 Hz */
+#define SC_SYNC_US    9000              /* Scottie: sync (and the first line's starting sync) 1200 Hz, */
+#define SC_SEP_US     1500              /* ... separators and porch 1500 Hz */
+#define RB_SYNC_US    9000              /* Robot: sync 1200 Hz, */
+#define RB_PORCH_US   3000              /* ... porch 1500 Hz, */
+#define RB_SEP_US     4500              /* ... the separator before a colour difference, */
+#define RB_CPORCH_US  1500              /* ... and its porch */
+
+enum { OUT_NONE, OUT_RGB, OUT_YC, OUT_YC2 };    /* a frame puts out nothing, a row of R G B or Y C, two rows of Y C */
+
 #define RATE      12000
 #define Q16_US(us) ((int64_t)(us) * (RATE << 4) * 4096 / 1000000)    /* microseconds to samples << 16 */
-#define SYNC_N    (SYNC_US * RATE / 1000000)                          /* 240 samples */
+#define US_N(us)  ((int)((int64_t)(us) * RATE / 1000000))            /* microseconds to whole samples */
 
 /* frequencies in quarter Hz */
 #define F4(hz)    ((hz) * 4)
@@ -95,16 +111,84 @@ int sstv_pd_rows(int vis)
     return m ? m->lines * SSTV_PD_W / m->w : 0;
 }
 
-static uint32_t pair_us(const struct sstv_pd_mode *m)
+static void scan_add(struct sstv_pd_lay *l, int kind, int32_t off_us, uint32_t len_us, int slot)
 {
-    return SYNC_US + PORCH_US + 4 * m->scan_us;
+    struct sstv_pd_scan *s = &l->s[kind][l->n[kind]++];
+
+    s->off_us = off_us;
+    s->len_us = len_us;
+    s->slot = (uint8_t)slot;
+}
+
+/* @m's frame, from the paper's timing sequences (sstv_pd.h); every offset
+ * from the frame's sync's start */
+static void layout(const struct sstv_pd_mode *m, struct sstv_pd_lay *l)
+{
+    uint32_t s = m->scan_us;
+
+    memset(l, 0, sizeof *l);
+    l->lines_per = 1;
+    l->kinds = 1;
+    switch (m->family) {
+    case SSTV_F_SCOTTIE:
+        /* separator, green, separator, blue, SYNC, porch, red: the frame
+         * is a line seen from its sync; the first line's starting sync and
+         * its separator, green, separator and blue come before */
+        l->sync_us = SC_SYNC_US;
+        l->porch_us = SC_SEP_US;
+        l->frame_us = 3 * SC_SEP_US + SC_SYNC_US + 3 * s;
+        l->first_us = SC_SYNC_US + 2 * SC_SEP_US + 2 * s;
+        l->lead = 1;
+        scan_add(l, 0, -(int32_t)(SC_SEP_US + 2 * s), s, 1);   /* green */
+        scan_add(l, 0, -(int32_t)s, s, 2);                      /* blue */
+        scan_add(l, 0, SC_SYNC_US + SC_SEP_US, s, 0);           /* red */
+        l->out[0] = OUT_RGB;
+        break;
+    case SSTV_F_R36:
+        /* sync, porch, Y, separator, porch, R-Y (even lines) or B-Y (odd) */
+        l->sync_us = RB_SYNC_US;
+        l->porch_us = RB_PORCH_US;
+        l->frame_us = RB_SYNC_US + RB_PORCH_US + s + RB_SEP_US + RB_CPORCH_US + s / 2;
+        l->kinds = 2;
+        scan_add(l, 0, RB_SYNC_US + RB_PORCH_US, s, 0);                                 /* Y, even */
+        scan_add(l, 0, RB_SYNC_US + RB_PORCH_US + s + RB_SEP_US + RB_CPORCH_US, s / 2, 1);   /* R-Y */
+        scan_add(l, 1, RB_SYNC_US + RB_PORCH_US, s, 3);                                 /* Y, odd */
+        scan_add(l, 1, RB_SYNC_US + RB_PORCH_US + s + RB_SEP_US + RB_CPORCH_US, s / 2, 2);   /* B-Y */
+        l->out[0] = OUT_NONE;
+        l->out[1] = OUT_YC2;
+        break;
+    case SSTV_F_R72:
+        /* sync, porch, Y, separator, porch, R-Y, separator, porch, B-Y */
+        l->sync_us = RB_SYNC_US;
+        l->porch_us = RB_PORCH_US;
+        l->frame_us = RB_SYNC_US + RB_PORCH_US + s + 2 * (RB_SEP_US + RB_CPORCH_US + s / 2);
+        scan_add(l, 0, RB_SYNC_US + RB_PORCH_US, s, 0);
+        scan_add(l, 0, RB_SYNC_US + RB_PORCH_US + s + RB_SEP_US + RB_CPORCH_US, s / 2, 1);
+        scan_add(l, 0, RB_SYNC_US + RB_PORCH_US + s + 2 * (RB_SEP_US + RB_CPORCH_US) + s / 2, s / 2, 2);
+        l->out[0] = OUT_YC;
+        break;
+    default:
+        /* PD, a pair of lines: sync, porch, Y0, R-Y, B-Y, Y1 */
+        l->sync_us = PD_SYNC_US;
+        l->porch_us = PD_PORCH_US;
+        l->frame_us = PD_SYNC_US + PD_PORCH_US + 4 * s;
+        l->lines_per = 2;
+        for (int c = 0; c < 4; c++)
+            scan_add(l, 0, (int32_t)(PD_SYNC_US + PD_PORCH_US + c * s), s, c);
+        l->out[0] = OUT_YC2;
+        break;
+    }
 }
 
 int sstv_pd_tenths(int vis)
 {
     const struct sstv_pd_mode *m = sstv_pd_mode(vis);
+    struct sstv_pd_lay l;
 
-    return m ? (int)(((uint64_t)(m->lines / 2) * pair_us(m) + 50000) / 100000) : 0;
+    if (!m)
+        return 0;
+    layout(m, &l);
+    return (int)(((uint64_t)(m->lines / l.lines_per) * l.frame_us + 50000) / 100000);
 }
 
 void sstv_pd_reset(struct sstv_pd *d)
@@ -210,11 +294,15 @@ static void begin(struct sstv_pd *d)
     d->cand = 0;
     if (!d->m)
         return;
-    d->nominal = d->period = Q16_US(pair_us(d->m));
-    d->pred = (int64_t)d->cand_at * BLK_N << 16;
+    layout(d->m, &d->lay);
+    d->sync_n = US_N(d->lay.sync_us);
+    d->porch_n = US_N(d->lay.porch_us);
+    d->nominal = d->period = Q16_US(d->lay.frame_us);
+    d->lead = d->lay.lead;
+    d->pred = ((int64_t)d->cand_at * BLK_N << 16) + (d->lead ? 0 : Q16_US(d->lay.first_us));
     d->off4 = d->cand_off4;
-    d->frame = d->miss = d->acc_n = d->stage = 0;
-    d->frames = d->m->lines / 2;
+    d->frame = d->miss = d->acc_n = d->ev = d->px = 0;
+    d->frames = d->m->lines / d->lay.lines_per;
     d->rows = d->m->lines * SSTV_PD_W / d->m->w;
     if (d->cb.start)
         d->cb.start(d->m->vis);
@@ -222,8 +310,9 @@ static void begin(struct sstv_pd *d)
 
 /* A header whose stop bit ended at the block boundary just reached? The
  * leader's last 90 ms (their mean is 1900 Hz: the tuning), then the start
- * bit, eight bits and the stop bit, each its middle 20 ms of 30. A PD
- * code with even parity: the place with the least error over CAND_B ms. */
+ * bit, eight bits and the stop bit, each its middle 20 ms of 30. One of
+ * our codes with even parity: the place with the least error over CAND_B
+ * ms. */
 static void vis(struct sstv_pd *d)
 {
     uint32_t b = d->nb;
@@ -316,7 +405,8 @@ static void flush(struct sstv_pd *d)
         d->cb.line(d->acc_row, d->rgb);
 }
 
-/* source row @sy, its Y in @y, into the picture's rows */
+/* source row @sy into the picture's rows: Y in @y with comp[]'s R-Y and
+ * B-Y, or (@y 0: Scottie) comp[]'s R, G, B */
 static void row(struct sstv_pd *d, int sy, const uint8_t *y)
 {
     int dy = sy * d->rows / d->m->lines;
@@ -328,7 +418,13 @@ static void row(struct sstv_pd *d, int sy, const uint8_t *y)
         memset(d->acc, 0, sizeof d->acc);
     d->acc_row = dy;
     for (int x = 0; x < SSTV_PD_W; x++) {
-        to_rgb(y[x], d->comp[1][x], d->comp[2][x], px);
+        if (y) {
+            to_rgb(y[x], d->comp[1][x], d->comp[2][x], px);
+        } else {
+            px[0] = d->comp[0][x];
+            px[1] = d->comp[1][x];
+            px[2] = d->comp[2][x];
+        }
         d->acc[x * 3] += px[0];
         d->acc[x * 3 + 1] += px[1];
         d->acc[x * 3 + 2] += px[2];
@@ -344,43 +440,56 @@ static int low(const struct sstv_pd *d, int64_t i, int32_t thr)
     return ring(d, i) < thr ? 1 : -1;
 }
 
-/* A pair of lines, a step at a time as its samples come (so that only a
- * scan's worth is kept): first the sync, looked for about where it should
- * be; then each of the four scans read from it, each picture pixel the
- * mean frequency over its part of the scan. The sync's place: the most
- * samples under 1350 Hz in its 20 ms, and over it in the porch's 2 ms
- * after, those counted PORCH_K times (the first sync follows the VIS's
- * 1200 Hz stop bit: only its end, the porch, tells where it is); the
- * middle of a tie. */
-#define PORCH_N   24                    /* the porch's 2.08 ms, whole samples */
+/* A frame (a line, a pair for PD), a step at a time as its samples come:
+ * its scans and its sync in time order. The sync looked for about where it
+ * should be; a scan read a pixel at a time as soon as the pixel's samples
+ * are in (so that only a sync's search is kept, whatever the scan's
+ * length), each picture pixel the mean frequency over its part of the
+ * scan; a scan after the sync placed from the sync found, one before it
+ * (Scottie's green and blue) from where the syncs so far said it would
+ * be. The sync's place: the most samples under 1350 Hz in its length, and
+ * over it in the porch after, those counted PORCH_K times (the first sync
+ * may follow the VIS's 1200 Hz stop bit: only its end, the porch, tells
+ * where it is); the middle of a tie. */
 #define PORCH_K   4
-#define SYNC_MAX  (SYNC_N + PORCH_K * PORCH_N)
 
 static int search_w(const struct sstv_pd *d)
 {
     return d->frame ? W_NEXT : W_FIRST;
 }
 
+/* this frame's scans: of its kind, how many, and how many before the sync */
+static const struct sstv_pd_scan *scans(const struct sstv_pd *d, int *n, int *before)
+{
+    int k = d->frame % d->lay.kinds, b = 0;
+
+    *n = d->lay.n[k];
+    while (b < *n && d->lay.s[k][b].off_us < 0)
+        b++;
+    *before = b;
+    return d->lay.s[k];
+}
+
 static void sync_step(struct sstv_pd *d)
 {
-    int w = search_w(d);
+    int w = search_w(d), sn = d->sync_n, pn = d->porch_n;
     int64_t p0 = (d->pred + 32768) >> 16, s, best_s, t;
     int32_t thr = F4(1350) + d->off4;
     int sc = 0, po = 0, best, run_end;
 
     s = p0 - w;
-    for (int i = 0; i < SYNC_N; i++)
+    for (int i = 0; i < sn; i++)
         sc += low(d, s + i, thr);
-    for (int i = 0; i < PORCH_N; i++)
-        po -= low(d, s + SYNC_N + i, thr);
+    for (int i = 0; i < pn; i++)
+        po -= low(d, s + sn + i, thr);
     best = sc + PORCH_K * po;
     best_s = s;
     run_end = 0;
     for (s = p0 - w + 1; s <= p0 + w; s++) {
-        int edge = low(d, s + SYNC_N - 1, thr);
+        int edge = low(d, s + sn - 1, thr);
 
         sc += edge - low(d, s - 1, thr);
-        po += edge - low(d, s + SYNC_N + PORCH_N - 1, thr);
+        po += edge - low(d, s + sn + pn - 1, thr);
         if (sc + PORCH_K * po > best) {
             best = sc + PORCH_K * po;
             best_s = s;
@@ -390,7 +499,7 @@ static void sync_step(struct sstv_pd *d)
         }
     }
     best_s += run_end / 2;
-    if (best >= SYNC_MAX / 2) {
+    if (best >= (sn + PORCH_K * pn) / 2) {
         int32_t sum = 0;
 
         t = best_s << 16;
@@ -403,9 +512,9 @@ static void sync_step(struct sstv_pd *d)
             if (d->period < d->nominal - lim)
                 d->period = d->nominal - lim;
         }
-        for (int i = 24; i < SYNC_N - 24; i++)
+        for (int i = 24; i < sn - 24; i++)
             sum += ring(d, best_s + i);
-        sum /= SYNC_N - 48;
+        sum /= sn - 48;
         if (absl(sum - F4(1200) - d->off4) < F4(100))
             d->off4 += (sum - F4(1200) - d->off4) / 8;
         d->miss = 0;
@@ -413,46 +522,71 @@ static void sync_step(struct sstv_pd *d)
         t = d->pred;
         d->miss++;
     }
-    /* the sender's clock as the syncs have measured it: the scans as much
-     * longer or shorter as the pair (the slant within a line) */
     d->t = t;
-    d->scan = Q16_US(d->m->scan_us) * d->period / d->nominal;
-    d->base = t + Q16_US(SYNC_US + PORCH_US) * d->period / d->nominal;
-    d->stage = 1;
-}
-
-/* scan @c (0 Y, 1 R-Y, 2 B-Y, 3 Y), its samples all in */
-static void scan_step(struct sstv_pd *d, int c)
-{
-    int64_t at = d->base + c * d->scan;
-    int32_t lo = BLACK4 - F4(100) + d->off4, hi = BLACK4 + SPAN4 + F4(100) + d->off4;
-
-    for (int x = 0; x < SSTV_PD_W; x++) {
-        int64_t a = (at + x * d->scan / SSTV_PD_W + 32768) >> 16;
-        int64_t b = (at + (x + 1) * d->scan / SSTV_PD_W + 32768) >> 16;
-        int32_t sum = 0, v;
-
-        if (b <= a)
-            b = a + 1;
-        for (int64_t i = a; i < b; i++) {
-            int32_t f = ring(d, i);     /* a click (noise) counts no more than the band's edge */
-
-            sum += f < lo ? lo : f > hi ? hi : f;
-        }
-        v = sum / (int32_t)(b - a) - BLACK4 - d->off4;
-        d->comp[c][x] = v <= 0 ? 0 : clamp8((v * 255 + SPAN4 / 2) / SPAN4);
+    if (d->lead) {                      /* Scottie's starting sync: the first line placed from it */
+        d->lead = 0;
+        d->pred = t + Q16_US(d->lay.first_us);
+        return;
     }
-    d->stage = c + 2;
+    d->ev++;
 }
 
-/* the pair done: its two rows out, the next pair's sync looked for */
-static void pair_done(struct sstv_pd *d)
+/* pixel @x's start in scan @s (x = SSTV_PD_W: its end), samples << 16:
+ * the sender's clock as the syncs have measured it, the scan as much
+ * longer or shorter as the frame (the slant within a line) */
+static int64_t scan_at(const struct sstv_pd *d, const struct sstv_pd_scan *s, int x)
 {
-    row(d, 2 * d->frame, d->comp[0]);
-    row(d, 2 * d->frame + 1, d->comp[3]);
+    int64_t at = (s->off_us < 0 ? d->pred : d->t) + Q16_US(s->off_us) * d->period / d->nominal;
+
+    return at + x * (Q16_US(s->len_us) * d->period / d->nominal) / SSTV_PD_W;
+}
+
+/* the next pixel of scan @s, its samples all in */
+static void pixel_step(struct sstv_pd *d, const struct sstv_pd_scan *s)
+{
+    int32_t lo = BLACK4 - F4(100) + d->off4, hi = BLACK4 + SPAN4 + F4(100) + d->off4;
+    int x = d->px;
+    int64_t a = (scan_at(d, s, x) + 32768) >> 16, b = (scan_at(d, s, x + 1) + 32768) >> 16;
+    int32_t sum = 0, v;
+
+    if (b <= a)
+        b = a + 1;
+    for (int64_t i = a; i < b; i++) {
+        int32_t f = ring(d, i);         /* a click (noise) counts no more than the band's edge */
+
+        sum += f < lo ? lo : f > hi ? hi : f;
+    }
+    v = sum / (int32_t)(b - a) - BLACK4 - d->off4;
+    d->comp[s->slot][x] = v <= 0 ? 0 : clamp8((v * 255 + SPAN4 / 2) / SPAN4);
+    if (++d->px == SSTV_PD_W) {
+        d->px = 0;
+        d->ev++;
+    }
+}
+
+/* the frame done: its rows out, the next frame's looked for */
+static void frame_done(struct sstv_pd *d)
+{
+    int line = d->frame * d->lay.lines_per;
+
+    switch (d->lay.out[d->frame % d->lay.kinds]) {
+    case OUT_YC2:                       /* PD's pair; Robot 36's even line and this, the odd */
+        line += d->lay.lines_per - 2;
+        row(d, line, d->comp[0]);
+        row(d, line + 1, d->comp[3]);
+        break;
+    case OUT_YC:
+        row(d, line, d->comp[0]);
+        break;
+    case OUT_RGB:
+        row(d, line, 0);
+        break;
+    default:
+        break;
+    }
     d->frame++;
     d->pred = d->t + d->period;
-    d->stage = 0;
+    d->ev = 0;
     if (d->frame >= d->frames) {
         finish(d, 0);
     } else if (d->miss >= MISS_MAX) {
@@ -461,13 +595,28 @@ static void pair_done(struct sstv_pd *d)
     }
 }
 
-/* the next step's samples all in: the sync's latest place and its porch,
- * or the scan's end */
-static int step_ready(const struct sstv_pd *d)
+/* the frame's next step, if its samples are all in: the sync's latest
+ * place and its porch, or the scan's next pixel */
+static int step(struct sstv_pd *d)
 {
-    if (!d->stage)
-        return d->n > ((d->pred + 32768) >> 16) + search_w(d) + SYNC_N + PORCH_N;
-    return d->n > ((d->base + (d->stage) * d->scan + 32768) >> 16);
+    int n, before, e = d->ev;
+    const struct sstv_pd_scan *s = scans(d, &n, &before);
+
+    if (d->lead || e == before) {
+        if (d->n <= ((d->pred + 32768) >> 16) + search_w(d) + d->sync_n + d->porch_n)
+            return 0;
+        sync_step(d);
+        return 1;
+    }
+    if (e == n + 1) {
+        frame_done(d);
+        return 1;
+    }
+    s += e < before ? e : e - 1;
+    if (d->n <= (scan_at(d, s, d->px + 1) + 32768) >> 16)
+        return 0;
+    pixel_step(d, s);
+    return 1;
 }
 
 void sstv_pd_push(struct sstv_pd *d, const int16_t *x, uint32_t n)
@@ -485,13 +634,7 @@ void sstv_pd_push(struct sstv_pd *d, const int16_t *x, uint32_t n)
             if (!d->m)
                 vis(d);
         }
-        while (d->m && step_ready(d)) {
-            if (!d->stage)
-                sync_step(d);
-            else if (d->stage <= 4)
-                scan_step(d, d->stage - 1);
-            if (d->stage == 5)
-                pair_done(d);
-        }
+        while (d->m && step(d))
+            ;
     }
 }

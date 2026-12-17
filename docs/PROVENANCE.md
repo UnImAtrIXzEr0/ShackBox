@@ -91,17 +91,19 @@ the top word, I6 the frame pointer) and the call sequence.
 - **Not used:** the sharc-toolchain's own runtime sources (no licence);
   only their symbol names and section names and sizes were looked at.
 
-## SSTV PD modes (`src/app/sstv_pd.c`, `src/tests/test_sstv_pd.c`)
+## SSTV PD, Scottie and Robot modes (`src/app/sstv_pd.c`, `src/tests/test_sstv_pd.c`, `src/tests/test_sstv_modes.c`)
 
-The PD-mode receiver's timings, VIS codes, picture sizes, frequencies and
-colour conversion, and the test-only encoder that checks it.
+The receiver's timings, VIS codes, picture sizes, frequencies and colour
+conversion for the PD, Scottie (S1, S2, DX) and Robot (36, 72) modes, and
+the test-only encoders that check it.
 
 - **Source:** JL Barber (N7CXI), Silicon Pixels, "Proposal for SSTV Mode
   Specifications", presented at the Dayton SSTV forum, 20 May 2000 (the
   PD modes' data credited there to their author, Don Rotier; the modes by
-  Don Rotier and Paul Turner). Read from the copy at
+  Don Rotier and Paul Turner; the Scottie and Robot data taken by the
+  paper from the Robot 1200C's firmware). Read from the copy at
   `https://www.darc.de/fileadmin/filemounts/distrikte/q/ortsverbaende/01/images/SSTV/Dayton_Paper.pdf`
-  (55 pages, SHA-256
+  (14 pages, SHA-256
   `b3747964d8b3599c7f2236717f3e6519b57a5dd86942b7f509478efcbf616d49`),
   read 2026-12-16. Used from it: the calibration header and VIS (1900 Hz
   300 ms, 1200 Hz 10 ms, 1900 Hz 300 ms; start bit 1200 Hz, seven bits LSB
@@ -116,6 +118,24 @@ colour conversion, and the test-only encoder that checks it.
   the first line, R-Y and B-Y averaged over the two lines, Y of the second
   line); 1500..2300 Hz for 0..255 (3.1372549 Hz a step); Appendix B's Y,
   R-Y, B-Y to RGB and back (ITU-R BT.601 scaling).
+  Added 2026-12-16 from the same copy: the Scottie modes' VIS codes
+  (Scottie 1 60, Scottie 2 56, Scottie DX 76), RGB scanned green, blue,
+  red, 256 lines of 320, colour scan times (138.240, 88.064, 345.6 ms) and
+  transmission times (109.6, 71.1, 268.9 s, checked by the test), and the
+  timing sequence: a 9.0 ms 1200 Hz "starting" sync on the first line
+  only, then each line separator 1.5 ms 1500 Hz, green, separator 1.5 ms
+  1500 Hz, blue, sync 9.0 ms 1200 Hz, porch 1.5 ms 1500 Hz, red (the sync
+  between blue and red). Robot 36: VIS 8, Y, R-Y, B-Y, 240 lines, 36 s;
+  each line sync 9.0 ms 1200 Hz, porch 3.0 ms 1500 Hz, Y 88.0 ms,
+  separator 4.5 ms (1500 Hz on even lines, 2300 Hz on odd), porch 1.5 ms
+  1900 Hz, then 44 ms of R-Y (even lines) or B-Y (odd), each averaged over
+  the two lines. Robot 72: VIS 12, 240 lines, 72 s; sync 9.0 ms 1200 Hz,
+  porch 3.0 ms 1500 Hz, Y 138 ms, separator 4.5 ms 1500 Hz, porch 1.5 ms
+  1900 Hz, R-Y 69 ms, separator 4.5 ms 2300 Hz, porch 1.5 ms 1500 Hz, B-Y
+  69 ms. The paper gives no width for the Robot modes; 320 pixels a line is
+  our choice. Not from it, our own: Robot 36's lines counted even from the
+  first after the VIS; the separators' tones are sent by the test encoder
+  but not used by the receiver (it goes by the line's count).
 - **Licence / terms:** the paper says it presents the specifications "for
   use or publication by anyone who finds them useful". Facts and numbers
   only are used; no text or code from it, or from any SSTV program, was
@@ -125,7 +145,7 @@ colour conversion, and the test-only encoder that checks it.
   Hamming-windowed low-pass (1300 Hz at 12 kHz) and the arctangent table in
   `sstv_pd.c` were computed by a short script from their formulas (given
   in the comments); nothing else is external.
-- **Checked against:** only our own encoder in the test, written from the
+- **Checked against:** only our own encoders in the tests, written from the
   same paper. Not against another SSTV program, a recording, or a station
   on the air.
 

@@ -208,7 +208,7 @@ void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     l = text_at(&ui_font_semi_12, UI_AMBER, INFO_X, 170);
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(l, INFO_W);
-    lv_label_set_text(l, "Martin M1/M2, PD50-PD290; not yet checked on a real signal. TX locked (bench check first)");
+    lv_label_set_text(l, "Martin, Scottie, Robot 36/72, PD; not yet checked on a real signal. TX locked (bench check first)");
     v.status = text_at(&ui_font_semi_12, UI_DIM, 8, STATUS_Y);
     lv_label_set_long_mode(v.status, LV_LABEL_LONG_DOT);
     lv_obj_set_width(v.status, KEYS_X - 12);
@@ -236,12 +236,19 @@ void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     sstv_rx_ask(SSTV_J_LOOK, 0);
 }
 
-/* the picture's buffer, once the task has it: shown stretched to 240 x 192 */
+/* the picture's buffer, once the task has it: shown whole, scaled down to
+ * 240 x 192 as it is drawn (no second copy). The scale is set itself:
+ * LV_IMAGE_ALIGN_STRETCH works it out from the object's size when the
+ * alignment is set, and not again when the size changes (LVGL 9.2), so
+ * the picture was drawn 1:1 and cut to the box. */
 static void picture(void)
 {
     const uint8_t *px = sstv_rx_pixels();
 
     if (px && !v.px) {
+        struct sstv_fit f;
+
+        sstv_fit_box(SSTV_W, SSTV_H, PIC_W, PIC_H, &f);
         v.px = px;
         lv_image_cache_drop(&v.dsc);
         memset(&v.dsc, 0, sizeof v.dsc);
@@ -253,9 +260,11 @@ static void picture(void)
         v.dsc.data_size = SSTV_W * SSTV_H * 2;
         v.dsc.data = px + SSTV_BMP_OFF;
         lv_image_set_src(v.image, &v.dsc);
-        lv_image_set_inner_align(v.image, LV_IMAGE_ALIGN_STRETCH);
+        lv_image_set_inner_align(v.image, LV_IMAGE_ALIGN_TOP_LEFT);
+        lv_image_set_pivot(v.image, 0, 0);
+        lv_image_set_scale(v.image, (uint32_t)f.scale);
         lv_image_set_antialias(v.image, false);
-        lv_obj_set_size(v.image, PIC_W, PIC_H);
+        lv_obj_set_size(v.image, f.w, f.h);
         set_text(v.empty, "");
     }
     if (!v.px)
@@ -380,7 +389,7 @@ void sstv_ui_update(void)
         else if (st == SSTV_S_DONE)
             lv_snprintf(t, sizeof t, "Picture done: listening for the next VIS");
         else
-            lv_snprintf(t, sizeof t, "Listening for a VIS header: Martin M1/M2, PD50-PD290");
+            lv_snprintf(t, sizeof t, "Listening for a VIS: Martin, Scottie, Robot 36/72, PD");
     }
     set_text(v.status, t);
 }

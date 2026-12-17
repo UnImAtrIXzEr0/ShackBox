@@ -1,17 +1,18 @@
 /* The SSTV receive page (sstv_ui.c), for MENU's DIGITAL list. While it is
- * open the radio decodes Martin M1 / M2 and PD50..PD290 pictures from the
- * receive audio (sstv_rx.h); the formats are not yet checked on a real
- * signal, and the page says so. A PD picture is scaled into the 320-wide
- * picture (PD120: 320 x 248, "Line n of 248").
+ * open the radio decodes Martin M1 / M2, Scottie S1 / S2 / DX, Robot 36 /
+ * 72 and PD50..PD290 pictures from the receive audio (sstv_rx.h); the
+ * formats are not yet checked on a real signal, and the page says so. A
+ * PD picture is scaled into the 320-wide picture (PD120: 320 x 248, "Line
+ * n of 248"); a Robot picture is 320 x 240.
  *
  *   14.230.00 USB               SSTV
  *   +----------------------+  RECEIVING                  [  SAVE   ]
  *   |                      |  Martin M1                  [AUTO SAVE]
  *   |  the picture, 320 x  |  Line 123 of 256            [   ON    ]
- *   |  256 shown 240 x 192 |  Audio -23 dB  [=====    ]  [  CLEAR  ]
- *   |  as its lines come   |  SSTV0003.BMP               [  VIEW   ]
- *   |                      |  what the card did          [TX locked]
- *   +----------------------+  Martin M1/M2, PD50-PD...  [ return  ]
+ *   |  256 shown whole at  |  Audio -23 dB  [=====    ]  [  CLEAR  ]
+ *   |  240 x 192 as its    |  SSTV0003.BMP               [  VIEW   ]
+ *   |  lines come          |  what the card did          [TX locked]
+ *   +----------------------+  Martin, Scottie, Robot...  [ return  ]
  *                             TX locked (bench check first)
  *   the squelch, the mode, or what is going on
  *

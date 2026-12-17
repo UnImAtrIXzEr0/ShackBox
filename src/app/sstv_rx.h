@@ -1,13 +1,13 @@
 /* SSTV receive (sstv_rx.c): Martin M1 and M2 pictures from the receive
  * audio, decoded by open705-modes' SSTV decoder (include/open705_sstv.h,
  * linked from libopen705_modes.a), and the PD modes (PD50, PD90, PD120,
- * PD160, PD180, PD240, PD290) by our own (sstv_pd.h), and kept on the card.
- * Both hear the audio until one reads its VIS; then only that one, until
- * its picture ends.
+ * PD160, PD180, PD240, PD290), Scottie S1, S2, DX and Robot 36, 72 by our
+ * own (sstv_pd.h), and kept on the card. Both hear the audio until one
+ * reads its VIS; then only that one, until its picture ends.
  *
  * The Martin format was written from memory of the published Martin
- * descriptions; the PD format from Barber's Dayton 2000 paper (sstv_pd.h).
- * Neither has been checked against a real SSTV signal yet.
+ * descriptions; ours from Barber's Dayton 2000 paper (sstv_pd.h). None
+ * has been checked against a real SSTV signal yet.
  *
  * Audio: the DSP's 16 kHz remote-audio feed (radio_audio_use,
  * RADIO_AUDIO_SSTV) into a ring of its own (sstv_rx_sample, from
@@ -20,8 +20,9 @@
  *
  * The picture: 320 x 256 RGB565, laid out as its BMP file (sstv_pic.h);
  * a PD picture is scaled into it (PD120's 640 x 496 to 320 x 248, the
- * rows under it black). SSTV_BMP_BYTES, and the PD receiver's state
- * (sizeof(struct sstv_pd), about 15 kB), from the FreeRTOS heap while the
+ * rows under it black; a Robot picture's 240 rows likewise).
+ * SSTV_BMP_BYTES, and our receiver's state (all of our modes;
+ * sizeof(struct sstv_pd), about 15 kB), from the FreeRTOS heap while the
  * page is open, given back when it closes (once any save asked is done):
  * leave the page and the picture is gone unless saved. A mutex keeps the decoder's lines and
  * the card's reads and writes apart; a line that comes while the card has
@@ -56,8 +57,8 @@ struct sstv_status {
     int on;                             /* the task decoding */
     int no_mem;                         /* not the room in the heap for the task or the picture */
     int state;                          /* SSTV_S_* */
-    int mode;                           /* 1 Martin M1, 2 M2, a PD mode's VIS code (93..99); 0 none yet */
-    int rows;                           /* the picture's rows of the 256: 256, or the PD mode's */
+    int mode;                           /* 1 Martin M1, 2 M2, our modes' VIS code (sstv_pd.h); 0 none yet */
+    int rows;                           /* the picture's rows of the 256: 256, or the mode's (PD, Robot) */
     int seconds;                        /* a whole picture of the mode takes; 0 unknown */
     int line;                           /* the last line in, 1..rows; 0 none */
     int lines;                          /* lines in this picture */
@@ -94,6 +95,6 @@ int sstv_rx_list(int i, struct sstv_file *out);    /* the @i-th, newest first: 0
  * the gui task's, valid while the page it opened is open */
 const uint8_t *sstv_rx_pixels(void);
 void sstv_rx_poll(void);                /* the remote task */
-const char *sstv_rx_mode_name(int mode);    /* "Martin M1", "PD120"; "" none */
+const char *sstv_rx_mode_name(int mode);    /* "Martin M1", "Scottie S1", "PD120"; "" none */
 
 #endif
