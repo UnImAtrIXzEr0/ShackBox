@@ -11,4 +11,13 @@ int nwp_irq_line(void);                 /* the IRQ line now (for the console) */
 void nwp_wait(uint32_t ms);             /* the Wi-Fi task: asleep until the NWP or nwp_wake */
 void nwp_wake(void);                    /* any task: the Wi-Fi task has work */
 
+/* sl_Start, but not waiting forever: the driver started without blocking
+ * (an init callback), then its init-complete waited for @ms at most. The
+ * role (>= 0), the driver's error, or NWP_START_TIMEOUT if the module said
+ * nothing in time (with sl_Start(0, 0, 0) the driver would wait for ever:
+ * a module stuck from before kept the Wi-Fi task there, silent). */
+int nwp_start(uint32_t ms);
+#define NWP_START_TIMEOUT (-30000)
+#define NWP_START_MS      10000         /* stock's module starts in about 1 s */
+
 #endif

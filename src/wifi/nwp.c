@@ -297,6 +297,32 @@ void nwp_wake(void)
         xTaskNotifyGive(waiter);
 }
 
+/* the module's init-complete (nwp_start): its status, counted */
+static volatile uint32_t init_done;
+static volatile int init_status;
+
+static void init_callback(_u32 status, SlDeviceInitInfo_t *info)
+{
+    (void)info;
+    init_status = (int)status;
+    init_done++;
+}
+
+int nwp_start(uint32_t ms)
+{
+    int r;
+
+    init_done = 0;
+    r = sl_Start(0, 0, init_callback);  /* with a callback: back at once */
+    if (r < 0)
+        return r;
+    if (nwp_sync_wait(&init_done, ms)) {
+        LOGE("no init-complete from the module in %lu ms", (unsigned long)ms);
+        return NWP_START_TIMEOUT;
+    }
+    return init_status;
+}
+
 /* the driver waits for @obj (a count) up to @ms: meanwhile the NWP's
  * messages are read and the driver's queued work runs. 0 when it came. */
 int nwp_sync_wait(volatile uint32_t *obj, uint32_t ms)

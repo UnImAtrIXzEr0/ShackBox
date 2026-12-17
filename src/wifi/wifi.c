@@ -280,14 +280,18 @@ static void start(void)
     set_state(WIFI_STARTING);
     for (int tries = 0;; tries++) {
         nwp_power(1);
-        role = sl_Start(0, 0, 0);
+        role = nwp_start(NWP_START_MS); /* bounded: a silent module is an error, not a hang */
         if (role >= 0)
             break;
         sl_Stop(0);                     /* the driver's state too: else "already started" */
         nwp_power(0);
         if (tries == 2) {
             set_state(WIFI_FAILED);
-            say_msg("the module did not start (%d)", role);
+            if (role == NWP_START_TIMEOUT)
+                say_msg("the module does not answer: Wi-Fi off (wifi on: try again)");
+            else
+                say_msg("the module did not start (%d)", role);
+            LOGE("Wi-Fi: the module did not start (%d); off", role);
             return;
         }
         /* off too short a time before (see stop): off a while, again. A
