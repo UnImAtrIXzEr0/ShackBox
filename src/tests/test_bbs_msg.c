@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include "host.h"
 #include "../fs/fat.c"
+#include "fat_fail.h"
 #include "../app/bbs_msg.c"
 #include "../app/bbs_card.c"
 
@@ -345,10 +346,17 @@ static void test_card(void)
     CHECK_EQ(box.msg[1].read, 0);
     CHECK_EQ(box.msg[2].read, 1);
     CHECK_EQ(box.next, 31);
-    /* written again (read now): replaced, not doubled */
+    /* written again (read now): replaced, not doubled; then deleted;
+     * each with a card error as the old clusters are given back, which
+     * is done all the same (not tried again and again by bbs.c) */
     box.msg[1].read = 1;
+    CHECK(fail_freeing(dir, "MSG00020.TXT"));
     CHECK_EQ(bbs_card_write(ic705_dir, &box.msg[1], buf), 0);
+    CHECK(host_card_failed());
+    CHECK(fail_freeing(dir, "MSG00010.TXT"));
     CHECK_EQ(bbs_card_delete(ic705_dir, 10), 0);
+    CHECK(host_card_failed());
+    host_card_fail_after(0, 0);
     CHECK_EQ(bbs_card_delete(ic705_dir, 10), 0);         /* gone already: fine */
     bbs_box_init(&box);
     CHECK_EQ(bbs_card_load(ic705_dir, buf, &tmp, put_box, &box, &bad), 2);

@@ -87,7 +87,7 @@ int bbs_card_write(uint32_t ic705, const o705_bbs_msg *m, uint8_t *buf)
         return E_TOOBIG;
     if ((r = fat_mkdir(ic705, BBS_DIR, DATE, 0, &dir)))
         return r;
-    return fat_write(dir, name, buf, (uint32_t)n, DATE, 0);
+    return fat_done(fat_write(dir, name, buf, (uint32_t)n, DATE, 0));
 }
 
 int bbs_card_delete(uint32_t ic705, uint16_t number)
@@ -100,6 +100,6 @@ int bbs_card_delete(uint32_t ic705, uint16_t number)
         return E_NOCARD;
     if (bbs_msg_name(number, name) || fat_find_in(ic705, BBS_DIR, 1, &dir, &size))
         return 0;                       /* no folder: no file */
-    r = fat_delete(dir, name);
+    r = fat_done(fat_delete(dir, name));
     return r == E_NOFILE ? 0 : r;
 }
