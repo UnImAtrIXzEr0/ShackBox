@@ -64,11 +64,14 @@ easily.
 | 4 | 85 IN bulk | CI-V | 11 |
 | 7 | 86 IN interrupt | CI-V's notifications (never sent) | 5 |
 
-That leaves pipes 5, 8 and 9 free. A note for later: USB audio through
-USB0 (stock's "USB Audio/MOD" goes through the hub's PCM2901 instead)
-would need isochronous pipes, and only 1 and 2 can be; the console has
-them today. One audio direction plus both serial ports still fits (the
-four bulk endpoints on pipes 2-5); audio both ways and both ports do not.
+That leaves pipes 5, 8 and 9 free. USB audio through USB0 (stock's
+"USB Audio/MOD" goes through the hub's PCM2901 instead) needs an
+isochronous pipe, and only 1 and 2 can be; the console has them. SET >
+Function > USB Audio (docs/USB_AUDIO.md) takes pipe 1 for the receive
+audio and moves the console's OUT endpoint (01, unchanged for the PC) to
+pipe 5: one audio direction plus both serial ports fit (the four bulk
+endpoints on pipes 2-5); audio both ways and both ports would not, and
+the PC-to-radio direction is not offered anyway.
 
 ### How the console and the CI-V port share the cable
 

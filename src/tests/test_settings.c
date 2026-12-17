@@ -382,7 +382,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, pad382), 382);
     CHECK_EQ((int)offsetof(struct settings, civ_usb), 384);
     CHECK_EQ((int)offsetof(struct settings, civ_addr), 385);
-    CHECK_EQ((int)offsetof(struct settings, pad386), 386);
+    CHECK_EQ((int)offsetof(struct settings, usb_audio), 386);
+    CHECK_EQ((int)offsetof(struct settings, pad387), 387);
     CHECK_EQ((int)sizeof(struct settings), 388);
     {
         uint8_t old[280];
@@ -1045,7 +1046,7 @@ static void test_civ_usb(void)
         restart();
         settings_load();
         settings_get(&s);
-        CHECK_EQ(s.civ_usb | s.civ_addr | s.pad386[0] | s.pad386[1], 0);
+        CHECK_EQ(s.civ_usb | s.civ_addr | s.usb_audio | s.pad387[0], 0);
         if (sizes[i] == 384)
             CHECK_EQ(s.pad382[1], 0xFF);    /* the file's own, read */
     }
@@ -1063,8 +1064,44 @@ static void test_civ_usb(void)
     settings_get(&s);
     CHECK_EQ(s.civ_usb, 1);
     CHECK_EQ(s.civ_addr, 0x94);
-    CHECK_EQ(s.pad382[0] | s.pad382[1] | s.pad386[0] | s.pad386[1], 0);
+    CHECK_EQ(s.pad382[0] | s.pad382[1] | s.usb_audio | s.pad387[0], 0);
     CHECK_EQ(s.scan_lock[24] | s.replay_len | s.tx_enable | s.tx_max_pct, 0);
+}
+
+/* SET > Function > USB Audio (byte 386, after the 386 of every file before
+ * it): an older file, even one full of 0xFF, reads it 0: OFF; saved and
+ * read back; nothing round it moved */
+static void test_usb_audio(void)
+{
+    static const int sizes[] = { 0, 116, 344, 384, 386 };
+    struct settings s;
+    uint8_t old[386];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 720 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.usb_audio | s.pad387[0], 0);
+        if (sizes[i] == 386)
+            CHECK_EQ(s.civ_addr, 0xFF);     /* the file's own, read */
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.usb_audio, 0);
+    s.usb_audio = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.usb_audio, 1);
+    CHECK_EQ(s.pad387[0], 0);
+    CHECK_EQ(s.civ_usb | s.civ_addr | s.replay_len | s.tx_enable | s.tx_max_pct, 0);
 }
 
 int main(void)
@@ -1091,5 +1128,6 @@ int main(void)
     test_scanner_saved();
     make_card();
     test_civ_usb();
+    test_usb_audio();
     return check_done("test_settings");
 }

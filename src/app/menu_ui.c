@@ -75,6 +75,7 @@
 #include "replay.h"
 #include "civ.h"
 #include "civ_usb.h"
+#include "usb_audio.h"
 #include "remote_task.h"
 #define LOG_TAG "menu"
 #include "log.h"
@@ -314,7 +315,7 @@ static const struct tile_def menu_tiles[2][10] = {
 
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
-       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_N };
+       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
     [F_BEEP] = STR_MENU_BEEP_LEVEL,            /* no beep sound is made */
@@ -1001,6 +1002,10 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_CI_V_ADDRESS);
         lv_snprintf(t, size, "%02Xh", civ_addr_of(s.civ_addr));
         return 0;
+    case F_USB_AUDIO:                   /* the receive audio to the PC (usb_audio.h) */
+        *name = tr(STR_MENU_USB_AUDIO);
+        lv_snprintf(t, size, "%s", usb_audio_on_of(s.usb_audio) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
         *name = tr(STR_MENU_FPGA);
         lv_snprintf(t, size, "%s", fpga_choice_name(fpga_choice_decode(s.fpga_choice)));
@@ -1142,6 +1147,12 @@ static void func_open(int i)
         settings_set(&s);
         civ_usb_addr(s.civ_addr);
         LOGI("CI-V Address %02Xh (SET > Function)", s.civ_addr);
+        break;
+    case F_USB_AUDIO:                   /* the value; the remote task attaches USB again */
+        s.usb_audio = usb_audio_on_of(s.usb_audio) ? 0 : USB_AUDIO_ON;
+        settings_set(&s);
+        usb_audio_ask(s.usb_audio == USB_AUDIO_ON);
+        LOGI("USB Audio %s (SET > Function)", s.usb_audio == USB_AUDIO_ON ? "ON" : "OFF");
         break;
     case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
         int restart, to = fpga_choice_toggle(&s.fpga_choice);

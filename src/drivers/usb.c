@@ -29,7 +29,17 @@
  * CI-V USB, docs/CIV.md) the device is two CDC-ACM functions
  * (usb_desc.h), and the second has pipe 3 bulk OUT (EP4), pipe 4 bulk IN
  * (EP5) and pipe 7 interrupt IN (EP6, never used). Without it, everything
- * here is as it always was. */
+ * here is as it always was.
+ *
+ * With USB audio (usb_audio_enable, before usb_init: SET > Function > USB
+ * Audio, docs/USB_AUDIO.md) a USB Audio 1.0 function follows: the receive
+ * audio to the PC on an isochronous IN endpoint (EP7). Only pipes 1 and 2
+ * can be isochronous, and the console has both: with audio its bulk OUT
+ * (EP1, the same endpoint for the PC) moves to pipe 5, and pipe 1 is the
+ * audio's, double-buffered (buffers 12-13), so two packets wait for the
+ * PC and usb_poll() may be up to 2 ms late. The PC opens the stream with
+ * SET_INTERFACE (alternate setting 1) and closes it with 0. Nothing is
+ * ever read from the PC on it: there is no audio OUT endpoint. */
 #include <stdint.h>
 #include "board.h"
 #include "usb.h"
@@ -113,6 +123,8 @@
 
 #define TYPE_BULK (1u << 14)
 #define TYPE_INT  (2u << 14)
+#define TYPE_ISO  (3u << 14)
+#define DBLB      (1u << 9)             /* double buffer */
 #define SHTNAK    (1u << 7)
 #define DIR_IN    (1u << 4)
 
@@ -122,6 +134,8 @@
 #define PIPE_OUT2 3                     /* the CI-V port's */
 #define PIPE_IN2  4
 #define PIPE_NOTE2 7
+#define PIPE_AUDIO 1                    /* USB audio's: isochronous IN (pipes 1, 2 only) */
+#define PIPE_OUT_A 5                    /* the console's OUT, with USB audio */
 #define EP_OUT    USB_EP_OUT
 #define EP_IN     USB_EP_IN
 #define EP_NOTE   USB_EP_NOTE
@@ -138,6 +152,10 @@ static uint32_t vbus_since;
 static int vbus_stable;
 static int civ_asked;                   /* usb_civ_enable(): from the next usb_init() */
 static int civ_on;                      /* the CI-V port, since usb_init() */
+static int audio_asked;                 /* usb_audio_enable(): from the next usb_init() */
+static int audio_on;                    /* USB audio, since usb_init() */
+static int (*audio_pull)(uint8_t *pkt, int max);
+static uint8_t audio_alt;               /* the streaming interface's setting: 1 streaming */
 
 /* a serial port: its pipes and its queues (sizes powers of two) */
 struct chan {
@@ -409,10 +427,10 @@ static void pipes_on(void)
     /* no SHTNAK: it would set the OUT pipe to NAK after each short packet.
      * Pipe 6's buffer is number 4, as the stock firmware's (0 to 3 are the
      * DCP's) */
-    pipe_setup(PIPE_OUT, TYPE_BULK | (EP_OUT & 0xF), 0 << 10 | 8, MAXP, PID_BUF);
+    pipe_setup(con.pipe_out, TYPE_BULK | (EP_OUT & 0xF), 0 << 10 | 8, MAXP, PID_BUF);
     pipe_setup(PIPE_IN, TYPE_BULK | DIR_IN | (EP_IN & 0xF), 0 << 10 | 9, MAXP, PID_BUF);
     pipe_setup(PIPE_NOTE, TYPE_INT | DIR_IN | (EP_NOTE & 0xF), 0 << 10 | 4, 8, PID_NAK);
-    BRDYSTS = (uint16_t)~(1u << PIPE_OUT);
+    BRDYSTS = (uint16_t)~(1u << con.pipe_out);
     BEMPSTS = (uint16_t)~(1u << PIPE_IN);
     con.tx_busy = 0;
     if (civ_on) {
@@ -426,11 +444,20 @@ static void pipes_on(void)
         BEMPSTS = (uint16_t)~(1u << PIPE_IN2);
         civ.tx_busy = 0;
     }
+    if (audio_on) {
+        /* the audio's: isochronous IN, double-buffered 64-byte blocks
+         * (buffers 12 and 13, after the CI-V port's), every frame
+         * (PIPEPERI 0); NAK until the PC opens the stream. Not seen on the
+         * radio yet: docs/USB_AUDIO.md */
+        pipe_setup(PIPE_AUDIO, TYPE_ISO | DBLB | DIR_IN | (USB_EP_AUDIO & 0xF), 0 << 10 | 12,
+                   USB_AUDIO_MAXP, PID_NAK);
+        audio_alt = 0;
+    }
 }
 
 static void pipes_off(void)
 {
-    PIPECTR(PIPE_OUT) = PID_NAK;
+    PIPECTR(con.pipe_out) = PID_NAK;
     PIPECTR(PIPE_IN) = PID_NAK;
     PIPECTR(PIPE_NOTE) = PID_NAK;
     chan_empty(&con);
@@ -440,6 +467,34 @@ static void pipes_off(void)
         PIPECTR(PIPE_NOTE2) = PID_NAK;
     }
     chan_empty(&civ);
+    if (audio_on)
+        PIPECTR(PIPE_AUDIO) = PID_NAK;
+    audio_alt = 0;
+}
+
+/* the layout the host sees (usb_desc.h) */
+static int desc_flags(void)
+{
+    return (civ_on ? USB_DESC_CIV : 0) | (audio_on ? USB_DESC_AUDIO : 0);
+}
+
+/* USB audio's streaming interface (wIndex) */
+static int is_audio_as(uint16_t idx)
+{
+    return audio_on && (idx & 0xFF) == usb_audio_if(desc_flags()) + 1;
+}
+
+/* the PC opens (1) or closes (0) the stream: the pipe emptied either way */
+static void audio_set_alt(int alt)
+{
+    PIPECTR(PIPE_AUDIO) = PID_NAK;
+    PIPECTR(PIPE_AUDIO) = ACLRM;
+    PIPECTR(PIPE_AUDIO) = 0;
+    audio_alt = (uint8_t)alt;
+    if (alt) {
+        PIPECTR(PIPE_AUDIO) = PID_BUF;
+        stats.audio_starts++;
+    }
 }
 
 /* the port a class request is for: its interface (wIndex) */
@@ -462,10 +517,10 @@ static void setup_packet(void)
     case 0x8006:                        /* GET_DESCRIPTOR */
         switch (val >> 8) {
         case 1:
-            dcp_send(usb_desc_device(civ_on), 18);
+            dcp_send(usb_desc_device(desc_flags()), 18);
             return;
         case 2: {
-            const uint8_t *d = usb_desc_config(civ_on, &len);
+            const uint8_t *d = usb_desc_config(desc_flags(), &len);
 
             dcp_send(d, len);
             return;
@@ -473,7 +528,7 @@ static void setup_packet(void)
         case 3:
             if ((val & 0xFF) == 0)
                 dcp_send(str_langs, sizeof str_langs);
-            else if ((s = usb_desc_string(civ_on, val & 0xFF)))
+            else if ((s = usb_desc_string(desc_flags(), val & 0xFF)))
                 string_desc(s);
             else
                 dcp_stall();
@@ -524,16 +579,42 @@ static void setup_packet(void)
         }
         dcp_done();
         return;
+    case 0x010B:                        /* SET_INTERFACE */
+        if (is_audio_as(idx)) {         /* USB audio: open or close the stream */
+            if (val > 1) {
+                dcp_stall();
+                return;
+            }
+            audio_set_alt(val);
+        }
+        dcp_done();
+        return;
     case 0x0203:                        /* SET_FEATURE (endpoint halt) */
     case 0x0003:                        /* SET_FEATURE (device) */
     case 0x0001:                        /* CLEAR_FEATURE (device) */
-    case 0x010B:                        /* SET_INTERFACE */
         dcp_done();
         return;
     case 0x810A:                        /* GET_INTERFACE */
-        b[0] = 0;
+        b[0] = is_audio_as(idx) ? audio_alt : 0;
         dcp_send(b, 1);
         return;
+    case 0x2201:                        /* audio SET_CUR, endpoint: the sampling rate */
+        if (audio_on && (idx & 0xFF) == USB_EP_AUDIO) {
+            /* one rate only, and no control said to be there (usb_desc.c):
+             * a host that sets it anyway is answered, the value let go */
+            dcp_receive(b, 3);
+            return;                     /* the status stage comes as CTRT */
+        }
+        break;
+    case 0xA281:                        /* audio GET_CUR, endpoint: the sampling rate */
+        if (audio_on && (idx & 0xFF) == USB_EP_AUDIO) {
+            b[0] = USB_AUDIO_RATE & 0xFF;
+            b[1] = (USB_AUDIO_RATE >> 8) & 0xFF;
+            b[2] = USB_AUDIO_RATE >> 16;
+            dcp_send(b, 3);
+            return;
+        }
+        break;
     case 0x2120:                        /* CDC SET_LINE_CODING */
         c = chan_of(idx);
         if (dcp_receive(b, 7) == 7)
@@ -602,11 +683,42 @@ static void move_chan(struct chan *c)
     }
 }
 
+/* USB audio to the PC: a packet into each free buffer of the pipe (two:
+ * double-buffered), never waiting; none ready (still filling), nothing
+ * written: the PC gets an empty packet that frame */
+static void move_audio(void)
+{
+    for (int k = 0; k < 2; k++) {
+        uint8_t p[USB_AUDIO_MAXP];
+        int n;
+
+        int ready = 0;
+
+        if (fifo_select(PIPE_AUDIO, 1))
+            return;
+        /* FRDY a few microseconds after the selection, if a buffer is
+         * free; a few reads of the register, not fifo_ready()'s
+         * milliseconds: with both buffers waiting for the PC it stays 0 */
+        for (int i = 0; i < 64 && !ready; i++)
+            ready = (CFIFOCTR & FRDY) != 0;
+        if (!ready)
+            return;
+        n = audio_pull ? audio_pull(p, sizeof p) : 0;
+        if (n <= 0)
+            return;
+        fifo_put(p, n & ~1, USB_AUDIO_MAXP);
+        stats.audio_packets++;
+        stats.audio_bytes += n & ~1;
+    }
+}
+
 static void move_data(void)
 {
     move_chan(&con);
     if (civ_on)
         move_chan(&civ);
+    if (audio_on && audio_alt)
+        move_audio();
 }
 
 /* ------------------------------------------------------------- public */
@@ -615,6 +727,9 @@ void usb_init(void)
 {
     running = 1;
     civ_on = civ_asked;                 /* the layout the host is about to see */
+    audio_on = audio_asked;
+    audio_alt = 0;
+    con.pipe_out = audio_on ? PIPE_OUT_A : PIPE_OUT;    /* pipe 1 is the audio's then */
     STBCR7 &= ~MSTP71;                  /* USB0's module clock */
     (void)STBCR7;
     PIBC3 |= VBUS;                      /* read P3_9 */
@@ -637,7 +752,7 @@ void usb_init(void)
     /* BRDYSTS and BEMPSTS are set only for pipes enabled here (the stock
      * firmware enables the DCP's BEMP before each control read). INTENB0
      * stays 0: no interrupt reaches the CPU, all is polled. */
-    BRDYENB = 1u << 0 | 1u << PIPE_OUT | 1u << PIPE_IN | (civ_on ? 1u << PIPE_OUT2 | 1u << PIPE_IN2 : 0);
+    BRDYENB = 1u << 0 | 1u << con.pipe_out | 1u << PIPE_IN | (civ_on ? 1u << PIPE_OUT2 | 1u << PIPE_IN2 : 0);
     NRDYENB = 0;
     BEMPENB = 1u << 0 | 1u << PIPE_IN | (civ_on ? 1u << PIPE_IN2 : 0);
     SOFCFG = 0;
@@ -798,6 +913,22 @@ int usb_civ_write(const void *buf, int n)
     if (!civ_on || !configuration || civ.tx_size - (civ.tx_head - civ.tx_tail) < (unsigned)n)
         return 0;                       /* all of it, or nothing */
     return chan_write(&civ, buf, n);
+}
+
+void usb_audio_enable(int on, int (*pull)(uint8_t *pkt, int max))
+{
+    audio_asked = on != 0;
+    audio_pull = pull;
+}
+
+int usb_audio_on(void)
+{
+    return running && audio_on;
+}
+
+int usb_audio_streaming(void)
+{
+    return running && audio_on && configuration && audio_alt;
 }
 
 void usb_puts(const char *s)

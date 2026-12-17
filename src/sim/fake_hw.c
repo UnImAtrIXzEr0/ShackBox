@@ -400,6 +400,23 @@ int usb_civ_write(const void *buf, int n)
     return n;
 }
 
+/* USB audio (app/usb_audio.c): no PC to stream to here */
+void usb_audio_enable(int on, int (*pull)(uint8_t *pkt, int max))
+{
+    (void)on;
+    (void)pull;
+}
+
+int usb_audio_on(void)
+{
+    return 0;
+}
+
+int usb_audio_streaming(void)
+{
+    return 0;
+}
+
 /* ------------------------------------------------------------- Wi-Fi */
 
 static struct wifi_status wifi = { .state = WIFI_OFF, .scan_n = -1, .name = WIFI_NAME };
