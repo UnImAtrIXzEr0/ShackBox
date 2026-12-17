@@ -587,6 +587,7 @@ static void card_ready(void)
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);
     dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
     sdp_start();                        /* \SHACKBOX and its folders, where missing (sd_paths.h) */
+    sdp_move();                         /* \IC-705's MEMORY.CSV and the like, once, into \SHACKBOX\CONFIG */
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
     ui_cmd_started(lang_card_load());   /* LANG.TXT, then LAYOUT.JSN (lang_card.h) */
     call_log_load();
