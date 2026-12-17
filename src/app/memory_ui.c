@@ -186,16 +186,16 @@ static int body_losses(int n, const struct chirp_import *imp)
     int any = 0;
 
     if (imp->skipped) {
-        n = body_add(n, "\nSkipped %d row%s:", imp->skipped, imp->skipped == 1 ? "" : "s");
+        n = body_add(n, tr(STR_MEM_CHIRP_SKIPPED), imp->skipped, imp->skipped == 1 ? "" : "s");
         for (int i = 0; i < imp->n_first; i++)
-            n = body_add(n, "%s line %d %s \"%s\"", i ? ";" : "", imp->first[i].line,
+            n = body_add(n, tr(STR_MEM_CHIRP_SKIPPED_ROW), i ? ";" : "", imp->first[i].line,
                          chirp_why_name(imp->first[i].why), imp->first[i].what);
         if (imp->skipped > imp->n_first)
             n = body_add(n, "; ...");
     }
     for (int i = 0; i < CHIRP_DROPS; i++)
         if (imp->drops[i]) {
-            n = body_add(n, "%s %s %d", any ? "," : "\nNot kept (no room in a channel):",
+            n = body_add(n, "%s %s %d", any ? "," : tr(STR_MEM_CHIRP_NOT_KEPT),
                          chirp_drop_name(i), imp->drops[i]);
             any = 1;
         }
@@ -211,17 +211,17 @@ static void show_confirm(const struct chirp_import *imp)
     for (int ch = 0; ch < MEM_N; ch++)
         used += imp->set[ch] && memory_get(ch, &c);
     chirp_file_ranges(ranges, sizeof ranges, imp);
-    n = body_add(0, "%s: %d row%s.\n", chirp_file_path(), imp->rows, imp->rows == 1 ? "" : "s");
+    n = body_add(0, tr(STR_MEM_CHIRP_ROWS), chirp_file_path(), imp->rows, imp->rows == 1 ? "" : "s");
     if (!imp->taken) {
-        n = body_add(n, "No channel to import.");
+        n = body_add(n, tr(STR_MEM_CHIRP_NO_CHANNEL));
         body_losses(n, imp);
-        panel_show(CP_DONE, 0, 0, "OK");
+        panel_show(CP_DONE, 0, 0, tr(STR_MEM_CHIRP_OK));
         return;
     }
-    n = body_add(n, "%d channel%s into %s; %d of them in use now, replaced. The others stay.",
+    n = body_add(n, tr(STR_MEM_CHIRP_INTO),
                  imp->taken, imp->taken == 1 ? "" : "s", ranges, used);
     body_losses(n, imp);
-    panel_show(CP_CONFIRM, "IMPORT", 0, "CANCEL");
+    panel_show(CP_CONFIRM, tr(STR_MEM_CHIRP_IMPORT), 0, tr(STR_MEM_CHIRP_CANCEL));
 }
 
 static void show_outcome(int s)
@@ -234,44 +234,42 @@ static void show_outcome(int s)
             show_confirm(chirp_file_import_list());
             return;
         }
-        why = "not read";
+        why = tr(STR_MEM_CHIRP_NOT_READ);
         break;
     case CHIRP_F_WROTE:
-        body_add(0, "%d channel%s written to %s, as CHIRP's CSV.", chirp_file_exported(),
+        body_add(0, tr(STR_MEM_CHIRP_WRITTEN), chirp_file_exported(),
                  chirp_file_exported() == 1 ? "" : "s", chirp_file_path());
         chirp_file_done();
-        panel_show(CP_DONE, 0, 0, "OK");
+        panel_show(CP_DONE, 0, 0, tr(STR_MEM_CHIRP_OK));
         return;
     case CHIRP_F_EXISTS:
-        body_add(0, "%s is on the card already. Replace it with the channels here?", chirp_file_path());
+        body_add(0, tr(STR_MEM_CHIRP_ALREADY), chirp_file_path());
         chirp_file_done();
-        panel_show(CP_EXISTS, "REPLACE", 0, "CANCEL");
+        panel_show(CP_EXISTS, tr(STR_MEM_CHIRP_REPLACE), 0, tr(STR_MEM_CHIRP_CANCEL));
         return;
     case CHIRP_F_IDLE:                  /* let go (CANCEL, then asked again too soon) */
         panel_show(CP_SHUT, 0, 0, 0);
         return;
-    case CHIRP_F_NOFILE:   why = "no such file (put CHIRP's CSV export there)"; break;
-    case CHIRP_F_NOCARD:   why = "no card"; break;
-    case CHIRP_F_NOMEM:    why = "no memory free for it now"; break;
-    case CHIRP_F_NOTCHIRP: why = "not a CHIRP CSV (its first line must be the header, Location first, "
-                                 "with Frequency)"; break;
-    case CHIRP_F_EMPTY:    why = "the file is empty"; break;
-    case CHIRP_F_BIG:      why = "the file is too big"; break;
-    default:               why = "the card could not be read or written"; break;
+    case CHIRP_F_NOFILE:   why = tr(STR_MEM_CHIRP_NO_FILE); break;
+    case CHIRP_F_NOCARD:   why = tr(STR_MEM_CHIRP_NO_CARD); break;
+    case CHIRP_F_NOMEM:    why = tr(STR_MEM_CHIRP_NO_MEMORY); break;
+    case CHIRP_F_NOTCHIRP: why = tr(STR_MEM_CHIRP_NOT_CHIRP); break;
+    case CHIRP_F_EMPTY:    why = tr(STR_MEM_CHIRP_EMPTY); break;
+    case CHIRP_F_BIG:      why = tr(STR_MEM_CHIRP_TOO_BIG); break;
+    default:               why = tr(STR_MEM_CHIRP_CARD_ERROR); break;
     }
-    body_add(0, "%s: %s.", chirp_file_path(), why);
+    body_add(0, tr(STR_MEM_CHIRP_FAILED), chirp_file_path(), why);
     chirp_file_done();
-    panel_show(CP_DONE, 0, 0, "OK");
+    panel_show(CP_DONE, 0, 0, tr(STR_MEM_CHIRP_OK));
 }
 
 static void on_csv(lv_event_t *e)
 {
     (void)e;
     m.clear_armed = 0;
-    body_add(0, "CHIRP's CSV file: %s\n\nIMPORT reads it, shows what it would change and asks first; "
-                "only the channels it names are replaced.\nEXPORT writes all the channels to it.",
+    body_add(0, tr(STR_MEM_CHIRP_MENU),
              chirp_file_path());
-    panel_show(CP_MENU, "IMPORT", "EXPORT", "BACK");
+    panel_show(CP_MENU, tr(STR_MEM_CHIRP_IMPORT), tr(STR_MEM_CHIRP_EXPORT), tr(STR_MEM_CHIRP_BACK));
 }
 
 static void on_panel_key(lv_event_t *e)
@@ -283,12 +281,12 @@ static void on_panel_key(lv_event_t *e)
     case CP_MENU:
         if (k == 0) {
             chirp_file_import();
-            body_add(0, "Reading %s ...", chirp_file_path());
-            panel_show(CP_BUSY, 0, 0, "CANCEL");
+            body_add(0, tr(STR_MEM_CHIRP_READING), chirp_file_path());
+            panel_show(CP_BUSY, 0, 0, tr(STR_MEM_CHIRP_CANCEL));
         } else if (k == 1) {
             chirp_file_export(0);
-            body_add(0, "Writing %s ...", chirp_file_path());
-            panel_show(CP_BUSY, 0, 0, "CANCEL");
+            body_add(0, tr(STR_MEM_CHIRP_WRITING), chirp_file_path());
+            panel_show(CP_BUSY, 0, 0, tr(STR_MEM_CHIRP_CANCEL));
         } else {
             panel_show(CP_SHUT, 0, 0, 0);
         }
@@ -299,10 +297,10 @@ static void on_panel_key(lv_event_t *e)
             char ranges[120];
 
             chirp_file_ranges(ranges, sizeof ranges, imp);
-            n = body_add(0, "Imported %d channel%s: %s.", imp->taken, imp->taken == 1 ? "" : "s", ranges);
+            n = body_add(0, tr(STR_MEM_CHIRP_IMPORTED), imp->taken, imp->taken == 1 ? "" : "s", ranges);
             body_losses(n, imp);
             chirp_file_apply();
-            panel_show(CP_DONE, 0, 0, "OK");
+            panel_show(CP_DONE, 0, 0, tr(STR_MEM_CHIRP_OK));
         } else {
             chirp_file_done();
             panel_show(CP_SHUT, 0, 0, 0);
@@ -311,8 +309,8 @@ static void on_panel_key(lv_event_t *e)
     case CP_EXISTS:
         if (k == 0) {
             chirp_file_export(1);
-            body_add(0, "Writing %s ...", chirp_file_path());
-            panel_show(CP_BUSY, 0, 0, "CANCEL");
+            body_add(0, tr(STR_MEM_CHIRP_WRITING), chirp_file_path());
+            panel_show(CP_BUSY, 0, 0, tr(STR_MEM_CHIRP_CANCEL));
         } else {
             panel_show(CP_SHUT, 0, 0, 0);
         }
@@ -410,7 +408,7 @@ void memory_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(v
     m.clear_text = ui_text(m.clear_key, &ui_font_bold_16, UI_FG, tr(STR_MEM_CLEAR));
     lv_obj_center(m.clear_text);
     k = key(top + 2 + 4 * (KEY_H + 2), KEY_H, on_csv);
-    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, "CHIRP"));
+    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_MEM_CHIRP)));
     k = key(top + 172, UI_POPUP_RETURN_H, on_return);
     ui_return_icon(k);
     chirp_file_done();                  /* an outcome left from before: not shown */

@@ -577,6 +577,49 @@ enum str_id {
     STR_MEM_CLEAR,
     STR_MEM_SURE,
     STR_MEM_OF,
+    STR_MEM_CHIRP,
+    STR_MEM_CHIRP_SKIPPED,
+    STR_MEM_CHIRP_SKIPPED_ROW,
+    STR_MEM_CHIRP_NOT_KEPT,
+    STR_MEM_CHIRP_ROWS,
+    STR_MEM_CHIRP_NO_CHANNEL,
+    STR_MEM_CHIRP_INTO,
+    STR_MEM_CHIRP_NOT_READ,
+    STR_MEM_CHIRP_WRITTEN,
+    STR_MEM_CHIRP_ALREADY,
+    STR_MEM_CHIRP_NO_FILE,
+    STR_MEM_CHIRP_NO_CARD,
+    STR_MEM_CHIRP_NO_MEMORY,
+    STR_MEM_CHIRP_NOT_CHIRP,
+    STR_MEM_CHIRP_EMPTY,
+    STR_MEM_CHIRP_TOO_BIG,
+    STR_MEM_CHIRP_CARD_ERROR,
+    STR_MEM_CHIRP_FAILED,
+    STR_MEM_CHIRP_MENU,
+    STR_MEM_CHIRP_READING,
+    STR_MEM_CHIRP_WRITING,
+    STR_MEM_CHIRP_IMPORTED,
+    STR_MEM_CHIRP_IMPORT,
+    STR_MEM_CHIRP_EXPORT,
+    STR_MEM_CHIRP_REPLACE,
+    STR_MEM_CHIRP_CANCEL,
+    STR_MEM_CHIRP_BACK,
+    STR_MEM_CHIRP_OK,
+    STR_CHIRP_WHY_LOCATION,
+    STR_CHIRP_WHY_FREQUENCY,
+    STR_CHIRP_WHY_OUT_OF_RANGE,
+    STR_CHIRP_WHY_MODE,
+    STR_CHIRP_WHY_DUPLEX,
+    STR_CHIRP_WHY_TONE_MODE,
+    STR_CHIRP_WHY_SKIP,
+    STR_CHIRP_WHY_LOCATION_AGAIN,
+    STR_CHIRP_DROP_OFFSET,
+    STR_CHIRP_DROP_TX_OFF,
+    STR_CHIRP_DROP_TONE,
+    STR_CHIRP_DROP_SKIP,
+    STR_CHIRP_DROP_DSTAR_CALLS,
+    STR_CHIRP_DROP_NAME,
+    STR_CHIRP_DROP_NARROW,
     STR_MPAD_MPAD_EMPTY_WRITE_FILLS,
     STR_MPAD_MPAD_CAN_T_TUNE,
     STR_MPAD_WRITE_NO_FREQUENCY_YET,
@@ -1896,6 +1939,49 @@ enum str_id {
 #define STR_MEM_CLEAR_EN "CLEAR"
 #define STR_MEM_SURE_EN "SURE?"
 #define STR_MEM_OF_EN "%d-%d of %d"
+#define STR_MEM_CHIRP_EN "CHIRP"
+#define STR_MEM_CHIRP_SKIPPED_EN "\nSkipped %d row%s:"
+#define STR_MEM_CHIRP_SKIPPED_ROW_EN "%s line %d %s \"%s\""
+#define STR_MEM_CHIRP_NOT_KEPT_EN "\nNot kept (no room in a channel):"
+#define STR_MEM_CHIRP_ROWS_EN "%s: %d row%s.\n"
+#define STR_MEM_CHIRP_NO_CHANNEL_EN "No channel to import."
+#define STR_MEM_CHIRP_INTO_EN "%d channel%s into %s; %d of them in use now, replaced. The others stay."
+#define STR_MEM_CHIRP_NOT_READ_EN "not read"
+#define STR_MEM_CHIRP_WRITTEN_EN "%d channel%s written to %s, as CHIRP's CSV."
+#define STR_MEM_CHIRP_ALREADY_EN "%s is on the card already. Replace it with the channels here?"
+#define STR_MEM_CHIRP_NO_FILE_EN "no such file (put CHIRP's CSV export there)"
+#define STR_MEM_CHIRP_NO_CARD_EN "no card"
+#define STR_MEM_CHIRP_NO_MEMORY_EN "no memory free for it now"
+#define STR_MEM_CHIRP_NOT_CHIRP_EN "not a CHIRP CSV (its first line must be the header, Location first, with Frequency)"
+#define STR_MEM_CHIRP_EMPTY_EN "the file is empty"
+#define STR_MEM_CHIRP_TOO_BIG_EN "the file is too big"
+#define STR_MEM_CHIRP_CARD_ERROR_EN "the card could not be read or written"
+#define STR_MEM_CHIRP_FAILED_EN "%s: %s."
+#define STR_MEM_CHIRP_MENU_EN "CHIRP's CSV file: %s\n\nIMPORT reads it, shows what it would change and asks first; only the channels it names are replaced.\nEXPORT writes all the channels to it."
+#define STR_MEM_CHIRP_READING_EN "Reading %s ..."
+#define STR_MEM_CHIRP_WRITING_EN "Writing %s ..."
+#define STR_MEM_CHIRP_IMPORTED_EN "Imported %d channel%s: %s."
+#define STR_MEM_CHIRP_IMPORT_EN "IMPORT"
+#define STR_MEM_CHIRP_EXPORT_EN "EXPORT"
+#define STR_MEM_CHIRP_REPLACE_EN "REPLACE"
+#define STR_MEM_CHIRP_CANCEL_EN "CANCEL"
+#define STR_MEM_CHIRP_BACK_EN "BACK"
+#define STR_MEM_CHIRP_OK_EN "OK"
+#define STR_CHIRP_WHY_LOCATION_EN "location"
+#define STR_CHIRP_WHY_FREQUENCY_EN "frequency"
+#define STR_CHIRP_WHY_OUT_OF_RANGE_EN "out of range"
+#define STR_CHIRP_WHY_MODE_EN "mode"
+#define STR_CHIRP_WHY_DUPLEX_EN "duplex"
+#define STR_CHIRP_WHY_TONE_MODE_EN "tone mode"
+#define STR_CHIRP_WHY_SKIP_EN "skip"
+#define STR_CHIRP_WHY_LOCATION_AGAIN_EN "location again"
+#define STR_CHIRP_DROP_OFFSET_EN "offset"
+#define STR_CHIRP_DROP_TX_OFF_EN "TX off"
+#define STR_CHIRP_DROP_TONE_EN "tone"
+#define STR_CHIRP_DROP_SKIP_EN "skip"
+#define STR_CHIRP_DROP_DSTAR_CALLS_EN "D-STAR calls"
+#define STR_CHIRP_DROP_NAME_EN "name"
+#define STR_CHIRP_DROP_NARROW_EN "narrow"
 #define STR_MPAD_MPAD_EMPTY_WRITE_FILLS_EN "MPAD: empty (WRITE fills it)"
 #define STR_MPAD_MPAD_CAN_T_TUNE_EN "MPAD %d: can't tune"
 #define STR_MPAD_WRITE_NO_FREQUENCY_YET_EN "WRITE: no frequency yet"
@@ -3215,6 +3301,49 @@ static const char *const lang_key_names[STR_N] = {
     "MEM_CLEAR",
     "MEM_SURE",
     "MEM_OF",
+    "MEM_CHIRP",
+    "MEM_CHIRP_SKIPPED",
+    "MEM_CHIRP_SKIPPED_ROW",
+    "MEM_CHIRP_NOT_KEPT",
+    "MEM_CHIRP_ROWS",
+    "MEM_CHIRP_NO_CHANNEL",
+    "MEM_CHIRP_INTO",
+    "MEM_CHIRP_NOT_READ",
+    "MEM_CHIRP_WRITTEN",
+    "MEM_CHIRP_ALREADY",
+    "MEM_CHIRP_NO_FILE",
+    "MEM_CHIRP_NO_CARD",
+    "MEM_CHIRP_NO_MEMORY",
+    "MEM_CHIRP_NOT_CHIRP",
+    "MEM_CHIRP_EMPTY",
+    "MEM_CHIRP_TOO_BIG",
+    "MEM_CHIRP_CARD_ERROR",
+    "MEM_CHIRP_FAILED",
+    "MEM_CHIRP_MENU",
+    "MEM_CHIRP_READING",
+    "MEM_CHIRP_WRITING",
+    "MEM_CHIRP_IMPORTED",
+    "MEM_CHIRP_IMPORT",
+    "MEM_CHIRP_EXPORT",
+    "MEM_CHIRP_REPLACE",
+    "MEM_CHIRP_CANCEL",
+    "MEM_CHIRP_BACK",
+    "MEM_CHIRP_OK",
+    "CHIRP_WHY_LOCATION",
+    "CHIRP_WHY_FREQUENCY",
+    "CHIRP_WHY_OUT_OF_RANGE",
+    "CHIRP_WHY_MODE",
+    "CHIRP_WHY_DUPLEX",
+    "CHIRP_WHY_TONE_MODE",
+    "CHIRP_WHY_SKIP",
+    "CHIRP_WHY_LOCATION_AGAIN",
+    "CHIRP_DROP_OFFSET",
+    "CHIRP_DROP_TX_OFF",
+    "CHIRP_DROP_TONE",
+    "CHIRP_DROP_SKIP",
+    "CHIRP_DROP_DSTAR_CALLS",
+    "CHIRP_DROP_NAME",
+    "CHIRP_DROP_NARROW",
     "MPAD_MPAD_EMPTY_WRITE_FILLS",
     "MPAD_MPAD_CAN_T_TUNE",
     "MPAD_WRITE_NO_FREQUENCY_YET",

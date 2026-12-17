@@ -2,6 +2,7 @@
 #include "chirp_csv.h"
 #include "lib.h"
 #include "radio.h"
+#include "lang.h"
 
 /* the header's names, as CHIRP_C_* (CHIRP's spellings; case ignored) */
 static const char *const col_names[CHIRP_C_N] = {
@@ -10,22 +11,25 @@ static const char *const col_names[CHIRP_C_N] = {
     "Comment", "URCALL", "RPT1CALL", "RPT2CALL", "DVCODE",
 };
 
-static const char *const why_names[CHIRP_W_N] = {
-    "", "location", "frequency", "out of range", "mode", "duplex", "tone mode", "skip", "location again",
+/* the screen's words for CHIRP_W_* and CHIRP_DROP_* (src/ui/lang/en.txt) */
+static const uint16_t why_names[CHIRP_W_N] = {
+    0, STR_CHIRP_WHY_LOCATION, STR_CHIRP_WHY_FREQUENCY, STR_CHIRP_WHY_OUT_OF_RANGE, STR_CHIRP_WHY_MODE,
+    STR_CHIRP_WHY_DUPLEX, STR_CHIRP_WHY_TONE_MODE, STR_CHIRP_WHY_SKIP, STR_CHIRP_WHY_LOCATION_AGAIN,
 };
 
-static const char *const drop_names[CHIRP_DROPS] = {
-    "offset", "TX off", "tone", "skip", "D-STAR calls", "name", "narrow",
+static const uint16_t drop_names[CHIRP_DROPS] = {
+    STR_CHIRP_DROP_OFFSET, STR_CHIRP_DROP_TX_OFF, STR_CHIRP_DROP_TONE, STR_CHIRP_DROP_SKIP,
+    STR_CHIRP_DROP_DSTAR_CALLS, STR_CHIRP_DROP_NAME, STR_CHIRP_DROP_NARROW,
 };
 
 const char *chirp_why_name(int why)
 {
-    return why > 0 && why < CHIRP_W_N ? why_names[why] : "";
+    return why > 0 && why < CHIRP_W_N ? tr_id(why_names[why]) : "";
 }
 
 const char *chirp_drop_name(int i)
 {
-    return i >= 0 && i < CHIRP_DROPS ? drop_names[i] : "";
+    return i >= 0 && i < CHIRP_DROPS ? tr_id(drop_names[i]) : "";
 }
 
 static int chirp_upper(int c)
