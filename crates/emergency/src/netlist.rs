@@ -120,7 +120,10 @@ impl Mode {
     }
 
     fn takes_offset(self) -> bool {
-        !matches!(self, Mode::Am | Mode::Usb | Mode::Lsb | Mode::Cw | Mode::Rtty)
+        !matches!(
+            self,
+            Mode::Am | Mode::Usb | Mode::Lsb | Mode::Cw | Mode::Rtty
+        )
     }
 }
 
@@ -504,7 +507,10 @@ TEST DSTAR,145670000,DV,,0,\n";
             Some(ErrorKind::BadHeader)
         );
         // Header only: an empty list, not an error (nothing preset).
-        assert_eq!(load::<4>(b"NAME,FREQ_HZ,MODE,TONE,OFFSET_HZ,SCHEDULE").map(|l| l.len()), Ok(0));
+        assert_eq!(
+            load::<4>(b"NAME,FREQ_HZ,MODE,TONE,OFFSET_HZ,SCHEDULE").map(|l| l.len()),
+            Ok(0)
+        );
     }
 
     #[test]

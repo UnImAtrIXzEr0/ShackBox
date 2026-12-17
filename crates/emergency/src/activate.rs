@@ -618,7 +618,15 @@ mod tests {
     /// name none either.
     #[test]
     fn no_transmit_control_anywhere() {
-        let bad = ["tx", "transmit", "ptt", "key_up", "keyup", "power_limit", "rf_power"];
+        let bad = [
+            "tx",
+            "transmit",
+            "ptt",
+            "key_up",
+            "keyup",
+            "power_limit",
+            "rf_power",
+        ];
         let shown = format!("{:?}", Effects::ENTER).to_ascii_lowercase();
         for b in bad {
             assert!(!shown.contains(b), "Effects mentions {b}: {shown}");

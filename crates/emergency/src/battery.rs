@@ -144,12 +144,20 @@ impl Estimator {
     pub fn estimate(&self) -> Estimate {
         let n = self.len;
         if n < (self.cfg.min_samples as usize).max(2) {
-            return if self.charging { Estimate::Charging } else { Estimate::Unknown };
+            return if self.charging {
+                Estimate::Charging
+            } else {
+                Estimate::Unknown
+            };
         }
         let t0 = self.t[0];
         let span = self.t[n - 1] - t0;
         if span < self.cfg.min_span_s {
-            return if self.charging { Estimate::Charging } else { Estimate::Unknown };
+            return if self.charging {
+                Estimate::Charging
+            } else {
+                Estimate::Unknown
+            };
         }
         let (mut sx, mut sy, mut sxx, mut sxy) = (0i128, 0i128, 0i128, 0i128);
         for i in 0..n {
@@ -203,7 +211,9 @@ impl<'a> VoltageCurve<'a> {
     pub fn new(points: &'a [(u16, u16)]) -> Option<Self> {
         let ok = points.len() >= 2
             && points.iter().all(|p| p.1 <= 1000)
-            && points.windows(2).all(|w| w[0].0 < w[1].0 && w[0].1 <= w[1].1);
+            && points
+                .windows(2)
+                .all(|w| w[0].0 < w[1].0 && w[0].1 <= w[1].1);
         ok.then_some(VoltageCurve { points })
     }
 
@@ -298,7 +308,10 @@ mod tests {
 
     impl Sim {
         fn noise(&mut self) -> i32 {
-            self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            self.seed = self
+                .seed
+                .wrapping_mul(1_664_525)
+                .wrapping_add(1_013_904_223);
             (self.seed >> 16) as i32 % 3 - 1
         }
         fn level(&mut self, start: i32, rate_ph: i32, t: u32) -> u16 {
@@ -322,7 +335,7 @@ mod tests {
         let mut errs = Vec::new();
         while t <= 5 * 3600 {
             e.sample(t, s.level(1000, 100, t));
-            if t >= 3600 && t % 600 == 0 {
+            if t >= 3600 && t.is_multiple_of(600) {
                 let truth = (1000 - 100 * t as i64 / 3600) * 60 / 100; // minutes
                 match e.estimate() {
                     Estimate::Minutes(m) => {

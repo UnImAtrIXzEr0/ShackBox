@@ -319,7 +319,11 @@ pub fn write_text(e: &Entry, number: u32, out: &mut [u8]) -> Option<usize> {
     o.bytes(b" | #");
     o.number(number, 1);
     o.bytes(b" | ");
-    o.bytes(if e.net.is_empty() { b"-" } else { e.net.as_bytes() });
+    o.bytes(if e.net.is_empty() {
+        b"-"
+    } else {
+        e.net.as_bytes()
+    });
     o.bytes(b" | ");
     if e.freq_hz == 0 {
         o.bytes(b"? MHz ");
@@ -383,17 +387,25 @@ mod tests {
         let mut log: NetLog<3> = NetLog::new();
         let calls = ["K1ABC", "N1XYZ", "W1BAW"];
         for (i, c) in calls.iter().enumerate() {
-            assert_eq!(log.add(entry(c, Kind::CheckIn, Mode::Fm, "")), Ok(i as u32 + 1));
+            assert_eq!(
+                log.add(entry(c, Kind::CheckIn, Mode::Fm, "")),
+                Ok(i as u32 + 1)
+            );
         }
         assert!(log.is_full());
-        assert_eq!(log.add(entry("KC1AAA", Kind::Priority, Mode::Fm, "x")), Err(LogError::Full));
+        assert_eq!(
+            log.add(entry("KC1AAA", Kind::Priority, Mode::Fm, "x")),
+            Err(LogError::Full)
+        );
         assert_eq!(log.len(), 3);
         let kept: Vec<&str> = log.iter().map(|e| e.station.as_str()).collect();
         assert_eq!(kept, calls, "oldest entries not overwritten");
         assert_eq!(log.count(Kind::CheckIn), 3);
         log.clear();
         assert!(log.is_empty());
-        assert!(log.add(entry("KC1AAA", Kind::Priority, Mode::Fm, "x")).is_ok());
+        assert!(log
+            .add(entry("KC1AAA", Kind::Priority, Mode::Fm, "x"))
+            .is_ok());
     }
 
     #[test]
@@ -411,7 +423,12 @@ mod tests {
     fn adif_reads_back_with_logbook() {
         let entries = [
             entry("K1ABC", Kind::CheckIn, Mode::Fm, ""),
-            entry("N1XYZ", Kind::Priority, Mode::Lsb, "Shelter 2 needs water <urgent>"),
+            entry(
+                "N1XYZ",
+                Kind::Priority,
+                Mode::Lsb,
+                "Shelter 2 needs water <urgent>",
+            ),
             entry("KC1AAA/M", Kind::Welfare, Mode::Dv, "All well at 12 Elm"),
             entry("W1BAW", Kind::CheckOut, Mode::Dmr, ""),
         ];
@@ -446,7 +463,8 @@ mod tests {
         assert!(r.next_record().is_none());
         let text = String::from_utf8_lossy(&file);
         assert!(text.contains("<SUBMODE:3>LSB"));
-        assert!(text.contains("PRIORITY NET=TEST VHF MODE=LSB TIME=GPS: Shelter 2 needs water <urgent>"));
+        assert!(text
+            .contains("PRIORITY NET=TEST VHF MODE=LSB TIME=GPS: Shelter 2 needs water <urgent>"));
         assert!(text.contains("MODE=DV"));
     }
 
@@ -495,7 +513,12 @@ mod tests {
 
     #[test]
     fn text_line() {
-        let mut e = entry("K1ABC", Kind::Emergency, Mode::Usb, "Injury at checkpoint 3");
+        let mut e = entry(
+            "K1ABC",
+            Kind::Emergency,
+            Mode::Usb,
+            "Injury at checkpoint 3",
+        );
         e.freq_hz = 3_940_000;
         let mut b = [0u8; 200];
         let n = write_text(&e, 12, &mut b).unwrap_or(0);
