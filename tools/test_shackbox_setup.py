@@ -571,7 +571,12 @@ def main():
                    "SHACKBOX/BBS/MSG00001.TXT": b"# mail", "SHACKBOX/PICTURE/RAW00001.BIN": b"raw",
                    "SHACKBOX/NAVTEX/OA01.TXT": b"ZCZC OA01",
                    "IC-705/ACARS/ACARS.TXT": b"N0SBX1", "SHACKBOX/ACARS/ACARS.TXT": b"N0SBX1",
-                   "SHACKBOX/ACARS/ACARS1.TXT": b"N0SBX2"}
+                   "SHACKBOX/ACARS/ACARS1.TXT": b"N0SBX2",
+                   "SHACKBOX/CONFIG/MEMORY.CSV": b"CH,FREQUENCY", "SHACKBOX/CONFIG/CALLLOG.BIN": b"IC705LOG",
+                   "SHACKBOX/CONFIG/HOME.CSV": b"#pin", "SHACKBOX/CONFIG/MOVING.TMP": b"CH",
+                   "IC-705/MEMORY.OLD": b"CH,FREQUENCY", "IC-705/CALLLOG.OLD": b"IC705LOG",
+                   "SHACKBOX/LOGS/SCANLOG.CSV": b"utc\r\n", "SHACKBOX/LOGS/DMM/20261216.CSV": b"1,2",
+                   "SHACKBOX/LOGS/POTA/H261216.ADI": b"<eor>", "SHACKBOX/LOGS/FOX/FOX0001.CSV": b"time"}
         for rel, blob in private.items():
             write(card / rel, blob)
         stamps = {rel: os.stat(str(card / rel)).st_mtime_ns for rel in private}
