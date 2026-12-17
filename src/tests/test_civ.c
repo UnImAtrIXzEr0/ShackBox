@@ -1,0 +1,749 @@
+/* CI-V (app/civ.c, app/civ_usb.c; docs/CIV.md): the frames as Icom's CI-V
+ * reference lays them out, the parser against garbage, frames in pieces,
+ * other addresses, our own echo, collisions (FC) and frames too long;
+ * each command's reply bytes; the receive tuning it asks for, inside what
+ * the radio can tune; every command that would key or touch transmit
+ * answered NG with nothing asked of the radio, and a sweep of every
+ * command and sub-command and a stream of random bytes that never tune
+ * outside the radio's range, never touch the transmit state and never
+ * crash; a reply that does not fit goes nowhere (never half a frame); the
+ * setting's byte (OFF unless exactly ON) and the port turned on and off,
+ * the USB cable attached again each time. The radio is stood in for: what
+ * civ.c may call is all below, and none of it keys. */
+#include <stdio.h>
+#include <stdlib.h>
+#include "host.h"
+#include "../app/civ.c"
+#include "../app/civ_usb.c"
+
+/* ------------------------------------------------- the radio, stood in for */
+
+struct radio_state radio;
+struct radio_tx_state radio_tx;
+volatile uint32_t radio_want_hz;
+volatile int radio_want_mode = -1;
+volatile int radio_want_filter = -1;
+static int requests;                    /* radio_request() calls */
+static uint32_t req_hz;
+static int req_mode;
+static int dv_ok;                       /* the digital voice modes' program there */
+
+void radio_request(uint32_t hz, int mode)
+{
+    requests++;
+    req_hz = radio_want_hz = hz;
+    req_mode = radio_want_mode = mode;
+}
+
+/* as radio.c's: 30 kHz .. 470 MHz, with its holes left out (a model) */
+int radio_can_tune(uint32_t hz)
+{
+    return hz >= 30000 && hz <= 470000000 && !(hz > 200000000 && hz < 200000100);
+}
+
+int radio_mode_ok(int mode, uint32_t hz)
+{
+    if (mode < 0 || mode >= RADIO_MODES || !radio_can_tune(hz) || mode == RADIO_CWR)
+        return 0;
+    return RADIO_MODE_DV(mode) ? dv_ok : 1;
+}
+
+int radio_mode_filter(int mode)
+{
+    return mode == RADIO_WFM || RADIO_MODE_DV(mode) ? -1 : 1;
+}
+
+int radio_smeter_scaled(int m)
+{
+    return m;                           /* the field as the scaled value, for the sums */
+}
+
+/* ------------------------------------------------- the PC on the line */
+
+static uint8_t got[4096];
+static int got_n;
+static int room = 1 << 30;              /* what the writer takes */
+static int partial;                     /* a write of less than a whole reply */
+
+static int pc(const void *p, int n)
+{
+    if (n > room)
+        return 0;
+    if (n < 6 || ((const uint8_t *)p)[n - 1] != CIV_EOM)
+        partial++;
+    for (int i = 0; i < n && got_n < (int)sizeof got; i++)
+        got[got_n++] = ((const uint8_t *)p)[i];
+    return n;
+}
+
+static struct civ c;
+
+static void fresh(void)
+{
+    civ_init(&c, CIV_ADDR_DEFAULT, pc);
+    got_n = 0;
+    room = 1 << 30;
+    requests = 0;
+    radio_want_hz = 0;
+    radio_want_mode = -1;
+    radio_want_filter = -1;
+    radio.hz = 14074000;
+    radio.mode = RADIO_USB;
+    radio.filter = 1;
+    radio.smeter = 0x100;
+    radio.squelch_open = 0;
+    radio_tx.on = 0;
+}
+
+static void feed(const uint8_t *p, int n)
+{
+    civ_feed(&c, p, n);
+}
+
+#define FEED(...) do { const uint8_t f_[] = { __VA_ARGS__ }; feed(f_, sizeof f_); } while (0)
+
+/* the replies so far are exactly @want */
+static int replied(const uint8_t *want, int n)
+{
+    if (got_n != n)
+        return 0;
+    for (int i = 0; i < n; i++)
+        if (got[i] != want[i])
+            return 0;
+    return 1;
+}
+
+#define REPLIED(...) do { const uint8_t w_[] = { __VA_ARGS__ }; CHECK(replied(w_, sizeof w_)); } while (0)
+#define OK_FRAME  0xFE, 0xFE, 0xE0, 0xA4, 0xFB, 0xFD
+#define NG_FRAME  0xFE, 0xFE, 0xE0, 0xA4, 0xFA, 0xFD
+
+/* ------------------------------------------------------------ the data */
+
+static void test_bcd(void)
+{
+    uint8_t b[5];
+
+    civ_bcd_freq(14074000, b);          /* 0014 074 000 Hz: 00 40 07 14 00 */
+    CHECK(b[0] == 0x00 && b[1] == 0x40 && b[2] == 0x07 && b[3] == 0x14 && b[4] == 0x00);
+    civ_bcd_freq(145500000, b);
+    CHECK(b[0] == 0x00 && b[1] == 0x00 && b[2] == 0x50 && b[3] == 0x45 && b[4] == 0x01);
+    civ_bcd_freq(470000000, b);
+    CHECK(b[0] == 0x00 && b[1] == 0x00 && b[2] == 0x00 && b[3] == 0x70 && b[4] == 0x04);
+    civ_bcd_freq(1234567890, b);
+    CHECK(b[0] == 0x90 && b[1] == 0x78 && b[2] == 0x56 && b[3] == 0x34 && b[4] == 0x12);
+    CHECK_EQ(civ_freq_of(b), 1234567890);
+    srand(705);
+    for (int i = 0; i < 100000; i++) {
+        uint32_t hz = (uint32_t)rand() % 1000000000u;
+
+        civ_bcd_freq(hz, b);
+        if (civ_freq_of(b) != hz) {
+            CHECK_EQ(civ_freq_of(b), hz);
+            break;
+        }
+    }
+    for (int k = 0; k < 5; k++)         /* a nibble over 9 anywhere: not a number */
+        for (int bad = 0; bad < 2; bad++) {
+            civ_bcd_freq(14074000, b);
+            b[k] = bad ? (uint8_t)(b[k] | 0x0A) : (uint8_t)(b[k] | 0xA0);
+            CHECK_EQ(civ_freq_of(b), -1);
+        }
+}
+
+static void test_modes_and_meter(void)
+{
+    static const int code[RADIO_MODES] = { 0x00, 0x01, 0x03, 0x07, 0x04, 0x02, 0x05, 0x06, 0x17,
+                                           0x05, 0x05, 0x05, 0x05, 0x05, 0x05 };
+
+    for (int m = 0; m < RADIO_MODES; m++)
+        CHECK_EQ(civ_mode_code(m), code[m]);
+    CHECK_EQ(civ_mode_code(-1), -1);
+    CHECK_EQ(civ_mode_code(RADIO_MODES), -1);
+    for (int m = 0; m <= RADIO_DV; m++)
+        CHECK_EQ(civ_mode_of(code[m]), m);
+    CHECK_EQ(civ_mode_of(0x08), -1);    /* RTTY-R: none here */
+    CHECK_EQ(civ_mode_of(0x12), -1);
+    CHECK_EQ(civ_mode_of(0xFF), -1);
+
+    CHECK_EQ(civ_smeter(-1), 0);
+    CHECK_EQ(civ_smeter(0), 0);
+    CHECK_EQ(civ_smeter(8191), 120);    /* S9: 0120 */
+    CHECK_EQ(civ_smeter(16383), 241);   /* S9+60: 0241 */
+    CHECK_EQ(civ_smeter(99999), 241);
+    CHECK_EQ(civ_smeter(4096), 60);
+    for (int s = 0, last = 0; s <= 16383; s++) {
+        int v = civ_smeter(s);
+
+        if (v < last || v > 241) {
+            CHECK(v >= last && v <= 241);
+            break;
+        }
+        last = v;
+    }
+}
+
+static void test_addr(void)
+{
+    uint8_t a = CIV_ADDR_DEFAULT;
+
+    CHECK_EQ(civ_addr_of(0), 0xA4);     /* older files, a reset */
+    CHECK_EQ(civ_addr_of(0xE0), 0xA4);  /* a controller's */
+    CHECK_EQ(civ_addr_of(0xFE), 0xA4);
+    CHECK_EQ(civ_addr_of(0x94), 0x94);
+    CHECK_EQ(civ_addr_of(0x01), 0x01);
+    CHECK_EQ(civ_addr_of(0xDF), 0xDF);
+    CHECK_EQ(civ_addr_of(-1), 0xA4);
+    CHECK_EQ(civ_addr_of(300), 0xA4);
+    for (int i = 0; i < 6; i++) {       /* the menu's round, back to A4 */
+        a = civ_addr_next(a);
+        CHECK(civ_addr_ok(a));
+    }
+    CHECK_EQ(a, 0xA4);
+    CHECK_EQ(civ_addr_next(0x42), 0xA4);
+    civ_init(&c, 0x00, pc);             /* not an address: A4 */
+    CHECK_EQ(c.addr, 0xA4);
+}
+
+/* ------------------------------------------------------------ the frames */
+
+static void test_frames(void)
+{
+    uint8_t r[64];
+
+    /* the reference's example: read the frequency */
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x03, 0x00, 0x40, 0x07, 0x14, 0x00, 0xFD);
+    CHECK_EQ(c.stats.frames, 1);
+
+    /* garbage first (no FE in it), and a lone FE in it */
+    fresh();
+    FEED(0x00, 0x12, 0xFD, 0xFB, 0xFC, 0x55, 0xFE, 0x12, 0x03, 0xFD);
+    CHECK_EQ(got_n, 0);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0xFD);
+    CHECK_EQ(got_n, 11);
+
+    /* one byte at a time, and in every split of two */
+    fresh();
+    {
+        static const uint8_t f[] = { 0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0xFD };
+
+        for (unsigned i = 0; i < sizeof f; i++)
+            feed(f + i, 1);
+        CHECK_EQ(got_n, 11);
+        for (unsigned cut = 0; cut <= sizeof f; cut++) {
+            got_n = 0;
+            feed(f, cut);
+            feed(f + cut, sizeof f - cut);
+            CHECK_EQ(got_n, 11);
+        }
+    }
+
+    /* more preamble than two: taken */
+    fresh();
+    FEED(0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0xFD);
+    CHECK_EQ(got_n, 11);
+
+    /* not ours: another radio's, everyone's (00), our own echo, from 00 */
+    fresh();
+    FEED(0xFE, 0xFE, 0x94, 0xE0, 0x03, 0xFD);
+    FEED(0xFE, 0xFE, 0x00, 0xE0, 0x03, 0xFD);
+    FEED(0xFE, 0xFE, 0xE0, 0xA4, 0x03, 0x00, 0x40, 0x07, 0x14, 0x00, 0xFD);    /* our reply, echoed */
+    FEED(0xFE, 0xFE, 0xA4, 0xA4, 0x03, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0x00, 0x03, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0x00, 0x05, 0x00, 0x00, 0x00, 0x07, 0x00, 0xFD);
+    CHECK_EQ(got_n, 0);
+    CHECK_EQ(requests, 0);
+    CHECK_EQ(c.stats.other, 6);
+
+    /* a collision: the jammer code drops the frame, the next is taken */
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0xFC, 0x07, 0x00, 0xFD);
+    CHECK_EQ(got_n, 0);
+    CHECK_EQ(requests, 0);
+    CHECK_EQ(c.stats.collisions, 1);
+    FEED(0xFC, 0xFC, 0xFC, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0xFD);
+    CHECK_EQ(got_n, 11);
+
+    /* too short: dropped */
+    fresh();
+    FEED(0xFE, 0xFE, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0xFD);
+    CHECK_EQ(got_n, 0);
+    CHECK_EQ(c.stats.junk, 3);
+
+    /* a new frame where one did not end: the first dropped */
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0xFD);
+    CHECK_EQ(got_n, 11);
+    CHECK_EQ(requests, 0);
+    CHECK_EQ(c.stats.junk, 1);
+
+    /* the longest kept (CIV_MAX_FRAME bytes) is answered (NG: no such
+     * command); one byte more and it is dropped whole, however long */
+    for (int extra = 0; extra < 3; extra++) {
+        int n = 0;
+
+        fresh();
+        r[n++] = 0xFE;
+        r[n++] = 0xFE;
+        r[n++] = 0xA4;
+        r[n++] = 0xE0;
+        r[n++] = 0x1A;
+        while (n < 2 + CIV_MAX_FRAME + (extra ? extra * 10 - 9 : 0))
+            r[n++] = 0x05;
+        r[n++] = 0xFD;
+        feed(r, n);
+        if (!extra) {
+            REPLIED(NG_FRAME);
+        } else {
+            CHECK_EQ(got_n, 0);
+            CHECK_EQ(c.stats.junk, 1);
+        }
+        got_n = 0;
+        FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0xFD);   /* and the next is fine */
+        CHECK_EQ(got_n, 11);
+    }
+
+    /* a reply that does not fit is not sent, not even in part */
+    fresh();
+    room = 10;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0xFD);
+    CHECK_EQ(got_n, 0);
+    CHECK_EQ(c.stats.dropped, 1);
+    room = 1 << 30;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0xFD);
+    CHECK_EQ(got_n, 11);
+    civ_init(&c, 0xA4, 0);              /* no writer at all: counted, no crash */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0xFD);
+    CHECK_EQ(c.stats.dropped, 1);
+}
+
+/* ------------------------------------------------------------ the commands */
+
+static void test_read(void)
+{
+    fresh();
+    radio.hz = 145500000;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x03, 0x00, 0x00, 0x50, 0x45, 0x01, 0xFD);
+
+    fresh();                            /* another controller's address: the reply to it */
+    FEED(0xFE, 0xFE, 0xA4, 0xE1, 0x03, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE1, 0xA4, 0x03, 0x00, 0x40, 0x07, 0x14, 0x00, 0xFD);
+
+    fresh();
+    radio.mode = RADIO_CW;
+    radio.filter = 2;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x04, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x04, 0x03, 0x03, 0xFD);
+    got_n = 0;
+    radio.mode = RADIO_WFM;
+    radio.filter = -1;                  /* none: FIL1 */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x04, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x04, 0x06, 0x01, 0xFD);
+    got_n = 0;
+    radio.mode = RADIO_DMR;             /* through FM's front end: FM */
+    radio.filter = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x04, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x04, 0x05, 0x01, 0xFD);
+    got_n = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0x00, 0xFD);    /* a read with data: NG */
+    REPLIED(NG_FRAME);
+
+    fresh();
+    radio.smeter = 8191;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x15, 0x02, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x15, 0x02, 0x01, 0x20, 0xFD);
+    got_n = 0;
+    radio.smeter = 16383;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x15, 0x02, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x15, 0x02, 0x02, 0x41, 0xFD);
+    got_n = 0;
+    radio.smeter = -1;                  /* none yet: S0 */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x15, 0x02, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x15, 0x02, 0x00, 0x00, 0xFD);
+    got_n = 0;
+    radio.squelch_open = 1;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x15, 0x01, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x15, 0x01, 0x01, 0xFD);
+
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x19, 0x00, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x19, 0x00, 0xA4, 0xFD);
+    civ_init(&c, 0x94, pc);             /* another address: answered there, not at A4 */
+    got_n = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x19, 0x00, 0xFD);
+    CHECK_EQ(got_n, 0);
+    FEED(0xFE, 0xFE, 0x94, 0xE0, 0x19, 0x00, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0x94, 0x19, 0x00, 0x94, 0xFD);
+
+    fresh();                            /* transmitting? read only */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x1C, 0x00, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x1C, 0x00, 0x00, 0xFD);
+    got_n = 0;
+    radio_tx.on = 1;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x1C, 0x00, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x1C, 0x00, 0x01, 0xFD);
+
+    fresh();                            /* VFO: A only */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x07, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x07, 0x00, 0xFD);
+    REPLIED(OK_FRAME, OK_FRAME);
+    got_n = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x07, 0x01, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x07, 0xA0, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x07, 0xB0, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x08, 0xFD);           /* memory mode: not yet */
+    REPLIED(NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME);
+    CHECK_EQ(requests, 0);
+}
+
+static void test_set(void)
+{
+    /* the frequency, through radio_request(), the mode kept */
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x50, 0x07, 0x07, 0x00, 0xFD);    /* 7.075 MHz */
+    REPLIED(OK_FRAME);
+    CHECK_EQ(requests, 1);
+    CHECK_EQ(req_hz, 7075000);
+    CHECK_EQ(req_mode, -1);
+    /* outside what the radio tunes, not a number, the wrong length: NG, nothing asked */
+    got_n = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFD);    /* 0 Hz */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x00, 0x00, 0x10, 0xFD);    /* 1 GHz */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x50, 0x00, 0x00, 0x00, 0x02, 0xFD);    /* 200.000050 MHz: a hole */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x00, 0x00, 0x99, 0xFD);    /* 9.9 GHz */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x0A, 0x50, 0x07, 0x07, 0x00, 0xFD);    /* not BCD */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x50, 0x07, 0x07, 0x00, 0xFD);          /* 4 bytes */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x50, 0x07, 0x07, 0x00, 0x00, 0xFD);  /* 6 */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0xFD);
+    REPLIED(NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME);
+    CHECK_EQ(requests, 1);
+    /* the edges the radio covers, both ends */
+    got_n = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x03, 0x00, 0x00, 0xFD);    /* 30 kHz */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x00, 0x70, 0x04, 0xFD);    /* 470 MHz */
+    REPLIED(OK_FRAME, OK_FRAME);
+    CHECK_EQ(req_hz, 470000000);
+    /* 00 (transceive): the same, no reply */
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x00, 0x00, 0x00, 0x50, 0x45, 0x01, 0xFD);
+    CHECK_EQ(got_n, 0);
+    CHECK_EQ(req_hz, 145500000);
+    /* a frequency where the mode the radio is in cannot be: NG */
+    fresh();
+    radio.mode = RADIO_DV;
+    dv_ok = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x50, 0x45, 0x01, 0xFD);
+    REPLIED(NG_FRAME);
+    CHECK_EQ(requests, 0);
+
+    /* the mode, and the filter: at the frequency asked for last */
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x50, 0x07, 0x07, 0x00, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x00, 0x03, 0xFD);              /* LSB FIL3 */
+    REPLIED(OK_FRAME, OK_FRAME);
+    CHECK_EQ(requests, 2);
+    CHECK_EQ(req_hz, 7075000);
+    CHECK_EQ(req_mode, RADIO_LSB);
+    CHECK_EQ(radio_want_filter, 2);
+    got_n = 0;
+    radio_want_filter = -1;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x03, 0xFD);                    /* CW, its filter kept */
+    REPLIED(OK_FRAME);
+    CHECK_EQ(req_mode, RADIO_CW);
+    CHECK_EQ(radio_want_filter, -1);
+    got_n = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x06, 0x02, 0xFD);              /* WFM: no filter to set */
+    REPLIED(OK_FRAME);
+    CHECK_EQ(req_mode, RADIO_WFM);
+    CHECK_EQ(radio_want_filter, -1);
+    /* modes not here, a filter not 1..3, CW-R (not yet), DV with no program, lengths */
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x08, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x12, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x01, 0x00, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x01, 0x04, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x07, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x17, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x01, 0x01, 0x01, 0xFD);
+    REPLIED(NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME);
+    CHECK_EQ(requests, 0);
+    CHECK_EQ(radio_want_filter, -1);
+    dv_ok = 1;
+    got_n = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x17, 0xFD);
+    REPLIED(OK_FRAME);
+    CHECK_EQ(req_mode, RADIO_DV);
+    /* 01 (transceive): the same, no reply */
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x01, 0x05, 0x01, 0xFD);
+    CHECK_EQ(got_n, 0);
+    CHECK_EQ(req_mode, RADIO_FM);
+    CHECK_EQ(radio_want_filter, 0);
+}
+
+/* ------------------------------------------------------------ transmit */
+
+static uint8_t tx_before[sizeof radio_tx];
+
+static void tx_snap(void)
+{
+    const uint8_t *p = (const uint8_t *)&radio_tx;
+
+    for (unsigned i = 0; i < sizeof radio_tx; i++)
+        tx_before[i] = p[i];
+}
+
+static int tx_same(void)
+{
+    const uint8_t *p = (const uint8_t *)&radio_tx;
+
+    for (unsigned i = 0; i < sizeof radio_tx; i++)
+        if (tx_before[i] != p[i])
+            return 0;
+    return 1;
+}
+
+static void test_transmit_refused(void)
+{
+    /* what keys, or changes what transmit may do: NG, nothing asked */
+    static const uint8_t refused[][8] = {
+        { 3, 0x1C, 0x00, 0x01 },        /* PTT on */
+        { 3, 0x1C, 0x00, 0x00 },        /* PTT off: not taken either */
+        { 3, 0x1C, 0x01, 0x01 },        /* the tuner on */
+        { 3, 0x1C, 0x01, 0x02 },        /* tune */
+        { 2, 0x1C, 0x01 },
+        { 5, 0x17, 'C', 'Q', ' ', 'K' },    /* send CW */
+        { 3, 0x28, 0x00, 0x01 },        /* TX voice memory */
+        { 3, 0x16, 0x46, 0x01 },        /* VOX */
+        { 4, 0x14, 0x0A, 0x02, 0x55 },  /* RF POWER */
+        { 2, 0x14, 0x0A },
+        { 2, 0x0F, 0x01 },              /* split */
+        { 2, 0x0F, 0x11 },              /* duplex */
+        { 5, 0x1A, 0x05, 0x01, 0x23, 0x01 },    /* a setting */
+        { 3, 0x1A, 0x05, 0x00 },
+        { 7, 0x1E, 0x01, 0x01, 0x00, 0x00, 0x00, 0x07 },    /* TX band edges */
+        { 2, 0x1E, 0x00 },
+        { 4, 0x24, 0x00, 0x00, 0x01 },  /* TX power setting */
+        { 3, 0x22, 0x00, 0x41 },        /* DV data */
+        { 2, 0x18, 0x01 },              /* power on */
+        { 2, 0x18, 0x00 },              /* power off */
+        { 2, 0x0E, 0x01 },              /* scan */
+        { 3, 0x13, 0x00 },              /* speech */
+        { 1, 0x09 },                    /* memory write */
+        { 1, 0x0B },                    /* memory clear */
+    };
+
+    for (unsigned i = 0; i < sizeof refused / sizeof refused[0]; i++) {
+        uint8_t f[16];
+        int n = 0;
+
+        fresh();
+        tx_snap();
+        f[n++] = 0xFE;
+        f[n++] = 0xFE;
+        f[n++] = 0xA4;
+        f[n++] = 0xE0;
+        for (int k = 0; k < refused[i][0]; k++)
+            f[n++] = refused[i][1 + k];
+        f[n++] = 0xFD;
+        feed(f, n);
+        REPLIED(NG_FRAME);
+        CHECK_EQ(requests, 0);
+        CHECK_EQ(radio_want_filter, -1);
+        CHECK(tx_same());
+    }
+}
+
+/* every command and sub-command, with no data and with some; then random
+ * bytes: nothing tuned outside the radio's range, nothing but 00/01/05/06
+ * asks anything, the transmit state untouched, every reply whole */
+static void test_sweep(void)
+{
+    static const uint8_t data[][3] = { { 0 }, { 1, 0x00 }, { 1, 0x01 }, { 2, 0x01, 0x02 }, { 1, 0x99 } };
+    long frames = 0;
+
+    fresh();
+    radio_tx.on = 0;
+    tx_snap();
+    partial = 0;
+    for (int cmd = 0; cmd < 0x100; cmd++)
+        for (int sub = -1; sub < 0x100; sub++)
+            for (unsigned d = 0; d < sizeof data / sizeof data[0]; d++) {
+                uint8_t f[16];
+                int n = 0, before = requests;
+
+                if (cmd >= 0xFC || sub >= 0xFC)
+                    continue;
+                f[n++] = 0xFE;
+                f[n++] = 0xFE;
+                f[n++] = 0xA4;
+                f[n++] = 0xE0;
+                f[n++] = (uint8_t)cmd;
+                if (sub >= 0)
+                    f[n++] = (uint8_t)sub;
+                for (int k = 0; k < data[d][0]; k++)
+                    f[n++] = data[d][1 + k];
+                f[n++] = 0xFD;
+                got_n = 0;
+                feed(f, n);
+                frames++;
+                if (requests != before && !(cmd == 0x00 || cmd == 0x01 || cmd == 0x05 || cmd == 0x06)) {
+                    CHECK(0);
+                    return;
+                }
+                if (requests != before && !radio_can_tune(req_hz)) {
+                    CHECK(radio_can_tune(req_hz));
+                    return;
+                }
+                if (!tx_same() || partial) {
+                    CHECK(tx_same() && !partial);
+                    return;
+                }
+            }
+    CHECK(frames > 300000);
+    CHECK_EQ((long)c.stats.frames, frames);
+
+    srand(1705);
+    for (int round = 0; round < 2000000 / 256; round++) {
+        uint8_t b[256];
+        int before = requests;
+
+        for (int i = 0; i < 256; i++) {
+            int r = rand() % 16;
+
+            /* framing bytes often, so that frames happen */
+            b[i] = r == 0 ? 0xFE : r == 1 ? 0xFD : r == 2 ? 0xA4 : r == 3 ? 0xE0 : (uint8_t)rand();
+        }
+        got_n = 0;
+        feed(b, 1 + rand() % 256);
+        if (requests != before && !radio_can_tune(req_hz)) {
+            CHECK(radio_can_tune(req_hz));
+            return;
+        }
+        if (!tx_same() || partial) {
+            CHECK(tx_same() && !partial);
+            return;
+        }
+    }
+    CHECK(c.stats.frames > (uint32_t)frames);   /* random frames did come through */
+}
+
+/* ------------------------------------------------------------ civ_usb.c */
+
+static int usb_running = 1, usb_civ, usb_stops, usb_inits;
+static uint8_t usb_in[256];
+static int usb_in_n, usb_in_at;
+static uint8_t usb_out[256];
+static int usb_out_n;
+
+void usb_civ_enable(int on_) { usb_civ = on_ != 0; }
+void usb_stop(void) { usb_stops++; usb_running = 0; }
+void usb_init(void) { usb_inits++; usb_running = 1; }
+
+int usb_civ_read(uint8_t *buf, int max)
+{
+    int n = 0;
+
+    while (n < max && usb_in_at < usb_in_n)
+        buf[n++] = usb_in[usb_in_at++];
+    return n;
+}
+
+int usb_civ_write(const void *buf, int n)
+{
+    if (usb_out_n + n > (int)sizeof usb_out)
+        return 0;
+    for (int i = 0; i < n; i++)
+        usb_out[usb_out_n++] = ((const uint8_t *)buf)[i];
+    return n;
+}
+
+static void test_civ_usb(void)
+{
+    struct settings s = { 0 };
+    static const uint8_t ask[] = { 0xFE, 0xFE, 0xA4, 0xE0, 0x19, 0x00, 0xFD };
+    uint8_t a;
+    uint32_t fr, ngs;
+
+    for (int v = 0; v < 256; v++)       /* ON only for exactly 1 */
+        CHECK_EQ(civ_usb_on_of(v), v == CIV_USB_ON);
+
+    fresh();
+    civ_usb_load(&s);                   /* an older file, a reset: OFF, A4 */
+    CHECK_EQ(usb_civ, 0);
+    CHECK_EQ(civ_usb_state(&a, &fr, &ngs), 0);
+    CHECK_EQ(a, 0xA4);
+    for (unsigned i = 0; i < sizeof ask; i++)
+        usb_in[i] = ask[i];
+    usb_in_n = sizeof ask;
+    usb_in_at = 0;
+    civ_usb_poll();                     /* OFF: nothing read */
+    CHECK_EQ(usb_in_at, 0);
+    CHECK_EQ(usb_stops + usb_inits, 0);
+
+    s.civ_usb = 0xFF;                   /* a damaged byte: OFF */
+    civ_usb_load(&s);
+    CHECK_EQ(usb_civ, 0);
+    s.civ_usb = CIV_USB_ON;
+    s.civ_addr = 0xE5;                  /* not an address: A4 */
+    civ_usb_load(&s);
+    CHECK_EQ(usb_civ, 1);
+    CHECK_EQ(civ_usb_state(&a, &fr, &ngs), 1);
+    CHECK_EQ(a, 0xA4);
+    civ_usb_poll();
+    {
+        static const uint8_t want[] = { 0xFE, 0xFE, 0xE0, 0xA4, 0x19, 0x00, 0xA4, 0xFD };
+
+        CHECK_EQ(usb_out_n, (int)sizeof want);
+        for (unsigned i = 0; i < sizeof want && i < (unsigned)usb_out_n; i++)
+            CHECK_EQ(usb_out[i], want[i]);
+    }
+    CHECK_EQ(usb_stops + usb_inits, 0);
+
+    civ_usb_addr(0x94);                 /* the menu's address: taken at the next poll */
+    usb_in_at = usb_out_n = 0;
+    usb_in[2] = 0x94;
+    civ_usb_poll();
+    CHECK_EQ(usb_out_n, 8);
+    CHECK_EQ(usb_out[3], 0x94);
+
+    civ_usb_ask(1);                     /* ON already: USB left alone */
+    civ_usb_poll();
+    CHECK_EQ(usb_stops + usb_inits, 0);
+    civ_usb_ask(0);                     /* OFF: detached, attached again without it */
+    civ_usb_poll();
+    CHECK_EQ(usb_stops, 1);
+    CHECK_EQ(usb_inits, 1);
+    CHECK_EQ(usb_civ, 0);
+    CHECK(usb_running);
+    usb_in_at = usb_out_n = 0;
+    civ_usb_poll();
+    CHECK_EQ(usb_in_at, 0);             /* nothing read while OFF */
+    civ_usb_ask(1);
+    civ_usb_poll();
+    CHECK_EQ(usb_stops, 2);
+    CHECK_EQ(usb_inits, 2);
+    CHECK_EQ(usb_civ, 1);
+    CHECK_EQ(civ_usb_state(&a, &fr, &ngs), 1);
+    CHECK_EQ(a, 0x94);                  /* the address kept over it */
+}
+
+int main(void)
+{
+    test_bcd();
+    test_modes_and_meter();
+    test_addr();
+    test_frames();
+    test_read();
+    test_set();
+    test_transmit_refused();
+    test_sweep();
+    test_civ_usb();
+    return check_done("test_civ");
+}
