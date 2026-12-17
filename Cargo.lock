@@ -149,6 +149,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "olivia"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "psk"
 version = "0.1.0"
 dependencies = [
@@ -193,6 +200,7 @@ dependencies = [
  "mapfile",
  "marschat",
  "navtex",
+ "olivia",
  "psk",
  "rtty",
  "sat",

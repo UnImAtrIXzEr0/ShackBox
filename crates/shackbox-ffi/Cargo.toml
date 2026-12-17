@@ -25,6 +25,7 @@ antenna = { path = "../antenna" }
 bbs = { path = "../bbs" }
 rtty = { path = "../rtty" }
 psk = { path = "../psk" }
+olivia = { path = "../olivia" }
 navtex = { path = "../navtex" }
 acars = { path = "../acars" }
 fx25 = { path = "../fx25" }
