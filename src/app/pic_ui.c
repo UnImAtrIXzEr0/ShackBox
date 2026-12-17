@@ -280,7 +280,7 @@ void pic_ui_update(void)
         char where[24];
 
         sdp_path(SDP_PICTURE, SDP_AT_WRITE, where, sizeof where);
-        lv_snprintf(t, sizeof t, "Calls with data go to %s (D-STAR mode)", where);
+        lv_snprintf(t, sizeof t, tr(STR_PIC_CALLS_WITH_DATA_GO), where);
     }
     set_text(p.note, t);
     lv_obj_set_style_text_color(p.note, ui_c(p.s.error ? UI_RED : UI_DIM), 0);

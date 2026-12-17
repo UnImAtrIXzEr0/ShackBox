@@ -469,7 +469,7 @@ static void draw_status(void)
         if (s->card_err)
             format(card, sizeof card, tr(STR_BBS_CARD_ERROR), s->card_err);
         else if (s->bad_files || s->dropped)
-            format(card, sizeof card, "%s: %u skipped, %u not kept", where, (unsigned)s->bad_files,
+            format(card, sizeof card, tr(STR_BBS_SKIPPED_NOT_KEPT), where, (unsigned)s->bad_files,
                    (unsigned)s->dropped);
         else
             format(card, sizeof card, "%s", where);

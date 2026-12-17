@@ -605,6 +605,7 @@ enum str_id {
     STR_REC_AT_16_KHZ,
     STR_REC_DELETE_AGAIN_TO_DELETE,
     STR_REC_STOP,
+    STR_REC_16_KHZ_MONO_WAV,
     STR_PIC_OFF,
     STR_PIC_FAST,
     STR_PIC_ANY,
@@ -624,6 +625,7 @@ enum str_id {
     STR_PIC_RX_DATA,
     STR_PIC_LISTENING_FOR_D_STAR,
     STR_PIC_CLOSE,
+    STR_PIC_CALLS_WITH_DATA_GO,
     STR_DVMEM_CAN_T_TUNE,
     STR_DVMEM_R1_DV,
     STR_DVMEM_NEAR_NO_GPS_FIX,
@@ -988,6 +990,7 @@ enum str_id {
     STR_BBS_BAD_CALL,
     STR_BBS_MY_CALL_IS_NOT,
     STR_BBS_SURE,
+    STR_BBS_SKIPPED_NOT_KEPT,
     STR_HOME_TEST_NO_CODE_PICKED,
     STR_HOME_TEST_STILL_SENDING,
     STR_HOME_DTMF_GOES_OUT_IN,
@@ -1788,6 +1791,7 @@ enum str_id {
 #define STR_REC_AT_16_KHZ_EN "%s at 16 kHz"
 #define STR_REC_DELETE_AGAIN_TO_DELETE_EN "DELETE again to delete %s"
 #define STR_REC_STOP_EN "STOP"
+#define STR_REC_16_KHZ_MONO_WAV_EN "16 kHz mono WAV in %s. Playback: not yet"
 #define STR_PIC_OFF_EN "OFF"
 #define STR_PIC_FAST_EN "FAST"
 #define STR_PIC_ANY_EN "ANY"
@@ -1807,6 +1811,7 @@ enum str_id {
 #define STR_PIC_RX_DATA_EN "RX %s: %s data"
 #define STR_PIC_LISTENING_FOR_D_STAR_EN "Listening for D-STAR data"
 #define STR_PIC_CLOSE_EN "CLOSE"
+#define STR_PIC_CALLS_WITH_DATA_GO_EN "Calls with data go to %s (D-STAR mode)"
 #define STR_DVMEM_CAN_T_TUNE_EN "%s: can't tune"
 #define STR_DVMEM_R1_DV_EN "R1 %s  %s DV"
 #define STR_DVMEM_NEAR_NO_GPS_FIX_EN "NEAR: no GPS fix"
@@ -2171,6 +2176,7 @@ enum str_id {
 #define STR_BBS_BAD_CALL_EN "Bad call"
 #define STR_BBS_MY_CALL_IS_NOT_EN "My Call is not an AX.25 call (1-6 letters, digits)"
 #define STR_BBS_SURE_EN "SURE?"
+#define STR_BBS_SKIPPED_NOT_KEPT_EN "%s: %u skipped, %u not kept"
 #define STR_HOME_TEST_NO_CODE_PICKED_EN "TEST: no code picked"
 #define STR_HOME_TEST_STILL_SENDING_EN "TEST: still sending"
 #define STR_HOME_DTMF_GOES_OUT_IN_EN "DTMF goes out in the clear: anyone listening can copy and replay it.\nNot for locks, garage doors, alarms or anything that must be safe."
@@ -2971,6 +2977,7 @@ static const char *const lang_key_names[STR_N] = {
     "REC_AT_16_KHZ",
     "REC_DELETE_AGAIN_TO_DELETE",
     "REC_STOP",
+    "REC_16_KHZ_MONO_WAV",
     "PIC_OFF",
     "PIC_FAST",
     "PIC_ANY",
@@ -2990,6 +2997,7 @@ static const char *const lang_key_names[STR_N] = {
     "PIC_RX_DATA",
     "PIC_LISTENING_FOR_D_STAR",
     "PIC_CLOSE",
+    "PIC_CALLS_WITH_DATA_GO",
     "DVMEM_CAN_T_TUNE",
     "DVMEM_R1_DV",
     "DVMEM_NEAR_NO_GPS_FIX",
@@ -3354,6 +3362,7 @@ static const char *const lang_key_names[STR_N] = {
     "BBS_BAD_CALL",
     "BBS_MY_CALL_IS_NOT",
     "BBS_SURE",
+    "BBS_SKIPPED_NOT_KEPT",
     "HOME_TEST_NO_CODE_PICKED",
     "HOME_TEST_STILL_SENDING",
     "HOME_DTMF_GOES_OUT_IN",

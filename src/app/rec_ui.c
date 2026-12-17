@@ -257,7 +257,7 @@ void rec_ui_update(void)
         char where[24];
 
         sdp_path(SDP_RECORD, SDP_AT_WRITE, where, sizeof where);
-        lv_snprintf(t, sizeof t, "16 kHz mono WAV in %s. Playback: not yet", where);
+        lv_snprintf(t, sizeof t, tr(STR_REC_16_KHZ_MONO_WAV), where);
     }
     if (strcmp(t, r.note_shown)) {
         strcpy(r.note_shown, t);

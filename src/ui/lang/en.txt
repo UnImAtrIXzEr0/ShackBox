@@ -666,6 +666,7 @@ REC_FREE=Free %s,
 REC_AT_16_KHZ=%s at 16 kHz
 REC_DELETE_AGAIN_TO_DELETE=DELETE again to delete %s
 REC_STOP=STOP
+REC_16_KHZ_MONO_WAV=16 kHz mono WAV in %s. Playback: not yet
 
 # src/app/pic_ui.c
 PIC_OFF=OFF
@@ -687,6 +688,7 @@ PIC_RX_DATA_KEPT=RX %s: %s data, kept
 PIC_RX_DATA=RX %s: %s data
 PIC_LISTENING_FOR_D_STAR=Listening for D-STAR data
 PIC_CLOSE=CLOSE
+PIC_CALLS_WITH_DATA_GO=Calls with data go to %s (D-STAR mode)
 
 # src/app/dvmem_ui.c
 DVMEM_CAN_T_TUNE=%s: can't tune
@@ -1083,6 +1085,7 @@ BBS_NO_CALL=No call
 BBS_BAD_CALL=Bad call
 BBS_MY_CALL_IS_NOT=My Call is not an AX.25 call (1-6 letters, digits)
 BBS_SURE=SURE?
+BBS_SKIPPED_NOT_KEPT=%s: %u skipped, %u not kept
 
 # src/app/home_ui.c
 HOME_TEST_NO_CODE_PICKED=TEST: no code picked
