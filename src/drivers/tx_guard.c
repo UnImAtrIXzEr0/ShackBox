@@ -18,6 +18,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_BUDGET] = "hourly transmit budget used",
     [TXG_TOO_SOON] = "too soon after the last",
     [TXG_REGION] = "radio region not known",
+    [TXG_TEST_FPGA] = "test FPGA, not allowed yet",
 };
 
 const char *tx_guard_why_text(int why)
@@ -442,6 +443,33 @@ void tx_guard_set_ptt_lock(int on)
     ptt_lock = on != 0;
 }
 
+/* the Open705 test FPGA: both 0 at power-on (.bss) and tx_guard_init */
+static volatile uint8_t test_fpga;      /* the radio runs on it */
+static volatile uint8_t test_fpga_ok;   /* the operator allowed transmit on it, this start */
+
+void tx_guard_test_fpga(int running)
+{
+    test_fpga_ok = 0;                   /* asked again every time */
+    test_fpga = running != 0;
+}
+
+int tx_guard_test_fpga_state(void)
+{
+    return !test_fpga ? TXG_FPGA_STOCK : test_fpga_ok ? TXG_FPGA_ALLOWED : TXG_FPGA_REFUSED;
+}
+
+int tx_guard_test_fpga_allow(int yes)
+{
+    if (!yes) {
+        test_fpga_ok = 0;
+        return 0;
+    }
+    if (!test_fpga || st.keyed || st.ptt)
+        return -1;
+    test_fpga_ok = 1;
+    return 0;
+}
+
 int tx_guard_tot_min(void)
 {
     return tot_min;
@@ -496,6 +524,7 @@ int tx_guard_watch(void)
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
 {
     int why = hold != TXG_HOLD_NONE ? TXG_REGION
+              : test_fpga && !test_fpga_ok ? TXG_TEST_FPGA
               : (src == TXG_SRC_MIC || src == TXG_SRC_BT) && ptt_lock ? TXG_PTT_LOCK : tx_guard_latched();
 
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src))
@@ -775,6 +804,7 @@ void tx_guard_init(void)
     radio_jp = TX_GUARD_RADIO_JP;
     region = TX_GUARD_RADIO_JP ? TXG_REGION_JP : TXG_REGION_US;
     hold = TXG_HOLD_NONE;
+    test_fpga = test_fpga_ok = 0;
     note.seq = note.shown = 0;
     note.text[0] = 0;
 }

@@ -40,6 +40,7 @@ enum tx_guard_why {
     TXG_BUDGET,                         /* automatic: its key-ups for this hour used */
     TXG_TOO_SOON,                       /* automatic: nearer its last key-up than its gap */
     TXG_REGION,                         /* the radio's region (E or J) not known: tx_guard_hold */
+    TXG_TEST_FPGA,                      /* on Open705's test FPGA, not allowed: tx_guard_test_fpga */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -201,6 +202,29 @@ int tx_guard_latched(void);
  * off. Console "tx on" and FT8 are not PTTs and are not held by it. */
 int tx_guard_ptt_lock(void);
 void tx_guard_set_ptt_lock(int on);
+
+/* Open705's test FPGA (app/fpga_choice.h): its transmit path is not
+ * checked yet for harmonics and spurs against stock's (Open705's
+ * docs/fpga/PLAN.md steps 10-13), so while the radio runs on it every
+ * keying is refused, TXG_TEST_FPGA, whoever keys, until the operator
+ * allows it on the radio itself (SET > Function > TX on Test FPGA, with a
+ * confirm). Not saved: refused again at every start, and every time the
+ * radio goes onto it. Not a latch: tx_guard_clear leaves it, and no
+ * console or network command allows it. Everything else still holds when
+ * allowed (the band plan, PTT Lock, the SWR trip, the power ceiling).
+ *   tx_guard_test_fpga        the radio runs on it (1) or on stock's (0):
+ *                             app/main.c at start, before the radio runs;
+ *                             the console's "fpga sharc" / "fpga stock".
+ *                             Either way, not allowed (again).
+ *   tx_guard_test_fpga_allow  the operator's answer on the screen: 1
+ *                             allows (0 done; -1 not on the test FPGA, or
+ *                             with the transmitter keyed or the PTT held),
+ *                             0 refuses again (0)
+ * Any task (bytes). */
+enum { TXG_FPGA_STOCK, TXG_FPGA_REFUSED, TXG_FPGA_ALLOWED };
+void tx_guard_test_fpga(int running);
+int tx_guard_test_fpga_allow(int yes);
+int tx_guard_test_fpga_state(void);     /* TXG_FPGA_* */
 
 /* The transmit owner's heartbeat. The radio task beats at every poll
  * (radio.c tx_poll, about every 10 ms, and inside tx_on); the watchdog's
