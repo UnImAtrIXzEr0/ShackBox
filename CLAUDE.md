@@ -756,6 +756,26 @@ Licensing and release:
   skimmer; (7) Olivia; (8) WEFAX; (9) MSK144 and JT65/JT9; (10) 9600 baud
   packet (then AIS and 9600 satellite telemetry), after DSP work.
 
+- Programming software: CHIRP, RT Systems, CS-705 (added 2026-12-17,
+  Bruce's request). Let users program ShackBox's memories and scan lists
+  from the usual PC tools. Two ways, card first:
+  (1) Card files: import and export CHIRP's CSV and stock's memory CSV
+  (the format CS-705 and the stock radio write to the SD card) on the
+  MEMORY page, so a list made in CHIRP or CS-705 is just copied to the
+  card; also the scanner's channel lists. Formats from their public
+  descriptions and from files the user makes, never from GPL code (CHIRP
+  is GPL: never read its source; its CSV columns are documented and
+  visible in any exported file).
+  (2) Live over USB, later: a CI-V serial port next to the console
+  (Icom's published CI-V command reference: protocol facts only), with
+  memory read/write, frequency and mode, so CHIRP's IC-705 driver, RT
+  Systems, and also wfview, logging programs and WSJT-X rig control can
+  talk to the radio. Part of the stock parity item (CI-V); needs the USB
+  port to show a second serial port, so check how the console and a
+  CI-V port share the USB link. Test against CHIRP and wfview as programs
+  (black box), never their code.
+  Writes from the PC never change the transmit switch, power cap or band
+  limits.
 - Scanner mode for public safety listening (added 2026-12-17, Bruce's
   request): receive only. The 705 receives 30-200 MHz and 400-470 MHz, so
   VHF high (150-174) and UHF (450-470) systems are in reach; 700/800 MHz
