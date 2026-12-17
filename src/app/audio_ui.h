@@ -22,7 +22,9 @@
  *          rising zero crossing
  *   NOTCH  the receiver's auto notch (radio_want_notch, the 00 40 dd 06
  *          word's 0x10), in LSB, USB, AM and FM; as the FUNCTION popup's
- * The page sends the radio nothing else. */
+ * The page sends the radio nothing else. Its pictures and audio copies
+ * (about 155 kB) are taken from the heap when it opens and given back when
+ * it closes (page_mem.h); refused, the page says so and draws nothing. */
 #ifndef AUDIO_UI_H
 #define AUDIO_UI_H
 

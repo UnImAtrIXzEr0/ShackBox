@@ -178,7 +178,7 @@ void psk_ui_dial(int steps)
 
 void psk_ui_closed(void)
 {
-    r.p.root = 0;
+    dig_page_closed(&r.p);       /* the waterfall's pixels given back */
     dig_rx_off();
 }
 
