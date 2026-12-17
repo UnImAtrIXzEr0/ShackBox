@@ -785,6 +785,7 @@ PIC_RX_DATA=受信 %s: %s データ
 PIC_LISTENING_FOR_D_STAR=D-STARデータ待ち受け中
 PIC_CLOSE=閉じる
 PIC_CALLS_WITH_DATA_GO=データ付きの呼出は %s へ (D-STARモード)
+DVMEM_RPT_SEE_CARD_MD=%s: 行の書き方は docs/card.md
 
 # src/app/dvmem_ui.c
 DVMEM_CAN_T_TUNE=%s: 同調できません
@@ -940,6 +941,7 @@ DVM_SYNCS_FICH_BAD_OF=同期 %lu、FICH 不良 %lu/%lu、音声 不良 %lu/%lu
 DVM_SYNCS_UNITS_LDUS_LC=同期 %lu、ユニット %lu、LDU %lu、LC不良 %lu、欠落 %lu
 DVM_FRAMES_LICH_BAD_SACCH=フレーム %lu、LICH不良 %lu、SACCH %lu、FACCH1 %lu、欠落 %lu
 DVM_SYNCS_LSFS_STREAM_FRAMES=同期 %lu、LSF %lu、フレーム 不良 %lu/%lu
+DTMF_NO_DECODER_KEPT_IN=受信用DTMFデコーダなし。%s に保存
 
 # src/app/dtmf_ui.c
 DTMF_DEL=削除
@@ -1183,6 +1185,8 @@ BBS_BAD_CALL=コール不正
 BBS_MY_CALL_IS_NOT=自局コールがAX.25形式でない (英数字1-6文字)
 BBS_SURE=本当に?
 BBS_SKIPPED_NOT_KEPT=%s: スキップ %u、未保存 %u
+HOME_READING_FILE=%s を読み込み中 ...
+HOME_NO_FILE=カードに %s がありません (docs/HOME_AUTOMATION.md)
 
 # src/app/home_ui.c
 HOME_TEST_NO_CODE_PICKED=テスト: コード未選択
@@ -1199,6 +1203,7 @@ HOME_LAST_NOTHING_YET=最後: まだなし
 HOME_ON=ON
 HOME_HEARD_WRONG_PINS=受信: %s    PIN誤り: %d
 HOME_HEARD=受信: %s
+DMM_LOG_ON=記録中  %s\\%s  %lu 行%s
 
 # src/app/dmm_ui.c
 DMM_HI_NO_READING_TO=HI: 基準となる値がありません
@@ -1411,6 +1416,7 @@ SAT_NO_POSITION=この衛星の軌道要素では位置が出ません (落下?)
 SAT_TRACK_NO_DOWNLINK=TRACK: %s にこの衛星のダウンリンクなし
 SAT_TRACK_WAITING=TRACK: パスを待っています
 SAT_TRACK_OUT_OF_BAND=TRACK: ダウンリンクが受信範囲外です
+POTA_NO_SPOT_FILE=カードに %s\\%s がありません
 
 # src/app/pota_ui.c
 POTA_SPOT_GONE=スポットがリストから消えました: もう一度タッチ
@@ -1502,6 +1508,8 @@ SCOUTRUN_STOPPED_TUNED_AWAY=停止: 周波数変更
 REPLAY_OFF=OFF
 REPLAY_S_NO_ROOM=%d 秒: 容量不足
 REPLAY_S=%d 秒
+FOX_TRACK_LINES=%s\\%s: %u 行%s
+FOX_RUN_HINT=RUN: 毎秒1回の測定を地図と %s へ。受信のみ。
 
 # src/app/fox_ui.c
 FOX_STILL_WRITING=FOX: 前回の軌跡を\nカードに書込中
