@@ -36,6 +36,7 @@
 #define SDP_LOG2        "LOG2.TXT"
 #define SDP_LOG3        "LOG3.TXT"
 #define MEM_FILE        "MEMORY.CSV"    /* memory.c */
+#define CHIRP_FILE      "CHIRP.CSV"     /* chirp_file.c: MENU > MEMORY's CHIRP import and export, private */
 #define MPAD_FILE       "MPAD.CSV"      /* mpad.c */
 #define DTMF_FILE       "DTMF.CSV"      /* dtmf.c */
 #define HOME_FILE       "HOME.CSV"      /* home.c */

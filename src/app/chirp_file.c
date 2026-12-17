@@ -44,7 +44,7 @@ uint32_t chirp_file_dir(void)
 
 const char *chirp_file_path(void)
 {
-    return "\\IC-705\\" CHIRP_FILE;
+    return SDP_IN_OLD(CHIRP_FILE);
 }
 
 /* ------------------------------------------------------------ the GUI task */

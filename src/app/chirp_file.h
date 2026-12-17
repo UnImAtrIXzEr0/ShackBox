@@ -22,8 +22,8 @@
 #define CHIRP_FILE_H
 
 #include "chirp_csv.h"
+#include "sd_paths.h"                  /* CHIRP_FILE */
 
-#define CHIRP_FILE      "CHIRP.CSV"
 #define CHIRP_FILE_MAX  (256 * 1024)    /* a bigger file is not read */
 #define CHIRP_FIRST     3               /* the skipped rows' reasons kept */
 
