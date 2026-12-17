@@ -1894,7 +1894,7 @@ static void setup_call(void)
 }
 
 /* a few seconds of a message at the bottom of the screen */
-static void toast(const char *text)
+void radio_ui_toast(const char *text)
 {
     lv_obj_t *l = ui_text(lv_layer_top(), &ui_font_semi_14, UI_FG, text);
 
@@ -1929,7 +1929,7 @@ int radio_ui_layout(const char *text, char *result, int size)
     if (!scr) {
         format(result, size, "%s: %s; the layout shown stays", name, err);
         LOGW("layout: %s", result);
-        toast(result);
+        radio_ui_toast(result);
         return -1;
     }
     if (screen) {
