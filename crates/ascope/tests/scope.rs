@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used)]
 use ascope::{Config, Scope};
 use std::f64::consts::PI;
 
