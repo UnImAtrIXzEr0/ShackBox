@@ -50,6 +50,12 @@ named) or a shot could not be written.
 DIGITAL, FT8, DMM (and back to DIGITAL on its row), CLOCK, SET, SET >
 Display and SET > Time Set.
 
+`sim/scripts/scanner.txt` works SCAN > SCANNER (docs/SCANNER.md):
+`sim/card/IC-705/SCANNER.CSV` (made-up channels, one bad line) read and
+scanned, a signal received and logged, a P25 call with its IDs, one
+flagged encrypted and skipped, a group turned off, a lockout, the chip on
+the main screen and any key stopping it.
+
 `sim/scripts/chirp.txt` works MENU > MEMORY's CHIRP panel: IMPORT of
 `sim/card/IC-705/CHIRP.CSV` (its confirm and summary), then EXPORT, which
 asks before it replaces the file (docs/CHIRP.md).
@@ -88,6 +94,8 @@ pictures every time.
 | `detect CODE HZ [SHIFT]` | what the made-up mode detector answers for each six seconds it runs (SET > Function > Mode Labels on Scope): `include/shackbox_detect.h`'s code (2 CW, 3 RTTY, 4 AFSK, 5 Hell, 6 FT8, 8 PSK31, 9 WSPR, 10 PSK63, 11 SSTV; 0 noise; -1 none), the signal's audio Hz (the lower tone), RTTY's shift. The real detector is not in the simulator: it does not look at the audio |
 | `sub E\|J\|none` | the sub-CPU's region letter (and the EEPROM tag's), before 1 s (first in a script): `J` a Japanese radio, `none` it never reports (transmit held, app/radio_region.h); `E` by default |
 | `fox LAT LON`, `fox off` | a hidden transmitter at LAT LON (degrees) on the frequency tuned now (within 5 kHz), for MENU > DIGITAL > FOX: the S-meter and the scope from the GPS's distance to it (S9+40 at 10 m, 20 dB less a decade, +-3 dB; 20 dB less with ATT, and the RF gain's cut) |
+| `busy HZ [HZ ...]`, `busy none`, `busy all` | the squelch open only on those frequencies (Hz, as tuned), on none, or everywhere (the default: the made-up radio's squelch is always open) |
+| `dvcall SRC DST [group] [crypt]`, `dvcall off` | a digital call (P25) being received while the radio is in a digital mode with its squelch open: its IDs, to a talkgroup, flagged encrypted; for SCAN > SCANNER and the call display |
 | `gps off`, `gps on` | the GPS switched off (no fix, no time) and on again |
 | `ptt` | the microphone's PTT pressed (PTT Lock off): tx_guard answers as on the radio, and its note shows (with SET > Function > Transmit OFF: "transmit is off"); nothing transmits |
 | `echo TEXT` | TEXT on stdout |

@@ -398,3 +398,15 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   30 kHz-199.999999 MHz and 400-470 MHz, the IC-705's published receive
   range (Icom's specification), as a stand-in for the firmware's
   `radio_can_tune`.
+
+## Scanner (`src/app/scanner.c`, `src/tests/test_scanner.c`, `sim/card/IC-705/SCANNER.CSV`)
+
+- **The format** (SCANNER.CSV, SCANLOG.CSV): ours, documented in
+  docs/SCANNER.md; the scan's behaviour (priority, hold, lockout, carrier
+  skip, resume delay) is the common idea of a conventional scanner, written
+  from that description. No scanner or trunking project's code (OP25, DSD,
+  SDRTrunk, trunk-recorder, CHIRP: GPL) was read.
+- **Fixtures**: the frequencies, names and IDs in the test and the
+  simulator's list are made up by hand; no agency's real channels and no
+  RadioReference data.
+- **Licence:** ours, MIT.
