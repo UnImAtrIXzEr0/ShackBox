@@ -12,7 +12,8 @@
 
 #define RETRY pdMS_TO_TICKS(10000)      /* a card that failed: tried again after this */
 
-/* under the critical section */
+/* under the critical section (no interrupt touches them: the long
+ * reads, the count and the dupe check, only hold the other tasks) */
 static struct pota_log list;            /* the contacts kept: the day's, and new ones */
 static struct {
     struct pota_qso q;
@@ -86,9 +87,9 @@ int pota_card_count(int prog, const char *ref, uint32_t date)
 {
     int n;
 
-    taskENTER_CRITICAL();
+    vTaskSuspendAll();                  /* long: tasks held, interrupts left on */
     n = pota_count(&list, prog, ref, date);
-    taskEXIT_CRITICAL();
+    xTaskResumeAll();
     return n;
 }
 
@@ -96,9 +97,9 @@ int pota_card_dupe(int prog, const struct pota_qso *q)
 {
     int d;
 
-    taskENTER_CRITICAL();
+    vTaskSuspendAll();
     d = pota_is_dupe(&list, prog, q);
-    taskEXIT_CRITICAL();
+    xTaskResumeAll();
     return d;
 }
 
