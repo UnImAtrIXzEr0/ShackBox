@@ -748,6 +748,29 @@ static int shape_bit(int mode)
 static int filter_popup_mode = -1;      /* the mode the open FILTER popup is for */
 static struct ui_filter_more filter_more;
 
+void radio_ui_filter_text(char *out, int size)
+{
+    int mode = radio.mode, f = filter_now(), n;
+    struct settings s;
+
+    if (!radio.rx || mode < 0 || mode >= RADIO_MODES || f < 0) {
+        format(out, size, "no filter (%s)", radio.rx && mode >= 0 && mode < RADIO_MODES ? mode_names[mode] : "-");
+        return;
+    }
+    settings_get(&s);
+    n = format(out, size, "%s FIL%d:", mode_names[mode], f + 1);
+    for (int i = 0; i < 3 && n < size; i++)
+        n += format(out + n, size - n, " %s%s", bw_text(filter_width(mode, i)),
+                    mode < FILP_MODES && radio_fil_preset[mode][i] ? "*" : "");
+    if (n < size)
+        n += format(out + n, size - n, " | %s | PBT %s%d", !shape_bit(mode) ? "-"
+                    : radio_shape_of(mode) == PASSBAND_SOFT ? "SOFT" : "SHARP",
+                    radio_pbt[mode] > 0 ? "+" : "", radio_pbt_ok(mode) ? radio_pbt[mode] : 0);
+    if (n < size && mode < FILP_MODES)
+        format(out + n, size - n, " | kept %d %d %d %s%d", s.fil_preset[mode][0], s.fil_preset[mode][1],
+               s.fil_preset[mode][2], s.pbt[mode] > 0 ? "+" : "", s.pbt[mode]);
+}
+
 /* the FILTER popup: the current filter @f set to preset @p, kept (0, the
  * stock filter, when that is as wide) and sent */
 static void preset_chosen(int f, int p)

@@ -50,6 +50,11 @@ named) or a shot could not be written.
 DIGITAL, FT8, DMM (and back to DIGITAL on its row), CLOCK, SET, SET >
 Display and SET > Time Set.
 
+`sim/scripts/filters.txt` works the FILTER popup (presets, SHAPE), the
+PBT dial and the filter chip in USB, AM and FM; `python3
+tools/test_sim_filters.py` runs it and checks the console's `filter`
+lines after each step (the simulator built first).
+
 ## Scripts
 
 One command a line; `#` starts a comment. The radio's time only moves on
