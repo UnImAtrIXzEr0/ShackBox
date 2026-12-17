@@ -281,6 +281,7 @@ static library for the radio's Cortex-A9.
 | `wspr` | WSPR encoder and receiver (Fano decoder) | **PC-TESTED**; transmit **TX LOCKED** |
 | `cw` | Morse keyer (WPM, Farnsworth, weight, PTT hold) and adaptive decoder | **PC-TESTED** |
 | `rtty` | ITA2 Baudot, FSK decoder and modulator | **PC-TESTED** |
+| `navtex` | NAVTEX receive (SITOR-B: CCIR 476 FEC, 100 baud, 170 Hz shift): demodulator with AFC, DX/RX time-diversity repair, phasing sync, ZCZC/NNNN messages, repeat list, station/kind filter | **PC-TESTED** on synthetic audio only, **RX ONLY** |
 | `aprs` | AFSK 1200 modem, HDLC, AX.25, APRS parsing, station table, SmartBeaconing, digipeater, radar and map geometry, web-map JSON | **PC-TESTED** |
 | `ax25link`, `bbs` | AX.25 connected mode (several links at once, modulo 128 optional) and the personal mailbox | **PC-TESTED** |
 | `hell` | Feld Hell, FM Hell (FSK), full-resolution Hell receive | **PC-TESTED** |
@@ -339,7 +340,8 @@ operator against effort; MIT-compatible specifications only):
 1. More SSTV modes: PD120/PD90/PD180 (used for ISS events), Scottie S1/S2/DX,
    Robot 36/72.
 2. PSK31/63/125.
-3. NAVTEX (SITOR-B), reusing the RTTY demodulator.
+3. NAVTEX (SITOR-B): the receiver is in the library (`crates/navtex`, PC-tested on
+   synthetic audio); the radio's page is on the firmware's navtex branch.
 4. POCSAG paging (for example DAPNET on 439.9875 MHz).
 5. IL2P and FX.25 error correction on the packet and APRS stack.
 6. A CW skimmer: every CW signal in the passband at once.

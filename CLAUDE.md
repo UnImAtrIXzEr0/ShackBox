@@ -294,6 +294,17 @@ Done (phase 1 start), PC-tested only:
   `c/rtty_mode.c`, transmit only). Tested on synthetic audio only (see
   README for the noise figures); no real recordings, nothing on air. Not
   done: the SSB audio tap, the screen, auto-tune, RTTY contest logging.
+- `crates/navtex` + `shackbox_navtex.h` (`sbx_navtex_*`): NAVTEX receive
+  (SITOR-B / CCIR 476 Mode B FEC, 100 baud, 170 Hz shift; ITU-R M.476-5,
+  M.540-2). 7-unit code table typed from M.476-5 Tables 1-2; FSK
+  demodulator (8/12/16 kHz, any centre, +-60 Hz AFC, Gardner timing once
+  phased); phasing sync in both polarities and late entry; DX/RX repair,
+  '*' when both copies are mutilated; ZCZC B1B2B3B4 ... NNNN messages,
+  printed only with a clean header, repeats marked (00 never); filter with
+  A, B, D, L and 00 never hidden. IMO subject names are from memory,
+  unchecked. Tested only on a test-only encoder's audio (tests/rx.rs): text CER
+  0% at 4 dB, 0.06% at 3 dB, 0.95% at 2 dB, 16% at 0 dB (SNR in 500 Hz). No real
+  NAVTEX recording available; nothing tested on air. Receive only.
 - `crates/vara` + `shackbox_vara_rx.h`: receive-only VARA HF monitor
   (never transmits or connects), a Rust port of vara-by-ear's method (MIT):
   bursts reported, VARA's two seeds learned from the signal (incremental
