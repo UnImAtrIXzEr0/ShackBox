@@ -15,8 +15,10 @@ static uint8_t snap[CARD] __attribute__((aligned(4)));
 
 /* the card: writes counted; failing from the @fail_at-th on (0: never);
  * each moving the clock on @write_ms; after @cut_at writes the image is
- * copied to snap[] as it is then (the power cut there) */
-static int writes, fail_at, write_ms, cut_at, cut_done;
+ * copied to snap[] as it is then (the power cut there); the write after
+ * one to sector @fail_after failing, once (0: none; 0 again when it has) */
+static int writes, fail_at, write_ms, cut_at, cut_done, fail_next;
+static uint32_t fail_after;
 
 int sd_read(uint32_t sector, uint32_t count, void *buffer)
 {
@@ -31,6 +33,13 @@ int sd_write(uint32_t sector, uint32_t count, const void *buffer)
     writes++;
     if (fail_at && writes >= fail_at)
         return E_CARD;
+    if (fail_next) {
+        fail_next = 0;
+        fail_after = 0, fail_next = 0;
+        return E_CARD;
+    }
+    if (fail_after && sector <= fail_after && sector + count > fail_after)
+        fail_next = 1;
     if (sector + count > CARD / 512)
         return E_CARD;
     host_ticks += write_ms * TICKS_PER_MS;
@@ -248,6 +257,30 @@ int main(void)
             CHECK_EQ(b, a + 1);
         }
         CHECK_EQ(count(file, "rotation line 000000,"), 0);
+    }
+
+    /* a rotation whose delete of the oldest file meets a card error as
+     * its clusters are given back: the file is gone, so rotated all the
+     * same and the card log goes on (not stopped), the W line in it */
+    {
+        char n83[11];
+        uint32_t lba;
+        int index, found;
+
+        name83(log_card_names[LOG_CARD_FILES - 1], n83);
+        CHECK_EQ(dir_slot(ic705_dir, n83, &lba, &index, &found), 0);
+        CHECK(found);
+        c.size_known = 1, c.size = LOG_CARD_FILE_MAX - 10;     /* the next batch rotates */
+        LOGI("the rotation not freed");
+        fail_after = lba;
+        log_card_save_all(10000);
+        CHECK(!fail_after);                                     /* it failed */
+        fail_after = 0, fail_next = 0;
+        CHECK_EQ(c.stopped, 0);
+        read_file("LOG.TXT");
+        CHECK_EQ(count(file, "the rotation not freed\n"), 1);
+        CHECK_EQ(count(file, "old space not freed; run a disk check"), 1);
+        CHECK_EQ(read_file("LOG4.TXT"), -1);
     }
 
     /* a power cut at every write of one batch, with a rotation in it:

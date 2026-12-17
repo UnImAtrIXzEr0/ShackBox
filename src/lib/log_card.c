@@ -37,7 +37,7 @@ static void stop(int r, const char *why)
  * directory sector: a power cut in between leaves every file whole. */
 static int rotate(void)
 {
-    int r = fat_delete(ic705_dir, log_card_names[LOG_CARD_FILES - 1]);
+    int r = fat_done(fat_delete(ic705_dir, log_card_names[LOG_CARD_FILES - 1]));
 
     if (r && r != E_NOFILE)
         return r;
