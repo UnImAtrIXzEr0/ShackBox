@@ -158,7 +158,7 @@ def main():
         for name in ("EEPR705.BIN", "EEPR706.BIN", "EEPROM.TXT", "EECHECK.TXT", "A261216.BIN", "B270101.BIN",
                      "SETTINGS.BIN", "SETTINGS.BAK", "SETBAK.BIN", "WIFI.TXT", "RADIO.LOG", "DMM/0001.CSV",
                      "LOG/N0CALL.ADI", "FT8.ADIF", "REC/0001.WAV", "SSTV/0001.BMP", "NAVTEX/OA01.TXT", "BBS/MAIL.TXT", "MEMORY.CSV",
-                     "CALLLOG.BIN"):
+                     "CALLLOG.BIN", "SAT/TLE.TXT", "SAT/SATS.TXT"):
             f = write(root / "p" / name, b"mine")
             refused(good + [(name, f, True)], name, "private")
             refused(good + [("tools/" + name, f, False)], "tools/" + name, "private")

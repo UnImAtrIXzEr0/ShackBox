@@ -71,6 +71,7 @@
 #include "ui_cmd.h"
 #include "world_feed.h"
 #include "world_file.h"
+#include "sat_trk.h"
 #include "wspr_rx.h"
 #include "call_rx.h"
 #include "../modes/dstar.h"
@@ -168,6 +169,7 @@ static void card_poll(void)
     home_card_poll();
     dmm_poll();
     world_file_poll();
+    sat_file_poll();
 }
 
 /* ------------------------------------------------------------ the loop */

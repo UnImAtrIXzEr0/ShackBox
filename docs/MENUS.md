@@ -122,6 +122,8 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | HOME | 9 | bottom right | DIGITAL | |
 | CLOCK | 10 | bottom right | the radio (straight back, by design) | |
 | DMM | 11 | bottom right | DIGITAL; a picked alarm limit let go first | |
+| NAVTEX | 12 | bottom right | DIGITAL | receive only |
+| SAT | 13 | bottom right | DIGITAL; TRACK goes off with the page | receive only: no uplink, no transmit (docs/SAT.md) |
 
 ## Keys on the radio's screen
 

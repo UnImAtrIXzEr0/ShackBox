@@ -278,3 +278,39 @@ from at run time (SHARP and SOFT shapes).
   before; `design.py --check` holds the tool to them.
 - **Not used:** any other receiver's filter tables or code (UHSDR/mcHF, GPL,
   was surveyed from its user documentation only, for the list of features).
+
+## Satellites (`src/app/sat_*.c`, `docs/sat/SATS.TXT`, `sim/card/IC-705/SAT/`)
+
+- **SGP4/SDP4** (`sat_sgp4.c`): a C port of ShackBox's own Rust crate
+  `crates/sat` (MIT), which was written from the published equations:
+  F. R. Hoots and R. L. Roehrich, *Models for Propagation of NORAD Element
+  Sets*, Spacetrack Report No. 3 (1980, US government work), and D. A.
+  Vallado, P. Crawford, R. Hujsak and T. S. Kelso, *Revisiting Spacetrack
+  Report #3*, AIAA 2006-6753. Vallado's own code was not read. Constants:
+  WGS-72 (the model's own), WGS-84 for the observer (NIMA TR8350.2), the
+  IAU 1982 sidereal time, c = 299792.458 km/s.
+- **Double maths** (`sat_math.c`): our own. The argument reduction's
+  split of pi/2 into three parts (PIO2_1, PIO2_2, PIO2_2T) uses the values
+  published in fdlibm's `e_rem_pio2.c` (Sun Microsystems, freely
+  redistributable with its notice; the numbers only, not its code), and the
+  cube root's first guess the well-known exponent-third bit trick.
+- **Test vectors** (`src/tests/data/sat/SGP4-VER.TLE`, `tcppver.out`):
+  the verification element sets and reference states published with Vallado
+  et al. 2006 (CelesTrak), as copied inside the MIT-licensed python-sgp4
+  2.27 package (the two data files only; none of its code used). Test data,
+  not shipped.
+- **Reference passes** (`src/tests/data/sat/passes_ref.txt`): computed by
+  ShackBox's library (`crates/sat/tests/ref_passes.py`, NumPy, its own
+  frame and a one-second scan); not shipped.
+- **Example downlinks** (`docs/sat/SATS.TXT`, also the simulator's card):
+  facts from AMSAT's FM Satellite Frequency Summary (updated 2026-11-15)
+  and Linear Satellite Frequency Summary (updated 2026-10-31), amsat.org,
+  read 2026-12-16; ISS 145.800 FM (ARISS) from the same FM page. Marked in
+  the file as examples, to be checked before use.
+- **Element sets for the simulator** (`sim/card/IC-705/SAT/TLE.TXT`):
+  eight satellites from CelesTrak's "Amateur Radio" group, fetched
+  2026-12-16 (orbital elements from the US Space Force's public catalogue,
+  redistributed by CelesTrak); the NORAD numbers in SATS.TXT were checked
+  against it. Stale within weeks: for the simulator's screenshots only.
+  The release does not ship it (`SAT` is a private folder in
+  `tools/release.py`).

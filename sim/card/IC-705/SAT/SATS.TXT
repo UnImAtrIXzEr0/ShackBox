@@ -1,0 +1,32 @@
+# SATS.TXT: the satellites MENU > DIGITAL > SAT lists, and their downlinks.
+# Copy to the card as \IC-705\SAT\SATS.TXT, beside TLE.TXT (element sets,
+# e.g. CelesTrak's "Amateur Radio" group in its TLE format). Receive only.
+#
+# EXAMPLE FREQUENCIES. Taken from AMSAT's public frequency summaries,
+# read 2026-12-16:
+#   FM:     https://www.amsat.org/fm-satellite-frequency-summary/      (page updated 2026-11-15)
+#   Linear: https://www.amsat.org/linear-satellite-frequency-summary/  (page updated 2026-10-31)
+# ISS 145.800 FM: the ARISS voice and SSTV downlink, listed on the same FM page.
+# Satellites fail, change modes and are switched off: check AMSAT's status
+# pages before relying on a line here. NORAD numbers as in CelesTrak's
+# amateur element sets of 2026-12-16.
+# A linear transponder's line is the middle of its downlink passband; tune
+# across it (TRACK follows the dial). Nothing here is an uplink: the radio
+# does not transmit from this page.
+#
+# NORAD  downlink MHz  mode  name (15 characters shown)
+25544    437.800       FM    ISS rptr
+25544    145.800       FM    ISS voice
+27607    436.795       FM    SO-50
+# AO-91: AMSAT asks that it not be used in eclipse (its battery)
+43017    145.960       FM    AO-91
+# PO-101: AMSAT's page says it "seems to be dying"
+43678    145.900       FM    PO-101
+# RS-44: 435.610-435.670 inverting, CW beacon 435.605
+44909    435.640       USB   RS-44
+# FO-29: 435.800-435.900, beacon 435.795
+24278    435.850       USB   FO-29
+# AO-7 mode B: 145.925-145.975, in sunlight only
+07530    145.950       USB   AO-7
+# AO-73: 145.950-145.970; its transponder's schedule: see AMSAT's status page
+39444    145.960       USB   AO-73
