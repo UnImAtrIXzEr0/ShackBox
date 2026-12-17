@@ -623,7 +623,7 @@ static void save(void)
     taskENTER_CRITICAL();
     pictures = st.pictures;
     taskEXIT_CRITICAL();
-    r = fat_write(sstv_dir, name, pic, SSTV_BMP_BYTES, date, time);
+    r = fat_done(fat_write(sstv_dir, name, pic, SSTV_BMP_BYTES, date, time));
     xSemaphoreGive(lock);
     if (r) {
         note(r, r == E_DIRFULL ? "The SSTV folder is full" : "%s not written", name);

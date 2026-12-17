@@ -1,35 +1,45 @@
 /* navtex_rx.c on a FAT16 card image in RAM: a message heard is kept and
  * (AUTO SAVE) written to \IC-705\NAVTEX\B1B2B3B4.TXT, the folder made;
  * a name taken gets a letter; a repeat is counted, not kept; SAVE of one
- * saved says so; with no card nothing is tried again and again */
+ * saved says so; with no card nothing is tried again and again; on a
+ * FAT32 card a card error after the file's entry is written (E_NOTFREED):
+ * saved */
 #include <stdio.h>
 #include <stdlib.h>
 #include "rtos.h"
 #include "../fs/fat.c"
+#include "fat_fail.h"
 #include "../app/recfile.c"
 #include "../app/navtex_msg.c"
 #include "../app/navtex_rx.c"
 
 struct gps_state gps;
 
-static uint8_t image[16 << 20];
+static uint8_t image[66000 << 10];      /* FAT32's; FAT16's is 16 MB */
+static long image_size;
 static uint8_t zeros[64 * 512] __attribute__((aligned(4)));
 static uint8_t got[8192];
 
-static void make_card(void)
+static void make_card32(int fat32)
 {
     uint32_t cluster, size;
     FILE *fp;
 
-    if (system("rm -f nx.img; mkfs.vfat -C -F 16 nx.img 16384 >/dev/null") ||
+    image_size = fat32 ? 66000 << 10 : 16 << 20;
+    if (system(fat32 ? "rm -f nx.img; mkfs.vfat -C -F 32 -s 1 nx.img 66000 >/dev/null" :
+                       "rm -f nx.img; mkfs.vfat -C -F 16 nx.img 16384 >/dev/null") ||
         !(fp = fopen("nx.img", "rb"))) {
         CHECK(!"mkfs.vfat made an image");
         exit(1);
     }
-    CHECK_EQ(fread(image, 1, sizeof image, fp), sizeof image);
+    CHECK_EQ(fread(image, 1, image_size, fp), image_size);
     fclose(fp);
-    host_card(image, sizeof image);
+    host_card(image, image_size);
     CHECK_EQ(fat_mount(), 0);
+    if (fat32) {
+        CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &ic705_dir), 0);
+        return;
+    }
     CHECK_EQ(fat_write(0, "IC-705", zeros, 512 * v.spc, 0x5B87, 0), 0);
     for (uint32_t i = 0; i < v.root_sectors * 512; i += 32) {
         uint8_t *e = image + v.root_lba * 512 + i;
@@ -42,6 +52,11 @@ static void make_card(void)
     cache_valid = 0;
     CHECK_EQ(fat_find_in(0, "IC-705", 1, &cluster, &size), 0);
     ic705_dir = cluster;
+}
+
+static void make_card(void)
+{
+    make_card32(0);
 }
 
 static void heard(const char *id, int repeat, const char *text)
@@ -169,6 +184,32 @@ int main(void)
     navtex_rx_status(&s);
     CHECK_EQ(s.error, E_NOCARD);
     CHECK(!s.busy);
+
+    /* FAT32: a card error after a new file's entry is written (the
+     * FSInfo sector's): written, so saved, not "not written" */
+    make_card32(1);
+    CHECK(v.fat32);
+    dir_of = 0;
+    heard("OA03", 0, "ICE");
+    navtex_rx_poll();
+    CHECK(file("OA03.TXT") > 0);
+    {
+        uint32_t d, size;
+
+        CHECK_EQ(fat_find_in(ic705_dir, NAVTEX_DIR, 1, &d, &size), 0);
+        CHECK(!fail_freeing(d, "OA04.TXT"));
+    }
+    host_text_clear();
+    heard("OA04", 0, "FOG");
+    navtex_rx_poll();
+    CHECK(host_card_failed());
+    navtex_rx_status(&s);
+    CHECK_EQ(s.error, 0);
+    CHECK_STR(s.note, "Saved OA04.TXT");
+    CHECK(host_text_has("old space not freed; run a disk check"));
+    CHECK(file("OA04.TXT") > 0);
+    CHECK(has("FOG"));
+    host_card_fail_after(0, 0);
 
     navtex_rx_clear();
     navtex_rx_status(&s);

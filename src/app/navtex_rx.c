@@ -212,7 +212,7 @@ static int save(uint32_t id, int asked)
         if (fat_find_in(dir, name, 0, &cluster, &size))
             break;                      /* not there: this name */
     }
-    r = fat_write(dir, name, (const uint8_t *)file_buf, (uint32_t)len, date, time);
+    r = fat_done(fat_write(dir, name, (const uint8_t *)file_buf, (uint32_t)len, date, time));
     if (r) {
         note(r, r == E_DIRFULL ? "The NAVTEX folder is full" : "%s not written", name);
         return r;
