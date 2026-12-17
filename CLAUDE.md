@@ -507,6 +507,13 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   power cut mid-write (the file still readable), no secret strings. Then
   on the radio: hang it, pull the battery, read the file. Shown on the
   site as Fixing.
+  Status (2026-12-16 night): built on firmware branch sd-log (13 commits,
+  64958 checks, 0 failed; card-sdlog): LOG.TXT + LOG1..3 (256 KiB each),
+  E/W at once, previous run's ring kept if sound and written by BOOT.BIN at
+  start, writes time out (1.5 s) and a card error only stops the file log,
+  registered passwords masked and no touch lines while a password keyboard
+  is open. Also found and fixed: sd.c's poll limit counted for the whole
+  run (all waits would fail after hours). NOT radio-tested yet.
 
 - DSB and ISB (added 2026-12-15, Bruce's request): double sideband with
   suppressed carrier (AM without the carrier), and independent sideband with
@@ -833,6 +840,16 @@ priority, before the public announcement:
    makes the restart work).
 5. A host or simulator test for each timeout path; then confirm on the
    radio: hang, no battery pull, ShackBox starts.
+Status (2026-12-16 night, branch sd-log): every start-up wait surveyed;
+the one unbounded one (Wi-Fi sl_Start waiting forever) now has a 10 s limit
+and an error. The sub-CPU was never reset (SCRES, P10_7): it stays powered
+with the radio off and its loader can sit in a loop only a reset clears,
+the best fit for "only a battery pull helps"; it is now reset at every
+start as stock does (on by default, from docs/ic705/SUBCPU_UPDATE.md).
+Start failures (DSP, sub-CPU) now show on screen. The RZ/A1H watchdog is
+built but OFF by default (`wdt on`); its register addresses are unchecked
+against the manual, and a watchdog reset starts the stock firmware (the
+hook only starts ShackBox after a POWER press). NOT radio-tested.
 
 ## Release must-pass (before ShackBox goes public)
 
