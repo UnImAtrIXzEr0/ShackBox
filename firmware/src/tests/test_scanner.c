@@ -10,6 +10,7 @@
 #include "host.h"
 #include "lib.h"
 #include "radio.h"
+#include "settings.h"
 #include "../fs/fat.c"
 #include "../app/scanner.c"
 #include "../app/scanner_log.c"
@@ -825,6 +826,41 @@ static void test_saved(void)
     }
 }
 
+/* the settings' bytes (settings.h scan_*) and scanner_saved, both ways:
+ * the scanner's groups and lockouts through SETTINGS.BIN and back */
+static void test_saved_settings(void)
+{
+    struct settings set;
+    struct scanner_saved sv, back;
+
+    CHECK_EQ((int)sizeof set.scan_lock, SCNR_LOCK_BYTES);
+    begin(five);
+    scanner_group_set(&sc, list.ch[4].group, 0, r.now);
+    set_open(155100000u, 0);
+    run(1000);
+    scanner_lockout(&sc, r.now);
+    scanner_saved_get(&sc, &sv);
+    memset(&set, 0xA5, sizeof set);
+    scanner_saved_store(&set, &sv);
+    CHECK_EQ(set.scan_lock_sig, sv.lock_sig);
+    CHECK_EQ(set.scan_group_sig, sv.group_sig);
+    CHECK_EQ(set.scan_groups_off, sv.groups_off);
+    CHECK_EQ(set.scan_lock[0], 0x09);   /* A, D */
+    CHECK_EQ(set.replay_len, 0xA5);     /* nothing else touched */
+    CHECK_EQ(set.pad382[0], 0xA5);
+    memset(&back, 0x5A, sizeof back);
+    scanner_saved_load(&back, &set);
+    CHECK(!memcmp(&back, &sv, sizeof sv));
+    CHECK_EQ(again(five, &back), SCNR_SAVED_GROUPS | SCNR_SAVED_LOCKS);
+    CHECK_EQ(scanner_locked(&sc), 2);
+    CHECK_EQ(sc.on[list.ch[4].group], 0);
+    /* the settings of a reset (all 0): nothing put back */
+    memset(&set, 0, sizeof set);
+    scanner_saved_load(&back, &set);
+    CHECK_EQ(again(five, &back), 0);
+    CHECK_EQ(scanner_locked(&sc), 1);
+}
+
 int main(void)
 {
     test_parse();
@@ -839,5 +875,6 @@ int main(void)
     test_log_line();
     test_log_card();
     test_saved();
+    test_saved_settings();
     return check_done("test_scanner");
 }

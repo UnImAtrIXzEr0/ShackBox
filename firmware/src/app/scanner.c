@@ -3,6 +3,7 @@
 #include "lib.h"
 #include "memory.h"
 #include "radio.h"
+#include "settings.h"
 
 /* ------------------------------------------------------------ the list */
 
@@ -403,6 +404,25 @@ int scanner_saved_apply(struct scanner *s, const struct scanner_saved *in)
         took |= SCNR_SAVED_LOCKS;
     }
     return took;
+}
+
+_Static_assert(sizeof ((struct settings *)0)->scan_lock == SCNR_LOCK_BYTES, "a lockout bit for every channel");
+
+void scanner_saved_load(struct scanner_saved *sv, const struct settings *set)
+{
+    memset(sv, 0, sizeof *sv);
+    sv->lock_sig = set->scan_lock_sig;
+    sv->group_sig = set->scan_group_sig;
+    sv->groups_off = set->scan_groups_off;
+    memcpy(sv->lock, set->scan_lock, sizeof sv->lock);
+}
+
+void scanner_saved_store(struct settings *set, const struct scanner_saved *sv)
+{
+    set->scan_lock_sig = sv->lock_sig;
+    set->scan_group_sig = sv->group_sig;
+    set->scan_groups_off = sv->groups_off;
+    memcpy(set->scan_lock, sv->lock, sizeof set->scan_lock);
 }
 
 /* ------------------------------------------------------------ the scan */
