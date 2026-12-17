@@ -32,4 +32,5 @@ sstv = { path = "../sstv" }
 mapfile = { path = "../mapfile" }
 ardop = { path = "../ardop" }
 sat = { path = "../sat" }
+repeaters = { path = "../repeaters" }
 libm = "0.2"
