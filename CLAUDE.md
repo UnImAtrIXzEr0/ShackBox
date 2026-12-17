@@ -945,6 +945,14 @@ Licensing and release:
   ~30 s of receive audio in a fixed ring buffer (small, fixed size, counted
   in the memory checks); one key plays it back, or saves it to the card's
   recordings folder. For the missed callsign.
+  Status (2026-12-17): built on firmware branch replay (151910 checks, 0
+  failed; NOT on a radio). 8 kHz IMA ADPCM (4000 B/s) ring in the heap only
+  while SET > Function > Instant Replay is on (OFF default; 10/20/30/60 s;
+  settings byte 350, older files read OFF); 30 s = 128 KB heap. SPEECH
+  plays/stops, held 1 s saves a WAV to REC; EXIT stops. Playback via a new
+  SHARC word (0x6F, DSPPROG.BIN changed): refused and ended on transmit
+  and in DV modes. Code cost 7.9 KB RAM. To check on the radio: sound,
+  clicks, the DSP change, heap with big pages open.
 
 - Contest mode (added 2026-12-16, Bruce's request; best on the bigger rigs
   after the port to the IC-7100/7110, but the logic is radio-independent):
