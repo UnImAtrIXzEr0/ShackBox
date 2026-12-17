@@ -2,7 +2,10 @@
 
 Built by a cloud session on 2026-12-17 with no radio. PC-tested only.
 Not merged into master; Bruce's local session reviews and merges. Part of
-the stock-parity item "GPS track logger".
+the stock-parity item "GPS track logger". Claimed as cloud/gps-track at
+about 19:17 UTC, before CLAUDE.md (14:16 ET note) queued a "cloud/gpslog"
+for a later cloud session: the same commits are also pushed as
+cloud/gpslog so that session skips it. Merge either name, not both.
 
 ## What was built
 
