@@ -96,8 +96,9 @@ PRIVATE_NAMES = [
     r"SETBAK\.BIN", r"WIFI\.TXT", r".*\.LOG", r"LOG\d?\.TXT", r".*\.ADIF?", r"CALLLOG\.BIN",
     r"(MEMORY|MPAD|DTMF|RPT|HOME)\.CSV",
 ]
-# SAT: the satellites the operator follows (TLE.TXT, SATS.TXT)
-PRIVATE_DIRS = {"DMM", "REC", "BBS", "SSTV", "NAVTEX", "PICTURE", "LOG", "LOGS", "SAT"}
+# SAT: the satellites the operator follows (TLE.TXT, SATS.TXT); RECORD: \SHACKBOX\RECORD,
+# where recordings go now (docs/SD_LAYOUT.md); the other new folders have the old names
+PRIVATE_DIRS = {"DMM", "REC", "RECORD", "BBS", "SSTV", "NAVTEX", "PICTURE", "LOG", "LOGS", "SAT"}
 
 VERSION = re.compile(r"\d+\.\d+\.\d+([-+.][0-9A-Za-z.]+)?")
 ZIP_TIME = (2026, 1, 1, 0, 0, 0)        # fixed, so the same inputs make the same archive
