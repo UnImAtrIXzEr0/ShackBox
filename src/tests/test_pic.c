@@ -333,7 +333,7 @@ static int fsck(void)
 
     fwrite(image, 1, sizeof image, fp);
     fclose(fp);
-    return system("fsck.fat -n pic.img >fsck.out 2>&1 || cat fsck.out") == 0;
+    return system("fsck.fat -n pic.img >fsck.out 2>&1 || { cat fsck.out; exit 1; }") == 0;
 }
 
 /* ------------------------------------------------------------ the tests */

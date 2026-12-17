@@ -277,6 +277,7 @@ static int cmd_info(int argc, char **argv)
     say("USB address %u, %lu requests, %lu bus resets, %lu bytes in, %lu out\n",
         st->address, st->setups, st->resets, st->rx, st->tx);
     say("card: %s\n", card_info);
+    say("put: big BOOT.BIN, APP.BIN streamed (checked as they arrive)\n");  /* for ic705_update.py */
     if (cfg && cfg->info)
         cfg->info();
     return CMD_OK;
