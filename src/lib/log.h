@@ -20,6 +20,9 @@
  * card. The console prints it ("log"), and as it is written ("log on");
  * log_card.c writes it to the SD card.
  *
+ * Secrets (the Wi-Fi and console passwords) given to log_secret() never
+ * go in: each occurrence in a line becomes stars.
+ *
  * Safe from any task and from interrupts; no FreeRTOS. */
 #ifndef LOG_H
 #define LOG_H
@@ -65,6 +68,15 @@ uint32_t log_saved(void);
 void log_set_saved(uint32_t at);
 /* 1 if an E or W line came after log_saved() */
 int log_urgent(void);
+
+/* @text (NUL-ended; 0 or "" forgets) is a secret: from now on every
+ * occurrence of it in a line is written as stars. LOG_SECRET_MIN bytes
+ * at least, else ignored (a shorter one would mask ordinary words; never
+ * written by our own lines anyway). */
+#define LOG_SECRETS    2                /* the Wi-Fi password, the console's */
+#define LOG_SECRET_MAX 64
+#define LOG_SECRET_MIN 4
+void log_secret(int slot, const char *text);
 
 /* The clock's count wraps every 12 minutes; something must look at it
  * more often than that to keep the time right (the remote poll does). */

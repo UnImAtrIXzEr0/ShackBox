@@ -168,6 +168,15 @@ int main(void)
         CHECK_EQ(count(file, "an error\n"), 1);
     }
 
+    /* a secret never reaches the card */
+    log_secret(0, "my-wifi-pass-123");
+    LOGW("a line that would show my-wifi-pass-123");
+    CHECK_EQ(log_card_save_all(1000), 0);
+    read_file("LOG.TXT");
+    CHECK_EQ(count(file, "my-wifi-pass"), 0);
+    CHECK_EQ(count(file, "would show ****************\n"), 1);
+    log_secret(0, 0);
+
     /* bytes that are not text: '.' on the card */
     LOGI("bell\a and esc\x1b end");
     CHECK_EQ(log_card_save_all(1000), 0);

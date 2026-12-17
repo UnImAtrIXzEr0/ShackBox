@@ -135,5 +135,38 @@ int main(void)
     lines(text, sizeof text);
     CHECK(has(text, "line 2999 of many"));
     CHECK(!has(text, "line 1 of many"));
+    /* secrets (the Wi-Fi and console passwords): never in the ring, in
+     * whatever line they would come, each occurrence stars */
+    log_init(1);
+    log_secret(0, "hunter2-wpa-key");
+    log_secret(1, "consolePW");
+    LOGI("joining with %s", "hunter2-wpa-key");
+    LOGW("PASSWORD=%s CONSOLE_PASSWORD=%s again hunter2-wpa-key", "hunter2-wpa-key", "consolePW");
+    LOGI("a line %s%s", "xxhunter2-wpa-keyyy", " and consolePWconsolePW");
+    lines(text, sizeof text);
+    CHECK(!has(text, "hunter2"));
+    CHECK(!has(text, "consolePW"));
+    CHECK(has(text, "joining with ***************\n"));
+    CHECK(has(text, "CONSOLE_PASSWORD=********* again"));
+    CHECK(has(text, "xx***************yy"));
+    CHECK(has(text, "******************\n"));
+    /* changed: the new one masked, the old one no more a secret */
+    log_secret(0, "new-wpa-key-2");
+    LOGI("old hunter2-wpa-key, new new-wpa-key-2");
+    lines(text, sizeof text);
+    CHECK(has(text, "old hunter2-wpa-key, new *************\n"));
+    /* forgotten, and too short to be one (it would mask ordinary words) */
+    log_secret(0, 0);
+    log_secret(1, "abc");
+    LOGI("abc new-wpa-key-2");
+    lines(text, sizeof text);
+    CHECK(has(text, "abc new-wpa-key-2\n"));
+    /* a slot out of range: nothing */
+    log_secret(-1, "whatever-long");
+    log_secret(LOG_SECRETS, "whatever-long");
+    LOGI("whatever-long");
+    lines(text, sizeof text);
+    CHECK(has(text, "whatever-long\n"));
+    log_secret(1, 0);
     return check_done("test_log");
 }

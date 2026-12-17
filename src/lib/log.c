@@ -48,6 +48,10 @@ static uint32_t irq_save(void) { return 0; }
 static void irq_restore(uint32_t cpsr) { (void)cpsr; }
 #endif
 
+/* The secrets (log_secret): never into the ring; each occurrence in a line
+ * becomes stars */
+static char secrets[LOG_SECRETS][LOG_SECRET_MAX + 1];
+
 /* the clock, 64 bits: the count with the wraps above it (interrupts off) */
 static uint64_t now(void)
 {
@@ -150,6 +154,50 @@ void log_tick(void)
     irq_restore(cpsr);
 }
 
+void log_secret(int slot, const char *text)
+{
+    uint32_t cpsr;
+    int n = 0;
+
+    if (slot < 0 || slot >= LOG_SECRETS)
+        return;
+    if (text)
+        while (text[n] && n < LOG_SECRET_MAX)
+            n++;
+    cpsr = irq_save();
+    for (int i = 0; i < n; i++)
+        secrets[slot][i] = text[i];
+    secrets[slot][n] = 0;
+    irq_restore(cpsr);
+}
+
+/* every secret's every occurrence in @s (@n bytes) to stars */
+static void mask_secrets(char *s, int n)
+{
+    for (int k = 0; k < LOG_SECRETS; k++) {
+        char want[LOG_SECRET_MAX + 1];
+        uint32_t cpsr = irq_save();
+        int len = 0;
+
+        while ((want[len] = secrets[k][len]) != 0)
+            len++;
+        irq_restore(cpsr);
+        if (len < LOG_SECRET_MIN)
+            continue;
+        for (int i = 0; i + len <= n; i++) {
+            int j = 0;
+
+            while (j < len && s[i + j] == want[j])
+                j++;
+            if (j == len) {
+                for (j = 0; j < len; j++)
+                    s[i + j] = '*';
+                i += len - 1;
+            }
+        }
+    }
+}
+
 void log_write(enum log_level level, const char *tag, const char *fmt, ...)
 {
     static const char letter[] = "EWID";
@@ -174,6 +222,7 @@ void log_write(enum log_level level, const char *tag, const char *fmt, ...)
     while (n && s[n - 1] == '\n')       /* the log ends the line itself */
         n--;
     s[n++] = '\n';
+    mask_secrets(s, n);
 
     cpsr = irq_save();
     put(s, n);

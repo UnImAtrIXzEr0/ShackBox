@@ -73,6 +73,7 @@
 #include "usb.h"
 #include "watchdog.h"
 #include "wifi.h"
+#include "wifi_ui.h"
 #include "hotspot.h"
 #include "netcon.h"
 #include "web.h"
@@ -143,7 +144,8 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
         radio_ui_input(&e);
         switch (e.type) {
         case INPUT_KEY:
-            log_write(LOG_DEBUG, "input", "key %s %s", input_name(&e), e.value ? "down" : "up");
+            if (!wifi_ui_typing_secret())   /* a password on the keyboard: not even which key */
+                log_write(LOG_DEBUG, "input", "key %s %s", input_name(&e), e.value ? "down" : "up");
             lv_label_set_text_fmt(key, "Key:  %s  %s", input_name(&e), e.value ? "down" : "up");
             break;
         case INPUT_DIAL:
@@ -151,7 +153,7 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
             turned_now = 1;
             break;
         case INPUT_TOUCH:
-            if (e.id != TOUCH_MOVE)
+            if (e.id != TOUCH_MOVE && !wifi_ui_typing_secret())    /* nor where */
                 log_write(LOG_DEBUG, "input", "%s %u, %u", input_name(&e), e.x, e.y);
             lv_label_set_text_fmt(key, "Key:  %s  %u, %u", input_name(&e), e.x, e.y);
             lv_port_touch(e.id != TOUCH_UP, e.x, e.y);

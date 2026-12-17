@@ -303,6 +303,11 @@ void wifi_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     wifi_ui_update();
 }
 
+int wifi_ui_typing_secret(void)
+{
+    return w.root && w.kbd_panel && w.kbd_for == KBD_PASS;
+}
+
 void wifi_ui_closed(void)
 {
     w.root = w.list = w.kbd_panel = 0;

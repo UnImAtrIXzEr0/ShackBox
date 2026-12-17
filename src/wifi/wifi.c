@@ -571,6 +571,7 @@ void wifi_set_network(const char *ssid, const char *pass)
     taskENTER_CRITICAL();
     format(cfg.ssid, sizeof cfg.ssid, "%s", ssid ? ssid : "");
     format(cfg.pass, sizeof cfg.pass, "%s", pass ? pass : "");
+    log_secret(0, cfg.pass);            /* never into the log (log.h) */
     file_dirty = 1;
     connect_asked = 1;
     changed();
@@ -601,6 +602,7 @@ void wifi_set_console(int on, const char *pass)
     cfg.console = !!on;
     if (pass)
         format(cfg.console_pass, sizeof cfg.console_pass, "%s", pass);
+    log_secret(1, cfg.console_pass);    /* never into the log (log.h) */
     file_dirty = 1;
     changed();
     taskEXIT_CRITICAL();
@@ -710,6 +712,8 @@ void wifi_file_load(void)
     memcpy(cfg.pass, pass, sizeof pass);
     cfg.console = console;
     memcpy(cfg.console_pass, cpass, sizeof cpass);
+    log_secret(0, cfg.pass);            /* never into the log (log.h) */
+    log_secret(1, cfg.console_pass);
     memcpy(cfg.name, name, sizeof name);
     cfg.power_save = power_save;
     st.have_pass = pass[0] != 0;
