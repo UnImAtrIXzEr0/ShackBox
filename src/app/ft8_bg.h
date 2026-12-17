@@ -37,6 +37,12 @@ int ft8_bg_mode(const struct ft8_bg_in *in);
  * mode into *@ft4 (1 FT4); 0 off (*@ft4 then the page's) */
 int ft8_bg_want(int page, int page_ft4, int bg, int *ft4);
 
+/* The same with Scout (scout_run.h) asking too (@scout): the page first
+ * (opening it stops Scout, so both only for a moment), then Scout, always
+ * FT8 (*@ft4 0), then background decoding's @bg. Background decoding is
+ * off while Scout runs: ft8_bg_mode's @page is then given as 1. */
+int ft8_bg_want_scout(int page, int page_ft4, int scout, int bg, int *ft4);
+
 /* The squelch "shut" only once closed FT8_BG_SQL_MS on end: a signal
  * opening it now and then (SQL above 0) does not start and stop the
  * receiver each time. SQL 0 keeps it open. */

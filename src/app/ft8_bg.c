@@ -29,6 +29,15 @@ int ft8_bg_want(int page, int page_ft4, int bg, int *ft4)
     return bg != FT8_BG_OFF;
 }
 
+int ft8_bg_want_scout(int page, int page_ft4, int scout, int bg, int *ft4)
+{
+    if (!page && scout) {
+        *ft4 = 0;
+        return 1;
+    }
+    return ft8_bg_want(page, page_ft4, bg, ft4);
+}
+
 int ft8_bg_sql(struct ft8_bg_sql *s, int open, uint32_t now_ms)
 {
     if (open) {

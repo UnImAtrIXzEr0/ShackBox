@@ -301,8 +301,32 @@ static void test_wspr_handover(void)
     CHECK_EQ(area, SBX_RXMODE_NONE);
 }
 
+/* Scout (scout_run.h) asking: after the page, before background; FT8 only */
+static void test_scout(void)
+{
+    int ft4 = -1;
+
+    CHECK_EQ(ft8_bg_want_scout(0, 1, 1, FT8_BG_OFF, &ft4), 1);     /* the page's FT4 key kept: FT8 */
+    CHECK_EQ(ft4, 0);
+    CHECK_EQ(ft8_bg_want_scout(0, 0, 1, FT8_BG_FT4, &ft4), 1);     /* background on an FT4 dial: Scout's FT8 */
+    CHECK_EQ(ft4, 0);
+    CHECK_EQ(ft8_bg_want_scout(1, 1, 1, FT8_BG_OFF, &ft4), 1);     /* the page first, in its mode */
+    CHECK_EQ(ft4, 1);
+    CHECK_EQ(ft8_bg_want_scout(0, 0, 0, FT8_BG_OFF, &ft4), 0);     /* no Scout: as before */
+    CHECK_EQ(ft8_bg_want_scout(0, 0, 0, FT8_BG_FT4, &ft4), 1);
+    CHECK_EQ(ft4, 1);
+    /* background off while Scout runs: ft8_rx.c gives it page 1 */
+    {
+        struct ft8_bg_in in = base();
+
+        in.page = 1;
+        CHECK_EQ(ft8_bg_mode(&in), FT8_BG_OFF);
+    }
+}
+
 int main(void)
 {
+    test_scout();
     test_mode();
     test_want();
     test_sql();

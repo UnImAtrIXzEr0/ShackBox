@@ -113,7 +113,7 @@ tests/test_autoid.c.
 | CS | MENU 2 > CS | right column | MENU 2; keyboard or RX>CS list first | |
 | CD (RX HISTORY) | MENU 2 > CD; QUICK > RX History | its own | radio | |
 | DV AUTO REPLY | MENU 2 > DV A-RPLY | bottom right | MENU 2 | TX-locked text |
-| HOTSPOT | MENU 2 > DV GW | right | MENU 2; keyboard first | TX-locked text |
+| HOTSPOT | MENU 2 > DV GW | right | MENU 2; keyboard first | TX-locked text; LINK refused while SCOUT runs (note) |
 | PICTURE | MENU 2 > PICTURE | right column | MENU 2; viewer first | "TX locked" tile |
 | GPS | MENU 2 > GPS | bottom left | MENU 2 | |
 | DTMF | MENU 2 > DTMF | bottom right | MENU 2; keypad first | SEND TX-locked (note). The return key stays visible with the keypad open and leaves without keeping the edit |
@@ -160,6 +160,7 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | NAVTEX | 12 | bottom right | DIGITAL | receive only |
 | SAT | 13 | bottom right | DIGITAL; TRACK goes off with the page | receive only: no uplink, no transmit (docs/SAT.md) |
 | POTA | 14 | bottom right | DIGITAL; a call or reference being typed first | receive and logging only: SPOT only queues on the card, spot lists from the card (Wi-Fi is phase 2, docs/POTA_SOTA.md) |
+| SCOUT | 15 | bottom right | DIGITAL (Scout runs on with the page closed); MAP opens CLOCK | receive only: FT8 band watch, the scan on the CLOCK map (docs/SCOUT.md) |
 
 ## Keys on the radio's screen
 

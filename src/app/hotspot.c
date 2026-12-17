@@ -42,6 +42,7 @@
 #include "dextra.h"
 #include "dvstream.h"
 #include "hotspot.h"
+#include "scout_run.h"
 
 #define HS_STACK    1024                /* words: 4 KB */
 #define HS_TICK_MS  5                   /* the frames are 20 ms apart */
@@ -473,6 +474,10 @@ void hotspot_link(int on)
 {
     if (!task)
         return;
+    if (on && scout_run_running()) {   /* one receiver: Scout has it (scout_run.h) */
+        LOGW("LINK refused: Scout is running");
+        return;
+    }
     link_on = !!on;
     LOGI("LINK %s", on ? "on" : "off");
 }

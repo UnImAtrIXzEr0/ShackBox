@@ -55,6 +55,12 @@ PBT dial and the filter chip in USB, AM and FM; `python3
 tools/test_sim_filters.py` runs it and checks the console's `filter`
 lines after each step (the simulator built first).
 
+`sim/scripts/scout.txt` runs MENU > DIGITAL > SCOUT for five minutes of
+the radio's time and shoots the page, the CLOCK map with the scan's
+squares, and the radio given back its frequency after STOP. On FT8's dials
+other than 20 m the made-up FT8 decoder hears a different few of its
+canned decodes on each band (`src/sim/fake_modes.c`), so the bands differ.
+
 ## Scripts
 
 One command a line; `#` starts a comment. The radio's time only moves on

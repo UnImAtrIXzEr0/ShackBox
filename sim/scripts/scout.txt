@@ -1,0 +1,64 @@
+# MENU > DIGITAL > SCOUT (docs/SCOUT.md): the FT8 band watch with the
+# simulator's made-up decodes (src/sim/fake_modes.c: a different few on each
+# band), from FN31: 2 m unticked, a scan of the rest, the page, the CLOCK
+# map with the scan's squares, then STOP and the last scan kept.
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/scout.txt
+utc 2026-12-16 14:30:00
+radio 7200000 LSB
+ui touch 432 255 1200
+wait 300
+ui touch 432 255 1200
+wait 3000
+
+# MENU, page 2, DIGITAL, its last row (SCOUT, the 15th: four MAIN clicks a row)
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 56
+wait 300
+ui key MULTI_push
+wait 1000
+shot scout_1_page.png
+
+# 2 m unticked (its row, the last), then START
+ui touch 100 240
+wait 300
+ui touch 442 70
+wait 2000
+shot scout_2_started.png
+
+# ten bands, two slots each: five minutes and a bit
+wait 320000
+shot scout_3_scanned.png
+
+# MAP: the CLOCK page, the scan's stations as squares by band
+ui touch 442 158
+wait 2000
+shot scout_4_map.png
+
+# back (CLOCK goes to the radio's screen), SCOUT again, STOP: LSB 7.200 given back
+ui key EXIT
+wait 500
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 56
+wait 300
+ui key MULTI_push
+wait 1000
+ui touch 442 70
+wait 2000
+shot scout_5_stopped.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 1000
+shot scout_6_radio.png

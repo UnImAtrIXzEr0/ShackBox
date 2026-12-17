@@ -55,6 +55,8 @@
 #include "world_ui.h"
 #include "sat_ui.h"
 #include "pota_ui.h"
+#include "scout_run.h"
+#include "scout_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
 #include "menu_ui.h"
@@ -600,8 +602,11 @@ static void build_aprs(void)
     aprs_ui_build(pg.root, BAR_H, go_back);
 }
 
+static void stop_scout(void);
+
 static void build_wspr(void)
 {
+    stop_scout();
     pg.root = frame(0, tr(STR_MENU_WSPR));
     wspr_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
 }
@@ -653,6 +658,29 @@ static void build_pota(void)
     pota_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
 }
 
+/* SCOUT's MAP key: the CLOCK page (its return: the radio's screen, as from DIGITAL) */
+static void scout_map(void)
+{
+    want(P_WORLD);
+}
+
+/* MENU > DIGITAL > SCOUT: the FT8 band watch (receive only) */
+static void build_scout(void)
+{
+    pg.root = frame(0, "SCOUT");
+    scout_ui_build(pg.root, BAR_H, go_back, scout_map);    /* back to the DIGITAL list */
+}
+
+/* The FT8 and WSPR pages take the receiver: Scout stopped first, the
+ * frequency and mode given back (scout_run.h) */
+static void stop_scout(void)
+{
+    if (scout_run_running()) {
+        scout_run_stop(SCOUT_END_FT8);
+        menu_ui_note("Scout stopped:\nthis page has the receiver");
+    }
+}
+
 /* MENU > DIGITAL > CLOCK: the world map; its return (and EXIT): the radio's screen */
 static void build_world(void)
 {
@@ -699,6 +727,7 @@ static void build_hotspot(void)
 
 static void build_ft8(void)
 {
+    stop_scout();
     pg.root = frame(0, tr(STR_MENU_FT8));
     ft8_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
 }
@@ -1728,6 +1757,8 @@ void menu_ui_update(int dv)
             sat_ui_closed();
         if (pg.at == P_POTA)
             pota_ui_closed();
+        if (pg.at == P_SCOUT)
+            scout_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1823,6 +1854,8 @@ void menu_ui_update(int dv)
                 build_sat();
             else if (pg.at == P_POTA)
                 build_pota();
+            else if (pg.at == P_SCOUT)
+                build_scout();
             else
                 build_list(pg.at);
         }
@@ -1917,5 +1950,7 @@ void menu_ui_update(int dv)
         sat_ui_update();
     if (pg.at == P_POTA)
         pota_ui_update();
+    if (pg.at == P_SCOUT)
+        scout_ui_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }
