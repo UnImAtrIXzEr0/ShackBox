@@ -76,6 +76,7 @@
 #include "mode_popup.h"
 #include "span_popup.h"
 #include "multi_popup.h"
+#include "filpreset.h"
 #include "passband.h"
 #include "popup.h"
 #include "radio.h"
@@ -723,21 +724,92 @@ static void filter_chosen(int filter)
     radio_want_filter = filter;
 }
 
+/* @mode's FIL @f's width, Hz: the preset it is set to (the FILTER
+ * popup's, radio_fil_preset), else stock's */
+static int filter_width(int mode, int f)
+{
+    int p;
+
+    if (mode < 0 || mode >= RADIO_MODES || f < 0 || f > 2)
+        return 0;
+    if (mode < FILP_MODES && (p = radio_fil_preset[mode][f]) && filp_slot_ok(mode, p))
+        return filp_width(mode, p - 1);
+    return filter_bw[mode][f];
+}
+
+/* the receive filter's shape bit of @mode (passband.h PASSBAND_SOFT_...),
+ * 0 where it has none (RTTY, AM: SHARP only) */
+static int shape_bit(int mode)
+{
+    return mode == RADIO_LSB || mode == RADIO_USB ? PASSBAND_SOFT_SSB
+           : mode == RADIO_CW || mode == RADIO_CWR ? PASSBAND_SOFT_CW : 0;
+}
+
+static int filter_popup_mode = -1;      /* the mode the open FILTER popup is for */
+static struct ui_filter_more filter_more;
+
+/* the FILTER popup: the current filter @f set to preset @p, kept (0, the
+ * stock filter, when that is as wide) and sent */
+static void preset_chosen(int f, int p)
+{
+    int mode = filter_popup_mode, v;
+    struct settings s;
+
+    if (mode != radio.mode || mode < 0 || mode >= FILP_MODES || f < 0 || f > 2 ||
+        !filp_width(mode, p))
+        return;
+    v = filp_width(mode, p) == filter_bw[mode][f] ? 0 : p + 1;
+    radio_fil_preset[mode][f] = (uint8_t)v;
+    settings_get(&s);
+    s.fil_preset[mode][f] = (uint8_t)v;
+    settings_set(&s);
+    radio_want_filter = f;              /* radio_poll(): the filter's words again */
+    LOGI("FIL%d %s (FILTER popup)", f + 1, bw_text(filp_width(mode, p)));
+}
+
+/* the FILTER popup's SHAPE: SHARP <-> SOFT, the same setting as SET >
+ * Function's SSB / CW Filter Shape */
+static int shape_touched(void)
+{
+    int bit = shape_bit(filter_popup_mode);
+    struct settings s;
+
+    if (!bit || filter_popup_mode != radio.mode)
+        return radio_shape_of(radio.mode);
+    settings_get(&s);
+    s.rx_soft = (s.rx_soft & (PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW)) ^ bit;
+    settings_set(&s);
+    radio_rx_soft = s.rx_soft;
+    radio_want_passband = 1;            /* radio_poll(): the passband again, with the shape */
+    LOGI("filter shape %s (FILTER popup)", s.rx_soft & bit ? "SOFT" : "SHARP");
+    return s.rx_soft & bit ? PASSBAND_SOFT : PASSBAND_SHARP;
+}
+
 /* the filters of the mode the radio is in: none while it is not receiving,
- * and none in a mode without them (WFM) */
+ * and none in a mode without them (WFM); in LSB .. AM the preset widths
+ * and the SHAPE tile too */
 static void open_filter_popup(void)
 {
     static char title[24];
-    int mode = radio.mode;
+    int mode = radio.mode, n = filp_count(mode);
 
     if (!radio.rx || !radio_func_ok(RADIO_FUNC_FILTER, mode))
         return;
     for (int i = 0; i < 3; i++) {
-        filters[i].bw_hz = filter_bw[mode][i];
+        filters[i].bw_hz = filter_width(mode, i);
         filters[i].enabled = true;
     }
+    filter_popup_mode = mode;
+    filter_more.npreset = n < UI_FILTER_PRESETS ? n : UI_FILTER_PRESETS;
+    for (int i = 0; i < filter_more.npreset; i++)
+        filter_more.preset_hz[i] = filp_width(mode, i);
+    filter_more.preset_chosen = preset_chosen;
+    filter_more.shape = n ? radio_shape_of(mode) : -1;
+    filter_more.shape_enabled = shape_bit(mode) != 0;
+    filter_more.shape_touched = shape_touched;
     lv_snprintf(title, sizeof title, "FILTER (%s)", mode_names[mode]);
-    ui_filter_popup_open(title, filters, 3, filter_now(), where_text(), filter_chosen);
+    ui_filter_popup_open(title, filters, 3, filter_now(), where_text(), filter_chosen,
+                         n ? &filter_more : 0);
 }
 
 /* ------------------------------------------------------------ FUNC popup */
@@ -1592,7 +1664,7 @@ static void get(int bind, struct ui_value *v)
             break;
         }
         /* its width: "2.4k" (the chip draws a passband before it) */
-        v->text = bw_text(filter_bw[radio.mode][filter_now()]);
+        v->text = bw_text(filter_width(radio.mode, filter_now()));
         break;
     case B_KEY_AGC: {
         static const char *const agc_names[3] = { "FAST", "MID", "SLOW" };

@@ -12,7 +12,15 @@
  *   [      ][ 4800 ][ 9600 ][      ]
  *
  *   FILTER (USB)                           20M  14.100.000
- *   [ FIL1   3.0k ][ FIL2   2.4k ][ FIL3   1.8k ]   each with its passband
+ *   [ FIL1   3.0k ][ FIL2   2.4k ][ FIL3   1.8k ][ SHAPE ]  each with its
+ *   [1.8k][2.1k][2.4k][2.7k][3.0k][3.6k][4.5k]   [ <-  ]   passband
+ *
+ * The second row (when the caller gives presets) is the widths the
+ * filter touched last (the current one) may be set to: the current
+ * filter's own width marked; a touch gives the filter that width (its
+ * tile follows) and tells the caller. SHAPE (when given) shows SHARP or
+ * SOFT; a touch asks the caller to change it, dim where the mode has
+ * none.
  *
  * Eight modes a page; with more, the tabs [1][2] beside the title turn the
  * page (the current one cyan), as stock's MODE screen does, and the popup
@@ -46,9 +54,24 @@ struct ui_filter_item {
 void ui_mode_popup_open(const struct ui_mode_item *modes, int n, int current,
                         const char *where, void (*chosen)(int mode));
 
+/* the FILTER popup's presets row and SHAPE tile */
+#define UI_FILTER_PRESETS 7
+struct ui_filter_more {
+    int npreset;                        /* 0: no presets row */
+    int preset_hz[UI_FILTER_PRESETS];   /* drawn as "2.4k" */
+    /* the current filter given preset @preset (the popup has redrawn it) */
+    void (*preset_chosen)(int filter, int preset);
+    int shape;                          /* -1: no SHAPE tile; 0 SHARP, 1 SOFT */
+    bool shape_enabled;                 /* else dim */
+    int (*shape_touched)(void);         /* SHAPE touched: the shape now */
+};
+
 /* @title ("FILTER (USB)"); @n filters, @current marked (-1 none); @where
- * (may be 0) top right; @chosen gets the filter touched */
+ * (may be 0) top right; @chosen gets the filter touched; @more (may be 0:
+ * one row, as before) the presets and the SHAPE tile, kept by the caller
+ * while the popup is open */
 void ui_filter_popup_open(const char *title, const struct ui_filter_item *filters, int n,
-                          int current, const char *where, void (*chosen)(int filter));
+                          int current, const char *where, void (*chosen)(int filter),
+                          const struct ui_filter_more *more);
 
 #endif
