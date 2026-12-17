@@ -244,14 +244,17 @@ static void freq(char *t, int size, uint32_t hz)
                 (unsigned)(hz / 100 % 10));
 }
 
-static const char *state_text(int st)
+#define TLE_PATH SDP_IN_OLD(SDP_SAT_DIR "\\" SDP_SAT_TLE)
+
+/* why there are no passes (SAT_ST_*), in @t if it needs a file's name */
+static const char *state_text(int st, char *t, int size)
 {
     switch (st) {
-    case SAT_ST_READING: return "Reading SAT\\TLE.TXT";
+    case SAT_ST_READING: lv_snprintf(t, size, tr(STR_SAT_READING), TLE_PATH); return t;
     case SAT_ST_NOCARD:  return tr(STR_SAT_NO_SD_CARD);
-    case SAT_ST_NOFILE:  return "No " SDP_IN_OLD(SDP_SAT_DIR "\\" SDP_SAT_TLE) " on the card";
-    case SAT_ST_TOOBIG:  return "TLE.TXT or SATS.TXT too long (48 kB / 8 kB) or not read";
-    case SAT_ST_NOSATS:  return "No usable element sets in TLE.TXT (or none listed in SATS.TXT)";
+    case SAT_ST_NOFILE:  lv_snprintf(t, size, tr(STR_SAT_NO_FILE), TLE_PATH); return t;
+    case SAT_ST_TOOBIG:  lv_snprintf(t, size, tr(STR_SAT_TOO_LONG), SDP_SAT_TLE, SDP_SAT_SATS); return t;
+    case SAT_ST_NOSATS:  lv_snprintf(t, size, tr(STR_SAT_NO_USABLE_SETS), SDP_SAT_TLE, SDP_SAT_SATS); return t;
     case SAT_ST_NOMEM:   return tr(STR_SAT_NOT_ENOUGH_MEMORY_CLOSE);
     case SAT_ST_NOTIME:  return tr(STR_SAT_NO_UTC_YET_PASSES);
     case SAT_ST_NOPLACE: return tr(STR_SAT_NO_GPS_FIX_AND);
@@ -259,9 +262,24 @@ static const char *state_text(int st)
     }
 }
 
+/* the task's note (SAT_NOTE_*), in @t if it needs a file's name */
+static const char *note_text(int note, char *t, int size)
+{
+    switch (note) {
+    case SAT_NOTE_AGE_OLD:      lv_snprintf(t, size, tr(STR_SAT_ELEMENTS_A_WEEK_OLD), SDP_SAT_TLE); return t;
+    case SAT_NOTE_AGE_STALE:    return tr(STR_SAT_ELEMENTS_30_DAYS_OLD);
+    case SAT_NOTE_AGE_FUTURE:   return tr(STR_SAT_ELEMENTS_AHEAD);
+    case SAT_NOTE_NO_POSITION:  return tr(STR_SAT_NO_POSITION);
+    case SAT_NOTE_NO_DOWNLINK:  lv_snprintf(t, size, tr(STR_SAT_TRACK_NO_DOWNLINK), SDP_SAT_SATS); return t;
+    case SAT_NOTE_WAITING:      return tr(STR_SAT_TRACK_WAITING);
+    case SAT_NOTE_OUT_OF_BAND:  return tr(STR_SAT_TRACK_OUT_OF_BAND);
+    default:                    return "";
+    }
+}
+
 void sat_ui_update(void)
 {
-    char t[64], f[16];
+    char t[64], f[16], w[96];
 
     if (!u.built)
         return;
@@ -334,7 +352,8 @@ void sat_ui_update(void)
                 lv_label_set_text(u.info[3], t);
             } else {
                 lv_label_set_text(u.info[2], "");
-                lv_label_set_text(u.info[3], "No downlink listed in SATS.TXT");
+                lv_snprintf(t, sizeof t, tr(STR_SAT_NO_DOWNLINK_LISTED), SDP_SAT_SATS);
+                lv_label_set_text(u.info[3], t);
             }
         } else {
             for (int i = 0; i < 4; i++)
@@ -343,7 +362,7 @@ void sat_ui_update(void)
     }
     /* why not, or a warning; a grid's place said */
     {
-        const char *n = s.state == SAT_ST_OK ? s.note : state_text(s.state);
+        const char *n = s.state == SAT_ST_OK ? note_text(s.note, w, sizeof w) : state_text(s.state, w, sizeof w);
 
         if (s.state == SAT_ST_OK && !n[0] && s.track && s.tuning && s.tuned_hz) {
             freq(f, sizeof f, s.tuned_hz);
