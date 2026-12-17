@@ -786,6 +786,14 @@ Licensing and release:
   until VA3BPF's harmonics and spurs checks are done; the transmit switch
   and power cap still apply. A missing FPGATEST.BIN with the setting on
   Open705: say so, run stock's.
+  Status (2026-12-16 night): built on firmware branch fpga-choice (7
+  commits, 114815 checks, 0 failed; screenshots in the simulator): byte 348
+  fpga_choice (only 1 = Open705; older files Stock); FPGATEST.BIN used only
+  when chosen; a decision table for setting x file x start result, each
+  with its message; restart offered from the screen; amber "TEST FPGA" tag
+  in the status bar; tx_guard refuses with "test FPGA, not allowed yet"
+  until SET > Function > TX on Test FPGA is confirmed on the radio, reset
+  at every start. Being merged into beta2. NOT radio-tested.
 
 - Icom firmware 1.41 (added 2026-12-16, Bruce): Icom Japan published
   705J141 on 2026-12-04 (clock backup control, D-STAR picture grid, fixes);
