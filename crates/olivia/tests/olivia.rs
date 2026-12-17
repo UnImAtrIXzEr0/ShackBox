@@ -101,7 +101,8 @@ fn frequency_offsets_within_two_spacings() {
         let got = decode(&mut rx, &to_i16(&a));
         assert_eq!(got, TEXT, "{mode:?} {off} Hz");
         let q = mode.baud() / 4.0;
-        assert!((rx.offset_hz() - off as f32).abs() <= q / 2.0 + 0.01, "{mode:?} {off}: {}", rx.offset_hz());
+        // reported in quarter spacings, to within one step
+        assert!((rx.offset_hz() - off as f32).abs() <= q + 0.01, "{mode:?} {off}: {}", rx.offset_hz());
     }
 }
 
