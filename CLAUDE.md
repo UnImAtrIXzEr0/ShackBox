@@ -564,6 +564,19 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Fix: the site deploy fails (found 2026-12-17 from the chat): the
+  "Site and web installer (GitHub Pages)" workflow worked at 12:21 UTC,
+  then failed at 14:53 and on three later runs (15:09, its re-run, 15:2x):
+  every step passes until actions/deploy-pages@v4, which says "Fetching
+  artifact metadata failed" / "No artifacts named github-pages were found",
+  although upload-pages-artifact@v3 reports the 1.2 MB artifact uploaded.
+  pages.yml has not changed since 12-16. The live site is still this
+  morning's copy. GitHub status showed no incident. Try: upgrade to
+  actions/upload-pages-artifact@v4 (and current configure/deploy-pages),
+  check whether the job needs `actions: read`, re-run. The HTTPS
+  certificate for shackbox.app is issued (2026-12-17 ~15:15 UTC) and
+  Enforce HTTPS is on.
+
 Next beta.2 (2026-12-17, firmware branch beta2-next in WSL
 /root/open705-int6, 64540f4): fat-wb, sd-layout, lang-table, pota, scout,
 log-all, replay, fox and chirp-csv merged, plus a POTA crash fix (an empty
