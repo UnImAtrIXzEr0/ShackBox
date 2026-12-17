@@ -624,6 +624,229 @@ enum str_id {
     STR_PIC_RX_DATA,
     STR_PIC_LISTENING_FOR_D_STAR,
     STR_PIC_CLOSE,
+    STR_DVMEM_CAN_T_TUNE,
+    STR_DVMEM_R1_DV,
+    STR_DVMEM_NEAR_NO_GPS_FIX,
+    STR_DVMEM_USE,
+    STR_DVMEM_GROUP,
+    STR_DVMEM_NEAR,
+    STR_DVMEM_LINES_SKIPPED_THE_FIRST,
+    STR_DVMEM_ONLY_COMMENTS_OR_EMPTY,
+    STR_DVMEM_16_KB_AT_MOST,
+    STR_DVMEM_FM,
+    STR_DVMEM_KM,
+    STR_DVMEM_IN_THE_FILE,
+    STR_DVMEM_ALL,
+    STR_DVMEM_NEAR_2,
+    STR_DVMEM_LINES_SKIPPED,
+    STR_CS_UR,
+    STR_CS_R1,
+    STR_CS_R2,
+    STR_CS_MY,
+    STR_CS_NOTE,
+    STR_CS_UR_CQCQCQ_A_CALL,
+    STR_CS_R1_REPEATER_SPACE_MODULE,
+    STR_CS_R2_THE_GATEWAY_N0CALL,
+    STR_CS_MY_YOUR_CALL_3,
+    STR_CS_NOTE_UP_TO_4,
+    STR_CS_UR_CQCQCQ,
+    STR_CS_R1_R2_DIRECT_SIMPLEX,
+    STR_CS_UR_2,
+    STR_CS_RX_CS_NO_D,
+    STR_CS_HEARD_NEWEST_FIRST_THE,
+    STR_CS_UR_3,
+    STR_CS_EDIT,
+    STR_CS_CQ,
+    STR_CS_RX_CS,
+    STR_CS_DIRECT,
+    STR_CS_KEPT_FOR_D_STAR,
+    STR_CS_BLANK,
+    STR_CS_NONE,
+    STR_CS_NOT_SET_CQ,
+    STR_CS_ACCESS_REPEATER,
+    STR_CS_NOT_SET_SIMPLEX,
+    STR_CS_GATEWAY,
+    STR_CS_NOT_SET_BLANK,
+    STR_CS_MY_STATION_S,
+    STR_CS_NOT_SET,
+    STR_DVSET_STANDBY_BEEP,
+    STR_DVSET_NOT_YET_NO_BEEP,
+    STR_DVSET_RX_CS_SPEED,
+    STR_DVSET_NOT_YET_NO_RX,
+    STR_DVSET_DV_AUTO_DETECT,
+    STR_DVSET_NOT_YET_FM_IS,
+    STR_DVSET_DV_FAST_DATA,
+    STR_DVSET_NOT_YET_VOICE_FRAMES,
+    STR_DVSET_CODE_SQUELCH_NOT_YET,
+    STR_DVSET_DIGITAL_SQL,
+    STR_DVSET_OFF,
+    STR_DVSET_CSQL,
+    STR_DVSET_CODE,
+    STR_DVSET_NOT_YET,
+    STR_DVSET_MY_CALL,
+    STR_DVSET_RX_HISTORY,
+    STR_DVSET_ALL,
+    STR_DVSET_LATEST,
+    STR_DVSET_ONE_LINE_A_CALLER,
+    STR_DVSET_RECEIVED,
+    STR_DVSET_BK_EMR_DV_DATA,
+    STR_DVSET_TX_LOCKED_BENCH_CHECK,
+    STR_DVSET_SET_MY_STATION,
+    STR_DVSET_NONE_CSQL_KEEPS_ALL,
+    STR_DVSET_NONE_SET_MY_STATION,
+    STR_DVSET_NO_D_STAR_HEADER,
+    STR_DVSET_HEADERS_LAST_BK_EMR,
+    STR_DVSET_BK_EMR,
+    STR_DVSET_BK,
+    STR_DVSET_EMR,
+    STR_DVSET_NORMAL,
+    STR_DVRPT_600K,
+    STR_DVRPT_600K_2,
+    STR_DVRPT_1_6M,
+    STR_DVRPT_1_6M_2,
+    STR_DVRPT_5M,
+    STR_DVRPT_5M_2,
+    STR_DVRPT_INPUT_CAN_T_TUNE,
+    STR_DVRPT_LISTEN_NO_FREQUENCY_YET,
+    STR_DVRPT_INPUT_SHIFT,
+    STR_DVRPT_OUTPUT,
+    STR_DVRPT_INPUT,
+    STR_DVRPT_RECEIVE_ONLY_THE_SHIFT,
+    STR_DVRPT_LEAVING_THE_PAGE_TUNES,
+    STR_DVRPT_BACK_TO_OUTPUT,
+    STR_DVRPT_LISTEN_INPUT,
+    STR_DVRPT_RECEIVING_ON_THE_INPUT,
+    STR_DVRPT_RECEIVING_ON_THE_OUTPUT,
+    STR_REPLY_OFF,
+    STR_REPLY_ON,
+    STR_REPLY_VOICE,
+    STR_REPLY_POSITION,
+    STR_REPLY_AUTO_REPLY,
+    STR_REPLY_TX_LOCKED_BENCH_CHECK,
+    STR_REPLY_BEFORE_RESTART,
+    STR_REPLY_NOW,
+    STR_REPLY_MIN_AGO,
+    STR_REPLY_H_AGO,
+    STR_REPLY_VIA,
+    STR_REPLY_NO_CALL_SET_SET,
+    STR_REPLY_CALLS_TO_IN_THE,
+    STR_REPLY_CALLS_TO_IN_THE_2,
+    STR_REPLY_AND_MORE_MENU_CD,
+    STR_DVM_COLOUR_CODE,
+    STR_DVM_TIME_SLOT,
+    STR_DVM_TALK_GROUP,
+    STR_DVM_DG_ID,
+    STR_DVM_NAC,
+    STR_DVM_RAN,
+    STR_DVM_CAN,
+    STR_DVM_CC,
+    STR_DVM_TS,
+    STR_DVM_TG,
+    STR_DVM_ALL_CALLS,
+    STR_DVM_USE_HEARD_NO_GROUP,
+    STR_DVM_USE_HEARD_NOTHING_HEARD,
+    STR_DVM_BOTH,
+    STR_DVM_ALL,
+    STR_DVM_ANY,
+    STR_DVM_USE_HEARD,
+    STR_DVM_TX_LOCKED_BENCH_CHECK,
+    STR_DVM_ID,
+    STR_DVM_NOW_CALLS_PLAYED_HELD,
+    STR_DVM_RECEIVING_NXDN96,
+    STR_DVM_RECEIVING_NXDN48,
+    STR_DVM_RECEIVING_THIS_MODE,
+    STR_DVM_THE_RADIO_IS_IN,
+    STR_DVM_NOTHING_YET,
+    STR_DVM_NAC_2,
+    STR_DVM_HEARD_TS,
+    STR_DVM_HEARD,
+    STR_DVM_HEARD_2,
+    STR_DVM_HEARD_3,
+    STR_DVM_SYNCS_BURSTS_LOST_BAD,
+    STR_DVM_SYNCS_FICH_BAD_OF,
+    STR_DVM_SYNCS_UNITS_LDUS_LC,
+    STR_DVM_FRAMES_LICH_BAD_SACCH,
+    STR_DVM_SYNCS_LSFS_STREAM_FRAMES,
+    STR_DTMF_DEL,
+    STR_DTMF_CLEAR,
+    STR_DTMF_OK,
+    STR_DTMF_CANCEL,
+    STR_DTMF_SEND_TX_LOCKED,
+    STR_DTMF_CH,
+    STR_DTMF_EMPTY,
+    STR_DTMF_DTMF_THE_CODE_IS,
+    STR_DTMF_DTMF_NOT_KEPT,
+    STR_DTMF_EDIT,
+    STR_DTMF_SEND,
+    STR_DTMF_SEND_TX_LOCKED_BENCH,
+    STR_DTMF_SPEED_MS,
+    STR_HOTSPOT_REFLECTOR_XRF_AND_THREE,
+    STR_HOTSPOT_HOST_A_NAME_OR,
+    STR_HOTSPOT_LINK,
+    STR_HOTSPOT_HEARD,
+    STR_HOTSPOT_RECENT,
+    STR_HOTSPOT_TX_LOCKED_BENCH_CHECK,
+    STR_HOTSPOT_RECEIVE_ONLY_NOTHING_IS,
+    STR_HOTSPOT_KEEP_ALIVE_PACKETS_NO,
+    STR_HOTSPOT_HOST,
+    STR_HOTSPOT_NOT_LINKED,
+    STR_HOTSPOT_SET_MY_CALL_FIRST,
+    STR_HOTSPOT_CHOOSE_A_REFLECTOR,
+    STR_HOTSPOT_WI_FI_NOT_CONNECTED,
+    STR_HOTSPOT_WI_FI_IS_OFF,
+    STR_HOTSPOT_FINDING_THE_REFLECTOR,
+    STR_HOTSPOT_REFLECTOR_NAME_NOT_FOUND,
+    STR_HOTSPOT_LINKING,
+    STR_HOTSPOT_LINKED,
+    STR_HOTSPOT_NO_HEADER_YET,
+    STR_HOTSPOT_COULD_NOT_START_NO,
+    STR_HOTSPOT_AGAIN_IN_S,
+    STR_HOTSPOT_FAILED,
+    STR_HOTSPOT_LINK_ON,
+    STR_HOTSPOT_LINK_OFF,
+    STR_HOTSPOT_REFL,
+    STR_HOTSPOT_MOD,
+    STR_HOTSPOT_UR,
+    STR_HOTSPOT_RPT1_RPT2,
+    STR_HOTSPOT_WEB_HTTP_HOTSPOT,
+    STR_CALL_OFF,
+    STR_CALL_LINE,
+    STR_CALL_CARD,
+    STR_CALL_ID,
+    STR_CALL_ALL,
+    STR_CALL_TG,
+    STR_CALL_NAC,
+    STR_CALL_RAN,
+    STR_CALL_UR,
+    STR_CALL_RPT1_RPT2,
+    STR_CALL_ENC,
+    STR_CALL_NOW,
+    STR_CALL_RX,
+    STR_CALL_RX_HISTORY,
+    STR_CALL_AGO,
+    STR_CALL_MODE,
+    STR_CALL_CALLER,
+    STR_CALL_NAME_MESSAGE,
+    STR_CALL_TO,
+    STR_CALL_LEN,
+    STR_CALL_DETAIL,
+    STR_CALL_CLEAR,
+    STR_CALL_NONE,
+    STR_CALL_CLEAR_2,
+    STR_CALL_RX_HISTORY_2,
+    STR_CALL_MODE_2,
+    STR_CALL_ID_2,
+    STR_CALL_TO_2,
+    STR_CALL_VIA,
+    STR_CALL_MESSAGE,
+    STR_CALL_ALL_2,
+    STR_CALL_GROUP,
+    STR_CALL_PRIVATE,
+    STR_CALL_FREQ,
+    STR_CALL_TIME,
+    STR_CALL_LASTED,
+    STR_CALL_AGO_2,
+    STR_CALL_SIGNAL,
     STR_N
 };
 
@@ -1247,6 +1470,229 @@ enum str_id {
 #define STR_PIC_RX_DATA_EN "RX %s: %s data"
 #define STR_PIC_LISTENING_FOR_D_STAR_EN "Listening for D-STAR data"
 #define STR_PIC_CLOSE_EN "CLOSE"
+#define STR_DVMEM_CAN_T_TUNE_EN "%s: can't tune"
+#define STR_DVMEM_R1_DV_EN "R1 %s  %s DV"
+#define STR_DVMEM_NEAR_NO_GPS_FIX_EN "NEAR: no GPS fix"
+#define STR_DVMEM_USE_EN "USE"
+#define STR_DVMEM_GROUP_EN "GROUP"
+#define STR_DVMEM_NEAR_EN "NEAR"
+#define STR_DVMEM_LINES_SKIPPED_THE_FIRST_EN "%d lines skipped (the first: line %d)"
+#define STR_DVMEM_ONLY_COMMENTS_OR_EMPTY_EN "Only comments, or empty"
+#define STR_DVMEM_16_KB_AT_MOST_EN "16 KB at most"
+#define STR_DVMEM_FM_EN "FM"
+#define STR_DVMEM_KM_EN "%lu km"
+#define STR_DVMEM_IN_THE_FILE_EN "%d/%d  %s%s  %d in the file%s"
+#define STR_DVMEM_ALL_EN "ALL"
+#define STR_DVMEM_NEAR_2_EN ", NEAR"
+#define STR_DVMEM_LINES_SKIPPED_EN ", lines skipped"
+#define STR_CS_UR_EN "UR"
+#define STR_CS_R1_EN "R1"
+#define STR_CS_R2_EN "R2"
+#define STR_CS_MY_EN "MY"
+#define STR_CS_NOTE_EN "Note"
+#define STR_CS_UR_CQCQCQ_A_CALL_EN "UR: CQCQCQ, a call, /RPT; E I U alone: echo, info, unlink"
+#define STR_CS_R1_REPEATER_SPACE_MODULE_EN "R1: repeater, space, module (N0CALL B); empty: DIRECT"
+#define STR_CS_R2_THE_GATEWAY_N0CALL_EN "R2: the gateway (N0CALL G); empty: none"
+#define STR_CS_MY_YOUR_CALL_3_EN "MY: your call, 3-8 (empty: My Station's)"
+#define STR_CS_NOTE_UP_TO_4_EN "Note: up to 4 characters"
+#define STR_CS_UR_CQCQCQ_EN "UR: CQCQCQ"
+#define STR_CS_R1_R2_DIRECT_SIMPLEX_EN "R1, R2: DIRECT (simplex)"
+#define STR_CS_UR_2_EN "UR: %s"
+#define STR_CS_RX_CS_NO_D_EN "RX>CS: no D-STAR call heard"
+#define STR_CS_HEARD_NEWEST_FIRST_THE_EN "Heard, newest first: the station as UR, or its repeater"
+#define STR_CS_UR_3_EN "UR %s"
+#define STR_CS_EDIT_EN "EDIT"
+#define STR_CS_CQ_EN "CQ"
+#define STR_CS_RX_CS_EN "RX>CS"
+#define STR_CS_DIRECT_EN "DIRECT"
+#define STR_CS_KEPT_FOR_D_STAR_EN "Kept for D-STAR transmit; this page sends nothing"
+#define STR_CS_BLANK_EN "(blank)"
+#define STR_CS_NONE_EN "(none)"
+#define STR_CS_NOT_SET_CQ_EN "not set: CQ"
+#define STR_CS_ACCESS_REPEATER_EN "access repeater"
+#define STR_CS_NOT_SET_SIMPLEX_EN "not set: simplex"
+#define STR_CS_GATEWAY_EN "gateway"
+#define STR_CS_NOT_SET_BLANK_EN "not set: blank"
+#define STR_CS_MY_STATION_S_EN "My Station's"
+#define STR_CS_NOT_SET_EN "not set"
+#define STR_DVSET_STANDBY_BEEP_EN "Standby Beep"
+#define STR_DVSET_NOT_YET_NO_BEEP_EN "not yet (no beep sound is made)"
+#define STR_DVSET_RX_CS_SPEED_EN "RX>CS Speed"
+#define STR_DVSET_NOT_YET_NO_RX_EN "not yet (no RX>CS list here)"
+#define STR_DVSET_DV_AUTO_DETECT_EN "DV Auto Detect"
+#define STR_DVSET_NOT_YET_FM_IS_EN "not yet (FM is not told apart in DV)"
+#define STR_DVSET_DV_FAST_DATA_EN "DV Fast Data"
+#define STR_DVSET_NOT_YET_VOICE_FRAMES_EN "not yet (voice frames only)"
+#define STR_DVSET_CODE_SQUELCH_NOT_YET_EN "Code squelch: not yet"
+#define STR_DVSET_DIGITAL_SQL_EN "Digital SQL"
+#define STR_DVSET_OFF_EN "OFF"
+#define STR_DVSET_CSQL_EN "CSQL"
+#define STR_DVSET_CODE_EN "CODE"
+#define STR_DVSET_NOT_YET_EN "not yet"
+#define STR_DVSET_MY_CALL_EN "MY call"
+#define STR_DVSET_RX_HISTORY_EN "RX History"
+#define STR_DVSET_ALL_EN "ALL"
+#define STR_DVSET_LATEST_EN "LATEST"
+#define STR_DVSET_ONE_LINE_A_CALLER_EN "one line a caller"
+#define STR_DVSET_RECEIVED_EN "Received"
+#define STR_DVSET_BK_EMR_DV_DATA_EN "BK, EMR, DV Data TX, TX Call Sign, Auto Reply:"
+#define STR_DVSET_TX_LOCKED_BENCH_CHECK_EN "TX locked (bench check first)"
+#define STR_DVSET_SET_MY_STATION_EN "%s  (SET > My Station)"
+#define STR_DVSET_NONE_CSQL_KEEPS_ALL_EN "none: CSQL keeps all quiet"
+#define STR_DVSET_NONE_SET_MY_STATION_EN "none (SET > My Station)"
+#define STR_DVSET_NO_D_STAR_HEADER_EN "no D-STAR header yet"
+#define STR_DVSET_HEADERS_LAST_BK_EMR_EN "headers %lu, last %s; BK %lu, EMR %lu, kept quiet %lu"
+#define STR_DVSET_BK_EMR_EN "BK+EMR"
+#define STR_DVSET_BK_EN "BK"
+#define STR_DVSET_EMR_EN "EMR"
+#define STR_DVSET_NORMAL_EN "normal"
+#define STR_DVRPT_600K_EN "-600k"
+#define STR_DVRPT_600K_2_EN "+600k"
+#define STR_DVRPT_1_6M_EN "-1.6M"
+#define STR_DVRPT_1_6M_2_EN "+1.6M"
+#define STR_DVRPT_5M_EN "-5M"
+#define STR_DVRPT_5M_2_EN "+5M"
+#define STR_DVRPT_INPUT_CAN_T_TUNE_EN "Input: can't tune there"
+#define STR_DVRPT_LISTEN_NO_FREQUENCY_YET_EN "Listen: no frequency yet"
+#define STR_DVRPT_INPUT_SHIFT_EN "Input shift"
+#define STR_DVRPT_OUTPUT_EN "Output"
+#define STR_DVRPT_INPUT_EN "Input"
+#define STR_DVRPT_RECEIVE_ONLY_THE_SHIFT_EN "Receive only: the shift is not used to transmit."
+#define STR_DVRPT_LEAVING_THE_PAGE_TUNES_EN "Leaving the page tunes back to the output."
+#define STR_DVRPT_BACK_TO_OUTPUT_EN "BACK TO OUTPUT"
+#define STR_DVRPT_LISTEN_INPUT_EN "LISTEN INPUT"
+#define STR_DVRPT_RECEIVING_ON_THE_INPUT_EN "Receiving on the input"
+#define STR_DVRPT_RECEIVING_ON_THE_OUTPUT_EN "Receiving on the output"
+#define STR_REPLY_OFF_EN "OFF"
+#define STR_REPLY_ON_EN "ON"
+#define STR_REPLY_VOICE_EN "VOICE"
+#define STR_REPLY_POSITION_EN "POSITION"
+#define STR_REPLY_AUTO_REPLY_EN "Auto Reply"
+#define STR_REPLY_TX_LOCKED_BENCH_CHECK_EN "TX locked (bench check first): the choice is kept, nothing is sent"
+#define STR_REPLY_BEFORE_RESTART_EN "before restart"
+#define STR_REPLY_NOW_EN "now"
+#define STR_REPLY_MIN_AGO_EN "%lu min ago"
+#define STR_REPLY_H_AGO_EN "%lu h ago"
+#define STR_REPLY_VIA_EN "via "
+#define STR_REPLY_NO_CALL_SET_SET_EN "No call set (SET > My Station): nothing can be for us"
+#define STR_REPLY_CALLS_TO_IN_THE_EN "Calls to %s in the RX HISTORY: none yet"
+#define STR_REPLY_CALLS_TO_IN_THE_2_EN "Calls to %s in the RX HISTORY: %d"
+#define STR_REPLY_AND_MORE_MENU_CD_EN "and %d more (MENU > CD)"
+#define STR_DVM_COLOUR_CODE_EN "Colour Code"
+#define STR_DVM_TIME_SLOT_EN "Time Slot"
+#define STR_DVM_TALK_GROUP_EN "Talk Group"
+#define STR_DVM_DG_ID_EN "DG-ID"
+#define STR_DVM_NAC_EN "NAC"
+#define STR_DVM_RAN_EN "RAN"
+#define STR_DVM_CAN_EN "CAN"
+#define STR_DVM_CC_EN "CC"
+#define STR_DVM_TS_EN "TS"
+#define STR_DVM_TG_EN "TG"
+#define STR_DVM_ALL_CALLS_EN "all calls"
+#define STR_DVM_USE_HEARD_NO_GROUP_EN "USE HEARD: no group call heard yet"
+#define STR_DVM_USE_HEARD_NOTHING_HEARD_EN "USE HEARD: nothing heard yet"
+#define STR_DVM_BOTH_EN "BOTH"
+#define STR_DVM_ALL_EN "ALL"
+#define STR_DVM_ANY_EN "ANY"
+#define STR_DVM_USE_HEARD_EN "USE HEARD"
+#define STR_DVM_TX_LOCKED_BENCH_CHECK_EN "%s: TX locked (bench check first)"
+#define STR_DVM_ID_EN "ID"
+#define STR_DVM_NOW_CALLS_PLAYED_HELD_EN "Now: %s; %lu calls played, %lu held back"
+#define STR_DVM_RECEIVING_NXDN96_EN "receiving NXDN96"
+#define STR_DVM_RECEIVING_NXDN48_EN "receiving NXDN48"
+#define STR_DVM_RECEIVING_THIS_MODE_EN "receiving this mode"
+#define STR_DVM_THE_RADIO_IS_IN_EN "the radio is in another mode"
+#define STR_DVM_NOTHING_YET_EN "nothing yet"
+#define STR_DVM_NAC_2_EN "NAC %03X"
+#define STR_DVM_HEARD_TS_EN "Heard: %s, TS %d%s"
+#define STR_DVM_HEARD_EN "Heard: %s%s"
+#define STR_DVM_HEARD_2_EN "Heard: %s, %s > %s"
+#define STR_DVM_HEARD_3_EN "Heard: %s"
+#define STR_DVM_SYNCS_BURSTS_LOST_BAD_EN "%lu syncs, %lu bursts, %lu lost, %lu bad EMB, MSE %d"
+#define STR_DVM_SYNCS_FICH_BAD_OF_EN "%lu syncs, FICH %lu bad of %lu, voice %lu bad of %lu"
+#define STR_DVM_SYNCS_UNITS_LDUS_LC_EN "%lu syncs, %lu units, %lu LDUs, %lu LC bad, %lu lost"
+#define STR_DVM_FRAMES_LICH_BAD_SACCH_EN "%lu frames, %lu LICH bad, %lu SACCH, %lu FACCH1, %lu lost"
+#define STR_DVM_SYNCS_LSFS_STREAM_FRAMES_EN "%lu syncs, %lu LSFs, stream frames %lu bad of %lu"
+#define STR_DTMF_DEL_EN "DEL"
+#define STR_DTMF_CLEAR_EN "CLEAR"
+#define STR_DTMF_OK_EN "OK"
+#define STR_DTMF_CANCEL_EN "CANCEL"
+#define STR_DTMF_SEND_TX_LOCKED_EN "SEND: TX locked"
+#define STR_DTMF_CH_EN "CH %d: %s"
+#define STR_DTMF_EMPTY_EN "(empty)"
+#define STR_DTMF_DTMF_THE_CODE_IS_EN "DTMF: the code is full"
+#define STR_DTMF_DTMF_NOT_KEPT_EN "DTMF: not kept"
+#define STR_DTMF_EDIT_EN "EDIT"
+#define STR_DTMF_SEND_EN "SEND"
+#define STR_DTMF_SEND_TX_LOCKED_BENCH_EN "SEND: TX locked (bench check first)"
+#define STR_DTMF_SPEED_MS_EN "SPEED\n%d ms"
+#define STR_HOTSPOT_REFLECTOR_XRF_AND_THREE_EN "Reflector: XRF and three digits (XRF012)"
+#define STR_HOTSPOT_HOST_A_NAME_OR_EN "Host: a name or IPv4; empty: XRFnnn.xreflector.net"
+#define STR_HOTSPOT_LINK_EN "LINK"
+#define STR_HOTSPOT_HEARD_EN "HEARD"
+#define STR_HOTSPOT_RECENT_EN "RECENT"
+#define STR_HOTSPOT_TX_LOCKED_BENCH_CHECK_EN "TX locked (bench check first)"
+#define STR_HOTSPOT_RECEIVE_ONLY_NOTHING_IS_EN "Receive only: nothing is sent but the link and"
+#define STR_HOTSPOT_KEEP_ALIVE_PACKETS_NO_EN "keep-alive packets. No voice, no header, no RF."
+#define STR_HOTSPOT_HOST_EN "HOST"
+#define STR_HOTSPOT_NOT_LINKED_EN "not linked"
+#define STR_HOTSPOT_SET_MY_CALL_FIRST_EN "Set My Call first (SET > My Station)"
+#define STR_HOTSPOT_CHOOSE_A_REFLECTOR_EN "choose a reflector"
+#define STR_HOTSPOT_WI_FI_NOT_CONNECTED_EN "Wi-Fi not connected"
+#define STR_HOTSPOT_WI_FI_IS_OFF_EN "Wi-Fi is off"
+#define STR_HOTSPOT_FINDING_THE_REFLECTOR_EN "finding the reflector..."
+#define STR_HOTSPOT_REFLECTOR_NAME_NOT_FOUND_EN "reflector name not found"
+#define STR_HOTSPOT_LINKING_EN "linking..."
+#define STR_HOTSPOT_LINKED_EN "LINKED"
+#define STR_HOTSPOT_NO_HEADER_YET_EN "(no header yet)"
+#define STR_HOTSPOT_COULD_NOT_START_NO_EN "could not start: no memory (see the log)"
+#define STR_HOTSPOT_AGAIN_IN_S_EN "%s; again in %lu s"
+#define STR_HOTSPOT_FAILED_EN "failed"
+#define STR_HOTSPOT_LINK_ON_EN "LINK ON"
+#define STR_HOTSPOT_LINK_OFF_EN "LINK OFF"
+#define STR_HOTSPOT_REFL_EN "REFL"
+#define STR_HOTSPOT_MOD_EN "MOD %c"
+#define STR_HOTSPOT_UR_EN "UR %s"
+#define STR_HOTSPOT_RPT1_RPT2_EN "RPT1 %s   RPT2 %s"
+#define STR_HOTSPOT_WEB_HTTP_HOTSPOT_EN "Web: http://%lu.%lu.%lu.%lu/hotspot"
+#define STR_CALL_OFF_EN "OFF"
+#define STR_CALL_LINE_EN "LINE"
+#define STR_CALL_CARD_EN "CARD"
+#define STR_CALL_ID_EN "ID %lu"
+#define STR_CALL_ALL_EN "ALL"
+#define STR_CALL_TG_EN "TG %lu"
+#define STR_CALL_NAC_EN "NAC %03X"
+#define STR_CALL_RAN_EN "RAN %d"
+#define STR_CALL_UR_EN "UR %s"
+#define STR_CALL_RPT1_RPT2_EN "%sRPT1 %s  RPT2 %s"
+#define STR_CALL_ENC_EN "%sENC"
+#define STR_CALL_NOW_EN "now"
+#define STR_CALL_RX_EN "RX"
+#define STR_CALL_RX_HISTORY_EN "RX HISTORY"
+#define STR_CALL_AGO_EN "AGO"
+#define STR_CALL_MODE_EN "MODE"
+#define STR_CALL_CALLER_EN "CALLER"
+#define STR_CALL_NAME_MESSAGE_EN "NAME / MESSAGE"
+#define STR_CALL_TO_EN "TO"
+#define STR_CALL_LEN_EN "LEN"
+#define STR_CALL_DETAIL_EN "DETAIL"
+#define STR_CALL_CLEAR_EN "CLEAR"
+#define STR_CALL_NONE_EN "none"
+#define STR_CALL_CLEAR_2_EN "CLEAR?"
+#define STR_CALL_RX_HISTORY_2_EN "RX HISTORY  %d / %d"
+#define STR_CALL_MODE_2_EN "Mode"
+#define STR_CALL_ID_2_EN "ID"
+#define STR_CALL_TO_2_EN "To"
+#define STR_CALL_VIA_EN "Via"
+#define STR_CALL_MESSAGE_EN "Message"
+#define STR_CALL_ALL_2_EN "  (all)"
+#define STR_CALL_GROUP_EN "  (group)"
+#define STR_CALL_PRIVATE_EN "  (private)"
+#define STR_CALL_FREQ_EN "Freq"
+#define STR_CALL_TIME_EN "Time"
+#define STR_CALL_LASTED_EN "%s%s   lasted %s"
+#define STR_CALL_AGO_2_EN " ago"
+#define STR_CALL_SIGNAL_EN "Signal"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -1870,6 +2316,229 @@ static const char *const lang_key_names[STR_N] = {
     "PIC_RX_DATA",
     "PIC_LISTENING_FOR_D_STAR",
     "PIC_CLOSE",
+    "DVMEM_CAN_T_TUNE",
+    "DVMEM_R1_DV",
+    "DVMEM_NEAR_NO_GPS_FIX",
+    "DVMEM_USE",
+    "DVMEM_GROUP",
+    "DVMEM_NEAR",
+    "DVMEM_LINES_SKIPPED_THE_FIRST",
+    "DVMEM_ONLY_COMMENTS_OR_EMPTY",
+    "DVMEM_16_KB_AT_MOST",
+    "DVMEM_FM",
+    "DVMEM_KM",
+    "DVMEM_IN_THE_FILE",
+    "DVMEM_ALL",
+    "DVMEM_NEAR_2",
+    "DVMEM_LINES_SKIPPED",
+    "CS_UR",
+    "CS_R1",
+    "CS_R2",
+    "CS_MY",
+    "CS_NOTE",
+    "CS_UR_CQCQCQ_A_CALL",
+    "CS_R1_REPEATER_SPACE_MODULE",
+    "CS_R2_THE_GATEWAY_N0CALL",
+    "CS_MY_YOUR_CALL_3",
+    "CS_NOTE_UP_TO_4",
+    "CS_UR_CQCQCQ",
+    "CS_R1_R2_DIRECT_SIMPLEX",
+    "CS_UR_2",
+    "CS_RX_CS_NO_D",
+    "CS_HEARD_NEWEST_FIRST_THE",
+    "CS_UR_3",
+    "CS_EDIT",
+    "CS_CQ",
+    "CS_RX_CS",
+    "CS_DIRECT",
+    "CS_KEPT_FOR_D_STAR",
+    "CS_BLANK",
+    "CS_NONE",
+    "CS_NOT_SET_CQ",
+    "CS_ACCESS_REPEATER",
+    "CS_NOT_SET_SIMPLEX",
+    "CS_GATEWAY",
+    "CS_NOT_SET_BLANK",
+    "CS_MY_STATION_S",
+    "CS_NOT_SET",
+    "DVSET_STANDBY_BEEP",
+    "DVSET_NOT_YET_NO_BEEP",
+    "DVSET_RX_CS_SPEED",
+    "DVSET_NOT_YET_NO_RX",
+    "DVSET_DV_AUTO_DETECT",
+    "DVSET_NOT_YET_FM_IS",
+    "DVSET_DV_FAST_DATA",
+    "DVSET_NOT_YET_VOICE_FRAMES",
+    "DVSET_CODE_SQUELCH_NOT_YET",
+    "DVSET_DIGITAL_SQL",
+    "DVSET_OFF",
+    "DVSET_CSQL",
+    "DVSET_CODE",
+    "DVSET_NOT_YET",
+    "DVSET_MY_CALL",
+    "DVSET_RX_HISTORY",
+    "DVSET_ALL",
+    "DVSET_LATEST",
+    "DVSET_ONE_LINE_A_CALLER",
+    "DVSET_RECEIVED",
+    "DVSET_BK_EMR_DV_DATA",
+    "DVSET_TX_LOCKED_BENCH_CHECK",
+    "DVSET_SET_MY_STATION",
+    "DVSET_NONE_CSQL_KEEPS_ALL",
+    "DVSET_NONE_SET_MY_STATION",
+    "DVSET_NO_D_STAR_HEADER",
+    "DVSET_HEADERS_LAST_BK_EMR",
+    "DVSET_BK_EMR",
+    "DVSET_BK",
+    "DVSET_EMR",
+    "DVSET_NORMAL",
+    "DVRPT_600K",
+    "DVRPT_600K_2",
+    "DVRPT_1_6M",
+    "DVRPT_1_6M_2",
+    "DVRPT_5M",
+    "DVRPT_5M_2",
+    "DVRPT_INPUT_CAN_T_TUNE",
+    "DVRPT_LISTEN_NO_FREQUENCY_YET",
+    "DVRPT_INPUT_SHIFT",
+    "DVRPT_OUTPUT",
+    "DVRPT_INPUT",
+    "DVRPT_RECEIVE_ONLY_THE_SHIFT",
+    "DVRPT_LEAVING_THE_PAGE_TUNES",
+    "DVRPT_BACK_TO_OUTPUT",
+    "DVRPT_LISTEN_INPUT",
+    "DVRPT_RECEIVING_ON_THE_INPUT",
+    "DVRPT_RECEIVING_ON_THE_OUTPUT",
+    "REPLY_OFF",
+    "REPLY_ON",
+    "REPLY_VOICE",
+    "REPLY_POSITION",
+    "REPLY_AUTO_REPLY",
+    "REPLY_TX_LOCKED_BENCH_CHECK",
+    "REPLY_BEFORE_RESTART",
+    "REPLY_NOW",
+    "REPLY_MIN_AGO",
+    "REPLY_H_AGO",
+    "REPLY_VIA",
+    "REPLY_NO_CALL_SET_SET",
+    "REPLY_CALLS_TO_IN_THE",
+    "REPLY_CALLS_TO_IN_THE_2",
+    "REPLY_AND_MORE_MENU_CD",
+    "DVM_COLOUR_CODE",
+    "DVM_TIME_SLOT",
+    "DVM_TALK_GROUP",
+    "DVM_DG_ID",
+    "DVM_NAC",
+    "DVM_RAN",
+    "DVM_CAN",
+    "DVM_CC",
+    "DVM_TS",
+    "DVM_TG",
+    "DVM_ALL_CALLS",
+    "DVM_USE_HEARD_NO_GROUP",
+    "DVM_USE_HEARD_NOTHING_HEARD",
+    "DVM_BOTH",
+    "DVM_ALL",
+    "DVM_ANY",
+    "DVM_USE_HEARD",
+    "DVM_TX_LOCKED_BENCH_CHECK",
+    "DVM_ID",
+    "DVM_NOW_CALLS_PLAYED_HELD",
+    "DVM_RECEIVING_NXDN96",
+    "DVM_RECEIVING_NXDN48",
+    "DVM_RECEIVING_THIS_MODE",
+    "DVM_THE_RADIO_IS_IN",
+    "DVM_NOTHING_YET",
+    "DVM_NAC_2",
+    "DVM_HEARD_TS",
+    "DVM_HEARD",
+    "DVM_HEARD_2",
+    "DVM_HEARD_3",
+    "DVM_SYNCS_BURSTS_LOST_BAD",
+    "DVM_SYNCS_FICH_BAD_OF",
+    "DVM_SYNCS_UNITS_LDUS_LC",
+    "DVM_FRAMES_LICH_BAD_SACCH",
+    "DVM_SYNCS_LSFS_STREAM_FRAMES",
+    "DTMF_DEL",
+    "DTMF_CLEAR",
+    "DTMF_OK",
+    "DTMF_CANCEL",
+    "DTMF_SEND_TX_LOCKED",
+    "DTMF_CH",
+    "DTMF_EMPTY",
+    "DTMF_DTMF_THE_CODE_IS",
+    "DTMF_DTMF_NOT_KEPT",
+    "DTMF_EDIT",
+    "DTMF_SEND",
+    "DTMF_SEND_TX_LOCKED_BENCH",
+    "DTMF_SPEED_MS",
+    "HOTSPOT_REFLECTOR_XRF_AND_THREE",
+    "HOTSPOT_HOST_A_NAME_OR",
+    "HOTSPOT_LINK",
+    "HOTSPOT_HEARD",
+    "HOTSPOT_RECENT",
+    "HOTSPOT_TX_LOCKED_BENCH_CHECK",
+    "HOTSPOT_RECEIVE_ONLY_NOTHING_IS",
+    "HOTSPOT_KEEP_ALIVE_PACKETS_NO",
+    "HOTSPOT_HOST",
+    "HOTSPOT_NOT_LINKED",
+    "HOTSPOT_SET_MY_CALL_FIRST",
+    "HOTSPOT_CHOOSE_A_REFLECTOR",
+    "HOTSPOT_WI_FI_NOT_CONNECTED",
+    "HOTSPOT_WI_FI_IS_OFF",
+    "HOTSPOT_FINDING_THE_REFLECTOR",
+    "HOTSPOT_REFLECTOR_NAME_NOT_FOUND",
+    "HOTSPOT_LINKING",
+    "HOTSPOT_LINKED",
+    "HOTSPOT_NO_HEADER_YET",
+    "HOTSPOT_COULD_NOT_START_NO",
+    "HOTSPOT_AGAIN_IN_S",
+    "HOTSPOT_FAILED",
+    "HOTSPOT_LINK_ON",
+    "HOTSPOT_LINK_OFF",
+    "HOTSPOT_REFL",
+    "HOTSPOT_MOD",
+    "HOTSPOT_UR",
+    "HOTSPOT_RPT1_RPT2",
+    "HOTSPOT_WEB_HTTP_HOTSPOT",
+    "CALL_OFF",
+    "CALL_LINE",
+    "CALL_CARD",
+    "CALL_ID",
+    "CALL_ALL",
+    "CALL_TG",
+    "CALL_NAC",
+    "CALL_RAN",
+    "CALL_UR",
+    "CALL_RPT1_RPT2",
+    "CALL_ENC",
+    "CALL_NOW",
+    "CALL_RX",
+    "CALL_RX_HISTORY",
+    "CALL_AGO",
+    "CALL_MODE",
+    "CALL_CALLER",
+    "CALL_NAME_MESSAGE",
+    "CALL_TO",
+    "CALL_LEN",
+    "CALL_DETAIL",
+    "CALL_CLEAR",
+    "CALL_NONE",
+    "CALL_CLEAR_2",
+    "CALL_RX_HISTORY_2",
+    "CALL_MODE_2",
+    "CALL_ID_2",
+    "CALL_TO_2",
+    "CALL_VIA",
+    "CALL_MESSAGE",
+    "CALL_ALL_2",
+    "CALL_GROUP",
+    "CALL_PRIVATE",
+    "CALL_FREQ",
+    "CALL_TIME",
+    "CALL_LASTED",
+    "CALL_AGO_2",
+    "CALL_SIGNAL",
 };
 #endif
 

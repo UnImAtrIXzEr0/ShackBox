@@ -8,6 +8,7 @@
 #include "popup.h"
 #include "settings.h"
 #include "theme.h"
+#include "lang.h"
 
 #define LBL_X    10
 #define VAL_X    50
@@ -17,7 +18,7 @@
 #define ROW_H    38
 #define HEARD_N  4                      /* RX>CS: the calls listed */
 
-static const char *const labels[DV_CS_N] = { "UR", "R1", "R2", "MY", "Note" };
+static const uint16_t labels[DV_CS_N] = { STR_CS_UR, STR_CS_R1, STR_CS_R2, STR_CS_MY, STR_CS_NOTE };
 
 static struct {
     lv_obj_t *root;
@@ -124,7 +125,7 @@ static void on_cq(lv_event_t *e)
 {
     (void)e;
     cs_save(DV_CS_UR, "CQCQCQ  ");
-    menu_ui_note("UR: CQCQCQ");
+    menu_ui_note(tr(STR_CS_UR_CQCQCQ));
 }
 
 static void on_direct(lv_event_t *e)
@@ -132,7 +133,7 @@ static void on_direct(lv_event_t *e)
     (void)e;
     cs_save(DV_CS_R1, "");
     cs_save(DV_CS_R2, "");
-    menu_ui_note("R1, R2: DIRECT (simplex)");
+    menu_ui_note(tr(STR_CS_R1_R2_DIRECT_SIMPLEX));
 }
 
 /* ------------------------------------------------------------ the keyboard */
@@ -154,12 +155,12 @@ static const lv_buttonmatrix_ctrl_t kb_ctrl[] = {
     LV_BUTTONMATRIX_CTRL_CHECKED | 2, LV_KEYBOARD_CTRL_BUTTON_FLAGS | 3,
 };
 
-static const char *const kb_hint[DV_CS_N] = {
-    "UR: CQCQCQ, a call, /RPT; E I U alone: echo, info, unlink",
-    "R1: repeater, space, module (N0CALL B); empty: DIRECT",
-    "R2: the gateway (N0CALL G); empty: none",
-    "MY: your call, 3-8 (empty: My Station's)",
-    "Note: up to 4 characters",
+static const uint16_t kb_hint[DV_CS_N] = {
+    STR_CS_UR_CQCQCQ_A_CALL,
+    STR_CS_R1_REPEATER_SPACE_MODULE,
+    STR_CS_R2_THE_GATEWAY_N0CALL,
+    STR_CS_MY_YOUR_CALL_3,
+    STR_CS_NOTE_UP_TO_4,
 };
 
 static void close_keyboard(void)
@@ -215,7 +216,7 @@ static void open_keyboard(int f)
     cs.kbd_panel = ui_box(cs.root, 0, cs.top, LV_HOR_RES, ph);
     ui_panel_style(cs.kbd_panel, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
     lv_obj_add_flag(cs.kbd_panel, LV_OBJ_FLAG_CLICKABLE);       /* touches stop here */
-    t = ui_text(cs.kbd_panel, &ui_font_semi_14, UI_DIM, kb_hint[f]);
+    t = ui_text(cs.kbd_panel, &ui_font_semi_14, UI_DIM, tr_id(kb_hint[f]));
     lv_obj_set_pos(t, 10, 4);
     cs.kbd_ta = lv_textarea_create(cs.kbd_panel);
     lv_textarea_set_one_line(cs.kbd_ta, true);
@@ -265,7 +266,7 @@ static void on_rx_ur(lv_event_t *e)
         return;
     cs_save(DV_CS_UR, cs.rx_ur[i]);
     dv_cs_trim(cs.rx_ur[i], DV_CS_LEN, c);
-    lv_snprintf(t, sizeof t, "UR: %s", c);
+    lv_snprintf(t, sizeof t, tr(STR_CS_UR_2), c);
     menu_ui_note(t);
     close_rx();
 }
@@ -326,21 +327,21 @@ static void on_rx(lv_event_t *e)
     close_keyboard();
     close_rx();
     if (!(n = heard())) {
-        menu_ui_note("RX>CS: no D-STAR call heard");
+        menu_ui_note(tr(STR_CS_RX_CS_NO_D));
         return;
     }
     cs.rx_panel = ui_box(cs.root, 0, cs.top, LV_HOR_RES, cs.h - cs.top);
     lv_obj_set_style_bg_opa(cs.rx_panel, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(cs.rx_panel, ui_c(UI_BG0), 0);
     lv_obj_add_flag(cs.rx_panel, LV_OBJ_FLAG_CLICKABLE);
-    l = ui_text(cs.rx_panel, &ui_font_semi_14, UI_DIM, "Heard, newest first: the station as UR, or its repeater");
+    l = ui_text(cs.rx_panel, &ui_font_semi_14, UI_DIM, tr(STR_CS_HEARD_NEWEST_FIRST_THE));
     lv_obj_set_pos(l, LBL_X, 4);
     for (int i = 0; i < n; i++) {
         int y = 26 + i * ROW_H;
 
         if (cs.rx_ur[i][0]) {
             dv_cs_trim(cs.rx_ur[i], DV_CS_LEN, c);
-            lv_snprintf(t, sizeof t, "UR %s", c);
+            lv_snprintf(t, sizeof t, tr(STR_CS_UR_3), c);
             key(cs.rx_panel, LBL_X, y, 190, 34, on_rx_ur, i, t);
         }
         if (cs.rx_r1[i][0]) {
@@ -369,18 +370,18 @@ void cs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     for (int f = 0; f < DV_CS_N; f++) {
         int y = top + 4 + f * ROW_H;
 
-        l = ui_text(root, &ui_font_semi_14, UI_DIM, labels[f]);
+        l = ui_text(root, &ui_font_semi_14, UI_DIM, tr_id(labels[f]));
         lv_obj_set_pos(l, LBL_X, y + 8);
         cs.value[f] = ui_text(root, &ui_font_bold_18, UI_FG, "");
         lv_obj_set_pos(cs.value[f], VAL_X, y + 5);
         cs.kind[f] = ui_text(root, &ui_font_semi_12, UI_DIM, "");
         lv_obj_set_pos(cs.kind[f], KIND_X, y + 10);
-        key(root, EDIT_X, y, 70, 34, on_edit, f, "EDIT");
+        key(root, EDIT_X, y, 70, 34, on_edit, f, tr(STR_CS_EDIT));
     }
-    key(root, KEYS_X, top + 4, 64, 34, on_cq, 0, "CQ");
-    key(root, KEYS_X, top + 4 + ROW_H, 64, 34, on_rx, 0, "RX>CS");
-    key(root, KEYS_X, top + 4 + 2 * ROW_H, 64, 34, on_direct, 0, "DIRECT");
-    l = ui_text(root, &ui_font_semi_12, UI_DIM, "Kept for D-STAR transmit; this page sends nothing");
+    key(root, KEYS_X, top + 4, 64, 34, on_cq, 0, tr(STR_CS_CQ));
+    key(root, KEYS_X, top + 4 + ROW_H, 64, 34, on_rx, 0, tr(STR_CS_RX_CS));
+    key(root, KEYS_X, top + 4 + 2 * ROW_H, 64, 34, on_direct, 0, tr(STR_CS_DIRECT));
+    l = ui_text(root, &ui_font_semi_12, UI_DIM, tr(STR_CS_KEPT_FOR_D_STAR));
     lv_obj_set_pos(l, LBL_X, top + 4 + DV_CS_N * ROW_H + 2);
     ui_return_icon(key(root, KEYS_X, cs.h - UI_POPUP_RETURN_H - 6, 64, UI_POPUP_RETURN_H, on_return, 0, 0));
     cs.shown[0] = 1;                    /* nothing like it: the first update draws */
@@ -393,7 +394,7 @@ static void show(int f, const char *saved, const char *now, const char *kind)
 
     dv_cs_trim(saved[0] ? saved : now, DV_CS_LEN, t);
     if (!t[0])
-        lv_strcpy(t, now[0] ? "(blank)" : "(none)");
+        lv_strcpy(t, now[0] ? tr(STR_CS_BLANK) : tr(STR_CS_NONE));
     lv_label_set_text(cs.value[f], t);
     lv_obj_set_style_text_color(cs.value[f], ui_c(saved[0] ? UI_FG : UI_DIM), 0);
     lv_label_set_text(cs.kind[f], kind);
@@ -418,11 +419,11 @@ void cs_ui_update(void)
         return;
     memcpy(cs.shown, sig, sizeof sig);
     k = dv_cs_ur_kind(h.ur);
-    show(DV_CS_UR, saved[DV_CS_UR], h.ur, saved[DV_CS_UR][0] ? dv_cs_ur_kind_name(k) : "not set: CQ");
-    show(DV_CS_R1, saved[DV_CS_R1], h.r1, saved[DV_CS_R1][0] ? "access repeater" : "not set: simplex");
+    show(DV_CS_UR, saved[DV_CS_UR], h.ur, saved[DV_CS_UR][0] ? dv_cs_ur_kind_name(k) : tr(STR_CS_NOT_SET_CQ));
+    show(DV_CS_R1, saved[DV_CS_R1], h.r1, saved[DV_CS_R1][0] ? tr(STR_CS_ACCESS_REPEATER) : tr(STR_CS_NOT_SET_SIMPLEX));
     show(DV_CS_R2, saved[DV_CS_R2], h.r2,
-         saved[DV_CS_R2][0] ? "gateway" : saved[DV_CS_R1][0] ? "not set: blank" : "not set: simplex");
-    show(DV_CS_MY, saved[DV_CS_MY], h.my, saved[DV_CS_MY][0] ? "" : h.my[0] ? "My Station's" : "not set");
+         saved[DV_CS_R2][0] ? tr(STR_CS_GATEWAY) : saved[DV_CS_R1][0] ? tr(STR_CS_NOT_SET_BLANK) : tr(STR_CS_NOT_SET_SIMPLEX));
+    show(DV_CS_MY, saved[DV_CS_MY], h.my, saved[DV_CS_MY][0] ? "" : h.my[0] ? tr(STR_CS_MY_STATION_S) : tr(STR_CS_NOT_SET));
     show(DV_CS_NOTE, saved[DV_CS_NOTE], "", "");
 }
 

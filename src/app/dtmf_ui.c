@@ -9,6 +9,7 @@
 #include "popup.h"
 #include "settings.h"
 #include "theme.h"
+#include "lang.h"
 
 #define ROWS    (DTMF_N / 2)
 #define CELL_W  184
@@ -19,7 +20,7 @@
 
 static const char pad_keys[16] = { '1', '2', '3', 'A', '4', '5', '6', 'B', '7', '8', '9', 'C', '*', '0', '#', 'D' };
 enum { K_DEL, K_CLEAR, K_OK, K_CANCEL };
-static const char *const side_names[4] = { "DEL", "CLEAR", "OK", "CANCEL" };
+static const uint16_t side_names[4] = { STR_DTMF_DEL, STR_DTMF_CLEAR, STR_DTMF_OK, STR_DTMF_CANCEL };
 
 static struct {
     lv_obj_t *root;
@@ -68,14 +69,14 @@ static void on_speed(lv_event_t *e)
 static void on_send(lv_event_t *e)
 {
     (void)e;
-    menu_ui_note("SEND: TX locked");
+    menu_ui_note(tr(STR_DTMF_SEND_TX_LOCKED));
 }
 
 static void pad_show_code(void)
 {
     char t[48];
 
-    format(t, sizeof t, "CH %d: %s", d.sel + 1, d.edit_n ? d.edit : "(empty)");
+    format(t, sizeof t, tr(STR_DTMF_CH), d.sel + 1, d.edit_n ? d.edit : tr(STR_DTMF_EMPTY));
     lv_label_set_text(d.pad_code, t);
 }
 
@@ -93,7 +94,7 @@ static void on_pad(lv_event_t *e)
     if (i < 0 || i >= 16)
         return;
     if (d.edit_n >= DTMF_LEN) {
-        menu_ui_note("DTMF: the code is full");
+        menu_ui_note(tr(STR_DTMF_DTMF_THE_CODE_IS));
         return;
     }
     d.edit[d.edit_n++] = pad_keys[i];
@@ -116,7 +117,7 @@ static void on_side(lv_event_t *e)
         break;
     case K_OK:
         if (!dtmf_set(d.sel, d.edit))
-            menu_ui_note("DTMF: not kept");
+            menu_ui_note(tr(STR_DTMF_DTMF_NOT_KEPT));
         pad_close();
         break;
     default:
@@ -157,7 +158,7 @@ static void on_edit(lv_event_t *e)
         key(d.pad, 8 + i % 4 * 66, 32 + i / 4 * 46, 60, 38, on_pad, i, t, &ui_font_bold_18);
     }
     for (int i = 0; i < 4; i++)
-        key(d.pad, 280, 32 + i * 46, 96, 38, on_side, i, side_names[i], &ui_font_bold_16);
+        key(d.pad, 280, 32 + i * 46, 96, 38, on_side, i, tr_id(side_names[i]), &ui_font_bold_16);
     pad_show_code();
 }
 
@@ -195,7 +196,7 @@ void dtmf_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         d.code[i] = ui_text(b, &ui_font_semi_14, UI_FG, "");
         lv_obj_align(d.code[i], LV_ALIGN_LEFT_MID, 30, 0);
     }
-    key(root, SIDE_X, top + 4, 82, 40, on_edit, 0, "EDIT", &ui_font_bold_16);
+    key(root, SIDE_X, top + 4, 82, 40, on_edit, 0, tr(STR_DTMF_EDIT), &ui_font_bold_16);
     k = key(root, SIDE_X, top + 50, 82, 40, on_speed, 0, 0, 0);
     d.speed = ui_text(k, &ui_font_semi_14, UI_FG, "");
     lv_obj_center(d.speed);
@@ -203,8 +204,8 @@ void dtmf_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     ui_tile_style(k, UI_TILE_OFF);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, on_send, LV_EVENT_CLICKED, 0);
-    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FAINT, "SEND"));
-    l = ui_text(root, &ui_font_semi_12, UI_AMBER, "SEND: TX locked (bench check first)");
+    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FAINT, tr(STR_DTMF_SEND)));
+    l = ui_text(root, &ui_font_semi_12, UI_AMBER, tr(STR_DTMF_SEND_TX_LOCKED_BENCH));
     lv_obj_set_pos(l, 8, top + 4 + ROWS * CELL_DY + 2);
     l = ui_text(root, &ui_font_semi_12, UI_FAINT, "No DTMF decoder for receive. Kept in \\IC-705\\DTMF.CSV");
     lv_obj_set_pos(l, 8, top + 4 + ROWS * CELL_DY + 18);
@@ -226,7 +227,7 @@ void dtmf_ui_update(void)
         char s[24];
 
         d.speed_shown = sp;
-        format(s, sizeof s, "SPEED\n%d ms", dtmf_speed_ms[sp]);
+        format(s, sizeof s, tr(STR_DTMF_SPEED_MS), dtmf_speed_ms[sp]);
         lv_label_set_text(d.speed, s);
         lv_obj_set_style_text_align(d.speed, LV_TEXT_ALIGN_CENTER, 0);
     }

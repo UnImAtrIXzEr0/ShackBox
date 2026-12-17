@@ -14,6 +14,7 @@
 #include "radio.h"
 #include "settings.h"
 #include "theme.h"
+#include "lang.h"
 
 #define LBL_X   10
 #define ANY_X   104
@@ -28,15 +29,15 @@
 #define MAX_F   3                       /* filter rows a page */
 #define UPDATE_MS 250
 
-static const char *const field_name[DVF_F_N] = {
-    [DVF_F_DMR_CC] = "Colour Code", [DVF_F_DMR_TS] = "Time Slot", [DVF_F_DMR_TG] = "Talk Group",
-    [DVF_F_YSF_DGID] = "DG-ID", [DVF_F_P25_NAC] = "NAC", [DVF_F_NXDN_RAN] = "RAN",
-    [DVF_F_M17_CAN] = "CAN",
+static const uint16_t field_name[DVF_F_N] = {
+    [DVF_F_DMR_CC] = STR_DVM_COLOUR_CODE, [DVF_F_DMR_TS] = STR_DVM_TIME_SLOT, [DVF_F_DMR_TG] = STR_DVM_TALK_GROUP,
+    [DVF_F_YSF_DGID] = STR_DVM_DG_ID, [DVF_F_P25_NAC] = STR_DVM_NAC, [DVF_F_NXDN_RAN] = STR_DVM_RAN,
+    [DVF_F_M17_CAN] = STR_DVM_CAN,
 };
-static const char *const field_short[DVF_F_N] = {
-    [DVF_F_DMR_CC] = "CC", [DVF_F_DMR_TS] = "TS", [DVF_F_DMR_TG] = "TG",
-    [DVF_F_YSF_DGID] = "DG-ID", [DVF_F_P25_NAC] = "NAC", [DVF_F_NXDN_RAN] = "RAN",
-    [DVF_F_M17_CAN] = "CAN",
+static const uint16_t field_short[DVF_F_N] = {
+    [DVF_F_DMR_CC] = STR_DVM_CC, [DVF_F_DMR_TS] = STR_DVM_TS, [DVF_F_DMR_TG] = STR_DVM_TG,
+    [DVF_F_YSF_DGID] = STR_DVM_DG_ID, [DVF_F_P25_NAC] = STR_DVM_NAC, [DVF_F_NXDN_RAN] = STR_DVM_RAN,
+    [DVF_F_M17_CAN] = STR_DVM_CAN,
 };
 
 static const struct {
@@ -89,12 +90,12 @@ void dvmode_ui_summary(int mode, char *t, int size)
             continue;
         any = 0;
         dvf_text(f, v, s, sizeof s);
-        n += format(t + n, size - n, "%s%s %s", n ? ", " : "", field_short[f], s);
+        n += format(t + n, size - n, "%s%s %s", n ? ", " : "", tr_id(field_short[f]), s);
         if (n >= size)
             break;
     }
     if (any)
-        format(t, size, "all calls");
+        format(t, size, tr(STR_DVM_ALL_CALLS));
 }
 
 void dvmode_ui_load(const struct settings *s)
@@ -144,8 +145,8 @@ static void on_key(lv_event_t *e)
         break;
     case K_USE:
         if (!dvf_use_heard(&dv_filter, f, &dv_heard[d.mode])) {
-            lv_label_set_text(d.now, f == DVF_F_DMR_TG ? "USE HEARD: no group call heard yet"
-                                                      : "USE HEARD: nothing heard yet");
+            lv_label_set_text(d.now, f == DVF_F_DMR_TG ? tr(STR_DVM_USE_HEARD_NO_GROUP)
+                                                      : tr(STR_DVM_USE_HEARD_NOTHING_HEARD));
             d.note_until = xTaskGetTickCount() + pdMS_TO_TICKS(2000);
             return;
         }
@@ -203,20 +204,20 @@ void dvmode_ui_build(lv_obj_t *root, int top, int mode, void (*exit)(void))
     for (int r = 0; r < modes[d.mode].nf; r++, y += ROW_H) {
         int f = field_of(r);
 
-        lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_DIM, field_name[f]), LBL_X, y + 6);
-        d.any[r] = key(ANY_X, y, 52, r << 4 | K_ANY, f == DVF_F_DMR_TS ? "BOTH"
-                                                   : f == DVF_F_YSF_DGID ? "ALL" : "ANY");
+        lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_DIM, tr_id(field_name[f])), LBL_X, y + 6);
+        d.any[r] = key(ANY_X, y, 52, r << 4 | K_ANY, f == DVF_F_DMR_TS ? tr(STR_DVM_BOTH)
+                                                   : f == DVF_F_YSF_DGID ? tr(STR_DVM_ALL) : tr(STR_DVM_ANY));
         key(DOWN_X, y, 40, r << 4 | K_DOWN, "-");
         d.val_box[r] = key(VAL_X, y, 84, r << 4 | K_VAL, 0);
         d.val[r] = ui_text(d.val_box[r], &ui_font_bold_16, UI_FG, "");
         lv_obj_center(d.val[r]);
         key(UP_X, y, 40, r << 4 | K_UP, "+");
-        key(USE_X, y, 96, r << 4 | K_USE, "USE HEARD");
+        key(USE_X, y, 96, r << 4 | K_USE, tr(STR_DVM_USE_HEARD));
     }
     y += 2;
     l = line(y, UI_FAINT);
     lv_obj_set_width(l, LV_HOR_RES - 2 * LBL_X);
-    format(t, sizeof t, "%s: TX locked (bench check first)", modes[d.mode].tx);
+    format(t, sizeof t, tr(STR_DVM_TX_LOCKED_BENCH_CHECK), modes[d.mode].tx);
     lv_label_set_text(l, t);
     y += LINE_H;
     l = line(y, UI_FAINT);
@@ -276,10 +277,10 @@ static void ids_text(const struct dv_heard *h, char *t, int size)
     if (!h->ids)
         t[0] = 0;
     else if (h->src)
-        format(t, size, ", %lu > %s %lu", (unsigned long)h->src, h->group ? "TG" : "ID",
+        format(t, size, ", %lu > %s %lu", (unsigned long)h->src, h->group ? tr(STR_DVM_TG) : tr(STR_DVM_ID),
                (unsigned long)h->dst);
     else
-        format(t, size, ", > %s %lu", h->group ? "TG" : "ID", (unsigned long)h->dst);
+        format(t, size, ", > %s %lu", h->group ? tr(STR_DVM_TG) : tr(STR_DVM_ID), (unsigned long)h->dst);
 }
 
 static void show_info(void)
@@ -289,72 +290,72 @@ static void show_info(void)
     int m = radio.mode;
 
     if ((int32_t)(xTaskGetTickCount() - d.note_until) >= 0) {
-        format(t, sizeof t, "Now: %s; %lu calls played, %lu held back", receiving()
-               ? (d.mode == DVMODE_NXDN ? (m == RADIO_NXDN96 ? "receiving NXDN96" : "receiving NXDN48")
-                  : "receiving this mode") : "the radio is in another mode",
+        format(t, sizeof t, tr(STR_DVM_NOW_CALLS_PLAYED_HELD), receiving()
+               ? (d.mode == DVMODE_NXDN ? (m == RADIO_NXDN96 ? tr(STR_DVM_RECEIVING_NXDN96) : tr(STR_DVM_RECEIVING_NXDN48))
+                  : tr(STR_DVM_RECEIVING_THIS_MODE)) : tr(STR_DVM_THE_RADIO_IS_IN),
                (unsigned long)h->passed, (unsigned long)h->blocked);
         lv_label_set_text(d.now, t);
     }
 
     if (h->code < 0) {
-        format(code, sizeof code, "nothing yet");
+        format(code, sizeof code, tr(STR_DVM_NOTHING_YET));
     } else {
         int f = modes[d.mode].field[0];
 
         if (f == DVF_F_P25_NAC)
-            format(code, sizeof code, "NAC %03X", h->code);
+            format(code, sizeof code, tr(STR_DVM_NAC_2), h->code);
         else
-            format(code, sizeof code, "%s %d", field_short[f], h->code);
+            format(code, sizeof code, "%s %d", tr_id(field_short[f]), h->code);
     }
     switch (d.mode) {
     case DVMODE_DMR:
         ids_text(h, ids, sizeof ids);
         if (h->ts)
-            format(t, sizeof t, "Heard: %s, TS %d%s", code, h->ts, ids);
+            format(t, sizeof t, tr(STR_DVM_HEARD_TS), code, h->ts, ids);
         else
-            format(t, sizeof t, "Heard: %s%s", code, ids);
+            format(t, sizeof t, tr(STR_DVM_HEARD), code, ids);
         break;
     case DVMODE_P25:
     case DVMODE_NXDN:
         ids_text(h, ids, sizeof ids);
-        format(t, sizeof t, "Heard: %s%s", code, ids);
+        format(t, sizeof t, tr(STR_DVM_HEARD), code, ids);
         break;
     default:                            /* YSF, M17: callsigns */
         if (h->src_call[0] || h->dst_call[0])
-            format(t, sizeof t, "Heard: %s, %s > %s", code, h->src_call[0] ? h->src_call : "?",
+            format(t, sizeof t, tr(STR_DVM_HEARD_2), code, h->src_call[0] ? h->src_call : "?",
                    h->dst_call[0] ? h->dst_call : "?");
         else
-            format(t, sizeof t, "Heard: %s", code);
+            format(t, sizeof t, tr(STR_DVM_HEARD_3), code);
         break;
     }
     lv_label_set_text(d.heard, t);
 
     switch (d.mode) {
     case DVMODE_DMR:
-        format(t, sizeof t, "%lu syncs, %lu bursts, %lu lost, %lu bad EMB, MSE %d",
+        format(t, sizeof t, tr(STR_DVM_SYNCS_BURSTS_LOST_BAD),
                (unsigned long)dmr_stats.syncs, (unsigned long)dmr_stats.bursts,
                (unsigned long)dmr_stats.lost, (unsigned long)dmr_stats.bad_emb, (int)dmr_stats.last_mse);
         break;
     case DVMODE_YSF:
-        format(t, sizeof t, "%lu syncs, FICH %lu bad of %lu, voice %lu bad of %lu",
+        format(t, sizeof t, tr(STR_DVM_SYNCS_FICH_BAD_OF),
                (unsigned long)ysf_stats.syncs, (unsigned long)ysf_stats.fich_bad,
                (unsigned long)ysf_stats.fichs, (unsigned long)ysf_stats.voice_bad,
                (unsigned long)ysf_stats.voice);
         break;
     case DVMODE_P25:
-        format(t, sizeof t, "%lu syncs, %lu units, %lu LDUs, %lu LC bad, %lu lost",
+        format(t, sizeof t, tr(STR_DVM_SYNCS_UNITS_LDUS_LC),
                (unsigned long)p25_stats.syncs, (unsigned long)p25_stats.units,
                (unsigned long)p25_stats.ldus, (unsigned long)p25_stats.lc_bad,
                (unsigned long)p25_stats.lost);
         break;
     case DVMODE_NXDN:
-        format(t, sizeof t, "%lu frames, %lu LICH bad, %lu SACCH, %lu FACCH1, %lu lost",
+        format(t, sizeof t, tr(STR_DVM_FRAMES_LICH_BAD_SACCH),
                (unsigned long)nxdn_stats.frames, (unsigned long)nxdn_stats.lich_bad,
                (unsigned long)nxdn_stats.sacchs, (unsigned long)nxdn_stats.facchs,
                (unsigned long)nxdn_stats.lost);
         break;
     default:
-        format(t, sizeof t, "%lu syncs, %lu LSFs, stream frames %lu bad of %lu",
+        format(t, sizeof t, tr(STR_DVM_SYNCS_LSFS_STREAM_FRAMES),
                (unsigned long)m17_stats.syncs, (unsigned long)m17_stats.lsfs,
                (unsigned long)m17_stats.stream_bad, (unsigned long)m17_stats.streams);
         break;
