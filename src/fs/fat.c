@@ -286,6 +286,8 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
  * Power lost before 2 leaves the old file and some lost clusters; after 2,
  * the new file and perhaps the old chain still marked in use. FAT sectors
  * go to every FAT copy. On FAT32 the FSInfo free count is set to "unknown".
+ * A card error in 3 is E_NOTFREED: the new file is there, the old chain
+ * (some of it) lost clusters.
  */
 static int dirty;                       /* sec[] changed, not yet written */
 static uint32_t hint = 2;               /* where to look for a free cluster */
@@ -342,6 +344,22 @@ static int fat_set(uint32_t c, uint32_t val)
         put16(p, val);
     dirty = 1;
     return 0;
+}
+
+/* FAT32: the FSInfo free count set to "unknown", the FAT sector held
+ * written first (its error returned, not lost to the FSInfo read) */
+static int free_count_unknown(void)
+{
+    int r;
+
+    if ((r = write_back()))
+        return r;
+    if (v.fsinfo_lba && !(r = read_sector(v.fsinfo_lba)) &&
+        le32(sec) == 0x41615252u && le32(sec + 484) == 0x61417272u) {
+        put32(sec + 488, 0xFFFFFFFFu);  /* free count: unknown */
+        dirty = 1;
+    }
+    return write_back();
 }
 
 static uint32_t eoc(void)
@@ -502,8 +520,9 @@ static int dir_slot(uint32_t dir, const char *n83, uint32_t *lba_out, int *index
 }
 
 /* the entry of @name in @dir points at the chain from @first, @size bytes
- * long; the file's old chain, if any, is given back. The chain is freed
- * if the entry cannot be made. */
+ * long; the file's old chain, if any, is given back (E_NOTFREED if that
+ * fails: the entry is written). The chain is freed if the entry cannot be
+ * made. */
 static int set_entry(uint32_t dir, const char *name, uint32_t first, uint32_t size,
                      uint16_t date, uint16_t time)
 {
@@ -537,14 +556,9 @@ static int set_entry(uint32_t dir, const char *name, uint32_t first, uint32_t si
     dirty = 1;
     if ((r = write_back()))
         return r;
-    if (old && old != first && (r = free_chain(old)))
-        return r;
-    if (v.fsinfo_lba && !(r = read_sector(v.fsinfo_lba)) &&
-        le32(sec) == 0x41615252u && le32(sec + 484) == 0x61417272u) {
-        put32(sec + 488, 0xFFFFFFFFu);  /* free count: unknown */
-        dirty = 1;
-    }
-    return write_back();
+    if (!old || old == first)
+        return free_count_unknown();
+    return free_chain(old) || free_count_unknown() ? E_NOTFREED : 0;
 
 fail:
     fat_stream_cancel(&(struct fat_stream){ first, 0, 0 });
@@ -553,7 +567,8 @@ fail:
 
 /* Delete file @name from @dir: its entry (and the long-name parts just
  * before it in the same sector) marked free, then its chain given back.
- * Power lost in between leaves only lost clusters. */
+ * Power lost in between leaves only lost clusters; a card error then,
+ * E_NOTFREED (the file is gone). */
 int fat_delete(uint32_t dir, const char *name)
 {
     char n83[11];
@@ -576,14 +591,9 @@ int fat_delete(uint32_t dir, const char *name)
     dirty = 1;
     if ((r = write_back()))
         return r;
-    if (first && (r = free_chain(first)))
-        return r;
-    if (v.fsinfo_lba && !(r = read_sector(v.fsinfo_lba)) &&
-        le32(sec) == 0x41615252u && le32(sec + 484) == 0x61417272u) {
-        put32(sec + 488, 0xFFFFFFFFu);  /* free count: unknown */
-        dirty = 1;
-    }
-    return write_back();
+    if (!first)
+        return free_count_unknown();
+    return free_chain(first) || free_count_unknown() ? E_NOTFREED : 0;
 }
 
 int fat_write(uint32_t dir, const char *name, const uint8_t *data, uint32_t size,

@@ -240,8 +240,8 @@ Any terminal program works too; `help` lists them:
 | `info` | version, USB counters, when the host came, the card, `put: big BOOT.BIN, APP.BIN streamed` (what `ic705_update.py` asks) |
 | `echo TEXT` | print `TEXT` |
 | `ls` | the files in `\IC-705` |
-| `put NAME SIZE CRC [DATE TIME]` | `SIZE` bytes after `ready` to `\IC-705\NAME`, CRC-32 in hex; over 1.5 MB (the staging area) the file goes to the card a megabyte at a time as it arrives, to clusters that become the file only if the CRC is right (`fat_stream_*`); a big `BOOT.BIN` or `APP.BIN` is checked as it arrives (its header in the first megabyte, its image CRC piece by piece) and replaces the old one, in one directory-sector write, only if all is right |
-| `rm NAME` | delete `\IC-705\NAME` (`fat_delete`) |
+| `put NAME SIZE CRC [DATE TIME]` | `SIZE` bytes after `ready` to `\IC-705\NAME`, CRC-32 in hex; over 1.5 MB (the staging area) the file goes to the card a megabyte at a time as it arrives, to clusters that become the file only if the CRC is right (`fat_stream_*`); a big `BOOT.BIN` or `APP.BIN` is checked as it arrives (its header in the first megabyte, its image CRC piece by piece) and replaces the old one, in one directory-sector write, only if all is right; a card error freeing the old file after that is `ok` plus a `warning:` line (the new file is whole; the old clusters are lost until a disk check) |
+| `rm NAME` | delete `\IC-705\NAME` (`fat_delete`); a card error freeing its clusters, `ok` plus the same `warning:` |
 | `run` | hand the radio over to `APP.BIN` (`BOOT.BIN` only) |
 | `boot` | start `BOOT.BIN` again from the card; it stays in remote mode |
 | `off` | switch off (so does POWER held for 1 s) |
