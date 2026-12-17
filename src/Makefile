@@ -237,6 +237,8 @@ test:
 	[ $$s -le 1 ] || echo "test_sd_paths: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_lang.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_lang.py: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_lang_font.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_lang_font.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_tr_choice.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_tr_choice: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/lang.py gen --check; s=$$?; \
