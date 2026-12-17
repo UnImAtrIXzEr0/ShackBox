@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used)]
 mod common;
 use common::*;
 use g3ruh::rx::Receiver;
