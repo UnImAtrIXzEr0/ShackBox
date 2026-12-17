@@ -40,6 +40,12 @@ the code that keys asks it, and that nothing else keys:
     sources name no transmit entry point, no uplink or split, and no
     setting but settings_get(); TRACK tunes only by radio_request(), once,
     in sat_trk.c chosen(), after radio_can_tune();
+  - CI-V on the USB cable (app/civ*.c, docs/CIV.md) is receive only: its
+    sources name no transmit entry point (but civ.c reading radio_tx.on)
+    and no setting (writes from the PC never change the transmit switch,
+    the power cap or the band limits), tune only by radio_request() in
+    civ.c after radio_mode_ok(); USB's DTR and RTS reach no radio code;
+    its menu rows only set the value;
   - Open705's test FPGA (TXG_TEST_FPGA) refuses every keying after
     Transmit OFF, until allowed on the screen only: not at power-on, not
     kept over tx_guard_init or a new start on it, not while keyed, and
@@ -362,6 +368,72 @@ def main():
     chosen = body(trk, "chosen")
     ok(re.search(r"radio_can_tune\(.*?radio_request\(hz,", chosen, flags=re.S) is not None,
        "sat_trk.c chosen(): TRACK tunes by radio_request() only, after radio_can_tune()")
+
+    # -- CI-V on the USB cable (app/civ*.c, docs/CIV.md): a PC program may
+    # read the radio and tune the receiver, nothing more. Its sources name
+    # no transmit entry point (the one transmit word allowed: civ.c reading
+    # radio_tx.on, for "transmitting?", never written), no T/R line, RF DAC
+    # or sub-CPU write, and no setting at all: writes from the PC never
+    # change the transmit switch, the power cap or the band limits (Bruce's
+    # rule). Tuning is radio_request() alone (and the filter's
+    # radio_want_filter), in civ.c only; USB's DTR and RTS key nothing
+    # (drivers/usb.c names no radio or transmit code). The menu rows only
+    # set the value. Its files must be there, so the check cannot pass by
+    # their being gone.
+    civ_names = ("app/civ.c", "app/civ.h", "app/civ_usb.c", "app/civ_usb.h")
+    for name in civ_names:
+        p = root / name
+        ok(p.exists(), "%s is there" % name)
+        if not p.exists():
+            continue
+        s = strip_comments(p.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it logs
+        idents = set(re.findall(r"\b[A-Za-z_]\w*\b", s))
+        allowed = {"radio_tx"} if name == "app/civ.c" else set()
+        bad = sorted(n for n in idents if transmit_word(n) and n not in allowed)
+        ok(not bad, "%s (CI-V: receive only) names transmit: %s" % (name, ", ".join(bad)))
+        ok(not re.search(r"\b(tx_guard\w*|tx_enable\w*|radio_want_tx|radio_tx_ask|radio_sub_\w+|max_pct|tx_max_pct|"
+                         r"tx_region|fpga_choice\w*)\b", s),
+           "%s names the transmit switch, the power cap, the band plan or a raw write" % name)
+        ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|power_\w+|eeprom\w*|sub_\w+|dsp_word)\s*\(", s),
+           "%s keys, drives the transmitter or writes the hardware" % name)
+        ok(not re.search(r"\bsettings_\w+\s*\(", s), "%s calls the settings (it may only be handed them)" % name)
+        ok(not re.search(r"\bs->\w+\s*(\[[^]]*\]\s*)*[-+*/|&^]?=(?!=)", s), "%s writes a settings field" % name)
+        ok(not re.search(r"\bradio_tx\s*\.\s*\w+\s*(\[[^]]*\]\s*)*[-+*/|&^]?=(?!=)|\bradio_tx\s*\.\s*\w+\s*(\+\+|--)", s),
+           "%s writes the transmit state" % name)
+        ok(not re.search(r"\bradio_want_(hz|mode)\s*=(?!=)|\bradio_(set|tune|restart|rit|volume|rf_gain|sql)\s*\(", s),
+           "%s tunes behind radio_request()" % name)
+        tunes = len(re.findall(r"\bradio_request\s*\(", s))
+        if name == "app/civ.c":
+            ok(tunes == 2, "civ.c: radio_request() twice, the frequency and the mode (got %d)" % tunes)
+            ok(len(re.findall(r"\bradio_want_filter\s*=", s)) == 1, "civ.c: the filter asked for once")
+            ok(len(re.findall(r"\bradio_tx\b", s)) == 1 and re.search(r"\bradio_tx\.on\s*\?", s) is not None,
+               "civ.c: radio_tx read once, its .on, for 1C 00 (transmitting?)")
+        else:
+            ok(tunes == 0, "%s tunes (only civ.c may)" % name)
+    civ_c = strip_comments((root / "app/civ.c").read_text()) if (root / "app/civ.c").exists() else ""
+    for fn in ("set_freq", "set_mode"):
+        b = body(civ_c, fn)
+        i = b.find("radio_request(")
+        ok(i > 0 and b.find("radio_mode_ok(") >= 0 and b.find("radio_mode_ok(") < i,
+           "civ.c %s(): radio_mode_ok() before radio_request()" % fn)
+    ok(body(civ_c, "set_freq").find("radio_can_tune(") >= 0, "civ.c set_freq(): inside radio_can_tune()")
+    usb_c = strip_comments((root / "drivers/usb.c").read_text())
+    ok(not re.search(r'#include\s+"(radio|tx_guard|tx_enable|rf|sublink)\.h"', usb_c)
+       and not re.search(r"\b(radio_\w+|tx_guard_\w+|pin_set|rf_dac)\b", usb_c),
+       "drivers/usb.c: the ports' DTR and RTS reach no radio or transmit code")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/civ.c", "app/civ_usb.c"):
+            ok(not re.search(r"\bciv_feed\s*\(", s), "%s feeds CI-V (only civ_usb.c, from the USB port)" % rel)
+        if rel not in ("app/menu_ui.c", "app/civ_usb.c"):
+            ok(not re.search(r"\bciv_usb_(ask|addr)\s*\(", s), "%s turns the CI-V port on or off (the menu only)" % rel)
+    for case in ("F_CIV_USB", "F_CIV_ADDR"):
+        m = re.search(r"case " + case + r":(.*?)break;", fo, flags=re.S)
+        text = m.group(1) if m else ""
+        ok(m is not None, "menu: %s chosen does something" % case)
+        ok(not re.search(r"radio_tx_ask|radio_want_tx|tx_guard|tx_enable|rf_dac|tx_on|radio_request", text),
+           "menu: %s only sets the value" % case)
 
     # -- Open705's test FPGA: refused until the operator allows it on the screen
     ok(re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF\b.*?:\s*test_fpga\s*&&\s*!test_fpga_ok\s*\?\s*TXG_TEST_FPGA\b",
