@@ -2,8 +2,13 @@
  * crates/detect and crates/shackbox-ffi/src/detect_if.rs). Feed 12 kHz signed
  * 16-bit mono SSB audio; every six seconds it gives a guess for the radio
  * to OFFER ("looks like RTTY, 170 Hz shift: switch?"). Never switch or
- * transmit on it unasked. About 262 kB of static memory. Not tested on a
- * radio or on real audio; the SSB audio tap is not in the ShackBox firmware yet.
+ * transmit on it unasked. Not tested on a radio or on real audio.
+ *
+ * Its 262 kB live in the receivers' shared work area (shackbox_rxmode.h):
+ * claim SBX_RXMODE_DETECT before pushing audio (a claim starts the six
+ * seconds from empty), release it when FT8, FT4, WSPR or VARA is wanted.
+ * Without the area sbx_detect_push takes nothing and returns 0. The last
+ * answer (sbx_detect_result) is kept outside the area, across a release.
  *
  * Modes: noise, a steady narrow tone, CW, RTTY
  * (170, 200, 425, 850 Hz shift), AFSK 1200 (packet, APRS), Hell, FT8, PSK31, PSK63, SSTV, WSPR. Where the
@@ -35,7 +40,7 @@ enum {
 };
 
 int  sbx_detect_push(const int16_t *x, int n);   /* 1 when a new answer is ready */
-void sbx_detect_reset(void);                     /* start the six seconds over */
+void sbx_detect_reset(void);                     /* start the six seconds over, forget the answer */
 /* Returns the mode code, or -1 when there is no answer yet. Pointers may be NULL.
  * shift_hz is the tone spacing for RTTY and AFSK, else 0. */
 int  sbx_detect_result(int *confidence, int *freq_hz, int *shift_hz);

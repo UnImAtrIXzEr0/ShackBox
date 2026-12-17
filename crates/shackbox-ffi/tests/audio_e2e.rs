@@ -2,6 +2,7 @@
 //! detector registered at 12 kHz, a CW signal named at the end.
 use shackbox_modes::audio_if::*;
 use shackbox_modes::detect_if::*;
+use shackbox_modes::rxmode_if::{sbx_rxmode_claim, SBX_RXMODE_DETECT};
 use std::sync::atomic::{AtomicI32, Ordering};
 
 static RESULT: AtomicI32 = AtomicI32::new(-1);
@@ -32,6 +33,8 @@ fn cw16(n: usize) -> Vec<i16> {
 
 #[test]
 fn the_detector_reads_cw_through_the_feed_at_another_rate() {
+    // The detector lives in the receivers' work area: claimed first.
+    assert_eq!(sbx_rxmode_claim(SBX_RXMODE_DETECT), 0);
     sbx_audio_set_rate(16_000);
     let id = sbx_audio_add(12_000, Some(to_detector));
     assert!(id >= 0);
