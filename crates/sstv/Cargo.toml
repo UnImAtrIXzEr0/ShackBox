@@ -1,6 +1,6 @@
 [package]
 name = "sstv"
-description = "Slow-scan TV (Martin M1 and M2): an encoder and a streaming line-by-line decoder"
+description = "Slow-scan TV (Martin, Scottie, Robot 36/72, PD90/120/180): an encoder and a streaming line-by-line decoder"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

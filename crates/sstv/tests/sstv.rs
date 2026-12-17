@@ -27,7 +27,8 @@ impl Picture {
     }
 }
 impl Image for Picture {
-    fn line(&mut self, y: usize, rgb: &mut [u8; LINE_BYTES]) {
+    fn line(&mut self, y: usize, rgb: &mut [u8]) {
+        assert_eq!(rgb.len(), LINE_BYTES);
         for x in 0..WIDTH {
             rgb[x * 3..x * 3 + 3].copy_from_slice(&Picture::px(x, y));
         }
