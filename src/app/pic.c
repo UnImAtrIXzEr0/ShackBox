@@ -286,7 +286,7 @@ static void abandon(const char *why, int r)
     drop_block();
     set_capturing(0, 0);
     if (pic_dir)
-        fat_delete(pic_dir, st.name);   /* ours: the empty file start_capture() made */
+        fat_done(fat_delete(pic_dir, st.name));    /* ours: the empty file start_capture() made */
     note(r, "%s: %s", st.name, why);
     look();
 }
@@ -332,8 +332,8 @@ static void finish(const char *why)
     }
     fill = 0;
     stamp(&date, &time, 0, 0);
-    if ((r = fat_stream_end(&stream, pic_dir, name, date, time))) {
-        abandon("not named, not kept", r);
+    if ((r = fat_done(fat_stream_end(&stream, pic_dir, name, date, time)))) {
+        abandon("not named, not kept", r);      /* E_NOTFREED is named: kept */
         return;
     }
     format(side.file, sizeof side.file, "%s", name);
@@ -344,7 +344,7 @@ static void finish(const char *why)
     side.bad_blocks = data.bad_blocks;
     n = pic_side_text((char *)block, (int)BLOCK, &side);       /* the block is free now */
     pic_side_name(side_name, pic_raw_number(name));
-    if ((r = fat_write(pic_dir, side_name, block, (uint32_t)n, date, time)))
+    if ((r = fat_done(fat_write(pic_dir, side_name, block, (uint32_t)n, date, time))))
         note(r, "%s: its sidecar not written", name);
     drop_block();
     set_capturing(0, 0);
@@ -383,7 +383,7 @@ static void start_capture(void)
         return;
     }
     pic_raw_name(name, max_no + 1);
-    if ((r = fat_write(pic_dir, name, block, 0, date, time))) {         /* the name kept, empty */
+    if ((r = fat_done(fat_write(pic_dir, name, block, 0, date, time)))) {      /* the name kept, empty */
         drop_block();
         note(r, r == E_DIRFULL ? "The PICTURE folder is full" : "%s not made", name);
         return;

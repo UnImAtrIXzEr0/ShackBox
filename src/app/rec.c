@@ -242,7 +242,7 @@ static void abandon(const char *why, int r)
     st.recording = 0;
     taskEXIT_CRITICAL();
     if (rec_dir)
-        fat_delete(rec_dir, name);      /* ours: the empty file start() made */
+        fat_done(fat_delete(rec_dir, name));   /* ours: the empty file start() made */
     note(r, "%s: %s", name, why);
     look();
 }
@@ -280,7 +280,7 @@ static void start(void)
         return;
     }
     rec_name(name, max_no + 1);
-    if ((r = fat_write(rec_dir, name, block, 0, date, time))) {        /* the name kept, empty */
+    if ((r = fat_done(fat_write(rec_dir, name, block, 0, date, time)))) {     /* the name kept, empty */
         note(r, r == E_DIRFULL ? "The REC folder is full" : "%s not made", name);
         return;
     }
@@ -357,8 +357,8 @@ static void stop(const char *why)
         return;
     cluster = stream.first;
     stamp(&date, &time);
-    if ((r = fat_stream_end(&stream, rec_dir, name, date, time))) {
-        abandon("not named, not kept", r);
+    if ((r = fat_done(fat_stream_end(&stream, rec_dir, name, date, time)))) {
+        abandon("not named, not kept", r);      /* E_NOTFREED is named: kept */
         return;
     }
     if (patch) {                        /* the lengths into the first sector, read back */
@@ -392,11 +392,12 @@ static void delete(const char *name)
     }
     if (fat_find_in(rec_dir, name, 0, &cluster, &size))
         size = 0;
-    if ((r = fat_delete(rec_dir, name)))
+    r = fat_delete(rec_dir, name);
+    if (fat_done(r))
         note(r, "%s not deleted", name);
     else {
-        if (size)
-            used(size, 1);
+        if (size && !r)
+            used(size, 1);              /* not if E_NOTFREED: lost until a disk check */
         note(0, "%s deleted", name);
     }
     look();

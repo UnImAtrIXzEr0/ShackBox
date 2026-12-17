@@ -1,10 +1,12 @@
 /* recfile.c: the WAV header, the names, the times, the ring; rec.c on a
  * FAT16 card image in RAM: a recording made, listed, its header's lengths
- * right, deleted; only RECORD's files touched */
+ * right, deleted; only RECORD's files touched; a card error after a
+ * file's entry is written (E_NOTFREED, FAT16 and FAT32): done, kept */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
 #include "../fs/fat.c"
+#include "fat_fail.h"
 #include "../app/recfile.c"
 #include "../app/sd_text.c"
 #include "../app/rec.c"
@@ -17,7 +19,8 @@ void radio_audio_use(int who, int on)
     audio_users = on ? audio_users | who : audio_users & ~who;
 }
 
-static uint8_t image[16 << 20];
+static uint8_t image[66000 << 10];      /* FAT32's; FAT16's is 16 MB */
+static long image_size;
 static char t[32];
 
 static const char *time_text(uint32_t s)
@@ -129,30 +132,37 @@ static void test_ring(void)
 
 /* ------------------------------------------------------------ on a card */
 
-static void make_card(void)
+static void make_card32(int fat32)
 {
     uint32_t size;
     FILE *fp;
 
-    if (system("rm -f rec.img; mkfs.vfat -C -F 16 rec.img 16384 >/dev/null") ||
+    image_size = fat32 ? 66000 << 10 : 16 << 20;
+    if (system(fat32 ? "rm -f rec.img; mkfs.vfat -C -F 32 -s 1 rec.img 66000 >/dev/null" :
+                       "rm -f rec.img; mkfs.vfat -C -F 16 rec.img 16384 >/dev/null") ||
         !(fp = fopen("rec.img", "rb"))) {
         CHECK(!"mkfs.vfat made an image");
         exit(1);
     }
-    CHECK_EQ(fread(image, 1, sizeof image, fp), sizeof image);
+    CHECK_EQ(fread(image, 1, image_size, fp), image_size);
     fclose(fp);
-    host_card(image, sizeof image);
+    host_card(image, image_size);
     CHECK_EQ(fat_mount(), 0);
     CHECK_EQ(fat_mkdir(0, "IC-705", DATE, 0, &ic705_dir), 0);
     CHECK_EQ(fat_write(ic705_dir, "MEMORY.CSV", (const uint8_t *)"1,7.074,USB,x\n", 14, DATE, 0), 0);
     (void)size;
 }
 
+static void make_card(void)
+{
+    make_card32(0);
+}
+
 static int fsck(void)
 {
     FILE *fp = fopen("rec.img", "wb");
 
-    fwrite(image, 1, sizeof image, fp);
+    fwrite(image, 1, image_size, fp);
     fclose(fp);
     return system("fsck.fat -n rec.img >fsck.out 2>&1 || { cat fsck.out; exit 1; }") == 0;
 }
@@ -311,6 +321,25 @@ static void test_card(void)
     CHECK(holds("REC00003.WAV", 100));
     CHECK(fsck());
 
+    /* a card error as a deleted recording's clusters are given back: it
+     * is gone, so "deleted", not "not deleted"; the free space as it was
+     * (those clusters lost until a disk check) */
+    rec_status(&s);
+    free0 = s.free_kb;
+    CHECK(fail_freeing(dir, "REC00002.WAV"));
+    host_text_clear();
+    rec_ask(REC_DELETE, "REC00002.WAV");
+    turns(1);
+    CHECK(host_card_failed());
+    CHECK_EQ(fat_find_in(dir, "REC00002.WAV", 0, &cluster, &size), E_NOFILE);
+    rec_status(&s);
+    CHECK_EQ(s.error, 0);
+    CHECK_STR(s.note, "REC00002.WAV deleted");
+    CHECK(host_text_has("old space not freed; run a disk check"));
+    CHECK_EQ(s.free_kb, free0);
+    CHECK_EQ(s.n, 1);
+    host_card_fail_after(0, 0);
+
     /* the card gone while recording: stopped, the feed let go */
     rec_ask(REC_START, 0);
     turns(1);
@@ -322,10 +351,50 @@ static void test_card(void)
     CHECK(!(audio_users & RADIO_AUDIO_REC));
 }
 
+/* FAT32: STOP with a card error after the entry is written (the FSInfo
+ * sector's: the empty file named first had no clusters to give back):
+ * the recording is named, so it is kept, not deleted as if it was not */
+static void test_not_freed(void)
+{
+    struct rec_status s;
+    uint32_t dir, size;
+
+    make_card32(1);
+    CHECK(v.fat32);
+    st.open = st.looked = 0;            /* a new card */
+    rec_dir = 0;
+    counted = 0;
+    rec_ask(REC_LOOK, 0);
+    turns(300);
+    rec_status(&s);
+    CHECK_EQ(s.counted, 100);
+    rec_ask(REC_START, 0);
+    turns(1);
+    rec_status(&s);
+    CHECK(s.recording);
+    CHECK_STR(s.name, "REC00001.WAV");
+    CHECK_EQ(fat_find_in(ic705_dir, "REC", 1, &dir, &size), 0);
+    feed_n(16000, 0);
+    turns(1);
+    CHECK(fail_freeing(dir, "REC00001.WAV"));
+    host_text_clear();
+    rec_ask(REC_STOP, 0);
+    turns(1);
+    CHECK(host_card_failed());
+    rec_status(&s);
+    CHECK(!s.recording);
+    CHECK_EQ(s.error, 0);
+    CHECK(host_text_has("old space not freed; run a disk check"));
+    CHECK(holds("REC00001.WAV", 16000));
+    CHECK_EQ(s.n, 1);
+    host_card_fail_after(0, 0);
+}
+
 int main(void)
 {
     test_text();
     test_ring();
     test_card();
+    test_not_freed();
     return check_done("test_recfile");
 }
