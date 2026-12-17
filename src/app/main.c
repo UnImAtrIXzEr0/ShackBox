@@ -217,6 +217,12 @@ static void gui_task(void *arg)
     lcd_on((const void *)FB);
     lv_label_set_text_fmt(link, "Sub-CPU link: %u/%u frames acknowledged",
                           sublink_stats()->acked, sublink_stats()->sent);
+    if (!sublink_stats()->acked) {      /* reset and started, and still silent */
+        LOGE("the sub-CPU does not answer (0/%u frames): no keys, no backlight control",
+             sublink_stats()->sent);
+        lv_obj_set_style_text_color(link, lv_color_hex(C_RED), 0);
+        ui_request = UI_REQ_DEBUG;      /* the screen that says so, not a dead radio */
+    }
 
     for (;;) {
         uint32_t t = ticks(), ms;
@@ -445,8 +451,11 @@ static void dsp_task(void *arg)
             e = dsp_start(fpga, prog);
         started = e == DSP_OK;
     }
-    if (!started)
+    if (!started) {
         eebackup_hold = 0;              /* no radio: the EEPROM backup may start */
+        LOGE("the DSP did not start: the debugging screen shows why");
+        ui_request = UI_REQ_DEBUG;      /* its red lines, not a radio screen that looks frozen */
+    }
     if (started) {
         struct settings s;
 
