@@ -23,6 +23,7 @@
 #include "../app/replay_buf.c"
 #include "../dsp/replay.c"
 #include "../fs/fat.c"
+#include "../fs/sd_paths.c"              /* rec.c finds RECORD's folders through it (sd-layout) */
 #include "../app/recfile.c"
 #include "../app/sd_text.c"
 #include "../app/rec.c"
