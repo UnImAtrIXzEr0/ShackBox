@@ -5,10 +5,67 @@ paths, tasks and interfaces named below (`src/modes/modes.h`, `struct
 dv_mode`, the `voc` task, `src/wifi/web.c` and so on) are Open705's, which
 the fork keeps.
 
-Mostly not done yet: everything here was planned against Open705's `develop`
-branch (read 2026-12-14) and still has to be built and tried on a radio.
+Section 0 says how the ShackBox firmware (`firmware/` in this repository)
+uses the library today. Sections 1 to 6 are the reference for each mode;
+section 2 is the first plan, written against Open705's `develop` branch
+(read 2026-12-14), and the firmware took another route for APRS (below).
 Anything offered back to Open705 itself must be agreed in an issue first
 (docs/OPEN705_ISSUE.md); Open705 closes untested pull requests.
+
+## 0. How the ShackBox firmware does it today
+
+- **Linking.** `firmware/src/Makefile` links `libshackbox_modes.a` into
+  `APP.BIN` from `SBX_MODES_LIB` (default
+  `~/shackbox-modes/target/armv7a-none-eabihf/release/libshackbox_modes.a`)
+  with `-Wl,--no-warn-mismatch` (see the float ABI below). The headers it
+  uses are copied into `firmware/src/include/` (`shackbox_*.h`); copy a
+  header again when its C interface changes. A host test (ACARS) links the
+  PC build of the same library (`SBX_MODES_HOST_LIB`).
+- **The pinned library.** Build the library from the commit the firmware
+  build was tested with, not from the newest master. The beta.2 test build
+  (2026-12-17) was built against master `0d47b04` (ACARS in; the PSK,
+  satellite and newer SSTV crates not). A library built from newer master
+  takes about 26 KB more RAM, which eats into the firmware's RAM margin
+  (the build fails below it). Move the pin on purpose, with the firmware's full host tests and
+  its RAM figure, never as a side effect.
+- **One task per library state.** Each receiver runs the library from its
+  own FreeRTOS task (APRS has its task, FT8 its own, and so on), the only
+  task that calls into that part of the library; screens read copies.
+- **Receive audio, not the discriminator.** The firmware decodes APRS from
+  the shared receive audio (16 kHz, taken to 24 kHz for the modem), not
+  through a `dv_mode` with an `RX_APRS` SHARC mode as section 2 planned: in
+  FM the speaker's audio is the discriminator de-emphasized, and the
+  modem's per-tone AGC takes the twist, so the SHARC needs no APRS mode.
+  Nothing in the firmware gives `dv_aprs` to the modes' task, so APRS
+  cannot transmit.
+- **The shared audio feed.** Open705's receive-audio feed (`7F 00 00 kk`,
+  `scope_audio_sample`) runs at 16 kHz for the web page. The firmware points
+  `scope_audio_sample` at one function, `audio_sample()` in
+  `firmware/src/app/main.c`, that hands each sample to the web page and to
+  every receiver's own ring (a store each, nothing heavy in the radio
+  task). Each user sets its bit with `radio_audio_use(RADIO_AUDIO_x, 1)`
+  (`firmware/src/drivers/radio.h`) while it needs audio and clears it when
+  done; the SHARC feed runs while any bit is set. Users today: WEB, FT8,
+  CW, RTTY, APRS, SCOPE (MENU > AUDIO), REC, SSTV, HELL, HOME, WSPR, AUTOID
+  (the scope's mode labels), PSK, NAVTEX, REPLAY and ACARS. A receiver
+  that wants 12 kHz drains its ring in its own task and converts there
+  (FT8 with `sbx_audio_add(12000, cb)` / `sbx_audio_feed()`, see "Audio
+  feed" in section 6). FT8 receive works this way on a real IC-705.
+- **The receivers' shared work area** (`shackbox_rxmode.h`): FT8, FT4,
+  WSPR, the mode detector (the scope's mode labels) and, when wired, VARA,
+  JT65 and JT9 claim one area in turn. The firmware's pages show "not
+  enough memory" or pause when another holds it.
+- **C ports in the firmware.** A few pages do not call the library but a
+  C port of it, written from the crate and checked with the firmware's own
+  host tests: the PSK page (`app/psk_dec.c`, from `crates/psk`), the SAT
+  page (`app/sat_sgp4.c`, from `crates/sat`, which avoids the newer
+  library's RAM above) and the SSTV page's Scottie, Robot and PD modes
+  (`app/sstv_pd.c`; Martin stays with the library). The crate stays the
+  reference; a change to one should be checked against the other.
+- **Not wired into the firmware yet:** ARDOP, VARA, JT65, JT9, Olivia, the
+  CW skimmer, WEFAX, FX.25, IL2P, the contest and emergency logic, the
+  street-map file and the Wi-Fi map page. The emergency page is on a
+  firmware branch, not in the beta.2 test build.
 
 ## 1. Build the library
 
@@ -49,7 +106,11 @@ Link with `--gc-sections` (Open705 already does) to drop unused code; the
 `.a` is large because it holds all of `core` and debug info, not because the
 mode is.
 
-## 2. Add the mode
+## 2. Add the mode (the first plan, as a `dv_mode`)
+
+The firmware does not do this today (see section 0): it decodes APRS from
+the receive audio. This stays as the way to use the FM frequency path, for
+a mode that must transmit through it.
 
 1. Copy `crates/shackbox-ffi/c/aprs_mode.c` to `src/modes/` and
    `crates/shackbox-ffi/include/shackbox_aprs.h` to `src/include/` (or add
@@ -105,11 +166,12 @@ before any on-air test.
 ## 6. The other modes
 
 Same library, same float-ABI rule, same link flags. Each has a header in
-`crates/shackbox-ffi/include/` and was tested on a PC only.
+`crates/shackbox-ffi/include/`. Unless the row says otherwise, it was tested
+on a PC only; the README's tables say which run on a radio.
 
 | Mode | Header | How it is used |
 | --- | --- | --- |
-| CW keyer and decoder | `shackbox_cw.h` | Call `sbx_cw_tick()` every 1 ms and drive the key line with its result (the key-line driver and the KEY jack pins are bench work, not done). Feed 8 kHz audio from the remote-audio feed (`7F 00 00 kk`, k=6 for 8 kHz) to `sbx_cw_rx_samples()`. |
+| CW keyer and decoder | `shackbox_cw.h` | Call `sbx_cw_tick()` every 1 ms and drive the key line with its result (the key-line driver and the KEY jack pins are bench work, not done). Feed receive audio to `sbx_cw_rx_samples()`; the firmware's CW page takes it from the shared 16 kHz feed (section 0) in its own task. |
 | WSPR transmit | `shackbox_wspr.h`, `c/wspr_mode.c` | A `dv_mode` (transmit only; receive does nothing). Start on the second `sbx_wspr_seconds_to_start()` gives, set the radio to the dial frequency (144.489 MHz on 2 m), then run `tx_sample()` until it returns 0. 3 samples per call, 162 symbols, 110.6 s. |
 | AX.25 connected mode | `shackbox_ax25.h` | Shares the APRS modem: no extra radio setup. Poll `sbx_aprs_tx_pending()` as for APRS; call `sbx_ax25_tick(100)` every 100 ms; `sbx_ax25_set_extended(1)` turns on modulo-128 sequence numbers (tried with our own stations only); set `sbx_ax25_set_channel_busy()` from the squelch if you can (the modem does no carrier sense). |
 | AX.25 switch (several links) | `shackbox_axsw.h` | Four connected-mode links at once on the same APRS modem (frames routed by the caller's address, transmit in turn, a fifth caller gets "busy"). Same setup as the single link (`sbx_axsw_set_call/listen/set_channel_busy`, `sbx_axsw_tick(100)`, poll `sbx_aprs_tx_pending()`); `sbx_axsw_connect()` returns the link number and every call takes it. Use it OR `shackbox_ax25.h`, not both. 17 kB of `.bss`. The BBS can use it (`sbx_bbs_use_switch`). PC-tested through the real modem with two callers and one call out. |
@@ -134,10 +196,20 @@ Same library, same float-ABI rule, same link flags. Each has a header in
 | Hell, full resolution | `shackbox_hellt.h` | Receive only, SSB audio from the audio tap: `sbx_hellt_rx_init()`, `sbx_hellt_rx_push()`, `sbx_hellt_rx_read()` gives columns of 14 slots (the real-signal format, 245 slots a second); the screen must offer `sbx_hellt_rx_slip()` (14 slips). Tested on a synthesiser only; a real recording showed shapes but was not read as text. |
 | FM Hell | `shackbox_fmhell.h` | A real two-way `dv_mode` (`dv_fmhell` in `c/fmhell_mode.c`): `rx_samples` takes the FM discriminator, `tx_sample` gives 3 frequency samples. `sbx_fmhell_rx_read()` gives columns of 7 grey pixels; the screen must offer `sbx_fmhell_rx_slip()`; pass the radio's squelch to `sbx_fmhell_rx_allow()`. The default shift (245 Hz) is that of IZ8BLY's FSK-Hell, ink low there (`sbx_fmhell_tx_polarity`, receiver `reverse`); it is not the MSK "FM-Hell". Both ends must agree. About 0.3 kB of static data. PC-tested only; deviation and spectrum need the bench. |
 | Audio feed | `shackbox_audio.h` | Receive audio fan-out. How the ShackBox firmware does it (firmware/src/app/main.c `audio_sample`, drivers/radio.c `radio_audio_use`): `scope_audio_sample` points at one C function that passes each 16 kHz sample to the web page and to every decoder's own ring (cheap: a store each); each user sets its `RADIO_AUDIO_*` bit while it needs audio, and the SHARC feed runs while any bit is set. A decoder that wants 12 kHz drains its ring in its own task and converts there with `sbx_audio_add(12000, cb)` / `sbx_audio_feed()` (FT8 does this, app/ft8_rx.c), so nothing heavy runs in the sample path. FT8 receive works this way on a real IC-705. The library API itself: `sbx_audio_set_rate()` says what the feed is (8, 9.6, 12, 16, 24 or 48 kHz; it drops consumers), `sbx_audio_add(out_hz, cb)` registers a decoder (up to 4) that gets blocks of 64 samples at its own rate (windowed-sinc conversion, 64 taps, aliases more than 40 dB down in the tests). The callback is `void cb(const int16_t *, int)`: `sbx_detect_push` returns int and `sbx_ft8_push` takes `uint32_t`, so those need a one-line wrapper. About 9.9 kB of `.bss`. PC-tested with the detector reading CW through a 16 kHz feed; the feed's own level, squelch and AGC behaviour on a radio are unknown. |
-| SSTV (Martin M1/M2) | `shackbox_sstv.h` | Receive: register `sbx_sstv_rx_set(start, line, end)` and feed 12 kHz audio from the audio feed (`sbx_audio_add(12000, ...)` with a one-line wrapper for `sbx_sstv_rx_push`); a callback per line gives 320 RGB pixels, so the screen or SD writer can draw it as it comes. Needs about 50 ms of audio after the last line to finish it. Reads clean in tests, tuning off by up to 60 Hz and a sample clock 0.4% off; lines stay in step down to about 20 dB signal-to-noise in 3 kHz, below that the VIS is missed. Transmit (`sbx_sstv_tx_start/read`, the picture pulled by a callback) is an AUDIO mode: it needs an audio transmit path, which Open705 (and so the ShackBox firmware) does not have. 13 kB `.bss`. The format is from memory of the published descriptions and not checked against another SSTV program or a real recording; Scottie and the other modes are not done. |
-| ARDOP ARQ | `shackbox_ardop.h` | One ARQ session (as Winlink uses): `sbx_ardop_init(mycall, bandwidth, forced)`, then `sbx_ardop_connect()` or wait to be called; `sbx_ardop_send()`/`sbx_ardop_read()` carry the data and `sbx_ardop_event()`/`sbx_ardop_state()` say what happened. Receive: 12 kHz SSB audio, centred on 1500 Hz, into `sbx_ardop_rx_push()` with a millisecond clock (from the audio feed, `sbx_audio_add(12000, ...)` with a wrapper; it needs the receiver's audio with any squelch open, and no AGC pumping if that can be helped). Transmit is an AUDIO mode and half duplex: call `sbx_ardop_tx_poll(now)` every 10 to 50 ms; when it returns 1, key the transmitter (PTT), send the 12 kHz samples from `sbx_ardop_tx_audio()` through an SSB audio transmit path, unkey, and call `sbx_ardop_tx_done(now)`. The firmware has neither the audio transmit path nor this keying yet, so transmit stays locked. Timing matters: ARDOP stations expect the answer within about a second of a frame ending, so key-up and audio latency must be short and known (the ARQ repeats every 1.5 to 2.4 s). The session should also be refused or stopped outside the bands and powers the operator allows, and the station must send its own ID (ARDOP's ID frame is not sent automatically here). About 38 kB `.bss` plus 2.6 kB initialised data; stack about 4.5 kB at most (from the ARM frame sizes, not measured on the radio). CPU on a PC (i5-1035G4): the receiver uses about 0.05 to 0.14% of real time and the modulator about 0.3% of a frame's length for 8-carrier frames; on a 384 MHz Cortex-A9 that is estimated (not measured) at roughly 2 to 10% and up to about 20% while sending 2000 Hz frames. Tested only against itself on the PC; never against ardopcf, Winlink or another station (the Reed-Solomon conventions are assumed). No 600 baud FM frames. |
-| Mode detector | `shackbox_detect.h` | Needs 12 kHz SSB audio (the shared receive-audio feed, see "Audio feed" below). `sbx_detect_push()` returns 1 every six seconds; `sbx_detect_result()` gives the mode code (noise, carrier, CW, RTTY, AFSK 1200, Hell, FT8, unknown, PSK31, WSPR), a confidence, the frequency and, for RTTY and AFSK, the tone spacing. For the screen to OFFER a switch: it must never change mode or transmit on its own. Its 262 kB live in the receivers' shared work area (`shackbox_rxmode.h`): claim `SBX_RXMODE_DETECT` before pushing (push takes nothing otherwise), release it when FT8, FT4, WSPR or VARA is wanted; the last answer is kept across a release. Not tested on real audio. |
+| SSTV (Martin M1/M2) | `shackbox_sstv.h` | Receive: register `sbx_sstv_rx_set(start, line, end)` and feed 12 kHz audio from the audio feed (`sbx_audio_add(12000, ...)` with a one-line wrapper for `sbx_sstv_rx_push`); a callback per line gives 320 RGB pixels, so the screen or SD writer can draw it as it comes. Needs about 50 ms of audio after the last line to finish it. Reads clean in tests, tuning off by up to 60 Hz and a sample clock 0.4% off; lines stay in step down to about 20 dB signal-to-noise in 3 kHz, below that the VIS is missed. Transmit (`sbx_sstv_tx_start/read`, the picture pulled by a callback) is an AUDIO mode: it needs an audio transmit path, which Open705 (and so the ShackBox firmware) does not have. 13 kB `.bss`. Martin's format is from memory of the published descriptions; Scottie S1/S2/DX, Robot 36/72 and PD90/120/180 (mode codes 3..10, timings from the Dayton paper) are in the same decoder, with `sbx_sstv_width()` / `sbx_sstv_height()` for the picture size (up to 640 x 496). **Receive starts with only Martin M1/M2 enabled**: call `sbx_sstv_rx_modes()` to allow the others. Not checked against another SSTV program or a real recording. |
+| ARDOP ARQ | `shackbox_ardop.h` | One ARQ session (as Winlink uses): `sbx_ardop_init(mycall, bandwidth, forced)`, then `sbx_ardop_connect()` or wait to be called; `sbx_ardop_send()`/`sbx_ardop_read()` carry the data and `sbx_ardop_event()`/`sbx_ardop_state()` say what happened. Receive: 12 kHz SSB audio, centred on 1500 Hz, into `sbx_ardop_rx_push()` with a millisecond clock (from the audio feed, `sbx_audio_add(12000, ...)` with a wrapper; it needs the receiver's audio with any squelch open, and no AGC pumping if that can be helped). Transmit is an AUDIO mode and half duplex: call `sbx_ardop_tx_poll(now)` every 10 to 50 ms; when it returns 1, key the transmitter (PTT), send the 12 kHz samples from `sbx_ardop_tx_audio()` through an SSB audio transmit path, unkey, and call `sbx_ardop_tx_done(now)`. The firmware has neither the audio transmit path nor this keying yet, so transmit stays locked. Timing matters: ARDOP stations expect the answer within about a second of a frame ending, so key-up and audio latency must be short and known (the ARQ repeats every 1.5 to 2.4 s). The session should also be refused or stopped outside the bands and powers the operator allows, and the station must send its own ID (ARDOP's ID frame is not sent automatically here). About 38 kB `.bss` plus 2.6 kB initialised data; stack about 4.5 kB at most (from the ARM frame sizes, not measured on the radio). CPU on a PC (i5-1035G4): the receiver uses about 0.05 to 0.14% of real time and the modulator about 0.3% of a frame's length for 8-carrier frames; on a 384 MHz Cortex-A9 that is estimated (not measured) at roughly 2 to 10% and up to about 20% while sending 2000 Hz frames. Tested on the PC against itself and against ardopcf 1.0.4.1.3 (frames byte for byte, every frame type decoded both ways, live ARQ sessions both ways); never against ARDOP_Win, Winlink or a station on the air. No 600 baud FM frames. |
+| Mode detector | `shackbox_detect.h` | Needs 12 kHz SSB audio (the shared receive-audio feed, see "Audio feed" below). `sbx_detect_push()` returns 1 every six seconds; `sbx_detect_result()` gives the mode code (noise, carrier, CW, RTTY, AFSK 1200, Hell, FT8, unknown, PSK31, WSPR, PSK63, SSTV), a confidence, the frequency and, for RTTY and AFSK, the tone spacing. For the screen to OFFER a switch: it must never change mode or transmit on its own. Its 262 kB live in the receivers' shared work area (`shackbox_rxmode.h`): claim `SBX_RXMODE_DETECT` before pushing (push takes nothing otherwise), release it when FT8, FT4, WSPR or VARA is wanted; the last answer is kept across a release. Tried on real audio only in a small survey (an ignored test: CW, RTTY, PSK31, Hell and WSPR samples); otherwise synthetic signals. In the firmware it drives the scope's mode labels (`app/autoid_rx.c`). |
 | Antenna SWR sweep | `shackbox_antenna.h` | Logic only: the transmit hook, the power setting and the scope plot are Open705-side work that needs the maintainers' agreement (docs/OPEN705_ISSUE.md, second draft). |
+| PSK31/63/125 | `shackbox_psk.h` | Receive: `sbx_psk_rx_init()` (mode, rate 8 to 48 kHz, centre), `sbx_psk_rx_push()` SSB audio, `sbx_psk_rx_read()` text; AFC, squelch and quality readouts. Transmit is AUDIO only (`sbx_psk_tx_*`): it keys nothing and needs an SSB audio transmit path. The firmware's PSK page uses a C port of this receiver (section 0). |
+| NAVTEX | `shackbox_navtex.h` | Receive only: radio in USB 1 kHz below 518, 490 or 4209.5 kHz; `sbx_navtex_rx_init()`, `sbx_navtex_rx_push()` (8, 12 or 16 kHz), `sbx_navtex_rx_read()` live text, `sbx_navtex_msg_take()` each finished message with its header. Used by the firmware's NAVTEX page. Synthetic audio only. |
+| ACARS | `shackbox_acars.h` | Receive only: AM receive audio at 12 kHz into `sbx_acars_push()`, decoded messages from `sbx_acars_take()`; `bcs_ok = 0` must be shown as failed, and positions are unconfirmed (show the raw text). Used by the firmware's ACARS page. Read a real public-domain recording on the PC. |
+| Satellites | `shackbox_sat.h` | Receive side only, nothing tunes or keys: `sbx_sat_load()` the card file's text, `sbx_sat_set_observer()` from GPS, then `sbx_sat_look()`, `sbx_sat_rx_freq()` (Doppler), `sbx_sat_passes()`, `sbx_sat_track()` and `sbx_sat_sky_xy()` for the sky plot. Times in Unix ms, angles in centidegrees. 32 satellites, about 25 kB static. The firmware's SAT page uses a C port (section 0). See docs/SATELLITES.md. |
+| Olivia | `shackbox_olivia.h` | 12 kHz audio into `sbx_olivia_rx_push()`, text from `sbx_olivia_rx_read()`; transmit AUDIO only (`sbx_olivia_tx_*`). 74 kB `.bss`. Not checked against any other Olivia program. |
+| CW skimmer | `shackbox_skim.h` | Receive only: `sbx_skim_start(12000)`, `sbx_skim_samples()`, spots from `sbx_skim_spot()` (audio offset, call, WPM, SNR) and per-channel text for a screen. 65 kB `.bss`. |
+| WEFAX | `shackbox_wefax.h` | Receive: radio in USB 1.9 kHz below the listed frequency, 12 kHz audio into `sbx_wefax_rx_push()`; callbacks for start, each line and the end (`sbx_wefax_rx_set()`); the line rate must be set (`sbx_wefax_rx_set_lpm()`), the signal does not carry it. About 60 kB. No real fax recording decoded yet. |
+| FX.25, IL2P | `shackbox_fx25.h`, `shackbox_il2p.h` | Encoders give bytes; receivers take bits (`sbx_fx25_rx_bit()` reads plain AX.25 and FX.25 from the same bits). Both need a raw-byte transmit mode (no bit stuffing; IL2P also no NRZI), which the APRS modulator does not have, so nothing sends them yet. |
+| Contest and Field Day | `shackbox_contest.h` | One 500-contact log (about 60 kB): `sbx_contest_define()` the rules or `sbx_contest_field_day()`, `sbx_contest_check()` while typing (dupe, new multiplier), `sbx_contest_add()`, score, rates, `sbx_contest_merge_*` for other stations' contacts, Field Day bonuses (`sbx_fd_*`), Cabrillo text. Not saved by itself: write Cabrillo or ADIF to the card. No network code. |
+| Emergency mode | `shackbox_emergency.h` | `sbx_emg_key()` with each press and release of the chosen key and `sbx_emg_tick()`; the confirm screen's state from `sbx_emg_state()`; the net list from the card (`sbx_emg_nets_load()`), the net log (`sbx_emg_log_*`, ADIF and text), the battery estimate (`sbx_emg_batt_*`) and ICS-213 text. Nothing in it can turn transmit on. See docs/EMERGENCY.md. |
 
 ### Rules the code enforces, and ones it cannot
 
@@ -155,7 +227,9 @@ about to send.
 
 ## Memory
 
-Measured on 2026-12-15 from `libshackbox_modes.a` built for `armv7a-none-eabihf`
+Measured on 2026-12-15 (before the receivers shared one work area, and
+before the crates added since: PSK, satellites, more SSTV modes, contest,
+emergency, FX.25/IL2P, Olivia, skimmer, WEFAX, JT65/JT9) from `libshackbox_modes.a` built for `armv7a-none-eabihf`
 (release), with `llvm-size` and `llvm-nm`. These are the sizes of the whole
 archive before the linker drops what is never called, so a real image is
 smaller in code. Statics only; stack use was not measured.
@@ -170,9 +244,9 @@ smaller in code. Statics only; stack use was not measured.
 | of which mode detector (six seconds of audio and transforms) | 262 kB, inside the receivers' shared work area since branch scope-autoid (no RAM of its own) | RAM only |
 | of which logbook (256 contacts) | 35 kB | RAM only |
 
-The two receivers are by far the biggest. They are only needed while a slot
-is being received; if RAM is tight they can share one buffer (not done:
-the WSPR and FT8 front ends have different spectrogram layouts).
+The two receivers are by far the biggest. They now share one work area
+(`shackbox_rxmode.h`), claimed by one receiver at a time, so their sizes no
+longer add up; the area is the size of the largest (WSPR, 911 kB).
 
 Keep large state all-zero at start. A static that has any non-zero initial
 byte goes to `.data` and adds its whole size to the firmware image; the FT8

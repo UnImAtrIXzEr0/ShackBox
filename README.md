@@ -25,6 +25,10 @@ level.
 **Transmit warning.** No ShackBox build has been bench-checked for transmit
 yet. Every transmit feature added by ShackBox is locked until it has been
 tried at low power into a dummy load, with deviation and spectrum measured.
+The newest test build also has a master transmit switch (SET > Function >
+Transmit), OFF after a fresh install or a settings reset, and a Max TX
+Power ceiling of 1 % unless you raise it; both are host-tested and not yet
+tried on a radio (see [Transmit safety](#transmit-safety)).
 Read [Safety and the rules](#safety-and-the-rules) before you key up.
 
 ## Contents
@@ -40,6 +44,8 @@ Read [Safety and the rules](#safety-and-the-rules) before you key up.
   - [From Open705 v0.4.0](#from-open705-v040)
   - [Transmit safety](#transmit-safety)
   - [The library on its own](#the-library-on-its-own)
+  - [ACARS receive](#acars-receive)
+  - [Card, log and start-up](#card-log-and-start-up)
   - [Tools and testing](#tools-and-testing)
   - [Memory](#memory)
 - [Roadmap](#roadmap)
@@ -86,7 +92,16 @@ The card's `\IC-705\` folder holds:
 | `MEMORY.CSV`, `MPAD.CSV`, `DTMF.CSV`, `RPT.CSV`, `HOME.CSV` | memory channels, memo pad, DTMF codes, the repeater list, home-automation codes |
 | `IDS.BIN` | optional: the DMR ID database (Open705's format) |
 | `CALLLOG.BIN` | the last 100 digital-voice calls |
-| `BBS\`, `SSTV\`, `PICTURE\`, `REC\` | BBS mail, SSTV pictures, D-STAR pictures, audio recordings |
+| `BBS\`, `SSTV\`, `PICTURE\`, `REC\` | BBS mail, SSTV pictures, D-STAR pictures, audio recordings (newer builds write these under `\SHACKBOX\`, below) |
+| `LOG.TXT`, `LOG1.TXT` .. `LOG3.TXT` | newer builds: the radio's log, written to the card as it runs |
+| `CHIRP.CSV`, `SCANNER.CSV`, `SCANLOG.CSV` | newer builds: CHIRP import/export, the scanner's channel list and its heard log |
+| `POTA\`, `FOX\`, `SAT\` | newer builds: POTA/SOTA logs and spots, fox-hunt tracks, satellite element sets |
+
+Newer builds (the 2026-12-17 test build on) also make a `\SHACKBOX\` folder
+tree for what you see, swap or keep: `MAPS`, `SPLASH`, `SSTV`, `RECORD`,
+`PICTURE`, `NAVTEX`, `BBS` and `ACARS`. They read the new folder first, then
+the old place in `\IC-705\`, and move nothing. See
+[firmware/docs/SD_LAYOUT.md](firmware/docs/SD_LAYOUT.md).
 
 ## Status labels
 
@@ -108,6 +123,12 @@ is not yet known, the text says so. "PC-TESTED (in the firmware)" means the
 feature is in the firmware build and its logic passes the host tests, but it
 has not yet been checked on the radio.
 
+The current beta.2 test build (2026-12-17, in [`firmware/`](firmware/))
+holds many new pages that have **not yet been loaded on a radio**: POTA/SOTA, SCOUT, FOX, SAT, ACARS, PSK, NAVTEX, the
+scanner, CHIRP import and export, instant replay, the transmit switch and
+the card fixes. They are all labelled **PC-TESTED (in the firmware)** until
+they have run on a radio.
+
 ## Features
 
 ### Main screen
@@ -125,6 +146,7 @@ has not yet been checked on the radio.
 | Stock-style meter, fonts, step mark | **ON RADIO** | From Open705 v0.4.0: a stock-style bar meter (S scale, and a switchable Po, SWR, ALC, COMP, VD or ID scale), the frequency in Saira and text in Atkinson Hyperlegible, and a small triangle over the digit the tuning step moves. |
 | WFM RDS | **ON RADIO** (needs Open705's FPGA) | From Open705 v0.4.0: the station name and radio text of WFM broadcasts. On or off at SET > Function > RDS. |
 | Start screen | **ON RADIO** | Shows `\IC-705\SPLASH.BMP` for 2 s at start-up. Turn it off at SET > Display > Start screen. Any 480 x 272 PNG can be turned into one with the firmware's `tools/png2bmp.py`. |
+| Mode labels on the scope | **PC-TESTED** (in the firmware), **RX ONLY** | SET > Function > Mode Labels on Scope (off by default): the mode detector's guess written over each signal, in all four views. Touching a label opens that mode's receive page tuned to the signal (CW, RTTY, PSK, Hell, FT8/FT4, WSPR, SSTV, APRS, BBS). It only suggests: it never switches mode on its own or transmits. Pauses while FT8, FT4 or WSPR hold the shared work area. |
 | Receive audio on both codec builds | **ON RADIO** (AK4951 build) | IC-705s have been built with two kinds of audio codec. Upstream Open705 sets up only one, so some radios gave no receive audio. ShackBox detects the codec and sets up either, as the stock firmware does. Tried on an AK4951 radio; the other build's path is unchanged from Open705 but has not been tried again since. |
 
 ### Menus and settings
@@ -141,7 +163,9 @@ through automatically every night by the [nightly test](#tools-and-testing).
 | Page | Status | What it does |
 |---|---|---|
 | MENU > MEMORY | **ON RADIO** | 100 memory channels kept in `MEMORY.CSV` on the card. Write, clear, tune with MULTI push. |
+| MENU > MEMORY > CHIRP | **PC-TESTED** (in the firmware) | Import and export of CHIRP's generic CSV as `\IC-705\CHIRP.CSV`, with a confirm that lists the channels replaced and the rows skipped. A memory channel holds frequency, mode and name only, so offsets, tones and D-STAR calls are dropped and reported. Not yet tried with a file from a real CHIRP, or on a radio; the stock IC-705 memory CSV is not read yet (its columns are not published). See [firmware/docs/CHIRP.md](firmware/docs/CHIRP.md). |
 | MENU > SCAN | **ON RADIO** | Program scan of the band, and memory scan. |
+| SCAN > SCANNER | **PC-TESTED** (in the firmware), **RX ONLY** | A conventional scanner for public safety, weather and other channels: your own list in `\IC-705\SCANNER.CSV` (or the memory channels), up to 8 groups, a priority channel checked every 2 s, hold, skip and lockout (kept in the settings), a carrier that stays on 60 s skipped, P25 unit and talkgroup IDs, encrypted P25 calls skipped, and a heard log (`SCANLOG.CSV`). No trunking yet. No frequency list is shipped. Scanner laws differ by state and country: see [firmware/docs/SCANNER.md](firmware/docs/SCANNER.md). |
 | MENU > MPAD | **ON RADIO** | Ten quick memos in `MPAD.CSV`. |
 | MENU > METER | **ON RADIO** | Every meter the radio reads, at once. |
 | MENU > SWR | **ON RADIO** | The SWR of the last transmission. The SWR sweep is **TX LOCKED**. |
@@ -149,9 +173,14 @@ through automatically every night by the [nightly test](#tools-and-testing).
 | MENU > RECORD | **ON RADIO** | Records the receive audio to the card as WAV files. |
 | MENU > DTMF | **PC-TESTED** (in the firmware) | 16 DTMF memories of up to 24 digits in `DTMF.CSV`, with an on-screen keypad. SEND is **TX LOCKED**. |
 | SET > Function | **ON RADIO** | MAIN Dial Auto TS; Auto Power OFF (off, 30 to 120 min); PTT Lock; Time-Out Timer (1 to 30 min, default 3); TX Protection (shows a latched trip); RDS; FT8 in Background; REF Adjust (from Open705). |
+| SET > Function > Transmit, Max TX Power | **PC-TESTED** (in the firmware) | The master transmit switch, OFF by default and after a settings reset, and the power ceiling, 1 % by default (1, 2, 5, 10, 25, 50, 100 %). The rows only set the values; the transmit guard checks them before any keying. See [Transmit safety](#transmit-safety). |
+| SET > Function > Instant Replay | **PC-TESTED** (in the firmware), **RX ONLY** | Keeps the last 10, 20, 30 or 60 s of receive audio (off by default). The SPEECH key plays it again; held for 1 s, it saves it to the card as a recording. Not on transmit or in digital voice modes. How it sounds on a radio is not known yet. See [firmware/docs/REPLAY.md](firmware/docs/REPLAY.md). |
+| SET > Function > FPGA | **PC-TESTED** (in the firmware) | Chooses stock's FPGA (the default) or Open705's test FPGA (`FPGATEST.BIN`) for the next start, and shows which one is running. On the test FPGA the status bar says "TEST FPGA" and transmit is refused until you allow it on the radio, again at every start. |
+| SET > Function > TX Band Plan | **PC-TESTED** (in the firmware) | The transmit band plan's region (US or Japan). Moving to the narrower Japanese plan works from the screen; going back to the US plan only from the USB console. Locked to Japan on a J radio. |
 | SET > Function > FT8 in Background | **PC-TESTED** (new, in the firmware), **RX ONLY** | Keeps FT8 (or FT4) decoding with the FT8 page closed while the radio is in USB on an FT8 dial frequency, so the band scope and the CLOCK page still get calls. Off by default. It lets the receiver go when you tune away or open WSPR. Added on 2026-12-16; not yet checked on the radio. |
 | SET > Display | **ON RADIO** | LCD backlight (auto from the light sensor or fixed), screen saver, start screen on or off. |
-| SET > Time Set | **ON RADIO** | UTC offset (in quarter-hour steps), the UTC date and time, local time, and GPS time sync. Daylight saving is not automatic yet: change the offset by hand (see the [roadmap](#roadmap)). |
+| SET > Time Set | **ON RADIO** | UTC offset (in quarter-hour steps), the UTC date and time, local time, and GPS time sync. |
+| SET > Time Set > UTC Offset Mode: Auto (GPS) | **PC-TESTED** (in the firmware) | The time zone from the GPS position (a coarse table of rectangles drawn from border facts, with the IANA time zone database's offsets and rules) and daylight saving by the zone's rule, so local time follows you across zones and the DST changes. At sea, the nautical offset, shown as approximate. The position is used for the lookup only: not saved, logged or sent. Manual stays the default. |
 | SET > Bluetooth Set | **ON RADIO** | The module on or off, the full list of paired devices, and connecting the headset you pick. New devices still cannot be paired (an Open705 limit: pair them under the stock firmware first). |
 | SET > SD Card | **ON RADIO** | The card's size and free space; save or load a copy of the settings (`SETBAK.BIN`). |
 | SET > Others | **ON RADIO** | Information lines: the DSP program's version tags, uptime, GPS state. |
@@ -183,8 +212,17 @@ opens and gives it back when it closes (see [Memory](#memory)).
 | **APRS** | **ON RADIO** (page), **PC-TESTED** (decoder), **RX ONLY** | Station list and a radar view (true distance and bearing around your position, range rings, fading by age), TUNE to 144.390 MHz FM. Parsing matches aprslib on the PC. Beacons, messages and the digipeater are built in the library and **TX LOCKED**. |
 | **Packet BBS** | **ON RADIO** (page), **PC-TESTED** (AX.25), **TX LOCKED** | A personal mailbox (list, read, send, kill, bye) on AX.25 connected mode. Today the page monitors: frames heard and connect requests to your call. Mail is kept on the card (`\IC-705\BBS`) and shown read-only on the radio's web page at `/bbs`. Answering calls is locked; when unlocked it is band-locked (see [Safety](#safety-and-the-rules)) and sends its station ID. |
 | **Feld Hell** | **ON RADIO** (page), **PC-TESTED** (decoder), **RX ONLY** | The received picture as a strip; SLIP to straighten the letters, contrast setting. Tested on synthetic audio; a real recording showed shapes but was not read as text. |
-| **SSTV (Martin M1/M2)** | **ON RADIO** (page), **PC-TESTED** (decoder), **RX ONLY**; transmit **TX LOCKED** | Waits for a VIS header, draws the picture line by line, saves it to the card (`\IC-705\SSTV`) automatically or on SAVE. The format is from the published Martin descriptions and has **not** been checked against a real SSTV signal yet. |
+| **SSTV (Martin M1/M2)** | **ON RADIO** (page), **PC-TESTED** (decoder), **RX ONLY**; transmit **TX LOCKED** | Waits for a VIS header, draws the picture line by line, saves it to the card (`\IC-705\SSTV`, or `\SHACKBOX\SSTV` in newer builds) automatically or on SAVE. The format is from the published Martin descriptions and has **not** been checked against a real SSTV signal yet. |
+| **SSTV: Scottie, Robot, PD** | **PC-TESTED** (in the firmware), **RX ONLY** | The SSTV page in the newer test build also receives Scottie S1/S2/DX, Robot 36/72 and PD90/120/180 (PD is what ISS events use), scaled to the page's 320-wide picture. Timings and VIS codes from the Dayton SSTV paper (N7CXI, 2000). Synthetic audio only; no real SSTV signal decoded yet. |
 | **HOME (DTMF home automation)** | **ON RADIO** (page), **PC-TESTED** (logic), **RX ONLY** | The radio listens for `*PIN CODE #` sent from your handheld, looks the code up in `\IC-705\HOME.CSV`, and sends an HTTP request or an MQTT message over Wi-Fi (Home Assistant, Node-RED, Shelly, Tasmota and so on). PIN lockout after wrong tries. **DTMF is sent in the clear: never use this for locks, garage doors, alarms or anything that must be safe.** |
+| **PSK31 / PSK63** | **PC-TESTED** (in the firmware), **RX ONLY** | MENU > DIGITAL > PSK: text under a 0 to 3 kHz waterfall, touch or MULTI to tune, AFC, squelch on phase quality, IMD read on the sender's idle. The page's decoder is a C port of the library's `psk` receiver. Tested on synthetic audio only; no real PSK signal decoded yet. PSK transmit is built in the library only (audio), **TX LOCKED**. |
+| **NAVTEX** | **PC-TESTED** (in the firmware), **RX ONLY** | MENU > DIGITAL > NAVTEX: live text under a waterfall, TUNE to 518, 490 or 4209.5 kHz, a list of the messages heard, saved to the card. The decoder (`crates/navtex`) is tested on synthetic audio only; no real NAVTEX recording yet. |
+| **MarsChat** | **PC-TESTED** (in the firmware), **RX ONLY** | On the WSPR page (MARS key): M0NKA's mcHF text chat sent as WSPR frames, put together across slots per station. Synthetic audio only; never heard from a real mcHF. See [docs/MARSCHAT.md](docs/MARSCHAT.md). |
+| **SAT (satellite passes)** | **PC-TESTED** (in the firmware), **RX ONLY** | MENU > DIGITAL > SAT: the next passes of the satellites you list, a sky plot, where the satellite is now, and the downlink frequency corrected for Doppler; TRACK keeps the receiver on it through the pass. Element sets from `\IC-705\SAT\TLE.TXT`, downlinks from `SATS.TXT`. The page's SGP4 is a C port of the library's `sat` crate, which matches the published SGP4 verification cases. No pass has been heard with it yet. No uplink, no transmit. See [firmware/docs/SAT.md](firmware/docs/SAT.md) and [docs/SATELLITES.md](docs/SATELLITES.md). |
+| **POTA / SOTA** | **PC-TESTED** (in the firmware), **RX ONLY** | MENU > DIGITAL > POTA, phase 1. Activator: checks the reference, counts toward the 10 (POTA) or 4 (SOTA) contacts by POTA's own dupe rule, and writes the ADIF log with your park or summit to `\IC-705\POTA`; SPOT only queues a self-spot on the card. Hunter: a spot list from a card file; a touch tunes to it. No network code yet: POTA's and SOTA's spot services need their permission first. See [firmware/docs/POTA_SOTA.md](firmware/docs/POTA_SOTA.md). |
+| **SCOUT (band watch)** | **PC-TESTED** (in the firmware), **RX ONLY** | MENU > DIGITAL > SCOUT: hops FT8's dial frequencies band by band (160 m to 2 m, 1 to 4 slots a band), decodes what it hears and puts the stations on the CLOCK map in each band's colour, with a summary per band. Runs with the page closed; not at the same time as the hotspot. Never transmits. See [firmware/docs/SCOUT.md](firmware/docs/SCOUT.md). |
+| **FOX (fox hunting)** | **PC-TESTED** (in the firmware), **RX ONLY** | MENU > DIGITAL > FOX, the hound's side: about one reading a second (S-meter, the scope's level, GPS position, ATT, RF gain) drawn as coloured dots around you, a best guess from the strongest readings, bearings marked by hand and their crossings, the track saved to `\IC-705\FOX`. The fox (transmitter) side is not built. See [firmware/docs/FOX.md](firmware/docs/FOX.md). |
+| **ACARS** | **PC-TESTED** (in the firmware), **RX ONLY** | MENU > DIGITAL > ACARS: six airband channels in AM, the message list and full text, messages that fail the check marked, positions as text only (not on the map), saved to `\SHACKBOX\ACARS`. Airband transmit is refused on every channel. The decoder reads a real public-domain recording on the PC; see [ACARS receive](#acars-receive) and [firmware/docs/ACARS.md](firmware/docs/ACARS.md). Listening is not legal everywhere. |
 | **CLOCK** | **ON RADIO**, display only | A world map (Natural Earth) with the gray line and the sun's position, UTC and local time, and the stations heard: FT8, FT4, WSPR and APRS by their locator or position, digital-voice callers by their callsign prefix (hollow dots, approximate). Also the hotspot's state and the farthest station in the last hour. No solar flux or K index: the radio has no source for them. |
 
 <p align="center">
@@ -259,6 +297,9 @@ bridge, which needs checking against a wattmeter.
 
 | Guard | What it does |
 |---|---|
+| Transmit switch (newer test build) | SET > Function > Transmit: OFF after a fresh install or a settings reset, and OFF until you turn it ON on the radio. While it is OFF the guard refuses every keying path and the screen says "transmit is off" instead of keying; a transmission in progress is cut when it goes OFF. Host-tested, including a check of every transmit path in the sources; **not yet tried on a radio**. |
+| Max TX Power (newer test build) | SET > Function > Max TX Power: a ceiling in percent of RF POWER that no feature or knob goes above, 1 % by default. The build's own 10 % limit (below) still applies; the row shows what is in force. Higher power is untested until power control is checked on the bench with a power meter. Host-tested; **not yet tried on a radio**. |
+| Test FPGA (newer test build) | On Open705's test FPGA every keying is refused until you allow it at SET > Function > TX on Test FPGA, asked again at every start, until Open705's harmonic and spur checks are done. |
 | Band-plan allow-list | Transmit is refused unless the whole emission lies inside a US amateur allocation the IC-705 can use (a programmer's reading of 47 CFR 97.301/97.303; 70 cm starts at 430 MHz unless you are known to be south of Line A). On HF, SSB and digital emissions must fit on both sides of the carrier until the HF sideband has been checked. Other countries need their own plan. |
 | 10% power ceiling | Drive is held at or under the radio's own calibrated 10% point (about 1 W), whatever RF POWER says. It is raised one point at a time, as bench tests pass. Drive moves one step at a time, as stock's does. |
 | SWR fold-back and latch | Over 3:1 the drive folds back to minimum for the rest of the transmission; over 5:1 the transmitter goes off and stays off until the PTT is released and the trip is cleared on the screen. |
@@ -267,6 +308,10 @@ bridge, which needs checking against a wattmeter.
 | PTT Lock at power-up | PTT Lock is on at every power-up and never saved: the microphone and Bluetooth PTT key nothing until you turn it off at SET > Function. |
 | Locked features | FT8 transmit, the SWR sweep, DTMF SEND, the BBS, the hotspot's transmit, AUTO TUNE, XFC and VOX are locked. FT8 can be unlocked only by a deliberate console command, for the bench. |
 | PA temperature | A hook for stock's two-step protection is in place, but the temperature reading has not been found yet, so it does not act. |
+
+The audit of every keying path, with the try limits and key-down limits of
+each automatic one, is in
+[firmware/docs/TX_WATCHDOG.md](firmware/docs/TX_WATCHDOG.md).
 
 ### The library on its own
 
@@ -281,29 +326,41 @@ static library for the radio's Cortex-A9.
 | `wspr` | WSPR encoder and receiver (Fano decoder) | **PC-TESTED**; transmit **TX LOCKED** |
 | `cw` | Morse keyer (WPM, Farnsworth, weight, PTT hold) and adaptive decoder | **PC-TESTED** |
 | `rtty` | ITA2 Baudot, FSK decoder and modulator | **PC-TESTED** |
+| `skimmer` | CW skimmer: every CW signal in 12 kHz audio at once (up to 16), each through the `cw` decoder, callsigns spotted with offset, speed and SNR. 65 kB. See [docs/cloud/skimmer.md](docs/cloud/skimmer.md) | **PC-TESTED** on synthetic audio only (eight stations at once), **RX ONLY**; no real band recording yet; not in the firmware |
+| `psk` | PSK31, PSK63 and PSK125: Varicode (checked against ITU-R M.2034), receiver with AFC and squelch, modulator. See [docs/cloud/psk.md](docs/cloud/psk.md) | **PC-TESTED** on synthetic audio only; transmit (audio) **TX LOCKED** |
+| `olivia` | Olivia MFSK, 4 to 64 tones, 125 to 2000 Hz: receiver and modulator, written from the published draft specification. See [docs/cloud/olivia.md](docs/cloud/olivia.md) | **PC-TESTED** against itself only: compatibility with real Olivia stations or programs is not shown; transmit (audio) **TX LOCKED** |
+| `wefax` | HF weather fax receive (IOC 576 and 288, 60 to 240 lines a minute): start tone, phasing, slant correction, lines handed out one at a time. See [docs/cloud/wefax.md](docs/cloud/wefax.md) | **PC-TESTED** on synthetic audio only (no real fax recording yet), **RX ONLY** |
+| `jt65`, `jt9` | JT65 (A/B/C) and JT9: message packing, Reed-Solomon or convolutional code, one-minute receivers in the shared work area, transmit samples. See [docs/cloud/jt65.md](docs/cloud/jt65.md) | **PC-TESTED**, including real recordings from the WSJT project's samples (JT65 on HF and EME, JT9); transmit **TX LOCKED** |
+| `marschat` | MarsChat (M0NKA mcHF text chat carried in WSPR frames). See [docs/MARSCHAT.md](docs/MARSCHAT.md) | **PC-TESTED** on synthetic audio, **RX ONLY**; on the WSPR page in the firmware |
 | `navtex` | NAVTEX receive (SITOR-B: CCIR 476 FEC, 100 baud, 170 Hz shift): demodulator with AFC, DX/RX time-diversity repair, phasing sync, ZCZC/NNNN messages, repeat list, station/kind filter | **PC-TESTED** on synthetic audio only, **RX ONLY** |
-| `acars` | ACARS receive (VHF airband, 2400 bit/s MSK on AM): demodulator, block fields, parity, BCS (confirmed on a real recording), multi-block joining, positions (scaling unconfirmed); see [ACARS receive](#acars-receive-library-only) | **PC-TESTED** on one real recording and synthetic audio, **RX ONLY** |
+| `acars` | ACARS receive (VHF airband, 2400 bit/s MSK on AM): demodulator, block fields, parity, BCS (confirmed on a real recording), multi-block joining, positions (scaling unconfirmed); see [ACARS receive](#acars-receive) | **PC-TESTED** on one real recording and synthetic audio, **RX ONLY** |
 | `aprs` | AFSK 1200 modem, HDLC, AX.25, APRS parsing, station table, SmartBeaconing, digipeater, radar and map geometry, web-map JSON | **PC-TESTED** |
 | `ax25link`, `bbs` | AX.25 connected mode (several links at once, modulo 128 optional) and the personal mailbox | **PC-TESTED** |
+| `fx25`, `il2p` | FX.25 and IL2P forward error correction for packet and APRS, with a receiver that takes plain AX.25 and FX.25 from the same bits. Tag values and examples checked against the specifications. See [docs/cloud/il2p.md](docs/cloud/il2p.md) | **PC-TESTED**; never against another TNC or on air; not in the firmware |
 | `hell` | Feld Hell, FM Hell (FSK), full-resolution Hell receive | **PC-TESTED** |
-| `sstv` | Martin M1/M2 encoder and decoder | **PC-TESTED** (format not yet checked against real signals) |
+| `sstv` | Encoder and decoder for Martin M1/M2, Scottie S1/S2/DX, Robot 36/72 and PD90/120/180. See [docs/cloud/sstv-modes.md](docs/cloud/sstv-modes.md) | **PC-TESTED** (format not yet checked against real signals) |
+| `sat` | Satellite tracking: two-line element sets, SGP4/SDP4, look angles, Doppler, pass search and sky-plot tracks. Matches all of the published SGP4 verification cases (Vallado et al. 2006). See [docs/SATELLITES.md](docs/SATELLITES.md) and [docs/cloud/sat.md](docs/cloud/sat.md) | **PC-TESTED**, **RX ONLY**; no real pass observed (the firmware's SAT page uses a C port of it) |
 | `vara` | VARA HF receive-only monitor | **PC-TESTED** on real recordings, **RX ONLY** |
 | `detect` | Guesses the mode of a signal from 6 s of audio (CW, RTTY, AFSK, Hell, FT8, PSK31, WSPR, SSTV). It only suggests; it never switches mode or transmits. | **PC-TESTED** |
 | `audio` | One receive-audio feed fanned out to several decoders at their own rates | **ON RADIO** (FT8 receive takes its 12 kHz through it) |
 | `logbook` | QSO records, ADIF 3 export and import, dupe check, POTA activation count | **PC-TESTED** (no logbook screen yet) |
+| `contest` | Contest logging on top of `logbook`: exchange checks, live dupe and new-multiplier checks, score and rate, merging several stations' logs into one dupe list, ARRL Field Day 2026 rules (classes, power multiplier, bonus points) and Cabrillo 3.0 export. See [docs/cloud/contest.md](docs/cloud/contest.md) | **PC-TESTED**; no screen, no networked logging yet |
+| `emergency` | Emergency mode logic: the quick-press start with a confirm screen (no transmit item exists), the operator's net list from a card file (nothing preset), a net log with ADIF, a battery-time estimate, ICS-213 messages as text. See [docs/EMERGENCY.md](docs/EMERGENCY.md) | **PC-TESTED**; the firmware page is not in the test build yet |
 | `antenna` | SWR sweep logic with the radio's own bridge | **PC-TESTED**, **TX LOCKED** (refuses everything until ranges are added); see [docs/ANTENNA_ANALYZER.md](docs/ANTENNA_ANALYZER.md) |
 | `mapfile`, `tools/mapbake` | Street maps baked from OpenStreetMap for the SD card, and their reader | **PC-TESTED**; see [docs/MAP_FORMAT.md](docs/MAP_FORMAT.md) |
 | `web/` | A Wi-Fi map page (radar and baked map) | **PC-TESTED** in a headless browser with mock data |
 
 
-### ACARS receive (library only)
+### ACARS receive
 
 `crates/acars` decodes plain-old VHF ACARS, the short text messages aircraft
 and ground stations exchange on the airband (131.550 MHz worldwide, 131.725
 Europe, 130.025 / 129.125 / 130.450 / 131.125 US and others): 2400 bit/s MSK
 on AM, so it works from the radio's AM receive audio (12 kHz). **Receive
 only**: nothing here transmits. C interface: `shackbox_acars.h`
-(`sbx_acars_*`). There is no radio page yet.
+(`sbx_acars_*`). The firmware's ACARS page (MENU > DIGITAL > ACARS, in the
+newer test build, not yet on a radio) uses it; see
+[firmware/docs/ACARS.md](firmware/docs/ACARS.md).
 
 What it does: MSK demodulator (our own: 1800 Hz mixer, one-bit differential
 detector, clock loop, a sync search on all five sample phases, either
@@ -329,7 +386,7 @@ flight id and message number of downlinks, and positions in labels H1 and 20.
   (no messages), and fuzzed bits and audio. With white noise, every block of
   a 20-block run decodes at 11 dB SNR in 3 kHz, 16 of 20 at 10 dB, 9 of 20
   at 9 dB, none at 6 dB.
-- **Not tested**: on the radio, the firmware hook, real airband reception
+- **Not tested**: on the radio, real airband reception
   (only the one recording), real multi-block messages (the block id order
   is our assumption), uplinks.
 
@@ -339,15 +396,27 @@ Telegraphy Act 2006 s.48, in Germany receiving addressed traffic is not
 permitted (TDDDG s.5), and in Japan divulging or using what is heard is
 forbidden (Radio Act art. 59). Other countries have their own rules. Check
 yours before using this; it is not legal advice.
-[docs/FEATURES.md](docs/FEATURES.md) lists features asked for and their state.
+
+### Card, log and start-up
+
+The first three are fixes in the newer test build, each host-tested with a
+test that fails without it, and **none yet tried on a radio**. The EEPROM
+backup has run on a radio.
+
+| Fix | Status | Notes |
+|---|---|---|
+| The log on the card | **PC-TESTED** (in the firmware) | The radio's log was only a ring in RAM, lost at a battery pull. Now it is also written to `\IC-705\LOG.TXT` as it runs (errors and warnings at once), with three older files kept, and the previous run's log is saved at the next start. Card writes time out, and a card error stops only the file log, never the radio. Passwords are masked. |
+| Card write errors | **PC-TESTED** (in the firmware) | Several FAT fixes: a failed write no longer marks unsaved data as saved, a read error is no longer taken as the end of a file, and failed deletes and folder makes no longer lose clusters. A write error while freeing a file's old clusters is now reported. |
+| Starting after a lockup | **PC-TESTED** (in the firmware) | After a hang, ShackBox sometimes would not start again until the battery was pulled. The sub-CPU is now reset at every start, as stock does, the one start-up wait with no limit (Wi-Fi) has one, and start failures show on the screen. The chip's hardware watchdog is built but off by default. |
+| EEPROM backup at start | **ON RADIO** | At a start with no backup on the card, the two EEPROMs (this radio's calibration) are saved to the card, read twice and never overwritten, plus a dated copy of a chip that changed, at most once a week. Keep these files private. |
 
 ### Tools and testing
 
 | Tool | Status | Notes |
 |---|---|---|
 | Nightly UI test on the radio | **ON RADIO** | Every night a script presses the screen controls through the USB console (touches, keys, dials) and checks the result from the console or the screen's pixels: MEMORY, SCAN, Bluetooth, FT8, Display, SD Card, Others, METER, SWR, CW, RTTY, APRS, MPAD, RECORD, Time Set, Tone Control and more. It never presses CQ or REPLY, and runs nothing unless FT8 transmit is locked. Screenshots and a report are kept for each day. On 2026-12-16: 76 passed, 0 failed, 1 skipped. |
-| PC screen simulator | **IN PROGRESS** | The 480 x 272 screen drawn on a PC with the same pixels, for quick UI work and screenshots. Today the firmware has `tools/worldpreview.py`, a PC picture of the CLOCK page. |
-| Bluetooth multimeter | **IN PROGRESS** | Showing a BLE multimeter's readings (OWON and similar) on the radio. The radio's Bluetooth module cannot act as a BLE central, so the plan is a small ESP32 bridge that reads the meter over BLE and serves the reading over Wi-Fi. |
+| PC screen simulator | **IN PROGRESS** | The 480 x 272 screen drawn on a PC with the same pixels, for quick UI work and screenshots: `shackbox-sim` runs the firmware's pages from a script (`python3 build.py --sim` makes it). The newer pages' screenshots come from it. See [firmware/docs/SIMULATOR.md](firmware/docs/SIMULATOR.md). |
+| Bluetooth multimeter | **IN PROGRESS** | Showing a BLE multimeter's readings (OWON and similar) on the radio. The radio's Bluetooth module cannot act as a BLE central, so a small ESP32 bridge reads the meter over BLE and serves the reading over Wi-Fi to the MENU > DIGITAL > DMM page. See [firmware/docs/DMM.md](firmware/docs/DMM.md). |
 | Emulator | from Open705 | Open705's QEMU-based IC-705 emulator runs the firmware for start-up and update tests. |
 
 ### Memory
@@ -364,37 +433,44 @@ Useful to know when a page says "Not enough memory":
 
 ## Roadmap
 
-All of this is **PLANNED**: researched or wanted, not built. Transmit sides,
-when written, stay locked until bench-checked.
+What is still to come. Anything marked **PLANNED** is researched or wanted,
+not built; anything marked **IN PROGRESS** has a start (in the library, or
+on a firmware page not yet on a radio). Transmit sides, when written, stay
+locked until bench-checked. [docs/FEATURES.md](docs/FEATURES.md) lists
+features asked for and their state.
 
 **Satellites** (the IC-705 is half duplex, so you cannot hear your own
 downlink while transmitting):
 
-1. Receive-only pass list and Doppler-tracked tuning: orbit prediction (SGP4)
-   from elements on the SD card, GPS time and position, a pass list and sky
-   plot, FM and SSB downlinks kept centred through a pass.
-2. Satellite digital receive: APRS via the ISS and other digipeaters, SSTV
-   for ISS events, 1200 BPSK telemetry, and 9600 baud once the DSP can give a
-   wide FM discriminator.
-3. Transmit, after the bench check: FM uplinks with split, tone and Doppler,
-   linear transponders, APRS via the ISS.
+1. **IN PROGRESS.** Receive-only pass list and Doppler-tracked tuning:
+   orbit prediction (SGP4) from elements on the SD card, GPS time and
+   position, a pass list and sky plot, the downlink kept centred through a
+   pass. Built: the `sat` crate and the firmware's SAT page; not yet tried
+   on a radio or a real pass.
+2. **PLANNED.** Satellite digital receive: APRS via the ISS and other
+   digipeaters, SSTV for ISS events, 1200 BPSK telemetry, and 9600 baud once
+   the DSP can give a wide FM discriminator.
+3. **PLANNED.** Transmit, after the bench check: FM uplinks with split, tone
+   and Doppler, linear transponders, APRS via the ISS.
 
 **More modes**, in the order the research ranked them (use for a portable
 operator against effort; MIT-compatible specifications only):
 
-1. More SSTV modes: PD120/PD90/PD180 (used for ISS events), Scottie S1/S2/DX,
-   Robot 36/72.
-2. PSK31/63/125.
-3. NAVTEX (SITOR-B): the receiver is in the library (`crates/navtex`, PC-tested on
-   synthetic audio); the radio's page is on the firmware's navtex branch.
-4. POCSAG paging (for example DAPNET on 439.9875 MHz).
-5. IL2P and FX.25 error correction on the packet and APRS stack.
-6. A CW skimmer: every CW signal in the passband at once.
-7. Olivia.
-8. WEFAX (HF radiofax).
-9. MSK144 and JT65/JT9.
+1. More SSTV modes (PD, Scottie, Robot): **IN PROGRESS**, in the library and
+   on the firmware's SSTV page, synthetic audio only.
+2. PSK31/63/125: **IN PROGRESS**, in the library; PSK31/63 receive on a
+   firmware page.
+3. NAVTEX (SITOR-B): **IN PROGRESS**, in the library and on a firmware page.
+4. POCSAG paging (for example DAPNET on 439.9875 MHz): **PLANNED**.
+5. IL2P and FX.25 error correction on the packet and APRS stack: **IN
+   PROGRESS**, in the library only.
+6. A CW skimmer, every CW signal in the passband at once: **IN PROGRESS**, in
+   the library only.
+7. Olivia: **IN PROGRESS**, in the library only.
+8. WEFAX (HF radiofax): **IN PROGRESS**, in the library only.
+9. JT65 and JT9: **IN PROGRESS**, in the library only. MSK144: **PLANNED**.
 10. A 9600 baud path (then AIS and 9600 satellite telemetry), which needs
-    DSP-side work first.
+    DSP-side work first: **PLANNED**.
 
 Not planned, for licence or hardware reasons: JS8 (no specification outside
 GPL code), VARA transmit (closed), PACTOR II-IV, LoRa/Meshtastic, Meteor
@@ -402,8 +478,17 @@ LRPT.
 
 **Other plans:**
 
-- Automatic time zone and daylight saving from the GPS position, so local
-  time follows you across zones and DST changes.
+- Emergency mode (**IN PROGRESS**: the logic is in the `emergency` crate;
+  the firmware page is on its own branch), contest logging and Field Day
+  (**IN PROGRESS**: the `contest` crate; no screens and no shared log over
+  Wi-Fi yet).
+- POTA/SOTA phase 2: spots over Wi-Fi, once POTA and SOTA allow it.
+  Scanner phase 2: trunk tracking.
+- Japanese menus and card fonts (the translation table is in the firmware,
+  see [firmware/docs/LANGUAGES.md](firmware/docs/LANGUAGES.md); no
+  translation yet), and checks on a Japanese radio.
+- Stock features back: D-STAR DR and Terminal/AP mode, CI-V, USB audio,
+  voice memories, a GPS track logger.
 - DSB and ISB (independent sideband) transmit, and ISB receive in stereo
   (lower sideband in one ear, upper in the other), after SSB transmit, power
   control and the SWR cut-off are bench-checked.
@@ -411,8 +496,7 @@ LRPT.
   ShackBox's own decoder, same band and time, counting decodes.
 - The bench checks themselves: low power, dummy load, deviation and spectrum,
   band by band, then raising the power ceiling step by step.
-- Screens for the logbook (ADIF, POTA) and the APRS map with baked street
-  maps.
+- Screens for the logbook and the APRS map with baked street maps.
 - A ready SD-card file set for release, with no Icom code in it.
 
 ## Installing
@@ -422,6 +506,13 @@ Its `shackbox-setup` tool makes `FPGA.BIN` and the hook package from your
 own copy of Icom's `705E140.dat` and lays out the SD card for you. It is
 beta: a card made by it has not been tried on a radio yet, and the release
 blockers are listed there and in [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
+
+**Icom version 1.41.** Only `705E140.dat` (version 1.40) has been installed
+on a radio with the hook. `705E141.dat` (1.41, what Icom's site offers now)
+is accepted as **untested**: checked on a computer only, and
+`shackbox-setup` takes it only with `--untested` (the web installer has a
+tick box for it). Its FPGA, DSP and Wi-Fi parts are the same as 1.40's.
+Japanese radios (`705J140.dat`) are untested on a radio too.
 
 ShackBox installs exactly the way Open705 does. **Follow Open705's
 installation guide**:
@@ -461,6 +552,14 @@ using Open705's `tools/ic705_update.py` (needs `pyserial`):
 A file reaches the card only if its CRC is right, and `BOOT.BIN` and
 `APP.BIN` only with a valid header.
 
+**A large `APP.BIN`** (over 1.5 MB, as beta.2's is) is refused by builds up
+to beta.2, after the smaller files were already sent: copy such a build with
+a card reader. The newer test build streams a large `BOOT.BIN` or `APP.BIN`
+to the card, checks it as it arrives and puts it in place only if every
+check passes, and the tool checks every file's size before it sends any.
+That is host-tested (a power cut at every write, simulated), **not yet
+tried on a radio**.
+
 ## Building from source
 
 ### The library (top level)
@@ -493,11 +592,15 @@ python3 build.py           # results in build/card/IC-705/
 python3 build.py --test    # also runs the host tests
 ```
 
-The firmware's Makefile links the modes library from the path in
-`O705_MODES_LIB`. Note: the firmware branch today still links the library
-under its old name (`libopen705_modes.a`, `o705_` symbols); moving it to the
-renamed `libshackbox_modes.a` and `sbx_` symbols is pending.
-[docs/RENAME.md](docs/RENAME.md) maps the old names to the new.
+The firmware's Makefile links `libshackbox_modes.a` from the path in
+`SBX_MODES_LIB` (by default `~/shackbox-modes/target/armv7a-none-eabihf/release/`);
+the headers it uses are copied into `firmware/src/include/`. Build the
+library first, from the commit the firmware build was tested with: the
+beta.2 test build was built against a fixed master commit (`0d47b04`),
+not the newest master, whose added crates take about 26 KB more RAM. See
+[docs/INTEGRATION.md](docs/INTEGRATION.md).
+[docs/RENAME.md](docs/RENAME.md) maps the library's old names
+(`libopen705_modes.a`, `o705_`) to the new.
 
 ## Testing
 
@@ -536,7 +639,7 @@ renamed `libshackbox_modes.a` and `sbx_` symbols is pending.
 - **ACARS (airband) receive** is not legal everywhere: allowed in the US, an
   offence in the UK (WTA 2006 s.48), not permitted in Germany, and in Japan
   what is heard may not be divulged or used. See
-  [ACARS receive](#acars-receive-library-only).
+  [ACARS receive](#acars-receive).
 - **DTMF home automation** receives only, but your handheld sends the digits
   in the clear; identify as your licence requires and never use it for
   anything that must be secure.

@@ -5,9 +5,17 @@ CONTRIBUTING.md asks for features to be agreed in an issue first, and for
 "what you want to do on the radio, not only how it should be built". Edit
 anything you like before posting; it's written in your voice.
 
+**Status: draft, NOT posted.** Posting is Bruce's step. Facts checked
+2026-12-17 against ShackBox master and Open705 develop adfb8e0 (read
+2026-12-16); check Open705's develop again before posting, it moves fast.
+Open705 news since the first draft, taken into account below: its own
+FPGA design (opt-in, `FPGATEST.BIN`), transmit from 25 MHz up with RF
+POWER setting the power, and PA protection (PR #28).
+Still to fill in: the radio version (E/J) and the test gear.
+
 ---
 
-**Title:** Feature proposal: APRS (and later packet), offered as tested Rust modules behind the dv_mode interface
+**Title:** Feature proposal: APRS (and later packet), offered as tested Rust modules
 
 **What I want to do on the radio**
 
@@ -19,16 +27,17 @@ modem.
 
 **Why it fits Open705 as it is**
 
-APRS at 1200 baud is AFSK on FM, so it uses the path the digital voice modes
-already use: the SHARC sends the FM discriminator to the ARM (rx_link), and
-the ARM gives back frequency for the FM modulator. It needs no change to the
-SHARC program beyond a receive code for the mode (an `RX_APRS` next to
-`RX_DSTAR .. RX_NXDN96`), and it fills one `struct dv_mode`. The AX.25 CRC
-is already in `src/modes/crc.h`.
+APRS at 1200 baud is AFSK on FM. Receive needs no change to the SHARC
+program at all: in my fork it decodes from the receive-audio feed you
+already have for the web page (in FM that is the discriminator,
+de-emphasized; the modem's per-tone AGC takes the twist). Transmit would
+use the path the digital voice modes already use (the ARM gives back
+frequency for the FM modulator) and fill one `struct dv_mode`. The AX.25
+CRC is already in `src/modes/crc.h`.
 
 **What I have**
 
-A working implementation, tested off the radio:
+A working implementation. Off the radio:
 
 - AFSK 1200 demodulator and modulator at `LINK_RATE` (24 kHz, 20 samples a
   bit) on the discriminator scale `LINK_DISC_PER_HZ`, output Q15 of
@@ -39,6 +48,13 @@ A working implementation, tested off the radio:
 - Host tests: loopback through noise, ±4.5 dB FM twist, ±2000 ppm clock
   error and ±600 Hz carrier offset; a C test that drives it through the
   real `struct dv_mode` from `src/modes/modes.h`.
+
+On the radio: my fork of Open705 (ShackBox, MIT, your notices kept) runs it
+as a receive-only page, a station list and a radar view, on my IC-705 (the
+page runs; the comparison against a reference TNC on a live channel is
+still to do). In the same fork FT8 receive decodes real signals on the
+radio. Transmit is
+locked in my fork until I have bench-checked it.
 
 It's written in Rust as a `no_std` static library with a C interface, which
 I know is a build question for you, so I'm asking before anything else:
@@ -65,7 +81,9 @@ aprs.fi and another radio. I'll post the results here either way.
 
 **Not asking for now**
 
-HF data modes, which need finished HF transmit. Receive is already there:
+HF data modes that transmit, which need finished HF transmit (I see you now
+transmit from 25 MHz up, with RF POWER and the new PA protection). Receive
+is already there:
 Open705's remote-audio feed (`7F 00 00 kk` in `armlink.h`,
 `scope_audio_sample` in `scope_rx.c`) carries the demodulated audio, and in
 my fork one small change shares it: `scope_audio_sample` points at a
@@ -78,6 +96,12 @@ runs this way on my radio (tried on 40 m against a PC decoder on the same
 radio's USB audio). If that shape suits you, it could be a small PR of its
 own. I'd like to help with transmit too, starting with bench measurements
 of HF transmit and ALC, if that's useful.
+
+One more data point, in case it helps your install guide: Icom now offers
+1.41 (`705E141.dat`). I checked on a computer that its bootstrap is the
+stock one your hook expects and that its FPGA, DSP and WLAN parts are the
+same as 1.40's (only Icom's main program differs). I have not installed it
+with the hook on a radio, so I treat it as untested.
 
 73, Bruce W1BAW
 
@@ -110,9 +134,13 @@ NanoVNA).
 - Three SWR readings in a row at the trip level (10:1 by default, meaning
   no antenna or a short) stop it at once and unkey.
 - It always unkeys at the end, and abort unkeys once.
-- V/UHF first, because that transmit works today. HF waits for HF
-  transmit and power control.
+- V/UHF first (and 28/50 MHz), where Open705 transmits today. The rest of
+  HF waits for HF transmit and power control.
 - No change to the SHARC program, only the ARM side and a scope trace.
+
+It would sit on top of your PA protection (PR #28: fold-back on reflected
+power and PA current), not beside it: the sweep stops on its own SWR limit
+first, and your fold-back still applies.
 
 **What I have**
 
