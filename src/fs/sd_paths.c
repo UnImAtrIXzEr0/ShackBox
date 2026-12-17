@@ -1,4 +1,5 @@
 /* Where each kind of file lives on the card: see sd_paths.h */
+#undef LOG_TAG                          /* (a host test may include this with a module) */
 #define LOG_TAG "card"
 #include "errors.h"
 #include "fat.h"
@@ -151,3 +152,5 @@ int sdp_path(int k, int at, char *out, int size)
         return format(out, size, "%s\\%s", SDP_OLD_PATH, kinds[k].old);
     return format(out, size, "%s", SDP_OLD_PATH);
 }
+
+#undef LOG_TAG
