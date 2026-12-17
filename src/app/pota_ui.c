@@ -563,8 +563,12 @@ void pota_ui_update(void)
         if (st.hunter && u.spots_state != was && u.spots_state != POTA_SPOTS_OK)
             say(spots_text(u.spots_state));
         else if (st.hunter && u.spots_state != was && u.spots_state == POTA_SPOTS_OK) {
-            lv_snprintf(t, sizeof t, u.spots_n ? tr(STR_POTA_N_SPOTS) : tr(STR_POTA_NO_SPOTS_IN_LIST), u.spots_n,
-                        u.spots_bad ? tr(STR_POTA_FILE_DAMAGED) : "");
+            const char *bad = u.spots_bad ? tr(STR_POTA_FILE_DAMAGED) : "";
+
+            if (u.spots_n)
+                lv_snprintf(t, sizeof t, tr(STR_POTA_N_SPOTS), u.spots_n, bad);
+            else
+                lv_snprintf(t, sizeof t, tr(STR_POTA_NO_SPOTS_IN_LIST), bad);
             say(t);
         }
     }
