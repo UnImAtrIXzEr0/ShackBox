@@ -204,11 +204,19 @@ dependencies = [
  "psk",
  "rtty",
  "sat",
+ "sideband",
  "skimmer",
  "sstv",
  "vara",
  "wefax",
  "wspr",
+]
+
+[[package]]
+name = "sideband"
+version = "0.1.0"
+dependencies = [
+ "libm",
 ]
 
 [[package]]
