@@ -3,6 +3,7 @@
 #include "lang.h"
 
 static char arena[LANG_ARENA];
+_Static_assert(LANG_ARENA < 65535, "at[] holds 16-bit offsets");
 static uint16_t at[STR_N];              /* a translation's offset in arena + 1; 0: English */
 static volatile int active;
 

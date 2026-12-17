@@ -5,6 +5,7 @@ translation starts from, and the checker, with the firmware's rules
 import contextlib
 import io
 import os
+import re
 import sys
 import tempfile
 
@@ -153,7 +154,20 @@ def round_trip():
             ok(lang.cmd_check(p) == 0, "the English file passes check")
 
 
+def limits():
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "ui", "lang.h")) as f:
+        h = f.read()
+
+    def define(name):
+        m = re.search(r"#define %s +\(?(\d+)(?: \* (\d+))?" % name, h)
+        return int(m.group(1)) * int(m.group(2) or 1) if m else None
+    ok(define("LANG_LINE_MAX") == lang.LINE_MAX, "LINE_MAX is lang.h's")
+    ok(define("LANG_KEY_MAX") == lang.KEY_MAX, "KEY_MAX is lang.h's")
+    ok(define("LANG_ARENA") == lang.ARENA, "ARENA is lang.h's")
+
+
 def main():
+    limits()
     formats()
     reading()
     generator()

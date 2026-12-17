@@ -23,10 +23,12 @@
 #include <stdint.h>
 #include "str_id.h"
 
-/* the translation's text, every string's bytes with its NUL: Japanese
- * (3 bytes a character in UTF-8, about half the characters of English)
- * runs about 1.3 times the English table's bytes; docs/LANGUAGES.md */
-#define LANG_ARENA     (24 * 1024)
+/* the translation's text, every string's bytes with its NUL. The English
+ * is about 18 KB key by key; Japanese, 3 bytes a character in UTF-8 and
+ * about half the characters, runs 1.3 to 1.8 times that: 40 KB leaves
+ * room for it and for strings still to come (docs/LANGUAGES.md). Under
+ * 64 KB: at[] keeps 16-bit offsets. */
+#define LANG_ARENA     (40 * 1024)
 #define LANG_LINE_MAX  480              /* a line of the file, its end not counted */
 #define LANG_KEY_MAX   40               /* a key's characters */
 

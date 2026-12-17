@@ -229,6 +229,42 @@ static void loader(void)
     CHECK_EQ(load(big, sizeof big, 0), -1);
     CHECK(has(ld.why, "too long"));
     CHECK(all_sane());
+
+    /* a real format key: the same conversions taken, others refused */
+    CHECK_EQ(load_s("MENU_NOT_YET=%s: noch nicht\n"), 1);
+    CHECK_STR(tr(STR_MENU_NOT_YET), "%s: noch nicht");
+    CHECK_EQ(load_s("LANG_NAME=x\nMENU_NOT_YET=%d: noch nicht\n"), 1);
+    CHECK_STR(tr(STR_MENU_NOT_YET), "%s: not yet");
+    CHECK(has(ld.why, "line 2:") && has(ld.why, "conversions"));
+    CHECK(all_sane());
+}
+
+/* more text than LANG_ARENA: the keys that fit taken, the rest English,
+ * the arena's end never passed */
+static void arena_full(void)
+{
+    static char text[160 * 1024];
+    uint32_t n = 0;
+    int keys = 0, fit = LANG_ARENA / 401;
+
+    for (unsigned i = 1; i < STR_N && keys < fit + 8; i++) {
+        if (has(lang_en(i), "%"))
+            continue;
+        n += (uint32_t)format(text + n, sizeof text - n, "%s=", lang_key_names[i]);
+        memset(text + n, 'y', 400);
+        n += 400;
+        text[n++] = '\n';
+        keys++;
+    }
+    CHECK_EQ(keys, fit + 8);
+    CHECK_EQ(load(text, n, 0), fit);
+    CHECK_EQ(ld.bad, 8);
+    CHECK(has(ld.why, "no room"));
+    CHECK(ld.used <= LANG_ARENA);
+    CHECK_EQ(translated(), fit);
+    CHECK(all_sane());
+    CHECK_EQ(load(text, n, 13), fit);   /* in pieces: the same */
+    lang_forget();
 }
 
 static uint32_t seed = 12345;
@@ -310,6 +346,7 @@ int main(void)
     formats();
     utf8();
     loader();
+    arena_full();
     fuzz();
     return check_done("test_lang");
 }
