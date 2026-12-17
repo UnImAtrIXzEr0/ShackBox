@@ -23,6 +23,7 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
     PICTURE\                PICTURE's D-STAR captures: RAW00001.BIN and its .TXT, .JPG
     NAVTEX\                 NAVTEX messages, OA01.TXT ..
     BBS\                    the BBS's mail, MSG00001.TXT ..
+    ACARS\                  ACARS messages heard: ACARS.TXT, ACARS1.TXT the older part
 ```
 
 FAT here has 8.3 names only (`src/fs/fat.c` reads and writes no long
@@ -57,6 +58,7 @@ Writes keep the time-outs they had.
 | D-STAR pictures | `\SHACKBOX\PICTURE` | `\IC-705\PICTURE` | both listed | new folder |
 | NAVTEX messages | `\SHACKBOX\NAVTEX` | `\IC-705\NAVTEX` | (only written) | new folder; a name either folder has is not used again |
 | BBS mail | `\SHACKBOX\BBS` | `\IC-705\BBS` | both read | new folder; a message is rewritten where it is |
+| ACARS messages | `\SHACKBOX\ACARS` | `\IC-705\ACARS` | (only written) | new folder: appended to ACARS.TXT; past 256 KB it becomes ACARS1.TXT (docs/ACARS.md) |
 
 - **Read:** a file is looked for in the new folder first, then in the old
   place. A list (SSTV's and RECORD's pages, PICTURE's viewer, the BBS's
