@@ -54,6 +54,7 @@
 #include "home.h"
 #include "ids.h"
 #include "chirp_file.h"
+#include "scanner_file.h"
 #include "memory.h"
 #include "menu_ui.h"
 #include "mpad.h"
@@ -195,6 +196,7 @@ static void card_poll(void)
     call_log_poll();
     memory_poll();
     chirp_file_poll();
+    scanner_file_poll(sim_ms);
     mpad_poll();
     rpt_file_poll();
     dtmf_poll();
