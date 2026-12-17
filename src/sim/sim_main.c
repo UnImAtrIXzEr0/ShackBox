@@ -53,6 +53,7 @@
 #include "hell_rx.h"
 #include "home.h"
 #include "ids.h"
+#include "chirp_file.h"
 #include "memory.h"
 #include "menu_ui.h"
 #include "mpad.h"
@@ -185,6 +186,7 @@ static void card_poll(void)
     ids_poll();
     call_log_poll();
     memory_poll();
+    chirp_file_poll();
     mpad_poll();
     rpt_file_poll();
     dtmf_poll();
