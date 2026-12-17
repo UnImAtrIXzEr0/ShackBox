@@ -29,6 +29,7 @@ hell = { path = "../hell" }
 detect = { path = "../detect" }
 audio = { path = "../audio" }
 sstv = { path = "../sstv" }
+wefax = { path = "../wefax" }
 mapfile = { path = "../mapfile" }
 ardop = { path = "../ardop" }
 sat = { path = "../sat" }

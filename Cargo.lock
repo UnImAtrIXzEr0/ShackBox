@@ -165,6 +165,7 @@ dependencies = [
  "sat",
  "sstv",
  "vara",
+ "wefax",
  "wspr",
 ]
 
