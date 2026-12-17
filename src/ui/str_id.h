@@ -133,6 +133,8 @@ enum str_id {
     STR_MENU_SSB_FILTER_SHAPE,
     STR_MENU_CW_FILTER_SHAPE,
     STR_MENU_INSTANT_REPLAY,
+    STR_MENU_CI_V_USB,
+    STR_MENU_CI_V_ADDRESS,
     STR_MENU_SOFT,
     STR_MENU_SHARP,
     STR_MENU_FPGA,
@@ -366,7 +368,8 @@ enum str_id {
     STR_BT_HEADSET_2,
     STR_BT_DATA,
     STR_CONN_CI_V,
-    STR_CONN_NOT_YET_NO_CI,
+    STR_CONN_CI_V_OFF,
+    STR_CONN_CI_V_ON,
     STR_CONN_USB_AUDIO_MOD,
     STR_CONN_NOT_YET_NO_USB,
     STR_CONN_PHONES_LEVEL,
@@ -1558,6 +1561,8 @@ enum str_id {
 #define STR_MENU_SSB_FILTER_SHAPE_EN "SSB Filter Shape"
 #define STR_MENU_CW_FILTER_SHAPE_EN "CW Filter Shape"
 #define STR_MENU_INSTANT_REPLAY_EN "Instant Replay"
+#define STR_MENU_CI_V_USB_EN "CI-V USB"
+#define STR_MENU_CI_V_ADDRESS_EN "CI-V Address"
 #define STR_MENU_SOFT_EN "SOFT"
 #define STR_MENU_SHARP_EN "SHARP"
 #define STR_MENU_FPGA_EN "FPGA"
@@ -1791,7 +1796,8 @@ enum str_id {
 #define STR_BT_HEADSET_2_EN "headset"
 #define STR_BT_DATA_EN "data"
 #define STR_CONN_CI_V_EN "CI-V"
-#define STR_CONN_NOT_YET_NO_CI_EN "not yet: no CI-V in Open705"
+#define STR_CONN_CI_V_OFF_EN "OFF (SET > Function > CI-V USB)"
+#define STR_CONN_CI_V_ON_EN "USB, address %02Xh"
 #define STR_CONN_USB_AUDIO_MOD_EN "USB Audio/MOD"
 #define STR_CONN_NOT_YET_NO_USB_EN "not yet: no USB audio"
 #define STR_CONN_PHONES_LEVEL_EN "Phones Level"
@@ -2983,6 +2989,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_SSB_FILTER_SHAPE",
     "MENU_CW_FILTER_SHAPE",
     "MENU_INSTANT_REPLAY",
+    "MENU_CI_V_USB",
+    "MENU_CI_V_ADDRESS",
     "MENU_SOFT",
     "MENU_SHARP",
     "MENU_FPGA",
@@ -3216,7 +3224,8 @@ static const char *const lang_key_names[STR_N] = {
     "BT_HEADSET_2",
     "BT_DATA",
     "CONN_CI_V",
-    "CONN_NOT_YET_NO_CI",
+    "CONN_CI_V_OFF",
+    "CONN_CI_V_ON",
     "CONN_USB_AUDIO_MOD",
     "CONN_NOT_YET_NO_USB",
     "CONN_PHONES_LEVEL",
