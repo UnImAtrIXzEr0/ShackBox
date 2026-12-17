@@ -9,7 +9,7 @@ wait 300
 ui touch 432 255 1200
 wait 3000
 
-# MENU, page 2, DIGITAL, its last row (POTA, the 15th: four MAIN clicks a row)
+# MENU, page 2, DIGITAL, its 15th row (POTA, after SAT: four MAIN clicks a row)
 ui key MENU
 wait 300
 ui touch 287 247

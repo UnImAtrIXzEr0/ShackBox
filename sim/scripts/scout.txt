@@ -10,14 +10,14 @@ wait 300
 ui touch 432 255 1200
 wait 3000
 
-# MENU, page 2, DIGITAL, its last row (SCOUT, the 15th: four MAIN clicks a row)
+# MENU, page 2, DIGITAL, its last row (SCOUT, the 16th: four MAIN clicks a row)
 ui key MENU
 wait 300
 ui touch 287 247
 wait 300
 ui touch 331 180
 wait 300
-ui dial MAIN 56
+ui dial MAIN 60
 wait 300
 ui key MULTI_push
 wait 1000
@@ -48,7 +48,7 @@ ui touch 287 247
 wait 300
 ui touch 331 180
 wait 300
-ui dial MAIN 56
+ui dial MAIN 60
 wait 300
 ui key MULTI_push
 wait 1000
