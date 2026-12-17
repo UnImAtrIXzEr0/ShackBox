@@ -87,6 +87,7 @@
 #include "world_feed.h"
 #include "world_file.h"
 #include "sat_trk.h"
+#include "scout_run.h"
 #include "menu_ui.h"
 #include "tx_guard.h"
 #include "tx_enable.h"
@@ -251,6 +252,7 @@ static void gui_task(void *arg)
         if (xTaskGetTickCount() - last >= pdMS_TO_TICKS(100)) {
             last += pdMS_TO_TICKS(100);
             display_ui_tick();          /* the backlight, as SET > Display says */
+            scout_run_poll();           /* Scout's hops and decodes, its page open or not (scout_run.h) */
             splash_poll();              /* the start screen, read from the card: shown, then gone */
             if (radio_tx.on || !apo_min)    /* never while transmitting; counted from when set */
                 apo_last = now_ms();

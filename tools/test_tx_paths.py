@@ -242,6 +242,15 @@ def main():
     ok("tx_guard_test_fpga(1)" in body(dsp, "cmd_fpga") and "tx_guard_test_fpga(0)" in body(dsp, "cmd_fpga"),
        "console fpga: the test FPGA refused when the radio goes onto it, cleared off it")
 
+    # -- Scout (MENU > DIGITAL > SCOUT) is receive only: its sources name no
+    # transmit entry point, nor the FT8 transmitter or its lock
+    scout = [p for p in files if p.name.startswith("scout") and p.parent.name == "app"]
+    ok(len(scout) == 3, "Scout's three sources found (scout.c, scout_run.c, scout_ui.c): %d" % len(scout))
+    for p in scout:
+        ok(not re.search(r"\bradio_tx_\w+|\bradio_want_tx\b|\btx_guard_\w+|\bft8_tx_\w+|\bft8_cmd\b|"
+                         r"\btx_enable_\w+|\bradio_tx\b|\bsbx_ft8_set_message\b", files[p]),
+           "%s names a transmit entry point (Scout is receive only)" % p.relative_to(root))
+
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 

@@ -5,6 +5,7 @@
 #include "task.h"
 #include "hotspot.h"
 #include "hotspot_ui.h"
+#include "scout_run.h"
 #include "lib.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -71,6 +72,10 @@ static void on_link(lv_event_t *e)
 
     (void)e;
     hotspot_status(&s);
+    if (!s.link_on && scout_run_running()) {
+        menu_ui_note("SCOUT is running:\nstop it first (DIGITAL)");
+        return;
+    }
     hotspot_link(!s.link_on);
     p.shown = 0;
 }

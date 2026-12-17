@@ -75,6 +75,7 @@
 #include "world_feed.h"
 #include "world_file.h"
 #include "sat_trk.h"
+#include "scout_run.h"
 #include "wspr_rx.h"
 #include "call_rx.h"
 #include "../modes/dstar.h"
@@ -239,6 +240,7 @@ static void tenth(void)
 
     sim_hw_poll();
     display_ui_tick();
+    scout_run_poll();
     splash_poll();
     settings_get(&set);
     dv_set_ui_apply(&set);
