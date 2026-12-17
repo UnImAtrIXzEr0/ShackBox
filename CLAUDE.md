@@ -606,7 +606,13 @@ card C:\open705\card-beta2-int7 (APP 988e7773, BOOT bb18bd63). Then
 fat-fix3 (four more FAT fixes, ACARS paging blank line) and scanner-save
 (groups and lockouts in settings bytes 352..381) merged (530a530; 209349
 checks, 0 failed; RAM 122280 B free): card C:\open705\card-beta2-int8
-(APP 97a4e136, BOOT 7046aacd) is the one to load.
+(APP 97a4e136, BOOT 7046aacd). Then fat-fix4 and e141 (Icom 705E141.dat
+1.41 accepted as untested, --untested / the installer's tick box) merged
+(3e64fca; 209581 checks, 0 failed): card C:\open705\card-beta2-int10
+(APP d509d4c1, BOOT ed17de80) is the one to load. 1.41 never installed on
+a radio yet.
+FREEZE (Bruce, 2026-12-17 ~15:00 ET): not tonight as planned; keep merging,
+then freeze after int10 and the firmware satellite page (branch sat-page).
 Build beta2-next only against the pinned library /root/sbx-pin (0d47b04):
 /root/sbx-sync's ARM .a was rebuilt from newer master (PSK/SAT/SSTV
 crates, about 26 KB more RAM).
@@ -614,9 +620,8 @@ Cloud branches merged to master 2026-12-17: cloud/psk, cloud/sat,
 cloud/sstv-modes (573 tests, 0 failed; clippy, ARM, C tests clean).
 Then (14:xx ET): cloud/contest, emergency, il2p, olivia, skimmer, wefax
 (760 tests, 0 failed, 21 ignored; clippy, ARM build, C tests clean).
-HELD: cloud/jt65 (tests pair W1BAW with grid FN41; docs/cloud/jt65.md lists
-real third-party calls from the WSJT samples; use N0CALL and made-up calls,
-then it can merge). To do: the skimmer's speed fix (3cfdd7db) has no test
+cloud/jt65 merged (local fix: made-up K1ABC FN20 in tests, real calls
+removed from docs/cloud/jt65.md; 816 tests, 0 failed). To do: the skimmer's speed fix (3cfdd7db) has no test
 that fails without it.
 shackbox.app: certificate approved 10:12, HTTPS enforced.
 
