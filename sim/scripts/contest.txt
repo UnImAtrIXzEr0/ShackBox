@@ -1,0 +1,228 @@
+# MENU > DIGITAL > CONTEST (docs/CONTEST.md): logging only, nothing keys.
+# Field Day on 20 m CW: our exchange (1B CT) set once, contacts typed on
+# the keyboard (call and exchange on one line), the live dupe check as a
+# worked call is typed again, the same call on 40 m, MODE for FT8 on USB,
+# then EXPORT. The simulator's contest engine is a stand-in
+# (sim/fake_contest.c); the radio's is shackbox-modes'. Calls made up.
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/contest.txt
+# Keyboard: rows at y 79 (digits), 119 (QWERTY), 159 (ASDF), 199 (ZXCV),
+# x 38 + 45 a key; SPACE 128 239, ENT 330 239.
+utc 2026-06-27 18:01:00
+radio 14025000 CW
+wait 1500
+
+# MENU, page 2, DIGITAL, its last row (CONTEST, the 19th: four MAIN clicks a row)
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 72
+wait 300
+shot contest_0_digital.png
+ui key MULTI_push
+wait 1500
+shot contest_1_open.png
+
+# MY: our class and section, 1B CT
+ui touch 205 63
+wait 500
+ui touch 38 79
+wait 150
+ui touch 218 199
+wait 150
+ui touch 128 239
+wait 150
+ui touch 128 199
+wait 150
+ui touch 218 119
+wait 150
+shot contest_2_my_typed.png
+ui touch 330 239
+wait 1000
+wait 500
+
+# LOG: K1ABC 3A CT
+ui touch 440 66
+wait 500
+ui touch 353 159
+wait 150
+ui touch 38 79
+wait 150
+ui touch 38 159
+wait 150
+ui touch 218 199
+wait 150
+ui touch 128 199
+wait 150
+ui touch 128 239
+wait 150
+ui touch 128 79
+wait 150
+ui touch 38 159
+wait 150
+ui touch 128 239
+wait 150
+ui touch 128 199
+wait 150
+ui touch 218 119
+wait 150
+wait 300
+shot contest_3_typing.png
+ui touch 330 239
+wait 1000
+wait 500
+
+# a minute later: W2XYZ 1D ENY
+utc 2026-06-27 18:02:00
+ui touch 440 66
+wait 500
+ui touch 83 119
+wait 150
+ui touch 83 79
+wait 150
+ui touch 83 199
+wait 150
+ui touch 263 119
+wait 150
+ui touch 38 199
+wait 150
+ui touch 128 239
+wait 150
+ui touch 38 79
+wait 150
+ui touch 128 159
+wait 150
+ui touch 128 239
+wait 150
+ui touch 128 119
+wait 150
+ui touch 263 199
+wait 150
+ui touch 263 119
+wait 150
+ui touch 330 239
+wait 1000
+wait 500
+
+# K1ABC again on 20 m CW: the title says DUPE as it is typed
+utc 2026-06-27 18:03:00
+ui touch 440 66
+wait 500
+ui touch 353 159
+wait 150
+ui touch 38 79
+wait 150
+ui touch 38 159
+wait 150
+ui touch 218 199
+wait 150
+ui touch 128 199
+wait 150
+wait 300
+shot contest_4_dupe.png
+# not logged: the keyboard closed with its return key
+ui touch 420 239
+wait 500
+
+# a bad exchange (no class G): EXCH? as it is typed
+ui touch 440 66
+wait 500
+ui touch 353 159
+wait 150
+ui touch 173 79
+wait 150
+ui touch 218 199
+wait 150
+ui touch 38 159
+wait 150
+ui touch 128 159
+wait 150
+ui touch 128 239
+wait 150
+ui touch 128 79
+wait 150
+ui touch 218 159
+wait 150
+ui touch 128 239
+wait 150
+ui touch 218 159
+wait 150
+ui touch 38 159
+wait 150
+wait 300
+shot contest_5_bad_exch.png
+ui touch 420 239
+wait 500
+
+# 40 m: K1ABC is new there
+radio 7030000 CW
+utc 2026-06-27 18:05:00
+ui touch 440 66
+wait 500
+ui touch 353 159
+wait 150
+ui touch 38 79
+wait 150
+ui touch 38 159
+wait 150
+ui touch 218 199
+wait 150
+ui touch 128 199
+wait 150
+ui touch 128 239
+wait 150
+ui touch 128 79
+wait 150
+ui touch 38 159
+wait 150
+ui touch 128 239
+wait 150
+ui touch 128 199
+wait 150
+ui touch 218 119
+wait 150
+ui touch 330 239
+wait 1000
+wait 500
+shot contest_6_logged.png
+
+# FT8 on USB: MODE sets it by hand; N3QQ logged as FT8
+radio 14074000 USB
+ui touch 440 101
+wait 500
+utc 2026-06-27 18:07:00
+ui touch 440 66
+wait 500
+ui touch 263 199
+wait 150
+ui touch 128 79
+wait 150
+ui touch 38 119
+wait 150
+ui touch 38 119
+wait 150
+ui touch 128 239
+wait 150
+ui touch 83 79
+wait 150
+ui touch 128 119
+wait 150
+ui touch 128 239
+wait 150
+ui touch 128 119
+wait 150
+ui touch 443 119
+wait 150
+ui touch 38 159
+wait 150
+ui touch 330 239
+wait 1000
+wait 500
+shot contest_7_mode.png
+
+# EXPORT: Cabrillo and ADIF beside the log
+ui touch 440 173
+wait 3000
+shot contest_8_export.png
