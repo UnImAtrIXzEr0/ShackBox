@@ -158,13 +158,13 @@ fn status_and_qsy_messages() {
     assert_eq!((f.khz, s.as_str()), (146_520, "status"));
     let (f, _) = heard("W1ABC>APRS:>171810z147.330MHz T100").unwrap();
     assert_eq!(f.khz, 147_330);
-    let (f, s) = heard("W1ABC>APRS::N0CALL-7  :QSY 146.550MHz! T100{12").unwrap();
+    let (f, s) = heard("W1ABC>APRS::N0CALL-7 :QSY 146.550MHz! T100{12").unwrap();
     assert_eq!((f.khz, f.tone, s.as_str()), (146_550, Tone::Ctcss(1000), "qsy N0CALL-7 Now"));
-    let (_, s) = heard("W1ABC>APRS::N0CALL-7  :QSY 146.550MHz?").unwrap();
+    let (_, s) = heard("W1ABC>APRS::N0CALL-7 :QSY 146.550MHz?").unwrap();
     assert_eq!(s, "qsy N0CALL-7 Ask");
-    let (_, s) = heard("W1ABC>APRS::N0CALL-7  :QSY 146.550MHz.").unwrap();
+    let (_, s) = heard("W1ABC>APRS::N0CALL-7 :QSY 146.550MHz.").unwrap();
     assert_eq!(s, "qsy N0CALL-7 Manual");
-    assert!(heard("W1ABC>APRS::N0CALL-7  :meet on 146.550MHz").is_none());
+    assert!(heard("W1ABC>APRS::N0CALL-7 :meet on 146.550MHz").is_none());
 }
 
 #[test]
