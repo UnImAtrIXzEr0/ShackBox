@@ -73,6 +73,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dstar-dr"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "emergency"
 version = "0.1.0"
 dependencies = [
@@ -106,6 +113,21 @@ version = "0.1.0"
 dependencies = [
  "aprs",
  "fx25",
+]
+
+[[package]]
+name = "jt65"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "jt9"
+version = "0.1.0"
+dependencies = [
+ "jt65",
+ "libm",
 ]
 
 [[package]]
@@ -190,11 +212,14 @@ dependencies = [
  "contest",
  "cw",
  "detect",
+ "dstar-dr",
  "emergency",
  "ft8",
  "fx25",
  "hell",
  "il2p",
+ "jt65",
+ "jt9",
  "libm",
  "logbook",
  "mapfile",
