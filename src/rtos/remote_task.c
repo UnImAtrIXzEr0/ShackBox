@@ -217,6 +217,13 @@ static struct remote_config config = {
     .leaving = leaving,
 };
 
+static volatile int restart_asked;      /* remote_task_restart */
+
+void remote_task_restart(void)
+{
+    restart_asked = 1;
+}
+
 static void remote_task(void *arg)
 {
     sd_adopt();                         /* the card as BOOT.BIN left it */
@@ -233,6 +240,10 @@ static void remote_task(void *arg)
         if (remote_busy()) {
             taskYIELD();
         } else {
+            if (restart_asked) {        /* from the screen: as the console's "restart" */
+                restart_asked = 0;
+                cmd_restart(0, 0);      /* back here only if BOOT.BIN cannot be loaded */
+            }
             settings_poll();            /* a knob left alone a while: to the card */
             if (app_poll)
                 app_poll();             /* the program's own work with the card */
