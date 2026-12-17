@@ -422,11 +422,111 @@ static void test_write_back_error(const char *file, const char *mkfs, int kbytes
     }
 }
 
+/* the cache emptied (nothing in it waiting to be written): the next read
+ * of any sector goes to the card */
+static void cache_drop(void)
+{
+    CHECK_EQ(dirty, 0);
+    cache_valid = 0;
+}
+
+/* directory @d (one cluster, as fat_mkdir makes it) filled with files,
+ * a second cluster linked after it as a PC grows a directory, LAST.TXT
+ * (data[0..20000), several clusters) and directory SUB made in that
+ * second cluster, then the first file deleted: a free slot in the first
+ * cluster. 1 if all went as it should. */
+static int grow_dir(uint32_t d)
+{
+    char name[13];
+    uint32_t c, sub;
+    int r = 0, n;
+
+    fill(10, 4);
+    for (n = 0; n < 2000 && !(r = fat_write(d, (format(name, sizeof name, "G%d.DAT", n), name),
+                                            data, 10, DATE, 0)); n++)
+        ;
+    if (r != E_DIRFULL || alloc(d, &c) || write_back())
+        return 0;
+    memset(back, 0, v.spc * 512);
+    if (sd_write(cluster_lba(c), v.spc, back))
+        return 0;
+    fill(20000, 8);
+    if (fat_write(d, "LAST.TXT", data, 20000, DATE, 0) || fat_mkdir(d, "SUB", DATE, 0, &sub))
+        return 0;
+    return !fat_delete(d, "G0.DAT") && holds_in(d, "LAST.TXT", 20000);
+}
+
+/* A card read error as a directory's or a file's cluster chain is
+ * followed: the error, not the chain's end. Taken as the end, a file in
+ * the directory's second cluster was not found, and written again as a
+ * second entry of the same name (a directory too); a file's load or map
+ * said its chain was broken. Nothing is changed on the card. */
+static void test_chain_read_error(const char *file, const char *mkfs, int kbytes)
+{
+    uint32_t d, f, size, last, spc, lba[64], sub;
+
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "D", DATE, 0, &d), 0);
+    CHECK(grow_dir(d));
+    CHECK_EQ(fat_find_in(d, "LAST.TXT", 0, &last, &size), 0);
+    CHECK(fsck(file));
+
+    /* the error at D's FAT entry, read as the directory is gone through */
+    cache_drop();
+    host_card_fail_read(fat_sector_of(d, 0), 1);
+    CHECK_EQ(fat_find_in(d, "LAST.TXT", 0, &f, &size), E_CARD);
+    CHECK(host_card_read_failed());
+    cache_drop();
+    host_card_fail_read(fat_sector_of(d, 0), 1);
+    listed = 0;
+    CHECK_EQ(fat_dir(d, count_entry, "LAST.TXT"), E_CARD);
+    cache_drop();
+    host_card_fail_read(fat_sector_of(d, 0), 1);
+    CHECK_EQ(fat_delete(d, "LAST.TXT"), E_CARD);
+    cache_drop();
+    host_card_fail_read(fat_sector_of(d, 0), 1);
+    CHECK_EQ(fat_write(d, "LAST.TXT", data, 0, DATE, 0), E_CARD);
+    cache_drop();
+    host_card_fail_read(fat_sector_of(d, 0), 1);
+    CHECK_EQ(fat_append(d, "LAST.TXT", data, 10, DATE, 0), E_CARD);
+    cache_drop();
+    host_card_fail_read(fat_sector_of(d, 0), 1);
+    CHECK_EQ(fat_mkdir(d, "SUB", DATE, 0, &sub), E_CARD);
+    CHECK(host_card_read_failed());
+    host_card_fail_read(0, 0);
+    CHECK(holds_in(d, "LAST.TXT", 20000));
+    listed = 0;
+    CHECK_EQ(fat_dir(d, count_entry, "LAST.TXT"), 0);
+    CHECK_EQ(listed, 1);
+    listed = 0;
+    CHECK_EQ(fat_dir(d, count_entry, "SUB"), 0);
+    CHECK_EQ(listed, 1);
+
+    /* the error at the file's first FAT entry, read as it is loaded or mapped */
+    cache_drop();
+    host_card_fail_read(fat_sector_of(last, 0), 1);
+    CHECK_EQ(fat_load(last, 20000, back, sizeof back), E_CARD);
+    cache_drop();
+    host_card_fail_read(fat_sector_of(last, 0), 1);
+    CHECK_EQ(fat_map(last, 20000, lba, 64, &spc), E_CARD);
+    CHECK(host_card_read_failed());
+    host_card_fail_read(0, 0);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(holds_in(d, "LAST.TXT", 20000));
+}
+
 int main(void)
 {
     test_volume("card16.img", "mkfs.vfat -C -F 16", 32768, "FAT16");
     test_volume("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000, "FAT32");
     test_write_back_error("card16.img", "mkfs.vfat -C -F 16", 32768);
     test_write_back_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_chain_read_error("card16.img", "mkfs.vfat -C -F 16", 32768);
+    test_chain_read_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     return check_done("test_fat");
 }

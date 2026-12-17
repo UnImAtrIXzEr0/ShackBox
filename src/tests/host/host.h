@@ -35,6 +35,11 @@ void host_card_fail_after(uint32_t lo, uint32_t n);
  * @sector fails, nothing written. @nth 0: no error. */
 void host_card_fail_write(uint32_t sector, uint32_t nth);
 int host_card_failed(void);
+/* A card read error, once: the @nth read (1: the next) that covers
+ * @sector fails; host_card_read_failed() is 1 once it has. @nth 0, or
+ * host_card(): no error. */
+void host_card_fail_read(uint32_t sector, uint32_t nth);
+int host_card_read_failed(void);
 /* The EEPROM: eeprom_read from @image (EEPROM_SIZE bytes), 0: no answer */
 void host_eeprom(const uint8_t *image);
 
