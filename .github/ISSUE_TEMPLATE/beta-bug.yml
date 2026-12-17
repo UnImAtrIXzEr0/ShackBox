@@ -1,0 +1,81 @@
+name: Beta bug report
+description: For beta testers. Something on the radio does not work as it should in a ShackBox beta.
+title: "[beta bug] "
+labels: ["beta-bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing. Please leave out personal details: no grid squares or positions,
+        Bluetooth addresses, serial numbers, DMR or other IDs, and no EEPROM files (EEPR*.BIN, A/B*.BIN).
+        **Never paste WIFI.TXT or any password.**
+  - type: input
+    id: build
+    attributes:
+      label: ShackBox build
+      description: The release (e.g. 0.5.0-beta.1), or the first line of the console's `info`, or the APP.BIN date
+    validations:
+      required: true
+  - type: dropdown
+    id: model
+    attributes:
+      label: Radio model
+      description: SET > Others > Information shows it; the Icom file you used ends in E (export) or J (Japan)
+      options: ["E (export)", "J (Japan)", "Not sure"]
+    validations:
+      required: true
+  - type: input
+    id: icom
+    attributes:
+      label: Icom firmware version
+      description: The version you made the card from (e.g. 1.40)
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Mode, band and frequency
+      description: e.g. USB, 40 m, 7.074 MHz; or the page (MENU > DIGITAL > FT8)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you did, one step a line, from power-on if you can
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: USB console log (optional)
+      description: The output of `log all` and `info` over the USB console, if you can get it. Check it for personal details first.
+      render: text
+  - type: textarea
+    id: picture
+    attributes:
+      label: Photo or screenshot (optional)
+      description: Drag a picture here. The console's `shot` command saves the screen.
+  - type: dropdown
+    id: stock
+    attributes:
+      label: Does the stock firmware do the same? (optional)
+      description: Hold POWER at switch-on to start Icom's firmware
+      options: ["Not tried", "Stock does the same", "Stock works fine", "Not applicable"]
+  - type: input
+    id: card
+    attributes:
+      label: SD card size and format (optional)
+      description: e.g. 32 GB, FAT32

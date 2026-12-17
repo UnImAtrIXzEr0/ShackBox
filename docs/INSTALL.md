@@ -288,7 +288,10 @@ serial port (`python3 tools/ic705_update.py --cmd "log on"`, or any serial
 terminal). After a crash, the reason is on the radio's screen. When you
 report a problem, say which release, which radio version, what you did,
 what you saw, and include the log and a screenshot
-(`python3 tools/ic705_update.py --shot screen.png`).
+(`python3 tools/ic705_update.py --shot screen.png`). Use the **Beta bug
+report** form on GitHub: <https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml>.
+Leave out personal details (grid squares, Bluetooth addresses, serial
+numbers, EEPROM files) and never paste WIFI.TXT or a password.
 
 ## 9. Safety and the rules
 
