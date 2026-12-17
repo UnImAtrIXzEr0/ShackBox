@@ -847,7 +847,7 @@ static void test_saved_settings(void)
     CHECK_EQ(set.scan_groups_off, sv.groups_off);
     CHECK_EQ(set.scan_lock[0], 0x09);   /* A, D */
     CHECK_EQ(set.replay_len, 0xA5);     /* nothing else touched */
-    CHECK_EQ(set.pad382[0], 0xA5);
+    CHECK_EQ(set.emg_key, 0xA5);    /* byte 382 */
     memset(&back, 0x5A, sizeof back);
     scanner_saved_load(&back, &set);
     CHECK(!memcmp(&back, &sv, sizeof sv));
