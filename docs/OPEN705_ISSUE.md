@@ -65,11 +65,19 @@ aprs.fi and another radio. I'll post the results here either way.
 
 **Not asking for now**
 
-HF data modes, which need finished HF transmit (receive audio may already
-be there: Open705's remote-audio feed, `7F 00 00 kk` in `armlink.h` and
-`scope_audio_sample` in `scope_rx.c`; it would need sharing between the web
-page and a decoder, and a 12 kHz rate choice, k = 4). I'd like to help with those too, starting with bench measurements of HF
-transmit and ALC, if that's useful.
+HF data modes, which need finished HF transmit. Receive is already there:
+Open705's remote-audio feed (`7F 00 00 kk` in `armlink.h`,
+`scope_audio_sample` in `scope_rx.c`) carries the demodulated audio, and in
+my fork one small change shares it: `scope_audio_sample` points at a
+function that hands each 16 kHz sample to the web page and to each decoder
+in turn, and each user sets a bit (`radio_audio_use(RADIO_AUDIO_FT8, 1)`
+and so on) so the feed runs while anyone needs it and stops when the last
+one lets go. The web page keeps working as before. Decoders that want
+12 kHz convert in their own task, not in the sample path. FT8 receive
+runs this way on my radio (tried on 40 m against a PC decoder on the same
+radio's USB audio). If that shape suits you, it could be a small PR of its
+own. I'd like to help with transmit too, starting with bench measurements
+of HF transmit and ALC, if that's useful.
 
 73, Bruce W1BAW
 

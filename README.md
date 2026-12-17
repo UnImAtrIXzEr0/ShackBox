@@ -287,7 +287,7 @@ static library for the radio's Cortex-A9.
 | `sstv` | Martin M1/M2 encoder and decoder | **PC-TESTED** (format not yet checked against real signals) |
 | `vara` | VARA HF receive-only monitor | **PC-TESTED** on real recordings, **RX ONLY** |
 | `detect` | Guesses the mode of a signal from 6 s of audio (CW, RTTY, AFSK, Hell, FT8, PSK31, WSPR, SSTV). It only suggests; it never switches mode or transmits. | **PC-TESTED** |
-| `audio` | One receive-audio feed fanned out to several decoders at their own rates | **PC-TESTED** |
+| `audio` | One receive-audio feed fanned out to several decoders at their own rates | **ON RADIO** (FT8 receive takes its 12 kHz through it) |
 | `logbook` | QSO records, ADIF 3 export and import, dupe check, POTA activation count | **PC-TESTED** (no logbook screen yet) |
 | `antenna` | SWR sweep logic with the radio's own bridge | **PC-TESTED**, **TX LOCKED** (refuses everything until ranges are added); see [docs/ANTENNA_ANALYZER.md](docs/ANTENNA_ANALYZER.md) |
 | `mapfile`, `tools/mapbake` | Street maps baked from OpenStreetMap for the SD card, and their reader | **PC-TESTED**; see [docs/MAP_FORMAT.md](docs/MAP_FORMAT.md) |

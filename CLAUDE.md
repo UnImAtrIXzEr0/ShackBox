@@ -462,7 +462,9 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   AGC behaviour on real signals are unknown until measured on the radio.
 - So the Open705 issue can ask to share this feed (a fan-out and a rate
   choice) instead of a new tap. Update `docs/OPEN705_ISSUE.md`,
-  `docs/INTEGRATION.md` and the README to match (not done yet).
+  `docs/INTEGRATION.md` and the README to match. DONE 2026-12-16: all
+  three describe the firmware's shared feed (main.c audio_sample fan-out,
+  RADIO_AUDIO_* users mask, 12 kHz conversion in each decoder's task).
 - Open705's 11 merged PRs so far are all va3bpf's own; its issues and PRs
   could not be read from this session (GitHub blocks automated reads).
 
