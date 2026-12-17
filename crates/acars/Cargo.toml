@@ -1,0 +1,10 @@
+[package]
+name = "acars"
+description = "no_std ACARS (VHF, plain-old ACARS) receive for ShackBox: 2400 bit/s MSK demodulator, block framing, BCS check, multi-block reassembly and position text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
