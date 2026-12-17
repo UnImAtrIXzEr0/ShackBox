@@ -27,6 +27,7 @@ bbs = { path = "../bbs" }
 rtty = { path = "../rtty" }
 psk = { path = "../psk" }
 g3ruh = { path = "../g3ruh" }
+bpsk1200 = { path = "../bpsk1200" }
 olivia = { path = "../olivia" }
 navtex = { path = "../navtex" }
 acars = { path = "../acars" }
