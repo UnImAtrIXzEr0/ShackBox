@@ -15,6 +15,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { "FT8", "receive; send locked", P_FT8 },
     { "CW", "decoder", P_CW },
     { "RTTY", "decoder", P_RTTY },
+    { "PSK", "PSK31/PSK63 receive", P_PSK },
     { "WSPR", "receive, 2 min slots", P_WSPR },
     { "APRS", "receive, 144.390", P_APRS },
     { "BBS", "monitor, mail; TX locked", P_BBS },
@@ -129,7 +130,7 @@ const char *menu_nav_name(enum page p)
         [P_DVRPT] = "DV REPEATER MONITOR", [P_REPLY] = "DV AUTO REPLY", [P_DTMF] = "DTMF",
         [P_PIC] = "PICTURE", [P_HOTSPOT] = "HOTSPOT", [P_BBS] = "BBS", [P_HELL] = "HELL",
         [P_SSTV] = "SSTV", [P_HOME] = "HOME", [P_WSPR] = "WSPR", [P_MYST] = "DV MY STATION",
-        [P_WORLD] = "CLOCK", [P_DMM] = "DMM",
+        [P_WORLD] = "CLOCK", [P_DMM] = "DMM", [P_PSK] = "PSK",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

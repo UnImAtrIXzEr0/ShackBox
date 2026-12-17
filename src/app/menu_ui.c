@@ -18,6 +18,7 @@
 #include "bt_ui.h"
 #include "cw_ui.h"
 #include "rtty_ui.h"
+#include "psk_ui.h"
 #include "aprs_ui.h"
 #include "wspr_ui.h"
 #include "bbs_ui.h"
@@ -517,6 +518,12 @@ static void build_rtty(void)
 {
     pg.root = frame(0, "RTTY");
     rtty_ui_build(pg.root, BAR_H, go_back);
+}
+
+static void build_psk(void)
+{
+    pg.root = frame(0, "PSK");
+    psk_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_aprs(void)
@@ -1335,11 +1342,13 @@ int menu_ui_input(const struct input_event *e)
         ft8_ui_dial(e->value);          /* MULTI: picks a decode */
         return 1;
     }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && (pg.at == P_CW || pg.at == P_RTTY)) {
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && (pg.at == P_CW || pg.at == P_RTTY || pg.at == P_PSK)) {
         if (pg.at == P_CW)
             cw_ui_dial(e->value);       /* MULTI: the pitch, 10 Hz a step */
-        else
+        else if (pg.at == P_RTTY)
             rtty_ui_dial(e->value);     /* MULTI: the mark */
+        else
+            psk_ui_dial(e->value);      /* MULTI: the carrier, 2 Hz a step */
         return 1;
     }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_DVMEM) {
@@ -1461,6 +1470,8 @@ void menu_ui_update(int dv)
             cw_ui_closed();
         if (pg.at == P_RTTY)
             rtty_ui_closed();
+        if (pg.at == P_PSK)
+            psk_ui_closed();
         if (pg.at == P_APRS)
             aprs_ui_closed();
         if (pg.at == P_WSPR)
@@ -1548,6 +1559,8 @@ void menu_ui_update(int dv)
                 build_cw();
             else if (pg.at == P_RTTY)
                 build_rtty();
+            else if (pg.at == P_PSK)
+                build_psk();
             else if (pg.at == P_APRS)
                 build_aprs();
             else if (pg.at == P_WSPR)
@@ -1634,6 +1647,8 @@ void menu_ui_update(int dv)
         cw_ui_update();
     if (pg.at == P_RTTY)
         rtty_ui_update();
+    if (pg.at == P_PSK)
+        psk_ui_update();
     if (pg.at == P_APRS)
         aprs_ui_update();
     if (pg.at == P_WSPR)
