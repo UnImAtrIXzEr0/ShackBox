@@ -189,6 +189,7 @@ export TEST_SRC_scope_view := $(LANG_SRC)
 export TEST_SRC_menu_nav := $(LANG_SRC)
 export TEST_SRC_dstar_pos := $(TEST_SRC_dv_area)
 export TEST_SRC_scout := app/world_map.c app/sun.c $(LANG_SRC)
+export TEST_SRC_replay := $(LANG_SRC)
 TEST_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builtin \
                -fno-tree-loop-distribute-patterns \
                -Dmemset=lib_memset -Dmemcpy=lib_memcpy -Dmemmove=lib_memmove \

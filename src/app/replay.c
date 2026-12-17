@@ -4,6 +4,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "errors.h"
+#include "lang.h"
 #include "lib.h"
 #include "log.h"
 #include "page_mem.h"
@@ -102,11 +103,11 @@ void replay_setting_text(int setting, char *t, int size)
     refused = rs.refused;
     taskEXIT_CRITICAL();
     if (!s)
-        format(t, size, "OFF");
+        format(t, size, "%s", tr(STR_REPLAY_OFF));
     else if (refused == s)
-        format(t, size, "%d s: no room", s);
+        format(t, size, tr(STR_REPLAY_S_NO_ROOM), s);
     else
-        format(t, size, "%d s", s);
+        format(t, size, tr(STR_REPLAY_S), s);
 }
 
 /* ------------------------------------------------------------ the store */

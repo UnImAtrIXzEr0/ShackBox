@@ -973,7 +973,7 @@ static int func_row(int i, const char **name, char *t, int size)
                                    ? tr(STR_MENU_SOFT) : tr(STR_MENU_SHARP));
         return 0;
     case F_REPLAY:                      /* the last seconds of receive audio kept (replay.h) */
-        *name = "Instant Replay";
+        *name = tr(STR_MENU_INSTANT_REPLAY);
         replay_setting_text(s.replay_len, t, size);
         return 0;
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */

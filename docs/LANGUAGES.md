@@ -122,7 +122,8 @@ when they open, so they use it as well.
 
 **Not yet moved into the table:** messages from code outside the pages.
 These are PICTURE's capture notes (`pic.c`), POTA's card notes
-(`pota_card.c`: what was written, or why not), the region report
+(`pota_card.c`: what was written, or why not), instant replay's notes
+(`replay.c`), the region report
 (`radio_region.c`), the debug screen (`main.c`) and `HEAP_NO_ROOM`.
 
 ## Fonts

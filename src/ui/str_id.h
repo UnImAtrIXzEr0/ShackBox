@@ -130,6 +130,7 @@ enum str_id {
     STR_MENU_MODE_LABELS_ON_SCOPE,
     STR_MENU_SSB_FILTER_SHAPE,
     STR_MENU_CW_FILTER_SHAPE,
+    STR_MENU_INSTANT_REPLAY,
     STR_MENU_SOFT,
     STR_MENU_SHARP,
     STR_MENU_FPGA,
@@ -1279,6 +1280,9 @@ enum str_id {
     STR_SCOUTRUN_STOPPED,
     STR_SCOUTRUN_STOPPED_FT8_WSPR,
     STR_SCOUTRUN_STOPPED_TUNED_AWAY,
+    STR_REPLAY_OFF,
+    STR_REPLAY_S_NO_ROOM,
+    STR_REPLAY_S,
     STR_N
 };
 
@@ -1408,6 +1412,7 @@ enum str_id {
 #define STR_MENU_MODE_LABELS_ON_SCOPE_EN "Mode Labels on Scope"
 #define STR_MENU_SSB_FILTER_SHAPE_EN "SSB Filter Shape"
 #define STR_MENU_CW_FILTER_SHAPE_EN "CW Filter Shape"
+#define STR_MENU_INSTANT_REPLAY_EN "Instant Replay"
 #define STR_MENU_SOFT_EN "SOFT"
 #define STR_MENU_SHARP_EN "SHARP"
 #define STR_MENU_FPGA_EN "FPGA"
@@ -2557,6 +2562,9 @@ enum str_id {
 #define STR_SCOUTRUN_STOPPED_EN "stopped"
 #define STR_SCOUTRUN_STOPPED_FT8_WSPR_EN "stopped: FT8/WSPR page"
 #define STR_SCOUTRUN_STOPPED_TUNED_AWAY_EN "stopped: tuned away"
+#define STR_REPLAY_OFF_EN "OFF"
+#define STR_REPLAY_S_NO_ROOM_EN "%d s: no room"
+#define STR_REPLAY_S_EN "%d s"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -2686,6 +2694,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_MODE_LABELS_ON_SCOPE",
     "MENU_SSB_FILTER_SHAPE",
     "MENU_CW_FILTER_SHAPE",
+    "MENU_INSTANT_REPLAY",
     "MENU_SOFT",
     "MENU_SHARP",
     "MENU_FPGA",
@@ -3835,6 +3844,9 @@ static const char *const lang_key_names[STR_N] = {
     "SCOUTRUN_STOPPED",
     "SCOUTRUN_STOPPED_FT8_WSPR",
     "SCOUTRUN_STOPPED_TUNED_AWAY",
+    "REPLAY_OFF",
+    "REPLAY_S_NO_ROOM",
+    "REPLAY_S",
 };
 #endif
 
