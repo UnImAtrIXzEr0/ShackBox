@@ -589,8 +589,11 @@ RAM 174488 B free. Card: C:\open705\card-beta2-int6 (APP d22bb209). Pushed to
 master under firmware/ (d0af811). Not loaded yet (Bruce away from the
 radio 2026-12-17 midday). Then scanner, acars-page and fat-fix2 merged
 (2fd50bc; 208651 checks, 0 failed; RAM 124136 B free; master 998864d):
-card C:\open705\card-beta2-int7 (APP 988e7773, BOOT bb18bd63) is the one
-to load.
+card C:\open705\card-beta2-int7 (APP 988e7773, BOOT bb18bd63). Then
+fat-fix3 (four more FAT fixes, ACARS paging blank line) and scanner-save
+(groups and lockouts in settings bytes 352..381) merged (530a530; 209349
+checks, 0 failed; RAM 122280 B free): card C:\open705\card-beta2-int8
+(APP 97a4e136, BOOT 7046aacd) is the one to load.
 Build beta2-next only against the pinned library /root/sbx-pin (0d47b04):
 /root/sbx-sync's ARM .a was rebuilt from newer master (PSK/SAT/SSTV
 crates, about 26 KB more RAM).
