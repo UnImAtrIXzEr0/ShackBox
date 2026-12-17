@@ -3,7 +3,7 @@ OPEN705 ?= ../../../../Open705
 ROOT    := ../../..
 LIB     := $(ROOT)/target/release/libshackbox_modes.a
 
-test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_fx25
+test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_fx25 test_il2p
 	./test_host
 	./test_wspr
 	./test_ft8
@@ -17,6 +17,7 @@ test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx 
 	./test_sat
 	./test_sstv
 	./test_fx25
+	./test_il2p
 
 $(LIB):
 	cd $(ROOT) && cargo build --release -p shackbox-ffi
@@ -73,7 +74,11 @@ test_fx25: test_fx25.c ../include/shackbox_fx25.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_fx25.c $(LIB) -lm -lpthread -ldl -o $@
 
+test_il2p: test_il2p.c ../include/shackbox_il2p.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_il2p.c $(LIB) -lm -lpthread -ldl -o $@
+
 clean:
-	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_fx25
+	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_fx25 test_il2p
 
 .PHONY: test clean $(LIB)
