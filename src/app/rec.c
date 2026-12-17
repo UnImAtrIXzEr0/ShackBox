@@ -332,12 +332,41 @@ static int drain(void)
     return 0;
 }
 
-static void stop(const char *why)
+/* the end of a file being written: the rest of block[] written, the file
+ * named (dated now) and its header's lengths, @bytes of samples at @rate,
+ * put in; 0, or -1 after a failure (abandoned: noted, the name given back) */
+static int finish(uint32_t rate, uint32_t bytes)
 {
     uint16_t date, time;
-    uint32_t bytes, lba, spc, cluster;
+    uint32_t lba, spc, cluster;
     char name[13];
     int r, patch;
+
+    memcpy(name, st.name, sizeof name);
+    patch = stream.first != 0;          /* the header already on the card */
+    if (!patch)
+        rec_wav_header(block, rate, bytes);
+    if (fill && put_block())
+        return -1;
+    cluster = stream.first;
+    stamp(&date, &time);
+    if ((r = fat_done(fat_stream_end(&stream, rec_dir, name, date, time)))) {
+        abandon("not named, not kept", r);      /* E_NOTFREED is named: kept */
+        return -1;
+    }
+    if (patch) {                        /* the lengths into the first sector, read back */
+        rec_wav_header(first, rate, bytes);
+        if ((r = fat_map(cluster, 1, &lba, 1, &spc)) != 1 || (r = sd_write(lba, 1, first)) ||
+            (r = sd_read(lba, 1, sector)) || (r = memcmp(sector, first, sizeof first) ? E_VERIFY : 0))
+            note(r < 0 ? r : E_CHAIN, "%s: its header's lengths not written", name);
+    }
+    return 0;
+}
+
+static void stop(const char *why)
+{
+    uint32_t bytes;
+    char name[13];
 
     if (!st.recording)
         return;
@@ -350,23 +379,8 @@ static void stop(const char *why)
         abandon("nothing heard, not kept", 0);
         return;
     }
-    patch = stream.first != 0;          /* the header already on the card */
-    if (!patch)
-        rec_wav_header(block, REC_RATE, bytes);
-    if (fill && put_block())
+    if (finish(REC_RATE, bytes))
         return;
-    cluster = stream.first;
-    stamp(&date, &time);
-    if ((r = fat_done(fat_stream_end(&stream, rec_dir, name, date, time)))) {
-        abandon("not named, not kept", r);      /* E_NOTFREED is named: kept */
-        return;
-    }
-    if (patch) {                        /* the lengths into the first sector, read back */
-        rec_wav_header(first, REC_RATE, bytes);
-        if ((r = fat_map(cluster, 1, &lba, 1, &spc)) != 1 || (r = sd_write(lba, 1, first)) ||
-            (r = sd_read(lba, 1, sector)) || (r = memcmp(sector, first, sizeof first) ? E_VERIFY : 0))
-            note(r < 0 ? r : E_CHAIN, "%s: its header's lengths not written", name);
-    }
     taskENTER_CRITICAL();
     st.recording = 0;
     taskEXIT_CRITICAL();
