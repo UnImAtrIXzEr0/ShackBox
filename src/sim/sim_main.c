@@ -68,6 +68,7 @@
 #include "sstv_rx.h"
 #include "navtex_rx.h"
 #include "fox_card.h"
+#include "gps.h"
 #include "tx_guard.h"
 #include "tx_enable.h"
 #include "dsp_files.h"
@@ -412,6 +413,17 @@ int sim_command(char *line)
     }
     if (same_text(argv[0], "pos") && argc == 3) {     /* pos 41.714 -72.727 */
         sim_set_position((int32_t)(atof(argv[1]) * 1e6), (int32_t)(atof(argv[2]) * 1e6));
+        return 0;
+    }
+    if (same_text(argv[0], "fox") && (argc == 3 || argc == 2)) {     /* fox 41.716 -72.722, or fox off */
+        if (argc == 3)
+            sim_fox(1, atof(argv[1]), atof(argv[2]));
+        else
+            sim_fox(0, 0, 0);
+        return 0;
+    }
+    if (same_text(argv[0], "gps") && argc == 2) {     /* gps off: no fix, no time; gps on */
+        gps_set_on(same_text(argv[1], "on"));
         return 0;
     }
     if (same_text(argv[0], "radio") && (argc == 2 || argc == 3)) {  /* radio 7074000 USB */

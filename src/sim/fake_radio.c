@@ -5,11 +5,13 @@
  * floor and some stations at fixed frequencies (STATIONS below), so it
  * moves with the dial; the S-meter reads the one the receiver is on.
  * Nothing is sent and nothing transmits. */
+#include <math.h>
 #include <stdlib.h>
 #include "FreeRTOS.h"
 #include "call_rx.h"
 #include "dsp.h"
 #include "filpreset.h"
+#include "gps.h"
 #include "passband.h"
 #include "play_tx.h"
 #include "radio.h"
@@ -498,6 +500,38 @@ static int noise(int n)
     return (int)(rng >> 16) % n;
 }
 
+/* a hidden transmitter for MENU > DIGITAL > FOX (the script's "fox"):
+ * heard within 5 kHz of where the radio was tuned when it was put, its
+ * strength by the GPS's distance from it (the inverse square: S9+40 at
+ * 10 m, 20 dB less a decade), less 20 dB with ATT and the RF gain's cut,
+ * +-3 dB of noise */
+static struct { int on; uint32_t hz; double lat, lon; } fox;
+
+void sim_fox(int on, double lat, double lon)
+{
+    fox.on = on;
+    fox.hz = radio_rx_hz(radio.hz);
+    fox.lat = lat;
+    fox.lon = lon;
+}
+
+/* the fox's dB over S9 here, for a receiver at @hz; -99 not heard */
+static int fox_db(uint32_t hz)
+{
+    double dn, de, d, db;
+
+    if (!fox.on || hz + 5000 < fox.hz || hz > fox.hz + 5000)
+        return -99;
+    dn = (gps.lat_e6 / 1e6 - fox.lat) * 111195.0;
+    de = (gps.lon_e6 / 1e6 - fox.lon) * 111195.0 * cos(fox.lat * M_PI / 180);
+    d = sqrt(dn * dn + de * de);
+    db = 40 - 20 * log10((d < 10 ? 10 : d) / 10) + (noise(7) - 3);
+    if (radio.preamp == RADIO_ATT && radio_func_ok(RADIO_FUNC_PREAMP, radio.mode))
+        db -= 20;
+    db -= 20 * log10(255.0 / (radio.rf_gain > 0 ? radio.rf_gain : 1));
+    return db < -54 ? -54 : db > 60 ? 60 : (int)db;
+}
+
 static void sweep(void)
 {
     uint32_t span = (uint32_t)(radio.scope_khz > 0 ? radio.scope_khz : 100) * 1000;
@@ -505,7 +539,10 @@ static void sweep(void)
     uint32_t bin = span / SCOPE_BINS, lo = centre - span / 2;
 
     for (int i = 0; i < SCOPE_BINS; i++) {
-        int v = 28 + noise(14) + level_at(lo + (uint32_t)i * bin, bin);
+        int v = 28 + noise(14) + level_at(lo + (uint32_t)i * bin, bin), f = fox_db(lo + (uint32_t)i * bin);
+
+        if (f > -54 && 28 + (f + 54) * 2 > v)
+            v = 28 + (f + 54) * 2;
 
         line[i] = (uint8_t)(v > 255 ? 255 : v);
     }
@@ -672,6 +709,13 @@ void sim_radio_poll(void)
         sweep();
     sig = level_at(radio_rx_hz(radio.hz), 500);
     radio.smeter = 0x40 + sig * 2 + noise(8);
+    {
+        int f = fox_db(radio_rx_hz(radio.hz));
+        int m = f <= 0 ? (f + 54) * 0x100 / 54 : 0x100 + f * 0x100 / 60;
+
+        if (f > -99 && m > radio.smeter)
+            radio.smeter = m;
+    }
     settings_get(&s);
     if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
                      s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||

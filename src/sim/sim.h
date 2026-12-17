@@ -14,6 +14,9 @@ int sim_audio_on(void);                 /* some page wants the receive audio */
 /* what the made-up mode detector answers each six seconds it runs
  * (fake_modes.c): SBX_DET_* (-1 none), the signal's Hz, RTTY's shift */
 void sim_detect(int code, int hz, int shift);
+/* a hidden transmitter where the radio is tuned now, at @lat, @lon
+ * (degrees), for MENU > DIGITAL > FOX; @on 0: gone */
+void sim_fox(int on, double lat, double lon);
 
 /* the fake hardware (fake_hw.c) */
 extern int sim_verbose;                 /* say(), fail(), the log onto stderr */
