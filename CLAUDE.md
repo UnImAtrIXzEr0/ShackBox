@@ -56,6 +56,19 @@ transmit tests and the freeze; ahead of everything else, including ideas):**
    the RZ/A1H manual. Never transmit for this test.
 Tell Bruce in one line per item what passed and what did not.
 
+**QUEUED FOR THIS (LOCAL) SESSION (Bruce, 2026-12-17 14:16), after the
+DO TONIGHT items and on their own firmware branches, NOT in the weekend
+bench build (freeze):** (1) Satellite page in the firmware (MENU > DIGITAL >
+SAT): pass list, sky plot and Doppler-tuned downlink from the merged
+crates/sat, elements from a card file, receive only; (2) stock parity
+screens: D-STAR DR mode and Terminal/AP mode, USB audio, voice memories,
+GPS track logger, then the rest of the Stock parity item; (3) DSB/ISB
+receive (ISB to the stereo jack) once the library lands. A cloud session
+(started 14:52 ET) builds the PC-testable library parts on cloud/dsb-isb,
+cloud/gpslog, cloud/voicemem, cloud/dstar-dr: use those when merged.
+Anything that keys stays behind the transmit switch, power cap, SWR trip
+and watchdog.
+
 **When you run out of asked-for work (Bruce, 2026-12-16):** keep going on
 whatever in this file is not done yet, in this order, one item per commit:
 (1) the release must-pass safety items: SWR trip in the transmit path,
