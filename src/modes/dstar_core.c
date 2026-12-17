@@ -52,6 +52,10 @@
 enum { HUNT, HEADER, VOICE };
 
 static const uint8_t SLOW_PN[3] = {0x70, 0x4F, 0x93}; // the scrambler's first 24 bits, bytes LSB first
+// [ShackBox] JARL STD 7.0 6.2 note 1 and 6.6: a frame a gateway sends for a lost packet, its data (descrambled)
+// and its voice (silence)
+static const uint8_t LOSS_DATA[3] = {0xE7, 0x84, 0x76};
+static const uint8_t LOSS_VOICE[9] = {0x9E, 0x8D, 0x32, 0x88, 0x26, 0x1A, 0x3F, 0x61, 0xE8};
 
 // [IC-705] in 32-bit halves with a SWAR popcount (inc/stdint.h): 64-bit arithmetic is a library call on the SHARC,
 // and this runs a few times a bit
@@ -281,6 +285,7 @@ static void voice_start(dstar_rx *r, int voice_n)
     r->resend_n = 0;
     if (voice_n != 0) {
         r->header_ok = false; // late: the last transmission's header is not this one's
+        r->gaps++;            // [ShackBox] and the slow data before it missed
     }
 }
 
@@ -324,10 +329,12 @@ static dstar_rx_event_t frame(dstar_rx *r)
     memcpy(r->voice, r->buf, 9);
     r->msg_new = false;
     r->header_resent = false;
+    r->block_new = false;
     r->frames++;
     if ((r->voice_n != 0) && (errors(r->sh, DATA_SYNC, 24) <= 1)) {
         r->voice_n = 0; // the data sync early: frames were lost on the way (a network), counted from here
         r->msg_have = 0;
+        r->gaps++;
     }
     if (r->voice_n == 0) {
         memcpy(r->slow, &r->buf[9], 3);
@@ -335,6 +342,7 @@ static dstar_rx_event_t frame(dstar_rx *r)
         if (r->sync_ok) {
             r->misses = 0;
         } else {
+            r->gaps++; // [ShackBox] where the frames stand is not sure
             r->syncs_missed++;
             if (++r->misses >= LOST_MISSES) {
                 r->lost++;
@@ -347,9 +355,13 @@ static dstar_rx_event_t frame(dstar_rx *r)
         for (int i = 0; i < 3; i++) {
             r->slow[i] = r->buf[9 + i] ^ SLOW_PN[i];
         }
+        if (!memcmp(r->slow, LOSS_DATA, 3) && !memcmp(r->voice, LOSS_VOICE, 9)) {
+            r->gaps++; // [ShackBox] a gateway's stand-in for a lost packet (STD 7.0 6.2, 6.6)
+        }
         memcpy(&r->block[(r->voice_n & 1) ? 0 : 3], r->slow, 3);
         if (!(r->voice_n & 1)) {
             slow_block(r);
+            r->block_new = true;
         }
     }
     r->pos = 0;
