@@ -224,6 +224,16 @@ struct settings {
     uint8_t scan_lock[25];
     /* bytes 382..383: padding, named so files saved from now hold 0 there */
     uint8_t pad382[2];
+    /* SET > Function > CI-V USB (app/civ_usb.h, docs/CIV.md): 1 ON, the
+     * CI-V port next to the console on the USB cable; anything else OFF,
+     * the default. Every file before it is 384 bytes or shorter, so the
+     * byte is not there and reads 0: OFF; so does a reset */
+    uint8_t civ_usb;
+    /* SET > Function > CI-V Address: 01..DF; 0 (files before it, a reset)
+     * or anything else: A4, the IC-705's (app/civ.h civ_addr_of) */
+    uint8_t civ_addr;
+    /* bytes 386..387: padding, named so files saved from now hold 0 there */
+    uint8_t pad386[2];
 };
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte

@@ -23,10 +23,17 @@
  * go in as the stock firmware writes them (fifo_put).
  *
  * Pipes: DCP (endpoint 0), pipe 1 bulk OUT (EP1), pipe 2 bulk IN (EP2),
- * pipe 6 interrupt IN (EP3, the CDC notification endpoint, never used). */
+ * pipe 6 interrupt IN (EP3, the CDC notification endpoint, never used).
+ *
+ * With the CI-V port (usb_civ_enable, before usb_init: SET > Function >
+ * CI-V USB, docs/CIV.md) the device is two CDC-ACM functions
+ * (usb_desc.h), and the second has pipe 3 bulk OUT (EP4), pipe 4 bulk IN
+ * (EP5) and pipe 7 interrupt IN (EP6, never used). Without it, everything
+ * here is as it always was. */
 #include <stdint.h>
 #include "board.h"
 #include "usb.h"
+#include "usb_desc.h"
 
 
 #define STBCR7   REG8(0xFCFE0430)
@@ -112,55 +119,54 @@
 #define PIPE_OUT  1
 #define PIPE_IN   2
 #define PIPE_NOTE 6
-#define EP_OUT    0x01
-#define EP_IN     0x82
-#define EP_NOTE   0x83
-#define MAXP      64
-
-/* ----------------------------------------------------------- descriptors */
-
-static const uint8_t dev_desc[18] = {
-    18, 1, 0x00, 0x02,          /* USB 2.0 */
-    0xEF, 0x02, 0x01,           /* composite with an interface association */
-    64,                         /* control packets */
-    0x09, 0x12, 0x01, 0x00,     /* 1209:0001, the pid.codes test ID */
-    0x00, 0x01,                 /* device release 1.00 */
-    1, 2, 0,                    /* manufacturer, product, no serial number */
-    1,
-};
-
-#define CFG_LEN 75
-static const uint8_t cfg_desc[CFG_LEN] = {
-    9, 2, CFG_LEN, 0, 2, 1, 0, 0xC0, 50,    /* self powered, 100 mA */
-    8, 11, 0, 2, 2, 2, 1, 0,                /* interfaces 0-1: CDC-ACM */
-    9, 4, 0, 0, 1, 2, 2, 1, 0,              /* interface 0: communication */
-    5, 0x24, 0x00, 0x10, 0x01,              /* header, CDC 1.10 */
-    5, 0x24, 0x01, 0x00, 1,                 /* call management */
-    4, 0x24, 0x02, 0x02,                    /* ACM: line coding, line state */
-    5, 0x24, 0x06, 0, 1,                    /* union: 0 controls 1 */
-    7, 5, EP_NOTE, 3, 8, 0, 16,             /* notifications, 16 ms */
-    9, 4, 1, 0, 2, 0x0A, 0, 0, 0,           /* interface 1: data */
-    7, 5, EP_OUT, 2, MAXP, 0, 0,
-    7, 5, EP_IN, 2, MAXP, 0, 0,
-};
+#define PIPE_OUT2 3                     /* the CI-V port's */
+#define PIPE_IN2  4
+#define PIPE_NOTE2 7
+#define EP_OUT    USB_EP_OUT
+#define EP_IN     USB_EP_IN
+#define EP_NOTE   USB_EP_NOTE
+#define MAXP      USB_MAXP
 
 static const uint8_t str_langs[4] = { 4, 3, 0x09, 0x04 };
-static const char *const strings[] = { 0, "IC-705 homebrew", "IC-705 SD boot" };
 
 /* ------------------------------------------------------------- state */
 
 static enum usb_state state;
 static struct usb_stats stats;
 static uint8_t configuration;
-static uint8_t line_coding[7] = { 0x00, 0xC2, 0x01, 0x00, 0, 0, 8 };   /* 115200 8N1 */
-static uint16_t line_state;
 static uint32_t vbus_since;
 static int vbus_stable;
+static int civ_asked;                   /* usb_civ_enable(): from the next usb_init() */
+static int civ_on;                      /* the CI-V port, since usb_init() */
+
+/* a serial port: its pipes and its queues (sizes powers of two) */
+struct chan {
+    uint8_t pipe_out, pipe_in, ep_out, ep_in;
+    uint8_t *rxq, *txq;
+    unsigned rx_size, tx_size;
+    unsigned rx_head, rx_tail, tx_head, tx_tail;
+    int tx_busy;                        /* a packet waits in the IN pipe's buffer */
+    uint16_t line_state;
+    uint8_t line_coding[7];
+    uint32_t *rx_count, *tx_count;
+};
 
 #define RX_SIZE 1024
 #define TX_SIZE 4096
+#define CIV_RX_SIZE 256
+#define CIV_TX_SIZE 512
 static uint8_t rxq[RX_SIZE], txq[TX_SIZE];
-static unsigned rx_head, rx_tail, tx_head, tx_tail;
+static uint8_t civ_rxq[CIV_RX_SIZE], civ_txq[CIV_TX_SIZE];
+static struct chan con = {
+    PIPE_OUT, PIPE_IN, EP_OUT & 0xF, EP_IN & 0xF, rxq, txq, RX_SIZE, TX_SIZE,
+    .line_coding = { 0x00, 0xC2, 0x01, 0x00, 0, 0, 8 },     /* 115200 8N1 */
+    .rx_count = &stats.rx, .tx_count = &stats.tx,
+};
+static struct chan civ = {
+    PIPE_OUT2, PIPE_IN2, USB_EP_OUT2 & 0xF, USB_EP_IN2 & 0xF, civ_rxq, civ_txq, CIV_RX_SIZE, CIV_TX_SIZE,
+    .line_coding = { 0x00, 0xC2, 0x01, 0x00, 0, 0, 8 },
+    .rx_count = &stats.civ_rx, .tx_count = &stats.civ_tx,
+};
 
 static uint32_t ms_since(uint32_t t)
 {
@@ -359,10 +365,9 @@ static int dcp_receive(uint8_t *p, int max)
     return n;
 }
 
-static void string_desc(int i)
+static void string_desc(const char *s)
 {
     uint8_t d[2 + 2 * 32];
-    const char *s = strings[i];
     int n = 0;
 
     while (s[n] && n < 32) {
@@ -376,7 +381,6 @@ static void string_desc(int i)
 }
 
 static int running;                     /* between usb_init() and usb_stop() */
-static int tx_busy;                     /* a packet waits in pipe 2's buffer */
 
 static void pipe_setup(int n, uint16_t cfg, uint16_t buf, uint16_t maxp, uint16_t ctr_pid)
 {
@@ -393,6 +397,12 @@ static void pipe_setup(int n, uint16_t cfg, uint16_t buf, uint16_t maxp, uint16_
     PIPECTR(n) = ctr_pid;
 }
 
+static void chan_empty(struct chan *c)
+{
+    c->rx_head = c->rx_tail = c->tx_head = c->tx_tail = 0;
+    c->tx_busy = 0;
+}
+
 static void pipes_on(void)
 {
     /* buffers: 64 bytes each (BUFSIZE 0), numbers 8 and 9; pipe 6 has its own */
@@ -404,7 +414,18 @@ static void pipes_on(void)
     pipe_setup(PIPE_NOTE, TYPE_INT | DIR_IN | (EP_NOTE & 0xF), 0 << 10 | 4, 8, PID_NAK);
     BRDYSTS = (uint16_t)~(1u << PIPE_OUT);
     BEMPSTS = (uint16_t)~(1u << PIPE_IN);
-    tx_busy = 0;
+    con.tx_busy = 0;
+    if (civ_on) {
+        /* the CI-V port the same way: buffers 10 and 11 after the
+         * console's; pipe 7's is number 5 (the interrupt pipes 6..9 have
+         * 4..7). Not seen on the radio yet: docs/CIV.md */
+        pipe_setup(PIPE_OUT2, TYPE_BULK | (USB_EP_OUT2 & 0xF), 0 << 10 | 10, MAXP, PID_BUF);
+        pipe_setup(PIPE_IN2, TYPE_BULK | DIR_IN | (USB_EP_IN2 & 0xF), 0 << 10 | 11, MAXP, PID_BUF);
+        pipe_setup(PIPE_NOTE2, TYPE_INT | DIR_IN | (USB_EP_NOTE2 & 0xF), 0 << 10 | 5, 8, PID_NAK);
+        BRDYSTS = (uint16_t)~(1u << PIPE_OUT2);
+        BEMPSTS = (uint16_t)~(1u << PIPE_IN2);
+        civ.tx_busy = 0;
+    }
 }
 
 static void pipes_off(void)
@@ -412,8 +433,19 @@ static void pipes_off(void)
     PIPECTR(PIPE_OUT) = PID_NAK;
     PIPECTR(PIPE_IN) = PID_NAK;
     PIPECTR(PIPE_NOTE) = PID_NAK;
-    rx_head = rx_tail = tx_head = tx_tail = 0;
-    tx_busy = 0;
+    chan_empty(&con);
+    if (civ_on) {
+        PIPECTR(PIPE_OUT2) = PID_NAK;
+        PIPECTR(PIPE_IN2) = PID_NAK;
+        PIPECTR(PIPE_NOTE2) = PID_NAK;
+    }
+    chan_empty(&civ);
+}
+
+/* the port a class request is for: its interface (wIndex) */
+static struct chan *chan_of(uint16_t idx)
+{
+    return civ_on && (idx & 0xFF) == USB_CIV_IF ? &civ : &con;
 }
 
 static void setup_packet(void)
@@ -421,22 +453,28 @@ static void setup_packet(void)
     uint16_t req = USBREQ, val = USBVAL, idx = USBINDX;
     uint8_t type = req & 0xFF, r = req >> 8;
     uint8_t b[8];
+    struct chan *c;
+    const char *s;
+    int len;
 
     stats.setups++;
     switch (type << 8 | r) {
     case 0x8006:                        /* GET_DESCRIPTOR */
         switch (val >> 8) {
         case 1:
-            dcp_send(dev_desc, sizeof dev_desc);
+            dcp_send(usb_desc_device(civ_on), 18);
             return;
-        case 2:
-            dcp_send(cfg_desc, sizeof cfg_desc);
+        case 2: {
+            const uint8_t *d = usb_desc_config(civ_on, &len);
+
+            dcp_send(d, len);
             return;
+        }
         case 3:
             if ((val & 0xFF) == 0)
                 dcp_send(str_langs, sizeof str_langs);
-            else if ((val & 0xFF) < sizeof strings / sizeof strings[0])
-                string_desc(val & 0xFF);
+            else if ((s = usb_desc_string(civ_on, val & 0xFF)))
+                string_desc(s);
             else
                 dcp_stall();
             return;
@@ -456,7 +494,7 @@ static void setup_packet(void)
             pipes_on();
         else
             pipes_off();
-        line_state = 0;
+        con.line_state = civ.line_state = 0;
         dcp_done();
         return;
     case 0x8008:                        /* GET_CONFIGURATION */
@@ -474,12 +512,15 @@ static void setup_packet(void)
         dcp_send(b, 2);
         return;
     case 0x0201:                        /* CLEAR_FEATURE (endpoint halt) */
-        if ((idx & 0x7F) == (EP_OUT & 0xF) || (idx & 0x7F) == (EP_IN & 0xF)) {
-            int n = (idx & 0x7F) == (EP_OUT & 0xF) ? PIPE_OUT : PIPE_IN;
+        for (int k = 0; k < 1 + civ_on; k++) {
+            c = k ? &civ : &con;
+            if ((idx & 0x7F) == c->ep_out || (idx & 0x7F) == c->ep_in) {
+                int n = (idx & 0x7F) == c->ep_out ? c->pipe_out : c->pipe_in;
 
-            PIPECTR(n) = PID_NAK;
-            PIPECTR(n) = SQCLR;
-            PIPECTR(n) = PID_BUF;
+                PIPECTR(n) = PID_NAK;
+                PIPECTR(n) = SQCLR;
+                PIPECTR(n) = PID_BUF;
+            }
         }
         dcp_done();
         return;
@@ -494,15 +535,22 @@ static void setup_packet(void)
         dcp_send(b, 1);
         return;
     case 0x2120:                        /* CDC SET_LINE_CODING */
+        c = chan_of(idx);
         if (dcp_receive(b, 7) == 7)
             for (int i = 0; i < 7; i++)
-                line_coding[i] = b[i];
+                c->line_coding[i] = b[i];
         return;                         /* the status stage comes as CTRT */
     case 0xA121:                        /* CDC GET_LINE_CODING */
-        dcp_send(line_coding, 7);
+        dcp_send(chan_of(idx)->line_coding, 7);
         return;
     case 0x2122:                        /* CDC SET_CONTROL_LINE_STATE */
-        line_state = val;
+        c = chan_of(idx);
+        c->line_state = val;
+        /* the CI-V port: a program opening or closing it. What was queued
+         * for the last one goes (a reply nobody read would greet the next
+         * program). DTR and RTS key nothing here. */
+        if (c == &civ)
+            civ.tx_tail = civ.tx_head;
         dcp_done();
         return;
     case 0x2123:                        /* CDC SEND_BREAK */
@@ -514,42 +562,51 @@ static void setup_packet(void)
 
 /* --------------------------------------------------------------- data */
 
-static void move_data(void)
+static void move_chan(struct chan *c)
 {
+    unsigned out = 1u << c->pipe_out, in = 1u << c->pipe_in;
+
     /* host to us: a packet is in when the pipe's BRDY is set (as the stock
      * firmware and Linux's renesas_usbhs wait for it); then FRDY comes a
      * few microseconds after the pipe is selected */
-    while ((BRDYSTS & (1u << PIPE_OUT)) && RX_SIZE - (rx_head - rx_tail) >= MAXP) {
+    while ((BRDYSTS & out) && c->rx_size - (c->rx_head - c->rx_tail) >= MAXP) {
         uint8_t p[MAXP];
         int n;
 
-        BRDYSTS = (uint16_t)~(1u << PIPE_OUT);
-        if (fifo_select(PIPE_OUT, 0) || fifo_ready(2))
+        BRDYSTS = (uint16_t)~out;
+        if (fifo_select(c->pipe_out, 0) || fifo_ready(2))
             break;
         n = fifo_get(p, MAXP);
         for (int i = 0; i < n; i++)
-            rxq[rx_head++ % RX_SIZE] = p[i];
-        stats.rx += n;
+            c->rxq[c->rx_head++ & (c->rx_size - 1)] = p[i];
+        *c->rx_count += n;
     }
     /* us to the host: a packet at a time, the next once the buffer is
      * empty again (BEMP) */
-    if (tx_busy && (BEMPSTS & (1u << PIPE_IN))) {
-        BEMPSTS = (uint16_t)~(1u << PIPE_IN);
-        tx_busy = 0;
+    if (c->tx_busy && (BEMPSTS & in)) {
+        BEMPSTS = (uint16_t)~in;
+        c->tx_busy = 0;
     }
-    if (!tx_busy && tx_head != tx_tail) {
+    if (!c->tx_busy && c->tx_head != c->tx_tail) {
         uint8_t p[MAXP];
         int n = 0;
 
-        if (fifo_select(PIPE_IN, 1) || fifo_ready(2))
+        if (fifo_select(c->pipe_in, 1) || fifo_ready(2))
             return;
-        while (n < MAXP && tx_tail != tx_head)
-            p[n++] = txq[tx_tail++ % TX_SIZE];
-        BEMPSTS = (uint16_t)~(1u << PIPE_IN);
+        while (n < MAXP && c->tx_tail != c->tx_head)
+            p[n++] = c->txq[c->tx_tail++ & (c->tx_size - 1)];
+        BEMPSTS = (uint16_t)~in;
         fifo_put(p, n, MAXP);
-        tx_busy = 1;
-        stats.tx += n;
+        c->tx_busy = 1;
+        *c->tx_count += n;
     }
+}
+
+static void move_data(void)
+{
+    move_chan(&con);
+    if (civ_on)
+        move_chan(&civ);
 }
 
 /* ------------------------------------------------------------- public */
@@ -557,6 +614,7 @@ static void move_data(void)
 void usb_init(void)
 {
     running = 1;
+    civ_on = civ_asked;                 /* the layout the host is about to see */
     STBCR7 &= ~MSTP71;                  /* USB0's module clock */
     (void)STBCR7;
     PIBC3 |= VBUS;                      /* read P3_9 */
@@ -579,9 +637,9 @@ void usb_init(void)
     /* BRDYSTS and BEMPSTS are set only for pipes enabled here (the stock
      * firmware enables the DCP's BEMP before each control read). INTENB0
      * stays 0: no interrupt reaches the CPU, all is polled. */
-    BRDYENB = 1u << 0 | 1u << PIPE_OUT | 1u << PIPE_IN;
+    BRDYENB = 1u << 0 | 1u << PIPE_OUT | 1u << PIPE_IN | (civ_on ? 1u << PIPE_OUT2 | 1u << PIPE_IN2 : 0);
     NRDYENB = 0;
-    BEMPENB = 1u << 0 | 1u << PIPE_IN;
+    BEMPENB = 1u << 0 | 1u << PIPE_IN | (civ_on ? 1u << PIPE_IN2 : 0);
     SOFCFG = 0;
     DCPMAXP = 64;
     int_clear(0xFFFF);
@@ -604,7 +662,7 @@ void usb_poll(void)
             SYSCFG0 &= ~DPRPU;
             pipes_off();
             configuration = 0;
-            line_state = 0;
+            con.line_state = civ.line_state = 0;
             P7 &= ~UPWS;
             state = USB_NO_CABLE;
         }
@@ -634,7 +692,7 @@ void usb_poll(void)
         SYSCFG0 &= ~DPRPU;
         pipes_off();
         configuration = 0;
-        line_state = 0;
+        con.line_state = civ.line_state = 0;
         state = USB_HUB;
     }
     if (vbus_stable < 2)
@@ -646,7 +704,7 @@ void usb_poll(void)
             stats.resets++;
             pipes_off();
             configuration = 0;
-            line_state = 0;
+            con.line_state = civ.line_state = 0;
         }
     }
     if (st & VALID) {
@@ -661,7 +719,7 @@ void usb_poll(void)
 
     if (configuration)
         move_data();
-    state = !configuration ? USB_ATTACHED : (line_state & 1) ? USB_OPEN : USB_CONFIGURED;
+    state = !configuration ? USB_ATTACHED : (con.line_state & 1) ? USB_OPEN : USB_CONFIGURED;
 }
 
 enum usb_state usb_state(void)
@@ -684,25 +742,62 @@ const struct usb_stats *usb_stats(void)
     return &stats;
 }
 
-int usb_read(uint8_t *buf, int max)
+static int chan_read(struct chan *c, uint8_t *buf, int max)
 {
     int n = 0;
 
-    while (n < max && rx_tail != rx_head)
-        buf[n++] = rxq[rx_tail++ % RX_SIZE];
+    while (n < max && c->rx_tail != c->rx_head)
+        buf[n++] = c->rxq[c->rx_tail++ & (c->rx_size - 1)];
     return n;
 }
 
-int usb_write(const void *buf, int n)
+static int chan_write(struct chan *c, const void *buf, int n)
 {
     const uint8_t *p = buf;
     int i = 0;
 
     if (!configuration)
         return 0;
-    while (i < n && tx_head - tx_tail < TX_SIZE)
-        txq[tx_head++ % TX_SIZE] = p[i++];
+    while (i < n && c->tx_head - c->tx_tail < c->tx_size)
+        c->txq[c->tx_head++ & (c->tx_size - 1)] = p[i++];
     return i;
+}
+
+int usb_read(uint8_t *buf, int max)
+{
+    return chan_read(&con, buf, max);
+}
+
+int usb_write(const void *buf, int n)
+{
+    return chan_write(&con, buf, n);
+}
+
+void usb_civ_enable(int on)
+{
+    civ_asked = on != 0;
+}
+
+int usb_civ_on(void)
+{
+    return running && civ_on;
+}
+
+int usb_civ_ready(void)
+{
+    return running && civ_on && configuration;
+}
+
+int usb_civ_read(uint8_t *buf, int max)
+{
+    return civ_on ? chan_read(&civ, buf, max) : 0;
+}
+
+int usb_civ_write(const void *buf, int n)
+{
+    if (!civ_on || !configuration || civ.tx_size - (civ.tx_head - civ.tx_tail) < (unsigned)n)
+        return 0;                       /* all of it, or nothing */
+    return chan_write(&civ, buf, n);
 }
 
 void usb_puts(const char *s)
@@ -720,7 +815,7 @@ void usb_flush(uint32_t ms)
     uint32_t t = ticks();
 
     /* the queue empty and its last packet taken by the host */
-    while ((tx_head != tx_tail || tx_busy) && configuration && ms_since(t) < ms)
+    while ((con.tx_head != con.tx_tail || con.tx_busy) && configuration && ms_since(t) < ms)
         usb_poll();
 }
 
@@ -734,7 +829,7 @@ void usb_stop(void)
     wait_us(10000);                     /* the host sees the device go */
     pipes_off();
     configuration = 0;
-    line_state = 0;
+    con.line_state = civ.line_state = 0;
     SYSCFG0 = 0;
     SUSPMODE = 0;
     P7 &= ~UPWS;

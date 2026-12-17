@@ -21,6 +21,7 @@ struct usb_stats {
     uint32_t resets, setups;    /* bus resets, control requests */
     uint8_t address;
     uint16_t timeouts;          /* control data stages the host did not finish */
+    uint32_t civ_rx, civ_tx;    /* the CI-V port's bytes received, sent */
 };
 
 void usb_init(void);
@@ -37,5 +38,19 @@ int usb_write(const void *buf, int n);
 void usb_puts(const char *s);
 void usb_flush(uint32_t ms);             /* until the queue has gone, at most @ms */
 void usb_stop(void);                    /* detach, hub off, USB0 stopped */
+
+/* The CI-V port (docs/CIV.md): a second serial port next to the console,
+ * for PC programs that speak Icom's CI-V. Asked for (1) or not (0, the
+ * power-on state, and BOOT.BIN's) before usb_init(): the host sees the
+ * layout usb_init() starts with, so a change means usb_stop(), this,
+ * usb_init(). The console is the same either way. */
+void usb_civ_enable(int on);
+int usb_civ_on(void);                   /* 1: running with the port */
+int usb_civ_ready(void);                /* 1: and the host has set it up */
+/* its bytes from the PC; 0: none waiting */
+int usb_civ_read(uint8_t *buf, int max);
+/* @n bytes to the PC, all (n) or none (0): no room, or not set up. DTR and
+ * RTS on it are only noted: they key nothing. */
+int usb_civ_write(const void *buf, int n);
 
 #endif

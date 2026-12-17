@@ -154,6 +154,35 @@ def send(streams, specs):
     return r.s.card, stop, out.read() + err.getvalue()
 
 
+def port(device, vid=0x1209, pid=0x0001, location=None, interface=None, description="n/a"):
+    """a pyserial ListPortInfo as the tool reads it"""
+    return types.SimpleNamespace(device=device, vid=vid, pid=pid, location=location,
+                                 interface=interface, description=description)
+
+
+def find_console():
+    """The console found as before, and never the CI-V port that SET >
+    Function > CI-V USB adds next to it (docs/CIV.md), in either order, on
+    Windows (":x.N") and Linux (":1.N", the interface's name)."""
+    alone = [port("COM5", location="1-2:x.0")]
+    ok(U.console_port(alone) == "COM5", "the console alone (Windows)")
+    ok(U.console_port([port("/dev/ttyACM0", location=None)]) == "/dev/ttyACM0",
+       "the console alone, no location (an older pyserial)")
+    ok(U.console_port([port("/dev/ttyACM0", location="3-1:1.0")]) == "/dev/ttyACM0", "the console alone (Linux)")
+    ok(U.console_port([port("COM3", vid=0x0403, pid=0x6001, location="1-1:x.0")]) is None,
+       "another device's port is not the radio")
+    ok(U.console_port([]) is None, "no port")
+    for pair in ([port("COM5", location="1-2:x.0"), port("COM6", location="1-2:x.2")],
+                 [port("COM6", location="1-2:x.2"), port("COM5", location="1-2:x.0")],
+                 [port("/dev/ttyACM1", location="3-1:1.2", interface="ShackBox CI-V"),
+                  port("/dev/ttyACM0", location="3-1:1.0", interface="ShackBox console")]):
+        want = "COM5" if pair[0].device.startswith("COM") else "/dev/ttyACM0"
+        ok(U.console_port(pair) == want, "the console, not the CI-V port: %s" % [p.location for p in pair])
+    ok(U.console_port([port("COM6", location="1-2:x.2")]) is None, "the CI-V port alone is not the console")
+    ok(U.console_port([port("/dev/ttyACM1", location=None, interface="ShackBox CI-V")]) is None,
+       "the CI-V port by its name alone")
+
+
 def main():
     with tempfile.TemporaryDirectory() as d:
         dsp = os.path.join(d, "DSPPROG.BIN")
@@ -218,6 +247,7 @@ def main():
         except AttributeError as e:
             ok(False, "the tool has no file check: %s" % e)
 
+    find_console()
     print("test_ic705_update: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 

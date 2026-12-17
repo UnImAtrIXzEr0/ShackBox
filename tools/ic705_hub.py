@@ -151,12 +151,10 @@ class Hub:
 
     def find_port(self):
         import serial.tools.list_ports
+        from ic705_update import console_port    # not the CI-V port next to it (docs/CIV.md)
         if self.port:
             return self.port
-        for p in serial.tools.list_ports.comports():
-            if (p.vid, p.pid) == USB_ID:
-                return p.device
-        return None
+        return console_port(serial.tools.list_ports.comports())
 
     def port_still_there(self, name):
         """The radio's USB port in the system's list now (a network port:

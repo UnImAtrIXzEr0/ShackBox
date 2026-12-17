@@ -442,3 +442,20 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   `src/ui/lang_font.c`): ours, MIT, written from LVGL's own MIT header
   `lv_font_fmt_txt.h`; the file format is ours (`src/ui/lang_font.h`),
   not LVGL's binfont, and `lv_font_conv` was not used.
+
+## CI-V (`src/app/civ.c`, `src/tests/test_civ.c`, docs/CIV.md)
+
+- **The protocol**: Icom's published CI-V reference for the IC-705 (the
+  "CI-V Reference Guide" among the IC-705's documents from Icom): the
+  frame (FE FE, the two addresses, command, sub-command, data, FD), OK
+  (FB) and NG (FA), the jammer code (FC), the default address A4h, the
+  5-byte BCD frequency (least significant first), the mode codes (00 LSB
+  ... 17 DV), the S-meter's 0000..0241 and the command numbers. Protocol
+  facts only, typed in from the reference's tables.
+- **Not read**: hamlib (LGPL) and wfview (GPL) source code, nor any other
+  program's CI-V code. The design notes of ShackBox's own CI-V library
+  (branch cloud/civ, written by a Claude session, MIT, not merged) were
+  read for ideas; none of its code is used here.
+- **Fixtures**: the frames in the test are written by hand from the
+  reference's layout.
+- **Licence:** ours, MIT.
