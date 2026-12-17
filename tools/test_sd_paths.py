@@ -90,6 +90,11 @@ HOME = re.compile(r"(^SHACKBOX$)|\\(IC-705|SHACKBOX)\b|::(IC-705|SHACKBOX)\b|\b(
 NOT_NAMES = {
     "P.AMP",                            # radio_ui.c: the power amplifier's button
 }
+# literals that are the program's name, not the folder (as "IC-705" alone
+# is the radio's): as a folder they are caught by the fat_ call rule
+NOT_FOLDERS = {
+    "ShackBox",                         # pota.c: ADIF's PROGRAMID in a log file
+}
 
 
 def fat_call_spans(code):
@@ -116,7 +121,7 @@ def problems(src):
     for at, text in lits:
         if NAME83.match(text) and text not in NOT_NAMES:
             found.append(("a card file name", text))
-        elif HOME.search(text):
+        elif HOME.search(text) and text not in NOT_FOLDERS:
             found.append(("a card folder", text))
         elif any(a <= at < b for a, b in spans):
             found.append(("a name in a fat_ call", text))
@@ -142,6 +147,10 @@ def self_test():
     ok(problems('fat_find_in(0, "IC-705", 1, &d, &s);'), "the old folder's name is found where it is a folder")
     ok(problems('n = "SHACKBOX";'), "the new folder's name alone is found")
     ok(not problems('n = "P.AMP";'), "a button's label shaped like a name passes")
+    ok(not problems('field(&o, "PROGRAMID", "ShackBox");'), "the program's name in a file's text passes")
+    ok(problems('fat_mkdir(d, "ShackBox", 0, 0, &n);'), "... but not as a folder in a fat_ call")
+    ok(problems('t = "\\\\ShackBox\\\\MAPS";') and problems('n = "Shackbox";'),
+       "... nor in a path, nor spelt any other way")
     ok(not problems('b = "IC-705 SD boot 0.5";'), "the radio's name in a banner is not a path")
     ok(not problems('v = "0.5"; f = "%04d.CSV"; m = "SSTV%04u.BMP";'), "versions and name patterns pass")
     ok(not problems('t = "IC-705 LVGL";'), "a title passes")
