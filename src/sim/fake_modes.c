@@ -16,6 +16,7 @@
 #include <string.h>
 #include "FreeRTOS.h"
 #include "gps.h"
+#include "radio.h"
 #include "shackbox_aprs.h"
 #include "shackbox_audio.h"
 #include "shackbox_cw.h"
@@ -131,13 +132,34 @@ static const struct { const char *text; int16_t snr; uint16_t hz; } ft8_heard[2]
 #define FT8_N (int)(sizeof ft8_heard[0] / sizeof ft8_heard[0][0])
 
 static uint32_t ft8_slots;              /* slots started, the set by it */
+/* The made-up band: on FT8's dials other than 20 m fewer
+ * of the canned decodes, a different few on each band, so the SCOUT page and
+ * its map show bands that differ. 20 m (the tour's) hears them all. */
+static int ft8_cut = FT8_N, ft8_rot;
+
+static void ft8_band(void)
+{
+    static const struct { uint32_t hz; uint8_t n; } heard[] = {
+        { 1840000, 1 }, { 3573000, 3 }, { 7074000, 6 }, { 10136000, 4 }, { 18100000, 5 },
+        { 21074000, 7 }, { 24915000, 2 }, { 28074000, 4 }, { 50313000, 1 }, { 144174000, 0 },
+    };
+
+    ft8_cut = FT8_N;
+    ft8_rot = 0;
+    for (int i = 0; i < (int)(sizeof heard / sizeof heard[0]); i++)
+        if (radio.hz == heard[i].hz) {
+            ft8_cut = heard[i].n;
+            ft8_rot = i + 1;
+        }
+}
 
 static int ft8_spot_of(int i, struct sbx_ft8_spot *out)
 {
     int set = ft8_slots & 1;
 
-    if (i < 0 || i >= FT8_N)
+    if (i < 0 || i >= ft8_cut)
         return -1;
+    i = (i + ft8_rot) % FT8_N;
     format(out->text, sizeof out->text, "%s", ft8_heard[set][i].text);
     out->pad = 0;
     out->snr_db = ft8_heard[set][i].snr;
@@ -151,6 +173,7 @@ int sbx_ft8_start(void)
     if (rxmode != SBX_RXMODE_FT8)
         return -1;
     ft8_slots++;
+    ft8_band();
     return 0;
 }
 
@@ -160,12 +183,12 @@ void sbx_ft8_push(const int16_t *samples, uint32_t n)
 
 int sbx_ft8_finish(void)
 {
-    return rxmode == SBX_RXMODE_FT8 ? FT8_N : -1;
+    return rxmode == SBX_RXMODE_FT8 ? ft8_cut : -1;
 }
 
 int sbx_ft8_finish_fast(void)
 {
-    return rxmode == SBX_RXMODE_FT8 ? FT8_N * 2 / 3 : -1;
+    return rxmode == SBX_RXMODE_FT8 ? ft8_cut * 2 / 3 : -1;
 }
 
 int sbx_ft8_spot(int i, struct sbx_ft8_spot *out)
@@ -178,6 +201,7 @@ int sbx_ft4_start(void)
     if (rxmode != SBX_RXMODE_FT4)
         return -1;
     ft8_slots++;
+    ft8_band();                         /* FT4's dials: all of them, as before */
     return 0;
 }
 
