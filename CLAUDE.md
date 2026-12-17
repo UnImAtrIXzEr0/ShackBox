@@ -611,6 +611,17 @@ checks, 0 failed; RAM 122280 B free): card C:\open705\card-beta2-int8
 (3e64fca; 209581 checks, 0 failed): card C:\open705\card-beta2-int10
 (APP d509d4c1, BOOT ed17de80). 1.41 never installed on a radio yet.
 Then sat-page merged (f2d5653; 209805 checks, 0 failed; RAM 121864 B free):
+- **int12 (2026-12-17 ~17:05 ET), card-beta2-int12 (load this one)**: int11 +
+  Japanese screens (ja-lang), CI-V over USB (civ-usb, OFF by default) and SD
+  layout phase 2 (sd-layout2: the CSV files, CALLLOG.BIN and LAYOUT.JSN move
+  ONCE at start to \SHACKBOX\CONFIG, old copies renamed *.OLD; back up the
+  card first). 215439 checks, 0 failed, 109360 B free. APP.BIN md5
+  73fbcae99b8f6743642130be8fbe86a2, BOOT.BIN dd5c4951f37ffaa74fc9996eb1dc796a.
+  Japanese is optional: copy C:\open705\lang-ja-int12\IC-705\LANG.TXT and
+  LANG.FNT to the card's \IC-705 (remove them for English).
+  Waiting for int13: emergency-page and contest-page need the newer library,
+  whose static RAM (sstv_if +21.7 KB, contest log 63.9 KB, emergency log)
+  does not fit; branch lib-ram-diet is moving those to caller-lent memory.
 card C:\open705\card-beta2-int11 (APP 30dd3808, BOOT ed17de80) is the
 base for tonight. Bruce (2026-12-17 ~17:00 ET): no freeze after all:
 keep building through the WHOLE list until it is all done; int12 (int11 +
