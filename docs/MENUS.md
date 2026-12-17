@@ -43,7 +43,25 @@ Keys marked "not yet" or "locked" give a short note when touched. As of
 FUNCTION's rows, top to bottom: REF Adjust, MAIN Dial Auto TS, Auto Power
 OFF, Beep Level, Screen Capture, **Transmit**, **Max TX Power**, PTT Lock,
 Time-Out Timer, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
-Labels on Scope, SSB Filter Shape, CW Filter Shape.
+Labels on Scope, SSB Filter Shape, CW Filter Shape, **FPGA**, **FPGA
+Running**, **TX on Test FPGA**.
+
+FUNCTION's **FPGA** row chooses the FPGA design the radio starts on:
+Stock (the default, and what every older settings file reads) or Open705
+(test), `\IC-705\FPGATEST.BIN`. A touch switches it; it is saved in the
+settings (byte 348) and used at the next start, and the screen asks
+whether to restart now. **FPGA Running** shows which one runs and whether
+a restart would change it (a touch offers the restart); stock's runs
+whenever FPGATEST.BIN is missing or does not start. While the radio runs
+on the test FPGA the status bar shows "TEST FPGA" and every keying is
+refused ("test FPGA, not allowed yet", tx_guard's TXG_TEST_FPGA) until
+**TX on Test FPGA** is touched and confirmed on the radio itself; that is
+not saved and is asked again at every start. It applies alongside the
+Transmit row: Transmit OFF is checked first, and with Transmit ON the
+test FPGA still refuses until allowed (drivers/tx_guard.h,
+app/fpga_choice.h). The decisions are host-tested in
+tests/test_fpga_choice.c and tests/test_tx_guard.c, and the transmit path
+in tools/test_tx_paths.py.
 
 FUNCTION's **Transmit** row is the master transmit switch: OFF after a
 fresh install or a settings reset, and OFF unless the operator turns it
