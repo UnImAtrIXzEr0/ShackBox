@@ -83,7 +83,8 @@ PRIVATE_NAMES = [
     r"SETBAK\.BIN", r"WIFI\.TXT", r".*\.LOG", r".*\.ADIF?", r"CALLLOG\.BIN",
     r"(MEMORY|MPAD|DTMF|RPT|HOME)\.CSV",
 ]
-PRIVATE_DIRS = {"DMM", "REC", "BBS", "SSTV", "PICTURE", "LOG", "LOGS"}
+# SAT: the satellites the operator follows (TLE.TXT, SATS.TXT)
+PRIVATE_DIRS = {"DMM", "REC", "BBS", "SSTV", "PICTURE", "LOG", "LOGS", "SAT"}
 
 
 def is_private(rel):

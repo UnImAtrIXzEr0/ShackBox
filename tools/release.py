@@ -95,7 +95,8 @@ PRIVATE_NAMES = [
     r"SETBAK\.BIN", r"WIFI\.TXT", r".*\.LOG", r".*\.ADIF?", r"CALLLOG\.BIN",
     r"(MEMORY|MPAD|DTMF|RPT|HOME)\.CSV",
 ]
-PRIVATE_DIRS = {"DMM", "REC", "BBS", "SSTV", "PICTURE", "LOG", "LOGS"}
+# SAT: the satellites the operator follows (TLE.TXT, SATS.TXT)
+PRIVATE_DIRS = {"DMM", "REC", "BBS", "SSTV", "PICTURE", "LOG", "LOGS", "SAT"}
 
 VERSION = re.compile(r"\d+\.\d+\.\d+([-+.][0-9A-Za-z.]+)?")
 ZIP_TIME = (2026, 1, 1, 0, 0, 0)        # fixed, so the same inputs make the same archive
