@@ -734,6 +734,128 @@ static void test_mkdir_error(const char *file, const char *mkfs, int kbytes)
     CHECK(warned);                      /* the read as the cluster is given back was among them */
 }
 
+/* A write whose directory-entry write fails: the error, the file as it
+ * was (its old data and clusters), the new chain given back, after later
+ * calls too (before, the entry, kept to be written again, went to the
+ * card with the next call: the file was the new one though the write had
+ * failed, and its old clusters were lost). A new name in parts: no file.
+ * A change already waiting in that sector (a rename's failed write) is
+ * written, not lost with the entry's. */
+static void test_entry_error(const char *file, const char *mkfs, int kbytes)
+{
+    uint32_t cluster, size, clusters, bytes, free0, lba;
+    struct fat_stream s = { 0, 0, 0 };
+
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    fat_size(&clusters, &bytes);
+    fill(3000, 5);
+    CHECK_EQ(fat_write(0, "OLD.BIN", data, 3000, DATE, 0), 0);
+    CHECK_EQ(fat_write(0, "RENA.TXT", data, 10, DATE, 0), 0);
+    free0 = free_now();
+    fill(5000, 7);
+    host_card_fail_write(entry_sector(0, "OLD.BIN"), 1);
+    CHECK_EQ(fat_write(0, "OLD.BIN", data, 5000, DATE, 0), E_CARD);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    fill(3000, 5);
+    CHECK(holds("OLD.BIN", 3000));
+    fill(1000, 6);
+    CHECK_EQ(fat_write(0, "AFTER.TXT", data, 1000, DATE, 0), 0);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    fill(3000, 5);
+    CHECK(holds("OLD.BIN", 3000));
+    CHECK_EQ(free_now(), free0 - clusters_of(1000, bytes));
+
+    /* a new name, in parts */
+    free0 = free_now();
+    fill(65536, 8);
+    CHECK_EQ(fat_stream_add(&s, data, 65536), 0);
+    host_card_fail_write(entry_sector(0, "NEW.BIN"), 1);
+    CHECK_EQ(fat_stream_end(&s, 0, "NEW.BIN", DATE, 0), E_CARD);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    CHECK_EQ(fat_find_in(0, "NEW.BIN", 0, &cluster, &size), E_NOFILE);
+    fill(1000, 6);
+    CHECK_EQ(fat_write(0, "AFTER2.TXT", data, 1000, DATE, 0), 0);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_find_in(0, "NEW.BIN", 0, &cluster, &size), E_NOFILE);
+    CHECK_EQ(free_now(), free0 - clusters_of(1000, bytes));
+
+    /* a rename's write fails; the entry's in the same sector, after that
+     * change is written, fails too (the sector found first: on FAT32
+     * finding it reads the FAT, which writes the waiting change) */
+    lba = entry_sector(0, "OLD.BIN");
+    CHECK_EQ(entry_sector(0, "RENA.TXT"), lba);
+    fill(5000, 7);
+    CHECK_EQ(fat_stream_add(&s, data, 5000), 0);
+    host_card_fail_write(lba, 1);
+    CHECK_EQ(fat_rename(0, "RENA.TXT", "RENB.TXT"), E_CARD);
+    host_card_fail_write(lba, 2);
+    CHECK_EQ(fat_stream_end(&s, 0, "OLD.BIN", DATE, 0), E_CARD);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    fill(1000, 6);
+    CHECK_EQ(fat_write(0, "AFTER3.TXT", data, 1000, DATE, 0), 0);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    fill(3000, 5);
+    CHECK(holds("OLD.BIN", 3000));
+    CHECK_EQ(fat_find_in(0, "RENB.TXT", 0, &cluster, &size), 0);
+    CHECK_EQ(fat_find_in(0, "RENA.TXT", 0, &cluster, &size), E_NOFILE);
+    CHECK_EQ(free_now(), free0 - 2 * clusters_of(1000, bytes));
+
+    /* the entry's write fails and its sector cannot be read back: not
+     * known whether the file is the new one, so its new chain is kept
+     * (lost clusters, a W line), never given back while the file may
+     * point at it */
+    host_text_clear();
+    fill(5000, 7);
+    lba = entry_sector(0, "OLD.BIN");
+    host_card_fail_write(lba, 1);
+    host_card_fail_read(lba, 2);        /* the first: as the entry is found */
+    CHECK_EQ(fat_write(0, "OLD.BIN", data, 5000, DATE, 0), E_CARD);
+    CHECK(host_card_failed());
+    CHECK(host_card_read_failed());
+    host_card_fail_write(0, 0);
+    host_card_fail_read(0, 0);
+    CHECK(host_text_has("disk check"));
+    fill(3000, 5);
+    CHECK(holds("OLD.BIN", 3000));
+
+    /* a card that says the entry's write failed though it was done: the
+     * file is the new one, its old chain given back (nothing lost or
+     * doubly used: fsck) */
+    CHECK(make_image(file, mkfs, kbytes));
+    CHECK_EQ(fat_mount(), 0);
+    fill(3000, 5);
+    CHECK_EQ(fat_write(0, "OLD.BIN", data, 3000, DATE, 0), 0);
+    free0 = free_now();
+    fill(5000, 7);
+    host_card_fail_write(entry_sector(0, "OLD.BIN"), 1);
+    host_card_fail_written(1);
+    CHECK_EQ(fat_write(0, "OLD.BIN", data, 5000, DATE, 0), 0);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    host_card_fail_written(0);
+    CHECK(holds("OLD.BIN", 5000));
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(holds("OLD.BIN", 5000));
+    CHECK_EQ(free_now(), free0 + clusters_of(3000, bytes) - clusters_of(5000, bytes));
+
+    /* and written once the card works */
+    fill(5000, 7);
+    CHECK_EQ(fat_write(0, "OLD.BIN", data, 5000, DATE, 0), 0);
+    CHECK(holds("OLD.BIN", 5000));
+    CHECK(fsck(file));
+}
+
 int main(void)
 {
     test_volume("card16.img", "mkfs.vfat -C -F 16", 32768, "FAT16");
@@ -749,5 +871,7 @@ int main(void)
     test_delete_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_mkdir_error("card16.img", "mkfs.vfat -C -F 16", 32768);
     test_mkdir_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_entry_error("card16.img", "mkfs.vfat -C -F 16", 32768);
+    test_entry_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     return check_done("test_fat");
 }
