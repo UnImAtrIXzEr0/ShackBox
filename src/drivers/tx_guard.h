@@ -10,6 +10,8 @@
  *   the gui task                         tx_guard_note, for the screen;
  *                                        tx_guard_operator, at each touch
  *   a mode's task (FT8 ...)              tx_guard_auto_reply
+ *   the gui task (SET > Function), and   tx_guard_set_enabled,
+ *   the settings at start                tx_guard_set_max_power
  * docs/TX_WATCHDOG.md (this tree) is the automatic-transmit audit.
  *
  * The band plan is a programmer's reading of 47 CFR 97.301 and 97.303
@@ -40,6 +42,7 @@ enum tx_guard_why {
     TXG_BUDGET,                         /* automatic: its key-ups for this hour used */
     TXG_TOO_SOON,                       /* automatic: nearer its last key-up than its gap */
     TXG_REGION,                         /* the radio's region (E or J) not known: tx_guard_hold */
+    TXG_TX_OFF,                         /* SET > Function > Transmit is OFF: tx_guard_set_enabled */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -108,6 +111,32 @@ int tx_guard_held(void);                /* TXG_HOLD_* now */
 #ifndef TX_GUARD_RADIO_JP
 #define TX_GUARD_RADIO_JP 0
 #endif
+
+/* -- the master switch, SET > Function > Transmit (Bruce, 2026-12-16).
+ * OFF at power-on (and tx_guard_init), and OFF for every saved byte that
+ * is not exactly TXG_ENABLE_ON: a settings file from before it (the byte
+ * not there reads 0), a reset (no file: the defaults, 0), a damaged one.
+ * While it is OFF every keying is refused, TXG_TX_OFF, whoever keys and
+ * wherever (the PTTs, the console, FT8 and every automatic source),
+ * before any other check, with the screen's note saying so; turned OFF
+ * during a transmission, the radio task cuts it (radio.c tx_poll), and
+ * the console's raw writes to the hardware are refused
+ * (tx_guard_raw_ok). The menu only sets it: tx_guard_may_key and the
+ * radio task check it, so no feature can go round it. ON, every other
+ * safeguard here still holds (the SWR trip, the heartbeat, the band
+ * plan, the region hold, the time-out timer, the automatic watchdog).
+ * Any task (one word). */
+#define TXG_ENABLE_ON 1
+int tx_guard_enabled(void);
+void tx_guard_set_enabled(int on);
+/* the saved byte as the switch: 1 only for TXG_ENABLE_ON, else 0 */
+int tx_guard_enabled_of(int saved);
+/* May the console write raw values to the transmit hardware ("mw", "dsp
+ * dac", "dsp f40", "dsp f24", "dsp w", "tx sub", "tx subcmd")? Only from
+ * the USB console (@local 1), and only while Transmit is ON: a raw
+ * register or DAC write could key the transmitter round every check
+ * here. 1 = yes. */
+int tx_guard_raw_ok(int local);
 
 /* 70 cm from 420 MHz: 97.303(m)(1) takes 420-430 MHz away north of Line A
  * (near the Canadian border), so the plan starts at 430 unless this is 1
@@ -267,15 +296,29 @@ uint32_t tx_guard_idle_ms(void);
 #ifndef TX_GUARD_POWER_MAX_PCT
 #define TX_GUARD_POWER_MAX_PCT 10
 #endif
+/* The operator's own ceiling, SET > Function > Max TX Power (Bruce,
+ * 2026-12-16): percent of RF POWER, 1..100, TX_GUARD_MAX_POWER_DEFAULT
+ * (1 %) at power-on and for a saved byte of 0 (a file from before it, a
+ * reset) or out of range. The ceiling every drive is held to is the
+ * lower of it and the build's TX_GUARD_POWER_MAX_PCT (tx_guard_ceiling):
+ * no knob, console word or feature goes above either. */
+#define TX_GUARD_MAX_POWER_DEFAULT 1
+int tx_guard_max_power(void);
+/* @pct 1..100: 0 done; anything else -1, nothing changed */
+int tx_guard_set_max_power(int pct);
+/* the saved byte as the setting: 1..100 as it is, anything else 1 % */
+int tx_guard_max_power_of(int saved);
+/* the ceiling in force, percent: the lower of the two above */
+int tx_guard_ceiling(void);
 /* by hand ("tx bias", expert): at most this above the radio's own bias */
 #define TX_GUARD_BIAS_MARGIN 0x10
-/* RF POWER @pct held to 0..TX_GUARD_POWER_MAX_PCT */
+/* RF POWER @pct held to 0..tx_guard_ceiling() */
 int tx_guard_power(int pct);
 /* the drive for @pct % on a group's table @t (8 points: MIN 1 5 10 25 50
  * 100 TUNE), straight lines between the points, MIN for 0 % (no ceiling) */
 uint8_t tx_guard_drive_of(const uint8_t *t, int pct);
 /* the drive to aim at: @by_hand (0..FF; -1 none) or @pct through @t,
- * never above the ceiling's drive on @t; MIN while folded back (SWR);
+ * never above the ceiling's (tx_guard_ceiling) drive on @t; MIN while folded back (SWR);
  * 0 with no table (@t 0) */
 uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand);
 /* the drive DAC one step from @now toward @target, as stock's (one step a

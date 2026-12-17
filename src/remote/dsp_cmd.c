@@ -104,6 +104,18 @@ static void status(void)
     }
 }
 
+/* raw words to the hardware that could key the transmitter ("dsp w",
+ * "dac", "f40", "f24", "tx sub", "tx subcmd"): the USB console, with SET >
+ * Function > Transmit ON (tx_guard_raw_ok) */
+static int raw_hw_ok(const char *what)
+{
+    if (tx_guard_raw_ok(remote_local()))
+        return 1;
+    say("%s: refused; %s\n", what, remote_local() ? "transmit is off (SET > Function > Transmit)"
+                                                 : "the USB console only");
+    return 0;
+}
+
 int cmd_dsp(int argc, char **argv)
 {
     const char *c = argv[0];
@@ -144,6 +156,8 @@ int cmd_dsp(int argc, char **argv)
     } else if (same_text(c, "tr")) {
         show_trace();                   /* the last load's, a mode change's too */
     } else if (same_text(c, "w") && argc > 1) {
+        if (!raw_hw_ok("dsp w"))
+            return CMD_OK;
         for (int i = 1; i < argc; i++) {
             int ok;
             uint32_t w = parse_number(argv[i], 16, &ok);
@@ -213,6 +227,8 @@ int cmd_dsp(int argc, char **argv)
 
         if (!ok || d < 1 || d > 2 || ch < 0 || ch > 14)
             return CMD_USAGE;
+        if (!raw_hw_ok("dsp dac"))
+            return CMD_OK;
         rf_dac(d == 1 ? RF_DAC1 : RF_DAC2, ch, (uint8_t)v);
         say("dac%d ch%d = %02x\n", d, ch, v);
     } else if ((same_text(c, "f40") && argc == 6) || (same_text(c, "f24") && argc == 4)) {
@@ -224,6 +240,8 @@ int cmd_dsp(int argc, char **argv)
             b[i - 1] = parse_number(argv[i], 16, &ok);
         if (!ok)
             return CMD_USAGE;
+        if (!raw_hw_ok(argc == 6 ? "dsp f40" : "dsp f24"))
+            return CMD_OK;
         rf_frame(argc == 6 ? RF_FRAME40 : RF_FRAME24, b);
         say("sent\n");
     } else if (same_text(c, "img")) {
@@ -272,9 +290,11 @@ int cmd_dsp(int argc, char **argv)
 /* "tx guard": the safeguards' state (drivers/tx_guard.h) */
 static void guard_state(void)
 {
+    say("transmit: %s (SET > Function > Transmit); Max TX Power %d%%, build cap %d%%: ceiling %d%% RF POWER\n",
+        tx_guard_enabled() ? "ON" : "OFF", tx_guard_max_power(), TX_GUARD_POWER_MAX_PCT, tx_guard_ceiling());
     say("guard: latched %s; drive %s; ceiling %d%% RF POWER; expert %s; PTT lock %s; TOT %d min; plan %s; region hold %s\n",
         tx_guard_latched() == TXG_OK ? "no" : tx_guard_why_text(tx_guard_latched()),
-        tx_guard_folded() ? "folded back to MIN" : "normal", TX_GUARD_POWER_MAX_PCT,
+        tx_guard_folded() ? "folded back to MIN" : "normal", tx_guard_ceiling(),
         tx_guard_expert() ? "on" : "off", tx_guard_ptt_lock() ? "on" : "off", tx_guard_tot_min(),
         tx_guard_region_name(tx_guard_region()),
         tx_guard_held() == TXG_HOLD_NONE ? "no" : tx_guard_held() == TXG_HOLD_WAIT ? "waiting" : "until power-off");
@@ -620,10 +640,12 @@ int cmd_tx(int argc, char **argv)
 
         if (!ok || sec < 1)
             return CMD_USAGE;
-        radio_tx_ask(sec, TXG_SRC_ASKED);
+        radio_tx_ask(sec, TXG_SRC_ASKED);   /* refused in radio.c while Transmit is OFF */
         for (int i = 0; i < 50 && !radio_tx.on; i++)
             delay_ms(10);
         say(radio_tx.on ? "transmitting, %d s\n" : "did not start (%d s asked)\n", sec);
+        if (!radio_tx.on && !tx_guard_enabled())
+            say("transmit is off: SET > Function > Transmit on the radio turns it on\n");
         return CMD_OK;
     } else if (argc >= 1 && same_text(argv[0], "off")) {
         radio_want_tx = 0;
@@ -653,7 +675,8 @@ int cmd_tx(int argc, char **argv)
         if (!ok || v < 0 || v > 100)
             return CMD_USAGE;
         if (v != tx_guard_power(v))
-            say("power %d%% asked: held at the ceiling, %d%% (TX_GUARD_POWER_MAX_PCT)\n", v, tx_guard_power(v));
+            say("power %d%% asked: held at the ceiling, %d%% (SET > Function > Max TX Power, build cap %d%%)\n",
+                v, tx_guard_power(v), TX_GUARD_POWER_MAX_PCT);
         radio_tx_power = tx_guard_power(v);
         radio_tx_drive = -1;            /* the drive from the power table */
     } else if (argc == 2 && same_text(argv[0], "level")) {
@@ -681,6 +704,8 @@ int cmd_tx(int argc, char **argv)
 
         if (!ok || v < 0 || v > 0xFF)
             return CMD_USAGE;
+        if (!raw_hw_ok("tx subcmd"))
+            return CMD_OK;
         radio_sub_cmd = v;
         for (int i = 0; i < 100 && radio_sub_cmd >= 0; i++)
             delay_ms(10);
@@ -692,6 +717,8 @@ int cmd_tx(int argc, char **argv)
         v = parse_number(argv[2], 16, &ok);
         if (!ok || v < 0 || v > 0xFF)
             return CMD_USAGE;
+        if (!raw_hw_ok("tx sub"))
+            return CMD_OK;
         radio_sub_val = v;
         radio_sub_reg = r;
         for (int i = 0; i < 100 && radio_sub_reg >= 0; i++)

@@ -183,6 +183,16 @@ struct settings {
      * default, none, as files before it (320 bytes) read. Byte 343 (AM,
      * which has no PBT) stays 0. Not valid: 0. */
     int8_t pbt[6];
+    /* SET > Function > Transmit (drivers/tx_guard.h, app/tx_enable.h):
+     * TXG_ENABLE_ON (1) ON; anything else OFF, the default. Every file
+     * saved before it is shorter than 345 bytes, so the byte is not there
+     * and reads 0: OFF; so does a reset (no file, the defaults) */
+    uint8_t tx_enable;
+    /* SET > Function > Max TX Power, percent 1..100; 0 (files before it,
+     * a reset) or out of range: 1 %, TX_GUARD_MAX_POWER_DEFAULT */
+    uint8_t tx_max_pct;
+    /* bytes 346..347: padding, named so files saved from now hold 0 there */
+    uint8_t pad346[2];
 };
 
 /* the remote task, once the card is open: the newer good file, or the

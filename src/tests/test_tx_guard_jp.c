@@ -5,6 +5,18 @@
 #include "lib.h"
 #include "../drivers/tx_guard.c"
 
+/* The tests here were written for transmit allowed: each fresh start
+ * also turns SET > Function > Transmit ON and Max TX Power to 100 %, so
+ * the build's ceiling (TX_GUARD_POWER_MAX_PCT) is the one in force.
+ * test_tx_enable.c checks the switch OFF and the 1 % default themselves. */
+static void init_transmit_on(void)
+{
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    tx_guard_set_max_power(100);
+}
+#define tx_guard_init init_transmit_on
+
 #define MHZ(x) ((uint32_t)((x) * 1000000.0 + 0.5))
 
 static int ok(uint32_t hz, int mode)

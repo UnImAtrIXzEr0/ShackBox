@@ -199,6 +199,36 @@ and on again with a short press.
 If Open705 was running last time, this does not apply: it switches off
 fully with or without cables, and the next short press starts it again.
 
+### Transmit starts OFF
+
+ShackBox starts with transmit turned **OFF**, after a fresh install and
+again whenever its settings are reset (no `SETTINGS.BIN` on the card, or
+one saved by an older version). While it is OFF nothing keys the radio:
+not the microphone's or a Bluetooth headset's PTT, the console's
+`tx on`, FT8 or any other feature (WSPR, CW, RTTY, APRS, the BBS and the
+digipeater too, as they come). The screen says "transmit is off"
+instead, and the console's raw register and DAC writes (`mw`, `dsp w`,
+`dsp dac`, `dsp f40`/`f24`, `tx sub`, `tx subcmd`) are refused.
+
+To transmit, turn it on at the radio: **SET > Function > Transmit**,
+touch the row so it reads ON. It is kept in the settings until you turn
+it OFF there again. The SWR trip, the heartbeat watchdog, the band plan,
+the time-out timer and the rest of docs/TX_WATCHDOG.md still hold.
+
+Next to it, **SET > Function > Max TX Power** is a ceiling on the output
+that no feature, console word or knob goes above, RF POWER included. It
+starts at **1 %**, just enough for an SDR on the bench to hear the signal
+and check its deviation and spectrum. Touch the row to raise it a step
+(1, 2, 5, 10, 25, 50, 100 %). Output above RF POWER 10 % is untested
+(power control and ALC are not finished and have not been checked with a
+power meter), so this build also holds every transmission to 10 %
+(`TX_GUARD_POWER_MAX_PCT`); the row then shows, for example, "50% (10%
+max)". Test into a dummy load first, and keep the SDR far enough away,
+or attenuated, that its front end is not overloaded.
+
+Through the beta (the first weeks after a release) Transmit stays OFF by
+default.
+
 ## 6. Updating Open705
 
 New versions only change files on the card. Copy them to `\IC-705`, or

@@ -2114,8 +2114,8 @@ static void tx_on(void)
     }
     delay_ms(5);
     tx_guard_beat();
-    if (tx_guard_latched() != TXG_OK)
-        return;                         /* forced off meanwhile: no bias (tx_poll ends it) */
+    if (tx_guard_latched() != TXG_OK || !tx_guard_enabled())
+        return;                         /* forced or switched off meanwhile: no bias (tx_poll ends it) */
     rf_dac(RF_DAC1, 1, tx_bias(band));
     tx_bias_of(band, &radio_tx.fidv, &radio_tx.didv);
     rf_dac(RF_DAC2, 0, radio_tx.fidv);  /* the PA's bias, last */
@@ -2425,7 +2425,15 @@ static int tx_poll(void)
         /* every keying path comes here. Both sets of checks hold, each
            can only refuse: the transmit path and SET > DV My Station
            (upstream's), then the band plan and the latches (tx_guard.h) */
-        if (want > 0 && !radio_tx.on && !tx_path_at(radio.hz)) {
+        if (want > 0 && !radio_tx.on && !tx_guard_enabled()) {
+            /* SET > Function > Transmit OFF: tx_guard says so first, for
+               every source, whatever else would refuse (its note is the
+               screen's "transmit is off") */
+            why = tx_guard_may_key(!by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
+                                   radio.hz, radio.mode, radio_tx_digital);
+            LOGW("TX refused: %s (%s %d)", tx_guard_why_text(why),
+                 !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
+        } else if (want > 0 && !radio_tx.on && !tx_path_at(radio.hz)) {
             radio_tx_refused = "200-400 MHz: receive only";
             radio_tx_refused_band = 1;
             radio_tx_refusals++;
@@ -2498,6 +2506,10 @@ static int tx_poll(void)
     }
     if (tx_open && !tx_cut)             /* by PTT: on while held */
         radio_tx.until = now + 1000u * TICKS_PER_MS;
+    if (!tx_guard_enabled() && !tx_cut) {  /* SET > Function > Transmit turned OFF meanwhile */
+        LOGW("TX cut: %s", tx_guard_why_text(TXG_TX_OFF));
+        tx_cut = 1;
+    }
     if (tx_guard_latched() == TXG_FAULT && !tx_cut) {
         LOGW("TX cut: forced off by the watchdog (no radio task heartbeat); latched: \"tx clear\"");
         tx_cut = 1;
