@@ -100,8 +100,21 @@ impl Ctx<'_> {
         Ok((t, self.f(t)?.0))
     }
 
-    fn finish(&self, aos: f64, los: f64, up_at_start: bool, up_at_end: bool) -> Result<Pass, Error> {
-        let (tca, top) = self.peak(aos, los)?;
+    /// `best` is the highest coarse sample in the pass: the peak is looked
+    /// for within one step of it, so a long low pass whose elevation is
+    /// not a single smooth hump still gets its highest point.
+    fn finish(&self, aos: f64, los: f64, best: f64, step: f64, up_at_start: bool, up_at_end: bool) -> Result<Pass, Error> {
+        let (mut tca, mut top) = self.peak((best - step).max(aos), (best + step).min(los))?;
+        // A pass cut by the window can peak right at its edge, which the
+        // golden-section search only approaches.
+        for (t, cut) in [(aos, up_at_start), (los, up_at_end)] {
+            if cut {
+                let v = self.f(t)?.0;
+                if v > top {
+                    (tca, top) = (t, v);
+                }
+            }
+        }
         Ok(Pass {
             aos,
             tca,
@@ -142,11 +155,16 @@ fn search(ctx: &Ctx, start: f64, end: f64, out: &mut [Pass], found: &mut usize) 
     let mut f0 = ctx.f(t0)?.0;
     let mut prev: Option<(f64, f64)> = None; // the sample before t0
     let mut aos: Option<(f64, bool)> = if f0 >= 0.0 { Some((start, true)) } else { None };
+    // Highest sample of the pass in progress: (time, value).
+    let mut best = (start, f0);
     while t0 < end {
         let t1 = (t0 + step).min(end);
         let f1 = ctx.f(t1)?.0;
         match aos {
-            None if f1 >= 0.0 => aos = Some((ctx.crossing(t0, t1, false)?, false)),
+            None if f1 >= 0.0 => {
+                aos = Some((ctx.crossing(t0, t1, false)?, false));
+                best = (t1, f1);
+            }
             None => {
                 // A short pass hidden between samples: t0 a local peak
                 // below the minimum but close to it.
@@ -156,7 +174,7 @@ fn search(ctx: &Ctx, start: f64, end: f64, out: &mut [Pass], found: &mut usize) 
                         if top >= 0.0 {
                             let a = ctx.crossing(tp, tm, false)?;
                             let l = ctx.crossing(tm, t1, true)?;
-                            if !push(ctx.finish(a, l, false, false)?, found) {
+                            if !push(ctx.finish(a, l, tm, step, false, false)?, found) {
                                 return Ok(());
                             }
                         }
@@ -166,18 +184,22 @@ fn search(ctx: &Ctx, start: f64, end: f64, out: &mut [Pass], found: &mut usize) 
             Some((a, up_start)) if f1 < 0.0 => {
                 let l = ctx.crossing(t0, t1, true)?;
                 aos = None;
-                if !push(ctx.finish(a, l, up_start, false)?, found) {
+                if !push(ctx.finish(a, l, best.0, step, up_start, false)?, found) {
                     return Ok(());
                 }
             }
-            Some(_) => {}
+            Some(_) => {
+                if f1 > best.1 {
+                    best = (t1, f1);
+                }
+            }
         }
         prev = Some((t0, f0));
         t0 = t1;
         f0 = f1;
     }
     if let Some((a, up_start)) = aos {
-        push(ctx.finish(a, end, up_start, true)?, found);
+        push(ctx.finish(a, end, best.0, step, up_start, true)?, found);
     }
     Ok(())
 }
