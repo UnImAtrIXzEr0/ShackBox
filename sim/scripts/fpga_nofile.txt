@@ -5,6 +5,7 @@
 utc 2026-12-16 16:49:00
 radio 14074000 USB
 wait 1000
+# SET (MENU's last tile), Function (its 2nd row), FPGA (row 18: after Instant Replay)
 ui key MENU
 wait 300
 ui touch 425 180
@@ -13,7 +14,7 @@ ui dial MAIN 4
 wait 300
 ui key MULTI_push
 wait 500
-ui dial MAIN 64
+ui dial MAIN 68
 wait 300
 ui key MULTI_push
 wait 500
