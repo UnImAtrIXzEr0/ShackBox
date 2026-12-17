@@ -136,6 +136,7 @@ dependencies = [
  "logbook",
  "mapfile",
  "marschat",
+ "navtex",
  "rtty",
  "sstv",
  "vara",

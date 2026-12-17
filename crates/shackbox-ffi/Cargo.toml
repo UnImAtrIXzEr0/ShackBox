@@ -22,6 +22,7 @@ logbook = { path = "../logbook" }
 antenna = { path = "../antenna" }
 bbs = { path = "../bbs" }
 rtty = { path = "../rtty" }
+navtex = { path = "../navtex" }
 hell = { path = "../hell" }
 detect = { path = "../detect" }
 audio = { path = "../audio" }
