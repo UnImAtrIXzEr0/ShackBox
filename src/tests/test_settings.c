@@ -736,6 +736,65 @@ static void test_transmit_off(void)
     CHECK_EQ(tx_guard_max_power(), 1);
 }
 
+/* the chip's watchdog (byte 349): every file saved before it, of every
+ * size a layout has had, even with 0xFF in every byte it holds, reads it
+ * off; so does no file at all. Byte 313 (tx_region; sd-log's first place
+ * for it) set does not turn it on. Byte 349 set does, and ON is saved and
+ * read back. */
+static void test_hw_wdt_off(void)
+{
+    static const int sizes[] = { 0, 4, 116, 272, 276, 280, 308, 312, 316, 320, 344, 348 };
+    struct settings s;
+    uint8_t old[352];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        for (int fill = 0; fill < 2; fill++) {
+            memset(old, fill ? 0xFF : 0, sizeof old);
+            put_file("SETTINGS.BIN", 300 + 2 * i + fill, old, sizes[i], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            if (s.hw_wdt)
+                printf("  a %d-byte file read the chip's watchdog %d\n", sizes[i], s.hw_wdt);
+            CHECK_EQ(s.hw_wdt, 0);
+        }
+    }
+    /* a 316-byte file with byte 313 set: the band plan, not the watchdog */
+    memset(old, 0, sizeof old);
+    old[313] = 1;
+    put_file("SETTINGS.BIN", 400, old, 316, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.tx_region, 1);
+    CHECK_EQ(s.hw_wdt, 0);
+    /* byte 349 set in a 352-byte file: on, and nothing round it */
+    memset(old, 0, sizeof old);
+    old[349] = 1;
+    put_file("SETTINGS.BIN", 401, old, 352, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.hw_wdt, 1);
+    CHECK_EQ(s.tx_region, 0);
+    CHECK_EQ(s.pad348_fpga | s.pad350[0] | s.pad350[1], 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+    /* a reset: no settings files, off; then ON saved and read back */
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.hw_wdt, 0);
+    s.hw_wdt = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.hw_wdt, 1);
+}
+
 int main(void)
 {
     make_card();
@@ -750,5 +809,7 @@ int main(void)
     test_copy();
     make_card();
     test_transmit_off();
+    make_card();
+    test_hw_wdt_off();
     return check_done("test_settings");
 }
