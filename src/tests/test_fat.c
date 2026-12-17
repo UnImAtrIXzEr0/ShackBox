@@ -856,6 +856,71 @@ static void test_entry_error(const char *file, const char *mkfs, int kbytes)
     CHECK(fsck(file));
 }
 
+/* An append as the card fails: the error, and the file as it was (its
+ * size, its data, its clusters), or, 0, the file appended to; never the
+ * size in the cache and another on the card, nor clusters lost.
+ * - The entry's write (the new size) fails: before, the change stayed to
+ *   be written by the next call: the append said failed was done after
+ *   all (written twice if the caller tried again).
+ * - A new cluster is marked used and then cannot be linked to the file
+ *   (a read error on the FAT sector of the file's last cluster): before,
+ *   it was lost (in no chain, not given back). */
+static void test_append_error(const char *file, const char *mkfs, int kbytes)
+{
+    uint32_t cluster, size, clusters, bytes, free0, last;
+    int r, hit = 0;
+
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    fat_size(&clusters, &bytes);
+    fill(8000, 3);
+    CHECK_EQ(fat_write(0, "LOG.TXT", data, 3000, DATE, 0), 0);
+    free0 = free_now();
+    host_card_fail_write(entry_sector(0, "LOG.TXT"), 1);
+    CHECK_EQ(fat_append(0, "LOG.TXT", data + 3000, 5000, DATE, 0), E_CARD);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    CHECK(holds("LOG.TXT", 3000));
+    CHECK_EQ(fat_write(0, "AFTER.TXT", data, 1000, DATE, 0), 0);
+    CHECK(holds("LOG.TXT", 3000));
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(holds("LOG.TXT", 3000));
+    CHECK_EQ(free_now(), free0 - clusters_of(1000, bytes));
+    CHECK_EQ(fat_append(0, "LOG.TXT", data + 3000, 5000, DATE, 0), 0);
+    CHECK(holds("LOG.TXT", 8000));
+    CHECK(fsck(file));
+
+    /* the read error at the nth read of the last cluster's FAT sector; the
+     * new clusters (from 1000) in another FAT sector */
+    for (uint32_t nth = 1; nth <= 4; nth++) {
+        CHECK(make_image(file, mkfs, kbytes));
+        CHECK_EQ(fat_mount(), 0);
+        hint = 2;                       /* the file at the start, as on a new card */
+        CHECK_EQ(fat_write(0, "LOG.TXT", data, 3000, DATE, 0), 0);
+        CHECK_EQ(fat_find_in(0, "LOG.TXT", 0, &cluster, &size), 0);
+        for (last = cluster; !next(last, &cluster) && cluster; last = cluster)
+            ;
+        hint = 1000;
+        CHECK(fat_sector_of(hint, 0) != fat_sector_of(last, 0));
+        cache_drop();
+        host_card_fail_read(fat_sector_of(last, 0), nth);
+        r = fat_append(0, "LOG.TXT", data + 3000, 5000, DATE, 0);
+        hit += host_card_read_failed();
+        host_card_fail_read(0, 0);
+        CHECK(r == 0 || r == E_CARD);
+        CHECK(holds("LOG.TXT", r ? 3000 : 8000));
+        CHECK_EQ(fat_write(0, "AFTER.TXT", data, 1000, DATE, 0), 0);
+        CHECK(fsck(file));
+        CHECK_EQ(fat_mount(), 0);
+        CHECK(holds("LOG.TXT", r ? 3000 : 8000));
+    }
+    CHECK(hit >= 2);                    /* as the file is followed, and as a new cluster is linked */
+}
+
 int main(void)
 {
     test_volume("card16.img", "mkfs.vfat -C -F 16", 32768, "FAT16");
@@ -873,5 +938,7 @@ int main(void)
     test_mkdir_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_entry_error("card16.img", "mkfs.vfat -C -F 16", 32768);
     test_entry_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_append_error("card16.img", "mkfs.vfat -C -F 16", 32768);
+    test_append_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     return check_done("test_fat");
 }
