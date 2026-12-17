@@ -21,7 +21,7 @@ SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
            lib/lib.c lib/json.c fs/fat.c tests/host/host.c \
            $(wildcard modes/*.c vocoder/*.c) rtos/settings.c remote/card.c \
-           drivers/keys.c drivers/dials.c drivers/passband.c drivers/tx_guard.c \
+           drivers/keys.c drivers/dials.c drivers/passband.c drivers/filpreset.c drivers/tx_guard.c \
            $(wildcard sim/*.c)
 LVGL_SRC := $(shell find $(LVGL)/src -name '*.c' 2>/dev/null)
 
