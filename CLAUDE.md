@@ -587,7 +587,10 @@ spot list passed a number to a %s; tools/test_tr_choice.py now checks every
 choice of two table strings used as one format). 206594 checks, 0 failed;
 RAM 174488 B free. Card: C:\open705\card-beta2-int6 (APP d22bb209). Pushed to
 master under firmware/ (d0af811). Not loaded yet (Bruce away from the
-radio 2026-12-17 midday). Being added: scanner, acars-page, fat-fix2.
+radio 2026-12-17 midday). Then scanner, acars-page and fat-fix2 merged
+(2fd50bc; 208651 checks, 0 failed; RAM 124136 B free; master 998864d):
+card C:\open705\card-beta2-int7 (APP 988e7773, BOOT bb18bd63) is the one
+to load.
 Build beta2-next only against the pinned library /root/sbx-pin (0d47b04):
 /root/sbx-sync's ARM .a was rebuilt from newer master (PSK/SAT/SSTV
 crates, about 26 KB more RAM).
