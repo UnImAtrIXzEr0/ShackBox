@@ -737,6 +737,79 @@ static void test_copy(void)
     CHECK_EQ(settings_held(), 0);
 }
 
+/* a card error once @name's entry is written, as its old clusters are
+ * given back (fat.c's E_NOTFREED) */
+static void fail_freeing(const char *name)
+{
+    char n83[11];
+    uint32_t lba;
+    int index, found;
+
+    name83(name, n83);
+    CHECK_EQ(dir_slot(ic705_dir, n83, &lba, &index, &found), 0);
+    CHECK(found);
+    host_card_fail_after(lba, 1);
+}
+
+/* that error saving: the file is written, so it is a save like any
+ * other (the newest file, its count), with a W line in the log; the
+ * delayed save does not say "not saved"; the copy too */
+static void test_not_freed(void)
+{
+    struct settings s;
+
+    restart();
+    settings_load();
+    CHECK_EQ(settings_save(), 0);       /* SETTINGS.BIN 1 */
+    CHECK_EQ(settings_save(), 0);       /* SETTINGS.BAK 2 */
+    settings_get(&s);
+    s.af = 55;
+    settings_set(&s);
+    fail_freeing(names[0]);
+    host_text_clear();
+    CHECK_EQ(settings_save(), 0);       /* SETTINGS.BIN 3, over 1 */
+    CHECK(host_card_failed());
+    CHECK(host_text_has("old space not freed; run a disk check"));
+    CHECK_EQ(from, 0);
+    CHECK_EQ(counts[0], 3);
+    CHECK(host_same(info(), "settings: SETTINGS.BIN, saved 3 times, started 1 times\n"));
+    CHECK_EQ(settings_save(), 0);       /* the next: over the older, BAK */
+    CHECK_EQ(from, 1);
+    CHECK_EQ(counts[1], 4);
+
+    /* the delayed save (fat.c's dirty is settings.c's here, both included:
+     * dir_slot first, then the change) */
+    fail_freeing(names[0]);
+    s.af = 66;
+    settings_set(&s);
+    host_text_clear();
+    host_rtos_ticks += 2 * SETTINGS_SAVE_DELAY_MS;
+    settings_poll();
+    CHECK(host_card_failed());
+    CHECK(!host_text_has("not saved"));
+    CHECK_EQ(from, 0);
+    CHECK_EQ(counts[0], 5);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.af, 66);
+    CHECK_EQ(from, 0);
+    CHECK_EQ(counts[0], 5);
+
+    CHECK_EQ(settings_copy_save(), 0);  /* SETBAK.BIN, then over it */
+    s.af = 77;
+    settings_set(&s);
+    fail_freeing(SETTINGS_COPY);
+    CHECK_EQ(settings_copy_save(), 0);
+    CHECK(host_card_failed());
+    s.af = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_copy_load(), 0);
+    settings_get(&s);
+    CHECK_EQ(s.af, 77);
+    host_card_fail_after(0, 0);
+}
+
 /* SET > Function > Transmit and Max TX Power (bytes 344, 345): every
  * file saved before them, of every size a layout has had (316, 320 and
  * 344 the layouts before rx_soft, fil_preset and Transmit), even with 0xFF
@@ -890,6 +963,8 @@ int main(void)
     test_delayed_save();
     make_card();
     test_copy();
+    make_card();
+    test_not_freed();
     make_card();
     test_transmit_off();
     make_card();
