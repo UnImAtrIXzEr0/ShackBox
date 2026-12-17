@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 1420 strings, 22207 bytes (the same text kept once) */
+/* 1430 strings, 22311 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1199,7 +1199,17 @@ const char lang_en_pool[] =
     "good %u  BCS failed %u  CPU %d.%d%%%s" "\0"
     "  receiving..." "\0"
     "  card error" "\0"
-    "%lu.%03lu MHz AM   %d kept   %u saved%s" "\0";
+    "%lu.%03lu MHz AM   %d kept   %u saved%s" "\0"
+    "FIELD DAY" "\0"
+    "RST + SERIAL" "\0"
+    "RST + STATE" "\0"
+    "RST + ZONE" "\0"
+    "GRID SQUARE" "\0"
+    "CLASS SECT" "\0"
+    "RST SERIAL" "\0"
+    "RST STATE" "\0"
+    "RST ZONE" "\0"
+    "GRID" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 18, 22, 28, 37, 42, 48, 53, 59,
@@ -1320,7 +1330,8 @@ const uint16_t lang_en_at[STR_N] = {
     21284, 21292, 21300, 21307, 21321, 21329, 21343, 21351, 21365, 21377, 21415, 21425,
     21496, 18200, 21531, 21542, 21555, 21578, 13740, 14408, 21619, 6385, 1018, 1014,
     21624, 21660, 17623, 21800, 21827, 21855, 21862, 21896, 21909, 21959, 21997, 22042,
-    22066, 22101, 22139, 22154, 22167,
+    22066, 22101, 22139, 22154, 22167, 22207, 22217, 22230, 22242, 22253, 22265, 22276,
+    22287, 22297, 22306,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -1502,5 +1513,6 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xc8de76a1, 0x33862b88, 0xa20587ac, 0x499578d6, 0x7118a0b2, 0xca977f2c, 0x13b0b478, 0x2bcd3264,
     0x654aa061, 0x87780ccd, 0x1ce8b509, 0x5a04d9bf, 0x3750652d, 0xdd495b27, 0x94892a63, 0xc63ce815,
     0x061f79e7, 0x4d9d88ac, 0x69740f88, 0x27dae64d, 0xc7911ca0, 0xc9e31321, 0x434c68c0, 0xe6939b5c,
-    0x54376038, 0x4d4160ea, 0x9c5592ef, 0x891c3498,
+    0x54376038, 0x4d4160ea, 0x9c5592ef, 0x891c3498, 0xaed05ee1, 0x5f4e4d9e, 0x8942a47f, 0x691f12f4,
+    0x76a3d170, 0xfa43a0e8, 0x42cd9a86, 0x8e596ab7, 0xc130f0ec, 0xa9f7222a,
 };
