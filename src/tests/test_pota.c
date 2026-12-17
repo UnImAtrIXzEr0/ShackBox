@@ -266,6 +266,13 @@ static void adif(void)
     CHECK_STR(field_of(rec, "SOTA_REF"), "G/LD-001");
     append(file, rec);
     CHECK_EQ(pota_adif_record(rec, 20, &d, "N9CALL"), -1);
+    {
+        struct pota_qso e = qso("N4CALL", 20261217, 145000, 145500000, "DMR", POTA_PROG_POTA, "US-1234");
+
+        CHECK(pota_adif_record(rec, sizeof rec, &e, "N9CALL") > 0);
+        CHECK_STR(field_of(rec, "MODE"), "DIGITALVOICE");
+        CHECK_STR(field_of(rec, "SUBMODE"), "DMR");
+    }
 
     /* read back: the same contacts */
     n = (int)strlen(file);

@@ -235,9 +235,10 @@ static void adif_mode(const char *mode, const char **m, const char **sub)
     if (same_text(mode, "FT4")) {
         *m = "MFSK";
         *sub = "FT4";
-    } else if (same_text(mode, "DSTAR")) {
-        *m = "DIGITALVOICE";
-        *sub = "DSTAR";
+    } else if (same_text(mode, "DSTAR") || same_text(mode, "DMR") || same_text(mode, "C4FM") ||
+               same_text(mode, "M17")) {
+        *m = "DIGITALVOICE";            /* ADIF 3.1.x: these are its submodes */
+        *sub = mode;
     }
 }
 
