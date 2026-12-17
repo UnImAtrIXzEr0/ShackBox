@@ -1106,8 +1106,31 @@ static void tx_warning(void)
     }
 }
 
+/* The filter chip (the layout's "filter_chip"; 0 none) and whether it
+ * shows a PBT shift: then its text is longer ("2.4k -1200"), so smaller
+ * and without the picture; -1 not set yet */
+static lv_obj_t *filter_chip;
+static const lv_font_t *chip_font;      /* the layout's for it */
+static int chip_shifted = -1;
+
+static void filter_chip_shifted(int on)
+{
+    const lv_font_t *font;
+
+    if (!filter_chip || on == chip_shifted)
+        return;
+    chip_shifted = on;
+    font = on ? &ui_font_semi_12 : chip_font;
+    lv_obj_set_style_text_font(filter_chip, font, 0);
+    lv_obj_set_style_pad_left(filter_chip, on ? 2 : 20, 0);
+    lv_obj_set_style_pad_right(filter_chip, on ? 2 : 0, 0);
+    lv_obj_set_style_pad_top(filter_chip,
+                             (lv_obj_get_height(filter_chip) - lv_font_get_line_height(font)) / 2, 0);
+    lv_obj_invalidate(filter_chip);
+}
+
 /* the filter chip's picture: a passband (a trapezoid) at its left, in
- * the chip's text colour */
+ * the chip's text colour; none with a PBT shift shown */
 static void draw_filter_icon(lv_event_t *e)
 {
     lv_obj_t *o = lv_event_get_target(e);
@@ -1116,6 +1139,8 @@ static void draw_filter_icon(lv_event_t *e)
     int x, y;
     static const int8_t pt[4][2] = { { 0, 9 }, { 4, 0 }, { 12, 0 }, { 16, 9 } };
 
+    if (chip_shifted > 0)
+        return;
     lv_obj_get_coords(o, &a);
     x = a.x1 + 8;
     y = (a.y1 + a.y2) / 2 - 4;
@@ -1663,7 +1688,17 @@ static void get(int bind, struct ui_value *v)
             v->enabled = false;
             break;
         }
-        /* its width: "2.4k" (the chip draws a passband before it) */
+        /* its width: "2.4k" (the chip draws a passband before it); with
+         * PBT moved, the shift after it, "2.4k +150" (filter_chip_shifted) */
+        if (bind == B_FILTER) {
+            static char t[20];
+            int shift = radio_pbt_ok(radio.mode) ? radio_pbt[radio.mode] : 0;
+
+            filp_text(t, sizeof t, filter_width(radio.mode, filter_now()), shift);
+            filter_chip_shifted(shift != 0);
+            v->text = t;
+            break;
+        }
         v->text = bw_text(filter_width(radio.mode, filter_now()));
         break;
     case B_KEY_AGC: {
@@ -1786,7 +1821,10 @@ static void setup_scope(void)
 
     ready_shown = -1;                   /* a new scope: its note again */
     freq_line = freq_zeros = freq_mark = 0;    /* the old screen's are gone */
-    if ((f = ui_layout_find("filter_chip"))) {     /* a passband before the width */
+    filter_chip = ui_layout_find("filter_chip");   /* a new screen's: its shift shown again */
+    chip_shifted = -1;
+    if ((f = filter_chip)) {            /* a passband before the width */
+        chip_font = lv_obj_get_style_text_font(f, 0);
         lv_obj_set_style_pad_left(f, 20, 0);
         lv_obj_add_event_cb(f, draw_filter_icon, LV_EVENT_DRAW_MAIN_END, 0);
     }
