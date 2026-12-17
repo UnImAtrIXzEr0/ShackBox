@@ -189,11 +189,11 @@ static void play_end(const char *why)
 static const char *refusal(void)
 {
     if (!store)
-        return "OFF (SET > Function > Instant Replay)";
+        return "OFF: SET > Function";
     if (radio_tx.on)
         return "not while transmitting";
     if (RADIO_MODE_DV(radio.mode))
-        return "not in the digital voice modes";
+        return "not in a DV mode";
     return 0;
 }
 
@@ -223,7 +223,7 @@ static void play_begin(void)
     rs.play_ms = 0;
     rs.play_total_ms = pl.total / (REPLAY_RATE / 1000);
     taskEXIT_CRITICAL();
-    rnote("Replay: playing %u s; SPEECH or EXIT stops", (unsigned)((pl.total + REPLAY_RATE / 2) / REPLAY_RATE));
+    rnote("Replay: playing %u s; EXIT stops", (unsigned)((pl.total + REPLAY_RATE / 2) / REPLAY_RATE));
 }
 
 /* the next CHUNK samples into @out: how many (fewer at the end, or where
@@ -284,7 +284,7 @@ void replay_poll(int setting)
 
     if (setting != have_setting) {
         if (playing)
-            play_end("stopped: the setting changed");
+            play_end("stopped: setting changed");
         playing = 0;
         if (!give_back()) {             /* else a save reads it: the next poll */
             have_setting = setting;
@@ -373,7 +373,7 @@ int replay_save(void)
 
     taskENTER_CRITICAL();
     if (!store)
-        why = "OFF (SET > Function > Instant Replay)";
+        why = "OFF: SET > Function";
     else if (rs.saving)
         why = "already saving";
     else if (!replay_ring_snap(&store->ring, &sv.next, &sv.last))

@@ -37,6 +37,7 @@
 #include "ft8_tx.h"
 #include "autoid_rx.h"
 #include "wifi.h"
+#include "replay.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 
 #define LAYOUT_FILE "LAYOUT.JSN"
@@ -396,6 +397,39 @@ static int cmd_filter(int argc, char **argv)
 
 /* "rds [clear]": WFM's RDS (modes/rds.c), what the station sends and how
  * the decoder does */
+/* instant replay (replay.h): play, stop, save as the SPEECH key does; its state */
+static int cmd_replay(int argc, char **argv)
+{
+    struct replay_status s;
+
+    if (argc > 1)
+        return CMD_USAGE;
+    if (argc == 1) {
+        if (same_text(argv[0], "play"))
+            replay_play();
+        else if (same_text(argv[0], "stop"))
+            replay_stop();
+        else if (same_text(argv[0], "save"))
+            replay_save();
+        else
+            return CMD_USAGE;
+    }
+    replay_status(&s);
+    if (s.seconds)
+        say("ON, %d s kept: %lu bytes of the heap; %lu ms heard\n", s.seconds, (unsigned long)s.bytes,
+            (unsigned long)s.heard_ms);
+    else if (s.refused)
+        say("refused: no room for %d s\n", s.refused);
+    else
+        say("OFF\n");
+    if (s.state == REPLAY_PLAYING)
+        say("playing: %lu of %lu ms\n", (unsigned long)s.play_ms, (unsigned long)s.play_total_ms);
+    if (s.saving)
+        say("saving\n");
+    say("%s\n", s.note[0] ? s.note : "-");
+    return CMD_OK;
+}
+
 static int cmd_rds(int argc, char **argv)
 {
     if (argc == 1 && same_text(argv[0], "clear")) {
@@ -495,6 +529,7 @@ const struct remote_command ui_commands[] = {
     { "ids", "[ID]", 0, "the ID database, " IDS_FILE ", or an ID in it (ids.c)", cmd_ids },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
+    { "replay", "[play|stop|save]", 0, "instant replay (SET > Function, the SPEECH key): play, stop or save the last seconds heard; its state (replay.c)", cmd_replay },
     { "hotspot", "", 0, "the receive-only D-STAR hotspot (MENU > DV GW): the link, the calls, its stack and the heap (hotspot.c)", cmd_hotspot },
     { "voc", "bench [N]|rx [clear]|frames [FIRST [N]]|play on|off|test|link [clear]", 1, "the vocoders on the ARM (all of them): bench, the frames received, the sound to the DSP, self-tests; the modes on the ARM (link) (voc_cmd.c)", cmd_voc },
 };
