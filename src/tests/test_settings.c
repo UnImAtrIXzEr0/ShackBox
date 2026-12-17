@@ -5,6 +5,8 @@
 #include "host.h"
 #include "../fs/fat.c"
 #include "../rtos/settings.c"
+#include "../drivers/tx_guard.c"
+#include "../app/tx_enable.c"
 
 static uint8_t image[16 << 20];         /* mkfs.vfat writes it, 16 MB */
 static uint8_t file[512] __attribute__((aligned(4)));
@@ -221,7 +223,11 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, ft8_bg), 312);
     CHECK_EQ((int)offsetof(struct settings, tx_region), 313);
     CHECK_EQ((int)offsetof(struct settings, pad314), 314);
-    CHECK_EQ((int)sizeof(struct settings), 316);
+    CHECK_EQ((int)offsetof(struct settings, pad316), 316);
+    CHECK_EQ((int)offsetof(struct settings, tx_enable), 344);
+    CHECK_EQ((int)offsetof(struct settings, tx_max_pct), 345);
+    CHECK_EQ((int)offsetof(struct settings, pad346), 346);
+    CHECK_EQ((int)sizeof(struct settings), 348);
     {
         uint8_t old[280];
         struct settings s;
@@ -426,6 +432,68 @@ static void test_copy(void)
     CHECK_EQ(settings_held(), 0);
 }
 
+/* SET > Function > Transmit and Max TX Power (bytes 344, 345): every
+ * file saved before them, of every size a layout has had (and the other
+ * branches' 316, 320 and 344), even with 0xFF in every byte it holds,
+ * reads Transmit OFF and 1 %; so does no file at all (a reset) */
+static void test_transmit_off(void)
+{
+    static const int sizes[] = { 0, 4, 116, 272, 276, 280, 308, 312, 316, 320, 344 };
+    struct settings s;
+    uint8_t old[348];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        for (int fill = 0; fill < 2; fill++) {
+            memset(old, fill ? 0xFF : 0, sizeof old);
+            put_file("SETTINGS.BIN", 200 + 2 * i + fill, old, sizes[i], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.tx_enable, 0);
+            CHECK_EQ(s.tx_max_pct, 0);
+            tx_guard_init();
+            tx_guard_set_enabled(1);        /* whatever was on before */
+            tx_guard_set_max_power(100);
+            tx_enable_load(&s);
+            if (tx_guard_enabled() || tx_guard_max_power() != 1)
+                printf("  a %d-byte file read Transmit %d, %d%%\n", sizes[i], tx_guard_enabled(), tx_guard_max_power());
+            CHECK_EQ(tx_guard_enabled(), 0);
+            CHECK_EQ(tx_guard_max_power(), 1);
+        }
+    }
+    /* a reset: no settings files, the defaults */
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    tx_guard_set_enabled(1);
+    tx_enable_load(&s);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    CHECK_EQ(tx_guard_max_power(), 1);
+    /* ON and 25 % saved and read back; then a damaged byte: OFF, 1 % */
+    s.tx_enable = TXG_ENABLE_ON;
+    s.tx_max_pct = 25;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    tx_enable_load(&s);
+    CHECK_EQ(tx_guard_enabled(), 1);
+    CHECK_EQ(tx_guard_max_power(), 25);
+    memset(old, 0, sizeof old);
+    old[344] = 2;
+    old[345] = 101;
+    put_file("SETTINGS.BIN", 900, old, 348, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    tx_enable_load(&s);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    CHECK_EQ(tx_guard_max_power(), 1);
+}
+
 int main(void)
 {
     make_card();
@@ -438,5 +506,7 @@ int main(void)
     test_delayed_save();
     make_card();
     test_copy();
+    make_card();
+    test_transmit_off();
     return check_done("test_settings");
 }

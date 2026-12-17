@@ -152,8 +152,23 @@ struct settings {
      * Japan's plan whatever this says. */
     uint8_t tx_region;
     /* bytes 314..315: padding, named so files saved from now hold 0 there;
-     * a field added later may use them */
+     * a field added later may use them (other branches: utc_auto 314,
+     * scope_labels 315) */
     uint8_t pad314[2];
+    /* bytes 316..343: kept for other branches' fields, so the layouts
+     * agree when they meet (rx_soft at 316 and its padding to 320, the
+     * filter presets and PBT at 320..343); 0 in files saved from here */
+    uint8_t pad316[28];
+    /* SET > Function > Transmit (drivers/tx_guard.h, app/tx_enable.h):
+     * TXG_ENABLE_ON (1) ON; anything else OFF, the default. Every file
+     * saved before it is shorter than 345 bytes, so the byte is not there
+     * and reads 0: OFF; so does a reset (no file, the defaults) */
+    uint8_t tx_enable;
+    /* SET > Function > Max TX Power, percent 1..100; 0 (files before it,
+     * a reset) or out of range: 1 %, TX_GUARD_MAX_POWER_DEFAULT */
+    uint8_t tx_max_pct;
+    /* bytes 346..347: padding, named so files saved from now hold 0 there */
+    uint8_t pad346[2];
 };
 
 /* the remote task, once the card is open: the newer good file, or the
