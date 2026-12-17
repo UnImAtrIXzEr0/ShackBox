@@ -40,6 +40,10 @@
 #define SCAN_FILE       "SCANNER.CSV"   /* scanner_file.c: SCAN > SCANNER's channel list, read only, private */
 #define SCAN_LOG        "SCANLOG.CSV"   /* scanner_log.c: what the scanner heard, private */
 #define SCAN_LOG_OLD    "SCANLOG1.CSV"  /* ... its older part */
+#define EMG_NETS_FILE   "EMNETS.CSV"    /* emg_card.c: MENU > DIGITAL > EMERGENCY's nets, the operator's; read only, private */
+#define EMG_BATT_FILE   "EMBATT.CSV"    /* emg_card.c: ... the battery's voltage table, the operator's; read only */
+#define EMG_LOG_FILE    "EMLOG.TXT"     /* emg_card.c: ... the net log, a line an entry, appended; private */
+#define EMG_ADIF_FILE   "EMLOG.ADI"     /* emg_card.c: ... the same entries as ADIF, appended; private */
 #define MPAD_FILE       "MPAD.CSV"      /* mpad.c */
 #define DTMF_FILE       "DTMF.CSV"      /* dtmf.c */
 #define HOME_FILE       "HOME.CSV"      /* home.c */

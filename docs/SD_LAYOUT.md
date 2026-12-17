@@ -96,7 +96,7 @@ These stay in `\IC-705`, read and written as before:
   `BOOT.BIN`;
 - the files you edit on a PC: `MEMORY.CSV`, `MPAD.CSV`, `DTMF.CSV`,
   `HOME.CSV`, `RPT.CSV`, `DMM.TXT`, `LAYOUT.JSN`, `LANG.TXT`
-  (`docs/LANGUAGES.md`), `CHIRP.CSV` (`docs/CHIRP.md`), `SCANNER.CSV` and the heard log `SCANLOG.CSV`, `SCANLOG1.CSV` (`docs/SCANNER.md`), `SAT\TLE.TXT` and `SATS.TXT`, and `CALLLOG.BIN`,
+  (`docs/LANGUAGES.md`), `CHIRP.CSV` (`docs/CHIRP.md`), `SCANNER.CSV` and the heard log `SCANLOG.CSV`, `SCANLOG1.CSV` (`docs/SCANNER.md`), emergency mode's `EMNETS.CSV` and `EMBATT.CSV` and its net log `EMLOG.TXT`, `EMLOG.ADI` (`docs/EMERGENCY_MODE.md`), `SAT\TLE.TXT` and `SATS.TXT`, and `CALLLOG.BIN`,
   `IDS.BIN`. `MEMORY.CSV`, `MPAD.CSV`,
   `DTMF.CSV` and `CALLLOG.BIN` are also written by the radio: read new,
   write new would leave the old copy on the card, stale, for you to edit
