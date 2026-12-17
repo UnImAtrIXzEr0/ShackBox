@@ -1,4 +1,6 @@
-//! C interface for SSTV Martin M1 / M2 (see `include/shackbox_sstv.h`).
+//! C interface for SSTV: Martin M1/M2, Scottie S1/S2/DX, Robot 36/72,
+//! PD90/120/180 (see `include/shackbox_sstv.h`). Receive starts with Martin
+//! only, as before; `sbx_sstv_rx_modes` lets the others in.
 //!
 //! Receive: 12 kHz audio in, callbacks out (start, line, end). Transmit:
 //! audio samples out, the picture asked for line by line through a callback.
@@ -7,7 +9,7 @@
 use core::cell::UnsafeCell;
 use core::mem::MaybeUninit;
 use core::ffi::c_int;
-use sstv::{Decoder, Encoder, Event, Image, Mode, LINE_BYTES};
+use sstv::{Decoder, Encoder, Event, Image, Mode};
 
 type StartCb = extern "C" fn(mode: c_int);
 type LineCb = extern "C" fn(y: c_int, rgb: *const u8);
@@ -34,8 +36,10 @@ fn st() -> &'static mut St {
     // SAFETY: single task, and the callbacks must not call back in.
     unsafe {
         if !*G.1.get() {
+            let mut dec = Decoder::new();
+            dec.set_modes(MARTIN_ONLY);
             (*G.0.get()).write(St {
-                dec: Decoder::new(),
+                dec,
                 enc: Encoder::new(),
                 on_start: None,
                 on_line: None,
@@ -48,12 +52,35 @@ fn st() -> &'static mut St {
     }
 }
 
+/// Receive modes at start: Martin M1 and M2 (codes 1, 2), so a caller
+/// written for 320 x 256 pictures only ever sees those.
+const MARTIN_ONLY: u16 = 0b11;
+
 fn mode_of(code: c_int) -> Option<Mode> {
-    match code {
-        1 => Some(Mode::M1),
-        2 => Some(Mode::M2),
-        _ => None,
-    }
+    u8::try_from(code).ok().and_then(Mode::from_code)
+}
+
+/// Choose which modes may start a received picture: bit `code - 1` for each
+/// (1 = M1, 2 = M2, 3 = S1, 4 = S2, 5 = SDX, 6 = Robot 36, 7 = Robot 72,
+/// 8 = PD90, 9 = PD120, 10 = PD180). At start only M1 and M2 are on.
+/// Returns the mask now in force (unknown bits dropped).
+#[no_mangle]
+pub extern "C" fn sbx_sstv_rx_modes(mask: u32) -> u32 {
+    let s = st();
+    s.dec.set_modes((mask & 0xffff) as u16);
+    u32::from(s.dec.modes())
+}
+
+/// Pixels in a line of `mode` (0 for an unknown mode).
+#[no_mangle]
+pub extern "C" fn sbx_sstv_width(mode: c_int) -> u32 {
+    mode_of(mode).map_or(0, |m| m.width() as u32)
+}
+
+/// Lines in a picture of `mode` (0 for an unknown mode).
+#[no_mangle]
+pub extern "C" fn sbx_sstv_height(mode: c_int) -> u32 {
+    mode_of(mode).map_or(0, |m| m.height() as u32)
 }
 
 /// Set the receive callbacks (any may be NULL). Does not reset a picture.
@@ -116,7 +143,7 @@ pub unsafe extern "C" fn sbx_sstv_rx_push(x: *const i16, n: u32) {
 
 struct Pic(Option<PicCb>);
 impl Image for Pic {
-    fn line(&mut self, y: usize, rgb: &mut [u8; LINE_BYTES]) {
+    fn line(&mut self, y: usize, rgb: &mut [u8]) {
         match self.0 {
             Some(f) => f(y as c_int, rgb.as_mut_ptr()),
             None => rgb.fill(0),
@@ -124,9 +151,10 @@ impl Image for Pic {
     }
 }
 
-/// Start sending a picture: `mode` 1 = Martin M1, 2 = M2; `rate` the sample
-/// rate wanted (8000..48000); `picture(y, rgb)` fills line y with 320 pixels
-/// of R, G, B (960 bytes) when asked. 1 if started, 0 if not.
+/// Start sending a picture: `mode` a code as in `sbx_sstv_rx_modes`; `rate`
+/// the sample rate wanted (8000..48000); `picture(y, rgb)` fills line y with
+/// `sbx_sstv_width(mode)` pixels of R, G, B (3 bytes each) when asked. 1 if
+/// started, 0 if not.
 #[no_mangle]
 pub extern "C" fn sbx_sstv_tx_start(mode: c_int, rate: u32, picture: Option<PicCb>) -> c_int {
     let (Some(m), Some(p)) = (mode_of(mode), picture) else {
@@ -186,7 +214,7 @@ mod tests {
     }
     extern "C" fn on_line(y: c_int, rgb: *const u8) {
         // SAFETY: the decoder passes 960 bytes.
-        let px = unsafe { core::slice::from_raw_parts(rgb, LINE_BYTES) };
+        let px = unsafe { core::slice::from_raw_parts(rgb, 960) };
         // The picture is a green ramp down the picture; allow the receiver's
         // small error but not a wrong line number.
         let want = y;
@@ -202,7 +230,7 @@ mod tests {
     }
     extern "C" fn picture(y: c_int, rgb: *mut u8) {
         // SAFETY: the encoder passes 960 bytes.
-        let px = unsafe { core::slice::from_raw_parts_mut(rgb, LINE_BYTES) };
+        let px = unsafe { core::slice::from_raw_parts_mut(rgb, 960) };
         for x in 0..320 {
             px[x * 3] = (x * 255 / 319) as u8;
             px[x * 3 + 1] = y as u8;
@@ -212,7 +240,8 @@ mod tests {
 
     #[test]
     fn a_picture_goes_out_and_comes_back_through_the_c_interface() {
-        assert_eq!(sbx_sstv_tx_start(9, 12_000, Some(picture)), 0, "unknown mode");
+        assert_eq!(sbx_sstv_tx_start(11, 12_000, Some(picture)), 0, "unknown mode");
+        assert_eq!(sbx_sstv_tx_start(0, 12_000, Some(picture)), 0, "unknown mode");
         assert_eq!(sbx_sstv_tx_start(2, 12_000, None), 0, "no picture callback");
         assert_eq!(sbx_sstv_seconds(2), Mode::M2.picture_seconds());
         assert_eq!(sbx_sstv_tx_start(2, 12_000, Some(picture)), 1);
@@ -239,5 +268,62 @@ mod tests {
         assert_eq!(sbx_sstv_rx_busy(), 0);
         // SAFETY: null is refused.
         assert_eq!(unsafe { sbx_sstv_tx_read(core::ptr::null_mut(), 4) }, 0);
+
+        // Robot 36 (code 6) is not received until it is enabled: a caller
+        // written for Martin's 320 x 256 never sees it.
+        let send = |mode: c_int| {
+            assert_eq!(sbx_sstv_tx_start(mode, 12_000, Some(picture)), 1);
+            let mut buf = [0i16; 512];
+            loop {
+                // SAFETY: buf is 512 samples.
+                let n = unsafe { sbx_sstv_tx_read(buf.as_mut_ptr(), 512) };
+                if n == 0 {
+                    break;
+                }
+                // SAFETY: n samples are valid.
+                unsafe { sbx_sstv_rx_push(buf.as_ptr(), n) };
+            }
+            // SAFETY: 600 samples.
+            unsafe { sbx_sstv_rx_push(tail.as_ptr(), 600) };
+        };
+        send(6);
+        assert_eq!(STARTS.load(Relaxed), 1, "Robot 36 must not start while only Martin is on");
+        assert_eq!(sbx_sstv_rx_modes(0xffff_ffff), 0x3ff, "unknown bits dropped");
+        sbx_sstv_rx_set(Some(r36_start), Some(r36_line), Some(r36_end));
+        send(6);
+        assert_eq!(R36.load(Relaxed), 1 + 240 * 2 + 4, "start, 240 good lines, end");
+        assert_eq!(sbx_sstv_rx_modes(0b11), 0b11);
+    }
+
+    static R36: AtomicU32 = AtomicU32::new(0);
+    extern "C" fn r36_start(mode: c_int) {
+        if mode == 6 {
+            R36.fetch_add(1, Relaxed);
+        }
+    }
+    extern "C" fn r36_line(y: c_int, rgb: *const u8) {
+        // SAFETY: the decoder passes 960 bytes for Robot 36.
+        let px = unsafe { core::slice::from_raw_parts(rgb, 960) };
+        // Green follows the line number (it went through Y, R-Y, B-Y).
+        if (0..240).contains(&y) && (i32::from(px[3 * 160 + 1]) - y).abs() <= 12 {
+            R36.fetch_add(2, Relaxed);
+        }
+    }
+    extern "C" fn r36_end(lost: c_int) {
+        if lost == 0 {
+            R36.fetch_add(4, Relaxed);
+        }
+    }
+
+    #[test]
+    fn sizes_and_times_of_every_mode() {
+        for code in 1..=10 {
+            assert!(sbx_sstv_seconds(code) > 30, "code {code}");
+            assert!(matches!(sbx_sstv_width(code), 320 | 640));
+            assert!((240..=496).contains(&sbx_sstv_height(code)));
+        }
+        assert_eq!((sbx_sstv_width(9), sbx_sstv_height(9)), (640, 496));
+        assert_eq!((sbx_sstv_width(6), sbx_sstv_height(6)), (320, 240));
+        assert_eq!((sbx_sstv_width(11), sbx_sstv_height(0), sbx_sstv_seconds(-1)), (0, 0, 0));
     }
 }
