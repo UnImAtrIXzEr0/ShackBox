@@ -1,10 +1,11 @@
 /* MENU > DIGITAL > SAT: see sat_ui.h. No doubles here (the LVGL task):
- * the sky plot's sines come from a table. */
+ * the sky plot's geometry is sat_sky.c's integers. */
 #include <string.h>
 #include "dig_ui.h"
 #include "popup.h"
 #include "sat_list.h"
 #include "sat_sgp4.h"
+#include "sat_sky.h"
 #include "sat_trk.h"
 #include "sat_ui.h"
 #include "theme.h"
@@ -27,38 +28,10 @@ static struct {
 } u;
 static struct sat_status s, shown;
 
-/* sin of 0..90 degrees x 10000 */
-static const int16_t sin_t[91] = {
-    0, 175, 349, 523, 698, 872, 1045, 1219, 1392, 1564, 1736, 1908, 2079, 2250, 2419, 2588, 2756, 2924,
-    3090, 3256, 3420, 3584, 3746, 3907, 4067, 4226, 4384, 4540, 4695, 4848, 5000, 5150, 5299, 5446, 5592,
-    5736, 5878, 6018, 6157, 6293, 6428, 6561, 6691, 6820, 6947, 7071, 7193, 7314, 7431, 7547, 7660, 7771,
-    7880, 7986, 8090, 8192, 8290, 8387, 8480, 8572, 8660, 8746, 8829, 8910, 8988, 9063, 9135, 9205, 9272,
-    9336, 9397, 9455, 9511, 9563, 9613, 9659, 9703, 9744, 9781, 9816, 9848, 9877, 9903, 9925, 9945, 9962,
-    9976, 9986, 9994, 9998, 10000,
-};
-
-static int isin(int d)
-{
-    d %= 360;
-    if (d < 0)
-        d += 360;
-    if (d <= 90)
-        return sin_t[d];
-    if (d <= 180)
-        return sin_t[180 - d];
-    if (d <= 270)
-        return -sin_t[d - 180];
-    return -sin_t[360 - d];
-}
-
-/* az, el (degrees) to the plot: the zenith in the middle */
+/* az, el (degrees) to the plot: the zenith in the middle (sat_sky.h) */
 static void sky_xy(const lv_area_t *a, int az, int el, int *x, int *y)
 {
-    int r = SKY_R * (90 - (el < 0 ? 0 : el)) / 90;
-    int cx = (a->x1 + a->x2) / 2, cy = (a->y1 + a->y2) / 2;
-
-    *x = cx + r * isin(az) / 10000;
-    *y = cy - r * isin(az + 90) / 10000;
+    sat_sky_xy((a->x1 + a->x2) / 2, (a->y1 + a->y2) / 2, SKY_R, az, el, x, y);
 }
 
 static void ring(lv_layer_t *layer, int cx, int cy, int r, uint32_t colour)
