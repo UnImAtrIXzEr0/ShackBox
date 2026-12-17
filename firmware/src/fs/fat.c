@@ -418,8 +418,14 @@ static int alloc(uint32_t prev, uint32_t *out)
             return r;
         if (e)
             continue;
-        if ((r = fat_set(c, eoc())) || (prev && (r = fat_set(prev, c))))
+        if ((r = fat_set(c, eoc())))
             return r;
+        if (prev && (r = fat_set(prev, c))) {
+            if (fat_set(c, 0))          /* not linked: given back (a failed write of it kept) */
+                log_write(LOG_WARN, "card", "a new cluster not freed; "
+                          "run a disk check (chkdsk /f, fsck.fat -a)");
+            return r;
+        }
         hint = c + 1;
         *out = c;
         return 0;
@@ -560,6 +566,23 @@ static int dir_slot(uint32_t dir, const char *n83, uint32_t *lba_out, int *index
     return have_free ? 0 : E_DIRFULL;
 }
 
+/* After the write of directory sector @lba, cached, failed: 1 if the card
+ * has it all the same (a write said failed may have been done), taken as
+ * written; 0 if not, the change dropped (the sector as the card has it,
+ * not written later); -1, the change dropped too, if the sector cannot be
+ * read: not known which the card has. */
+static int entry_written(uint32_t lba)
+{
+    int r = sd_read(lba, 1, vbuf);
+
+    if (!r && !memcmp(vbuf, sec, 512)) {
+        dirty = 0;
+        return 1;
+    }
+    dirty = cache_valid = 0;
+    return r ? -1 : 0;
+}
+
 /* the entry of @name in @dir points at the chain from @first, @size bytes
  * long; the file's old chain, if any, is given back (E_NOTFREED if that
  * fails: the entry is written). The chain is freed if the entry cannot be
@@ -601,23 +624,15 @@ static int set_entry(uint32_t dir, const char *name, uint32_t first, uint32_t si
     put16(e + 26, first);
     put32(e + 28, size);
     dirty = 1;
-    if ((r = write_back())) {
-        /* the card read: a write said failed may have been done */
-        int rr = sd_read(lba, 1, vbuf);
-
-        if (!rr && !memcmp(vbuf, sec, 512)) {
-            dirty = 0;                  /* it was: written */
-        } else {
-            dirty = cache_valid = 0;    /* not written: the sector as the card has it */
-            if (rr) {                   /* not known: the chain kept, not perhaps the file's */
-                log_write(LOG_WARN, "card", "a new file's space not freed; "
-                          "run a disk check (chkdsk /f, fsck.fat -a)");
-                return r;
-            }
-            if (first && old == first)
-                return r;               /* the chain is the file's own: kept */
-            goto fail;
+    if ((r = write_back()) && (found = entry_written(lba)) <= 0) {
+        if (found < 0) {                /* not known: the chain kept, perhaps the file's */
+            log_write(LOG_WARN, "card", "a new file's space not freed; "
+                      "run a disk check (chkdsk /f, fsck.fat -a)");
+            return r;
         }
+        if (first && old == first)
+            return r;                   /* the chain is the file's own: kept */
+        goto fail;
     }
     if (!old || old == first)
         return free_count_unknown() ? E_NOTFREED : 0;  /* FAT32: FSInfo */
@@ -709,7 +724,9 @@ int fat_write(uint32_t dir, const char *name, const uint8_t *data, uint32_t size
  * sector (write_run reads one sector back into its first), then the
  * entry's size. Power lost before the entry is written leaves the file
  * as it was, perhaps with clusters past its size. A failure gives the
- * new clusters back. */
+ * new clusters back, the file as it was; the entry's write failing too
+ * (dropped, not written later: see entry_written), unless the card has
+ * it after all (done) or cannot say (the clusters kept, a W line). */
 int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, uint16_t date,
                uint16_t time)
 {
@@ -785,8 +802,14 @@ int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, 
     put16(e + 26, first);
     put32(e + 28, pos);
     dirty = 1;
-    if ((r = write_back()))
-        return r;
+    if ((r = write_back()) && (found = entry_written(lba)) <= 0) {
+        if (found < 0) {                /* not known: the clusters kept, perhaps the file's */
+            log_write(LOG_WARN, "card", "a file's new size not known; "
+                      "run a disk check (chkdsk /f, fsck.fat -a)");
+            return r;
+        }
+        goto fail;                      /* the file as it was */
+    }
     if (grew && v.fsinfo_lba && !(r = read_sector(v.fsinfo_lba)) &&
         le32(sec) == 0x41615252u && le32(sec + 484) == 0x61417272u) {
         put32(sec + 488, 0xFFFFFFFFu);  /* free count: unknown */
@@ -796,17 +819,21 @@ int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, 
 
 fail:
     if (grew) {                         /* the clusters added: back */
+        int lost;
+
         if (old_last) {
             uint32_t added;
 
-            if (!next(old_last, &added) && added)
-                free_chain(added);
-            fat_set(old_last, eoc());
-        } else if (first) {
-            free_chain(first);
+            lost = next(old_last, &added) || (added && free_chain(added)) ||
+                   fat_set(old_last, eoc());
+        } else {
+            lost = free_chain(first);
         }
-        write_back();
+        if (lost)
+            log_write(LOG_WARN, "card", "appended space not freed; "
+                      "run a disk check (chkdsk /f, fsck.fat -a)");
     }
+    write_back();                       /* (alloc's cluster given back, too) */
     return r;
 }
 
