@@ -77,6 +77,7 @@ struct lang_load {
     uint32_t len, lineno, used;
     int over;                           /* the line is too long: skipped to its end */
     int good, bad, nul, start, refused;
+    int beyond;                         /* a string taken has a character the built-in fonts lack */
     char why[96];                       /* the first problem, for the log */
 };
 /* A file is read twice: with @mem 0, only counted (lang_end's answer and
@@ -92,6 +93,11 @@ void lang_feed(struct lang_load *l, const uint8_t *data, uint32_t n);
  * use; counted, nothing changes */
 int lang_end(struct lang_load *l);
 int lang_active(void);
+/* 1 if code point @cp is in every built-in text font (ui/fonts: printable
+ * ASCII and ° ± · ← → ▲ ▼ ◀ ▶; tools/test_lang_font.py checks this list
+ * against the fonts). A translation with other characters needs the
+ * card's font (ui/lang_font.h, app/lang_card.c): l->beyond. */
+int lang_builtin(uint32_t cp);
 void lang_forget(void);                 /* tests only: back to English */
 
 #endif
