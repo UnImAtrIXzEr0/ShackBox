@@ -787,6 +787,13 @@ Licensing and release:
   (black box), never their code.
   Writes from the PC never change the transmit switch, power cap or band
   limits.
+  Research (2026-12-17): CHIRP does NOT support the IC-705 (its request
+  #8431 for a CI-V driver is blocked; a duplicate was rejected 2025-11),
+  so this fills a real gap. CHIRP CSV header: Location,Name,Frequency,
+  Duplex,Offset,Tone,rToneFreq,cToneFreq,DtcsCode,DtcsPolarity,RxDtcsCode,
+  CrossMode,Mode,TStep,Skip,Power,Comment,URCALL,RPT1CALL,RPT2CALL,DVCODE
+  (Location first, others by name). The IC-705's own memory CSV columns
+  are not published: export one from the bench radio as the fixture.
 - Scanner mode for public safety listening (added 2026-12-17, Bruce's
   request): receive only. The 705 receives 30-200 MHz and 400-470 MHz, so
   VHF high (150-174) and UHF (450-470) systems are in reach; 700/800 MHz
@@ -824,6 +831,14 @@ Licensing and release:
   listening to or keeping airband data is restricted; say so in the docs.
   Later, maybe: VDL Mode 2 (D8PSK, 25 kHz wide) needs a wider IQ path than
   the audio, so it waits for DSP work.
+  Research (2026-12-17, scratchpad report, not in the repo): 2400 bit/s
+  MSK, 1200/2400 Hz tones, NRZI, 7-bit ASCII + odd parity LSB first;
+  check value believed CRC-16/KERMIT (0x8408 reflected, start 0): to be
+  confirmed on a recording. Test file: Wikimedia Commons Acars_sample.ogg
+  (public domain; decodes to a known registration/flight/label). Position
+  text in labels H1/20 (e.g. POS N43312W123174), units unconfirmed.
+  Listening: allowed in the US; an offence in the UK (WTA s.48) and
+  Germany; Japan forbids divulging or using it. Docs must say so.
 - More digital voice modes (added 2026-12-17, Bruce's request). Today
   beta.2 has Open705's D-STAR, DMR, YSF, P25, NXDN and M17 (receive and
   low-power transmit, not yet re-tested on a ShackBox build). Add:
@@ -937,7 +952,8 @@ Licensing and release:
   until SET > Function > TX on Test FPGA is confirmed on the radio, reset
   at every start. Being merged into beta2. NOT radio-tested.
 
-- Icom firmware 1.41 (added 2026-12-16, Bruce): Icom Japan published
+- Icom firmware 1.41 (added 2026-12-16, Bruce): E 1.41 exists (Icom global site,
+  705E141.dat, 2026-12-04; Icom America still shows 1.40 on 2026-12-17). Icom Japan published
   705J141 on 2026-12-04 (clock backup control, D-STAR picture grid, fixes);
   check for E 1.41, compare 1.40 and 1.41, and teach shackbox-setup, the
   hook and release.py the new version (setup refuses unknown versions
