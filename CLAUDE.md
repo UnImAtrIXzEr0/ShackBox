@@ -493,10 +493,17 @@ or CLAUDE.md (no conflicts with this session). Started 2026-12-17:
   sstv crate; then `cloud/contest`: Cabrillo export, contest and Field Day
   scoring in the logbook crate.
 Each branch ends with docs/cloud/<branch>.md: what was built, what was
-tested, what was not. Feature freeze for the weekend's transmit tests:
-do NOT merge these into master until after the weekend bench session;
-then this session reviews, merges one at a time, wires them into the
-firmware and moves the items to In progress / Added on the site.
+tested, what was not.
+TIMING (Bruce, 2026-12-17 07:42, changed): he wants these MERGED before
+Friday's transmit tests, and all building stops tonight (feature freeze).
+Cloud sessions: get each branch to a finished, fully tested state and push
+it by 18:00 ET today (23:00 UTC); a half-done item is cut back to what
+passes, or left out and listed as not done, never pushed half-working.
+This (local) session: tonight, before the freeze, review each pushed cloud/*
+branch, run the full tests, and merge them into master one at a time
+(library crates only; wiring into the firmware and the site status can wait
+until after the weekend). Anything not ready by the freeze waits until
+after the weekend bench session.
 Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
