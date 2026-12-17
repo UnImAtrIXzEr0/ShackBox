@@ -26,6 +26,7 @@
 #include "lcd.h"
 #include "lib.h"
 #include "log.h"
+#include "log_card.h"
 #include "menu_ui.h"
 #include "lv_port.h"
 #include "power.h"
@@ -327,6 +328,7 @@ static void info(void)
     say("LVGL: the whole screen in %lu us; %lu rounds, the slowest %lu ms, %lu ms copying to the LCD\n",
         stats.first_us, stats.frames, stats.worst_ms, stats.flush_ms);
     eebackup_info();                    /* the EEPROM backup this boot (eebackup.h) */
+    log_card_info();                    /* the log on the card (log_card.h) */
 }
 
 /* --------------------------------------------------------------- power */
@@ -348,6 +350,8 @@ void app_switch_off(void)
         dtmf_flush();                   /* ... or a DTMF channel */
         rec_flush();                    /* a recording: ended and kept */
         pic_flush();                    /* a D-STAR capture: the same */
+        log_write(LOG_INFO, "power", "switching off");
+        log_card_save_all(2000);        /* the log's last lines (log_card.h) */
     }
     for (int i = 0; i < LCD_W * LCD_H; i++)
         FB[i] = 0;
@@ -368,6 +372,7 @@ void app_leaving(void)
     dtmf_flush();
     rec_flush();
     pic_flush();
+    log_card_save_all(2000);            /* the log's last lines (log_card.h) */
 }
 
 static void power_task(void *arg)
@@ -522,6 +527,7 @@ static void card_ready(void)
 /* the remote task's turn, as the card's owner: ID lookups, the RX HISTORY */
 static void card_poll(void)
 {
+    log_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* the log to the card (log_card.h) */
     ids_poll();
     call_log_poll();
     wifi_file_poll();

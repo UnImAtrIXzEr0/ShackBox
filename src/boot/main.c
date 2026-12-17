@@ -29,6 +29,7 @@
 #include "fat.h"
 #include "lcd.h"
 #include "log.h"
+#include "log_card.h"
 #include "power.h"
 #include "remote.h"
 #include "sd.h"
@@ -38,6 +39,7 @@
 #define WAIT_OPEN       (2 * TICKS_PER_SEC)
 #define CABLE_SETTLE    (10 * TICKS_PER_MS)
 #define AUTO_RUN        (500 * TICKS_PER_MS)  /* ic705_update.py sends at once */
+#define LOG_SAVE_MS     3000            /* the card log at the start, at most (log_card.h) */
 
 static struct {                         /* ms from power-on, 0: not yet */
     uint32_t configured, opened;
@@ -243,6 +245,11 @@ int main(void)
     remote_init(&remote);
     sd_adopt();                         /* SDHI0 as the hook left it */
     card_open();
+    /* the lines of the run before that never reached the card (a hang,
+     * the watchdog, a crash, the chip's reset): there now, before a
+     * battery pull can take them; bounded, and a card error only stops
+     * the card log (log_card.h) */
+    log_card_save_all(LOG_SAVE_MS);
 
     for (uint32_t t = ticks(); ticks() - t < CABLE_SETTLE;)
         usb_poll();                     /* the cable, its VBUS input settled */
