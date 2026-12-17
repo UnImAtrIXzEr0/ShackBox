@@ -237,6 +237,20 @@ static void test_volume(const char *file, const char *mkfs, int kbytes, const ch
         CHECK(holds_in(d, "WHOLE.BIN", 3 * bytes + 5));
         CHECK(fsck(file));
 
+        /* renamed (a log's rotation): the data under the new name, the
+         * old gone, no cluster moved or lost; refused onto a file there
+         * already and from a file not there */
+        free1 = free_now();
+        CHECK_EQ(fat_rename(d, "WHOLE.BIN", "WHOLE1.BIN"), 0);
+        CHECK_EQ(fat_find_in(d, "WHOLE.BIN", 0, &f, &size), E_NOFILE);
+        CHECK(holds_in(d, "WHOLE1.BIN", 3 * bytes + 5));
+        CHECK_EQ(free_now(), free1);
+        CHECK_EQ(fat_rename(d, "WHOLE1.BIN", "EMPTY.CSV"), E_UNUSABLE);
+        CHECK(holds_in(d, "WHOLE1.BIN", 3 * bytes + 5));
+        CHECK_EQ(fat_rename(d, "NONE.BIN", "OTHER.BIN"), E_NOFILE);
+        CHECK_EQ(fat_rename(d, "WHOLE1.BIN", "WHOLE.BIN"), 0);
+        CHECK(fsck(file));
+
         /* and after mounting afresh */
         CHECK_EQ(fat_mount(), 0);
         CHECK(holds_in(d, "WHOLE.BIN", 3 * bytes + 5));

@@ -586,6 +586,35 @@ int fat_delete(uint32_t dir, const char *name)
     return write_back();
 }
 
+/* Rename: the entry's 8.3 name rewritten in place; a long name just
+ * before it in the same sector is marked free (it would no longer match). */
+int fat_rename(uint32_t dir, const char *from, const char *to)
+{
+    char old83[11], new83[11];
+    uint32_t lba;
+    int index, found, r;
+    uint8_t *e;
+
+    name83(from, old83);
+    name83(to, new83);
+    if ((r = dir_slot(dir, new83, &lba, &index, &found)))
+        return r;
+    if (found)
+        return E_UNUSABLE;
+    if ((r = dir_slot(dir, old83, &lba, &index, &found)))
+        return r;
+    if (!found)
+        return E_NOFILE;
+    if ((r = read_sector(lba)))
+        return r;
+    e = sec + 32 * index;
+    memcpy(e, new83, 11);
+    for (int i = index - 1; i >= 0 && (sec[32 * i + 11] & 0x0F) == 0x0F; i--)
+        sec[32 * i] = 0xE5;             /* its long name */
+    dirty = 1;
+    return write_back();
+}
+
 int fat_write(uint32_t dir, const char *name, const uint8_t *data, uint32_t size,
               uint16_t date, uint16_t time)
 {

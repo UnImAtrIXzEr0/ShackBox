@@ -22,6 +22,10 @@ int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, 
                uint16_t time);
 /* Delete file @name from @dir; E_NOFILE if there is none. */
 int fat_delete(uint32_t dir, const char *name);
+/* File @from in @dir renamed @to (8.3), its data where they are: one
+ * sector written, so a power cut leaves the old name or the new. E_NOFILE
+ * if there is no @from, E_UNUSABLE if a file @to is there already. */
+int fat_rename(uint32_t dir, const char *from, const char *to);
 /* Directory @name in @dir: made (one cluster; it holds what fits in it),
  * or found if there is one; its first cluster into *@cluster. E_UNUSABLE
  * if a file has the name. */
