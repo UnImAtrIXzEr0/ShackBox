@@ -387,6 +387,7 @@ def main():
                    "IC-705/SETTINGS.BIN": b"set", "IC-705/SETTINGS.BAK": b"setb", "IC-705/WIFI.TXT": b"SSID=x",
                    "IC-705/RADIO.LOG": b"log", "IC-705/LOG.TXT": b"0.001 I boot\n", "IC-705/LOG2.TXT": b"old\n", "IC-705/DMM/0001.CSV": b"1,2", "IC-705/N0CALL.ADI": b"<eor>",
                    "IC-705/REC/0001.WAV": b"RIFF", "IC-705/NAVTEX/OA01.TXT": b"ZCZC OA01", "IC-705/POTA/SPOTQ.TXT": b"POTA XX-0001",
+                   "IC-705/FOX/FOX0001.CSV": b"time,lat,lon",
                    "IC-705/SAT/TLE.TXT": b"ISS", "IC-705/SAT/SATS.TXT": b"25544",
                    "SHACKBOX/RECORD/REC00001.WAV": b"RIFF", "SHACKBOX/SSTV/SSTV0001.BMP": b"BM",
                    "SHACKBOX/BBS/MSG00001.TXT": b"# mail", "SHACKBOX/PICTURE/RAW00001.BIN": b"raw",
