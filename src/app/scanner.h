@@ -213,6 +213,11 @@ void scanner_saved_get(const struct scanner *s, struct scanner_saved *out);
  * scanner_start), each part only if its signature is the list's; bits
  * for channels or groups the list has not are not used: SCNR_SAVED_* */
 int scanner_saved_apply(struct scanner *s, const struct scanner_saved *in);
+/* where the settings keep it (settings.h scan_*): out of them, into them
+ * (nothing else in @set changed) */
+struct settings;
+void scanner_saved_load(struct scanner_saved *sv, const struct settings *set);
+void scanner_saved_store(struct settings *set, const struct scanner_saved *sv);
 
 /* ---- the heard log ---- */
 struct scanner_heard {
