@@ -88,3 +88,11 @@ the nearest search could move to `crates/repeaters` later.
 - Terminal/AP mode and the rest of the D-STAR gateway side are not here.
 - Transmit stays the firmware's, behind its transmit switch, power cap,
   SWR trip and watchdog.
+
+## Not reached this run
+
+- Item 5 of this session's list (a PC-testable piece of USB audio or
+  D-STAR Terminal/AP mode framing) was not started: Terminal/AP mode runs
+  Icom's own gateway protocol, for which no public specification was
+  found in the time left, and nothing half-done is pushed. For the next
+  cloud run.
