@@ -11,6 +11,7 @@
 #include "settings.h"
 #include "splash.h"
 #include "sstv_pic.h"
+#include "sd_paths.h"
 
 #undef LOG_TAG
 #define LOG_TAG "splash"
@@ -63,7 +64,7 @@ static int read_into(uint32_t cluster, uint32_t size, uint16_t *px, struct sstv_
 void splash_load(void)
 {
     struct settings set;
-    uint32_t cluster, size, need;
+    uint32_t dir, cluster, size, need;
     int max;
     uint16_t *px;
     struct sstv_rd *rd;
@@ -71,8 +72,8 @@ void splash_load(void)
     uint8_t *buf;
 
     settings_get(&set);
-    if (set.splash_off || !ic705_dir || fat_find_in(ic705_dir, SPLASH_NAME, 0, &cluster, &size))
-        return;                         /* OFF, or no file: nothing to say */
+    if (set.splash_off || !ic705_dir || sdp_find(SDP_SPLASH, SPLASH_NAME, &dir, &cluster, &size))
+        return;                         /* OFF, or no file (\SHACKBOX\SPLASH, else \IC-705): nothing to say */
     if (size < 54 || size > SPLASH_MAX_FILE) {
         LOGW(SPLASH_NAME ": %lu bytes, not a %d x %d BMP: not shown", (unsigned long)size, SPLASH_W, SPLASH_H);
         return;

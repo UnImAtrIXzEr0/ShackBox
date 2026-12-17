@@ -8,6 +8,7 @@
 #include "log.h"
 #include "remote.h"
 #include "world_file.h"
+#include "sd_paths.h"
 
 static uint8_t *px;                     /* the remote task's to make and free */
 static struct wmap_info info;
@@ -52,7 +53,7 @@ const char *world_file_note(void)
 
 static int load(void)
 {
-    uint32_t cluster, size, room;
+    uint32_t dir, cluster, size, room;
     uint8_t *file;
     int r;
 
@@ -61,7 +62,7 @@ static int load(void)
         return WF_NOCARD;
     if (!ic705_dir)
         return WF_NOCARD;
-    if (fat_find_in(ic705_dir, WMAP_FILE, 0, &cluster, &size))
+    if (sdp_find(SDP_MAPS, WMAP_FILE, &dir, &cluster, &size))      /* \SHACKBOX\MAPS, else \IC-705 */
         return WF_NOFILE;
     if (size > WMAP_MAX) {
         LOGW("%s: %lu bytes, past %d", WMAP_FILE, (unsigned long)size, WMAP_MAX);
