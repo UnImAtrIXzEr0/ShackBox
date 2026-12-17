@@ -755,6 +755,18 @@ Licensing and release:
   path (25 kHz channel).
   (4) Hotspot digital voice for DMR, YSF, P25, NXDN and M17, and hotspot
   transmit: already part of "MMDVM and the hotspot" above.
+  (5) Cross-mode (added 2026-12-17, Bruce): the radio on one mode talking
+  to a network or reflector on another (e.g. DMR on the radio to a YSF
+  room, D-STAR to DMR). Easy pairs share a voice codec and need only
+  reframing: DMR, YSF DN, NXDN and dPMR all use AMBE+2; YSF VW and P25
+  share IMBE. Pairs with different codecs (D-STAR's AMBE, M17's Codec2,
+  P25/IMBE against AMBE+2) need a full decode and re-encode on the ARM:
+  measure CPU time and the delay, and expect some audio loss. Also needed:
+  mapping calls and IDs (DMR ID <-> callsign, from IDS.BIN), talk group
+  or room choice, and each network's cross-mode rules (some forbid or
+  restrict it). The MMDVM cross-mode tools (DMR2YSF and the like) are GPL:
+  ideas and protocol documents only, never their code. Transmit to the
+  network side is behind the same switch, cap and watchdog.
   Everything that keys goes through the transmit switch, power cap and
   watchdog. Add each to shackbox.app once tested on the radio.
 
