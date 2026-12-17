@@ -80,6 +80,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fdnet"
+version = "0.1.0"
+dependencies = [
+ "logbook",
+]
+
+[[package]]
 name = "ft8"
 version = "0.1.0"
 dependencies = [
@@ -106,6 +113,21 @@ version = "0.1.0"
 dependencies = [
  "aprs",
  "fx25",
+]
+
+[[package]]
+name = "jt65"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "jt9"
+version = "0.1.0"
+dependencies = [
+ "jt65",
+ "libm",
 ]
 
 [[package]]
@@ -191,10 +213,13 @@ dependencies = [
  "cw",
  "detect",
  "emergency",
+ "fdnet",
  "ft8",
  "fx25",
  "hell",
  "il2p",
+ "jt65",
+ "jt9",
  "libm",
  "logbook",
  "mapfile",
