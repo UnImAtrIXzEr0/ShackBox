@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 294 strings, 3231 bytes (the same text kept once) */
+/* 492 strings, 6007 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -255,7 +255,182 @@ const char lang_en_pool[] =
     "NOTCH" "\0"
     "CALL" "\0"
     "HISTORY" "\0"
-    "DSP starting ..." "\0";
+    "DSP starting ..." "\0"
+    "Unknown" "\0"
+    "USB port" "\0"
+    "1 A charger" "\0"
+    "1.5 A charger" "\0"
+    "2 A charger" "\0"
+    "2.8 A source" "\0"
+    "Charging (Power ON)" "\0"
+    "State" "\0"
+    "Charge" "\0"
+    "Discharge" "\0"
+    "Source" "\0"
+    "Source Kind" "\0"
+    "The charger does not answer" "\0"
+    "On battery: no source" "\0"
+    "Not charging: OFF" "\0"
+    "Charging (fast)" "\0"
+    "Charging (pre-charge)" "\0"
+    "Not charging: full, or waiting" "\0"
+    "%d mA  (set %d mA)" "\0"
+    "  (at its limit)" "\0"
+    "none" "\0"
+    "SPK" "\0"
+    "HEADSET" "\0"
+    "BOTH" "\0"
+    "the headset" "\0"
+    "Not a headset: nothing to connect" "\0"
+    "Connected already:\n%s" "\0"
+    "%s picked:\nBluetooth is OFF" "\0"
+    "Connecting %s..." "\0"
+    "Pairing: not yet\n(pair in stock firmware)" "\0"
+    "Bluetooth" "\0"
+    "Status" "\0"
+    "AF Output" "\0"
+    "Paired (touch the headset to use)" "\0"
+    "New devices: pair them in stock firmware for now" "\0"
+    "Off" "\0"
+    "Starting..." "\0"
+    "Connected: %s%s" "\0"
+    ", audio on" "\0"
+    "Looking for %s" "\0"
+    "Nothing paired" "\0"
+    "Paired %d-%d of %d (MAIN dial: more)" "\0"
+    "(no name)" "\0"
+    "headset" "\0"
+    "data" "\0"
+    "CI-V" "\0"
+    "not yet: no CI-V in Open705" "\0"
+    "USB Audio/MOD" "\0"
+    "not yet: no USB audio" "\0"
+    "Phones Level" "\0"
+    "External Keypad" "\0"
+    "USB Port" "\0"
+    "Serial console (CDC-ACM)" "\0"
+    "USB Status" "\0"
+    "USB Traffic" "\0"
+    "choose it in SET > Bluetooth Set" "\0"
+    "15min" "\0"
+    "30min" "\0"
+    "60min" "\0"
+    "Display Type" "\0"
+    "Meter Peak Hold" "\0"
+    "Opening Msg." "\0"
+    "Backlight: at 100%" "\0"
+    "Backlight: at 0%" "\0"
+    "LCD Backlight" "\0"
+    "Screen Saver" "\0"
+    "Start screen" "\0"
+    "Now: %d%% (PWM %u), light sensor %u" "\0"
+    "Open705" "\0"
+    "Radio FW" "\0"
+    "Region" "\0"
+    "DSP" "\0"
+    "SD card" "\0"
+    "Uptime" "\0"
+    "Memory" "\0"
+    "not read yet" "\0"
+    "Touch Cal.\nnot yet" "\0"
+    "Clone\nnot yet" "\0"
+    "Reset\nnot yet" "\0"
+    "%s / %s, from the %s" "\0"
+    "card" "\0"
+    "flash" "\0"
+    "%s; started %lu times" "\0"
+    "not open" "\0"
+    "%u bytes of heap free, %lu tasks" "\0"
+    "Refresh" "\0"
+    "Save copy" "\0"
+    "Load copy" "\0"
+    "Speed test" "\0"
+    "Sure? Load" "\0"
+    "Card" "\0"
+    "Volume" "\0"
+    "Free" "\0"
+    "Cluster" "\0"
+    "Write" "\0"
+    "Read" "\0"
+    "%s is not a settings file: left alone" "\0"
+    "No %s yet: Save copy makes it" "\0"
+    "%s loaded: switch off and on to use it" "\0"
+    "Settings saved to %s" "\0"
+    "Speed test done: data checked, no file left" "\0"
+    "No card" "\0"
+    "counting %d%%" "\0"
+    "GPS: no fix yet" "\0"
+    "Grid: the GPS's saved" "\0"
+    "A call: 3-11 of A-Z 0-9 /" "\0"
+    "A grid: AA00 to RR99" "\0"
+    "My Call: 3-11 letters, digits, '/'" "\0"
+    "Grid: AA00 .. RR99 (or 6: FN31PR)" "\0"
+    "My Call" "\0"
+    "EDIT" "\0"
+    "Grid" "\0"
+    "GPS Grid" "\0"
+    "Use GPS grid" "\0"
+    "FT8 transmit sends these: the GPS's square when it has a fix," "\0"
+    "else the saved grid. Also the console's \"ft8 call\" / \"ft8 grid\"." "\0"
+    "(none)" "\0"
+    "no fix" "\0"
+    "RX Bass/Treble" "\0"
+    "not yet: no EQ in the audio path" "\0"
+    "AM/FM HPF/LPF" "\0"
+    "not yet: SSB only" "\0"
+    "TX Bass/Treble" "\0"
+    "not yet: TX not bench-checked" "\0"
+    "TX Bandwidth" "\0"
+    "HPF: at its limit" "\0"
+    "LPF: at its limit" "\0"
+    "SSB RX HPF" "\0"
+    "SSB RX LPF" "\0"
+    "Passband now" "\0"
+    "LSB: " "\0"
+    "USB: " "\0"
+    " (not SSB)" "\0"
+    "On, no network chosen" "\0"
+    "Joining..." "\0"
+    "Joined, waiting for an address" "\0"
+    "Connected" "\0"
+    "Failed" "\0"
+    "Turn WLAN ON first" "\0"
+    "Choose a network first: SCAN" "\0"
+    "Password (empty: an open network)" "\0"
+    "Network name (SSID)" "\0"
+    "Password for %s" "\0"
+    "Scanning..." "\0"
+    "No network heard" "\0"
+    "WPA" "\0"
+    "open" "\0"
+    "Networks" "\0"
+    "RESCAN" "\0"
+    "Password for %s (empty: open)" "\0"
+    "A WPA password has 8 to 63 characters" "\0"
+    "WLAN" "\0"
+    "SSID" "\0"
+    "Password" "\0"
+    "IP Address" "\0"
+    "MAC Address" "\0"
+    "Console" "\0"
+    "none: SCAN, or touch here" "\0"
+    "none (open)" "\0"
+    "%s (DHCP)" "\0"
+    "off" "\0"
+    "port %d, %s in" "\0"
+    "port %d%s%s" "\0"
+    ", password" "\0"
+    " (once connected)" "\0"
+    "Log: nothing to clear" "\0"
+    "RX History Log" "\0"
+    "ON: every digital voice call" "\0"
+    "Entries" "\0"
+    "File" "\0"
+    "The newest kept; no QSO log of our own contacts yet" "\0"
+    "VIEW" "\0"
+    "CLEAR LOG" "\0"
+    "SURE?" "\0"
+    "%d of %d" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 18, 22, 28, 37, 42, 48, 53, 59,
@@ -282,74 +457,132 @@ const uint16_t lang_en_at[STR_N] = {
     2807, 2813, 2822, 955, 2826, 140, 2838, 2848, 2855, 2878, 2886, 2901,
     2922, 2925, 2947, 2973, 2996, 3022, 3050, 253, 3073, 3076, 3079, 3085,
     3095, 3104, 3108, 3112, 3116, 59, 63, 473, 3130, 3140, 3144, 3148,
-    3175, 3183, 3189, 3195, 3201, 3206, 3214,
+    3175, 3183, 3189, 3195, 3201, 3206, 3214, 3231, 3239, 3248, 3260, 3274,
+    3286, 3299, 951, 955, 3319, 2233, 3325, 3332, 3342, 3349, 3361, 3389,
+    3411, 3429, 3445, 3467, 3498, 3517, 3534, 140, 3539, 3543, 3551, 3556,
+    3568, 3602, 3624, 3652, 3669, 3711, 951, 955, 3721, 3728, 3738, 3772,
+    3821, 3825, 3837, 3853, 3864, 3879, 3894, 3931, 3941, 3949, 3954, 3959,
+    3987, 4001, 4023, 1172, 4036, 4052, 4061, 4086, 4097, 3728, 4109, 951,
+    4142, 4148, 4154, 4160, 4173, 4189, 4202, 4221, 4238, 140, 4252, 4265,
+    955, 1172, 4278, 4314, 4322, 4331, 4338, 1122, 495, 4342, 4350, 4357,
+    4364, 4377, 4396, 4410, 4424, 4445, 4450, 4456, 4478, 4487, 4520, 4528,
+    4538, 4548, 4559, 4570, 4575, 4582, 4587, 4595, 4601, 4606, 4644, 4674,
+    4713, 4734, 4778, 4786, 4800, 4816, 4838, 4864, 4885, 4920, 4954, 4962,
+    4967, 4972, 4981, 4994, 5056, 5121, 5128, 5135, 5150, 5183, 5197, 5215,
+    5230, 5260, 5273, 5291, 5309, 5320, 5331, 951, 5344, 5350, 5356, 3821,
+    3825, 5367, 5389, 5400, 5431, 5441, 5448, 5467, 5496, 5530, 5550, 5566,
+    5578, 5595, 5599, 5604, 5613, 5620, 5650, 5688, 951, 955, 3721, 5693,
+    5698, 5707, 5718, 5730, 526, 4962, 5738, 5764, 5776, 5786, 5790, 5805,
+    5817, 5828, 5846, 5868, 5883, 5912, 5920, 808, 5925, 5977, 5982, 5992,
+    5998,
 };
 
 /* the keys' FNV-1a hashes, sorted, and their ids (STR_NONE has none) */
 const uint32_t lang_key_hash[STR_N - 1] = {
-    0x008d6078, 0x016f718b, 0x02003295, 0x02a6c2c4, 0x031253db, 0x0331bcc1, 0x0582e2ee, 0x05a2580f,
-    0x074a9273, 0x07741d9a, 0x0796afdc, 0x08019d91, 0x0814513f, 0x08a4541c, 0x0a586fd8, 0x0b3a0baf,
-    0x0bc43674, 0x0bd2f789, 0x0c4bab80, 0x0dd228d9, 0x0e50e3e9, 0x0ecfebd5, 0x0ee0e421, 0x10330ae2,
-    0x104c1066, 0x10d7fa93, 0x11d22f25, 0x120b537b, 0x166f929a, 0x179c234b, 0x18a4f4c6, 0x1a2ed87c,
-    0x1b809c40, 0x1bc7dd0a, 0x1bed1fc5, 0x1ebc5a31, 0x1f198298, 0x22d0f23a, 0x24f963e7, 0x257c7627,
-    0x25bd3185, 0x28bbde62, 0x28e0833a, 0x2a197a12, 0x2a72830e, 0x2dccfaec, 0x310ccb2a, 0x31b646f7,
-    0x31f205e7, 0x32a7c6c7, 0x32ba17d1, 0x339ace91, 0x3410b1e1, 0x350f16b9, 0x37b6eeea, 0x386839be,
-    0x3870280b, 0x3950d71c, 0x39e980d5, 0x3bba8953, 0x3d6b0066, 0x3dd79a43, 0x3eb890ee, 0x3eda4019,
-    0x3fae4537, 0x40082084, 0x41025abc, 0x411819cd, 0x422fd1ac, 0x44f350ac, 0x466bac87, 0x46d31ba6,
-    0x46d4bf21, 0x4703f786, 0x4788df5b, 0x479e5524, 0x47c76d8f, 0x4802a76e, 0x48499045, 0x489e56b7,
-    0x48b35654, 0x4902a901, 0x49c7a7ce, 0x4a02aa94, 0x4b02ac27, 0x4de5fd73, 0x4e5d1fb0, 0x4ef7f4e8,
-    0x50fcb2a6, 0x52b6f05e, 0x530218ec, 0x541605bc, 0x541c1064, 0x545cbed2, 0x55a3f9ac, 0x58e3ceed,
-    0x5953950a, 0x59753d0d, 0x5aed4d86, 0x5ce1b554, 0x5d4c8caa, 0x5dae8d15, 0x5f715593, 0x5fd4c4db,
-    0x60d848f9, 0x615f21b1, 0x62f10b1f, 0x63230da4, 0x63873c87, 0x6480e9e6, 0x6612b38a, 0x665850c2,
-    0x66e7b1f9, 0x67c3a61f, 0x690d06d8, 0x6931293a, 0x6938cb3f, 0x6b27480e, 0x6bc11747, 0x6ccb1d45,
-    0x6cdfd6c0, 0x6cedf0c1, 0x6d9243d7, 0x6db2a126, 0x6db38c0f, 0x6e05ca80, 0x6e49e236, 0x7180d6df,
-    0x72181f2b, 0x725196df, 0x727cd98f, 0x748d5305, 0x7502ebaf, 0x756dfb25, 0x763bad3b, 0x76a20e05,
-    0x76def0e9, 0x7961a9eb, 0x7a6a820d, 0x7b825f77, 0x7bd74522, 0x7be321a6, 0x7cf97fe8, 0x7ece7c33,
-    0x7f7b4505, 0x811a04ba, 0x8155c816, 0x830b4e12, 0x8497f991, 0x85490bae, 0x871c4ef9, 0x872e6b58,
-    0x87cd8450, 0x87fff6bc, 0x88f5cdaa, 0x895a92c5, 0x8ac5e5fc, 0x8e12f395, 0x8e3efdf4, 0x8f1f6da0,
-    0x8f70bb35, 0x917c6755, 0x922cec97, 0x925d8bfc, 0x94ceb9aa, 0x98357b14, 0x98436510, 0x9850a70e,
-    0x988a5600, 0x9925ce0d, 0x9a47bf00, 0x9a49eb0c, 0x9b34a59b, 0x9ca3efc4, 0x9e65c8af, 0x9e9beaf0,
-    0x9f73855f, 0xa02199af, 0xa17189df, 0xa2982e90, 0xa36d1de5, 0xa42fb16b, 0xa51280e3, 0xa612ac53,
-    0xa61d036d, 0xa8177081, 0xa99b5f07, 0xacd4bf9a, 0xae007aa0, 0xafd6ad99, 0xb0109df4, 0xb01b961a,
-    0xb1007f59, 0xb1563ed5, 0xb20d7ada, 0xb442c3f0, 0xb5672e59, 0xb59a005d, 0xb657b30a, 0xb70742e8,
-    0xb78049a9, 0xb8ccbcb4, 0xb999b816, 0xbae233eb, 0xbaebf493, 0xbbd67332, 0xbc07b644, 0xbc4a42b6,
-    0xbc4df3bc, 0xbc8d73ca, 0xbe39ce78, 0xbe4ed9d6, 0xbebae721, 0xbf1a2c14, 0xbfa475e4, 0xc125d6e3,
-    0xc19fe1b3, 0xc209fc21, 0xc3eaef9b, 0xc4580185, 0xc45970a4, 0xc4ac8b97, 0xc58aa268, 0xc59a198d,
-    0xc68efb59, 0xc715d0d3, 0xc807c928, 0xc9356a6b, 0xcb4a6ef3, 0xcd392327, 0xcd85c280, 0xce41b090,
-    0xd015defe, 0xd0560595, 0xd18b21e7, 0xd21bd99e, 0xd23497be, 0xd252d087, 0xd267acc3, 0xd403b923,
-    0xd5b273e8, 0xd6635fdd, 0xd69538c8, 0xd738bc96, 0xd7509621, 0xd8bfb689, 0xda15eebc, 0xdbe968cb,
-    0xdd4df04f, 0xde3f3f54, 0xdfbb48f3, 0xe052ac31, 0xe1b3ce81, 0xe1e362a7, 0xe1ed0c92, 0xe1fd645d,
-    0xe26af4da, 0xe29032f1, 0xe3f1c3c1, 0xe4b3d33a, 0xe511658c, 0xe8665fa3, 0xea14e65e, 0xea26c12c,
-    0xea4b78a1, 0xec247e33, 0xecd35981, 0xedb43875, 0xeddad10c, 0xf0d522f8, 0xf1983d12, 0xf19f6e70,
-    0xf2759b1f, 0xf2d266e2, 0xf2f425c4, 0xf33d5f5f, 0xf41859ce, 0xf4203edf, 0xf5139235, 0xf60cb842,
-    0xf62897a3, 0xf6b42cf6, 0xf728fa41, 0xf9a11e54, 0xfa02bf40, 0xfa65e4cd, 0xfb474528, 0xfb963579,
-    0xfc67ae15, 0xfd1cd544, 0xfd576b18, 0xfd5fda63, 0xff6534a6, 0xffca7818,
+    0x007b90a1, 0x008d6078, 0x00fe34f0, 0x010f1595, 0x016f718b, 0x01d2809b, 0x02003295, 0x02a6c2c4,
+    0x031253db, 0x0331bcc1, 0x037c0454, 0x0582e2ee, 0x05a2580f, 0x06509ae9, 0x068375a0, 0x069bf5d0,
+    0x06ef2a49, 0x0710f424, 0x074a9273, 0x07741d9a, 0x0796afdc, 0x08019d91, 0x0814513f, 0x08a4541c,
+    0x0a586fd8, 0x0b20323e, 0x0b3a0baf, 0x0bc43674, 0x0bd2f789, 0x0c37cbc7, 0x0c4bab80, 0x0c9ff71a,
+    0x0d167870, 0x0d376aef, 0x0dd228d9, 0x0e50e3e9, 0x0ecfebd5, 0x0ee0e421, 0x10330ae2, 0x104c1066,
+    0x10d7fa93, 0x11bff802, 0x11d22f25, 0x120b537b, 0x127f8d75, 0x145900c9, 0x160fff07, 0x166f929a,
+    0x179c234b, 0x18a4f4c6, 0x18b2a04d, 0x1a2ed87c, 0x1a583252, 0x1af34cec, 0x1b119abf, 0x1b5c4334,
+    0x1b809c40, 0x1bb47056, 0x1bc7dd0a, 0x1bed1fc5, 0x1c50b19c, 0x1cedea56, 0x1d8a7fbf, 0x1ebc5a31,
+    0x1ee2891d, 0x1f198298, 0x1f2abc17, 0x1fdc6b51, 0x22614500, 0x22d0f23a, 0x240614db, 0x24f963e7,
+    0x257c7627, 0x25bd3185, 0x28759d4d, 0x28bbde62, 0x28e0833a, 0x2a197a12, 0x2a72830e, 0x2cc08a53,
+    0x2dccfaec, 0x2e1c2937, 0x2e5d8fe4, 0x310ccb2a, 0x31b646f7, 0x31f205e7, 0x31fa6102, 0x326a05ec,
+    0x32a12207, 0x32a7c6c7, 0x32ba17d1, 0x33896f51, 0x33954511, 0x339ace91, 0x33c5623c, 0x3410b1e1,
+    0x3424710c, 0x34dee13b, 0x350f16b9, 0x370a1e29, 0x37b6eeea, 0x386839be, 0x3870280b, 0x388fdf96,
+    0x3950d71c, 0x39e980d5, 0x3bba8953, 0x3bf94b72, 0x3c16fcac, 0x3d6b0066, 0x3daaac7c, 0x3dd79a43,
+    0x3e77ff74, 0x3e977236, 0x3eb890ee, 0x3eda4019, 0x3f892788, 0x3fae4537, 0x40082084, 0x41025abc,
+    0x411819cd, 0x419b3153, 0x422fd1ac, 0x439f1cde, 0x43b859c4, 0x44f350ac, 0x466bac87, 0x46d31ba6,
+    0x46d4bf21, 0x4703f786, 0x4788df5b, 0x479e5524, 0x47c76d8f, 0x47ebeb50, 0x4802a76e, 0x48499045,
+    0x489e56b7, 0x48b35654, 0x4902a901, 0x4934b21b, 0x49903031, 0x49c7a7ce, 0x4a02aa94, 0x4b02ac27,
+    0x4b11cca1, 0x4c5b73c1, 0x4c7e86c3, 0x4d96f532, 0x4de5fd73, 0x4e205f7a, 0x4e5d1fb0, 0x4ef7f4e8,
+    0x4f0b129b, 0x4f6e13e9, 0x4fb0a013, 0x4fcc2e58, 0x4fe8c254, 0x50795c5c, 0x50fcb2a6, 0x5104e6d5,
+    0x52b0bd37, 0x52b6f05e, 0x530218ec, 0x53c0b931, 0x541605bc, 0x541c1064, 0x545cbed2, 0x55a3f9ac,
+    0x567761a3, 0x58d66f9a, 0x58e3ceed, 0x591d7f27, 0x5953950a, 0x59753d0d, 0x5aed4d86, 0x5b99f153,
+    0x5bb9872d, 0x5c840bb1, 0x5ce1b554, 0x5cffd939, 0x5d4c8caa, 0x5dae8d15, 0x5df5363a, 0x5e0186c0,
+    0x5e450a2d, 0x5f3188ad, 0x5f3f6cab, 0x5f715593, 0x5fd4c4db, 0x6044eaa9, 0x60d848f9, 0x615f21b1,
+    0x61cb1187, 0x624faaf8, 0x62f10b1f, 0x63230da4, 0x63873c87, 0x6480e9e6, 0x65a9d70f, 0x660cd058,
+    0x6612b38a, 0x665850c2, 0x66e7b1f9, 0x67c3a61f, 0x67df0845, 0x690d06d8, 0x6931293a, 0x6938cb3f,
+    0x6a019ad8, 0x6aa54df3, 0x6b27480e, 0x6bbdceaf, 0x6bc11747, 0x6ccb1d45, 0x6cdfd6c0, 0x6cedf0c1,
+    0x6d588602, 0x6d9243d7, 0x6db2a126, 0x6db38c0f, 0x6e05ca80, 0x6e49e236, 0x6ee68628, 0x6f97dc92,
+    0x70f12a9f, 0x714d8871, 0x7180d6df, 0x72181f2b, 0x725196df, 0x726650ad, 0x727cd98f, 0x73f4a3e0,
+    0x7425dc37, 0x748d5305, 0x7502ebaf, 0x756dfb25, 0x763bad3b, 0x7670d4d3, 0x7691a6bc, 0x76a20e05,
+    0x76def0e9, 0x7857b65d, 0x7961a9eb, 0x7a6a820d, 0x7b825f77, 0x7b96b3c2, 0x7bd74522, 0x7be321a6,
+    0x7cf97fe8, 0x7ece7c33, 0x7f7b4505, 0x80883061, 0x811a04ba, 0x8155c816, 0x81a7927c, 0x81acd977,
+    0x830b4e12, 0x8497f991, 0x85490bae, 0x856fe446, 0x86c01df0, 0x871c4ef9, 0x872e6b58, 0x87cd8450,
+    0x87f5043f, 0x87fff6bc, 0x88052dae, 0x88f5cdaa, 0x895a92c5, 0x8ac5e5fc, 0x8b4d089f, 0x8e12f395,
+    0x8e3efdf4, 0x8ee9d9a3, 0x8f15cf9b, 0x8f1f6da0, 0x8f70bb35, 0x90155a2e, 0x917c6755, 0x922cec97,
+    0x925d8bfc, 0x92ebd49d, 0x94ceb9aa, 0x973f6f9f, 0x98357b14, 0x98436510, 0x9850a70e, 0x988a5600,
+    0x9925ce0d, 0x9a11697b, 0x9a47bf00, 0x9a49eb0c, 0x9b34a59b, 0x9c446576, 0x9ca3efc4, 0x9cadeb6f,
+    0x9d446709, 0x9d67b588, 0x9d8b4116, 0x9dc7aff6, 0x9e65c8af, 0x9e9beaf0, 0x9f73855f, 0xa02199af,
+    0xa035b931, 0xa17189df, 0xa2982e90, 0xa2c9ae0c, 0xa36d1de5, 0xa42fb16b, 0xa4555eb8, 0xa51280e3,
+    0xa5697138, 0xa612ac53, 0xa61d036d, 0xa8177081, 0xa87731fb, 0xa98d631b, 0xa99b5f07, 0xacd4bf9a,
+    0xae007aa0, 0xafccfb8d, 0xafd6ad99, 0xb0109df4, 0xb01b961a, 0xb1007f59, 0xb1563ed5, 0xb20d7ada,
+    0xb28cd51c, 0xb2b2b5bf, 0xb2cf3b9d, 0xb36a9a4d, 0xb442c3f0, 0xb4a1435e, 0xb5672e59, 0xb59a005d,
+    0xb657b30a, 0xb6f37eca, 0xb70742e8, 0xb76f67db, 0xb78049a9, 0xb8ccbcb4, 0xb9331c8b, 0xb999b816,
+    0xba675a01, 0xbae233eb, 0xbaebf493, 0xbaf5b204, 0xbb48ffcd, 0xbbd67332, 0xbbf718a1, 0xbc07b644,
+    0xbc4a42b6, 0xbc4df3bc, 0xbc8d73ca, 0xbcbe9b61, 0xbe39ce78, 0xbe4ed9d6, 0xbe715d65, 0xbebae721,
+    0xbeebbab6, 0xbf1a2c14, 0xbfa475e4, 0xc06919f3, 0xc0e423a2, 0xc125d6e3, 0xc19fe1b3, 0xc209fc21,
+    0xc2916c04, 0xc39b66f6, 0xc3ddb12e, 0xc3eaef9b, 0xc4580185, 0xc45970a4, 0xc4ac8b97, 0xc535b643,
+    0xc58aa268, 0xc59a198d, 0xc68efb59, 0xc715d0d3, 0xc807c928, 0xc9356a6b, 0xca7bb475, 0xcb4a6ef3,
+    0xcbbda628, 0xcd392327, 0xcd85c280, 0xce41b090, 0xce63c863, 0xcee10997, 0xcff467a6, 0xd015defe,
+    0xd027d963, 0xd0560595, 0xd0fe6545, 0xd18b21e7, 0xd1fea135, 0xd21bd99e, 0xd23497be, 0xd2483881,
+    0xd252d087, 0xd267acc3, 0xd2dc3606, 0xd403b923, 0xd49c3889, 0xd4cba0fd, 0xd54600c6, 0xd5b273e8,
+    0xd6635fdd, 0xd69538c8, 0xd738bc96, 0xd7509621, 0xd8bfb689, 0xd9e4ba39, 0xda15eebc, 0xda1c798d,
+    0xdb446937, 0xdbe968cb, 0xdc8b6c16, 0xdd4df04f, 0xde3f3f54, 0xde519df0, 0xdf7fd547, 0xdfbb48f3,
+    0xe052ac31, 0xe07b8432, 0xe0c24474, 0xe165ac67, 0xe1b3ce81, 0xe1e362a7, 0xe1ed0c92, 0xe1f3b231,
+    0xe1fd645d, 0xe26af4da, 0xe29032f1, 0xe3f1c3c1, 0xe404e161, 0xe4b3d33a, 0xe511658c, 0xe612914c,
+    0xe6a58345, 0xe8665fa3, 0xe8cf65fe, 0xea14e65e, 0xea26c12c, 0xea4b78a1, 0xec247e33, 0xec99710c,
+    0xecd35981, 0xedb43875, 0xeddad10c, 0xee260520, 0xee6072da, 0xf0d522f8, 0xf1983d12, 0xf19f6e70,
+    0xf2722ddd, 0xf2759b1f, 0xf2d266e2, 0xf2f425c4, 0xf31559bf, 0xf33d5f5f, 0xf364173a, 0xf41859ce,
+    0xf4203edf, 0xf44dfcfb, 0xf48d4171, 0xf49f24a3, 0xf5139235, 0xf60cb842, 0xf62897a3, 0xf67099e0,
+    0xf6b42cf6, 0xf6d7fa49, 0xf728fa41, 0xf756dce0, 0xf7d31cf7, 0xf9848dcf, 0xf9a11e54, 0xfa02bf40,
+    0xfa65e4cd, 0xfb474528, 0xfb963579, 0xfc67ae15, 0xfcb0d24f, 0xfcda40f3, 0xfd1cd544, 0xfd576b18,
+    0xfd5fda63, 0xfee309ba, 0xff6534a6, 0xffca7818,
 };
 
 const uint16_t lang_key_id[STR_N - 1] = {
-    149, 176, 46, 202, 48, 113, 216, 16, 34, 279, 255, 161,
-    116, 110, 174, 209, 229, 4, 245, 68, 71, 55, 221, 157,
-    18, 52, 56, 226, 175, 197, 120, 277, 191, 44, 167, 133,
-    271, 121, 247, 143, 123, 217, 51, 260, 117, 138, 135, 84,
-    89, 115, 252, 193, 207, 124, 92, 102, 106, 39, 212, 225,
-    95, 201, 101, 172, 36, 206, 131, 93, 162, 129, 111, 220,
-    140, 61, 80, 13, 24, 141, 2, 14, 261, 142, 85, 105,
-    126, 122, 203, 21, 64, 7, 108, 147, 168, 290, 17, 200,
-    69, 57, 267, 171, 42, 28, 262, 26, 45, 125, 86, 182,
-    283, 97, 29, 32, 127, 6, 164, 8, 76, 179, 181, 250,
-    251, 9, 65, 41, 30, 98, 249, 144, 158, 227, 287, 159,
-    96, 291, 186, 104, 3, 187, 119, 218, 40, 166, 275, 208,
-    269, 5, 134, 274, 79, 151, 58, 224, 198, 241, 50, 156,
-    66, 22, 173, 183, 195, 25, 10, 285, 253, 99, 180, 148,
-    263, 178, 282, 288, 244, 130, 47, 222, 204, 53, 196, 87,
-    215, 38, 185, 150, 294, 23, 90, 257, 233, 284, 62, 103,
-    232, 292, 213, 100, 83, 272, 184, 15, 243, 136, 82, 239,
-    35, 248, 281, 234, 37, 145, 63, 264, 67, 230, 74, 259,
-    228, 163, 81, 137, 242, 188, 235, 273, 240, 236, 289, 78,
-    293, 11, 146, 268, 237, 12, 246, 189, 91, 160, 276, 192,
-    75, 170, 54, 211, 60, 49, 238, 19, 107, 77, 73, 219,
-    59, 20, 112, 1, 214, 152, 205, 109, 43, 223, 258, 278,
-    154, 70, 254, 72, 280, 88, 286, 194, 169, 33, 190, 114,
-    210, 155, 128, 139, 256, 177, 199, 270, 132, 31, 265, 27,
-    266, 118, 153, 94, 165, 231,
+    414, 149, 383, 427, 176, 465, 46, 202, 48, 113, 311, 216,
+    16, 484, 358, 351, 374, 301, 34, 279, 255, 161, 116, 110,
+    174, 332, 209, 229, 4, 398, 245, 403, 370, 426, 68, 71,
+    55, 221, 157, 18, 52, 411, 56, 226, 401, 459, 472, 175,
+    197, 120, 479, 277, 461, 486, 462, 350, 191, 425, 44, 167,
+    376, 470, 428, 133, 306, 271, 361, 355, 365, 121, 359, 247,
+    143, 123, 445, 217, 51, 260, 117, 412, 138, 349, 356, 135,
+    84, 89, 335, 308, 402, 115, 252, 389, 333, 193, 442, 207,
+    315, 492, 124, 310, 92, 102, 106, 490, 39, 212, 225, 463,
+    436, 95, 453, 201, 360, 385, 101, 172, 433, 36, 206, 131,
+    93, 319, 162, 321, 457, 129, 111, 220, 140, 61, 80, 13,
+    24, 337, 141, 2, 14, 261, 142, 410, 409, 85, 105, 126,
+    363, 369, 368, 324, 122, 323, 203, 21, 404, 435, 440, 482,
+    474, 342, 64, 313, 390, 7, 108, 296, 147, 168, 290, 17,
+    322, 483, 200, 447, 69, 57, 267, 449, 396, 399, 171, 330,
+    42, 28, 305, 299, 295, 413, 375, 262, 26, 392, 45, 125,
+    423, 352, 86, 182, 283, 97, 388, 393, 29, 32, 127, 6,
+    317, 164, 8, 76, 334, 487, 179, 481, 181, 250, 251, 9,
+    446, 65, 41, 30, 98, 249, 429, 485, 377, 346, 144, 158,
+    227, 297, 287, 353, 309, 159, 96, 291, 186, 316, 345, 104,
+    3, 331, 187, 119, 218, 417, 40, 166, 275, 208, 269, 400,
+    5, 134, 416, 372, 274, 79, 151, 329, 328, 58, 224, 198,
+    454, 241, 300, 50, 156, 66, 443, 22, 173, 382, 405, 183,
+    195, 473, 25, 10, 285, 422, 253, 381, 99, 180, 148, 263,
+    178, 418, 282, 288, 244, 464, 130, 451, 477, 325, 460, 302,
+    47, 222, 204, 53, 379, 196, 87, 466, 215, 38, 441, 185,
+    348, 150, 294, 23, 338, 450, 90, 257, 233, 467, 284, 62,
+    103, 232, 292, 213, 303, 371, 488, 366, 100, 339, 83, 272,
+    184, 458, 15, 471, 243, 136, 341, 82, 448, 239, 35, 469,
+    455, 248, 387, 281, 234, 37, 145, 415, 63, 264, 354, 67,
+    424, 230, 74, 397, 304, 259, 228, 163, 420, 327, 312, 81,
+    137, 242, 188, 456, 235, 273, 240, 236, 289, 78, 432, 293,
+    326, 11, 146, 268, 489, 491, 480, 237, 407, 12, 298, 246,
+    406, 189, 91, 364, 160, 276, 444, 192, 380, 434, 452, 75,
+    170, 54, 211, 60, 49, 478, 238, 314, 431, 19, 395, 107,
+    77, 430, 318, 73, 219, 367, 362, 386, 59, 20, 112, 391,
+    1, 214, 152, 205, 421, 109, 43, 320, 476, 223, 373, 258,
+    278, 154, 70, 384, 254, 72, 280, 437, 394, 88, 286, 194,
+    357, 169, 33, 190, 343, 114, 378, 210, 155, 438, 340, 307,
+    128, 139, 256, 419, 177, 475, 199, 336, 439, 468, 270, 132,
+    31, 265, 27, 266, 347, 344, 118, 153, 94, 408, 165, 231,
 };

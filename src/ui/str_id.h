@@ -300,6 +300,204 @@ enum str_id {
     STR_RADIO_CALL,
     STR_RADIO_HISTORY,
     STR_RADIO_DSP_STARTING,
+    STR_BATT_UNKNOWN,
+    STR_BATT_USB_PORT,
+    STR_BATT_1_A_CHARGER,
+    STR_BATT_1_5_A_CHARGER,
+    STR_BATT_2_A_CHARGER,
+    STR_BATT_2_8_A_SOURCE,
+    STR_BATT_CHARGING_POWER_ON,
+    STR_BATT_OFF,
+    STR_BATT_ON,
+    STR_BATT_STATE,
+    STR_BATT_BATTERY,
+    STR_BATT_CHARGE,
+    STR_BATT_DISCHARGE,
+    STR_BATT_SOURCE,
+    STR_BATT_SOURCE_KIND,
+    STR_BATT_THE_CHARGER_DOES_NOT,
+    STR_BATT_ON_BATTERY_NO_SOURCE,
+    STR_BATT_NOT_CHARGING_OFF,
+    STR_BATT_CHARGING_FAST,
+    STR_BATT_CHARGING_PRE_CHARGE,
+    STR_BATT_NOT_CHARGING_FULL_OR,
+    STR_BATT_MA_SET_MA,
+    STR_BATT_AT_ITS_LIMIT,
+    STR_BATT_NONE,
+    STR_BT_AUTO,
+    STR_BT_SPK,
+    STR_BT_HEADSET,
+    STR_BT_BOTH,
+    STR_BT_THE_HEADSET,
+    STR_BT_NOT_A_HEADSET_NOTHING,
+    STR_BT_CONNECTED_ALREADY,
+    STR_BT_PICKED_BLUETOOTH_IS_OFF,
+    STR_BT_CONNECTING,
+    STR_BT_PAIRING_NOT_YET_PAIR,
+    STR_BT_BLUETOOTH,
+    STR_BT_OFF,
+    STR_BT_ON,
+    STR_BT_STATUS,
+    STR_BT_AF_OUTPUT,
+    STR_BT_PAIRED_TOUCH_THE_HEADSET,
+    STR_BT_NEW_DEVICES_PAIR_THEM,
+    STR_BT_OFF_2,
+    STR_BT_STARTING,
+    STR_BT_CONNECTED,
+    STR_BT_AUDIO_ON,
+    STR_BT_LOOKING_FOR,
+    STR_BT_NOTHING_PAIRED,
+    STR_BT_PAIRED_OF_MAIN_DIAL,
+    STR_BT_NO_NAME,
+    STR_BT_HEADSET_2,
+    STR_BT_DATA,
+    STR_CONN_CI_V,
+    STR_CONN_NOT_YET_NO_CI,
+    STR_CONN_USB_AUDIO_MOD,
+    STR_CONN_NOT_YET_NO_USB,
+    STR_CONN_PHONES_LEVEL,
+    STR_CONN_NOT_YET,
+    STR_CONN_EXTERNAL_KEYPAD,
+    STR_CONN_USB_PORT,
+    STR_CONN_SERIAL_CONSOLE_CDC_ACM,
+    STR_CONN_USB_STATUS,
+    STR_CONN_USB_TRAFFIC,
+    STR_CONN_AF_OUTPUT,
+    STR_CONN_CHOOSE_IT_IN_SET,
+    STR_DISP_OFF,
+    STR_DISP_15MIN,
+    STR_DISP_30MIN,
+    STR_DISP_60MIN,
+    STR_DISP_DISPLAY_TYPE,
+    STR_DISP_METER_PEAK_HOLD,
+    STR_DISP_OPENING_MSG,
+    STR_DISP_BACKLIGHT_AT_100,
+    STR_DISP_BACKLIGHT_AT_0,
+    STR_DISP_LCD_BACKLIGHT,
+    STR_DISP_AUTO,
+    STR_DISP_SCREEN_SAVER,
+    STR_DISP_START_SCREEN,
+    STR_DISP_ON,
+    STR_DISP_NOT_YET,
+    STR_DISP_NOW_PWM_LIGHT_SENSOR,
+    STR_OTHERS_OPEN705,
+    STR_OTHERS_RADIO_FW,
+    STR_OTHERS_REGION,
+    STR_OTHERS_DSP,
+    STR_OTHERS_FPGA,
+    STR_OTHERS_GPS,
+    STR_OTHERS_SD_CARD,
+    STR_OTHERS_UPTIME,
+    STR_OTHERS_MEMORY,
+    STR_OTHERS_NOT_READ_YET,
+    STR_OTHERS_TOUCH_CAL_NOT_YET,
+    STR_OTHERS_CLONE_NOT_YET,
+    STR_OTHERS_RESET_NOT_YET,
+    STR_OTHERS_FROM_THE,
+    STR_OTHERS_CARD,
+    STR_OTHERS_FLASH,
+    STR_OTHERS_STARTED_TIMES,
+    STR_OTHERS_NOT_OPEN,
+    STR_OTHERS_BYTES_OF_HEAP_FREE,
+    STR_SD_REFRESH,
+    STR_SD_SAVE_COPY,
+    STR_SD_LOAD_COPY,
+    STR_SD_SPEED_TEST,
+    STR_SD_SURE_LOAD,
+    STR_SD_CARD,
+    STR_SD_VOLUME,
+    STR_SD_FREE,
+    STR_SD_CLUSTER,
+    STR_SD_WRITE,
+    STR_SD_READ,
+    STR_SD_IS_NOT_A_SETTINGS,
+    STR_SD_NO_YET_SAVE_COPY,
+    STR_SD_LOADED_SWITCH_OFF_AND,
+    STR_SD_SETTINGS_SAVED_TO,
+    STR_SD_SPEED_TEST_DONE_DATA,
+    STR_SD_NO_CARD,
+    STR_SD_COUNTING,
+    STR_STATION_GPS_NO_FIX_YET,
+    STR_STATION_GRID_THE_GPS_S,
+    STR_STATION_A_CALL_3_11,
+    STR_STATION_A_GRID_AA00_TO,
+    STR_STATION_MY_CALL_3_11,
+    STR_STATION_GRID_AA00_RR99_OR,
+    STR_STATION_MY_CALL,
+    STR_STATION_EDIT,
+    STR_STATION_GRID,
+    STR_STATION_GPS_GRID,
+    STR_STATION_USE_GPS_GRID,
+    STR_STATION_FT8_TRANSMIT_SENDS_THESE,
+    STR_STATION_ELSE_THE_SAVED_GRID,
+    STR_STATION_NONE,
+    STR_STATION_NO_FIX,
+    STR_TONE_RX_BASS_TREBLE,
+    STR_TONE_NOT_YET_NO_EQ,
+    STR_TONE_AM_FM_HPF_LPF,
+    STR_TONE_NOT_YET_SSB_ONLY,
+    STR_TONE_TX_BASS_TREBLE,
+    STR_TONE_NOT_YET_TX_NOT,
+    STR_TONE_TX_BANDWIDTH,
+    STR_TONE_HPF_AT_ITS_LIMIT,
+    STR_TONE_LPF_AT_ITS_LIMIT,
+    STR_TONE_SSB_RX_HPF,
+    STR_TONE_SSB_RX_LPF,
+    STR_TONE_PASSBAND_NOW,
+    STR_TONE_OFF,
+    STR_TONE_LSB,
+    STR_TONE_USB,
+    STR_TONE_NOT_SSB,
+    STR_WLAN_OFF,
+    STR_WLAN_STARTING,
+    STR_WLAN_ON_NO_NETWORK_CHOSEN,
+    STR_WLAN_JOINING,
+    STR_WLAN_JOINED_WAITING_FOR_AN,
+    STR_WLAN_CONNECTED,
+    STR_WLAN_FAILED,
+    STR_WLAN_TURN_WLAN_ON_FIRST,
+    STR_WLAN_CHOOSE_A_NETWORK_FIRST,
+    STR_WLAN_PASSWORD_EMPTY_AN_OPEN,
+    STR_WLAN_NETWORK_NAME_SSID,
+    STR_WLAN_PASSWORD_FOR,
+    STR_WLAN_SCANNING,
+    STR_WLAN_NO_NETWORK_HEARD,
+    STR_WLAN_WPA,
+    STR_WLAN_OPEN,
+    STR_WLAN_NETWORKS,
+    STR_WLAN_RESCAN,
+    STR_WLAN_PASSWORD_FOR_EMPTY_OPEN,
+    STR_WLAN_A_WPA_PASSWORD_HAS,
+    STR_WLAN_WLAN,
+    STR_WLAN_OFF_2,
+    STR_WLAN_ON,
+    STR_WLAN_STATUS,
+    STR_WLAN_SSID,
+    STR_WLAN_PASSWORD,
+    STR_WLAN_IP_ADDRESS,
+    STR_WLAN_MAC_ADDRESS,
+    STR_WLAN_CONSOLE,
+    STR_WLAN_SCAN,
+    STR_WLAN_EDIT,
+    STR_WLAN_NONE_SCAN_OR_TOUCH,
+    STR_WLAN_NONE_OPEN,
+    STR_WLAN_DHCP,
+    STR_WLAN_OFF_3,
+    STR_WLAN_PORT_IN,
+    STR_WLAN_PORT,
+    STR_WLAN_PASSWORD_2,
+    STR_WLAN_ONCE_CONNECTED,
+    STR_LOG_LOG_NOTHING_TO_CLEAR,
+    STR_LOG_RX_HISTORY_LOG,
+    STR_LOG_ON_EVERY_DIGITAL_VOICE,
+    STR_LOG_ENTRIES,
+    STR_LOG_FILE,
+    STR_LOG_CALL_DISPLAY,
+    STR_LOG_THE_NEWEST_KEPT_NO,
+    STR_LOG_VIEW,
+    STR_LOG_CLEAR_LOG,
+    STR_LOG_SURE,
+    STR_LOG_OF,
     STR_N
 };
 
@@ -599,6 +797,204 @@ enum str_id {
 #define STR_RADIO_CALL_EN "CALL"
 #define STR_RADIO_HISTORY_EN "HISTORY"
 #define STR_RADIO_DSP_STARTING_EN "DSP starting ..."
+#define STR_BATT_UNKNOWN_EN "Unknown"
+#define STR_BATT_USB_PORT_EN "USB port"
+#define STR_BATT_1_A_CHARGER_EN "1 A charger"
+#define STR_BATT_1_5_A_CHARGER_EN "1.5 A charger"
+#define STR_BATT_2_A_CHARGER_EN "2 A charger"
+#define STR_BATT_2_8_A_SOURCE_EN "2.8 A source"
+#define STR_BATT_CHARGING_POWER_ON_EN "Charging (Power ON)"
+#define STR_BATT_OFF_EN "OFF"
+#define STR_BATT_ON_EN "ON"
+#define STR_BATT_STATE_EN "State"
+#define STR_BATT_BATTERY_EN "Battery"
+#define STR_BATT_CHARGE_EN "Charge"
+#define STR_BATT_DISCHARGE_EN "Discharge"
+#define STR_BATT_SOURCE_EN "Source"
+#define STR_BATT_SOURCE_KIND_EN "Source Kind"
+#define STR_BATT_THE_CHARGER_DOES_NOT_EN "The charger does not answer"
+#define STR_BATT_ON_BATTERY_NO_SOURCE_EN "On battery: no source"
+#define STR_BATT_NOT_CHARGING_OFF_EN "Not charging: OFF"
+#define STR_BATT_CHARGING_FAST_EN "Charging (fast)"
+#define STR_BATT_CHARGING_PRE_CHARGE_EN "Charging (pre-charge)"
+#define STR_BATT_NOT_CHARGING_FULL_OR_EN "Not charging: full, or waiting"
+#define STR_BATT_MA_SET_MA_EN "%d mA  (set %d mA)"
+#define STR_BATT_AT_ITS_LIMIT_EN "  (at its limit)"
+#define STR_BATT_NONE_EN "none"
+#define STR_BT_AUTO_EN "AUTO"
+#define STR_BT_SPK_EN "SPK"
+#define STR_BT_HEADSET_EN "HEADSET"
+#define STR_BT_BOTH_EN "BOTH"
+#define STR_BT_THE_HEADSET_EN "the headset"
+#define STR_BT_NOT_A_HEADSET_NOTHING_EN "Not a headset: nothing to connect"
+#define STR_BT_CONNECTED_ALREADY_EN "Connected already:\n%s"
+#define STR_BT_PICKED_BLUETOOTH_IS_OFF_EN "%s picked:\nBluetooth is OFF"
+#define STR_BT_CONNECTING_EN "Connecting %s..."
+#define STR_BT_PAIRING_NOT_YET_PAIR_EN "Pairing: not yet\n(pair in stock firmware)"
+#define STR_BT_BLUETOOTH_EN "Bluetooth"
+#define STR_BT_OFF_EN "OFF"
+#define STR_BT_ON_EN "ON"
+#define STR_BT_STATUS_EN "Status"
+#define STR_BT_AF_OUTPUT_EN "AF Output"
+#define STR_BT_PAIRED_TOUCH_THE_HEADSET_EN "Paired (touch the headset to use)"
+#define STR_BT_NEW_DEVICES_PAIR_THEM_EN "New devices: pair them in stock firmware for now"
+#define STR_BT_OFF_2_EN "Off"
+#define STR_BT_STARTING_EN "Starting..."
+#define STR_BT_CONNECTED_EN "Connected: %s%s"
+#define STR_BT_AUDIO_ON_EN ", audio on"
+#define STR_BT_LOOKING_FOR_EN "Looking for %s"
+#define STR_BT_NOTHING_PAIRED_EN "Nothing paired"
+#define STR_BT_PAIRED_OF_MAIN_DIAL_EN "Paired %d-%d of %d (MAIN dial: more)"
+#define STR_BT_NO_NAME_EN "(no name)"
+#define STR_BT_HEADSET_2_EN "headset"
+#define STR_BT_DATA_EN "data"
+#define STR_CONN_CI_V_EN "CI-V"
+#define STR_CONN_NOT_YET_NO_CI_EN "not yet: no CI-V in Open705"
+#define STR_CONN_USB_AUDIO_MOD_EN "USB Audio/MOD"
+#define STR_CONN_NOT_YET_NO_USB_EN "not yet: no USB audio"
+#define STR_CONN_PHONES_LEVEL_EN "Phones Level"
+#define STR_CONN_NOT_YET_EN "not yet"
+#define STR_CONN_EXTERNAL_KEYPAD_EN "External Keypad"
+#define STR_CONN_USB_PORT_EN "USB Port"
+#define STR_CONN_SERIAL_CONSOLE_CDC_ACM_EN "Serial console (CDC-ACM)"
+#define STR_CONN_USB_STATUS_EN "USB Status"
+#define STR_CONN_USB_TRAFFIC_EN "USB Traffic"
+#define STR_CONN_AF_OUTPUT_EN "AF Output"
+#define STR_CONN_CHOOSE_IT_IN_SET_EN "choose it in SET > Bluetooth Set"
+#define STR_DISP_OFF_EN "OFF"
+#define STR_DISP_15MIN_EN "15min"
+#define STR_DISP_30MIN_EN "30min"
+#define STR_DISP_60MIN_EN "60min"
+#define STR_DISP_DISPLAY_TYPE_EN "Display Type"
+#define STR_DISP_METER_PEAK_HOLD_EN "Meter Peak Hold"
+#define STR_DISP_OPENING_MSG_EN "Opening Msg."
+#define STR_DISP_BACKLIGHT_AT_100_EN "Backlight: at 100%"
+#define STR_DISP_BACKLIGHT_AT_0_EN "Backlight: at 0%"
+#define STR_DISP_LCD_BACKLIGHT_EN "LCD Backlight"
+#define STR_DISP_AUTO_EN "AUTO"
+#define STR_DISP_SCREEN_SAVER_EN "Screen Saver"
+#define STR_DISP_START_SCREEN_EN "Start screen"
+#define STR_DISP_ON_EN "ON"
+#define STR_DISP_NOT_YET_EN "not yet"
+#define STR_DISP_NOW_PWM_LIGHT_SENSOR_EN "Now: %d%% (PWM %u), light sensor %u"
+#define STR_OTHERS_OPEN705_EN "Open705"
+#define STR_OTHERS_RADIO_FW_EN "Radio FW"
+#define STR_OTHERS_REGION_EN "Region"
+#define STR_OTHERS_DSP_EN "DSP"
+#define STR_OTHERS_FPGA_EN "FPGA"
+#define STR_OTHERS_GPS_EN "GPS"
+#define STR_OTHERS_SD_CARD_EN "SD card"
+#define STR_OTHERS_UPTIME_EN "Uptime"
+#define STR_OTHERS_MEMORY_EN "Memory"
+#define STR_OTHERS_NOT_READ_YET_EN "not read yet"
+#define STR_OTHERS_TOUCH_CAL_NOT_YET_EN "Touch Cal.\nnot yet"
+#define STR_OTHERS_CLONE_NOT_YET_EN "Clone\nnot yet"
+#define STR_OTHERS_RESET_NOT_YET_EN "Reset\nnot yet"
+#define STR_OTHERS_FROM_THE_EN "%s / %s, from the %s"
+#define STR_OTHERS_CARD_EN "card"
+#define STR_OTHERS_FLASH_EN "flash"
+#define STR_OTHERS_STARTED_TIMES_EN "%s; started %lu times"
+#define STR_OTHERS_NOT_OPEN_EN "not open"
+#define STR_OTHERS_BYTES_OF_HEAP_FREE_EN "%u bytes of heap free, %lu tasks"
+#define STR_SD_REFRESH_EN "Refresh"
+#define STR_SD_SAVE_COPY_EN "Save copy"
+#define STR_SD_LOAD_COPY_EN "Load copy"
+#define STR_SD_SPEED_TEST_EN "Speed test"
+#define STR_SD_SURE_LOAD_EN "Sure? Load"
+#define STR_SD_CARD_EN "Card"
+#define STR_SD_VOLUME_EN "Volume"
+#define STR_SD_FREE_EN "Free"
+#define STR_SD_CLUSTER_EN "Cluster"
+#define STR_SD_WRITE_EN "Write"
+#define STR_SD_READ_EN "Read"
+#define STR_SD_IS_NOT_A_SETTINGS_EN "%s is not a settings file: left alone"
+#define STR_SD_NO_YET_SAVE_COPY_EN "No %s yet: Save copy makes it"
+#define STR_SD_LOADED_SWITCH_OFF_AND_EN "%s loaded: switch off and on to use it"
+#define STR_SD_SETTINGS_SAVED_TO_EN "Settings saved to %s"
+#define STR_SD_SPEED_TEST_DONE_DATA_EN "Speed test done: data checked, no file left"
+#define STR_SD_NO_CARD_EN "No card"
+#define STR_SD_COUNTING_EN "counting %d%%"
+#define STR_STATION_GPS_NO_FIX_YET_EN "GPS: no fix yet"
+#define STR_STATION_GRID_THE_GPS_S_EN "Grid: the GPS's saved"
+#define STR_STATION_A_CALL_3_11_EN "A call: 3-11 of A-Z 0-9 /"
+#define STR_STATION_A_GRID_AA00_TO_EN "A grid: AA00 to RR99"
+#define STR_STATION_MY_CALL_3_11_EN "My Call: 3-11 letters, digits, '/'"
+#define STR_STATION_GRID_AA00_RR99_OR_EN "Grid: AA00 .. RR99 (or 6: FN31PR)"
+#define STR_STATION_MY_CALL_EN "My Call"
+#define STR_STATION_EDIT_EN "EDIT"
+#define STR_STATION_GRID_EN "Grid"
+#define STR_STATION_GPS_GRID_EN "GPS Grid"
+#define STR_STATION_USE_GPS_GRID_EN "Use GPS grid"
+#define STR_STATION_FT8_TRANSMIT_SENDS_THESE_EN "FT8 transmit sends these: the GPS's square when it has a fix,"
+#define STR_STATION_ELSE_THE_SAVED_GRID_EN "else the saved grid. Also the console's \"ft8 call\" / \"ft8 grid\"."
+#define STR_STATION_NONE_EN "(none)"
+#define STR_STATION_NO_FIX_EN "no fix"
+#define STR_TONE_RX_BASS_TREBLE_EN "RX Bass/Treble"
+#define STR_TONE_NOT_YET_NO_EQ_EN "not yet: no EQ in the audio path"
+#define STR_TONE_AM_FM_HPF_LPF_EN "AM/FM HPF/LPF"
+#define STR_TONE_NOT_YET_SSB_ONLY_EN "not yet: SSB only"
+#define STR_TONE_TX_BASS_TREBLE_EN "TX Bass/Treble"
+#define STR_TONE_NOT_YET_TX_NOT_EN "not yet: TX not bench-checked"
+#define STR_TONE_TX_BANDWIDTH_EN "TX Bandwidth"
+#define STR_TONE_HPF_AT_ITS_LIMIT_EN "HPF: at its limit"
+#define STR_TONE_LPF_AT_ITS_LIMIT_EN "LPF: at its limit"
+#define STR_TONE_SSB_RX_HPF_EN "SSB RX HPF"
+#define STR_TONE_SSB_RX_LPF_EN "SSB RX LPF"
+#define STR_TONE_PASSBAND_NOW_EN "Passband now"
+#define STR_TONE_OFF_EN "OFF"
+#define STR_TONE_LSB_EN "LSB: "
+#define STR_TONE_USB_EN "USB: "
+#define STR_TONE_NOT_SSB_EN " (not SSB)"
+#define STR_WLAN_OFF_EN "Off"
+#define STR_WLAN_STARTING_EN "Starting..."
+#define STR_WLAN_ON_NO_NETWORK_CHOSEN_EN "On, no network chosen"
+#define STR_WLAN_JOINING_EN "Joining..."
+#define STR_WLAN_JOINED_WAITING_FOR_AN_EN "Joined, waiting for an address"
+#define STR_WLAN_CONNECTED_EN "Connected"
+#define STR_WLAN_FAILED_EN "Failed"
+#define STR_WLAN_TURN_WLAN_ON_FIRST_EN "Turn WLAN ON first"
+#define STR_WLAN_CHOOSE_A_NETWORK_FIRST_EN "Choose a network first: SCAN"
+#define STR_WLAN_PASSWORD_EMPTY_AN_OPEN_EN "Password (empty: an open network)"
+#define STR_WLAN_NETWORK_NAME_SSID_EN "Network name (SSID)"
+#define STR_WLAN_PASSWORD_FOR_EN "Password for %s"
+#define STR_WLAN_SCANNING_EN "Scanning..."
+#define STR_WLAN_NO_NETWORK_HEARD_EN "No network heard"
+#define STR_WLAN_WPA_EN "WPA"
+#define STR_WLAN_OPEN_EN "open"
+#define STR_WLAN_NETWORKS_EN "Networks"
+#define STR_WLAN_RESCAN_EN "RESCAN"
+#define STR_WLAN_PASSWORD_FOR_EMPTY_OPEN_EN "Password for %s (empty: open)"
+#define STR_WLAN_A_WPA_PASSWORD_HAS_EN "A WPA password has 8 to 63 characters"
+#define STR_WLAN_WLAN_EN "WLAN"
+#define STR_WLAN_OFF_2_EN "OFF"
+#define STR_WLAN_ON_EN "ON"
+#define STR_WLAN_STATUS_EN "Status"
+#define STR_WLAN_SSID_EN "SSID"
+#define STR_WLAN_PASSWORD_EN "Password"
+#define STR_WLAN_IP_ADDRESS_EN "IP Address"
+#define STR_WLAN_MAC_ADDRESS_EN "MAC Address"
+#define STR_WLAN_CONSOLE_EN "Console"
+#define STR_WLAN_SCAN_EN "SCAN"
+#define STR_WLAN_EDIT_EN "EDIT"
+#define STR_WLAN_NONE_SCAN_OR_TOUCH_EN "none: SCAN, or touch here"
+#define STR_WLAN_NONE_OPEN_EN "none (open)"
+#define STR_WLAN_DHCP_EN "%s (DHCP)"
+#define STR_WLAN_OFF_3_EN "off"
+#define STR_WLAN_PORT_IN_EN "port %d, %s in"
+#define STR_WLAN_PORT_EN "port %d%s%s"
+#define STR_WLAN_PASSWORD_2_EN ", password"
+#define STR_WLAN_ONCE_CONNECTED_EN " (once connected)"
+#define STR_LOG_LOG_NOTHING_TO_CLEAR_EN "Log: nothing to clear"
+#define STR_LOG_RX_HISTORY_LOG_EN "RX History Log"
+#define STR_LOG_ON_EVERY_DIGITAL_VOICE_EN "ON: every digital voice call"
+#define STR_LOG_ENTRIES_EN "Entries"
+#define STR_LOG_FILE_EN "File"
+#define STR_LOG_CALL_DISPLAY_EN "Call Display"
+#define STR_LOG_THE_NEWEST_KEPT_NO_EN "The newest kept; no QSO log of our own contacts yet"
+#define STR_LOG_VIEW_EN "VIEW"
+#define STR_LOG_CLEAR_LOG_EN "CLEAR LOG"
+#define STR_LOG_SURE_EN "SURE?"
+#define STR_LOG_OF_EN "%d of %d"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -898,6 +1294,204 @@ static const char *const lang_key_names[STR_N] = {
     "RADIO_CALL",
     "RADIO_HISTORY",
     "RADIO_DSP_STARTING",
+    "BATT_UNKNOWN",
+    "BATT_USB_PORT",
+    "BATT_1_A_CHARGER",
+    "BATT_1_5_A_CHARGER",
+    "BATT_2_A_CHARGER",
+    "BATT_2_8_A_SOURCE",
+    "BATT_CHARGING_POWER_ON",
+    "BATT_OFF",
+    "BATT_ON",
+    "BATT_STATE",
+    "BATT_BATTERY",
+    "BATT_CHARGE",
+    "BATT_DISCHARGE",
+    "BATT_SOURCE",
+    "BATT_SOURCE_KIND",
+    "BATT_THE_CHARGER_DOES_NOT",
+    "BATT_ON_BATTERY_NO_SOURCE",
+    "BATT_NOT_CHARGING_OFF",
+    "BATT_CHARGING_FAST",
+    "BATT_CHARGING_PRE_CHARGE",
+    "BATT_NOT_CHARGING_FULL_OR",
+    "BATT_MA_SET_MA",
+    "BATT_AT_ITS_LIMIT",
+    "BATT_NONE",
+    "BT_AUTO",
+    "BT_SPK",
+    "BT_HEADSET",
+    "BT_BOTH",
+    "BT_THE_HEADSET",
+    "BT_NOT_A_HEADSET_NOTHING",
+    "BT_CONNECTED_ALREADY",
+    "BT_PICKED_BLUETOOTH_IS_OFF",
+    "BT_CONNECTING",
+    "BT_PAIRING_NOT_YET_PAIR",
+    "BT_BLUETOOTH",
+    "BT_OFF",
+    "BT_ON",
+    "BT_STATUS",
+    "BT_AF_OUTPUT",
+    "BT_PAIRED_TOUCH_THE_HEADSET",
+    "BT_NEW_DEVICES_PAIR_THEM",
+    "BT_OFF_2",
+    "BT_STARTING",
+    "BT_CONNECTED",
+    "BT_AUDIO_ON",
+    "BT_LOOKING_FOR",
+    "BT_NOTHING_PAIRED",
+    "BT_PAIRED_OF_MAIN_DIAL",
+    "BT_NO_NAME",
+    "BT_HEADSET_2",
+    "BT_DATA",
+    "CONN_CI_V",
+    "CONN_NOT_YET_NO_CI",
+    "CONN_USB_AUDIO_MOD",
+    "CONN_NOT_YET_NO_USB",
+    "CONN_PHONES_LEVEL",
+    "CONN_NOT_YET",
+    "CONN_EXTERNAL_KEYPAD",
+    "CONN_USB_PORT",
+    "CONN_SERIAL_CONSOLE_CDC_ACM",
+    "CONN_USB_STATUS",
+    "CONN_USB_TRAFFIC",
+    "CONN_AF_OUTPUT",
+    "CONN_CHOOSE_IT_IN_SET",
+    "DISP_OFF",
+    "DISP_15MIN",
+    "DISP_30MIN",
+    "DISP_60MIN",
+    "DISP_DISPLAY_TYPE",
+    "DISP_METER_PEAK_HOLD",
+    "DISP_OPENING_MSG",
+    "DISP_BACKLIGHT_AT_100",
+    "DISP_BACKLIGHT_AT_0",
+    "DISP_LCD_BACKLIGHT",
+    "DISP_AUTO",
+    "DISP_SCREEN_SAVER",
+    "DISP_START_SCREEN",
+    "DISP_ON",
+    "DISP_NOT_YET",
+    "DISP_NOW_PWM_LIGHT_SENSOR",
+    "OTHERS_OPEN705",
+    "OTHERS_RADIO_FW",
+    "OTHERS_REGION",
+    "OTHERS_DSP",
+    "OTHERS_FPGA",
+    "OTHERS_GPS",
+    "OTHERS_SD_CARD",
+    "OTHERS_UPTIME",
+    "OTHERS_MEMORY",
+    "OTHERS_NOT_READ_YET",
+    "OTHERS_TOUCH_CAL_NOT_YET",
+    "OTHERS_CLONE_NOT_YET",
+    "OTHERS_RESET_NOT_YET",
+    "OTHERS_FROM_THE",
+    "OTHERS_CARD",
+    "OTHERS_FLASH",
+    "OTHERS_STARTED_TIMES",
+    "OTHERS_NOT_OPEN",
+    "OTHERS_BYTES_OF_HEAP_FREE",
+    "SD_REFRESH",
+    "SD_SAVE_COPY",
+    "SD_LOAD_COPY",
+    "SD_SPEED_TEST",
+    "SD_SURE_LOAD",
+    "SD_CARD",
+    "SD_VOLUME",
+    "SD_FREE",
+    "SD_CLUSTER",
+    "SD_WRITE",
+    "SD_READ",
+    "SD_IS_NOT_A_SETTINGS",
+    "SD_NO_YET_SAVE_COPY",
+    "SD_LOADED_SWITCH_OFF_AND",
+    "SD_SETTINGS_SAVED_TO",
+    "SD_SPEED_TEST_DONE_DATA",
+    "SD_NO_CARD",
+    "SD_COUNTING",
+    "STATION_GPS_NO_FIX_YET",
+    "STATION_GRID_THE_GPS_S",
+    "STATION_A_CALL_3_11",
+    "STATION_A_GRID_AA00_TO",
+    "STATION_MY_CALL_3_11",
+    "STATION_GRID_AA00_RR99_OR",
+    "STATION_MY_CALL",
+    "STATION_EDIT",
+    "STATION_GRID",
+    "STATION_GPS_GRID",
+    "STATION_USE_GPS_GRID",
+    "STATION_FT8_TRANSMIT_SENDS_THESE",
+    "STATION_ELSE_THE_SAVED_GRID",
+    "STATION_NONE",
+    "STATION_NO_FIX",
+    "TONE_RX_BASS_TREBLE",
+    "TONE_NOT_YET_NO_EQ",
+    "TONE_AM_FM_HPF_LPF",
+    "TONE_NOT_YET_SSB_ONLY",
+    "TONE_TX_BASS_TREBLE",
+    "TONE_NOT_YET_TX_NOT",
+    "TONE_TX_BANDWIDTH",
+    "TONE_HPF_AT_ITS_LIMIT",
+    "TONE_LPF_AT_ITS_LIMIT",
+    "TONE_SSB_RX_HPF",
+    "TONE_SSB_RX_LPF",
+    "TONE_PASSBAND_NOW",
+    "TONE_OFF",
+    "TONE_LSB",
+    "TONE_USB",
+    "TONE_NOT_SSB",
+    "WLAN_OFF",
+    "WLAN_STARTING",
+    "WLAN_ON_NO_NETWORK_CHOSEN",
+    "WLAN_JOINING",
+    "WLAN_JOINED_WAITING_FOR_AN",
+    "WLAN_CONNECTED",
+    "WLAN_FAILED",
+    "WLAN_TURN_WLAN_ON_FIRST",
+    "WLAN_CHOOSE_A_NETWORK_FIRST",
+    "WLAN_PASSWORD_EMPTY_AN_OPEN",
+    "WLAN_NETWORK_NAME_SSID",
+    "WLAN_PASSWORD_FOR",
+    "WLAN_SCANNING",
+    "WLAN_NO_NETWORK_HEARD",
+    "WLAN_WPA",
+    "WLAN_OPEN",
+    "WLAN_NETWORKS",
+    "WLAN_RESCAN",
+    "WLAN_PASSWORD_FOR_EMPTY_OPEN",
+    "WLAN_A_WPA_PASSWORD_HAS",
+    "WLAN_WLAN",
+    "WLAN_OFF_2",
+    "WLAN_ON",
+    "WLAN_STATUS",
+    "WLAN_SSID",
+    "WLAN_PASSWORD",
+    "WLAN_IP_ADDRESS",
+    "WLAN_MAC_ADDRESS",
+    "WLAN_CONSOLE",
+    "WLAN_SCAN",
+    "WLAN_EDIT",
+    "WLAN_NONE_SCAN_OR_TOUCH",
+    "WLAN_NONE_OPEN",
+    "WLAN_DHCP",
+    "WLAN_OFF_3",
+    "WLAN_PORT_IN",
+    "WLAN_PORT",
+    "WLAN_PASSWORD_2",
+    "WLAN_ONCE_CONNECTED",
+    "LOG_LOG_NOTHING_TO_CLEAR",
+    "LOG_RX_HISTORY_LOG",
+    "LOG_ON_EVERY_DIGITAL_VOICE",
+    "LOG_ENTRIES",
+    "LOG_FILE",
+    "LOG_CALL_DISPLAY",
+    "LOG_THE_NEWEST_KEPT_NO",
+    "LOG_VIEW",
+    "LOG_CLEAR_LOG",
+    "LOG_SURE",
+    "LOG_OF",
 };
 #endif
 

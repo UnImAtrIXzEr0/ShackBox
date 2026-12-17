@@ -11,6 +11,7 @@
 #include "radio.h"
 #include "settings.h"
 #include "theme.h"
+#include "lang.h"
 
 #define LBL_X   14
 #define VAL_X   150
@@ -19,8 +20,8 @@
 #define STEP    10                      /* %, a touch of - or + */
 
 static const int savers[4] = { 0, 15, 30, 60 };
-static const char *const saver_names[4] = { "OFF", "15min", "30min", "60min" };
-static const char *const not_yet[] = { "Display Type", "Meter Peak Hold", "Opening Msg." };
+static const uint16_t saver_names[4] = { STR_DISP_OFF, STR_DISP_15MIN, STR_DISP_30MIN, STR_DISP_60MIN };
+static const uint16_t not_yet[] = { STR_DISP_DISPLAY_TYPE, STR_DISP_METER_PEAK_HOLD, STR_DISP_OPENING_MSG };
 
 enum { K_AUTO, K_DOWN, K_UP };
 
@@ -100,7 +101,7 @@ static void on_light(lv_event_t *e)
         else
             pct += k == K_UP ? STEP : -STEP;
         if (display_backlight >= 0 && (pct < 0 || pct > 100)) {
-            menu_ui_note(pct > 100 ? "Backlight: at 100%" : "Backlight: at 0%");
+            menu_ui_note(pct > 100 ? tr(STR_DISP_BACKLIGHT_AT_100) : tr(STR_DISP_BACKLIGHT_AT_0));
             return;
         }
         display_backlight = pct < 0 ? 0 : pct > 100 ? 100 : pct;
@@ -153,8 +154,8 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     d.light_shown = d.saver_shown = d.splash_shown = -2;
     d.pwm_shown = d.sensor_shown = ~0u;
 
-    label(y, "LCD Backlight", UI_DIM);
-    d.k_auto = key(VAL_X, y, 72, KEY_H, on_light, K_AUTO, "AUTO");
+    label(y, tr(STR_DISP_LCD_BACKLIGHT), UI_DIM);
+    d.k_auto = key(VAL_X, y, 72, KEY_H, on_light, K_AUTO, tr(STR_DISP_AUTO));
     key(VAL_X + 80, y, 48, KEY_H, on_light, K_DOWN, "-");
     box = ui_box(root, VAL_X + 132, y, 70, KEY_H);
     d.value = ui_text(box, &ui_font_bold_16, UI_FG, "");
@@ -162,19 +163,19 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(VAL_X + 206, y, 48, KEY_H, on_light, K_UP, "+");
     y += ROW_H;
 
-    label(y, "Screen Saver", UI_DIM);
+    label(y, tr(STR_DISP_SCREEN_SAVER), UI_DIM);
     for (int i = 0; i < 4; i++)
-        d.k_saver[i] = key(VAL_X + i * 80, y, 74, KEY_H, on_saver, i, saver_names[i]);
+        d.k_saver[i] = key(VAL_X + i * 80, y, 74, KEY_H, on_saver, i, tr_id(saver_names[i]));
     y += ROW_H;
 
-    label(y, "Start screen", UI_DIM);   /* SPLASH.BMP at start-up */
-    d.k_splash[0] = key(VAL_X, y, 74, KEY_H, on_splash, 0, "ON");
-    d.k_splash[1] = key(VAL_X + 80, y, 74, KEY_H, on_splash, 1, "OFF");
+    label(y, tr(STR_DISP_START_SCREEN), UI_DIM);   /* SPLASH.BMP at start-up */
+    d.k_splash[0] = key(VAL_X, y, 74, KEY_H, on_splash, 0, tr(STR_DISP_ON));
+    d.k_splash[1] = key(VAL_X + 80, y, 74, KEY_H, on_splash, 1, tr(STR_DISP_OFF));
     y += ROW_H;
 
     for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += 26) {
-        label(y, not_yet[i], UI_FAINT);
-        lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_FAINT, "not yet"), VAL_X, y + 6);
+        label(y, tr_id(not_yet[i]), UI_FAINT);
+        lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_FAINT, tr(STR_DISP_NOT_YET)), VAL_X, y + 6);
     }
     d.now = ui_text(root, &ui_font_semi_12, UI_DIM, "");
     lv_obj_set_pos(d.now, LBL_X, y + 12);
@@ -223,7 +224,7 @@ void display_ui_update(void)
     if (pwm != d.pwm_shown || sensor / 8 != d.sensor_shown / 8) {
         d.pwm_shown = pwm;
         d.sensor_shown = sensor;
-        format(t, sizeof t, "Now: %d%% (PWM %u), light sensor %u", display_pct(pwm), pwm, sensor);
+        format(t, sizeof t, tr(STR_DISP_NOW_PWM_LIGHT_SENSOR), display_pct(pwm), pwm, sensor);
         lv_label_set_text(d.now, t);
     }
 }

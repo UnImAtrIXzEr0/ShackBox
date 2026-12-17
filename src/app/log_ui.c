@@ -7,6 +7,7 @@
 #include "menu_ui.h"
 #include "popup.h"
 #include "theme.h"
+#include "lang.h"
 
 #define LBL_X     14
 #define VAL_X     150
@@ -46,7 +47,7 @@ static void on_clear(lv_event_t *e)
 {
     (void)e;
     if (!call_log_count()) {
-        menu_ui_note("Log: nothing to clear");
+        menu_ui_note(tr(STR_LOG_LOG_NOTHING_TO_CLEAR));
         return;
     }
     if (!g.clear_armed) {
@@ -91,22 +92,22 @@ void log_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*view)(void
     g.seq_shown = 0;
     g.show_shown = -1;
     g.clear_armed = 0;
-    row(y, "RX History Log", "ON: every digital voice call");
+    row(y, tr(STR_LOG_RX_HISTORY_LOG), tr(STR_LOG_ON_EVERY_DIGITAL_VOICE));
     y += ROW_H;
-    g.count = row(y, "Entries", "");
+    g.count = row(y, tr(STR_LOG_ENTRIES), "");
     y += ROW_H;
-    row(y, "File", "\\IC-705\\" CALL_LOG_FILE);
+    row(y, tr(STR_LOG_FILE), "\\IC-705\\" CALL_LOG_FILE);
     y += ROW_H;
-    lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_DIM, "Call Display"), LBL_X, y + 6);
+    lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_DIM, tr(STR_LOG_CALL_DISPLAY)), LBL_X, y + 6);
     for (int i = 0; i < CALL_SHOW_N; i++)
         g.k_show[i] = key(VAL_X + i * 82, y, 78, 26, on_show, i, call_ui_show_name(i));
     y += ROW_H + 4;
     lv_obj_set_pos(ui_text(root, &ui_font_semi_12, UI_DIM,
-                           "The newest kept; no QSO log of our own contacts yet"),
+                           tr(STR_LOG_THE_NEWEST_KEPT_NO)),
                    LBL_X, y);
-    key(LBL_X, ky, 120, UI_POPUP_RETURN_H, on_view, 0, "VIEW");
+    key(LBL_X, ky, 120, UI_POPUP_RETURN_H, on_view, 0, tr(STR_LOG_VIEW));
     k = key(LBL_X + 132, ky, 120, UI_POPUP_RETURN_H, on_clear, 0, 0);
-    g.clear_text = ui_text(k, &ui_font_semi_14, UI_FG, "CLEAR LOG");
+    g.clear_text = ui_text(k, &ui_font_semi_14, UI_FG, tr(STR_LOG_CLEAR_LOG));
     lv_obj_center(g.clear_text);
     ui_return_icon(key(LV_HOR_RES - 10 - UI_POPUP_RETURN_W, ky, UI_POPUP_RETURN_W, UI_POPUP_RETURN_H,
                        on_return, 0, 0));
@@ -122,7 +123,7 @@ void log_ui_update(void)
     if (g.clear_armed && xTaskGetTickCount() - g.clear_armed > pdMS_TO_TICKS(CLEAR_MS))
         g.clear_armed = 0;
     armed = g.clear_armed != 0;
-    lv_label_set_text(g.clear_text, armed ? "SURE?" : "CLEAR LOG");
+    lv_label_set_text(g.clear_text, armed ? tr(STR_LOG_SURE) : tr(STR_LOG_CLEAR_LOG));
     lv_obj_set_style_text_color(g.clear_text, ui_c(armed ? UI_RED : UI_FG), 0);
     show = call_ui_show();
     if (g.show_shown != show) {
@@ -132,7 +133,7 @@ void log_ui_update(void)
     }
     if (g.seq_shown != call_log_seq()) {
         g.seq_shown = call_log_seq();
-        lv_snprintf(t, sizeof t, "%d of %d", call_log_count(), CALL_LOG_N);
+        lv_snprintf(t, sizeof t, tr(STR_LOG_OF), call_log_count(), CALL_LOG_N);
         lv_label_set_text(g.count, t);
     }
 }

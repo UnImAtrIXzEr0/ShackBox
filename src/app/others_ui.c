@@ -13,6 +13,7 @@
 #include "remote.h"
 #include "settings.h"
 #include "theme.h"
+#include "lang.h"
 
 #define LBL_X   14
 #define VAL_X   110
@@ -58,8 +59,8 @@ static lv_obj_t *key(int x, int y, int w, const char *name, lv_event_cb_t cb)
 
 void others_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
-    static const char *const names[R_N] = {
-        "Open705", "Radio FW", "Region", "DSP", "FPGA", "GPS", "SD card", "Uptime", "Memory",
+    static const uint16_t names[R_N] = {
+        STR_OTHERS_OPEN705, STR_OTHERS_RADIO_FW, STR_OTHERS_REGION, STR_OTHERS_DSP, STR_OTHERS_FPGA, STR_OTHERS_GPS, STR_OTHERS_SD_CARD, STR_OTHERS_UPTIME, STR_OTHERS_MEMORY,
     };
     int h, ky;
 
@@ -71,7 +72,7 @@ void others_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     for (int i = 0; i < R_N; i++) {
         int y = top + 6 + i * ROW_H;
-        lv_obj_t *l = ui_text(root, &ui_font_semi_14, UI_DIM, names[i]);
+        lv_obj_t *l = ui_text(root, &ui_font_semi_14, UI_DIM, tr_id(names[i]));
 
         lv_obj_set_pos(l, LBL_X, y + 2);
         o.val[i] = ui_text(root, &ui_font_semi_14, UI_FG, "");
@@ -80,12 +81,12 @@ void others_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_label_set_text(o.val[R_APP], app_name);
     /* Open705 runs from the card; which stock firmware is in the radio's
      * flash under it is not read yet */
-    lv_label_set_text(o.val[R_RADIO], "not read yet");
+    lv_label_set_text(o.val[R_RADIO], tr(STR_OTHERS_NOT_READ_YET));
     lv_obj_set_style_text_color(o.val[R_RADIO], ui_c(UI_FAINT), 0);
 
-    key(10, ky, KEY_W, "Touch Cal.\nnot yet", 0);
-    key(10 + KEY_W + 6, ky, KEY_W, "Clone\nnot yet", 0);
-    key(10 + 2 * (KEY_W + 6), ky, KEY_W, "Reset\nnot yet", 0);
+    key(10, ky, KEY_W, tr(STR_OTHERS_TOUCH_CAL_NOT_YET), 0);
+    key(10 + KEY_W + 6, ky, KEY_W, tr(STR_OTHERS_CLONE_NOT_YET), 0);
+    key(10 + 2 * (KEY_W + 6), ky, KEY_W, tr(STR_OTHERS_RESET_NOT_YET), 0);
     ui_return_icon(key(LV_HOR_RES - 10 - UI_POPUP_RETURN_W, ky, UI_POPUP_RETURN_W, "", on_return));
     o.shown = ~0u;
     others_ui_update();
@@ -114,7 +115,7 @@ void others_ui_update(void)
         v[i] = dsp_status.ver[i];
     for (int i = 0; i < 3; i++)
         others_tag(v[2 * i], v[2 * i + 1], tag[i]);
-    format(t, sizeof t, "%s / %s, from the %s", tag[0], tag[2], dsp_from_sd ? "card" : "flash");
+    format(t, sizeof t, tr(STR_OTHERS_FROM_THE), tag[0], tag[2], dsp_from_sd ? tr(STR_OTHERS_CARD) : tr(STR_OTHERS_FLASH));
     lv_label_set_text(o.val[R_DSP], t);
     lv_label_set_text(o.val[R_FPGA], tag[1]);
 
@@ -126,15 +127,15 @@ void others_ui_update(void)
     info[sizeof info - 1] = 0;
     settings_get(&s);
     if (ic705_dir)
-        format(t, sizeof t, "%s; started %lu times", info, (unsigned long)s.starts);
+        format(t, sizeof t, tr(STR_OTHERS_STARTED_TIMES), info, (unsigned long)s.starts);
     else
-        format(t, sizeof t, "%s", info[0] ? info : "not open");
+        format(t, sizeof t, "%s", info[0] ? info : tr(STR_OTHERS_NOT_OPEN));
     lv_label_set_text(o.val[R_CARD], t);
 
     others_uptime(t, sizeof t, secs);
     lv_label_set_text(o.val[R_UP], t);
 
-    format(t, sizeof t, "%u bytes of heap free, %lu tasks", (unsigned)xPortGetFreeHeapSize(),
+    format(t, sizeof t, tr(STR_OTHERS_BYTES_OF_HEAP_FREE), (unsigned)xPortGetFreeHeapSize(),
            (unsigned long)uxTaskGetNumberOfTasks());
     lv_label_set_text(o.val[R_MEM], t);
 }

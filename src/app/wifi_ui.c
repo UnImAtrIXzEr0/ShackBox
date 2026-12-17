@@ -9,6 +9,7 @@
 #include "wifi.h"
 #include "netcon.h"
 #include "wifi_ui.h"
+#include "lang.h"
 
 #define LBL_X   14
 #define VAL_X   140
@@ -88,7 +89,7 @@ static void on_key(lv_event_t *e)
     case K_SCAN:
         wifi_status(&s);
         if (!s.on) {
-            menu_ui_note("Turn WLAN ON first");
+            menu_ui_note(tr(STR_WLAN_TURN_WLAN_ON_FIRST));
             break;
         }
         wifi_scan();
@@ -100,14 +101,14 @@ static void on_key(lv_event_t *e)
     case K_EDIT:
         wifi_status(&s);
         if (!s.ssid[0]) {
-            menu_ui_note("Choose a network first: SCAN");
+            menu_ui_note(tr(STR_WLAN_CHOOSE_A_NETWORK_FIRST));
             break;
         }
         format(w.want_ssid, sizeof w.want_ssid, "%s", s.ssid);
-        open_keyboard(KBD_PASS, "Password (empty: an open network)");
+        open_keyboard(KBD_PASS, tr(STR_WLAN_PASSWORD_EMPTY_AN_OPEN));
         break;
     case K_SSID:
-        open_keyboard(KBD_SSID, "Network name (SSID)");
+        open_keyboard(KBD_SSID, tr(STR_WLAN_NETWORK_NAME_SSID));
         break;
     case K_LIST_CLOSE:
         close_list();
@@ -134,7 +135,7 @@ static void on_net(lv_event_t *e)
     if (s.scan[i].secure) {
         char t[64];
 
-        format(t, sizeof t, "Password for %s", w.want_ssid);
+        format(t, sizeof t, tr(STR_WLAN_PASSWORD_FOR), w.want_ssid);
         open_keyboard(KBD_PASS, t);
     } else {
         wifi_set_network(w.want_ssid, "");
@@ -146,8 +147,8 @@ static void fill_list(const struct wifi_status *s)
     char t[24];
 
     lv_obj_clean(w.list_rows);
-    lv_label_set_text(w.list_note, s->scanning ? "Scanning..." : s->scan_n > 0 ? ""
-                      : s->scan_n == 0 ? "No network heard" : "");
+    lv_label_set_text(w.list_note, s->scanning ? tr(STR_WLAN_SCANNING) : s->scan_n > 0 ? ""
+                      : s->scan_n == 0 ? tr(STR_WLAN_NO_NETWORK_HEARD) : "");
     for (int i = 0; i < s->scan_n; i++) {
         lv_obj_t *r = ui_box(w.list_rows, 0, i * (NET_H + 4), lv_obj_get_width(w.list_rows) - 8, NET_H), *l;
 
@@ -160,7 +161,7 @@ static void fill_list(const struct wifi_status *s)
         l = ui_text(r, &ui_font_semi_14, s->scan[i].rssi > -60 ? UI_GREEN : s->scan[i].rssi > -75
                     ? UI_FG : UI_DIM, t);
         lv_obj_align(l, LV_ALIGN_RIGHT_MID, -56, 0);
-        l = ui_text(r, &ui_font_semi_14, UI_DIM, s->scan[i].secure ? "WPA" : "open");
+        l = ui_text(r, &ui_font_semi_14, UI_DIM, s->scan[i].secure ? tr(STR_WLAN_WPA) : tr(STR_WLAN_OPEN));
         lv_obj_align(l, LV_ALIGN_RIGHT_MID, -10, 0);
     }
 }
@@ -174,14 +175,14 @@ static void open_list(void)
         return;
     w.list = ui_box(w.root, 6, w.top + 4, LV_HOR_RES - 12, ph);
     ui_panel_style(w.list, 6, UI_PANEL, UI_PANEL_HI, UI_EDGE);
-    t = ui_text(w.list, &ui_font_bold_16, UI_FG, "Networks");
+    t = ui_text(w.list, &ui_font_bold_16, UI_FG, tr(STR_WLAN_NETWORKS));
     lv_obj_set_pos(t, 10, 6);
     w.list_note = ui_text(w.list, &ui_font_semi_14, UI_AMBER, "");
     lv_obj_set_pos(w.list_note, 120, 8);
     w.list_rows = ui_box(w.list, 8, 32, LV_HOR_RES - 12 - 16 - KEY_W - 8, ph - 40);
     lv_obj_add_flag(w.list_rows, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(w.list_rows, LV_DIR_VER);
-    key(w.list, LV_HOR_RES - 12 - KEY_W - 8, 32, KEY_W, KEY_H, K_RESCAN, "RESCAN");
+    key(w.list, LV_HOR_RES - 12 - KEY_W - 8, 32, KEY_W, KEY_H, K_RESCAN, tr(STR_WLAN_RESCAN));
     ui_return_icon(key(w.list, LV_HOR_RES - 12 - KEY_W - 8, ph - KEY_H - 8, KEY_W, KEY_H,
                        K_LIST_CLOSE, ""));
     w.list_shown = -1;                          /* filled at the next update */
@@ -218,12 +219,12 @@ static void on_kbd(lv_event_t *e)
         }
         format(w.want_ssid, sizeof w.want_ssid, "%s", text);
         close_keyboard();
-        format(t, sizeof t, "Password for %s (empty: open)", w.want_ssid);
+        format(t, sizeof t, tr(STR_WLAN_PASSWORD_FOR_EMPTY_OPEN), w.want_ssid);
         open_keyboard(KBD_PASS, t);
         return;
     }
     if (lv_strlen(text) && (lv_strlen(text) < 8 || lv_strlen(text) > WIFI_PASS_MAX)) {
-        menu_ui_note("A WPA password has 8 to 63 characters");
+        menu_ui_note(tr(STR_WLAN_A_WPA_PASSWORD_HAS));
         return;
     }
     wifi_set_network(w.want_ssid, text);
@@ -278,21 +279,21 @@ void wifi_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     w.kbd_for = KBD_NONE;
     ky = w.h - KEY_H - 4;
 
-    row(0, "WLAN");
-    w.k_off = key(root, VAL_X, top + 6, 64, 26, K_OFF, "OFF");
-    w.k_on = key(root, VAL_X + 68, top + 6, 64, 26, K_ON, "ON");
-    w.status = row(1, "Status");
-    w.ssid = row(2, "SSID");
+    row(0, tr(STR_WLAN_WLAN));
+    w.k_off = key(root, VAL_X, top + 6, 64, 26, K_OFF, tr(STR_WLAN_OFF_2));
+    w.k_on = key(root, VAL_X + 68, top + 6, 64, 26, K_ON, tr(STR_WLAN_ON));
+    w.status = row(1, tr(STR_WLAN_STATUS));
+    w.ssid = row(2, tr(STR_WLAN_SSID));
     /* the SSID's value is a key too: typing a hidden network's name */
     lv_obj_add_flag(w.ssid, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(w.ssid, 8);
     lv_obj_add_event_cb(w.ssid, on_key, LV_EVENT_CLICKED, (void *)(intptr_t)K_SSID);
-    w.pass = row(3, "Password");
-    w.ip = row(4, "IP Address");
-    w.mac = row(5, "MAC Address");
-    w.con = row(6, "Console");
-    w.k_scan = key(root, SIDE_X, top + 8 + 2 * ROW_H - 4, KEY_W, 26, K_SCAN, "SCAN");
-    w.k_edit = key(root, SIDE_X, top + 8 + 3 * ROW_H - 2, KEY_W, 26, K_EDIT, "EDIT");
+    w.pass = row(3, tr(STR_WLAN_PASSWORD));
+    w.ip = row(4, tr(STR_WLAN_IP_ADDRESS));
+    w.mac = row(5, tr(STR_WLAN_MAC_ADDRESS));
+    w.con = row(6, tr(STR_WLAN_CONSOLE));
+    w.k_scan = key(root, SIDE_X, top + 8 + 2 * ROW_H - 4, KEY_W, 26, K_SCAN, tr(STR_WLAN_SCAN));
+    w.k_edit = key(root, SIDE_X, top + 8 + 3 * ROW_H - 2, KEY_W, 26, K_EDIT, tr(STR_WLAN_EDIT));
     w.msg = ui_text(root, &ui_font_semi_14, UI_DIM, "");
     lv_obj_set_pos(w.msg, LBL_X, ky + 9);
     ui_return_icon(key(root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, ky, UI_POPUP_RETURN_W, KEY_H,
@@ -329,9 +330,9 @@ int wifi_ui_back(void)
 void wifi_ui_update(void)
 {
     static struct wifi_status s;                /* big (the scan): not on the stack */
-    static const char *const names[] = {
-        "Off", "Starting...", "On, no network chosen", "Joining...",
-        "Joined, waiting for an address", "Connected", "Failed",
+    static const uint16_t names[] = {
+        STR_WLAN_OFF, STR_WLAN_STARTING, STR_WLAN_ON_NO_NETWORK_CHOSEN, STR_WLAN_JOINING,
+        STR_WLAN_JOINED_WAITING_FOR_AN, STR_WLAN_CONNECTED, STR_WLAN_FAILED,
     };
     static const uint32_t colours[] = {
         UI_FAINT, UI_AMBER, UI_DIM, UI_AMBER, UI_AMBER, UI_GREEN, UI_RED,
@@ -351,17 +352,17 @@ void wifi_ui_update(void)
         ui_tile_style(w.k_on, s.on ? UI_TILE_CYAN : UI_TILE_NORMAL);
     }
     if (s.state == WIFI_CONNECTED && s.rssi)
-        format(t, sizeof t, "%s  %d dBm", names[s.state], s.rssi);
+        format(t, sizeof t, "%s  %d dBm", tr_id(names[s.state]), s.rssi);
     else
-        format(t, sizeof t, "%s", names[s.state]);
+        format(t, sizeof t, "%s", tr_id(names[s.state]));
     lv_label_set_text(w.status, t);
     lv_obj_set_style_text_color(w.status, ui_c(colours[s.state]), 0);
-    lv_label_set_text(w.ssid, s.ssid[0] ? s.ssid : "none: SCAN, or touch here");
+    lv_label_set_text(w.ssid, s.ssid[0] ? s.ssid : tr(STR_WLAN_NONE_SCAN_OR_TOUCH));
     lv_obj_set_style_text_color(w.ssid, ui_c(s.ssid[0] ? UI_FG : UI_DIM), 0);
-    lv_label_set_text(w.pass, !s.ssid[0] ? "-" : s.have_pass ? "********" : "none (open)");
+    lv_label_set_text(w.pass, !s.ssid[0] ? "-" : s.have_pass ? "********" : tr(STR_WLAN_NONE_OPEN));
     if (s.ip) {
         ip_text(t, sizeof t, s.ip);
-        lv_label_set_text_fmt(w.ip, "%s (DHCP)", t);
+        lv_label_set_text_fmt(w.ip, tr(STR_WLAN_DHCP), t);
     } else {
         lv_label_set_text(w.ip, "-");
     }
@@ -372,14 +373,14 @@ void wifi_ui_update(void)
         lv_label_set_text(w.mac, "-");
     /* the command line on the network: where to reach it, who is in */
     if (!s.console_on) {
-        lv_label_set_text(w.con, "off");
+        lv_label_set_text(w.con, tr(STR_WLAN_OFF_3));
     } else if (s.console_client) {
         ip_text(t, sizeof t, s.console_client);
-        lv_label_set_text_fmt(w.con, "port %d, %s in", NETCON_PORT, t);
+        lv_label_set_text_fmt(w.con, tr(STR_WLAN_PORT_IN), NETCON_PORT, t);
     } else {
-        lv_label_set_text_fmt(w.con, "port %d%s%s", NETCON_PORT,
-                              s.console_has_pass ? ", password" : "",
-                              s.console_listening ? "" : " (once connected)");
+        lv_label_set_text_fmt(w.con, tr(STR_WLAN_PORT), NETCON_PORT,
+                              s.console_has_pass ? tr(STR_WLAN_PASSWORD_2) : "",
+                              s.console_listening ? "" : tr(STR_WLAN_ONCE_CONNECTED));
     }
     lv_obj_set_style_text_color(w.con, ui_c(s.console_client ? UI_GREEN : UI_FG), 0);
     lv_label_set_text(w.msg, s.msg);
