@@ -479,6 +479,26 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
 - Open705's 11 merged PRs so far are all va3bpf's own; its issues and PRs
   could not be read from this session (GitHub blocks automated reads).
 
+## Cloud sessions in parallel (Bruce, 2026-12-17)
+
+Bruce asked for cloud Claude Code sessions to work on ideas in parallel
+with this one. They have no radio, so they take only PC-testable work, on
+their own branches, never master, and they never touch firmware/, site/
+or CLAUDE.md (no conflicts with this session). Started 2026-12-17:
+- `cloud/psk`: PSK31/63/125 crate (BPSK, varicode), receive and transmit
+  logic, then `cloud/pocsag`: POCSAG paging receive crate.
+- `cloud/sat`: satellite pass prediction (SGP4 from the published model),
+  pass list, sky position and Doppler, as a no_std crate.
+- `cloud/sstv-modes`: Scottie S1/S2/DX, Robot 36/72, PD90/120/180 in the
+  sstv crate; then `cloud/contest`: Cabrillo export, contest and Field Day
+  scoring in the logbook crate.
+Each branch ends with docs/cloud/<branch>.md: what was built, what was
+tested, what was not. Feature freeze for the weekend's transmit tests:
+do NOT merge these into master until after the weekend bench session;
+then this session reviews, merges one at a time, wires them into the
+firmware and moves the items to In progress / Added on the site.
+Check `git ls-remote --heads origin 'cloud/*'` to see them.
+
 ## Ideas list (after transmit is solid)
 
 - Fix: the console's `log all` gets no answer after the radio has run a
