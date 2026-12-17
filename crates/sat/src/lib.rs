@@ -7,6 +7,7 @@
 //! firmware decides what to do with that.
 #![cfg_attr(not(test), no_std)]
 
+pub mod deep;
 pub mod look;
 pub mod pass;
 pub mod sgp4;

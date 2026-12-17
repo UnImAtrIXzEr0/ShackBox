@@ -6,10 +6,10 @@
  * lines skipped), give the station's GPS position, and ask where a
  * satellite is, what frequency to listen on for its downlink (Doppler),
  * its passes, and points for a sky plot. Orbits come from SGP4 (WGS-72,
+ * with the SDP4 deep-space terms for periods of 225 minutes and more;
  * checked against the published verification output of Vallado et al.
- * 2006). Near-earth orbits only (period under 225 minutes: the ISS and the
- * LEO amateur satellites); deep-space sets load but are marked unusable
- * (status SBX_SAT_E_DEEP_SPACE).
+ * 2006). A set the model refuses at its epoch loads but is marked unusable
+ * (sbx_sat_info status).
  *
  * Nothing here keys or tunes the radio. Integers and pointers only: times
  * are Unix milliseconds (UTC), angles centidegrees, positions microdegrees.
@@ -23,7 +23,7 @@
 extern "C" {
 #endif
 
-#define SBX_SAT_MAX              64
+#define SBX_SAT_MAX              32
 #define SBX_SAT_NAME_LEN         24
 
 /* Errors (negative returns; also sbx_sat_info's status, as a positive). */
@@ -36,7 +36,6 @@ extern "C" {
 #define SBX_SAT_E_PERTURBED_ECC  (-13)  /* SGP4 error 3 */
 #define SBX_SAT_E_SEMI_LATUS     (-14)  /* SGP4 error 4 */
 #define SBX_SAT_E_DECAYED        (-16)  /* SGP4 error 6: re-entered */
-#define SBX_SAT_E_DEEP_SPACE     (-20)  /* period 225 min or more: not supported */
 
 /* Load error codes (struct sbx_sat_load_error.code). */
 #define SBX_SAT_TLE_TOO_SHORT    1

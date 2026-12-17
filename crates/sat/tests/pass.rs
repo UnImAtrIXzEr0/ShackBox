@@ -16,7 +16,7 @@ fn iss() -> Sgp4 {
 /// The made-up polar orbiter of `data/look_skyfield.csv`.
 fn polar() -> Sgp4 {
     let text = include_str!("data/look_skyfield.csv");
-    let lines: Vec<&str> = text.lines().filter(|l| l.starts_with("#TLE ")).map(|l| &l[5..]).collect();
+    let lines: Vec<&str> = text.lines().filter_map(|l| l.strip_prefix("#TLE polar ")).collect();
     let card = format!("POLAR\n{}\n{}\n", lines[0], lines[1]);
     match CardFile::new(&card).next() {
         Some(Entry::Ok(t)) => Sgp4::new(&t).unwrap(),
@@ -212,3 +212,31 @@ fn track_and_sky_plot() {
     assert!(close(sky_xy(270.0, -10.0, r), (-100.0, 0.0)));
 }
 
+
+#[test]
+fn deep_space_passes() {
+    // A geostationary satellite (verification set 26900): seen from near
+    // the point under it, it stays up all day, so one pass cut by both
+    // ends of the window.
+    let l1 = "1 26900U 01039A   06106.74503247  .00000045  00000-0  10000-3 0  8290";
+    let l2 = "2 26900   0.0164 266.5378 0003319  86.1794 182.2590  1.00273847 16981";
+    let geo = Sgp4::new(&Tle::parse(l1, l2).unwrap()).unwrap();
+    assert!(geo.period_min() > 1400.0);
+    let sub = Observer::new(0.0, 0.0, 0.0).unwrap().look(&geo, geo.epoch).unwrap();
+    let under = Observer::new(1.0, sub.sat_lon_deg + 5.0, 0.0).unwrap();
+    let mut out = [Pass::default(); 4];
+    let s = find_passes(&geo, &under, geo.epoch, geo.epoch + 1.0, 0.0, &mut out);
+    assert_eq!(s.found, 1);
+    assert!(out[0].up_at_start && out[0].up_at_end);
+    assert!(out[0].max_el_deg > 70.0, "{}", out[0].max_el_deg);
+    // From the other side of the Earth it never rises.
+    let far = Observer::new(0.0, sub.sat_lon_deg + 180.0, 0.0).unwrap();
+    assert_eq!(find_passes(&geo, &far, geo.epoch, geo.epoch + 1.0, 0.0, &mut out).found, 0);
+
+    // A Molniya (12 h, eccentricity 0.69) against brute force from Boston.
+    let m1 = "1 08195U 75081A   06176.33215444  .00000099  00000-0  11873-3 0   813";
+    let m2 = "2 08195  64.1586 279.0717 6877146 264.7651  20.2257  2.00491383225656";
+    let mol = Sgp4::new(&Tle::parse(m1, m2).unwrap()).unwrap();
+    let boston = Observer::new(42.36, -71.06, 20.0).unwrap();
+    assert!(compare("Molniya Boston", &mol, &boston, mol.epoch, 2.0, 0.0) >= 2);
+}

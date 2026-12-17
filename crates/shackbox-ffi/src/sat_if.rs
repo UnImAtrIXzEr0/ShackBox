@@ -18,7 +18,7 @@ use sat::time::{days_to_unix_ms, unix_ms_to_days};
 use sat::tle::{CardFile, Entry, Tle, NAME_LEN};
 
 /// Most satellites kept from one card file.
-pub const MAX_SATS: usize = 64;
+pub const MAX_SATS: usize = 32;
 /// Load errors remembered (line and code).
 pub const MAX_LOAD_ERRORS: usize = 8;
 /// Most passes worked out in one call (the caller's `cap` is also a limit).
@@ -35,7 +35,6 @@ pub const E_MEAN_MOTION: c_int = -12;
 pub const E_PERTURBED_ECC: c_int = -13;
 pub const E_SEMI_LATUS: c_int = -14;
 pub const E_DECAYED: c_int = -16;
-pub const E_DEEP_SPACE: c_int = -20;
 
 fn model_err(e: Error) -> c_int {
     match e {
@@ -44,7 +43,6 @@ fn model_err(e: Error) -> c_int {
         Error::PerturbedEccentricity => E_PERTURBED_ECC,
         Error::SemiLatusRectum => E_SEMI_LATUS,
         Error::Decayed => E_DECAYED,
-        Error::DeepSpace => E_DEEP_SPACE,
     }
 }
 
@@ -193,7 +191,8 @@ fn model(idx: u32) -> Result<&'static Sgp4, c_int> {
 
 /// Load satellites from the text of a card file (CelesTrak's 3LE form:
 /// optional name line, then lines 1 and 2). Replaces the table. Returns
-/// how many were kept (deep-space ones included, marked unusable), or
+/// how many were kept (sets the model refuses at their epoch included,
+/// marked unusable in `sbx_sat_info`), or
 /// `E_ARG` / `E_TEXT` (null pointer, not UTF-8). Broken sets are skipped
 /// and remembered for `sbx_sat_load_error`.
 ///
@@ -543,16 +542,23 @@ mod tests {
         assert_eq!(name, b"ISS (ZARYA)");
         // 15.72 rev/day: about 91.6 minutes.
         assert!((info.period_ds as i32 - 54_960).abs() < 50, "{}", info.period_ds);
+        // The geostationary set: deep space, about one day.
         assert_eq!(unsafe { sbx_sat_info(1, &mut info) }, 0);
-        assert_eq!(info.status as c_int, -E_DEEP_SPACE);
+        assert_eq!(info.status, 0);
+        assert!((info.period_ds as i32 - 861_600).abs() < 1000, "{}", info.period_ds);
         assert_eq!(unsafe { sbx_sat_info(2, &mut info) }, E_INDEX);
 
         let t = info_epoch(0);
         let mut lk = CLook::default();
+        st().obs = None; // as at power-on (other tests share the global)
         assert_eq!(unsafe { sbx_sat_look(0, t, &mut lk) }, E_NO_OBSERVER);
         assert_eq!(sbx_sat_set_observer(91_000_000, 0, 0), E_ARG);
         assert_eq!(sbx_sat_set_observer(42_360_000, -71_060_000, 20), 0);
-        assert_eq!(unsafe { sbx_sat_look(1, t, &mut lk) }, E_DEEP_SPACE);
+        assert_eq!(unsafe { sbx_sat_look(1, t, &mut lk) }, 0);
+        // Geostationary: 35,786 km straight up to about 48,500 km at the
+        // far edge of the disc.
+        assert!(lk.range_m > 35_000_000 && lk.range_m < 48_600_000, "{}", lk.range_m);
+        assert!((lk.alt_m as i64 - 35_786_000).abs() < 100_000, "{}", lk.alt_m);
         assert_eq!(unsafe { sbx_sat_look(5, t, &mut lk) }, E_INDEX);
         assert_eq!(unsafe { sbx_sat_look(0, t, &mut lk) }, 0);
 
@@ -617,6 +623,25 @@ mod tests {
         let mut info = unsafe { core::mem::zeroed::<CInfo>() };
         unsafe { sbx_sat_info(i, &mut info) };
         info.epoch_ms
+    }
+
+    #[test]
+    fn a_set_refused_at_its_epoch() {
+        let _g = crate::SHARED.lock();
+        // Published case 33334 (error 3 at the epoch): it loads, is marked
+        // unusable, and gives its error when asked. (The published line 1
+        // carries a wrong check digit; corrected here to 6.)
+        let bad = "1 33334U 78066F   06174.85818871  .00000620  00000-0  10000-3 0  6806\n2 33334  68.4714 236.1303 5602877 123.7484 302.5767  0.00001000 67521\n";
+        assert_eq!(load(bad), 1);
+        let mut info = unsafe { core::mem::zeroed::<CInfo>() };
+        assert_eq!(unsafe { sbx_sat_info(0, &mut info) }, 0);
+        assert_eq!(info.status as c_int, -E_PERTURBED_ECC);
+        assert_eq!(info.period_ds, 0);
+        assert_eq!(sbx_sat_set_observer(0, 0, 0), 0);
+        let mut lk = CLook::default();
+        assert_eq!(unsafe { sbx_sat_look(0, info.epoch_ms, &mut lk) }, E_PERTURBED_ECC);
+        let mut ps = [CPass::default(); 2];
+        assert_eq!(unsafe { sbx_sat_passes(0, info.epoch_ms, 3600, 0, ps.as_mut_ptr(), 2, core::ptr::null_mut()) }, E_PERTURBED_ECC);
     }
 
     #[test]

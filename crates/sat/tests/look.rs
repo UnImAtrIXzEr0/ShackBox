@@ -15,29 +15,40 @@ fn ang_diff(a: f64, b: f64) -> f64 {
 }
 
 /// Against Skyfield 1.55 (MIT), run as a black box by
-/// `data/gen_look_skyfield.py`: two satellites (the ISS example set and a
-/// made-up polar orbiter), five observers (Boston, both sides of the date
-/// line at Fiji, 85 N, 89.5 S at 2800 m), every 7 minutes for a day.
+/// `data/gen_look_skyfield.py`: four satellites (the ISS example set, a
+/// made-up polar orbiter, and two deep-space sets from the verification
+/// file: a Molniya and a geostationary one), five observers (Boston, both
+/// sides of the date line at Fiji, and for the polar orbiter 85 N and
+/// 89.5 S at 2800 m), every 7 minutes for a day.
 ///
 /// Skyfield turns TEME into the Earth frame with apparent sidereal time
 /// and its own UT1; we use mean sidereal time with UT1 = UTC (see the
 /// `look` module), so small differences are expected: we allow 0.05
 /// degrees (about 0.4 km sideways at 500 km) and 2 m/s of range rate
-/// above the horizon, and report the largest.
+/// above the horizon, and report the largest. The largest range
+/// difference above the horizon (0.12 km with the ISS closing at 5.4
+/// km/s) amounts to about 23 ms in how the two count time from the epoch.
 #[test]
 fn matches_skyfield() {
-    let mut tles = Vec::new();
-    for l in REF.lines().filter(|l| l.starts_with("#TLE ")) {
-        tles.push(&l[5..]);
+    // "#TLE <name> <line>" pairs at the end of the file.
+    let mut lines: Vec<(&str, &str)> = Vec::new();
+    for l in REF.lines().filter_map(|l| l.strip_prefix("#TLE ")) {
+        let (name, line) = l.split_once(' ').unwrap();
+        lines.push((name, line));
     }
-    let iss = Sgp4::new(&Tle::parse(ISS1, ISS2).unwrap()).unwrap();
-    let polar = Sgp4::new(&Tle::parse(tles[0], tles[1]).unwrap()).unwrap();
+    let sats: Vec<(&str, Sgp4)> = lines
+        .chunks(2)
+        .map(|p| (p[0].0, Sgp4::new(&Tle::parse(p[0].1, p[1].1).unwrap()).unwrap()))
+        .collect();
+    assert_eq!(sats.len(), 4);
+    assert!(sats.iter().filter(|s| s.1.period_min() >= 225.0).count() == 2);
+    assert_eq!(Sgp4::new(&Tle::parse(ISS1, ISS2).unwrap()).unwrap(), sats[0].1);
     let (mut n, mut up) = (0, 0);
     let (mut d_az, mut d_el, mut d_r, mut d_rr, mut d_ll, mut d_alt) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
     for l in REF.lines().filter(|l| !l.starts_with('#')) {
         let f: Vec<&str> = l.split(',').collect();
         let v: Vec<f64> = f[2..].iter().map(|s| s.parse().unwrap()).collect();
-        let sat = if f[0] == "iss" { &iss } else { &polar };
+        let sat = &sats.iter().find(|s| s.0 == f[0]).unwrap().1;
         let obs = Observer::new(v[0], v[1], v[2]).unwrap();
         let t = sat.epoch + v[3] / 1440.0;
         let lk = obs.look(sat, t).unwrap();

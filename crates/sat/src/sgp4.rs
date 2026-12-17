@@ -7,10 +7,9 @@
 //! the "improved" operation mode, error codes, Kepler iteration limits).
 //! Checked against that paper's published verification output.
 //!
-//! Only near-earth orbits (period under 225 minutes) are propagated. That
-//! covers the ISS and the LEO amateur satellites; deep-space orbits
-//! (geostationary, Molniya, high elliptical) need SDP4's lunar-solar and
-//! resonance terms and are refused with [`Error::DeepSpace`].
+//! Orbits with a period of 225 minutes or more get the deep-space terms of
+//! SDP4 ([`crate::deep`]): lunar and solar perturbations and the 12- and
+//! 24-hour resonances (geostationary, Molniya, high elliptical).
 //!
 //! Everything is `f64`. `f32` (about 7 significant digits) would quantise a
 //! 7000 km position to about 0.5 m and the minutes-since-epoch to about a
@@ -21,6 +20,8 @@
 //! Output is in the TEME frame (true equator, mean equinox of date), km and
 //! km/s, as the model defines.
 
+use crate::deep::{Deep, Epoch, Mean};
+use crate::time::gmst;
 use crate::tle::Tle;
 use core::f64::consts::{PI, TAU};
 
@@ -53,8 +54,6 @@ pub enum Error {
     SemiLatusRectum,
     /// 6: radius below one earth radius: the satellite has decayed.
     Decayed,
-    /// Orbit period 225 minutes or more: needs SDP4, not built.
-    DeepSpace,
 }
 
 /// Mean elements in model units.
@@ -73,6 +72,22 @@ pub struct Elements {
     pub raan: f64,
     /// Mean motion as the element set gives it (Kozai), radians/minute.
     pub no_kozai: f64,
+}
+
+impl Elements {
+    /// The element set's values in model units.
+    pub fn from_tle(tle: &Tle) -> Elements {
+        Elements {
+            epoch: tle.epoch_unix_days,
+            bstar: tle.bstar,
+            ecc: tle.ecc,
+            argp: tle.argp_deg * DEG,
+            incl: tle.incl_deg * DEG,
+            mean_anomaly: tle.mean_anomaly_deg * DEG,
+            no_kozai: tle.mean_motion * TAU / MIN_PER_DAY,
+            raan: tle.raan_deg * DEG,
+        }
+    }
 }
 
 /// A satellite ready to propagate: the element set's values in model units
@@ -114,6 +129,8 @@ pub struct Sgp4 {
     xlcof: f64,
     xmcof: f64,
     nodecf: f64,
+    /// Deep-space constants, for periods of 225 minutes or more.
+    deep: Option<Deep>,
 }
 
 /// Position (km) and velocity (km/s) in TEME.
@@ -126,17 +143,7 @@ pub struct State {
 impl Sgp4 {
     /// Set up from an element set.
     pub fn new(tle: &Tle) -> Result<Sgp4, Error> {
-        let no_kozai = tle.mean_motion * TAU / MIN_PER_DAY;
-        Self::init(&Elements {
-            epoch: tle.epoch_unix_days,
-            bstar: tle.bstar,
-            ecc: tle.ecc,
-            argp: tle.argp_deg * DEG,
-            incl: tle.incl_deg * DEG,
-            mean_anomaly: tle.mean_anomaly_deg * DEG,
-            no_kozai,
-            raan: tle.raan_deg * DEG,
-        })
+        Self::init(&Elements::from_tle(tle))
     }
 
     /// Set up from mean elements.
@@ -175,12 +182,10 @@ impl Sgp4 {
         let posq = po * po;
         let rp = ao * (1.0 - ecco);
 
-        if TAU / no >= 225.0 {
-            return Err(Error::DeepSpace);
-        }
-
-        // Perigee below 220 km: the simplified drag terms only.
-        let isimp = rp < 220.0 / RE + 1.0;
+        // Perigee below 220 km: the simplified drag terms only (and always
+        // for deep space).
+        let deep_space = TAU / no >= 225.0;
+        let isimp = rp < 220.0 / RE + 1.0 || deep_space;
         let mut sfour = ss;
         let mut qzms24 = qzms2t;
         let perige = (rp - 1.0) * RE;
@@ -241,6 +246,28 @@ impl Sgp4 {
         let sinmao = libm::sin(mo);
         let x7thm1 = 7.0 * cosio2 - 1.0;
 
+        let deep = if deep_space {
+            Some(Deep::init(
+                &Epoch {
+                    // Julian date - 2433281.5 = days since 1970 + 7306.
+                    epoch_1950: epoch + 7306.0,
+                    ecco,
+                    argpo,
+                    inclo,
+                    nodeo,
+                    mo,
+                    no,
+                    mdot,
+                    argpdot,
+                    nodedot,
+                    gsto: gmst(epoch),
+                },
+                xke,
+            ))
+        } else {
+            None
+        };
+
         let (mut d2, mut d3, mut d4, mut t3cof, mut t4cof, mut t5cof) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
         if !isimp {
             let cc1sq = cc1 * cc1;
@@ -287,6 +314,7 @@ impl Sgp4 {
             xlcof,
             xmcof,
             nodecf,
+            deep,
         };
         // As the published code does: a set that cannot be propagated at
         // its own epoch is refused now.
@@ -337,7 +365,12 @@ impl Sgp4 {
         }
         let mut nm = self.no;
         let mut em = self.ecco;
-        let inclm = self.inclo;
+        let mut inclm = self.inclo;
+        if let Some(d) = &self.deep {
+            let mut m = Mean { em, argpm, inclm, mm, nodem, nm };
+            d.secular(t, &mut m, self.no, self.argpo, self.argpdot);
+            (em, argpm, inclm, mm, nodem, nm) = (m.em, m.argpm, m.inclm, m.mm, m.nodem, m.nm);
+        }
         if nm <= 0.0 {
             return Err(Error::MeanMotion);
         }
@@ -357,21 +390,43 @@ impl Sgp4 {
         xlm = libm::fmod(xlm, TAU);
         mm = libm::fmod(xlm - argpm - nodem, TAU);
 
-        let sinim = libm::sin(inclm);
-        let cosim = libm::cos(inclm);
-        let ep = em;
-        let xincp = inclm;
-        let argpp = argpm;
-        let nodep = nodem;
-        let mp = mm;
-        let sinip = sinim;
-        let cosip = cosim;
+        let mut ep = em;
+        let mut xincp = inclm;
+        let mut argpp = argpm;
+        let mut nodep = nodem;
+        let mut mp = mm;
+        let (mut aycof, mut xlcof) = (self.aycof, self.xlcof);
+        let (mut con41, mut x1mth2, mut x7thm1) = (self.con41, self.x1mth2, self.x7thm1);
+        if let Some(d) = &self.deep {
+            d.periodics(t, &mut ep, &mut xincp, &mut nodep, &mut argpp, &mut mp);
+            if xincp < 0.0 {
+                xincp = -xincp;
+                nodep += PI;
+                argpp -= PI;
+            }
+            if !(0.0..=1.0).contains(&ep) {
+                return Err(Error::PerturbedEccentricity);
+            }
+        }
+        let sinip = libm::sin(xincp);
+        let cosip = libm::cos(xincp);
+        if self.deep.is_some() {
+            // The periodics moved the inclination: the terms that hang on
+            // it are worked out again.
+            aycof = -0.5 * J3OJ2 * sinip;
+            let den = if libm::fabs(cosip + 1.0) > 1.5e-12 { 1.0 + cosip } else { 1.5e-12 };
+            xlcof = -0.25 * J3OJ2 * sinip * (3.0 + 5.0 * cosip) / den;
+            let cosisq = cosip * cosip;
+            con41 = 3.0 * cosisq - 1.0;
+            x1mth2 = 1.0 - cosisq;
+            x7thm1 = 7.0 * cosisq - 1.0;
+        }
 
         // Long-period periodics.
         let axnl = ep * libm::cos(argpp);
         let temp = 1.0 / (am * (1.0 - ep * ep));
-        let aynl = ep * libm::sin(argpp) + temp * self.aycof;
-        let xl = mp + argpp + nodep + temp * self.xlcof * axnl;
+        let aynl = ep * libm::sin(argpp) + temp * aycof;
+        let xl = mp + argpp + nodep + temp * xlcof * axnl;
 
         // Kepler's equation in the (axnl, aynl) form.
         let u = libm::fmod(xl - nodep, TAU);
@@ -414,12 +469,12 @@ impl Sgp4 {
         let temp2 = temp1 * temp;
 
         // Short-period periodics.
-        let mrt = rl * (1.0 - 1.5 * temp2 * betal * self.con41) + 0.5 * temp1 * self.x1mth2 * cos2u;
-        su -= 0.25 * temp2 * self.x7thm1 * sin2u;
+        let mrt = rl * (1.0 - 1.5 * temp2 * betal * con41) + 0.5 * temp1 * x1mth2 * cos2u;
+        su -= 0.25 * temp2 * x7thm1 * sin2u;
         let xnode = nodep + 1.5 * temp2 * cosip * sin2u;
         let xinc = xincp + 1.5 * temp2 * cosip * sinip * cos2u;
-        let mvt = rdotl - nm * temp1 * self.x1mth2 * sin2u / xke;
-        let rvdot = rvdotl + nm * temp1 * (self.x1mth2 * cos2u + 1.5 * self.con41) / xke;
+        let mvt = rdotl - nm * temp1 * x1mth2 * sin2u / xke;
+        let rvdot = rvdotl + nm * temp1 * (x1mth2 * cos2u + 1.5 * con41) / xke;
 
         // Orientation vectors.
         let sinsu = libm::sin(su);
