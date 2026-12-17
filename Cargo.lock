@@ -46,6 +46,13 @@ name = "bbs"
 version = "0.1.0"
 
 [[package]]
+name = "contest"
+version = "0.1.0"
+dependencies = [
+ "logbook",
+]
+
+[[package]]
 name = "cw"
 version = "0.1.0"
 dependencies = [
@@ -137,6 +144,7 @@ dependencies = [
  "audio",
  "ax25link",
  "bbs",
+ "contest",
  "cw",
  "detect",
  "ft8",
