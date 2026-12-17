@@ -13,6 +13,7 @@ crate-type = ["staticlib", "rlib"]
 [dependencies]
 aprs = { path = "../aprs" }
 cw = { path = "../cw" }
+skimmer = { path = "../skimmer" }
 wspr = { path = "../wspr" }
 marschat = { path = "../marschat" }
 vara = { path = "../vara" }
