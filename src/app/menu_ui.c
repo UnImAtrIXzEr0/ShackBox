@@ -667,7 +667,7 @@ static void scout_map(void)
 /* MENU > DIGITAL > SCOUT: the FT8 band watch (receive only) */
 static void build_scout(void)
 {
-    pg.root = frame(0, "SCOUT");
+    pg.root = frame(0, tr(STR_MENU_SCOUT));
     scout_ui_build(pg.root, BAR_H, go_back, scout_map);    /* back to the DIGITAL list */
 }
 
@@ -677,7 +677,7 @@ static void stop_scout(void)
 {
     if (scout_run_running()) {
         scout_run_stop(SCOUT_END_FT8);
-        menu_ui_note("Scout stopped:\nthis page has the receiver");
+        menu_ui_note(tr(STR_MENU_SCOUT_STOPPED));
     }
 }
 

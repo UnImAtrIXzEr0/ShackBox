@@ -86,6 +86,8 @@ enum str_id {
     STR_MENU_DMM,
     STR_MENU_SAT,
     STR_MENU_POTA,
+    STR_MENU_SCOUT,
+    STR_MENU_SCOUT_STOPPED,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -816,6 +818,7 @@ enum str_id {
     STR_HOTSPOT_UR,
     STR_HOTSPOT_RPT1_RPT2,
     STR_HOTSPOT_WEB_HTTP_HOTSPOT,
+    STR_HOTSPOT_SCOUT_IS_RUNNING,
     STR_CALL_OFF,
     STR_CALL_LINE,
     STR_CALL_CARD,
@@ -1075,6 +1078,10 @@ enum str_id {
     STR_WORLD_DV_2,
     STR_WORLD_DV_NONE_HEARD_HOLLOW,
     STR_WORLD_NO_UTC_YET_DAY,
+    STR_WORLD_SCOUT,
+    STR_WORLD_SCOUT_NO_UTC,
+    STR_WORLD_SCOUT_TIMES,
+    STR_WORLD_SCOUT_NOW,
     STR_DIG_NOT_ENOUGH_MEMORY_FOR,
     STR_DIG_PSK_THE_RADIO_IN,
     STR_DIG_RTTY_THE_RADIO_IN,
@@ -1246,6 +1253,32 @@ enum str_id {
     STR_POTA_NO_SPOTS_IN_LIST,
     STR_POTA_FILE_DAMAGED,
     STR_POTA_NO_UTC_GPS,
+    STR_SCOUT_BAND,
+    STR_SCOUT_DEC,
+    STR_SCOUT_FAR_KM,
+    STR_SCOUT_CALL,
+    STR_SCOUT_SL,
+    STR_SCOUT_LAST,
+    STR_SCOUT_ONE_BAND_AT_LEAST,
+    STR_SCOUT_START,
+    STR_SCOUT_STOP,
+    STR_SCOUT_SLOTS,
+    STR_SCOUT_MAP,
+    STR_SCOUT_NO_UTC_YET,
+    STR_SCOUT_WSPR_HOLDS_THE_MEMORY,
+    STR_SCOUT_SQUELCH_CLOSED,
+    STR_SCOUT_RECEIVE_ONLY,
+    STR_SCOUT_SCOUTING_SLOT_NEXT,
+    STR_SCOUT_SCOUTING_SLOTS_NEXT,
+    STR_SCOUT_SCOUTING,
+    STR_SCOUT_LAST_SCAN,
+    STR_SCOUT_TICK_THE_BANDS,
+    STR_SCOUTRUN_IS_RUNNING,
+    STR_SCOUTRUN_NO_BAND_TICKED,
+    STR_SCOUTRUN_HOTSPOT_IS_LINKED,
+    STR_SCOUTRUN_STOPPED,
+    STR_SCOUTRUN_STOPPED_FT8_WSPR,
+    STR_SCOUTRUN_STOPPED_TUNED_AWAY,
     STR_N
 };
 
@@ -1331,6 +1364,8 @@ enum str_id {
 #define STR_MENU_DMM_EN "DMM"
 #define STR_MENU_SAT_EN "SAT"
 #define STR_MENU_POTA_EN "POTA"
+#define STR_MENU_SCOUT_EN "SCOUT"
+#define STR_MENU_SCOUT_STOPPED_EN "Scout stopped:\nthis page has the receiver"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -2061,6 +2096,7 @@ enum str_id {
 #define STR_HOTSPOT_UR_EN "UR %s"
 #define STR_HOTSPOT_RPT1_RPT2_EN "RPT1 %s   RPT2 %s"
 #define STR_HOTSPOT_WEB_HTTP_HOTSPOT_EN "Web: http://%lu.%lu.%lu.%lu/hotspot"
+#define STR_HOTSPOT_SCOUT_IS_RUNNING_EN "SCOUT is running:\nstop it first (DIGITAL)"
 #define STR_CALL_OFF_EN "OFF"
 #define STR_CALL_LINE_EN "LINE"
 #define STR_CALL_CARD_EN "CARD"
@@ -2320,6 +2356,10 @@ enum str_id {
 #define STR_WORLD_DV_2_EN "DV:"
 #define STR_WORLD_DV_NONE_HEARD_HOLLOW_EN "DV: none heard  (hollow dots: placed by prefix)"
 #define STR_WORLD_NO_UTC_YET_DAY_EN "No UTC yet: day and night need the GPS's time"
+#define STR_WORLD_SCOUT_EN "SCOUT %s"
+#define STR_WORLD_SCOUT_NO_UTC_EN "(no UTC)"
+#define STR_WORLD_SCOUT_TIMES_EN "SCOUT %02d:%02d-%02d:%02d%s"
+#define STR_WORLD_SCOUT_NOW_EN " now"
 #define STR_DIG_NOT_ENOUGH_MEMORY_FOR_EN "Not enough memory for the waterfall"
 #define STR_DIG_PSK_THE_RADIO_IN_EN "PSK: the radio in USB or LSB"
 #define STR_DIG_RTTY_THE_RADIO_IN_EN "RTTY: the radio in RTTY, USB or LSB"
@@ -2491,6 +2531,32 @@ enum str_id {
 #define STR_POTA_NO_SPOTS_IN_LIST_EN "No spots in the list%s"
 #define STR_POTA_FILE_DAMAGED_EN " (the file is damaged after them)"
 #define STR_POTA_NO_UTC_GPS_EN "no UTC time (GPS)"
+#define STR_SCOUT_BAND_EN "BAND"
+#define STR_SCOUT_DEC_EN "DEC"
+#define STR_SCOUT_FAR_KM_EN "FAR km"
+#define STR_SCOUT_CALL_EN "CALL"
+#define STR_SCOUT_SL_EN "SL"
+#define STR_SCOUT_LAST_EN "LAST"
+#define STR_SCOUT_ONE_BAND_AT_LEAST_EN "One band at least"
+#define STR_SCOUT_START_EN "START"
+#define STR_SCOUT_STOP_EN "STOP"
+#define STR_SCOUT_SLOTS_EN "SLOTS"
+#define STR_SCOUT_MAP_EN "MAP"
+#define STR_SCOUT_NO_UTC_YET_EN "No UTC yet: Scout needs the GPS's time"
+#define STR_SCOUT_WSPR_HOLDS_THE_MEMORY_EN "WSPR holds the decoder's memory: waiting"
+#define STR_SCOUT_SQUELCH_CLOSED_EN "Squelch closed: set SQL to 0 to hear FT8"
+#define STR_SCOUT_RECEIVE_ONLY_EN "Receive only: nothing is sent"
+#define STR_SCOUT_SCOUTING_SLOT_NEXT_EN "Scouting %sm (%u slot a band), %sm in %d s"
+#define STR_SCOUT_SCOUTING_SLOTS_NEXT_EN "Scouting %sm (%u slots a band), %sm in %d s"
+#define STR_SCOUT_SCOUTING_EN "Scouting %sm"
+#define STR_SCOUT_LAST_SCAN_EN "Last scan %s-%s UTC, %s"
+#define STR_SCOUT_TICK_THE_BANDS_EN "Tick the bands, then START: FT8 band by band"
+#define STR_SCOUTRUN_IS_RUNNING_EN "Scout is running"
+#define STR_SCOUTRUN_NO_BAND_TICKED_EN "No band ticked"
+#define STR_SCOUTRUN_HOTSPOT_IS_LINKED_EN "HOTSPOT is linked:\nunlink it first (DV GW)"
+#define STR_SCOUTRUN_STOPPED_EN "stopped"
+#define STR_SCOUTRUN_STOPPED_FT8_WSPR_EN "stopped: FT8/WSPR page"
+#define STR_SCOUTRUN_STOPPED_TUNED_AWAY_EN "stopped: tuned away"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -2576,6 +2642,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_DMM",
     "MENU_SAT",
     "MENU_POTA",
+    "MENU_SCOUT",
+    "MENU_SCOUT_STOPPED",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -3306,6 +3374,7 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_UR",
     "HOTSPOT_RPT1_RPT2",
     "HOTSPOT_WEB_HTTP_HOTSPOT",
+    "HOTSPOT_SCOUT_IS_RUNNING",
     "CALL_OFF",
     "CALL_LINE",
     "CALL_CARD",
@@ -3565,6 +3634,10 @@ static const char *const lang_key_names[STR_N] = {
     "WORLD_DV_2",
     "WORLD_DV_NONE_HEARD_HOLLOW",
     "WORLD_NO_UTC_YET_DAY",
+    "WORLD_SCOUT",
+    "WORLD_SCOUT_NO_UTC",
+    "WORLD_SCOUT_TIMES",
+    "WORLD_SCOUT_NOW",
     "DIG_NOT_ENOUGH_MEMORY_FOR",
     "DIG_PSK_THE_RADIO_IN",
     "DIG_RTTY_THE_RADIO_IN",
@@ -3736,6 +3809,32 @@ static const char *const lang_key_names[STR_N] = {
     "POTA_NO_SPOTS_IN_LIST",
     "POTA_FILE_DAMAGED",
     "POTA_NO_UTC_GPS",
+    "SCOUT_BAND",
+    "SCOUT_DEC",
+    "SCOUT_FAR_KM",
+    "SCOUT_CALL",
+    "SCOUT_SL",
+    "SCOUT_LAST",
+    "SCOUT_ONE_BAND_AT_LEAST",
+    "SCOUT_START",
+    "SCOUT_STOP",
+    "SCOUT_SLOTS",
+    "SCOUT_MAP",
+    "SCOUT_NO_UTC_YET",
+    "SCOUT_WSPR_HOLDS_THE_MEMORY",
+    "SCOUT_SQUELCH_CLOSED",
+    "SCOUT_RECEIVE_ONLY",
+    "SCOUT_SCOUTING_SLOT_NEXT",
+    "SCOUT_SCOUTING_SLOTS_NEXT",
+    "SCOUT_SCOUTING",
+    "SCOUT_LAST_SCAN",
+    "SCOUT_TICK_THE_BANDS",
+    "SCOUTRUN_IS_RUNNING",
+    "SCOUTRUN_NO_BAND_TICKED",
+    "SCOUTRUN_HOTSPOT_IS_LINKED",
+    "SCOUTRUN_STOPPED",
+    "SCOUTRUN_STOPPED_FT8_WSPR",
+    "SCOUTRUN_STOPPED_TUNED_AWAY",
 };
 #endif
 

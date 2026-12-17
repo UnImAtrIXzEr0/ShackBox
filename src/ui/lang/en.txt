@@ -103,6 +103,8 @@ MENU_HOME=HOME
 MENU_DMM=DMM
 MENU_SAT=SAT
 MENU_POTA=POTA
+MENU_SCOUT=SCOUT
+MENU_SCOUT_STOPPED=Scout stopped:\nthis page has the receiver
 MENU_CLOCK=CLOCK
 MENU_AUDIO=AUDIO
 MENU_RECORD=RECORD
@@ -895,6 +897,7 @@ HOTSPOT_MOD=MOD %c
 HOTSPOT_UR=UR %s
 HOTSPOT_RPT1_RPT2=RPT1 %s   RPT2 %s
 HOTSPOT_WEB_HTTP_HOTSPOT=Web: http://%lu.%lu.%lu.%lu/hotspot
+HOTSPOT_SCOUT_IS_RUNNING=SCOUT is running:\nstop it first (DIGITAL)
 
 # src/app/call_ui.c
 CALL_OFF=OFF
@@ -1176,6 +1179,10 @@ WORLD_DX_1H_NO_GRID=DX 1h: no grid
 WORLD_DV_2=DV:
 WORLD_DV_NONE_HEARD_HOLLOW=DV: none heard  (hollow dots: placed by prefix)
 WORLD_NO_UTC_YET_DAY=No UTC yet: day and night need the GPS's time
+WORLD_SCOUT=SCOUT %s
+WORLD_SCOUT_NO_UTC=(no UTC)
+WORLD_SCOUT_TIMES=SCOUT %02d:%02d-%02d:%02d%s
+WORLD_SCOUT_NOW= now
 
 # src/app/dig_ui.c
 DIG_NOT_ENOUGH_MEMORY_FOR=Not enough memory for the waterfall
@@ -1359,3 +1366,33 @@ POTA_N_SPOTS=%d spots%s
 POTA_NO_SPOTS_IN_LIST=No spots in the list%s
 POTA_FILE_DAMAGED= (the file is damaged after them)
 POTA_NO_UTC_GPS=no UTC time (GPS)
+
+# src/app/scout_ui.c
+SCOUT_BAND=BAND
+SCOUT_DEC=DEC
+SCOUT_FAR_KM=FAR km
+SCOUT_CALL=CALL
+SCOUT_SL=SL
+SCOUT_LAST=LAST
+SCOUT_ONE_BAND_AT_LEAST=One band at least
+SCOUT_START=START
+SCOUT_STOP=STOP
+SCOUT_SLOTS=SLOTS
+SCOUT_MAP=MAP
+SCOUT_NO_UTC_YET=No UTC yet: Scout needs the GPS's time
+SCOUT_WSPR_HOLDS_THE_MEMORY=WSPR holds the decoder's memory: waiting
+SCOUT_SQUELCH_CLOSED=Squelch closed: set SQL to 0 to hear FT8
+SCOUT_RECEIVE_ONLY=Receive only: nothing is sent
+SCOUT_SCOUTING_SLOT_NEXT=Scouting %sm (%u slot a band), %sm in %d s
+SCOUT_SCOUTING_SLOTS_NEXT=Scouting %sm (%u slots a band), %sm in %d s
+SCOUT_SCOUTING=Scouting %sm
+SCOUT_LAST_SCAN=Last scan %s-%s UTC, %s
+SCOUT_TICK_THE_BANDS=Tick the bands, then START: FT8 band by band
+
+# src/app/scout_run.c
+SCOUTRUN_IS_RUNNING=Scout is running
+SCOUTRUN_NO_BAND_TICKED=No band ticked
+SCOUTRUN_HOTSPOT_IS_LINKED=HOTSPOT is linked:\nunlink it first (DV GW)
+SCOUTRUN_STOPPED=stopped
+SCOUTRUN_STOPPED_FT8_WSPR=stopped: FT8/WSPR page
+SCOUTRUN_STOPPED_TUNED_AWAY=stopped: tuned away

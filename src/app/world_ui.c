@@ -476,10 +476,10 @@ static void scout_legend(void)
         int32_t a = sc->start_s, b = sc->last_s;
 
         if (a < 0)
-            lv_snprintf(t, sizeof t, "SCOUT %s", sc->running ? "(no UTC)" : "");
+            lv_snprintf(t, sizeof t, tr(STR_WORLD_SCOUT), sc->running ? tr(STR_WORLD_SCOUT_NO_UTC) : "");
         else
-            lv_snprintf(t, sizeof t, "SCOUT %02d:%02d-%02d:%02d%s", (int)(a / 3600 % 24), (int)(a / 60 % 60),
-                        (int)(b / 3600 % 24), (int)(b / 60 % 60), sc->running ? " now" : "");
+            lv_snprintf(t, sizeof t, tr(STR_WORLD_SCOUT_TIMES), (int)(a / 3600 % 24), (int)(a / 60 % 60),
+                        (int)(b / 3600 % 24), (int)(b / 60 % 60), sc->running ? tr(STR_WORLD_SCOUT_NOW) : "");
         lv_label_set_text(w.sc_title, t);
         lv_obj_update_layout(w.sc_title);
         x += lv_obj_get_width(w.sc_title) + 6;

@@ -74,7 +74,7 @@ static void on_link(lv_event_t *e)
     (void)e;
     hotspot_status(&s);
     if (!s.link_on && scout_run_running()) {
-        menu_ui_note("SCOUT is running:\nstop it first (DIGITAL)");
+        menu_ui_note(tr(STR_HOTSPOT_SCOUT_IS_RUNNING));
         return;
     }
     hotspot_link(!s.link_on);

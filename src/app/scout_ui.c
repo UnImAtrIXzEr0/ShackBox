@@ -4,6 +4,7 @@
 #include "task.h"
 #include "dig_ui.h"
 #include "ft8_rx.h"
+#include "lang.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
@@ -35,7 +36,8 @@ static struct {
 } u;
 
 static const int col_x[COLS] = { 18, 52, 96, 146, 234, 270 }, col_w[COLS] = { 32, 40, 46, 86, 34, 48 };
-static const char *const col_head[COLS] = { "BAND", "DEC", "FAR km", "CALL", "SL", "LAST" };
+static const uint16_t col_head[COLS] = { STR_SCOUT_BAND, STR_SCOUT_DEC, STR_SCOUT_FAR_KM, STR_SCOUT_CALL,
+                                         STR_SCOUT_SL, STR_SCOUT_LAST };
 
 static void on_return(lv_event_t *e)
 {
@@ -57,7 +59,7 @@ static void on_row(lv_event_t *e)
     const struct scout *s = scout_run_get();
 
     if (scout_run_tick_band(i, !(s->ticked >> i & 1u)))
-        menu_ui_note("One band at least");
+        menu_ui_note(tr(STR_SCOUT_ONE_BAND_AT_LEAST));
     u.seq = 0xFFFFFFFFu;
 }
 
@@ -116,7 +118,7 @@ void scout_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*map)(voi
     u.map = map;
     u.n = scout_n_bands();
     for (int c = 0; c < COLS; c++)
-        lv_label_set_text(text(root, ROW_X + col_x[c], top + 1, col_w[c], &ui_font_semi_12, UI_DIM), col_head[c]);
+        lv_label_set_text(text(root, ROW_X + col_x[c], top + 1, col_w[c], &ui_font_semi_12, UI_DIM), tr_id(col_head[c]));
     for (int i = 0; i < u.n; i++) {
         u.row[i] = key(root, ROW_X, y + i * (ROW_H + 1), ROW_W, ROW_H, on_row, (void *)(intptr_t)i);
         lv_obj_set_style_radius(u.row[i], 3, 0);
@@ -133,15 +135,15 @@ void scout_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*map)(voi
     u.why = text(root, ROW_X, y + 18, ROW_W, &ui_font_semi_12, UI_AMBER);
 
     u.start = key(root, DIG_UI_KEYS_X, top + 4, DIG_UI_KEY_W, 40, on_start, 0);
-    u.start_lbl = ui_text(u.start, &ui_font_bold_16, UI_FG, "START");
+    u.start_lbl = ui_text(u.start, &ui_font_bold_16, UI_FG, tr(STR_SCOUT_START));
     lv_obj_center(u.start_lbl);
     k = key(root, DIG_UI_KEYS_X, top + 50, DIG_UI_KEY_W, 40, on_slots, 0);
-    l = ui_text(k, &ui_font_semi_12, UI_DIM, "SLOTS");
+    l = ui_text(k, &ui_font_semi_12, UI_DIM, tr(STR_SCOUT_SLOTS));
     lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 2);
     u.slots_lbl = ui_text(k, &ui_font_bold_16, UI_FG, "");
     lv_obj_align(u.slots_lbl, LV_ALIGN_BOTTOM_MID, 0, -2);
     k = key(root, DIG_UI_KEYS_X, top + 96, DIG_UI_KEY_W, 34, on_map, 0);
-    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, "MAP"));
+    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_SCOUT_MAP)));
     ui_return_icon(key(root, LV_HOR_RES - 6 - UI_POPUP_RETURN_W + 30, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
                        UI_POPUP_RETURN_W - 30, UI_POPUP_RETURN_H, on_return, 0));
     u.seq = 0xFFFFFFFFu;
@@ -173,12 +175,12 @@ static const char *why_not(const struct scout *s)
         return "";
     ft8_rx_status(&st);
     if (st.state == FT8_RX_NO_TIME || ft8_rx_utc_ms() < 0)
-        return "No UTC yet: Scout needs the GPS's time";
+        return tr(STR_SCOUT_NO_UTC_YET);
     if (st.state == FT8_RX_BUSY)
-        return "WSPR holds the decoder's memory: waiting";
+        return tr(STR_SCOUT_WSPR_HOLDS_THE_MEMORY);
     if (!radio.squelch_open && radio.sql > 0)
-        return "Squelch closed: set SQL to 0 to hear FT8";
-    return "Receive only: nothing is sent";
+        return tr(STR_SCOUT_SQUELCH_CLOSED);
+    return tr(STR_SCOUT_RECEIVE_ONLY);
 }
 
 void scout_ui_update(void)
@@ -224,7 +226,7 @@ void scout_ui_update(void)
             hhmm(t, sizeof t, (int32_t)bd->last_s);
             lv_label_set_text(u.cell[i][5], t);
         }
-        lv_label_set_text(u.start_lbl, s->running ? "STOP" : "START");
+        lv_label_set_text(u.start_lbl, s->running ? tr(STR_SCOUT_STOP) : tr(STR_SCOUT_START));
         lv_obj_center(u.start_lbl);
         ui_tile_style(u.start, s->running ? UI_TILE_CYAN : UI_TILE_NORMAL);
         lv_snprintf(t, sizeof t, "%d", (int)s->slots);
@@ -235,16 +237,16 @@ void scout_ui_update(void)
         int secs, nb = scout_next(s, ft8_rx_utc_ms(), &secs);
 
         if (nb >= 0 && nb != s->band)
-            lv_snprintf(t, sizeof t, "Scouting %sm (%u slot%s a band), %sm in %d s", scout_band_name(s->band),
-                        (unsigned)s->slots, s->slots == 1 ? "" : "s", scout_band_name(nb), secs);
+            lv_snprintf(t, sizeof t, s->slots == 1 ? tr(STR_SCOUT_SCOUTING_SLOT_NEXT) : tr(STR_SCOUT_SCOUTING_SLOTS_NEXT),
+                        scout_band_name(s->band), (unsigned)s->slots, scout_band_name(nb), secs);
         else
-            lv_snprintf(t, sizeof t, "Scouting %sm", s->band >= 0 ? scout_band_name(s->band) : "-");
+            lv_snprintf(t, sizeof t, tr(STR_SCOUT_SCOUTING), s->band >= 0 ? scout_band_name(s->band) : "-");
     } else if (s->have_scan) {
         hhmm(a, sizeof a, s->start_s);
         hhmm(b, sizeof b, s->last_s);
-        lv_snprintf(t, sizeof t, "Last scan %s-%s UTC, %s", a, b, scout_run_end_text(s->end));
+        lv_snprintf(t, sizeof t, tr(STR_SCOUT_LAST_SCAN), a, b, scout_run_end_text(s->end));
     } else {
-        lv_snprintf(t, sizeof t, "Tick the bands, then START: FT8 band by band");
+        lv_snprintf(t, sizeof t, "%s", tr(STR_SCOUT_TICK_THE_BANDS));
     }
     lv_label_set_text(u.status, t);
     lv_label_set_text(u.why, why_not(s));

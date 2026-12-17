@@ -2,6 +2,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "ft8_rx.h"
+#include "lang.h"
 #include "gps.h"
 #include "hotspot.h"
 #include "maiden.h"
@@ -52,9 +53,9 @@ void scout_run_set_slots(int n)
 const char *scout_run_refusal(int e)
 {
     switch (e) {
-    case SCOUT_E_RUNNING:  return "Scout is running";
-    case SCOUT_E_NO_BANDS: return "No band ticked";
-    case SCOUT_E_HOTSPOT:  return "HOTSPOT is linked:\nunlink it first (DV GW)";
+    case SCOUT_E_RUNNING:  return tr(STR_SCOUTRUN_IS_RUNNING);
+    case SCOUT_E_NO_BANDS: return tr(STR_SCOUTRUN_NO_BAND_TICKED);
+    case SCOUT_E_HOTSPOT:  return tr(STR_SCOUTRUN_HOTSPOT_IS_LINKED);
     default:               return "";
     }
 }
@@ -62,9 +63,9 @@ const char *scout_run_refusal(int e)
 const char *scout_run_end_text(int end)
 {
     switch (end) {
-    case SCOUT_END_STOP:  return "stopped";
-    case SCOUT_END_FT8:   return "stopped: FT8/WSPR page";
-    case SCOUT_END_TUNED: return "stopped: tuned away";
+    case SCOUT_END_STOP:  return tr(STR_SCOUTRUN_STOPPED);
+    case SCOUT_END_FT8:   return tr(STR_SCOUTRUN_STOPPED_FT8_WSPR);
+    case SCOUT_END_TUNED: return tr(STR_SCOUTRUN_STOPPED_TUNED_AWAY);
     default:              return "";
     }
 }
