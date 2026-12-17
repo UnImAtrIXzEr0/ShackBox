@@ -66,6 +66,7 @@
 #include "dv_set_ui.h"
 #include "apo.h"
 #include "dvmode_ui.h"
+#include "filpreset.h"
 #include "passband.h"
 #include "settings.h"
 #include "sublink.h"
@@ -506,6 +507,9 @@ static void card_ready(void)
     radio_ssb_hpf = passband_hpf_hz(s.ssb_hpf);     /* SET > Tone Control/TBW (tone_ui.c) */
     radio_ssb_lpf = passband_lpf_hz(s.ssb_lpf);
     radio_rx_soft = s.rx_soft & (PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW);    /* SET > Function */
+    for (int m = 0; m < FILP_MODES; m++)        /* the FILTER popup's presets: not valid, stock */
+        for (int f = 0; f < 3; f++)
+            radio_fil_preset[m][f] = filp_slot_ok(m, s.fil_preset[m][f]) ? s.fil_preset[m][f] : 0;
     radio_want_passband = 1;
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer (tx_guard.h) */                /* SET > Function > Auto Power OFF (apo.h) */

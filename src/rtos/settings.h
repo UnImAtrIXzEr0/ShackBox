@@ -156,6 +156,14 @@ struct settings {
     /* bytes 317..319: padding, named so files saved from now hold 0 there;
      * a field added later may use them */
     uint8_t pad317[3];
+    /* the FILTER popup: the width each of FIL1..3 is set to, in LSB, USB,
+     * CW, CW-R, RTTY and AM (RADIO_LSB .. RADIO_AM, bytes 320..337): a
+     * drivers/filpreset.h preset's index + 1; 0, the default, the stock
+     * filter, as files before it (320 bytes) read. Not valid: 0. */
+    uint8_t fil_preset[6][3];
+    /* bytes 338..343: padding, named so files saved from now hold 0 there;
+     * a field added later may use them */
+    uint8_t pad338[6];
 };
 
 /* the remote task, once the card is open: the newer good file, or the

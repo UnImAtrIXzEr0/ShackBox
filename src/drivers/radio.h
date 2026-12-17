@@ -293,6 +293,13 @@ extern volatile int radio_rx_soft;
 /* the shift and shape @mode takes: 0 / PASSBAND_SHARP where it has none */
 int radio_pbt_ok(int mode);
 int radio_shape_of(int mode);
+/* The FILTER popup's presets: each FIL1..3's width in LSB .. AM
+ * (filpreset.h FILP_MODES), the preset's index + 1, 0 the stock filter
+ * (settings.h fil_preset). Set, then radio_want_filter to the filter. */
+extern volatile uint8_t radio_fil_preset[6][3];
+/* @mode's filter @f's word (20 / 21) before the HPF / LPF and PBT: the
+ * preset it is set to, or stock's; 0 none */
+uint32_t radio_filter_word(int mode, int f);
 extern volatile int radio_want_passband;
 extern uint32_t radio_passband;
 /* the passband radio_passband gives, in radio frequency: Hz from the
