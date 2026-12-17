@@ -1,31 +1,61 @@
-//! Slow-scan TV, Martin M1 and M2: a picture in, audio out; audio in, the
-//! picture a line at a time out. No allocation, and the decoder never holds
-//! the picture: each finished line is handed over and the caller paints it.
+//! Slow-scan TV: a picture in, audio out; audio in, the picture a line at a
+//! time out. No allocation, and the decoder never holds the picture: each
+//! finished line is handed over and the caller paints it.
 //!
-//! The format (from the published Martin mode descriptions, typed from memory
-//! of them and **not checked against a real SSTV station or program**): a
-//! leader of 1900 Hz (300 ms), a 10 ms break at 1200 Hz, another 300 ms
-//! leader, then the VIS code as bits of 30 ms (start 1200 Hz, seven data bits
-//! least significant first with 1100 Hz for 1 and 1300 Hz for 0, an even
-//! parity bit, a stop bit at 1200 Hz). Then 256 lines. A line is a 4.862 ms
-//! sync pulse at 1200 Hz, a 0.572 ms porch at 1500 Hz, and the green, blue and
-//! red scans, each of 320 pixels followed by a 0.572 ms separator at 1500 Hz.
-//! A pixel is a tone from 1500 Hz (0) to 2300 Hz (255). A scan is 146.432 ms
-//! in M1 and 73.216 ms in M2.
+//! Modes: Martin M1 and M2, Scottie S1, S2 and DX, Robot 36 and 72, PD90,
+//! PD120 and PD180. Timings and VIS codes are from J. L. Barber N7CXI's
+//! "Proposal for SSTV Mode Specifications" (the Dayton Paper, 2000), read
+//! 2026-12-17; the colour formulas are ITU-R BT.601's (the paper's Appendix B
+//! uses the same studio-range Y, R-Y, B-Y). See docs/PROVENANCE.md. **None of
+//! it has been checked against a real SSTV station, recording or program**:
+//! the encoder and decoder agree with each other and with these figures only.
 //!
-//! Pictures cross this interface as 320 pixels of R, G, B bytes (960 a line).
+//! Every transmission: 1900 Hz leader (300 ms), 1200 Hz break (10 ms), 1900 Hz
+//! leader (300 ms), then the VIS code in bits of 30 ms (start 1200 Hz, seven
+//! data bits least significant first with 1100 Hz for 1 and 1300 Hz for 0,
+//! an even parity bit, a stop bit at 1200 Hz). Then the first sync pulse and
+//! the picture. A pixel is a tone from 1500 Hz (0) to 2300 Hz (255).
+//!
+//! Inside, a picture is a run of *segments*, each from the end of one sync
+//! pulse to the end of the next (the last has no sync after it):
+//! - Martin: porch 0.572 ms, G, B, R scans each followed by a 0.572 ms
+//!   separator, all at 1500 Hz; sync 4.862 ms. 320 x 256.
+//! - Scottie: separator 1.5 ms, G scan, separator 1.5 ms, B scan, sync 9 ms,
+//!   porch 1.5 ms, R scan. The first line has a 9 ms starting sync before it,
+//!   so the red of line n comes after the sync that the green and blue of
+//!   line n came before. Scans 138.240 (S1), 88.064 (S2), 345.6 ms (DX).
+//!   320 x 256.
+//! - Robot 36: sync 9 ms, porch 3 ms at 1500 Hz, Y 88 ms, separator 4.5 ms
+//!   (1500 Hz on even lines, 2300 Hz on odd), porch 1.5 ms at 1900 Hz, then
+//!   R-Y (even lines) or B-Y (odd lines), 44 ms. 320 x 240; each colour
+//!   difference serves two lines.
+//! - Robot 72: sync 9 ms, porch 3 ms (1500 Hz), Y 138 ms, separator 4.5 ms
+//!   (1500 Hz), porch 1.5 ms (1900 Hz), R-Y 69 ms, separator 4.5 ms (2300 Hz),
+//!   porch 1.5 ms (1500 Hz), B-Y 69 ms. 320 x 240.
+//! - PD: a pair of lines per sync: sync 20 ms, porch 2.08 ms (1500 Hz), Y of
+//!   the first line, R-Y and B-Y of the pair, Y of the second line, all scans
+//!   the same length: 170.240 (PD90, 320 x 256), 121.600 (PD120, 640 x 496)
+//!   and 183.040 ms (PD180, 640 x 496).
+//!
+//! Pictures cross this interface as R, G, B bytes, `Mode::width()` pixels a
+//! line (960 bytes for the 320-wide modes, 1920 for PD120 and PD180).
 #![cfg_attr(not(test), no_std)]
 
+/// Width of the Martin, Scottie, Robot and PD90 pictures.
 pub const WIDTH: usize = 320;
+/// Height of the Martin pictures.
 pub const HEIGHT: usize = 256;
-/// Bytes in a line of the picture.
+/// Bytes in a line of a 320-wide picture.
 pub const LINE_BYTES: usize = WIDTH * 3;
+/// The widest picture (PD120, PD180).
+pub const MAX_WIDTH: usize = 640;
+/// Bytes in the longest line.
+pub const MAX_LINE_BYTES: usize = MAX_WIDTH * 3;
+/// The tallest picture (PD120, PD180).
+pub const MAX_HEIGHT: usize = 496;
 /// Audio rate of the decoder.
 pub const RX_RATE: u32 = 12_000;
 
-const SYNC_NS: u64 = 4_862_000;
-const PORCH_NS: u64 = 572_000;
-const SEP_NS: u64 = 572_000;
 const BIT_NS: u64 = 30_000_000;
 const LEADER_NS: u64 = 300_000_000;
 const BREAK_NS: u64 = 10_000_000;
@@ -38,6 +68,89 @@ const F_LEADER: f32 = 1900.0;
 pub enum Mode {
     M1,
     M2,
+    S1,
+    S2,
+    SDX,
+    R36,
+    R72,
+    PD90,
+    PD120,
+    PD180,
+}
+
+/// Every mode, in the order of their codes (1..=10).
+pub const ALL_MODES: [Mode; 10] =
+    [Mode::M1, Mode::M2, Mode::S1, Mode::S2, Mode::SDX, Mode::R36, Mode::R72, Mode::PD90, Mode::PD120, Mode::PD180];
+
+/// How a mode lays out its colours.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Family {
+    Martin,
+    Scottie,
+    Robot36,
+    Robot72,
+    Pd,
+}
+
+/// A colour component of a scan.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Comp {
+    R,
+    G,
+    B,
+    Y,
+    Cr,
+    Cb,
+}
+
+/// One part of a segment: a steady tone, or a scan of `comp` along picture
+/// line `line` (with `pair`, the mean of lines `line` and `line + 1`) that
+/// the decoder keeps in store `slot`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Part {
+    Tone { hz: u16, ns: u64 },
+    Scan { comp: Comp, line: u16, pair: bool, slot: u8, ns: u64 },
+}
+
+impl Part {
+    fn ns(self) -> u64 {
+        match self {
+            Part::Tone { ns, .. } | Part::Scan { ns, .. } => ns,
+        }
+    }
+}
+
+const MAX_PARTS: usize = 9;
+
+/// The parts of one segment, from the end of a sync pulse to the end of the
+/// next (or to the end of the picture for the last).
+#[derive(Clone, Copy)]
+struct Seg {
+    parts: [Part; MAX_PARTS],
+    n: usize,
+}
+
+impl Seg {
+    const EMPTY: Seg = Seg { parts: [Part::Tone { hz: 0, ns: 0 }; MAX_PARTS], n: 0 };
+
+    fn tone(&mut self, hz: u16, ns: u64) {
+        self.push(Part::Tone { hz, ns });
+    }
+    fn scan(&mut self, comp: Comp, line: u16, pair: bool, slot: u8, ns: u64) {
+        self.push(Part::Scan { comp, line, pair, slot, ns });
+    }
+    fn push(&mut self, p: Part) {
+        if let Some(slot) = self.parts.get_mut(self.n) {
+            *slot = p;
+            self.n += 1;
+        }
+    }
+    fn parts(&self) -> &[Part] {
+        &self.parts[..self.n]
+    }
+    fn total_ns(&self) -> u64 {
+        self.parts().iter().map(|p| p.ns()).sum()
+    }
 }
 
 impl Mode {
@@ -45,42 +158,223 @@ impl Mode {
         match self {
             Mode::M1 => 44,
             Mode::M2 => 40,
+            Mode::S1 => 60,
+            Mode::S2 => 56,
+            Mode::SDX => 76,
+            Mode::R36 => 8,
+            Mode::R72 => 12,
+            Mode::PD90 => 99,
+            Mode::PD120 => 95,
+            Mode::PD180 => 96,
         }
     }
     pub fn from_vis(v: u8) -> Option<Mode> {
-        match v {
-            44 => Some(Mode::M1),
-            40 => Some(Mode::M2),
-            _ => None,
-        }
+        ALL_MODES.iter().copied().find(|m| m.vis() == v)
     }
-    /// Nanoseconds of one colour scan.
-    fn scan_ns(self) -> u64 {
-        match self {
-            Mode::M1 => 146_432_000,
-            Mode::M2 => 73_216_000,
-        }
-    }
-    /// Nanoseconds of one line, sync to sync.
-    pub fn line_ns(self) -> u64 {
-        SYNC_NS + PORCH_NS + 3 * (self.scan_ns() + SEP_NS)
-    }
-    /// Seconds a whole picture takes (for a progress bar).
-    pub fn picture_seconds(self) -> u32 {
-        (self.line_ns() * HEIGHT as u64 / 1_000_000_000) as u32 + 1
-    }
+    /// The number this interface uses for the mode (1..=10).
     pub fn code(self) -> u8 {
         match self {
             Mode::M1 => 1,
             Mode::M2 => 2,
+            Mode::S1 => 3,
+            Mode::S2 => 4,
+            Mode::SDX => 5,
+            Mode::R36 => 6,
+            Mode::R72 => 7,
+            Mode::PD90 => 8,
+            Mode::PD120 => 9,
+            Mode::PD180 => 10,
         }
     }
+    pub fn from_code(c: u8) -> Option<Mode> {
+        ALL_MODES.iter().copied().find(|m| m.code() == c)
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Mode::M1 => "Martin M1",
+            Mode::M2 => "Martin M2",
+            Mode::S1 => "Scottie S1",
+            Mode::S2 => "Scottie S2",
+            Mode::SDX => "Scottie DX",
+            Mode::R36 => "Robot 36",
+            Mode::R72 => "Robot 72",
+            Mode::PD90 => "PD90",
+            Mode::PD120 => "PD120",
+            Mode::PD180 => "PD180",
+        }
+    }
+    pub fn width(self) -> usize {
+        match self {
+            Mode::PD120 | Mode::PD180 => 640,
+            _ => 320,
+        }
+    }
+    pub fn height(self) -> usize {
+        match self {
+            Mode::R36 | Mode::R72 => 240,
+            Mode::PD120 | Mode::PD180 => 496,
+            _ => 256,
+        }
+    }
+    fn family(self) -> Family {
+        match self {
+            Mode::M1 | Mode::M2 => Family::Martin,
+            Mode::S1 | Mode::S2 | Mode::SDX => Family::Scottie,
+            Mode::R36 => Family::Robot36,
+            Mode::R72 => Family::Robot72,
+            Mode::PD90 | Mode::PD120 | Mode::PD180 => Family::Pd,
+        }
+    }
+    /// Nanoseconds of the main scan (the colour scans, or Y in Robot).
+    fn scan_ns(self) -> u64 {
+        match self {
+            Mode::M1 => 146_432_000,
+            Mode::M2 => 73_216_000,
+            Mode::S1 => 138_240_000,
+            Mode::S2 => 88_064_000,
+            Mode::SDX => 345_600_000,
+            Mode::R36 => 88_000_000,
+            Mode::R72 => 138_000_000,
+            Mode::PD90 => 170_240_000,
+            Mode::PD120 => 121_600_000,
+            Mode::PD180 => 183_040_000,
+        }
+    }
+    fn sync_ns(self) -> u64 {
+        match self.family() {
+            Family::Martin => 4_862_000,
+            Family::Scottie | Family::Robot36 | Family::Robot72 => 9_000_000,
+            Family::Pd => 20_000_000,
+        }
+    }
+    /// Segments in a picture.
+    fn segments(self) -> usize {
+        match self.family() {
+            Family::Martin | Family::Robot36 | Family::Robot72 => self.height(),
+            Family::Scottie => self.height() + 1,
+            Family::Pd => self.height() / 2,
+        }
+    }
+    /// The parts of segment `k`.
+    fn segment(self, k: usize) -> Seg {
+        let mut s = Seg::EMPTY;
+        let last = k + 1 >= self.segments();
+        let scan = self.scan_ns();
+        let k16 = k as u16;
+        match self.family() {
+            Family::Martin => {
+                const SEP: u64 = 572_000;
+                s.tone(1500, SEP);
+                s.scan(Comp::G, k16, false, 0, scan);
+                s.tone(1500, SEP);
+                s.scan(Comp::B, k16, false, 1, scan);
+                s.tone(1500, SEP);
+                s.scan(Comp::R, k16, false, 2, scan);
+                s.tone(1500, SEP);
+            }
+            Family::Scottie => {
+                const SEP: u64 = 1_500_000;
+                if k > 0 {
+                    s.tone(1500, SEP); // porch
+                    s.scan(Comp::R, k16 - 1, false, 2, scan);
+                }
+                if !last {
+                    s.tone(1500, SEP);
+                    s.scan(Comp::G, k16, false, 3, scan);
+                    s.tone(1500, SEP);
+                    s.scan(Comp::B, k16, false, 4, scan);
+                }
+            }
+            Family::Robot36 => {
+                let even = k.is_multiple_of(2);
+                s.tone(1500, 3_000_000);
+                s.scan(Comp::Y, k16, false, if even { 0 } else { 2 }, scan);
+                s.tone(if even { 1500 } else { 2300 }, 4_500_000);
+                s.tone(1900, 1_500_000);
+                if even {
+                    s.scan(Comp::Cr, k16, true, 1, scan / 2);
+                } else {
+                    s.scan(Comp::Cb, k16 - 1, true, 3, scan / 2);
+                }
+            }
+            Family::Robot72 => {
+                s.tone(1500, 3_000_000);
+                s.scan(Comp::Y, k16, false, 0, scan);
+                s.tone(1500, 4_500_000);
+                s.tone(1900, 1_500_000);
+                s.scan(Comp::Cr, k16, false, 1, scan / 2);
+                s.tone(2300, 4_500_000);
+                s.tone(1500, 1_500_000);
+                s.scan(Comp::Cb, k16, false, 2, scan / 2);
+            }
+            Family::Pd => {
+                let y = 2 * k16;
+                s.tone(1500, 2_080_000);
+                s.scan(Comp::Y, y, false, 0, scan);
+                s.scan(Comp::Cr, y, true, 1, scan);
+                s.scan(Comp::Cb, y, true, 2, scan);
+                s.scan(Comp::Y, y + 1, false, 3, scan);
+            }
+        }
+        if !last {
+            s.tone(1200, self.sync_ns());
+        }
+        s
+    }
+    /// Nanoseconds of one line (a pair of lines in PD), sync to sync.
+    pub fn line_ns(self) -> u64 {
+        self.segment(1).total_ns()
+    }
+    /// Nanoseconds from the end of the VIS code to the end of the picture.
+    pub fn picture_ns(self) -> u64 {
+        self.sync_ns() + (0..self.segments()).map(|k| self.segment(k).total_ns()).sum::<u64>()
+    }
+    /// Seconds a whole picture takes (for a progress bar).
+    pub fn picture_seconds(self) -> u32 {
+        (self.picture_ns() / 1_000_000_000) as u32 + 1
+    }
+}
+
+/// The value 0..255 of a colour component of an R, G, B pixel. Y, R-Y and
+/// B-Y are ITU-R BT.601's studio range (Y 16..235, the others 16..240).
+fn comp_of(px: &[u8], c: Comp) -> f32 {
+    let (r, g, b) = match px {
+        [r, g, b, ..] => (f32::from(*r), f32::from(*g), f32::from(*b)),
+        _ => return 0.0,
+    };
+    match c {
+        Comp::R => r,
+        Comp::G => g,
+        Comp::B => b,
+        Comp::Y => 16.0 + (65.738 * r + 129.057 * g + 25.064 * b) / 256.0,
+        Comp::Cb => 128.0 + (-37.945 * r - 74.494 * g + 112.439 * b) / 256.0,
+        Comp::Cr => 128.0 + (112.439 * r - 94.154 * g - 18.285 * b) / 256.0,
+    }
+}
+
+/// R, G, B from Y, R-Y (Cr) and B-Y (Cb), BT.601 studio range.
+pub fn ycc_to_rgb(y: u8, cr: u8, cb: u8) -> [u8; 3] {
+    let y = 1.164_383 * (f32::from(y) - 16.0);
+    let cr = f32::from(cr) - 128.0;
+    let cb = f32::from(cb) - 128.0;
+    let r = y + 1.596_027 * cr;
+    let g = y - 0.391_762 * cb - 0.812_968 * cr;
+    let b = y + 2.017_232 * cb;
+    let q = |v: f32| (v + 0.5).clamp(0.0, 255.0) as u8;
+    [q(r), q(g), q(b)]
+}
+
+/// Y, R-Y and B-Y of an R, G, B pixel (rounded), for tests and callers.
+pub fn rgb_to_ycc(rgb: [u8; 3]) -> [u8; 3] {
+    let q = |v: f32| (v + 0.5).clamp(0.0, 255.0) as u8;
+    [q(comp_of(&rgb, Comp::Y)), q(comp_of(&rgb, Comp::Cr)), q(comp_of(&rgb, Comp::Cb))]
 }
 
 /// Where the encoder gets its picture.
 pub trait Image {
-    /// Fill `rgb` with line `y` (0..256): 320 pixels of R, G, B.
-    fn line(&mut self, y: usize, rgb: &mut [u8; LINE_BYTES]);
+    /// Fill `rgb` (`width * 3` bytes) with line `y` of the picture: pixels of
+    /// R, G, B.
+    fn line(&mut self, y: usize, rgb: &mut [u8]);
 }
 
 // ---------------------------------------------------------------------------
@@ -93,14 +387,32 @@ pub struct Encoder {
     rate: u32,
     n: u64,
     phase: f64,
-    cache: [u8; LINE_BYTES],
-    cached: usize,
+    cache: [[u8; MAX_LINE_BYTES]; 2],
+    cached: [usize; 2],
+    victim: usize,
     vis_bits: [bool; 10],
+    /// The segment being sent, where it starts (ns after the first sync's
+    /// end) and its parts.
+    seg: usize,
+    seg_start: u64,
+    cur: Seg,
 }
 
 impl Encoder {
     pub const fn new() -> Self {
-        Encoder { mode: Mode::M1, rate: 24_000, n: 0, phase: 0.0, cache: [0; LINE_BYTES], cached: usize::MAX, vis_bits: [false; 10] }
+        Encoder {
+            mode: Mode::M1,
+            rate: 24_000,
+            n: 0,
+            phase: 0.0,
+            cache: [[0; MAX_LINE_BYTES]; 2],
+            cached: [usize::MAX; 2],
+            victim: 0,
+            vis_bits: [false; 10],
+            seg: 0,
+            seg_start: 0,
+            cur: Seg::EMPTY,
+        }
     }
 
     /// Start a picture. `rate` is the sample rate of the audio (8000 to 48000).
@@ -112,7 +424,10 @@ impl Encoder {
         self.rate = rate;
         self.n = 0;
         self.phase = 0.0;
-        self.cached = usize::MAX;
+        self.cached = [usize::MAX; 2];
+        self.seg = 0;
+        self.seg_start = 0;
+        self.cur = mode.segment(0);
         let v = mode.vis();
         let mut ones = 0;
         for k in 0..7 {
@@ -122,6 +437,37 @@ impl Encoder {
         }
         self.vis_bits[7] = ones % 2 == 1; // even parity
         true
+    }
+
+    /// Which cache entry holds line `y`, loading it if needed but never into
+    /// entry `keep`.
+    fn load(&mut self, img: &mut impl Image, y: usize, keep: Option<usize>) -> usize {
+        if let Some(i) = self.cached.iter().position(|&c| c == y) {
+            return i;
+        }
+        let v = match keep {
+            Some(0) => 1,
+            Some(_) => 0,
+            None => {
+                self.victim ^= 1;
+                self.victim
+            }
+        };
+        let w = self.mode.width() * 3;
+        img.line(y, &mut self.cache[v][..w]);
+        self.cached[v] = y;
+        v
+    }
+
+    fn pixel(&mut self, img: &mut impl Image, comp: Comp, line: u16, pair: bool, p: usize) -> f32 {
+        let a = self.load(img, usize::from(line), None);
+        let va = comp_of(&self.cache[a][p * 3..], comp);
+        if pair {
+            let b = self.load(img, usize::from(line) + 1, Some(a));
+            (va + comp_of(&self.cache[b][p * 3..], comp)) / 2.0
+        } else {
+            va
+        }
     }
 
     /// The tone at a time since the start, or `None` past the end.
@@ -155,35 +501,40 @@ impl Encoder {
             });
         }
         at += 10 * BIT_NS;
-        let line_ns = self.mode.line_ns();
-        let y = ((t - at) / line_ns) as usize;
-        if y >= HEIGHT {
-            return None;
-        }
-        if self.cached != y {
-            img.line(y, &mut self.cache);
-            self.cached = y;
-        }
-        let mut off = (t - at) % line_ns;
-        if off < SYNC_NS {
+        // The first sync pulse.
+        let sync = self.mode.sync_ns();
+        if t < at + sync {
             return Some(F_SYNC);
         }
-        off -= SYNC_NS;
-        if off < PORCH_NS {
-            return Some(F_BLACK);
+        at += sync;
+        let ti = t - at;
+        while ti >= self.seg_start + self.cur.total_ns() {
+            if self.seg + 1 >= self.mode.segments() {
+                return None;
+            }
+            self.seg_start += self.cur.total_ns();
+            self.seg += 1;
+            self.cur = self.mode.segment(self.seg);
         }
-        off -= PORCH_NS;
-        let scan = self.mode.scan_ns();
-        let ch = (off / (scan + SEP_NS)) as usize;
-        let within = off % (scan + SEP_NS);
-        if within >= scan {
-            return Some(F_BLACK);
+        let mut off = ti - self.seg_start;
+        let w = self.mode.width();
+        let cur = self.cur;
+        for part in cur.parts() {
+            let ns = part.ns();
+            if off >= ns {
+                off -= ns;
+                continue;
+            }
+            return Some(match *part {
+                Part::Tone { hz, .. } => f32::from(hz),
+                Part::Scan { comp, line, pair, ns, .. } => {
+                    let p = ((off * w as u64 / ns) as usize).min(w - 1);
+                    let v = self.pixel(img, comp, line, pair, p).clamp(0.0, 255.0);
+                    F_BLACK + (F_WHITE - F_BLACK) * v / 255.0
+                }
+            });
         }
-        let p = (within * WIDTH as u64 / scan) as usize;
-        // Order on the air: green, blue, red.
-        let idx = [1usize, 2, 0][ch.min(2)];
-        let v = f32::from(self.cache[p * 3 + idx]);
-        Some(F_BLACK + (F_WHITE - F_BLACK) * v / 255.0)
+        None
     }
 
     /// The next audio sample, or `None` when the picture is done.
@@ -223,18 +574,22 @@ impl Default for Encoder {
 pub enum Event<'a> {
     /// A picture of this mode begins (the VIS code was read).
     Start(Mode),
-    /// Line `y` of the picture, 320 pixels of R, G, B.
-    Line { y: u16, rgb: &'a [u8; LINE_BYTES] },
-    /// All 256 lines are in.
+    /// Line `y` of the picture, `Mode::width()` pixels of R, G, B. Lines
+    /// come in order; in Scottie a line is complete only after the next sync.
+    Line { y: u16, rgb: &'a [u8] },
+    /// All the lines are in.
     End,
     /// Sync was lost for several lines in a row; the picture is dropped.
     Lost,
 }
 
-/// Samples of frequency kept: a line of M1 plus room to find the next sync.
-const BUF: usize = 5_600;
+/// Samples of frequency kept: the longest segment (Scottie DX, 1050.3 ms)
+/// plus room to find the next sync.
+const BUF: usize = 12_800;
 const GUARD: usize = 70;
 const LOST_AFTER: u8 = 4;
+/// Samples at the end of a scan spoilt by a sync pulse right after it.
+const SYNC_BLUR: usize = 6;
 /// Signal power under which the frequency is not trusted (and held).
 const MIN_POWER: f32 = 1e-4;
 
@@ -271,16 +626,27 @@ pub struct Decoder {
     leader_run: u32,
     sync_run: u32,
     mode: Mode,
+    /// Modes that may start a picture, one bit per code (bit 0 = code 1).
+    enabled: u16,
+    /// The next line to hand over, and the segment being collected.
     y: u16,
+    seg: u16,
+    cur: Seg,
+    cur_len: usize,
+    cur_need: usize,
     missed: u8,
     /// Tuning error in Hz measured on the sync tone.
     offset: f32,
     /// Smoothed and previous raw frequency, for the states that look for tones.
     fa: f32,
     prev: [f32; 2],
-    /// Line samples for the mode, and the offsets of each part, in samples.
-    rgb: [u8; LINE_BYTES],
+    /// The scans read so far (see `Part::Scan::slot`), and the line handed over.
+    comp: [[u8; MAX_WIDTH]; 5],
+    rgb: [u8; MAX_LINE_BYTES],
 }
+
+/// Every mode enabled.
+pub const ALL_MODES_MASK: u16 = (1 << ALL_MODES.len()) - 1;
 
 const FC: f32 = 1700.0;
 /// Taps of the Hilbert filter (odd), and the magnitudes of its odd taps,
@@ -339,13 +705,39 @@ impl Decoder {
             leader_run: 0,
             sync_run: 0,
             mode: Mode::M1,
+            enabled: ALL_MODES_MASK,
             y: 0,
+            seg: 0,
+            cur: Seg::EMPTY,
+            cur_len: 0,
+            cur_need: 0,
             missed: 0,
             offset: 0.0,
             fa: 0.0,
             prev: [0.0; 2],
-            rgb: [0; LINE_BYTES],
+            comp: [[0; MAX_WIDTH]; 5],
+            rgb: [0; MAX_LINE_BYTES],
         }
+    }
+
+    /// Choose the modes that may start a picture: bit `code - 1` for each
+    /// (see `Mode::code`). Others' VIS codes are ignored. All by default.
+    pub fn set_modes(&mut self, mask: u16) {
+        self.enabled = mask & ALL_MODES_MASK;
+    }
+
+    pub fn modes(&self) -> u16 {
+        self.enabled
+    }
+
+    fn begin_segment(&mut self, k: u16) {
+        self.seg = k;
+        self.cur = self.mode.segment(usize::from(k));
+        let total = ns_to_samples(self.cur.total_ns());
+        let last = usize::from(k) + 1 >= self.mode.segments();
+        self.cur_len = total;
+        // The last has no sync after it to wait for.
+        self.cur_need = if last { total } else { total + GUARD };
     }
 
     /// Forget any picture in progress and look for a new leader.
@@ -363,6 +755,11 @@ impl Decoder {
 
     pub fn mode(&self) -> Mode {
         self.mode
+    }
+
+    /// The tuning error measured on the sync tone, in tenths of a Hz.
+    pub fn tuning_dhz(&self) -> i32 {
+        (self.offset * 10.0) as i32
     }
 
     /// The line the next event will be about.
@@ -496,6 +893,7 @@ impl Decoder {
                     if self.sync_run >= ns_to_samples(10_000_000) as u32 {
                         self.state = State::Image;
                         self.have = 0;
+                        self.begin_segment(0);
                         // The smoothed value crossed about two samples late.
                         self.put(f_prev1);
                         self.put(f_prev0);
@@ -517,12 +915,8 @@ impl Decoder {
                     out(Event::Lost);
                     return;
                 }
-                let line = ns_to_samples(self.mode.line_ns());
-                // The last line has no sync after it to wait for.
-                let last = self.y as usize + 1 >= HEIGHT;
-                let scans_end = ns_to_samples(PORCH_NS + 3 * (self.mode.scan_ns() + SEP_NS));
-                if self.have >= if last { scans_end } else { line + GUARD } {
-                    self.finish_line(out);
+                if self.have >= self.cur_need {
+                    self.finish_segment(out);
                 }
             }
         }
@@ -558,7 +952,7 @@ impl Decoder {
             }
         }
         match Mode::from_vis(v) {
-            Some(mode) if ok && ones % 2 == 0 => {
+            Some(mode) if ok && ones % 2 == 0 && self.enabled & (1 << (mode.code() - 1)) != 0 => {
                 self.mode = mode;
                 self.y = 0;
                 self.missed = 0;
@@ -573,55 +967,134 @@ impl Decoder {
         }
     }
 
-    /// A whole line (and the start of the next sync) is in `buf`: turn it into pixels.
-    fn finish_line<F: FnMut(Event)>(&mut self, out: &mut F) {
-        let mode = self.mode;
-        let scan = mode.scan_ns();
+    /// Read a scan of `n` pixels starting `start_ns` after the segment's
+    /// start into store `slot`.
+    fn read_scan(&mut self, start_ns: u64, ns: u64, slot: usize, n: usize) {
         let off = self.offset;
-        // The three scans: green, blue, red.
-        for ch in 0..3 {
-            let start_ns = PORCH_NS + ch as u64 * (scan + SEP_NS);
-            let idx = [1usize, 2, 0][ch];
-            for p in 0..WIDTH {
-                let a = ns_to_samples(start_ns + p as u64 * scan / WIDTH as u64);
-                let b = ns_to_samples(start_ns + (p as u64 + 1) * scan / WIDTH as u64);
-                // The middle of the pixel, at least one sample.
-                let (a2, b2) = if b - a >= 4 { (a + (b - a) / 4, b - (b - a) / 4) } else { (a, b.max(a + 1)) };
-                let mut s = 0.0;
-                for i in a2..b2.min(self.have) {
-                    s += self.at(i);
-                }
-                let f = s / (b2.min(self.have) - a2).max(1) as f32 - off;
-                let v = (f - F_BLACK) * 255.0 / (F_WHITE - F_BLACK);
-                self.rgb[p * 3 + idx] = v.clamp(0.0, 255.0) as u8;
+        for p in 0..n {
+            let a = ns_to_samples(start_ns + p as u64 * ns / n as u64);
+            let b = ns_to_samples(start_ns + (p as u64 + 1) * ns / n as u64);
+            // The middle half of the pixel; a short pixel (under 6 samples:
+            // Robot's and PD's scans) takes the 3 samples around its middle
+            // instead, a little blur for much less noise.
+            let (a2, b2) = if b - a >= 6 {
+                (a + (b - a) / 4, b - (b - a) / 4)
+            } else {
+                let mid = (a + b) / 2;
+                (mid.saturating_sub(1), mid + 2)
+            };
+            let b2 = b2.min(self.have);
+            let mut s = 0.0;
+            for i in a2..b2 {
+                s += self.at(i);
+            }
+            let f = s / b2.saturating_sub(a2).max(1) as f32 - off;
+            let v = (f - F_BLACK) * 255.0 / (F_WHITE - F_BLACK);
+            if let Some(c) = self.comp.get_mut(slot).and_then(|c| c.get_mut(p)) {
+                *c = v.clamp(0.0, 255.0) as u8;
             }
         }
-        let y = self.y;
-        out(Event::Line { y, rgb: &self.rgb });
-        self.y += 1;
-        // Where the next line's sync pulse ends: the place where the mean of
-        // the 16 samples after it stands highest over the mean of 28 samples
-        // from before the edge's blur, which must be sync tone. Means, not single samples, so
-        // that noise on the frequency does not hide the pulse.
-        let line = ns_to_samples(mode.line_ns());
+    }
+
+    /// Hand over line `y` made from the stores: R, G, B, or Y, R-Y, B-Y.
+    fn emit<F: FnMut(Event)>(&mut self, y: u16, s: [usize; 3], ycc: bool, out: &mut F) {
+        let w = self.mode.width();
+        for p in 0..w {
+            let (a, b, c) = (self.comp[s[0]][p], self.comp[s[1]][p], self.comp[s[2]][p]);
+            let px = if ycc { ycc_to_rgb(a, b, c) } else { [a, b, c] };
+            self.rgb[p * 3..p * 3 + 3].copy_from_slice(&px);
+        }
+        self.y = y + 1;
+        out(Event::Line { y, rgb: &self.rgb[..w * 3] });
+    }
+
+    /// A whole segment (and the start of the next sync) is in `buf`: turn it
+    /// into pixels, hand over the lines it completes, find the next sync.
+    fn finish_segment<F: FnMut(Event)>(&mut self, out: &mut F) {
+        let mode = self.mode;
+        let w = mode.width();
+        let cur = self.cur;
+        let mut at = 0u64;
+        for (i, part) in cur.parts().iter().enumerate() {
+            if let Part::Scan { slot, ns, .. } = *part {
+                let slot = usize::from(slot);
+                self.read_scan(at, ns, slot, w);
+                // A scan that runs straight into the sync pulse: the
+                // demodulator's blur (about SYNC_BLUR samples) drags its last
+                // pixels down towards 1200 Hz. Hold the last clean one there.
+                if let Some(Part::Tone { hz, .. }) = cur.parts().get(i + 1) {
+                    if f32::from(*hz) < F_BLACK {
+                        let per_px = ns_to_samples(ns).max(1) as f32 / w as f32;
+                        let n = (SYNC_BLUR as f32 / per_px + 0.999) as usize;
+                        if n > 0 && n < w / 4 {
+                            let keep = self.comp[slot][w - 1 - n];
+                            self.comp[slot][w - n..w].fill(keep);
+                        }
+                    }
+                }
+            }
+            at += part.ns();
+        }
+        let k = self.seg;
+        match mode.family() {
+            Family::Martin => self.emit(k, [2, 0, 1], false, out),
+            Family::Scottie => {
+                if k > 0 {
+                    self.emit(k - 1, [2, 0, 1], false, out);
+                }
+                self.comp.copy_within(3..5, 0);
+            }
+            Family::Robot36 => {
+                if k % 2 == 1 {
+                    self.emit(k - 1, [0, 1, 3], true, out);
+                    self.emit(k, [2, 1, 3], true, out);
+                }
+            }
+            Family::Robot72 => self.emit(k, [0, 1, 2], true, out),
+            Family::Pd => {
+                self.emit(2 * k, [0, 1, 2], true, out);
+                self.emit(2 * k + 1, [3, 1, 2], true, out);
+            }
+        }
+        if usize::from(k) + 1 >= mode.segments() {
+            self.reset();
+            out(Event::End);
+            return;
+        }
+        // Where the next sync pulse ends: the middle of the step up from the
+        // sync tone. The step is the mean of 12 samples after a place less
+        // the mean of 12 before it, the "after" mean capped at black: every
+        // tone that can follow a sync (porch, separator, picture) is at
+        // black or above, so the cap makes the step the same whatever the
+        // picture holds and a bright picture cannot pull the edge late. The
+        // sync must also be there 12 to 40 samples before (its level tracks
+        // the tuning). Means, not single samples, so noise does not hide it.
+        let off = self.offset;
+        let line = self.cur_len;
         let mut new_ref = None;
         let lo = line.saturating_sub(80).max(42);
-        let hi = (line + GUARD).min(self.have.saturating_sub(20));
+        let hi = (line + GUARD).min(self.have.saturating_sub(16));
         let mut best: Option<(usize, f32, f32)> = None;
         for e in lo..hi.max(lo) {
-            let mut before = 0.0;
+            let mut sync = 0.0;
             for i in e - 40..e - 12 {
+                sync += self.at(i);
+            }
+            sync /= 28.0;
+            if (sync - F_SYNC - off).abs() >= 120.0 {
+                continue;
+            }
+            let mut before = 0.0;
+            for i in e - 14..e - 2 {
                 before += self.at(i);
             }
-            before /= 28.0;
             let mut after = 0.0;
-            for i in e + 3..e + 19 {
+            for i in e + 2..e + 14 {
                 after += self.at(i);
             }
-            after /= 16.0;
-            let step = after - before;
-            if (before - F_SYNC - off).abs() < 120.0 && step > 150.0 && best.is_none_or(|(_, s, _)| step > s) {
-                best = Some((e, step, before));
+            let step = (after / 12.0).min(F_BLACK + off) - before / 12.0;
+            if step > 150.0 && best.is_none_or(|(_, s, _)| step > s) {
+                best = Some((e, step, sync));
             }
         }
         if let Some((b, _, before)) = best {
@@ -631,21 +1104,17 @@ impl Decoder {
         } else {
             self.missed += 1;
         }
-        if self.y as usize >= HEIGHT {
-            self.reset();
-            out(Event::End);
-            return;
-        }
         if self.missed >= LOST_AFTER {
             self.reset();
             out(Event::Lost);
             return;
         }
-        let r = new_ref.unwrap_or(line);
+        let r = new_ref.unwrap_or(line).min(self.have);
         // Keep what follows the sync's end.
-        let keep = self.have.saturating_sub(r);
+        let keep = self.have - r;
         self.buf.copy_within(r..r + keep, 0);
         self.have = keep;
+        self.begin_segment(k + 1);
     }
 }
 
