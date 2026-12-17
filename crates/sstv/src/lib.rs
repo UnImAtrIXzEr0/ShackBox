@@ -255,6 +255,13 @@ impl Mode {
             Family::Pd => self.height() / 2,
         }
     }
+    /// Frequency samples a decoder must keep for this mode: the VIS, or the
+    /// longest segment plus the room to find the sync after it.
+    fn rx_need(self) -> usize {
+        let vis = ns_to_samples(10 * BIT_NS);
+        (0..self.segments()).map(|k| ns_to_samples(self.segment(k).total_ns()) + GUARD).fold(vis, usize::max)
+    }
+
     /// The parts of segment `k`.
     fn segment(self, k: usize) -> Seg {
         let mut s = Seg::EMPTY;
@@ -583,9 +590,12 @@ pub enum Event<'a> {
     Lost,
 }
 
-/// Samples of frequency kept: the longest segment (Scottie DX, 1050.3 ms)
-/// plus room to find the next sync.
-const BUF: usize = 12_800;
+/// Samples of frequency kept by [`Decoder`]: the longest segment (Scottie
+/// DX, 1050.3 ms) plus room to find the next sync.
+pub const FULL_BUF: usize = 12_800;
+/// Samples of frequency kept by [`SmallDecoder`]: a Martin M1 segment
+/// (446.4 ms) plus room to find the next sync, as before the other modes came.
+pub const SMALL_BUF: usize = 5_600;
 const GUARD: usize = 70;
 const LOST_AFTER: u8 = 4;
 /// Samples at the end of a scan spoilt by a sync pulse right after it.
@@ -607,7 +617,19 @@ enum State {
     Image,
 }
 
-pub struct Decoder {
+/// The decoder with room for every mode (see [`SizedDecoder`]).
+pub type Decoder = SizedDecoder<FULL_BUF, MAX_WIDTH>;
+
+/// A decoder less than half the size of [`Decoder`], with room for the
+/// 320-pixel modes whose segments fit `SMALL_BUF` samples: Martin M1 and M2,
+/// Scottie S1 and S2, Robot 36 and 72. Scottie DX and the PD modes never
+/// start a picture in it.
+pub type SmallDecoder = SizedDecoder<SMALL_BUF, WIDTH>;
+
+/// The streaming decoder, keeping up to `BUF` samples of frequency and lines
+/// up to `W` pixels wide. Only a mode that fits (see `fits`) starts a
+/// picture; for those it behaves exactly as [`Decoder`].
+pub struct SizedDecoder<const BUF: usize, const W: usize> {
     // Demodulator.
     c: f32,
     s: f32,
@@ -641,8 +663,8 @@ pub struct Decoder {
     fa: f32,
     prev: [f32; 2],
     /// The scans read so far (see `Part::Scan::slot`), and the line handed over.
-    comp: [[u8; MAX_WIDTH]; 5],
-    rgb: [u8; MAX_LINE_BYTES],
+    comp: [[u8; W]; 5],
+    rgb: [[u8; 3]; W],
 }
 
 /// Every mode enabled.
@@ -682,15 +704,15 @@ const fn hilbert_taps() -> [f32; 8] {
     t
 }
 
-impl Default for Decoder {
+impl<const BUF: usize, const W: usize> Default for SizedDecoder<BUF, W> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Decoder {
+impl<const BUF: usize, const W: usize> SizedDecoder<BUF, W> {
     pub const fn new() -> Self {
-        Decoder {
+        SizedDecoder {
             c: 1.0,
             s: 0.0,
             i1: 0.0,
@@ -715,19 +737,32 @@ impl Decoder {
             offset: 0.0,
             fa: 0.0,
             prev: [0.0; 2],
-            comp: [[0; MAX_WIDTH]; 5],
-            rgb: [0; MAX_LINE_BYTES],
+            comp: [[0; W]; 5],
+            rgb: [[0; 3]; W],
         }
     }
 
     /// Choose the modes that may start a picture: bit `code - 1` for each
     /// (see `Mode::code`). Others' VIS codes are ignored. All by default.
+    /// Modes that do not fit this decoder (see `fits`) stay off.
     pub fn set_modes(&mut self, mask: u16) {
-        self.enabled = mask & ALL_MODES_MASK;
+        self.enabled = mask & Self::fitting();
     }
 
     pub fn modes(&self) -> u16 {
-        self.enabled
+        self.enabled & Self::fitting()
+    }
+
+    /// True if `mode`'s pictures fit: lines at most `W` pixels, and the VIS
+    /// and every segment (with the room to find the next sync) within `BUF`
+    /// samples.
+    pub fn fits(mode: Mode) -> bool {
+        mode.width() <= W && mode.rx_need() <= BUF
+    }
+
+    /// The modes that fit, one bit per code as in `set_modes`.
+    pub fn fitting() -> u16 {
+        ALL_MODES.iter().filter(|m| Self::fits(**m)).fold(0, |a, m| a | 1 << (m.code() - 1))
     }
 
     fn begin_segment(&mut self, k: u16) {
@@ -926,7 +961,7 @@ impl Decoder {
     fn finish_vis<F: FnMut(Event)>(&mut self, out: &mut F) {
         let slot = ns_to_samples(BIT_NS);
         // Mean over the middle half of each slot.
-        let mean = |d: &Decoder, k: usize| -> f32 {
+        let mean = |d: &Self, k: usize| -> f32 {
             let (a, b) = (k * slot + slot / 4, k * slot + 3 * slot / 4);
             let mut s = 0.0;
             for i in a..b {
@@ -952,7 +987,7 @@ impl Decoder {
             }
         }
         match Mode::from_vis(v) {
-            Some(mode) if ok && ones % 2 == 0 && self.enabled & (1 << (mode.code() - 1)) != 0 => {
+            Some(mode) if ok && ones % 2 == 0 && self.modes() & (1 << (mode.code() - 1)) != 0 => {
                 self.mode = mode;
                 self.y = 0;
                 self.missed = 0;
@@ -998,21 +1033,20 @@ impl Decoder {
 
     /// Hand over line `y` made from the stores: R, G, B, or Y, R-Y, B-Y.
     fn emit<F: FnMut(Event)>(&mut self, y: u16, s: [usize; 3], ycc: bool, out: &mut F) {
-        let w = self.mode.width();
+        let w = self.mode.width().min(W);
         for p in 0..w {
             let (a, b, c) = (self.comp[s[0]][p], self.comp[s[1]][p], self.comp[s[2]][p]);
-            let px = if ycc { ycc_to_rgb(a, b, c) } else { [a, b, c] };
-            self.rgb[p * 3..p * 3 + 3].copy_from_slice(&px);
+            self.rgb[p] = if ycc { ycc_to_rgb(a, b, c) } else { [a, b, c] };
         }
         self.y = y + 1;
-        out(Event::Line { y, rgb: &self.rgb[..w * 3] });
+        out(Event::Line { y, rgb: &self.rgb.as_flattened()[..w * 3] });
     }
 
     /// A whole segment (and the start of the next sync) is in `buf`: turn it
     /// into pixels, hand over the lines it completes, find the next sync.
     fn finish_segment<F: FnMut(Event)>(&mut self, out: &mut F) {
         let mode = self.mode;
-        let w = mode.width();
+        let w = mode.width().min(W);
         let cur = self.cur;
         let mut at = 0u64;
         for (i, part) in cur.parts().iter().enumerate() {
