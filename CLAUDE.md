@@ -582,8 +582,15 @@ Next beta.2 (2026-12-17, firmware branch beta2-next in WSL
 log-all, replay, fox and chirp-csv merged, plus a POTA crash fix (an empty
 spot list passed a number to a %s; tools/test_tr_choice.py now checks every
 choice of two table strings used as one format). 206594 checks, 0 failed;
-RAM 174488 B free. Card: C:\open705\card-beta2-int6 (APP d22bb209). Not
-loaded: after Bruce's weekend listen test on card-beta2-next.
+RAM 174488 B free. Card: C:\open705\card-beta2-int6 (APP d22bb209). Pushed to
+master under firmware/ (d0af811). Not loaded yet (Bruce away from the
+radio 2026-12-17 midday). Being added: scanner, acars-page, fat-fix2.
+Build beta2-next only against the pinned library /root/sbx-pin (0d47b04):
+/root/sbx-sync's ARM .a was rebuilt from newer master (PSK/SAT/SSTV
+crates, about 26 KB more RAM).
+Cloud branches merged to master 2026-12-17: cloud/psk, cloud/sat,
+cloud/sstv-modes (573 tests, 0 failed; clippy, ARM, C tests clean).
+shackbox.app: certificate approved 10:12, HTTPS enforced.
 
 - Fix: the console's `log all` gets no answer after the radio has run a
   while (found 2026-12-17 on the radio, beta.2 a6baae2, card-beta2-next;
@@ -623,6 +630,14 @@ loaded: after Bruce's weekend listen test on card-beta2-next.
   succeeds or a restart. Noticed, not fixed: next() turns a read error
   into end-of-chain; fat_mount() leaves a pending sector dirty; a failed
   fat_delete leaves lost clusters; fat_mkdir can leak a cluster.
+  Those four: fixed on branch fat-fix2 (2026-12-17; 206882 checks, 0
+  failed; each failing first: 26, 10, 18, 12 checks). A read error now
+  propagates (it had made fat_write/mkdir write duplicate entries); mount
+  drops another card's pending sector (same card by layout + serial); a
+  failed entry write in fat_delete changes nothing; mkdir frees its
+  cluster on failure. Noticed next: set_entry has bug 3's flaw;
+  fat_append's failure path can lose clusters if it can't read the chain.
+  NOT on a radio.
 - Fix: APP.BIN too big to update over USB or Wi-Fi (found 2026-12-16
   loading beta.2 with ic705_update.py): the console's `put` stages BOOT.BIN
   and APP.BIN in RAM to check the header before writing the card, and
@@ -951,6 +966,14 @@ Licensing and release:
   talkgroups; P25 Phase 2 (TDMA) needs a new decoder. One receiver, so one
   call at a time.
   Encrypted traffic is never decoded: show "encrypted" and move on.
+  Status (2026-12-17): phase 1 built on firmware branch scanner (SCAN >
+  SCANNER; 207597 checks, 0 failed; NOT on a radio): \IC-705\SCANNER.CSV
+  (FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT; docs/SCANNER.md) or the
+  memory channels; up to 8 groups, priority every 2 s, hold/skip/lockout,
+  60 s busy-carrier skip, 2 s resume; P25 unit/talkgroup IDs; P25
+  encrypted calls skipped (other modes don't flag encryption);
+  SCANLOG.CSV heard log (rotates at 64 KB). 7.3 KB heap only while
+  scanning. Trunking: phase 2.
   Channel lists: the user's own file on the card (a simple CSV, documented),
   plus an import of CHIRP-style CSV; no frequency database is shipped
   (RadioReference's data may not be redistributed: check its terms before
@@ -973,6 +996,13 @@ Licensing and release:
   listening to or keeping airband data is restricted; say so in the docs.
   Later, maybe: VDL Mode 2 (D8PSK, 25 kHz wide) needs a wider IQ path than
   the audio, so it waits for DSP work.
+  Status (2026-12-17): library merged to master (crates/acars; decodes the
+  public-domain sample). Firmware page built on branch acars-page (MENU >
+  DIGITAL > ACARS; 207389 checks, 0 failed; NOT on a radio): six channels
+  in AM, message list and full text, BCS failures marked, positions as
+  text marked unconfirmed (not mapped), \SHACKBOX\ACARS\ACARS.TXT (two
+  256 KB files). 18.6 KB heap + 8 KB stack only while open. Airband
+  transmit refusal now tested for all six channels.
   Research (2026-12-17, scratchpad report, not in the repo): 2400 bit/s
   MSK, 1200/2400 Hz tones, NRZI, 7-bit ASCII + odd parity LSB first;
   check value believed CRC-16/KERMIT (0x8408 reflected, start 0): to be
