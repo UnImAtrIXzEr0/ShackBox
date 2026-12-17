@@ -171,6 +171,7 @@ dependencies = [
  "ft8",
  "fx25",
  "hell",
+ "il2p",
  "libm",
  "logbook",
  "mapfile",
