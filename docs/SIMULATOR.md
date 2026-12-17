@@ -65,6 +65,11 @@ PBT dial and the filter chip in USB, AM and FM; `python3
 tools/test_sim_filters.py` runs it and checks the console's `filter`
 lines after each step (the simulator built first).
 
+`sim/scripts/emergency.txt` opens MENU > DIGITAL > EMERGENCY: its confirm
+screen, the made-up nets of `sim/card/IC-705/EMNETS.CSV`, a net tuned, a
+check-in logged, the radio given back 7.074 USB; then the Emergency Key set
+to CALL x5 and five quick CALL presses (docs/EMERGENCY_MODE.md).
+
 `sim/scripts/scout.txt` runs MENU > DIGITAL > SCOUT for five minutes of
 the radio's time and shoots the page, the CLOCK map with the scan's
 squares, and the radio given back its frequency after STOP. On FT8's dials

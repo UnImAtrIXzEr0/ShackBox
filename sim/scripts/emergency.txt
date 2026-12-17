@@ -1,0 +1,115 @@
+# MENU > DIGITAL > EMERGENCY (docs/EMERGENCY_MODE.md): receive and logging
+# only. The radio starts on 40 m USB. From the menu: the confirm screen
+# (nothing changed yet), CONFIRM: the made-up nets from
+# sim/card/IC-705/EMNETS.CSV, the battery, the screen dimmed; a net tuned
+# with MULTI; a check-in logged; EXIT puts the radio back on 7.074 USB.
+# Then SET > Function > Emergency Key to CALL x5, five quick CALL presses:
+# the confirm screen again, left to cancel itself. The log writes
+# \IC-705\EMLOG.TXT on the card: run it on a copy,
+#   cp -r sim/card /tmp/card && src/build/sim/shackbox-sim -c /tmp/card -o OUT sim/scripts/emergency.txt
+utc 2026-12-17 15:53:00
+radio 7074000 USB
+wait 1500
+
+# MENU, page 2, DIGITAL, its last row (EMERGENCY, the 19th: four MAIN clicks a row)
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 72
+wait 300
+shot emergency_0_digital.png
+ui key MULTI_push
+wait 400
+shot emergency_1_confirm.png
+
+# CONFIRM in its first second: ignored; after it: emergency mode
+ui touch 348 228
+wait 300
+shot emergency_2_still_asking.png
+wait 900
+ui touch 348 228
+wait 1500
+shot emergency_3_on.png
+
+# MULTI: the second net (simplex), pushed: tuned to it in FM
+ui dial MULTI 1
+wait 300
+ui key MULTI_push
+wait 1000
+shot emergency_4_tuned.png
+
+# LOG: the call, then the note (empty), a check-in at 15:53 GPS time
+ui touch 442 113
+wait 500
+shot emergency_5_call_entry.png
+ui touch 263 201
+wait 150
+ui touch 447 79
+wait 150
+ui touch 128 201
+wait 150
+ui touch 39 160
+wait 150
+ui touch 398 160
+wait 150
+ui touch 398 160
+wait 300
+ui touch 330 240
+wait 500
+shot emergency_6_note_entry.png
+ui touch 330 240
+wait 1000
+shot emergency_7_logged.png
+
+# EXIT: the screen and the radio as they were (7.074 USB)
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800
+shot emergency_8_radio_restored.png
+
+# SET (MENU's last tile), Function (its 2nd row), Emergency Key (its last
+# row, the 21st: four MAIN clicks a row), touched once: CALL x5
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 4
+wait 300
+ui key MULTI_push
+wait 500
+ui dial MAIN 80
+wait 300
+ui key MULTI_push
+wait 500
+shot emergency_9_key_call5.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800
+
+# four quick CALL presses: nothing; a fifth within 3 s: the confirm screen
+ui key CALL
+wait 250
+ui key CALL
+wait 250
+ui key CALL
+wait 250
+ui key CALL
+wait 250
+shot emergency_10_four_presses.png
+ui key CALL
+wait 500
+shot emergency_11_confirm_by_key.png
+# left alone: it cancels itself after 10 s, the radio's screen back
+wait 10500
+shot emergency_12_cancelled.png
