@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used)]
 mod common;
 use bpsk1200::rx::Receiver;
 use bpsk1200::scramble::{Descrambler, NrziDecoder, NrziEncoder, Scrambler};
