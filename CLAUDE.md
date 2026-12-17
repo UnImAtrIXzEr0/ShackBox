@@ -576,6 +576,9 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   check whether the job needs `actions: read`, re-run. The HTTPS
   certificate for shackbox.app is issued (2026-12-17 ~15:15 UTC) and
   Enforce HTTPS is on.
+  FIXED 2026-12-17 ~15:30 UTC (f293c30): deploy-pages v4 -> v5 and
+  upload-pages-artifact v3 -> v4 (plus actions: read); the next deploy
+  succeeded. Cause not proven (v4 had run fine at 12:21).
 
 Next beta.2 (2026-12-17, firmware branch beta2-next in WSL
 /root/open705-int6, 64540f4): fat-wb, sd-layout, lang-table, pota, scout,
