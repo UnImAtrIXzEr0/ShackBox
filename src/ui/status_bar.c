@@ -15,7 +15,7 @@ static const struct { int x, w; } boxes[I_COUNT] = {
 };
 
 struct bar {
-    lv_obj_t *icon[I_COUNT], *volts, *clock, *tx;
+    lv_obj_t *icon[I_COUNT], *volts, *clock, *tx, *fpga;
     struct ui_status shown;             /* what the icons draw from */
     bool first;
 };
@@ -179,6 +179,9 @@ lv_obj_t *ui_status_bar_create(lv_obj_t *parent)
     lv_obj_add_flag(b->tx, LV_OBJ_FLAG_HIDDEN);
     b->volts = ui_text(o, &ui_font_semi_14, UI_GREEN, "--.-V");
     lv_obj_set_pos(b->volts, 40, 2);
+    b->fpga = ui_text(o, &ui_font_semi_14, UI_AMBER, "TEST FPGA");      /* after the BT icon */
+    lv_obj_set_pos(b->fpga, 264, 2);
+    lv_obj_add_flag(b->fpga, LV_OBJ_FLAG_HIDDEN);
     b->clock = ui_text(o, &ui_font_bold_16, UI_FG, "--:--");
     lv_obj_align(b->clock, LV_ALIGN_TOP_RIGHT, -6, 1);
     for (int i = 0; i < I_COUNT; i++) {
@@ -199,6 +202,12 @@ void ui_status_bar_set(lv_obj_t *o, const struct ui_status *s)
             lv_obj_remove_flag(b->tx, LV_OBJ_FLAG_HIDDEN);
         else
             lv_obj_add_flag(b->tx, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (b->first || s->fpga_test != was->fpga_test) {
+        if (s->fpga_test)
+            lv_obj_remove_flag(b->fpga, LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_add_flag(b->fpga, LV_OBJ_FLAG_HIDDEN);
     }
     if (b->first || s->volts_x10 != was->volts_x10) {
         if (s->volts_x10 < 0)

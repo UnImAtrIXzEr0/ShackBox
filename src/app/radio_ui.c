@@ -1613,6 +1613,7 @@ static void get(int bind, struct ui_value *v)
     case B_STATUS:
         status = (struct ui_status){
             .tx = radio_tx.on != 0,
+            .fpga_test = radio_fpga_ours != 0,     /* SET > Function > FPGA (fpga_choice.h) */
             .volts_x10 = radio_vd_mv < 0 ? -1 : (radio_vd_mv + 50) / 100,
             .minutes = local_minutes(),
         };
