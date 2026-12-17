@@ -25,6 +25,10 @@
 void ft8_rx_init(void);                 /* the task, once, from main */
 void ft8_rx_sample(int16_t s);          /* the radio task: a sample of the feed */
 void ft8_rx_on(int on);                 /* the page: decode from the next slot; or stop */
+/* Scout (scout_run.h): FT8 decoded for it from the next slot, the page
+ * closed, FT8 in background held off meanwhile; 0 stop. Its decodes go to
+ * the list as any (ft8_rx_line), never to the contact's sequencer. */
+void ft8_rx_scout(int on);
 int ft8_rx_background(void);            /* 1: FT8 in background running (the page closed) */
 /* FT4 (7.5 s cycles, shackbox_ft4.h, receive only) instead of FT8, from the
  * next cycle; 0 FT8 again. Kept while the page is closed. */

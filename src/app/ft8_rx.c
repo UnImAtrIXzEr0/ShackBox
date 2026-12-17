@@ -30,12 +30,14 @@
 static int16_t ring[RING_N];
 static volatile uint32_t ring_w;        /* samples written */
 static volatile int want, want_ft4;
+static volatile int want_scout;         /* Scout (scout_run.h) asks for FT8 */
 static int ft4;                         /* the mode the task runs: FT4, else FT8 (the task's) */
 static struct ft8_lines lines;
 static struct ft8_rx_status st = { .state = FT8_RX_OFF, .last_n = -1 };
 static TaskHandle_t task;
 static uint32_t slot_dial;              /* the dial (USB) at the slot's start, 0 not USB */
 static int for_page;                    /* the task's: 1 run for the page, 0 FT8 in background */
+static int for_scout;                   /* the task's: 1 run for Scout (for_page 0) */
 static volatile int bg_on;              /* FT8 in background running (ft8_rx_background) */
 
 /* the dial now in USB (the one asked for, else the radio's), 0 in any other mode */
@@ -56,6 +58,11 @@ void ft8_rx_sample(int16_t s)
 void ft8_rx_on(int on)
 {
     want = on;
+}
+
+void ft8_rx_scout(int on)
+{
+    want_scout = !!on;
 }
 
 void ft8_rx_set_ft4(int on)
@@ -96,25 +103,26 @@ int32_t ft8_rx_utc_ms(void)
 }
 
 /* what the task runs now: 1 on, the mode into *@run_ft4 (1 FT4); off 0.
- * For the page while it is open (ft8_rx_on), else FT8 in background's
- * (ft8_bg.h), which for_page says. */
+ * For the page while it is open (ft8_rx_on), else Scout (ft8_rx_scout),
+ * else FT8 in background's (ft8_bg.h), which for_page and for_scout say. */
 static int want_now(int *run_ft4)
 {
     static struct ft8_bg_sql sql;
     struct ft8_bg_in in;
     struct settings s;
-    int page = want;
+    int page = want, scout = want_scout;
 
     settings_get(&s);
     in.setting = s.ft8_bg;
-    in.page = page;
+    in.page = page || scout;                /* Scout has the receiver: no background */
     in.usb = radio.mode == RADIO_USB;
     in.dial_hz = usb_dial();
     in.sql_shut = ft8_bg_sql(&sql, radio.squelch_open, now_ms());
     in.other_on = wspr_rx_wanted();
     in.owner = sbx_rxmode_owner();
     for_page = page;
-    return ft8_bg_want(page, want_ft4, ft8_bg_mode(&in), run_ft4);
+    for_scout = !page && scout;
+    return ft8_bg_want_scout(page, want_ft4, scout, ft8_bg_mode(&in), run_ft4);
 }
 
 static void set_state(enum ft8_rx_state s)
@@ -209,7 +217,7 @@ static void ft8_task(void *arg)
                     held = 0;
                 }
             }
-            bg_on = w && !for_page;     /* after letting go: WSPR's page says why it waits */
+            bg_on = w && !for_page && !for_scout;     /* after letting go: WSPR's page says why it waits */
         }
         if (!on)
             continue;
@@ -295,7 +303,7 @@ static void ft8_task(void *arg)
             st.stack_free = (uint32_t)uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t);
             taskEXIT_CRITICAL();
             LOGI("%s%s %02lu:%02lu:%02lu %d decoded in %lu ms (%s), %lu bytes of stack never used",
-                 ft4 ? "FT4" : "FT8", for_page ? "" : " (background)", (unsigned long)(slot_s / 3600),
+                 ft4 ? "FT4" : "FT8", for_page ? "" : for_scout ? " (scout)" : " (background)", (unsigned long)(slot_s / 3600),
                  (unsigned long)(slot_s / 60 % 60), (unsigned long)(slot_s % 60), n, (unsigned long)took, fast ? "one round" : "all rounds",
                  (unsigned long)st.stack_free);
             ft8_tx_work();
