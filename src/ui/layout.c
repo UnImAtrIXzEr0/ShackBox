@@ -96,11 +96,11 @@ static int hexval(const char *s, uint32_t *out)
 /* "#RRGGBB", a name from the file's "colors", or one of the theme's */
 static uint32_t colour(const struct json *j, uint32_t dflt)
 {
-    static const struct { const char *name; uint32_t c; } theme[] = {
-        { "bg0", UI_BG0 }, { "bg1", UI_BG1 }, { "panel", UI_PANEL }, { "panel_hi", UI_PANEL_HI },
-        { "key", UI_KEY }, { "key_hi", UI_KEY_HI }, { "edge", UI_EDGE }, { "fg", UI_FG },
-        { "dim", UI_DIM }, { "faint", UI_FAINT }, { "cyan", UI_CYAN }, { "amber", UI_AMBER },
-        { "green", UI_GREEN }, { "red", UI_RED }, { "violet", UI_VIOLET },
+    static const struct { const char *name; uint8_t role; } theme[] = {   /* theme_set.h */
+        { "bg0", UIR_BG0 }, { "bg1", UIR_BG1 }, { "panel", UIR_PANEL }, { "panel_hi", UIR_PANEL_HI },
+        { "key", UIR_KEY }, { "key_hi", UIR_KEY_HI }, { "edge", UIR_EDGE }, { "fg", UIR_FG },
+        { "dim", UIR_DIM }, { "faint", UIR_FAINT }, { "cyan", UIR_CYAN }, { "amber", UIR_AMBER },
+        { "green", UIR_GREEN }, { "red", UIR_RED }, { "violet", UIR_VIOLET },
     };
     const char *s = json_str(j, 0);
     uint32_t c;
@@ -118,7 +118,7 @@ static uint32_t colour(const struct json *j, uint32_t dflt)
         }
         for (unsigned i = 0; i < sizeof theme / sizeof theme[0]; i++)
             if (same(s, theme[i].name))
-                return theme[i].c;
+                return ui_th[theme[i].role];
         break;
     }
     error(j, "unknown colour", s ? s : "?");

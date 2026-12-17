@@ -86,7 +86,7 @@ lv_obj_t *ui_popup_push(int x, int y, int w, int h, const char *title, ui_popup_
     lv_obj_add_event_cb(dim, on_dim_click, LV_EVENT_CLICKED, 0);
 
     card = ui_box(dim, x, y, w, h);
-    ui_panel_style(card, 12, 0x121824, 0x1E2838, UI_CYAN);
+    ui_panel_style(card, 12, UI_POPUP, UI_POPUP_HI, UI_CYAN);
     lv_obj_add_flag(card, LV_OBJ_FLAG_CLICKABLE);   /* touches on it stay on it */
     t = ui_text(card, &ui_font_bold_18, UI_CYAN, title);
     lv_obj_set_pos(t, 12, 5);

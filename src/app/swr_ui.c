@@ -46,7 +46,7 @@ static lv_obj_t *key(int x, int y, int w, int h, lv_event_cb_t cb, int locked)
 
     ui_tile_style(k, locked ? UI_TILE_OFF : UI_TILE_NORMAL);
     if (!locked)
-        lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+        lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
     return k;

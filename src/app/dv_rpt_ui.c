@@ -111,7 +111,7 @@ static lv_obj_t *key(int x, int y, int w, int h, lv_event_cb_t cb, intptr_t id, 
     lv_obj_t *k = ui_box(d.root, x, y, w, h);
 
     ui_tile_style(k, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, (void *)id);
     if (name)
@@ -164,7 +164,7 @@ void dv_rpt_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
 static void pick_style(lv_obj_t *k, int on)
 {
-    lv_obj_set_style_bg_color(k, ui_c(on ? 0x0E6A80 : 0x1C2533), 0);
+    lv_obj_set_style_bg_color(k, ui_c(on ? UI_SELECT : UI_UNSEL), 0);
 }
 
 void dv_rpt_ui_update(void)

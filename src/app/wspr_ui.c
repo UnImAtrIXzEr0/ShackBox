@@ -27,7 +27,7 @@
 #define WF_MS   100                     /* a row this often */
 #define BAND_LO 1400                    /* WSPR's audio, USB on its dial frequency */
 #define BAND_HI 1600
-#define SEL_BG  0x0E6A80                /* the row picked, as MEMORY's */
+#define SEL_BG  UI_SELECT                /* the row picked, as MEMORY's */
 /* over the waterfall: the last slot's calls, each at its signal, as the
  * FT8 page's; all of WSPR's 200 Hz is 26 pixels, so mostly two show */
 #define LABELS  8                       /* calls drawn, at most */
@@ -151,7 +151,7 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name, uint32_t 
     lv_obj_t *k = ui_box(f.root, KEYS_X, y, 64, h);
 
     ui_tile_style(k, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
     if (name)

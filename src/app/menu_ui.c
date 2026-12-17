@@ -1410,7 +1410,7 @@ static void build_list(enum page p)
         lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
         lv_obj_set_style_border_width(b, 1, 0);
         lv_obj_set_style_border_color(b, ui_c(UI_EDGE), 0);
-        lv_obj_set_style_bg_color(b, ui_c(0x0E6A80), 0);
+        lv_obj_set_style_bg_color(b, ui_c(UI_SELECT), 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
         pg.row[r] = b;

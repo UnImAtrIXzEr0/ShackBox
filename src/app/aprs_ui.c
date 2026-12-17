@@ -17,7 +17,7 @@
 #define RADAR_W LIST_W                  /* the radar's window */
 #define RADAR_H (ROWS * ROW_H)
 #define DOT     6
-#define SEL_BG  0x0E6A80                /* the row picked, as MEMORY's */
+#define SEL_BG  UI_SELECT                /* the row picked, as MEMORY's */
 #define SCALE0  500u                    /* m a pixel at the start: 50 km to the window's top */
 
 static struct aprs_snap snap;           /* the receiver's copy, drawn */
@@ -141,7 +141,7 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name)
     lv_obj_t *k = ui_box(a.root, KEYS_X, y, 64, h);
 
     ui_tile_style(k, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
     if (name)

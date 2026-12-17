@@ -225,7 +225,7 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const lv_font_t *font, cons
     lv_obj_t *k = ui_box(d.root, KEYS_X, y, 64, h);
 
     ui_tile_style(k, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
     if (name)
@@ -250,7 +250,7 @@ void dvmem_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(vo
         lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
         lv_obj_set_style_border_width(b, 1, 0);
         lv_obj_set_style_border_color(b, ui_c(UI_EDGE), 0);
-        lv_obj_set_style_bg_color(b, ui_c(0x0E6A80), 0);
+        lv_obj_set_style_bg_color(b, ui_c(UI_SELECT), 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
         d.row[r] = b;

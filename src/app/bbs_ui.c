@@ -17,7 +17,7 @@
 #define ROW_H   22
 #define KEYS_X  (LV_HOR_RES - 70)
 #define LIST_W  (KEYS_X - 6)
-#define SEL_BG  0x0E6A80                /* the row picked, as MEMORY's */
+#define SEL_BG  UI_SELECT                /* the row picked, as MEMORY's */
 #define ARM_MS  3000                    /* DEL's second press within this */
 #define DRAW_MS 1000                    /* the ages move on */
 
@@ -63,7 +63,7 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name, lv_obj_t 
     lv_obj_t *k = ui_box(a.root, KEYS_X, y, 64, h), *l = 0;
 
     ui_tile_style(k, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
     if (name) {

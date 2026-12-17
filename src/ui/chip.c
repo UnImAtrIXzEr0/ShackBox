@@ -29,7 +29,7 @@ void ui_chip_set_look(lv_obj_t *c, enum ui_chip_look look)
         lv_obj_set_style_text_color(c, ui_c(UI_FG), 0);
         return;
     }
-    static const struct { uint32_t text, bg, edge; uint8_t filled, outlined; } looks[] = {
+    const struct { uint32_t text, bg, edge; uint8_t filled, outlined; } looks[] = {   /* the theme's: not static */
         [UI_CHIP_OFF]     = { UI_FAINT, 0,        UI_EDGE_DIM, 0, 1 },
         [UI_CHIP_ON]      = { UI_FG,    0,        UI_EDGE,     0, 1 },
         [UI_CHIP_CYAN]    = { UI_BG0,   UI_CYAN,  0,           1, 0 },

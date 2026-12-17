@@ -39,12 +39,13 @@
 
 #define RGB565(r, g, b) (uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
 
-#define C_BG     0x000000
-#define C_FRAME  0x4A5058               /* the frame round the spectrum and waterfall */
-#define C_GRID   0x404040
-#define C_FILL   0xCDCDDE               /* the sweep */
-#define C_TOP    0xF4F4FF               /* its top pixel */
-#define C_PEAK   0xFF7028               /* the peak hold */
+/* the theme's (theme_set.h), Classic's in the comments */
+#define C_BG     (ui_th[UIR_SCOPE_BG])      /* 0x000000 */
+#define C_FRAME  (ui_th[UIR_SCOPE_FRAME])   /* 0x4A5058 the frame round the spectrum and waterfall */
+#define C_GRID   (ui_th[UIR_SCOPE_GRID])    /* 0x404040 */
+#define C_FILL   (ui_th[UIR_SCOPE_TRACE])   /* 0xCDCDDE the sweep */
+#define C_TOP    (ui_th[UIR_SCOPE_TOP])     /* 0xF4F4FF its top pixel */
+#define C_PEAK   (ui_th[UIR_SCOPE_PEAK])    /* 0xFF7028 the peak hold */
 #define C_MARK   0xFFFFFF               /* the station, CENTER */
 #define C_MARK_F 0x30D050               /* the station, FIX (stock: green, dashed) */
 #define C_HEAD   0x1C1C20               /* the header strip */
@@ -110,15 +111,15 @@ static uint16_t to565(uint32_t c)
     return RGB565(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF);
 }
 
-/* waterfall: the noise blue, signals light blue, cyan, white. The levels:
- * noise about 25..100 on the radio, strong stations up to 255 (scope_rx.c) */
+/* waterfall: the theme's palette (theme_set.h; Classic's: the noise blue,
+ * signals light blue, cyan, white). The levels: noise about 25..100 on
+ * the radio, strong stations up to 255 (scope_rx.c) */
 static void make_lut(struct scope *s)
 {
-    static const struct { int at; uint32_t c; } stops[] = {
-        { 0, 0x0C1490 }, { 60, 0x1A2CC8 }, { 110, 0x2A56EC }, { 160, 0x40B4F8 },
-        { 210, 0xB4F4FF }, { 255, 0xFFFFFF },
-    };
+    int n;
+    const struct ui_wf_stop *stops = ui_wf_stops(ui_th_wf, &n);
 
+    (void)n;                            /* (the last stop is at 255) */
     for (int i = 0; i < 256; i++) {
         int k = 0;
 

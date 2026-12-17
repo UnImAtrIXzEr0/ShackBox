@@ -16,25 +16,25 @@
 #define BAR_W   226
 #define BAR_HT  8
 #define VAL_X   296
-#define DARK    0x283240                /* a bar's unlit part, as ui/meter.c */
+#define DARK    UI_METER_DARK           /* a bar's unlit part, as ui/meter.c */
 #define COL_X   (LV_HOR_RES - 10 - UI_POPUP_RETURN_W)
 
 enum { R_S, R_PO, R_SWR, R_ALC, R_COMP, R_VD, R_ID, R_IBAT, R_TEMP, R_N };
 
 static const struct {
     const char *tag;
-    uint32_t colour;
+    uint8_t colour;                     /* the bar's role (theme_set.h) */
     int red;                            /* lit past this position: red (1001 never) */
 } rows[R_N] = {
-    [R_S] = { "S", UI_GREEN, 1001 },
-    [R_PO] = { "Po", UI_AMBER, 1001 },
-    [R_SWR] = { "SWR", UI_CYAN, 333 },  /* SWR 2 */
-    [R_ALC] = { "ALC", UI_CYAN, 1001 },
-    [R_COMP] = { "COMP", UI_CYAN, 1001 },
-    [R_VD] = { "VD", UI_CYAN, 1001 },
-    [R_ID] = { "ID", UI_CYAN, 751 },    /* 3 A */
-    [R_IBAT] = { "IBAT", UI_CYAN, 751 },
-    [R_TEMP] = { "TEMP", UI_CYAN, 1001 },
+    [R_S] = { "S", UIR_GREEN, 1001 },
+    [R_PO] = { "Po", UIR_AMBER, 1001 },
+    [R_SWR] = { "SWR", UIR_CYAN, 333 },  /* SWR 2 */
+    [R_ALC] = { "ALC", UIR_CYAN, 1001 },
+    [R_COMP] = { "COMP", UIR_CYAN, 1001 },
+    [R_VD] = { "VD", UIR_CYAN, 1001 },
+    [R_ID] = { "ID", UIR_CYAN, 751 },    /* 3 A */
+    [R_IBAT] = { "IBAT", UIR_CYAN, 751 },
+    [R_TEMP] = { "TEMP", UIR_CYAN, 1001 },
 };
 
 static struct {
@@ -77,7 +77,7 @@ void meter_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_set_style_bg_color(bar, ui_c(DARK), 0);
         m.fill[i] = ui_box(bar, 0, 0, 0, BAR_HT);
         lv_obj_set_style_bg_opa(m.fill[i], LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(m.fill[i], ui_c(rows[i].colour), 0);
+        lv_obj_set_style_bg_color(m.fill[i], ui_c(ui_th[rows[i].colour]), 0);
         m.peak[i] = ui_box(bar, 0, 0, 2, BAR_HT);
         lv_obj_set_style_bg_opa(m.peak[i], LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(m.peak[i], ui_c(UI_FG), 0);
@@ -101,7 +101,7 @@ void meter_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     k = ui_box(root, COL_X, lv_obj_get_height(root) - UI_POPUP_RETURN_H - 4, UI_POPUP_RETURN_W,
                UI_POPUP_RETURN_H);
     ui_tile_style(k, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, on_return, LV_EVENT_CLICKED, 0);
     ui_return_icon(k);
@@ -125,7 +125,7 @@ static void show(int i, int pos, const char *text, uint32_t colour, uint32_t t)
     }
     if (red != m.red_shown[i]) {
         m.red_shown[i] = red;
-        lv_obj_set_style_bg_color(m.fill[i], ui_c(red ? UI_RED : rows[i].colour), 0);
+        lv_obj_set_style_bg_color(m.fill[i], ui_c(red ? UI_RED : ui_th[rows[i].colour]), 0);
     }
     if (pk != m.peak_shown[i]) {
         m.peak_shown[i] = pk;

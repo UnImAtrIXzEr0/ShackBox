@@ -34,7 +34,7 @@
 #define CELL_W   26
 #define CELL_H   17
 #define GRID_X   60
-#define SEL_BG   0x0E6A80               /* the row picked, as MEMORY's */
+#define SEL_BG   UI_SELECT               /* the row picked, as MEMORY's */
 
 enum { V_LIVE, V_MSGS, V_FILTER };
 
