@@ -264,7 +264,7 @@ static void remote_task(void *arg)
         struct settings s;
 
         settings_get(&s);
-        if (s.hw_wdt)                   /* the chip's watchdog too, if asked for ("wdt") */
+        if (settings_hw_wdt_on(&s))    /* the chip's watchdog too, if asked for ("wdt") */
             watchdog_hw(1);
     }
     for (;;) {

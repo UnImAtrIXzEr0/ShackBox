@@ -206,6 +206,14 @@ struct settings {
     uint8_t pad350[2];
 };
 
+/* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte
+ * 344); any other value (a damaged byte) leaves it off, so it cannot
+ * reset the radio into the stock firmware */
+static inline int settings_hw_wdt_on(const struct settings *s)
+{
+    return s->hw_wdt == 1;
+}
+
 /* the remote task, once the card is open: the newer good file, or the
  * defaults; counts this start */
 void settings_load(void);

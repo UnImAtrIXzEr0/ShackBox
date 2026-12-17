@@ -739,8 +739,8 @@ static void test_transmit_off(void)
 /* the chip's watchdog (byte 349): every file saved before it, of every
  * size a layout has had, even with 0xFF in every byte it holds, reads it
  * off; so does no file at all. Byte 313 (tx_region; sd-log's first place
- * for it) set does not turn it on. Byte 349 set does, and ON is saved and
- * read back. */
+ * for it) set does not turn it on. Byte 349 set to 1 does, and ON is saved
+ * and read back; any other value there (a damaged byte) leaves it off. */
 static void test_hw_wdt_off(void)
 {
     static const int sizes[] = { 0, 4, 116, 272, 276, 280, 308, 312, 316, 320, 344, 348 };
@@ -780,6 +780,24 @@ static void test_hw_wdt_off(void)
     CHECK_EQ(s.tx_region, 0);
     CHECK_EQ(s.pad348_fpga | s.pad350[0] | s.pad350[1], 0);
     CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+    CHECK_EQ(settings_hw_wdt_on(&s), 1);
+    /* byte 349 neither 0 nor 1 (a damaged byte): off, like Transmit */
+    {
+        static const uint8_t damaged[] = { 0x02, 0x80, 0xFF };
+
+        for (int i = 0; i < (int)sizeof damaged; i++) {
+            memset(old, 0, sizeof old);
+            old[349] = damaged[i];
+            put_file("SETTINGS.BIN", 402 + i, old, 352, 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            if (settings_hw_wdt_on(&s))
+                printf("  byte 349 = 0x%02X turned the chip's watchdog on\n", damaged[i]);
+            CHECK_EQ(settings_hw_wdt_on(&s), 0);
+        }
+    }
     /* a reset: no settings files, off; then ON saved and read back */
     make_card();
     restart();
@@ -793,6 +811,7 @@ static void test_hw_wdt_off(void)
     settings_load();
     settings_get(&s);
     CHECK_EQ(s.hw_wdt, 1);
+    CHECK_EQ(settings_hw_wdt_on(&s), 1);
 }
 
 int main(void)
