@@ -157,7 +157,7 @@ def main():
         # the user's private files from a card: refused by name, as private, wherever they come from
         for name in ("EEPR705.BIN", "EEPR706.BIN", "EEPROM.TXT", "EECHECK.TXT", "A261216.BIN", "B270101.BIN",
                      "SETTINGS.BIN", "SETTINGS.BAK", "SETBAK.BIN", "WIFI.TXT", "RADIO.LOG", "LOG.TXT", "LOG1.TXT", "LOG3.TXT", "DMM/0001.CSV",
-                     "LOG/N0CALL.ADI", "FT8.ADIF", "REC/0001.WAV", "SSTV/0001.BMP", "NAVTEX/OA01.TXT", "POTA/SPOTQ.TXT", "FOX/FOX0001.CSV", "BBS/MAIL.TXT", "MEMORY.CSV", "RECORD/REC00001.WAV",
+                     "LOG/N0CALL.ADI", "FT8.ADIF", "REC/0001.WAV", "SSTV/0001.BMP", "NAVTEX/OA01.TXT", "POTA/SPOTQ.TXT", "FOX/FOX0001.CSV", "BBS/MAIL.TXT", "MEMORY.CSV", "CHIRP.CSV", "RECORD/REC00001.WAV",
                      "SHACKBOX/RECORD/REC00001.WAV", "SHACKBOX/SSTV/SSTV0001.BMP", "SHACKBOX/PICTURE/RAW00001.BIN",
                      "CALLLOG.BIN", "SAT/TLE.TXT", "SAT/SATS.TXT"):
             f = write(root / "p" / name, b"mine")
