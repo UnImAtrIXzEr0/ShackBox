@@ -331,7 +331,9 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
  * A sector whose write fails (any FAT copy) stays changed in the cache:
  * it is not read over, and the next write-back writes it again, every
  * copy. Dropped instead, allocations other calls still count on (a
- * stream's chain between its parts) would be lost from the FAT.
+ * stream's chain between its parts) would be lost from the FAT. A
+ * directory sector, an entry's change, is the exception: its write
+ * failing is the call's error, the change dropped (see entry_written).
  */
 static uint32_t hint = 2;               /* where to look for a free cluster */
 
@@ -705,7 +707,11 @@ int fat_delete(uint32_t dir, const char *name)
 }
 
 /* Rename: the entry's 8.3 name rewritten in place; a long name just
- * before it in the same sector is marked free (it would no longer match). */
+ * before it in the same sector is marked free (it would no longer match).
+ * The entry's write failing is the error, the old name: the change is
+ * dropped, not written later (see entry_written), so the sector is first
+ * written of any change still waiting in it; renamed (0) if the card has
+ * it after all. */
 int fat_rename(uint32_t dir, const char *from, const char *to)
 {
     char old83[11], new83[11];
@@ -723,14 +729,16 @@ int fat_rename(uint32_t dir, const char *from, const char *to)
         return r;
     if (!found)
         return E_NOFILE;
-    if ((r = read_sector(lba)))
+    if ((r = write_back()) || (r = read_sector(lba)))
         return r;
     e = sec + 32 * index;
     memcpy(e, new83, 11);
     for (int i = index - 1; i >= 0 && (sec[32 * i + 11] & 0x0F) == 0x0F; i--)
         sec[32 * i] = 0xE5;             /* its long name */
     dirty = 1;
-    return write_back();
+    if ((r = write_back()) && entry_written(lba) <= 0)
+        return r;                       /* not renamed (or not known which name the card has) */
+    return 0;
 }
 
 int fat_write(uint32_t dir, const char *name, const uint8_t *data, uint32_t size,

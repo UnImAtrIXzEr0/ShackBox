@@ -605,6 +605,28 @@ static void test_mount_pending(const char *mkfs_a, const char *mkfs_b, int kbyte
     CHECK(fsck("carda.img"));
 }
 
+/* another call's change waiting in the cache, its write failed: @from's
+ * entry in @dir renamed @to in the cached sector, kept to be written by
+ * the next write-back (as any sector whose write fails). 1 if it is. */
+static int pend_rename(uint32_t dir, const char *from, const char *to)
+{
+    char from83[11], to83[11];
+    uint32_t lba;
+    int index, found, failed;
+
+    name83(from, from83);
+    name83(to, to83);
+    if (dir_slot(dir, from83, &lba, &index, &found) || !found || write_back() ||
+        read_sector(lba))
+        return 0;
+    memcpy(sec + 32 * index, to83, 11);
+    dirty = 1;
+    host_card_fail_write(lba, 1);
+    failed = write_back() == E_CARD && host_card_failed();
+    host_card_fail_write(0, 0);
+    return failed && dirty && cache_valid && cached == lba;
+}
+
 /* A delete whose directory-entry write fails: the error, and the file
  * there whole with its clusters, after later calls too (before, the
  * entry, kept to be written again, went to the card with the next call,
@@ -638,10 +660,10 @@ static void test_delete_error(const char *file, const char *mkfs, int kbytes)
     CHECK(holds("DEL.BIN", 3000));
     CHECK_EQ(free_now(), free0 - clusters_of(1000, bytes));
 
-    /* a rename's write fails, then the delete's in the same sector */
+    /* a change waiting in the sector (a rename whose write failed), then
+     * the delete's write in the same sector fails */
     CHECK_EQ(entry_sector(0, "RENA.TXT"), entry_sector(0, "DEL.BIN"));
-    host_card_fail_write(entry_sector(0, "RENA.TXT"), 1);
-    CHECK_EQ(fat_rename(0, "RENA.TXT", "RENB.TXT"), E_CARD);
+    CHECK(pend_rename(0, "RENA.TXT", "RENB.TXT"));
     host_card_fail_write(entry_sector(0, "DEL.BIN"), 1);
     CHECK_EQ(fat_delete(0, "DEL.BIN"), E_CARD);
     CHECK(host_card_failed());
@@ -656,6 +678,80 @@ static void test_delete_error(const char *file, const char *mkfs, int kbytes)
     /* and deleted once the card works */
     CHECK_EQ(fat_delete(0, "DEL.BIN"), 0);
     CHECK_EQ(fat_find_in(0, "DEL.BIN", 0, &cluster, &size), E_NOFILE);
+    CHECK(fsck(file));
+
+}
+
+/* A rename whose directory-entry write fails: the error, and the file
+ * under its old name, after later calls and mounting afresh too (before,
+ * the new name, kept in the cache to be written again, went to the card
+ * with the next call: the rename said failed was done after all). A card
+ * that says the write failed though it was done: renamed, 0. The sector
+ * cannot be read back: the error, not known which name the card has;
+ * nothing written later. */
+static void test_rename_error(const char *file, const char *mkfs, int kbytes)
+{
+    uint32_t cluster, size, lba;
+
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    fill(3000, 5);
+    CHECK_EQ(fat_write(0, "RENA.TXT", data, 3000, DATE, 0), 0);
+    lba = entry_sector(0, "RENA.TXT");
+    host_card_fail_write(lba, 1);
+    CHECK_EQ(fat_rename(0, "RENA.TXT", "RENB.TXT"), E_CARD);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    CHECK(holds("RENA.TXT", 3000));
+    CHECK_EQ(fat_find_in(0, "RENB.TXT", 0, &cluster, &size), E_NOFILE);
+    fill(1000, 6);
+    CHECK_EQ(fat_write(0, "AFTER.TXT", data, 1000, DATE, 0), 0);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    fill(3000, 5);
+    CHECK(holds("RENA.TXT", 3000));
+    CHECK_EQ(fat_find_in(0, "RENB.TXT", 0, &cluster, &size), E_NOFILE);
+
+    /* the card has it after all */
+    host_card_fail_write(lba, 1);
+    host_card_fail_written(1);
+    CHECK_EQ(fat_rename(0, "RENA.TXT", "RENB.TXT"), 0);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    host_card_fail_written(0);
+    CHECK(holds("RENB.TXT", 3000));
+    CHECK_EQ(fat_find_in(0, "RENA.TXT", 0, &cluster, &size), E_NOFILE);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(holds("RENB.TXT", 3000));
+    CHECK_EQ(fat_find_in(0, "RENA.TXT", 0, &cluster, &size), E_NOFILE);
+
+    /* the write fails and the sector cannot be read back (before it, it
+     * is read as the new name is looked for, and on FAT32 again as the
+     * old one is found, the FAT read between): the card's name, the old
+     * one, kept */
+    cache_drop();
+    host_card_fail_write(lba, 1);
+    host_card_fail_read(lba, v.fat32 ? 3 : 2);
+    CHECK_EQ(fat_rename(0, "RENB.TXT", "RENC.TXT"), E_CARD);
+    CHECK(host_card_failed());
+    CHECK(host_card_read_failed());
+    host_card_fail_write(0, 0);
+    host_card_fail_read(0, 0);
+    fill(1000, 6);
+    CHECK_EQ(fat_write(0, "AFTER2.TXT", data, 1000, DATE, 0), 0);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    fill(3000, 5);
+    CHECK(holds("RENB.TXT", 3000));
+    CHECK_EQ(fat_find_in(0, "RENC.TXT", 0, &cluster, &size), E_NOFILE);
+
+    /* and renamed once the card works */
+    CHECK_EQ(fat_rename(0, "RENB.TXT", "RENC.TXT"), 0);
+    CHECK(holds("RENC.TXT", 3000));
     CHECK(fsck(file));
 }
 
@@ -732,6 +828,7 @@ static void test_mkdir_error(const char *file, const char *mkfs, int kbytes)
         CHECK(has || fsck(file));
     }
     CHECK(warned);                      /* the read as the cluster is given back was among them */
+
 }
 
 /* A write whose directory-entry write fails: the error, the file as it
@@ -787,15 +884,15 @@ static void test_entry_error(const char *file, const char *mkfs, int kbytes)
     CHECK_EQ(fat_find_in(0, "NEW.BIN", 0, &cluster, &size), E_NOFILE);
     CHECK_EQ(free_now(), free0 - clusters_of(1000, bytes));
 
-    /* a rename's write fails; the entry's in the same sector, after that
-     * change is written, fails too (the sector found first: on FAT32
-     * finding it reads the FAT, which writes the waiting change) */
+    /* a change waiting in the sector (a rename whose write failed); the
+     * entry's in the same sector, after that change is written, fails
+     * too (the sector found first: on FAT32 finding it reads the FAT,
+     * which writes the waiting change) */
     lba = entry_sector(0, "OLD.BIN");
     CHECK_EQ(entry_sector(0, "RENA.TXT"), lba);
     fill(5000, 7);
     CHECK_EQ(fat_stream_add(&s, data, 5000), 0);
-    host_card_fail_write(lba, 1);
-    CHECK_EQ(fat_rename(0, "RENA.TXT", "RENB.TXT"), E_CARD);
+    CHECK(pend_rename(0, "RENA.TXT", "RENB.TXT"));
     host_card_fail_write(lba, 2);
     CHECK_EQ(fat_stream_end(&s, 0, "OLD.BIN", DATE, 0), E_CARD);
     CHECK(host_card_failed());
@@ -1048,6 +1145,8 @@ int main(void)
                        66000);
     test_delete_error("card16.img", "mkfs.vfat -C -F 16", 32768);
     test_delete_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_rename_error("card16.img", "mkfs.vfat -C -F 16", 32768);
+    test_rename_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_mkdir_error("card16.img", "mkfs.vfat -C -F 16", 32768);
     test_mkdir_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_entry_error("card16.img", "mkfs.vfat -C -F 16", 32768);
