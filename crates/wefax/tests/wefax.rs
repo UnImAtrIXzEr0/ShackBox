@@ -101,8 +101,9 @@ fn noise_makes_it_grainier_not_broken() {
             assert!(e < 12.0, "{snr} dB: error {e}");
             assert!(slant(&g, 1810).abs() < 3.0, "{snr} dB: slant");
         }
-        // Still a picture: much better than a flat grey guess.
-        assert!(e < 40.0, "{snr} dB: error {e}");
+        // Still a picture: better than the best flat grey guess (the
+        // chart's median everywhere scores about 36).
+        assert!(e < 34.0, "{snr} dB: error {e}");
     }
 }
 
