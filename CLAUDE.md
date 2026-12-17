@@ -495,6 +495,13 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   write_back, so it returns 0) and `put` says "ok" leaving lost clusters.
   Found by the big-app-put work 2026-12-16; the new file is correct. Test:
   inject a write error at the free step, expect an error reported.
+  Status (2026-12-16 night): fixed on branch fat-free-err (2e41c57; 115470
+  checks, 0 failed). Narrower than thought: swallowed only on FAT32 when
+  the last FAT sector's write failed; other positions reported a plain
+  card error although the new file was whole. Now any error after the
+  directory entry gives E_NOTFREED and put/rm say "ok" plus a warning to
+  run a disk check. Failing first: test_transfer 124 failed (a fault at
+  each write after the entry, FAT16 and FAT32). Merging into beta2.
 
 - Fixed: the AF knob does nothing on MENU / SET / QUICK pages (found by Bruce
   on the radio, 2026-12-16, beta.1): no volume change and no AF GAIN bar;
