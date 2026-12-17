@@ -109,6 +109,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "jt65"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "jt9"
+version = "0.1.0"
+dependencies = [
+ "jt65",
+ "libm",
+]
+
+[[package]]
 name = "libm"
 version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -156,6 +171,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "pocsag"
+version = "0.1.0"
+
+[[package]]
 name = "psk"
 version = "0.1.0"
 dependencies = [
@@ -195,12 +214,15 @@ dependencies = [
  "fx25",
  "hell",
  "il2p",
+ "jt65",
+ "jt9",
  "libm",
  "logbook",
  "mapfile",
  "marschat",
  "navtex",
  "olivia",
+ "pocsag",
  "psk",
  "rtty",
  "sat",
