@@ -676,7 +676,8 @@ fail:
  * E_NOTFREED (the file is gone). The entry's write failing is the error,
  * the file kept: the change is dropped, not written later (which would
  * leave its clusters lost), so the sector is first written of any change
- * still waiting in it. */
+ * still waiting in it; unless the card has it after all (deleted, the
+ * clusters given back) or cannot say (the clusters kept, a W line). */
 int fat_delete(uint32_t dir, const char *name)
 {
     char n83[11];
@@ -697,9 +698,11 @@ int fat_delete(uint32_t dir, const char *name)
     for (int i = index - 1; i >= 0 && (sec[32 * i + 11] & 0x0F) == 0x0F; i--)
         sec[32 * i] = 0xE5;             /* its long name */
     dirty = 1;
-    if ((r = write_back())) {
-        dirty = cache_valid = 0;        /* not deleted: the sector as the card has it */
-        return r;
+    if ((r = write_back()) && (found = entry_written(lba)) <= 0) {
+        if (found < 0)                  /* not known: the clusters kept, perhaps the file's */
+            log_write(LOG_WARN, "card", "a deleted file's space not known; "
+                      "run a disk check (chkdsk /f, fsck.fat -a)");
+        return r;                       /* not deleted: the sector as the card has it */
     }
     if (!first)
         return free_count_unknown() ? E_NOTFREED : 0;  /* FAT32: FSInfo */
@@ -906,7 +909,10 @@ int fat_done(int r)
 
 /* A directory: one cluster, zeroed, with its "." and ".." entries, then
  * its entry in @dir. Power lost before that entry is written leaves a
- * lost cluster only. */
+ * lost cluster only. The entry's write failing is the error, the cluster
+ * given back, unless the card has the entry after all (made, 0) or
+ * cannot say (the cluster kept, a W line): never given back while an
+ * entry may point at it. */
 int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint32_t *cluster)
 {
     static uint8_t blank[512] __attribute__((aligned(4)));
@@ -965,8 +971,14 @@ int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint
     put16(e + 24, date);
     put16(e + 26, c);
     dirty = 1;
-    if ((r = write_back()))
-        goto fail;
+    if ((r = write_back()) && (found = entry_written(lba)) <= 0) {
+        if (found < 0) {                /* not known: the cluster kept, perhaps the folder's */
+            log_write(LOG_WARN, "card", "a new folder's space not freed; "
+                      "run a disk check (chkdsk /f, fsck.fat -a)");
+            return r;
+        }
+        goto fail;                      /* not made: the cluster given back */
+    }
     *cluster = c;
     free_count_hint();
     return 0;

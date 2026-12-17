@@ -635,7 +635,7 @@ static int pend_rename(uint32_t dir, const char *from, const char *to)
  * one is written later, not lost with the delete's. */
 static void test_delete_error(const char *file, const char *mkfs, int kbytes)
 {
-    uint32_t cluster, size, clusters, bytes, free0;
+    uint32_t cluster, size, clusters, bytes, free0, lba;
 
     if (!make_image(file, mkfs, kbytes)) {
         CHECK(!"mkfs.vfat made an image");
@@ -680,6 +680,46 @@ static void test_delete_error(const char *file, const char *mkfs, int kbytes)
     CHECK_EQ(fat_find_in(0, "DEL.BIN", 0, &cluster, &size), E_NOFILE);
     CHECK(fsck(file));
 
+    /* a card that says the entry's write failed though it was done: the
+     * file gone, its clusters given back, 0 (before: E_CARD, and the
+     * clusters, the file gone from the card, lost) */
+    fill(3000, 5);
+    CHECK_EQ(fat_write(0, "DEL2.BIN", data, 3000, DATE, 0), 0);
+    free0 = free_now();
+    host_card_fail_write(entry_sector(0, "DEL2.BIN"), 1);
+    host_card_fail_written(1);
+    CHECK_EQ(fat_delete(0, "DEL2.BIN"), 0);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    host_card_fail_written(0);
+    CHECK_EQ(fat_find_in(0, "DEL2.BIN", 0, &cluster, &size), E_NOFILE);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_find_in(0, "DEL2.BIN", 0, &cluster, &size), E_NOFILE);
+    CHECK_EQ(free_now(), free0 + clusters_of(3000, bytes));
+
+    /* the write fails and the sector cannot be read back (the first read
+     * of it as the entry is found): not known whether the file is there,
+     * so its clusters are kept, never given back while it may point at
+     * them, and a W line asks for a disk check */
+    CHECK_EQ(fat_write(0, "DEL3.BIN", data, 3000, DATE, 0), 0);
+    lba = entry_sector(0, "DEL3.BIN");
+    free0 = free_now();
+    cache_drop();
+    host_text_clear();
+    host_card_fail_write(lba, 1);
+    host_card_fail_read(lba, 2);
+    CHECK_EQ(fat_delete(0, "DEL3.BIN"), E_CARD);
+    CHECK(host_card_failed());
+    CHECK(host_card_read_failed());
+    host_card_fail_write(0, 0);
+    host_card_fail_read(0, 0);
+    CHECK(host_text_has("disk check"));
+    CHECK(holds("DEL3.BIN", 3000));     /* this card had not written it */
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(holds("DEL3.BIN", 3000));
+    CHECK_EQ(free_now(), free0);
 }
 
 /* A rename whose directory-entry write fails: the error, and the file
@@ -779,7 +819,7 @@ static uint32_t next_free(void)
 static void test_mkdir_error(const char *file, const char *mkfs, int kbytes)
 {
     uint32_t c, d, lba, size, clusters, bytes, free0;
-    int warned = 0;
+    int warned = 0, reached = 0;
 
     for (uint32_t copy = 0; copy < 2; copy++) {
         if (!make_image(file, mkfs, kbytes)) {
@@ -829,6 +869,63 @@ static void test_mkdir_error(const char *file, const char *mkfs, int kbytes)
     }
     CHECK(warned);                      /* the read as the cluster is given back was among them */
 
+    /* a card that says the entry's write failed though it was done: the
+     * directory made, 0, its cluster its own (before: E_CARD, and the
+     * cluster given back though the directory's entry points at it, for
+     * the next file to take) */
+    CHECK(make_image(file, mkfs, kbytes));
+    CHECK_EQ(fat_mount(), 0);
+    fat_size(&clusters, &bytes);
+    free0 = free_now();
+    d = 0;
+    host_card_fail_write(entry_sector(0, "NEWDIR"), 1);
+    host_card_fail_written(1);
+    CHECK_EQ(fat_mkdir(0, "NEWDIR", DATE, 0, &d), 0);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    host_card_fail_written(0);
+    CHECK_EQ(fat_find_in(0, "NEWDIR", 1, &c, &size), 0);
+    CHECK_EQ(c, d);
+    fill(1000, 6);
+    CHECK_EQ(fat_write(0, "AFTER.TXT", data, 1000, DATE, 0), 0);
+    CHECK_EQ(fat_write(d, "IN.TXT", data, 10, DATE, 0), 0);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(holds("AFTER.TXT", 1000));
+    CHECK(holds_in(d, "IN.TXT", 10));
+    CHECK_EQ(free_now(), free0 - 1 - clusters_of(1000, bytes) - clusters_of(10, bytes));
+
+    /* the write fails and the sector cannot be read back: not known
+     * whether the directory is there, so its cluster is kept (here a lost
+     * cluster: no fsck), never given back while an entry may point at it,
+     * and a W line asks for a disk check. The sector's nth read fails:
+     * the reads before the write (no write then) passed over, the first
+     * after it is the read-back. */
+    for (uint32_t nth = 1; nth <= 8; nth++) {
+        int wrote;
+
+        CHECK(make_image(file, mkfs, kbytes));
+        CHECK_EQ(fat_mount(), 0);
+        free0 = free_now();
+        lba = entry_sector(0, "NEWDIR");
+        cache_drop();
+        host_text_clear();
+        host_card_fail_write(lba, 1);
+        host_card_fail_read(lba, nth);
+        CHECK_EQ(fat_mkdir(0, "NEWDIR", DATE, 0, &d), E_CARD);
+        wrote = host_card_failed();
+        CHECK(host_card_read_failed());
+        host_card_fail_write(0, 0);
+        host_card_fail_read(0, 0);
+        if (!wrote)
+            continue;                   /* a read before the write */
+        CHECK(host_text_has("disk check"));
+        CHECK_EQ(fat_find_in(0, "NEWDIR", 1, &d, &size), E_NOFILE);
+        CHECK_EQ(free_now(), free0 - 1);
+        reached = 1;
+        break;
+    }
+    CHECK(reached);                     /* the write and its read-back */
 }
 
 /* A write whose directory-entry write fails: the error, the file as it
