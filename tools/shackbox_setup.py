@@ -84,7 +84,7 @@ PRIVATE_NAMES = [
     r"(MEMORY|MPAD|DTMF|RPT|HOME)\.CSV",
 ]
 # SAT: the satellites the operator follows (TLE.TXT, SATS.TXT)
-PRIVATE_DIRS = {"DMM", "REC", "BBS", "SSTV", "NAVTEX", "PICTURE", "LOG", "LOGS", "SAT"}
+PRIVATE_DIRS = {"DMM", "REC", "BBS", "SSTV", "NAVTEX", "POTA", "PICTURE", "LOG", "LOGS", "SAT"}
 
 
 def is_private(rel):
