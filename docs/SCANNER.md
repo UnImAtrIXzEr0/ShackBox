@@ -33,7 +33,7 @@ Not tested yet on a radio: the host tests and the simulator only
 MENU > SCAN (or the SCAN key) has a **SCANNER** key under PROGRAM SCAN and
 MEMORY SCAN. It opens the scanner's page and starts the scan:
 
-- It reads `\IC-705\SCANNER.CSV` (below). With no such file it scans the
+- It reads `\SHACKBOX\CONFIG\SCANNER.CSV` (below). With no such file it scans the
   memory channels (MENU > MEMORY) that are in FM, AM or a digital mode, as
   one group, MEMORY.
 - The top line says what it is doing: SCANNING, RECEIVING, PRIORITY (a
@@ -81,7 +81,8 @@ Trunked systems are not followed (phase 2).
 ## SCANNER.CSV
 
 A text file, one channel a line, written in any text editor or
-spreadsheet (saved as CSV), at `\IC-705\SCANNER.CSV`:
+spreadsheet (saved as CSV), at `\SHACKBOX\CONFIG\SCANNER.CSV`
+(on a card from before, `\IC-705\SCANNER.CSV`: the radio moves it there once, at the first start, and leaves the old one as `SCANNER.OLD`; `docs/SD_LAYOUT.md`):
 
     # comments start with #; blank lines are skipped
     FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT
@@ -149,7 +150,8 @@ carries them too.
 
 ## The heard log
 
-Each reception is a line in `\IC-705\SCANLOG.CSV`, written a few seconds
+Each reception is a line in `\SHACKBOX\LOGS\SCANLOG.CSV` (an older card's
+`\IC-705\SCANLOG.CSV` is left as it was: the log starts afresh), written a few seconds
 later. Past 64 KB the file becomes `SCANLOG1.CSV` (an older one deleted)
 and a new SCANLOG.CSV begins, so the log never takes more than about
 128 KB.

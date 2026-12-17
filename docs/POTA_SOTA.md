@@ -56,11 +56,13 @@ SOTA reference and SOTA's rule.
 ## The card
 
 All in one folder, its name and its files' names in one place with the
-card's other names (`POTA_DIR` and the rest in `src/fs/sd_paths.h`,
-`docs/SD_LAYOUT.md`): today **`\IC-705\POTA`**, beside the other logs
-(`\IC-705\LOG.TXT`, `CALLLOG.BIN`). When it moves to `\SHACKBOX\`, only
-those names and the remote task's `ic705_dir` change. The folder is
-private: the release never packs it and `shackbox-setup` never touches it.
+card's other names (`SDP_POTA` and the rest in `src/fs/sd_paths.h`,
+`docs/SD_LAYOUT.md`): **`\SHACKBOX\LOGS\POTA`**, beside the other logs.
+An older card's `\IC-705\POTA` is still read (the day's logs, the spot
+lists), and a file already there (today's log, `SPOTQ.TXT`) is added to
+where it is, so a day is never split; with no `\SHACKBOX` (it could not be
+made) the folder is `\IC-705\POTA` as before. Both are private: the
+release never packs them and `shackbox-setup` never touches them.
 
 | File | What |
 |---|---|
