@@ -649,7 +649,7 @@ static void build_sat(void)
 /* MENU > DIGITAL > POTA: POTA/SOTA activator and hunter (receive and logging only) */
 static void build_pota(void)
 {
-    pg.root = frame(0, "POTA");
+    pg.root = frame(0, tr(STR_MENU_POTA));
     pota_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
 }
 

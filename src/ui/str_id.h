@@ -85,6 +85,7 @@ enum str_id {
     STR_MENU_HOME,
     STR_MENU_DMM,
     STR_MENU_SAT,
+    STR_MENU_POTA,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -1189,6 +1190,60 @@ enum str_id {
     STR_SAT_TRACK_RECEIVER_SET_TO,
     STR_SAT_PLACE_FROM_THE_GRID,
     STR_SAT_SEARCHING_OF,
+    STR_POTA_SPOT_GONE,
+    STR_POTA_NO_UTC_NOT_LOGGED,
+    STR_POTA_MODE_NOT_LOGGED,
+    STR_POTA_NOT_A_CALL_SIGN,
+    STR_POTA_LOG_FULL_OR_CARD,
+    STR_POTA_DUPE_THIS_STATION,
+    STR_POTA_DUPE_BAND_AND_MODE,
+    STR_POTA_LOGGED_WRITING,
+    STR_POTA_TYPE_SUMMIT_FIRST,
+    STR_POTA_TYPE_PARK_FIRST,
+    STR_POTA_TOUCH_THE_SPOT,
+    STR_POTA_THEIR_CALL,
+    STR_POTA_REFERENCE_CLEARED,
+    STR_POTA_NOT_A_SUMMIT_REF,
+    STR_POTA_NOT_A_PARK_REF,
+    STR_POTA_TYPE_REF_FIRST,
+    STR_POTA_NO_UTC_NOT_QUEUED,
+    STR_POTA_NOT_QUEUED,
+    STR_POTA_QUEUED_WIFI_NOT_BUILT,
+    STR_POTA_MY_SUMMIT,
+    STR_POTA_MY_PARK,
+    STR_POTA_RECEIVER_TUNED_TO,
+    STR_POTA_OUTSIDE_THE_RANGE,
+    STR_POTA_CALL,
+    STR_POTA_REF,
+    STR_POTA_MHZ,
+    STR_POTA_MODE,
+    STR_POTA_AGE,
+    STR_POTA_POTA,
+    STR_POTA_SOTA,
+    STR_POTA_HUNTER,
+    STR_POTA_ACTIVATE,
+    STR_POTA_READ,
+    STR_POTA_SPOT,
+    STR_POTA_LOG,
+    STR_POTA_MORE,
+    STR_POTA_HUNTER_SOTA_SPOTS,
+    STR_POTA_HUNTER_POTA_SPOTS,
+    STR_POTA_ACTIVATOR,
+    STR_POTA_TOUCH_TO_TYPE,
+    STR_POTA_NO_UTC_DAY_COUNT,
+    STR_POTA_TYPE_SUMMIT_TO_START,
+    STR_POTA_TYPE_PARK_TO_START,
+    STR_POTA_COUNT_SUMMIT_DONE,
+    STR_POTA_COUNT_PARK_DONE,
+    STR_POTA_COUNT_SUMMIT_MORE,
+    STR_POTA_COUNT_PARK_MORE,
+    STR_POTA_READING_SPOT_LIST,
+    STR_POTA_NO_SD_CARD,
+    STR_POTA_DUPE_NOT_COUNTED,
+    STR_POTA_N_SPOTS,
+    STR_POTA_NO_SPOTS_IN_LIST,
+    STR_POTA_FILE_DAMAGED,
+    STR_POTA_NO_UTC_GPS,
     STR_N
 };
 
@@ -1273,6 +1328,7 @@ enum str_id {
 #define STR_MENU_HOME_EN "HOME"
 #define STR_MENU_DMM_EN "DMM"
 #define STR_MENU_SAT_EN "SAT"
+#define STR_MENU_POTA_EN "POTA"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -2377,6 +2433,60 @@ enum str_id {
 #define STR_SAT_TRACK_RECEIVER_SET_TO_EN "TRACK: receiver set to %s"
 #define STR_SAT_PLACE_FROM_THE_GRID_EN "Place from the grid (no GPS fix): times approximate"
 #define STR_SAT_SEARCHING_OF_EN "Searching %d of %d"
+#define STR_POTA_SPOT_GONE_EN "The spot is gone from the list: touch it again"
+#define STR_POTA_NO_UTC_NOT_LOGGED_EN "No UTC time from the GPS yet: not logged"
+#define STR_POTA_MODE_NOT_LOGGED_EN "This mode is not logged here"
+#define STR_POTA_NOT_A_CALL_SIGN_EN "Not a call sign: not logged"
+#define STR_POTA_LOG_FULL_OR_CARD_EN "The log is full, or the card is not taking it: not logged"
+#define STR_POTA_DUPE_THIS_STATION_EN "Logged; a dupe (this station today): does not count"
+#define STR_POTA_DUPE_BAND_AND_MODE_EN "Logged; a dupe (band and mode today): does not count"
+#define STR_POTA_LOGGED_WRITING_EN "Logged; writing to the card"
+#define STR_POTA_TYPE_SUMMIT_FIRST_EN "Type your summit first (touch MY SUMMIT)"
+#define STR_POTA_TYPE_PARK_FIRST_EN "Type your park first (touch MY PARK)"
+#define STR_POTA_TOUCH_THE_SPOT_EN "Touch the spot you worked first"
+#define STR_POTA_THEIR_CALL_EN "THEIR CALL"
+#define STR_POTA_REFERENCE_CLEARED_EN "Reference cleared"
+#define STR_POTA_NOT_A_SUMMIT_REF_EN "Not a summit reference: like W1/AM-001"
+#define STR_POTA_NOT_A_PARK_REF_EN "Not a park reference: like US-1234 or K-1234"
+#define STR_POTA_TYPE_REF_FIRST_EN "Type your reference first"
+#define STR_POTA_NO_UTC_NOT_QUEUED_EN "No UTC time from the GPS yet: not queued"
+#define STR_POTA_NOT_QUEUED_EN "Not queued (no mode, or the queue is full)"
+#define STR_POTA_QUEUED_WIFI_NOT_BUILT_EN "Queued; sending spots over Wi-Fi is not built yet"
+#define STR_POTA_MY_SUMMIT_EN "MY SUMMIT"
+#define STR_POTA_MY_PARK_EN "MY PARK"
+#define STR_POTA_RECEIVER_TUNED_TO_EN "Receiver tuned to %s (receive only)"
+#define STR_POTA_OUTSIDE_THE_RANGE_EN "That frequency is outside the receiver's range: not tuned"
+#define STR_POTA_CALL_EN "CALL"
+#define STR_POTA_REF_EN "REF"
+#define STR_POTA_MHZ_EN "MHz"
+#define STR_POTA_MODE_EN "MODE"
+#define STR_POTA_AGE_EN "AGE"
+#define STR_POTA_POTA_EN "POTA"
+#define STR_POTA_SOTA_EN "SOTA"
+#define STR_POTA_HUNTER_EN "HUNTER"
+#define STR_POTA_ACTIVATE_EN "ACTIVATE"
+#define STR_POTA_READ_EN "READ"
+#define STR_POTA_SPOT_EN "SPOT"
+#define STR_POTA_LOG_EN "LOG"
+#define STR_POTA_MORE_EN "MORE"
+#define STR_POTA_HUNTER_SOTA_SPOTS_EN "HUNTER: SOTA spots, touch one to tune"
+#define STR_POTA_HUNTER_POTA_SPOTS_EN "HUNTER: POTA spots, touch one to tune"
+#define STR_POTA_ACTIVATOR_EN "ACTIVATOR"
+#define STR_POTA_TOUCH_TO_TYPE_EN "touch to type"
+#define STR_POTA_NO_UTC_DAY_COUNT_EN "No UTC time from the GPS: the day's count needs it"
+#define STR_POTA_TYPE_SUMMIT_TO_START_EN "Type your summit to start"
+#define STR_POTA_TYPE_PARK_TO_START_EN "Type your park to start"
+#define STR_POTA_COUNT_SUMMIT_DONE_EN "contacts today (UTC) that count:\nenough for the summit's points"
+#define STR_POTA_COUNT_PARK_DONE_EN "contacts today (UTC) that count:\na valid activation"
+#define STR_POTA_COUNT_SUMMIT_MORE_EN "contacts today (UTC) that count:\n%d more for the summit's points"
+#define STR_POTA_COUNT_PARK_MORE_EN "contacts today (UTC) that count:\n%d more for a valid activation"
+#define STR_POTA_READING_SPOT_LIST_EN "Reading the spot list"
+#define STR_POTA_NO_SD_CARD_EN "No SD card"
+#define STR_POTA_DUPE_NOT_COUNTED_EN "Dupe, not counted. %s"
+#define STR_POTA_N_SPOTS_EN "%d spots%s"
+#define STR_POTA_NO_SPOTS_IN_LIST_EN "No spots in the list%s"
+#define STR_POTA_FILE_DAMAGED_EN " (the file is damaged after them)"
+#define STR_POTA_NO_UTC_GPS_EN "no UTC time (GPS)"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -2461,6 +2571,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_HOME",
     "MENU_DMM",
     "MENU_SAT",
+    "MENU_POTA",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -3565,6 +3676,60 @@ static const char *const lang_key_names[STR_N] = {
     "SAT_TRACK_RECEIVER_SET_TO",
     "SAT_PLACE_FROM_THE_GRID",
     "SAT_SEARCHING_OF",
+    "POTA_SPOT_GONE",
+    "POTA_NO_UTC_NOT_LOGGED",
+    "POTA_MODE_NOT_LOGGED",
+    "POTA_NOT_A_CALL_SIGN",
+    "POTA_LOG_FULL_OR_CARD",
+    "POTA_DUPE_THIS_STATION",
+    "POTA_DUPE_BAND_AND_MODE",
+    "POTA_LOGGED_WRITING",
+    "POTA_TYPE_SUMMIT_FIRST",
+    "POTA_TYPE_PARK_FIRST",
+    "POTA_TOUCH_THE_SPOT",
+    "POTA_THEIR_CALL",
+    "POTA_REFERENCE_CLEARED",
+    "POTA_NOT_A_SUMMIT_REF",
+    "POTA_NOT_A_PARK_REF",
+    "POTA_TYPE_REF_FIRST",
+    "POTA_NO_UTC_NOT_QUEUED",
+    "POTA_NOT_QUEUED",
+    "POTA_QUEUED_WIFI_NOT_BUILT",
+    "POTA_MY_SUMMIT",
+    "POTA_MY_PARK",
+    "POTA_RECEIVER_TUNED_TO",
+    "POTA_OUTSIDE_THE_RANGE",
+    "POTA_CALL",
+    "POTA_REF",
+    "POTA_MHZ",
+    "POTA_MODE",
+    "POTA_AGE",
+    "POTA_POTA",
+    "POTA_SOTA",
+    "POTA_HUNTER",
+    "POTA_ACTIVATE",
+    "POTA_READ",
+    "POTA_SPOT",
+    "POTA_LOG",
+    "POTA_MORE",
+    "POTA_HUNTER_SOTA_SPOTS",
+    "POTA_HUNTER_POTA_SPOTS",
+    "POTA_ACTIVATOR",
+    "POTA_TOUCH_TO_TYPE",
+    "POTA_NO_UTC_DAY_COUNT",
+    "POTA_TYPE_SUMMIT_TO_START",
+    "POTA_TYPE_PARK_TO_START",
+    "POTA_COUNT_SUMMIT_DONE",
+    "POTA_COUNT_PARK_DONE",
+    "POTA_COUNT_SUMMIT_MORE",
+    "POTA_COUNT_PARK_MORE",
+    "POTA_READING_SPOT_LIST",
+    "POTA_NO_SD_CARD",
+    "POTA_DUPE_NOT_COUNTED",
+    "POTA_N_SPOTS",
+    "POTA_NO_SPOTS_IN_LIST",
+    "POTA_FILE_DAMAGED",
+    "POTA_NO_UTC_GPS",
 };
 #endif
 

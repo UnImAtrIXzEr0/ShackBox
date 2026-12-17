@@ -6,6 +6,7 @@
 #include "entry.h"
 #include "gps.h"
 #include "heap_room.h"
+#include "lang.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "pota.h"
@@ -126,11 +127,11 @@ static void log_done(const char *text)
     if (!text || !text[0])
         return;
     if (st.hunter && !sp) {
-        say("The spot is gone from the list: touch it again");
+        say(tr(STR_POTA_SPOT_GONE));
         return;
     }
     if (!utc_now(&q.date, &q.time)) {
-        say("No UTC time from the GPS yet: not logged");
+        say(tr(STR_POTA_NO_UTC_NOT_LOGGED));
         return;
     }
     lv_snprintf(q.call, sizeof q.call, "%s", text);
@@ -141,7 +142,7 @@ static void log_done(const char *text)
         strcmp(sp->mode, "SSB") && strcmp(sp->mode, "USB"))
         m = sp->mode;
     if (!m[0]) {
-        say("This mode is not logged here");
+        say(tr(STR_POTA_MODE_NOT_LOGGED));
         return;
     }
     lv_snprintf(q.mode, sizeof q.mode, "%s", m);
@@ -163,14 +164,13 @@ static void log_done(const char *text)
     settings_get(&s);
     r = pota_card_log(&q, s.ft8_call);
     if (r == -2)
-        say("Not a call sign: not logged");
+        say(tr(STR_POTA_NOT_A_CALL_SIGN));
     else if (r)
-        say("The log is full, or the card is not taking it: not logged");
+        say(tr(STR_POTA_LOG_FULL_OR_CARD));
     else if (dupe)
-        say(st.prog == POTA_PROG_SOTA ? "Logged; a dupe (this station today): does not count"
-                                      : "Logged; a dupe (band and mode today): does not count");
+        say(st.prog == POTA_PROG_SOTA ? tr(STR_POTA_DUPE_THIS_STATION) : tr(STR_POTA_DUPE_BAND_AND_MODE));
     else
-        say("Logged; writing to the card");
+        say(tr(STR_POTA_LOGGED_WRITING));
     u.dupe = !r && dupe;
     u.card_note[0] = 0;                 /* the card's answer to this one shown */
     u.seq_shown = 0;
@@ -181,14 +181,14 @@ static void on_log(void)
     const struct pota_spot *sp = picked();
 
     if (!st.hunter && !st.ref[prog_i()][0]) {
-        say(st.prog == POTA_PROG_SOTA ? "Type your summit first (touch MY SUMMIT)" : "Type your park first (touch MY PARK)");
+        say(st.prog == POTA_PROG_SOTA ? tr(STR_POTA_TYPE_SUMMIT_FIRST) : tr(STR_POTA_TYPE_PARK_FIRST));
         return;
     }
     if (st.hunter && !sp) {
-        say("Touch the spot you worked first");
+        say(tr(STR_POTA_TOUCH_THE_SPOT));
         return;
     }
-    ui_entry_open("THEIR CALL", UI_ENTRY_CALL, sp ? sp->call : "", POTA_CALL_MAX, log_done);
+    ui_entry_open(tr(STR_POTA_THEIR_CALL), UI_ENTRY_CALL, sp ? sp->call : "", POTA_CALL_MAX, log_done);
 }
 
 static void ref_done(const char *text)
@@ -199,13 +199,12 @@ static void ref_done(const char *text)
         return;
     if (!text[0]) {
         st.ref[prog_i()][0] = 0;
-        say("Reference cleared");
+        say(tr(STR_POTA_REFERENCE_CLEARED));
     } else if (pota_ref_valid(st.prog, text, t)) {
         memcpy(st.ref[prog_i()], t, sizeof t);
         say("");
     } else {
-        say(st.prog == POTA_PROG_SOTA ? "Not a summit reference: like W1/AM-001"
-                                      : "Not a park reference: like US-1234 or K-1234");
+        say(st.prog == POTA_PROG_SOTA ? tr(STR_POTA_NOT_A_SUMMIT_REF) : tr(STR_POTA_NOT_A_PARK_REF));
     }
     u.seq_shown = 0;
 }
@@ -217,11 +216,11 @@ static void on_spot(void)
 
     memset(&s, 0, sizeof s);
     if (!st.ref[prog_i()][0]) {
-        say("Type your reference first");
+        say(tr(STR_POTA_TYPE_REF_FIRST));
         return;
     }
     if (!utc_now(&s.date, &s.time)) {
-        say("No UTC time from the GPS yet: not queued");
+        say(tr(STR_POTA_NO_UTC_NOT_QUEUED));
         return;
     }
     s.prog = (uint8_t)st.prog;
@@ -229,9 +228,9 @@ static void on_spot(void)
     s.hz = radio.hz;
     lv_snprintf(s.mode, sizeof s.mode, "%s", m);
     if (pota_card_queue(&s))
-        say("Not queued (no mode, or the queue is full)");
+        say(tr(STR_POTA_NOT_QUEUED));
     else
-        say("Queued; sending spots over Wi-Fi is not built yet");
+        say(tr(STR_POTA_QUEUED_WIFI_NOT_BUILT));
 }
 
 /* ------------------------------------------------------------ keys */
@@ -293,7 +292,7 @@ static void on_ref(lv_event_t *e)
         say(HEAP_NO_ROOM);
         return;
     }
-    ui_entry_open(st.prog == POTA_PROG_SOTA ? "MY SUMMIT" : "MY PARK", UI_ENTRY_CALL, st.ref[prog_i()],
+    ui_entry_open(st.prog == POTA_PROG_SOTA ? tr(STR_POTA_MY_SUMMIT) : tr(STR_POTA_MY_PARK), UI_ENTRY_CALL, st.ref[prog_i()],
                   POTA_REF_MAX, ref_done);
 }
 
@@ -306,10 +305,10 @@ static void on_row(lv_event_t *e)
         return;
     u.sel = i;
     if (pota_tune_to(&u.sel_spot) == 0) {
-        lv_snprintf(t, sizeof t, "Receiver tuned to %s (receive only)", u.sel_spot.call);
+        lv_snprintf(t, sizeof t, tr(STR_POTA_RECEIVER_TUNED_TO), u.sel_spot.call);
         say(t);
     } else {
-        say("That frequency is outside the receiver's range: not tuned");
+        say(tr(STR_POTA_OUTSIDE_THE_RANGE));
     }
     u.seq_shown = 0;
 }
@@ -351,19 +350,19 @@ static void hide(lv_obj_t *o, int hidden)
 }
 
 static const int col_x[5] = { 4, 98, 186, 280, 330 }, col_w[5] = { 92, 86, 92, 48, 50 };
-static const char *const col_head[5] = { "CALL", "REF", "MHz", "MODE", "AGE" };
+static const uint16_t col_head[5] = { STR_POTA_CALL, STR_POTA_REF, STR_POTA_MHZ, STR_POTA_MODE, STR_POTA_AGE };
 
 static void show_side(void)
 {
     int h = st.hunter;
 
-    lv_label_set_text(u.key_lbl[K_PROG], st.prog == POTA_PROG_SOTA ? "SOTA" : "POTA");
-    lv_label_set_text(u.key_lbl[K_SIDE], h ? "HUNTER" : "ACTIVATE");
-    lv_label_set_text(u.key_lbl[K_SPOT], h ? "READ" : "SPOT");
+    lv_label_set_text(u.key_lbl[K_PROG], st.prog == POTA_PROG_SOTA ? tr(STR_POTA_SOTA) : tr(STR_POTA_POTA));
+    lv_label_set_text(u.key_lbl[K_SIDE], h ? tr(STR_POTA_HUNTER) : tr(STR_POTA_ACTIVATE));
+    lv_label_set_text(u.key_lbl[K_SPOT], h ? tr(STR_POTA_READ) : tr(STR_POTA_SPOT));
     hide(u.key[K_MORE], !h);
-    lv_label_set_text(u.side_lbl, h ? (st.prog == POTA_PROG_SOTA ? "HUNTER: SOTA spots, touch one to tune"
-                                                                 : "HUNTER: POTA spots, touch one to tune")
-                                    : "ACTIVATOR");
+    lv_label_set_text(u.side_lbl, h ? (st.prog == POTA_PROG_SOTA ? tr(STR_POTA_HUNTER_SOTA_SPOTS)
+                                                                 : tr(STR_POTA_HUNTER_POTA_SPOTS))
+                                    : tr(STR_POTA_ACTIVATOR));
     hide(u.ref_lbl, h);
     hide(u.ref_box, h);
     hide(u.count, h);
@@ -373,12 +372,12 @@ static void show_side(void)
     hide(u.head, !h);
     for (int i = 0; i < ROWS; i++)
         hide(u.row[i], !h);
-    lv_label_set_text(u.ref_lbl, st.prog == POTA_PROG_SOTA ? "MY SUMMIT" : "MY PARK");
+    lv_label_set_text(u.ref_lbl, st.prog == POTA_PROG_SOTA ? tr(STR_POTA_MY_SUMMIT) : tr(STR_POTA_MY_PARK));
 }
 
 void pota_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
-    static const char *const names[K_N] = { "POTA", "ACTIVATE", "LOG", "SPOT", "MORE" };
+    static const uint16_t names[K_N] = { STR_POTA_POTA, STR_POTA_ACTIVATE, STR_POTA_LOG, STR_POTA_SPOT, STR_POTA_MORE };
     int y;
 
     memset(&u, 0, sizeof u);
@@ -389,7 +388,7 @@ void pota_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     u.second_shown = -1;
     for (int k = 0; k < K_N; k++) {
         u.key[k] = box(DIG_UI_KEYS_X, top + 4 + k * KEY_STEP, DIG_UI_KEY_W, KEY_H, on_key, (void *)(intptr_t)k);
-        u.key_lbl[k] = ui_text(u.key[k], &ui_font_semi_14, UI_FG, names[k]);
+        u.key_lbl[k] = ui_text(u.key[k], &ui_font_semi_14, UI_FG, tr_id(names[k]));
         lv_obj_center(u.key_lbl[k]);
     }
     ui_return_icon(box(LV_HOR_RES - 6 - UI_POPUP_RETURN_W + 30, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
@@ -415,7 +414,7 @@ void pota_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     y = top + 22;
     u.head = ui_box(root, 4, y, LEFT_W - 4, 14);
     for (int c = 0; c < 5; c++)
-        lv_label_set_text(text(u.head, col_x[c], 0, col_w[c], &ui_font_semi_12, UI_DIM), col_head[c]);
+        lv_label_set_text(text(u.head, col_x[c], 0, col_w[c], &ui_font_semi_12, UI_DIM), tr_id(col_head[c]));
     y += 16;
     for (int i = 0; i < ROWS; i++) {
         u.row[i] = box(4, y + i * (ROW_H + 2), LEFT_W - 4, ROW_H, on_row, (void *)(intptr_t)i);
@@ -453,7 +452,7 @@ static void draw_activator(uint32_t date)
     const char *ref = st.ref[prog_i()];
     int need = st.prog == POTA_PROG_SOTA ? SOTA_NEED : POTA_NEED, n = 0, shown = 0;
 
-    lv_label_set_text(u.ref_text, ref[0] ? ref : "touch to type");
+    lv_label_set_text(u.ref_text, ref[0] ? ref : tr(STR_POTA_TOUCH_TO_TYPE));
     lv_obj_set_style_text_color(u.ref_text, ui_c(ref[0] ? UI_FG : UI_DIM), 0);
     if (ref[0] && date)
         n = pota_card_count(st.prog, ref, date);
@@ -461,15 +460,16 @@ static void draw_activator(uint32_t date)
     lv_label_set_text(u.count, t);
     lv_obj_set_style_text_color(u.count, ui_c(n >= need ? UI_GREEN : UI_AMBER), 0);
     if (!date)
-        lv_snprintf(t, sizeof t, "No UTC time from the GPS: the day's count needs it");
+        lv_snprintf(t, sizeof t, "%s", tr(STR_POTA_NO_UTC_DAY_COUNT));
     else if (!ref[0])
-        lv_snprintf(t, sizeof t, "Type your %s to start", st.prog == POTA_PROG_SOTA ? "summit" : "park");
+        lv_snprintf(t, sizeof t, "%s", st.prog == POTA_PROG_SOTA ? tr(STR_POTA_TYPE_SUMMIT_TO_START)
+                                                       : tr(STR_POTA_TYPE_PARK_TO_START));
     else if (n >= need)
-        lv_snprintf(t, sizeof t, "contacts today (UTC) that count:\n%s", st.prog == POTA_PROG_SOTA
-                    ? "enough for the summit's points" : "a valid activation");
+        lv_snprintf(t, sizeof t, "%s", st.prog == POTA_PROG_SOTA ? tr(STR_POTA_COUNT_SUMMIT_DONE)
+                                                       : tr(STR_POTA_COUNT_PARK_DONE));
     else
-        lv_snprintf(t, sizeof t, "contacts today (UTC) that count:\n%d more for %s", need - n,
-                    st.prog == POTA_PROG_SOTA ? "the summit's points" : "a valid activation");
+        lv_snprintf(t, sizeof t, st.prog == POTA_PROG_SOTA ? tr(STR_POTA_COUNT_SUMMIT_MORE)
+                                                 : tr(STR_POTA_COUNT_PARK_MORE), need - n);
     lv_label_set_text(u.count_what, t);
     /* the newest contacts from this reference */
     for (int i = 0; shown < RECENT && i < POTA_LOG_N; i++) {
@@ -517,8 +517,8 @@ static void draw_hunter(int64_t now)
 static const char *spots_text(int st_)
 {
     switch (st_) {
-    case POTA_SPOTS_READING: return "Reading the spot list";
-    case POTA_SPOTS_NOCARD:  return "No SD card";
+    case POTA_SPOTS_READING: return tr(STR_POTA_READING_SPOT_LIST);
+    case POTA_SPOTS_NOCARD:  return tr(STR_POTA_NO_SD_CARD);
     case POTA_SPOTS_NOFILE:  return st.prog == POTA_PROG_SOTA ? "No " POTA_CARD_DIR_TEXT "\\" SDP_SOTASPOT " on the card"
                                                               : "No " POTA_CARD_DIR_TEXT "\\" SDP_POTASPOT " on the card";
     case POTA_SPOTS_NOMEM:   return HEAP_NO_ROOM;
@@ -556,15 +556,15 @@ void pota_ui_update(void)
             char d[96];
 
             lv_snprintf(u.card_note, sizeof u.card_note, "%s", t);
-            lv_snprintf(d, sizeof d, "%s%s", u.dupe ? "Dupe, not counted. " : "", t);
+            lv_snprintf(d, sizeof d, u.dupe ? tr(STR_POTA_DUPE_NOT_COUNTED) : "%s", t);
             u.dupe = 0;
             say(d);
         }
         if (st.hunter && u.spots_state != was && u.spots_state != POTA_SPOTS_OK)
             say(spots_text(u.spots_state));
         else if (st.hunter && u.spots_state != was && u.spots_state == POTA_SPOTS_OK) {
-            lv_snprintf(t, sizeof t, u.spots_n ? "%d spots%s" : "No spots in the list%s", u.spots_n,
-                        u.spots_bad ? " (the file is damaged after them)" : "");
+            lv_snprintf(t, sizeof t, u.spots_n ? tr(STR_POTA_N_SPOTS) : tr(STR_POTA_NO_SPOTS_IN_LIST), u.spots_n,
+                        u.spots_bad ? tr(STR_POTA_FILE_DAMAGED) : "");
             say(t);
         }
     }
@@ -574,7 +574,7 @@ void pota_ui_update(void)
         lv_snprintf(t, sizeof t, "%04d-%02d-%02d %02d:%02d UTC", (int)(date / 10000), (int)(date / 100 % 100),
                     (int)(date % 100), (int)(time / 10000), (int)(time / 100 % 100));
     else
-        lv_snprintf(t, sizeof t, "no UTC time (GPS)");
+        lv_snprintf(t, sizeof t, "%s", tr(STR_POTA_NO_UTC_GPS));
     lv_label_set_text(u.clock, t);
     if (st.hunter)
         draw_hunter(unix_now());
