@@ -11,6 +11,7 @@
 #include "mpad.h"
 #include "radio.h"
 #include "remote.h"
+#include "sd_paths.h"
 
 #define MPAD_DATE       0x5B87          /* 2025-12-07: no clock yet (as memory.c) */
 #define MPAD_SAVE_DELAY pdMS_TO_TICKS(3000)
@@ -199,11 +200,11 @@ int mpad_format(char *out, int size, const struct mpad_memo *list, int n)
 void mpad_load(void)
 {
     static struct mpad_memo read[MPAD_N];
-    uint32_t cluster, size;
+    uint32_t dir, cluster, size;
     int found, bad;
 
     mpad_card_read = 1;
-    if (!ic705_dir || fat_find_in(ic705_dir, MPAD_FILE, 0, &cluster, &size))
+    if (!ic705_dir || sdp_file_dir(SDF_MPAD, &dir) || fat_find_in(dir, MPAD_FILE, 0, &cluster, &size))
         return;                         /* none yet: written at the first change */
     if (size >= sizeof mpad_text || fat_load(cluster, size, (uint8_t *)mpad_text, sizeof mpad_text)) {
         LOGW("%s: too big, or not read", MPAD_FILE);
@@ -225,6 +226,7 @@ void mpad_load(void)
 static void mpad_save(void)
 {
     static struct mpad_memo copy[MPAD_N];
+    uint32_t dir;
     int n, k, r;
 
     taskENTER_CRITICAL();
@@ -237,8 +239,8 @@ static void mpad_save(void)
         LOGW("%s: does not fit", MPAD_FILE);
         return;
     }
-    if ((r = fat_done(fat_write(ic705_dir, MPAD_FILE, (const uint8_t *)mpad_text, (uint32_t)n,
-                                MPAD_DATE, 0)))) {
+    if ((r = sdp_file_dir(SDF_MPAD, &dir)) ||
+        (r = fat_done(fat_write(dir, MPAD_FILE, (const uint8_t *)mpad_text, (uint32_t)n, MPAD_DATE, 0)))) {
         LOGW("%s: %s", MPAD_FILE, error_name(r));
         taskENTER_CRITICAL();
         mpad_unsaved = 1;               /* again in a while */

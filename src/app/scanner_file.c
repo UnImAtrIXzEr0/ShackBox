@@ -10,6 +10,7 @@
 #include "page_mem.h"
 #include "radio.h"
 #include "remote.h"
+#include "sd_paths.h"
 #include "scanner_file.h"
 #include "scanner_log.h"
 #include "sd.h"
@@ -74,16 +75,22 @@ void scanner_file_close(struct scanner_mem *m)
 
 const char *scanner_file_path(void)
 {
-    return SDP_IN_OLD(SCAN_FILE);
+    static char t[40];                  /* (the gui task's) */
+
+    sdp_file_path(SDF_SCANNER, t, sizeof t);
+    return t;
 }
 
 /* ------------------------------------------------------------ the remote task */
 
-static uint32_t dir_now(void)
+/* the folder of file @f (sd_paths.h), 0 if no card */
+static uint32_t dir_now(int f)
 {
+    uint32_t dir;
+
     if (!ic705_dir && card_open())
         return 0;
-    return ic705_dir;
+    return ic705_dir && !sdp_file_dir(f, &dir) ? dir : 0;
 }
 
 static int load(struct scanner_mem *m)
@@ -91,7 +98,7 @@ static int load(struct scanner_mem *m)
     uint32_t dir, cluster, size, spc;
     int k, r;
 
-    if (!(dir = dir_now()))
+    if (!(dir = dir_now(SDF_SCANNER)))
         return SCNR_R_NOCARD;
     if (fat_find_in(dir, SCAN_FILE, 0, &cluster, &size))
         return SCNR_R_NOFILE;
@@ -131,7 +138,7 @@ static void flush(struct scanner_mem *m, uint32_t now, int all)
         return;
     for (uint32_t i = tail; i != head; i++)
         lines += m->ring[i % SCNR_RING] == '\n';
-    if (!(dir = dir_now())) {
+    if (!(dir = dir_now(SDF_SCANLOG))) {
         r = E_NOCARD;
     } else {
         uint32_t at = tail % SCNR_RING, first = SCNR_RING - at < used ? SCNR_RING - at : used;

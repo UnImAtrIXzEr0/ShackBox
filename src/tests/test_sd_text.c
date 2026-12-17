@@ -69,6 +69,22 @@ int main(void)
     CHECK(!sd_text_writable(""));
     for (int i = 0; i < SD_FILES; i++)
         CHECK_EQ(sd_text_writable(sd_files[i]), host_same(sd_files[i], SETTINGS_COPY));
+    /* the page's files moved into \SHACKBOX\CONFIG: looked for there */
+    {
+        int moved = 0;
+
+        for (int i = 0; i < SD_FILES; i++) {
+            int f = sd_files_moved[i];
+
+            moved += f >= 0;
+            CHECK_EQ(f >= 0, host_same(sd_files[i], MEM_FILE) || host_same(sd_files[i], CALL_LOG_FILE) ||
+                                 host_same(sd_files[i], LAYOUT_FILE));
+            if (f >= 0)
+                CHECK(host_same(sd_files[i], f == SDF_MEMORY ? MEM_FILE : f == SDF_CALLLOG ? CALL_LOG_FILE
+                                                                                             : LAYOUT_FILE));
+        }
+        CHECK_EQ(moved, 3);
+    }
     CHECK(!sd_text_writable("705E140.DAT"));
     return check_done("test_sd_text");
 }

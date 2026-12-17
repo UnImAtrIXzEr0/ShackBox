@@ -9,6 +9,7 @@
 #include "lib.h"
 #include "log.h"
 #include "remote.h"
+#include "sd_paths.h"
 
 #define DTMF_DATE       0x5B87          /* 2025-12-07: no clock yet (as mpad.c) */
 #define DTMF_SAVE_DELAY pdMS_TO_TICKS(3000)
@@ -199,11 +200,11 @@ int dtmf_format(char *out, int size, const dtmf_code *list)
 void dtmf_load(void)
 {
     static dtmf_code read[DTMF_N];
-    uint32_t cluster, size;
+    uint32_t dir, cluster, size;
     int found, bad;
 
     dtmf_card_read = 1;
-    if (!ic705_dir || fat_find_in(ic705_dir, DTMF_FILE, 0, &cluster, &size))
+    if (!ic705_dir || sdp_file_dir(SDF_DTMF, &dir) || fat_find_in(dir, DTMF_FILE, 0, &cluster, &size))
         return;                         /* none yet: written at the first change */
     if (size >= sizeof dtmf_text || fat_load(cluster, size, (uint8_t *)dtmf_text, sizeof dtmf_text)) {
         LOGW("%s: too big, or not read", DTMF_FILE);
@@ -224,6 +225,7 @@ void dtmf_load(void)
 static void dtmf_save(void)
 {
     static dtmf_code copy[DTMF_N];
+    uint32_t dir;
     int n, r;
 
     taskENTER_CRITICAL();
@@ -235,8 +237,8 @@ static void dtmf_save(void)
         LOGW("%s: does not fit", DTMF_FILE);
         return;
     }
-    if ((r = fat_done(fat_write(ic705_dir, DTMF_FILE, (const uint8_t *)dtmf_text, (uint32_t)n,
-                                DTMF_DATE, 0)))) {
+    if ((r = sdp_file_dir(SDF_DTMF, &dir)) ||
+        (r = fat_done(fat_write(dir, DTMF_FILE, (const uint8_t *)dtmf_text, (uint32_t)n, DTMF_DATE, 0)))) {
         LOGW("%s: %s", DTMF_FILE, error_name(r));
         taskENTER_CRITICAL();
         dtmf_unsaved = 1;               /* again in a while */

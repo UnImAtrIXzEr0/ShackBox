@@ -50,12 +50,16 @@ char ui_layout_result[96];
  * 0 if asked, else an error code */
 static int ask_file(const char *name)
 {
-    uint32_t cluster, size;
+    uint32_t dir, cluster, size;
     int r;
 
     if (!ic705_dir && (r = card_open()))
         return r;
-    if ((r = fat_find_in(ic705_dir, name, 0, &cluster, &size)))
+    dir = ic705_dir;
+    /* LAYOUT.JSN where it is (sd_paths.h); another file in \IC-705, as the console's ls */
+    if (!strcmp(name, LAYOUT_FILE) && (r = sdp_file_dir(SDF_LAYOUT, &dir)))
+        return r;
+    if ((r = fat_find_in(dir, name, 0, &cluster, &size)))
         return r;
     if (size > UI_LAYOUT_MAX_TEXT)
         return E_TOOBIG;

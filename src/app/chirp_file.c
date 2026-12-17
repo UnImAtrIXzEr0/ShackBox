@@ -11,6 +11,7 @@
 #include "log.h"
 #include "radio.h"
 #include "remote.h"
+#include "sd_paths.h"
 #include "sd.h"
 
 #define DATE  0x5B87                    /* 2025-12-07: no clock yet (as memory.c) */
@@ -37,14 +38,19 @@ static int exported;
 
 uint32_t chirp_file_dir(void)
 {
+    uint32_t dir;
+
     if (!ic705_dir && card_open())
         return 0;
-    return ic705_dir;
+    return ic705_dir && !sdp_file_dir(SDF_CHIRP, &dir) ? dir : 0;
 }
 
 const char *chirp_file_path(void)
 {
-    return SDP_IN_OLD(CHIRP_FILE);
+    static char t[40];                  /* (the gui task's) */
+
+    sdp_file_path(SDF_CHIRP, t, sizeof t);
+    return t;
 }
 
 /* ------------------------------------------------------------ the GUI task */

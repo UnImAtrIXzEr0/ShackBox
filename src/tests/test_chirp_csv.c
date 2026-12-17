@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include "rtos.h"
 #include "../fs/fat.c"
+#include "../fs/sd_paths.c"
 #include "../app/memory.c"
 #include "../app/chirp_csv.c"
 #include "../app/chirp_file.c"
@@ -808,6 +809,27 @@ static void test_card(void)
                 CHECK_STR(c.name, before[ch].name);
             }
         }
+    }
+
+    /* with \SHACKBOX\CONFIG (sd_paths.h): \IC-705's used while it is
+     * there (not moved), else CONFIG, the panel saying which */
+    {
+        static const char head[12] __attribute__((aligned(4))) = "Location\r\n";
+        uint32_t home, cfg, cl, sz;
+
+        CHECK_EQ(fat_mkdir(0, SDP_NEW_HOME, 0x5B87, 0, &home), 0);
+        CHECK_EQ(fat_mkdir(home, SDP_D_CONFIG, 0x5B87, 0, &cfg), 0);
+        CHECK_EQ(fat_done(fat_write(ic705_dir, CHIRP_FILE, (const uint8_t *)head, 10, 0x5B87, 0)), 0);
+        CHECK_EQ(chirp_file_dir(), ic705_dir);
+        CHECK_STR(chirp_file_path(), "\\IC-705\\CHIRP.CSV");
+        CHECK_EQ(fat_done(fat_delete(ic705_dir, CHIRP_FILE)), 0);
+        CHECK_EQ(chirp_file_dir(), cfg);
+        CHECK_STR(chirp_file_path(), "\\SHACKBOX\\CONFIG\\CHIRP.CSV");
+        chirp_file_export(1);
+        CHECK_EQ(run_job(), CHIRP_F_WROTE);
+        chirp_file_done();
+        CHECK_EQ(fat_find_in(cfg, CHIRP_FILE, 0, &cl, &sz), 0);
+        CHECK_EQ(fat_find_in(ic705_dir, CHIRP_FILE, 0, &cl, &sz), E_NOFILE);
     }
 
     /* no card */

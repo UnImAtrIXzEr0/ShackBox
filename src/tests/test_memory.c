@@ -1,11 +1,13 @@
 /* memory.c: MEMORY.CSV's text both ways, and the file on a FAT16 card
- * image in RAM (as test_settings.c) */
+ * image in RAM (as test_settings.c), in \IC-705 or (made) in
+ * \SHACKBOX\CONFIG (sd_paths.h) */
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
 #include "../fs/fat.c"
 #include "fat_fail.h"
+#include "../fs/sd_paths.c"
 #include "../app/memory.c"
 
 static uint8_t image[16 << 20];
@@ -188,11 +190,59 @@ static void test_card(void)
     host_card_fail_after(0, 0);
 }
 
+/* with \SHACKBOX\CONFIG on the card: written and read there; one left
+ * in \IC-705 (not moved: the card was full) used there until it is */
+static void test_card_config(void)
+{
+    struct mem_ch c = { 145500000, RADIO_FM, "CALL" }, out;
+    uint32_t cluster, size, home, cfg;
+
+    make_card();
+    memset(chans, 0, sizeof chans);
+    card_read = unsaved = 0;
+    CHECK_EQ(fat_mkdir(0, SDP_NEW_HOME, 0x5B87, 0, &home), 0);
+    CHECK_EQ(fat_mkdir(home, SDP_D_CONFIG, 0x5B87, 0, &cfg), 0);
+    memory_load();
+    memory_put(2, &c);
+    host_rtos_ticks += SAVE_DELAY;
+    memory_poll();
+    CHECK_EQ(fat_find_in(cfg, MEM_FILE, 0, &cluster, &size), 0);
+    CHECK_EQ(fat_find_in(ic705_dir, MEM_FILE, 0, &cluster, &size), E_NOFILE);
+    memset(chans, 0, sizeof chans);
+    card_read = 0;
+    memory_load();
+    CHECK_EQ(memory_get(2, &out), 1);
+    CHECK_EQ(out.hz, 145500000u);
+
+    /* only \IC-705's: read and written there */
+    CHECK_EQ(fat_rename(cfg, MEM_FILE, "X.CSV"), 0);
+    CHECK_EQ(fat_find_in(cfg, "X.CSV", 0, &cluster, &size), 0);
+    {
+        static uint8_t copy[4096] __attribute__((aligned(4)));
+
+        CHECK(size < sizeof copy);
+        CHECK_EQ(fat_load(cluster, size, copy, sizeof copy), 0);
+        CHECK_EQ(fat_write(ic705_dir, MEM_FILE, copy, size, 0x5B87, 0), 0);
+    }
+    memset(chans, 0, sizeof chans);
+    card_read = 0;
+    memory_load();
+    CHECK_EQ(memory_get(2, &out), 1);
+    memory_put(3, &c);
+    host_rtos_ticks += SAVE_DELAY;
+    memory_poll();
+    CHECK_EQ(fat_find_in(cfg, MEM_FILE, 0, &cluster, &size), E_NOFILE);
+    memset(chans, 0, sizeof chans);
+    memory_load();
+    CHECK_EQ(memory_get(3, &out), 1);
+}
+
 int main(void)
 {
     test_parse();
     test_fields();
     test_round_trip();
     test_card();
+    test_card_config();
     return check_done("test_memory");
 }
