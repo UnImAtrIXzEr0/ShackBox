@@ -59,6 +59,7 @@
 #include "theme.h"
 #include "timeset.h"
 #include "tx_guard.h"
+#include "tx_enable.h"
 #define LOG_TAG "menu"
 #include "log.h"
 
@@ -295,7 +296,7 @@ static const struct tile_def menu_tiles[2][10] = {
 };
 
 /* FUNCTION's rows */
-enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_PTT_LOCK, F_TOT, F_TXPROT, F_RDS, F_FT8_BG, F_N };
+enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TXPROT, F_RDS, F_FT8_BG, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const char *const func_not_yet[] = {
     [F_BEEP] = "Beep Level",            /* no beep sound is made */
@@ -775,6 +776,14 @@ static int func_row(int i, const char **name, char *t, int size)
         else
             lv_snprintf(t, size, "OFF");
         return 0;
+    case F_TRANSMIT:                    /* the master switch: OFF unless turned on here (tx_enable.h) */
+        *name = "Transmit";
+        tx_enable_text(t, size);
+        return 0;
+    case F_TX_MAX:                      /* the power ceiling, percent (tx_enable.h) */
+        *name = "Max TX Power";
+        tx_enable_max_text(t, size);
+        return 0;
     case F_PTT_LOCK:                    /* the mic and BT PTT: on at every start (tx_guard.h) */
         *name = "PTT Lock";
         lv_snprintf(t, size, "%s", tx_guard_ptt_lock() ? "ON" : "OFF");
@@ -820,6 +829,16 @@ static void func_open(int i)
         apo_min = apo_next(apo_min);
         s.apo_min = (uint8_t)apo_min;
         settings_set(&s);
+        break;
+    case F_TRANSMIT:                    /* the value only: tx_guard and radio.c do the checking */
+        tx_enable_toggle(&s);
+        settings_set(&s);
+        LOGW("Transmit %s (SET > Function)", tx_guard_enabled() ? "ON" : "OFF");
+        break;
+    case F_TX_MAX:
+        tx_enable_next_max(&s);
+        settings_set(&s);
+        LOGW("Max TX Power %d%%, %d%% in force (SET > Function)", tx_guard_max_power(), tx_guard_ceiling());
         break;
     case F_PTT_LOCK:
         tx_guard_set_ptt_lock(!tx_guard_ptt_lock());

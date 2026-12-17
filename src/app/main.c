@@ -83,6 +83,7 @@
 #include "world_file.h"
 #include "menu_ui.h"
 #include "tx_guard.h"
+#include "tx_enable.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
@@ -511,6 +512,7 @@ static void card_ready(void)
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer (tx_guard.h) */                /* SET > Function > Auto Power OFF (apo.h) */
     tx_guard_set_region(s.tx_region, 1);    /* "tx region": whose band plan (tx_guard.h) */
+    tx_enable_load(&s);                 /* SET > Function > Transmit, Max TX Power: OFF, 1 % unless saved */
     dvmode_ui_load(&s);                 /* SET > DV Modes: the receive filters (dvmode_ui.h) */
     dsp_files_load();                   /* first: the dsp task waits for it */
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */

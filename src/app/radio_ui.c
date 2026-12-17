@@ -572,8 +572,12 @@ static void multi_values(void)
         case M_RF_POWER:
             it->name = "RF POWER";
             format(it->left, sizeof it->left, "%s", power_band(tuned()));
-            format(it->value, sizeof it->value, "%d%%", s.rf_power);
-            it->level = s.rf_power;
+            {   /* what transmits: held at SET > Function > Max TX Power (tx_guard.h) */
+                int pct = tx_guard_power(s.rf_power);
+
+                format(it->value, sizeof it->value, "%d%%", pct);
+                it->level = pct;
+            }
             it->amber = true;
             break;
         case M_MIC_GAIN:
@@ -624,7 +628,7 @@ static void multi_adjust(int k, int steps)
 
     multi_settings(&s);
     switch (multi_places[multi_mode][k]) {
-    case M_RF_POWER:  s.rf_power = clamp(s.rf_power + steps, 0, 100); break;
+    case M_RF_POWER:  s.rf_power = clamp(s.rf_power + steps, 0, tx_guard_ceiling()); break;    /* Max TX Power */
     case M_MIC_GAIN:  s.mic_gain = clamp(s.mic_gain + steps, 0, 100); break;
     case M_COMP:      s.comp = clamp(s.comp + steps, 0, 10); break;
     case M_MONITOR:   s.monitor = clamp(s.monitor + steps, 0, 100); break;
