@@ -373,6 +373,33 @@ const struct usb_stats *usb_stats(void)
     return &s;
 }
 
+/* the CI-V port (app/civ_usb.c): no PC on it here */
+void usb_init(void)
+{
+}
+
+void usb_stop(void)
+{
+}
+
+void usb_civ_enable(int on)
+{
+    (void)on;
+}
+
+int usb_civ_read(uint8_t *buf, int max)
+{
+    (void)buf;
+    (void)max;
+    return 0;
+}
+
+int usb_civ_write(const void *buf, int n)
+{
+    (void)buf;
+    return n;
+}
+
 /* ------------------------------------------------------------- Wi-Fi */
 
 static struct wifi_status wifi = { .state = WIFI_OFF, .scan_n = -1, .name = WIFI_NAME };
