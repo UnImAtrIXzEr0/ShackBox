@@ -87,6 +87,7 @@
 #include "world_feed.h"
 #include "world_file.h"
 #include "sat_trk.h"
+#include "pota_card.h"
 #include "menu_ui.h"
 #include "tx_guard.h"
 #include "tx_enable.h"
@@ -603,6 +604,7 @@ static void card_poll(void)
     dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */
     world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */
     sat_file_poll();                    /* MENU > DIGITAL > SAT: TLE.TXT, SATS.TXT as it opens */
+    pota_card_poll();                   /* MENU > DIGITAL > POTA: contacts, spots, the queue */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
 }
 
