@@ -50,6 +50,18 @@ only: tx region us". On a J radio the row is greyed, "Japan (locked)".
 The row's decisions are `menu_nav_region` (menu_nav.c), host-tested in
 tests/test_menu_nav.c.
 
+FUNCTION's **Mode Labels on Scope** row (OFF by default; a touch switches
+ON / OFF, saved in the settings) labels signals on the band scope with the
+mode detector's guesses (app/autoid.h), in all four views. A touch on a
+label opens that mode's receive page set to the signal: CW, RTTY, PSK
+(PSK31 or PSK63, by `psk_ui_open_tuned`), HELL (by `hell_ui_preset`), FT8
+(in FT4 on FT4's dials), WSPR, SSTV, APRS (FM on 2 m) or BBS; EXIT goes
+back as from MENU. The dial moves only when the signal is outside the
+page's tone range, and a note says so. While FT8, FT4 or WSPR have the
+receivers' work area (FT8 in Background, say) the labels pause and the
+scope says so. The choices are `autoid_open` (autoid.c), host-tested in
+tests/test_autoid.c.
+
 ## Pages from MENU
 
 | Page | How it opens | Return key | EXIT | Rows/keys not there yet |
@@ -109,7 +121,7 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | SSTV | 8 | right column | DIGITAL; saved pictures first | "TX locked" tile |
 | HOME | 9 | bottom right | DIGITAL | |
 | CLOCK | 10 | bottom right | the radio (straight back, by design) | |
-| DMM | 10 | bottom right | DIGITAL; a picked alarm limit let go first | |
+| DMM | 11 | bottom right | DIGITAL; a picked alarm limit let go first | |
 
 ## Keys on the radio's screen
 

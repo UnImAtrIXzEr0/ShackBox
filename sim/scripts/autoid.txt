@@ -108,6 +108,16 @@ radio 7040000 LSB
 detect 5 1000 0
 wait 6500
 shot autoid_12_lsb_hell.png
+# a touch on Hell: the HELL page, its tone on the signal (1000 Hz)
+ui touch 144 166
+wait 3000
+shot autoid_12b_hell_page.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
 # FT8 in Background ON (SET > Function's 11th row) on 20 m's FT8 dial:
 # the work area is FT8's and the labels say they are paused
 ui key MENU
