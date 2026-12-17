@@ -461,15 +461,19 @@ static void draw_status(void)
     case BBS_CARD_ERR:
         format(card, sizeof card, "card error %d", s->card_err);
         break;
-    default:
+    default: {
+        char where[24];
+
+        sdp_path(SDP_BBS, SDP_AT_WRITE, where, sizeof where);
         if (s->card_err)
             format(card, sizeof card, "card error %d", s->card_err);
         else if (s->bad_files || s->dropped)
-            format(card, sizeof card, SDP_IN_OLD(BBS_DIR) ": %u skipped, %u not kept", (unsigned)s->bad_files,
+            format(card, sizeof card, "%s: %u skipped, %u not kept", where, (unsigned)s->bad_files,
                    (unsigned)s->dropped);
         else
-            format(card, sizeof card, "%s", SDP_IN_OLD(BBS_DIR));
+            format(card, sizeof card, "%s", where);
         break;
+    }
     }
     if (view == V_MAIL || view == V_READ)
         format(t, sizeof t, "%d messages; %s", s->n_msgs, card);

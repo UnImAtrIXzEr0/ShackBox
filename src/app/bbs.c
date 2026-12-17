@@ -341,11 +341,16 @@ static void card_load(void)
     L->bad_files = (uint16_t)bad;
     L->box.ready = 1;                   /* adding allowed: to RAM only without a card */
     give(1);
-    if (r < 0)
-        LOGW("%s: %s: the mail is kept in RAM only", SDP_IN_OLD(BBS_DIR), error_name(r));
-    else
-        LOGI("%s: %d messages read, %d files skipped, %u not kept", SDP_IN_OLD(BBS_DIR), r, bad,
-             (unsigned)L->box.dropped);
+    {
+        char where[24];
+
+        sdp_path(SDP_BBS, SDP_AT_WRITE, where, sizeof where);
+        if (r < 0)
+            LOGW("%s: %s: the mail is kept in RAM only", where, error_name(r));
+        else
+            LOGI("%s: %d messages read, %d files skipped, %u not kept", where, r, bad,
+                 (unsigned)L->box.dropped);
+    }
 }
 
 void bbs_card_poll(void)
