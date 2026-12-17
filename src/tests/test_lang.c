@@ -397,6 +397,52 @@ static void fuzz(void)
     lang_forget();
 }
 
+/* the characters the built-in fonts have, and a translation that needs
+ * the card's font (l->beyond), counted and read alike */
+static void builtin(void)
+{
+    static const uint32_t have[] = { ' ', 'A', 'z', '~', 0xB0, 0xB1, 0xB7, 0x2190, 0x2192,
+                                     0x25B2, 0x25B6, 0x25BC, 0x25C0 };
+    static const uint32_t lack[] = { 0, '\n', 0x1F, 0x7F, 0xA0, 0xE9, 0xDF, 0x2191, 0x25B3, 0x3042,
+                                     0x65E5, 0xFF01, 0x1F600 };
+
+    for (unsigned i = 0; i < sizeof have / sizeof have[0]; i++)
+        CHECK(lang_builtin(have[i]));
+    for (unsigned i = 0; i < sizeof lack / sizeof lack[0]; i++)
+        CHECK(!lang_builtin(lack[i]));
+
+    /* ASCII, the signs and a new line: no font needed */
+    {
+        static const char *const no[] = {
+            "LANG_NAME=Plain\n", "LANG_NAME=Sun 20\xc2\xb0 \xe2\x86\x90\\nx\n",
+            "LANG_NAME=Plain\nNO_SUCH=\xe6\x97\xa5\n",              /* a skipped line does not count */
+            "LANG_NAME=Plain\nMENU_TILE_SET=\n",
+        };
+        static const char *const yes[] = {
+            "LANG_NAME=\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e\n",      /* 日本語 */
+            "LANG_NAME=Plain\nMENU_TILE_SET=caf\xc3\xa9\n",          /* é, in the second string */
+            "LANG_NAME=\xf0\x9f\x98\x80\n",                           /* four bytes */
+        };
+
+        for (unsigned i = 0; i < sizeof no / sizeof no[0]; i++) {
+            CHECK(load_s(no[i]) >= 1);
+            CHECK_EQ(ld.beyond, 0);
+        }
+        for (unsigned i = 0; i < sizeof yes / sizeof yes[0]; i++) {
+            CHECK(load_s(yes[i]) >= 1);
+            CHECK_EQ(ld.beyond, 1);
+        }
+        /* counted only: the same answer */
+        lang_forget();
+        CHECK_EQ(lang_begin(&ld, 0, 0), 0);
+        lang_feed(&ld, (const uint8_t *)yes[0], (uint32_t)strlen(yes[0]));
+        CHECK_EQ(lang_end(&ld), 1);
+        CHECK_EQ(ld.beyond, 1);
+        CHECK(!lang_active());
+    }
+    lang_forget();
+}
+
 int main(void)
 {
     table();
@@ -405,5 +451,6 @@ int main(void)
     loader();
     arena_full();
     fuzz();
+    builtin();
     return check_done("test_lang");
 }

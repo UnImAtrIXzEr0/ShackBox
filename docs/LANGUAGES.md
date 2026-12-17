@@ -1,10 +1,11 @@
 # The screen in other languages
 
 Every word the pages show comes from one table: English is built in, and a
-translation file on the SD card can replace any part of it. This is the
-groundwork. There is no translation yet, and the built-in fonts have Latin
-letters only (see [Fonts](#fonts)), so for now a translation can only use
-the characters those fonts have.
+translation file on the SD card can replace any part of it. The built-in
+fonts have printable ASCII and a few signs; a translation that needs other
+letters brings its own font file, made from it on a PC
+([Fonts](#fonts)). The first translation is Japanese
+([Japanese](#japanese)).
 
 ## The file
 
@@ -54,8 +55,14 @@ python3 tools/lang.py check LANG.TXT   # what the radio will take, line by line
 `check` applies the radio's rules. It lists every line the radio would
 skip and why: an unknown key, a duplicate, different format codes, bad
 UTF-8, a line too long, or no room left. It also lists the keys still in
-English, and says whether the radio would use the file at all. Copy the
-file to `\IC-705\LANG.TXT` and restart the radio.
+English, and says whether the radio would use the file at all. If it uses
+letters the built-in fonts lack, make its font (below). Copy the file to
+`\IC-705\LANG.TXT`, the font to `\IC-705\LANG.FNT`, and restart the
+radio.
+
+```
+python3 tools/lang_font.py FONT.otf LANG.TXT LANG.FNT   # the font it needs
+```
 
 ## What happens when something is wrong
 
@@ -69,6 +76,8 @@ English, and the log says why in one line (the console's `log`, tag
 | good | the translation; English for keys it leaves out | `I lang LANG.TXT: <LANG_NAME>, N strings in B bytes` |
 | some bad lines | the good lines; English for the bad ones | `W lang ... N strings in B bytes; M lines skipped (English for them), the first: line L: why` |
 | a NUL byte, not text, empty, over 256 KB, more bad lines than good, no good line, no room in the heap, or a card error | English, all of it | `W lang LANG.TXT: not used, English shown: why` |
+| good, with letters the built-in fonts lack, and its `LANG.FNT` | the translation | `I lang LANG.FNT: 3 sizes, 12 to 16 px, B bytes`, then the line above |
+| the same, but `LANG.FNT` missing, over 512 KB, cut short, not a font, a bad glyph, no room in the heap, or a card error | English, all of it; nothing kept | `W lang LANG.TXT: its letters need LANG.FNT: why: not used, English shown` |
 
 A line is bad if:
 
@@ -100,8 +109,18 @@ when they open, so they use it as well.
     read into memory of exactly the size counted),
     `tests/test_lang_card.c` (the card: no file takes no memory, a file
     one block of its size, and no memory or a card error gives English
-    with nothing kept) and `tools/test_lang.py`. It also checks that
-    `str_id.h` and `str_en.c` are current.
+    with nothing kept; a translation that needs a font is used only with
+    a good `LANG.FNT`, and a missing, bad, cut-short or too-big font, no
+    room for it or a card error gives English with nothing kept),
+    `tests/test_lang_font.c` (the font file: good, fed in pieces of any
+    size; cut at every length; a wrong magic; too big; bad glyph entries;
+    characters in no font; which face each built-in font gets; a fuzz of
+    3000 spoilt files, each face in memory of exactly its size, looked up
+    with LVGL's own code), `tools/test_lang.py` and
+    `tools/test_lang_font.py` (the subset has exactly the characters the
+    translation uses; the built-in set matches the fonts; `ja.txt` is
+    taken whole). It also checks that `str_id.h` and `str_en.c` are
+    current.
   - `sim/lang/` holds a test translation, in a made-up ASCII language with
     two bad lines:
 
@@ -134,42 +153,91 @@ from Atkinson Hyperlegible, SIL OFL), as 4-bit bitmaps:
 - **Faces and sizes:** semi 10/12/14, bold 16/18/28, plus the frequency
   digits at 36 and 60. semi 14, semi 12 and bold 16 do most of the work.
 - **Characters:** printable ASCII plus `° ± · ← → ▲ ▼ ◀ ▶`, about 104
-  glyphs each.
-- **No fallback:** a character outside that set draws nothing (LVGL
-  leaves a gap).
+  glyphs each (`lang_builtin()` in `src/ui/lang.c`; a test checks the
+  list against the fonts).
 
-Text is UTF-8 throughout (`LV_TXT_ENC` UTF-8), so only the glyphs are
-missing. There is no CJK font in this change.
+Text is UTF-8 throughout (`LV_TXT_ENC` UTF-8). A translation whose strings
+have any other character needs **its own font**, `\IC-705\LANG.FNT` beside
+`LANG.TXT` (its name in `src/fs/sd_paths.h`, `LANG_FONT_NAME`):
 
-What Japanese would cost:
+- **What it holds:** only the characters the translation uses that the
+  built-in fonts lack, at 1 to 4 sizes (12, 14 and 16 px by default),
+  4 bits a pixel (or 2). `tools/lang_font.py` makes it from the
+  translation and an OFL font; the format is in `src/ui/lang_font.h`.
+- **How it is used:** each of the six text fonts gets the file's face with
+  the largest size not above its own as its LVGL fallback (10, 12 and
+  14 px use 12 and 14; 16, 18 and 28 use 16). Latin letters, digits and
+  signs keep coming from the built-in fonts; only the rest comes from the
+  file.
+- **When:** at start, after the translation has been counted and before it
+  is used, so its words never show as gaps. Only when the translation
+  needs it: an English card, or a translation in ASCII, reads no font and
+  takes no memory for one.
+- **Memory:** heap memory, a block a size, of just the file's bytes plus
+  about 90 bytes a size, kept for good. The log's I line gives the figure.
+  About 2 KB more is borrowed while it reads.
+- **A bad font:** missing, over 512 KB, cut short, not one of ours, a
+  glyph outside its bitmap or a box too big, characters out of order, no
+  room in the heap, or a card error: the translation is not used either,
+  English is shown, nothing is kept, and one W line says why. Every glyph
+  entry is checked before LVGL sees it.
 
-| | |
-|---|---|
-| a CJK glyph, 4 bpp | about 106 bytes at 14 px and 136 at 16 px (bitmap plus its 8-byte entry), against 28–38 for a Latin one |
-| all of JIS level 1 plus kana (about 3150 glyphs) | about 335 KB at 14 px and 430 KB at 16 px, **per size** |
-| only the characters a translation uses (likely 600–900 kanji and kana for these 1178 strings) | about 65–95 KB per size at 14 px |
+```
+python3 tools/lang_font.py FONT.otf LANG.TXT LANG.FNT [--sizes 12,14,16] [--bpp 4]
+python3 tools/lang_font.py --chars LANG.TXT     # the characters it would take
+```
 
-`APP.BIN` is loaded whole into RAM, so a built-in font costs RAM as well as
-card space. `LV_MEM_SIZE` is 256 KB and the FreeRTOS heap is 576 KB.
+The tool names any character the font has not (a gap on the radio), and
+says what each built-in size falls back to and the heap the file takes.
 
-The likely way forward:
+Why a file on the card and not a built-in font: `APP.BIN` is loaded whole
+into RAM, so a built-in font costs RAM for everyone, and all of JIS level
+1 plus kana (about 3150 glyphs) is about 335 KB at 14 px **per size**.
+A subset for one translation is a few hundred glyphs.
 
-- Make a subset font per translation, holding only the characters its
-  file uses. `tools/mkfont.py` could take the file's characters, with an
-  OFL CJK face such as Noto Sans JP.
-- Use it for 2–3 sizes, not all 8.
-- Attach it as `.fallback` to the `ui_font_*` fonts, so the Latin text
-  stays as it is.
-- Ship it on the card beside the translation, and load it at start into
-  the heap with `lv_binfont_create`. LVGL's loader is already compiled in,
-  but it needs an `lv_fs` driver over `fs/fat.c`, or `LV_USE_FS_MEMFS`
-  and a buffer; neither exists now.
-- LVGL's `lv_font_simsun_*_cjk` fonts are compiled but unused. They are
-  1000 Chinese characters with no kana, so they are not an answer for
-  Japanese.
-
-Two more limits:
+Limits:
 
 - Labels sized for English (keys, tiles, columns) may be too narrow for
   other text; a translation should be checked in the simulator.
 - Vertical text and right-to-left scripts are not handled.
+- LVGL's own default font (Montserrat 14, used only by the debug screen)
+  gets no fallback.
+
+## Japanese
+
+`src/ui/lang/ja.txt` has every key in Japanese. **It is machine-drafted**
+and needs a native speaker's review before a release calls it finished.
+Mode names, units, meter symbols and the ham terms Japanese operators use
+as they are (FT8, SWR, CW, SSB, VFO, CI-V) stay in English letters, as on
+Icom's own Japanese screens. Strings were kept short for the 480 x 272
+screen and checked in the simulator.
+
+| | |
+|---|---|
+| strings | 1408 of 1408, 29 KB of the 40 KB of text room; 32 KB of heap |
+| characters beyond the built-in fonts | 455 (kanji, kana and 、。 and the like) |
+| `LANG.FNT` from Noto Sans JP Medium, 12/14/16 px, 4 bpp | 138 KB on the card, 138 KB of heap |
+| the same at `--bpp 2`, or at two sizes | about 76 KB, or about 93 KB |
+
+To use it:
+
+```
+cp src/ui/lang/ja.txt CARD/IC-705/LANG.TXT
+python3 tools/lang_font.py NotoSansJP-Medium.otf src/ui/lang/ja.txt CARD/IC-705/LANG.FNT
+```
+
+Noto Sans JP (SIL OFL 1.1) is not in the repository; where it comes from
+and how a release would ship the made font: `docs/PROVENANCE.md`.
+`sim/scripts/lang_ja.txt` makes these screenshots in the simulator:
+
+![The main screen in Japanese](images/ja-main.png)
+![MENU in Japanese](images/ja-menu.png)
+![SET in Japanese](images/ja-set.png)
+![FT8 in Japanese](images/ja-ft8.png)
+
+Still in English on these screens: text from code outside the pages (the
+FT8 page's "TX locked (bench check first)" comes from `ft8_tx.c`), and
+what is never translated (above).
+
+**Not yet:** a choice of language in SET. The card holds one translation,
+`LANG.TXT`, and taking it away gives English.
