@@ -69,6 +69,27 @@ cloud/gpslog, cloud/voicemem, cloud/dstar-dr: use those when merged.
 Anything that keys stays behind the transmit switch, power cap, SWR trip
 and watchdog.
 
+**WEEKEND BENCH LIST (Bruce, 2026-12-17 evening; Bruce at the radio, in
+this order; receive items first, transmit only with the dummy load, 1 %):**
+1. Stock vs Open705 FPGA, receive only (SET > Function > FPGA: Open705
+   (test), FPGATEST.BIN on the card; VA3BPF's PLAN.md step 10): same signal
+   on each band, noise floor and S-meter on both FPGAs, the wide scope at
+   FULL span, WFM broadcast. Our own FPGA build too if Quartus is installed
+   by then (needs the WSL disk compacted or moved first, and Bruce's own
+   Altera sign-in for the download).
+2. Receive edge test, receive only: how far the V/UHF path reaches past its
+   bands, VA3BPF's method (open the range in software, a HackRF or signal
+   generator carrier, read the S-meter and scope): above 470 MHz in steps
+   up to 900 MHz, and where 144's path dies above 215 MHz. Bruce asked
+   about 800-900 MHz; expected little or nothing (the analog front end and
+   the sub-CPU's PLL set the edges, not the FPGA). Any range opened for
+   users must block the US cellular segments (824-849 and 869-894 MHz;
+   47 CFR 15.121) and say so in the docs. No transverter support
+   (Bruce: not wanted).
+3. Then the transmit items, each at 1 % into the dummy load with the SDR
+   watching: HF SSB/AM/FM on Stock FPGA, then on the test FPGA (harmonics
+   and spurs against stock), then the new HF transmit pieces once built.
+
 **When you run out of asked-for work (Bruce, 2026-12-16):** keep going on
 whatever in this file is not done yet, in this order, one item per commit:
 (1) the release must-pass safety items: SWR trip in the transmit path,
