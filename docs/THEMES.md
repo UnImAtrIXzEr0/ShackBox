@@ -10,7 +10,10 @@ SET > Display > **Theme**: `<` and `>` step through the built-in themes,
 then the themes on the card. The choice is used at once: the main
 screen and the page are built again in the new colours (no restart), and
 it is kept in the settings (byte 386; a card theme's name in bytes
-388..395). At the next start the same theme is used from the start.
+388..395). At the next start the same theme is used from the start. A
+card theme that is gone or no longer a theme at start leaves Classic in
+use, with a W line in the log (`theme: NAME.THM not used: Classic`); the
+page still names the card theme until another is chosen.
 
 | Theme | For |
 |---|---|
@@ -134,8 +137,10 @@ SET > Display > Theme > **EDIT** starts from the theme in use.
   theme in the settings. It is written as `THEME.TMP`, then the old file
   is deleted and the new one renamed, so a power cut leaves the old file
   or the new one (or, between the two, `THEME.TMP` with the new theme).
-- Return (or leaving the page with EXIT or MENU) without SAVE puts back
-  the theme that was in use; the main screen is built again either way.
+- Return (or leaving the page with EXIT or MENU) puts back the theme as
+  last saved, or the one in use before EDIT if nothing was saved: changes
+  after the last SAVE are dropped. The main screen is built again either
+  way.
 - The role names are the file's (English) in every language.
 
 ## What is not themed yet

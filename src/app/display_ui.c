@@ -144,10 +144,10 @@ static const uint16_t theme_names[UI_THEMES_BUILT_IN] = {
 
 /* the editor's, from the heap while it is open */
 struct editor {
-    struct ui_theme t, orig;            /* being edited; in use when it opened */
+    struct ui_theme t, orig;            /* being edited; in use when it opened, or as last saved */
     int role, ch;                       /* the role, and its channel the MAIN dial changes (0 R, 1 G, 2 B) */
     int multi;                          /* MULTI's counts toward a detent */
-    int saving, saved;                  /* asked to write; written (t stays in use on leaving) */
+    int saving;                         /* asked to write */
     char name[THEME_NAME_MAX + 1];      /* it saves as NAME.THM */
 };
 static struct editor *ed;
@@ -285,13 +285,12 @@ static void on_edit(lv_event_t *e)
     rebuild();
 }
 
-/* the editor closed: its theme kept if saved, else the one before */
+/* the editor closed: the theme as last saved, else the one before */
 static void editor_leave(void)
 {
     if (!ed)
         return;
-    if (!ed->saved)
-        ui_theme_use(&ed->orig);
+    ui_theme_use(&ed->orig);
     lv_free(ed);
     ed = 0;
     ui_layout_state = UI_LAYOUT_WANTED;
@@ -468,7 +467,7 @@ static void editor_update(void)
         return;
     ed->saving = 0;
     if (st == THEME_C_SAVED) {
-        ed->saved = 1;
+        ed->orig = ed->t;               /* leaving keeps this */
         set_theme(UI_THEME_CARD, ed->name);
         format(t, sizeof t, "%s.%s", ed->name, SDP_THEME_EXT);
         {
