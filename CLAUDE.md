@@ -468,6 +468,19 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
 
 ## Ideas list (after transmit is solid)
 
+- Fix: APP.BIN too big to update over USB or Wi-Fi (found 2026-12-16
+  loading beta.2 with ic705_update.py): the console's `put` stages BOOT.BIN
+  and APP.BIN in RAM to check the header before writing the card, and
+  STAGE_MAX (RAM_TRAMP - RAM_STAGE, src/include/board.h) is 1572864 bytes;
+  beta.2's APP.BIN is 1698496, so `put` refuses it ("error: at most ...")
+  after the smaller files were already written (a mixed card: undo by hand).
+  Wanted: stream a big APP.BIN to a temporary file on the card, check its
+  header and CRC there, then rename it into place (never a half-written
+  APP.BIN); ic705_update.py should check every file's size before sending
+  any, so a refusal leaves the card as it was. Test: host test of the
+  transfer with a >1.5 MB APP, the CRC/header failure path, and the tool's
+  all-or-nothing check. Until then: copy beta.2 with a card reader.
+
 - Fixed: the AF knob does nothing on MENU / SET / QUICK pages (found by Bruce
   on the radio, 2026-12-16, beta.1): no volume change and no AF GAIN bar;
   RF GAIN / SQL opened on a push but could not be turned. Cause:
