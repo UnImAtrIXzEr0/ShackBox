@@ -66,6 +66,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "emergency"
+version = "0.1.0"
+dependencies = [
+ "logbook",
+]
+
+[[package]]
 name = "ft8"
 version = "0.1.0"
 dependencies = [
@@ -153,6 +160,7 @@ dependencies = [
  "bbs",
  "cw",
  "detect",
+ "emergency",
  "ft8",
  "hell",
  "libm",

@@ -19,6 +19,7 @@ vara = { path = "../vara" }
 ft8 = { path = "../ft8" }
 ax25link = { path = "../ax25link" }
 logbook = { path = "../logbook" }
+emergency = { path = "../emergency" }
 antenna = { path = "../antenna" }
 bbs = { path = "../bbs" }
 rtty = { path = "../rtty" }
