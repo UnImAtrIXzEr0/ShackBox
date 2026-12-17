@@ -26,7 +26,7 @@
 #define HEADER  20
 #define DATE    0x5B87                  /* 2025-12-07: no clock yet */
 
-static const char *const names[2] = { "SETTINGS.BIN", "SETTINGS.BAK" };
+static const char *const names[2] = { SDP_SETTINGS, SDP_SETTINGS_B };
 
 static struct settings now = {
     .starts = 0,

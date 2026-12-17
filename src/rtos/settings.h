@@ -4,6 +4,7 @@
 #define SETTINGS_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
 /* A new field goes at the end, with its default in settings.c */
 struct settings {
@@ -238,7 +239,6 @@ void settings_info(void);               /* a line for "info" */
  * copy becomes the settings and is saved; from then on, until the program
  * starts again, changes are not taken (the running radio's would go over
  * it). 0 or an E_ code (E_NOFILE: no copy). */
-#define SETTINGS_COPY "SETBAK.BIN"
 int settings_copy_save(void);
 int settings_copy_load(void);
 int settings_held(void);                /* 1: the copy was loaded, used at the next start */

@@ -11,6 +11,7 @@
 #include "radio.h"
 #include "rpt_file.h"
 #include "theme.h"
+#include "sd_paths.h"
 
 #define ROWS    6
 #define KEYS_X  (LV_HOR_RES - 70)
@@ -316,7 +317,7 @@ void dvmem_ui_update(void)
         break;
     case RPT_F_NOFILE:
         explain("No RPT.CSV on the card");
-        lv_label_set_text(d.page_text, "\\IC-705\\RPT.CSV: see docs/card.md for its lines");
+        lv_label_set_text(d.page_text, SDP_IN_OLD(RPT_FILE) ": see docs/card.md for its lines");
         return;
     case RPT_F_EMPTY:
         explain("RPT.CSV: no repeaters");
@@ -332,7 +333,7 @@ void dvmem_ui_update(void)
         lv_label_set_text(d.page_text, "");
         return;
     case RPT_F_NOCARD:
-        explain("No card (or no \\IC-705)");
+        explain("No card (or no " SDP_OLD_PATH ")");
         lv_label_set_text(d.page_text, "");
         return;
     default:

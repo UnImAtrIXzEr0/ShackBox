@@ -15,6 +15,7 @@
 #include "watchdog.h"
 #include "../modes/dstar.h"
 #include "src/libs/tjpgd/tjpgd.h"
+#include "sd_paths.h"
 
 #define DATE       0x5B87               /* 2025-12-07: without the GPS's date (as rec.c) */
 #define RING_N     2048u                /* 2.7 s of frames (15 bytes each, 50 a second) */
@@ -370,7 +371,7 @@ static void start_capture(void)
     if (fat_find_in(ic705_dir, PIC_DIR, 1, &pic_dir, &size) &&
         (r = fat_mkdir(ic705_dir, PIC_DIR, date, time, &pic_dir))) {
         pic_dir = 0;
-        note(r, "\\IC-705\\PICTURE not made");
+        note(r, "%s not made", SDP_IN_OLD(PIC_DIR));
         return;
     }
     look();                             /* the highest number, as it is now */

@@ -36,8 +36,8 @@
 #define RPT_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
-#define RPT_FILE     "RPT.CSV"
 #define RPT_N        100
 #define RPT_NAME     16
 #define RPT_GROUP    12

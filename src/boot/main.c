@@ -35,6 +35,7 @@
 #include "sd.h"
 #include "usb.h"
 #include "wdt.h"
+#include "sd_paths.h"
 
 #define WAIT_CONFIGURED (5 * TICKS_PER_SEC)
 #define WAIT_OPEN       (2 * TICKS_PER_SEC)
@@ -71,7 +72,7 @@ static void start_app(void)
         fail("card: %s", card_info);
         return;
     }
-    if (fat_find_in(ic705_dir, "APP.BIN", 0, &cluster, &size)) {
+    if (fat_find_in(ic705_dir, SDP_APP, 0, &cluster, &size)) {
         fail("no APP.BIN");
         return;
     }
@@ -84,7 +85,7 @@ static void start_app(void)
         fail("APP.BIN loads at %08lx, outside %08lx..%08lx", load, APP_MIN + 512, APP_MAX - 1);
         return;
     }
-    if (!(h = load_file("APP.BIN", (uint8_t *)(load - 512), APP_MAX - (load - 512), APP_MAX)))
+    if (!(h = load_file(SDP_APP, (uint8_t *)(load - 512), APP_MAX - (load - 512), APP_MAX)))
         return;
     say("starting APP.BIN, %lu bytes at %08lx\n", h->size, h->load);
     remote_leave_usb();

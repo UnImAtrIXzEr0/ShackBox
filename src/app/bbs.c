@@ -16,6 +16,7 @@
 #include "radio.h"
 #include "remote.h"
 #include "settings.h"
+#include "sd_paths.h"
 
 #if !BBS_TX_LOCKED
 #error "the BBS transmits only after the bench check: nothing here can switch it on yet"
@@ -341,9 +342,9 @@ static void card_load(void)
     L->box.ready = 1;                   /* adding allowed: to RAM only without a card */
     give(1);
     if (r < 0)
-        LOGW("\\IC-705\\%s: %s: the mail is kept in RAM only", BBS_DIR, error_name(r));
+        LOGW("%s: %s: the mail is kept in RAM only", SDP_IN_OLD(BBS_DIR), error_name(r));
     else
-        LOGI("\\IC-705\\%s: %d messages read, %d files skipped, %u not kept", BBS_DIR, r, bad,
+        LOGI("%s: %d messages read, %d files skipped, %u not kept", SDP_IN_OLD(BBS_DIR), r, bad,
              (unsigned)L->box.dropped);
 }
 

@@ -15,6 +15,7 @@
 #include "sd.h"
 #include "sstv_pd.h"
 #include "sstv_rx.h"
+#include "sd_paths.h"
 
 #undef LOG_TAG
 #define LOG_TAG "sstv"
@@ -606,7 +607,7 @@ static void save(void)
     look();                             /* the folder, and the highest number, as they are now */
     if (!sstv_dir && (r = fat_mkdir(ic705_dir, SSTV_DIR, date, time, &sstv_dir))) {
         sstv_dir = 0;
-        note(r, "\\IC-705\\SSTV not made");
+        note(r, "%s not made", SDP_IN_OLD(SSTV_DIR));
         return;
     }
     if (max_no >= SSTV_MAX_NO) {

@@ -9,6 +9,7 @@
 #include "navtex_rx.h"
 #include "recfile.h"
 #include "remote.h"
+#include "sd_paths.h"
 
 #undef LOG_TAG
 #define LOG_TAG "navtex"
@@ -199,7 +200,7 @@ static int save(uint32_t id, int asked)
     if (!dir && fat_find_in(ic705_dir, NAVTEX_DIR, 1, &dir, &size)) {
         if ((r = fat_mkdir(ic705_dir, NAVTEX_DIR, date, time, &dir))) {
             dir = 0;
-            note(r, "\\IC-705\\NAVTEX not made");
+            note(r, "%s not made", SDP_IN_OLD(NAVTEX_DIR));
             return r;
         }
     }

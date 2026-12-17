@@ -9,6 +9,7 @@
 #include "popup.h"
 #include "settings.h"
 #include "theme.h"
+#include "sd_paths.h"
 
 #define ROWS    (DTMF_N / 2)
 #define CELL_W  184
@@ -206,7 +207,7 @@ void dtmf_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FAINT, "SEND"));
     l = ui_text(root, &ui_font_semi_12, UI_AMBER, "SEND: TX locked (bench check first)");
     lv_obj_set_pos(l, 8, top + 4 + ROWS * CELL_DY + 2);
-    l = ui_text(root, &ui_font_semi_12, UI_FAINT, "No DTMF decoder for receive. Kept in \\IC-705\\DTMF.CSV");
+    l = ui_text(root, &ui_font_semi_12, UI_FAINT, "No DTMF decoder for receive. Kept in " SDP_IN_OLD(DTMF_FILE));
     lv_obj_set_pos(l, 8, top + 4 + ROWS * CELL_DY + 18);
 
     ui_return_icon(key(root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,

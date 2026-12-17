@@ -11,6 +11,7 @@
 #include "radio.h"
 #include "theme.h"
 #include "warn.h"
+#include "sd_paths.h"
 
 #define LEFT_W   376                    /* the text's width, left of the keys */
 #define SIDE_X   390
@@ -376,7 +377,7 @@ static void show_figures(const struct dmm_status *s)
     if (s->log_note[0] && !s->log_on)
         format(t, sizeof t, "LOG stopped: %s", s->log_note);
     else if (s->log_on)
-        format(t, sizeof t, "LOG ON  \\IC-705\\%s\\%s  %lu rows%s", DMM_DIR, s->log_name[0] ? s->log_name : "...",
+        format(t, sizeof t, "LOG ON  %s\\%s  %lu rows%s", SDP_IN_OLD(DMM_DIR), s->log_name[0] ? s->log_name : "...",
                (unsigned long)s->log_rows, s->log_waiting ? " (+ waiting)" : "");
     else
         format(t, sizeof t, "LOG OFF");

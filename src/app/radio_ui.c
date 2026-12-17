@@ -106,6 +106,7 @@
 #include "warn.h"
 #include "wifi.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
+#include "sd_paths.h"
 
 #define FM_LO   76000000
 #define FM_HI   108000000
@@ -1927,7 +1928,7 @@ void radio_ui_create(void)
 
 int radio_ui_layout(const char *text, char *result, int size)
 {
-    const char *name = text ? "LAYOUT.JSN" : "built-in";
+    const char *name = text ? LAYOUT_FILE : "built-in";
     char err[80];
     lv_obj_t *scr = ui_layout_build(text ? text : ui_layout_default, &app, err, sizeof err);
 

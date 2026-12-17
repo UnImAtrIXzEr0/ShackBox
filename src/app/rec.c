@@ -12,6 +12,7 @@
 #include "remote.h"
 #include "sd.h"
 #include "sd_text.h"
+#include "sd_paths.h"
 
 #define DATE       0x5B87               /* 2025-12-07: without the GPS's date (as memory.c) */
 #define RING_N     (1u << 17)           /* 8 s of the feed: the card's slowest moments */
@@ -269,7 +270,7 @@ static void start(void)
     if (!rec_dir) {
         if ((r = fat_mkdir(ic705_dir, REC_DIR, date, time, &rec_dir))) {
             rec_dir = 0;
-            note(r, "\\IC-705\\REC not made");
+            note(r, "%s not made", SDP_IN_OLD(REC_DIR));
             return;
         }
         used(cluster_bytes, 0);

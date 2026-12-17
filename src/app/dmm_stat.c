@@ -131,7 +131,7 @@ int64_t dmm_step(int64_t ref)
 void dmm_csv_name(char *out, int year, int month, int day)
 {
     if (year <= 0)
-        format(out, 13, "NOTIME.CSV");
+        format(out, 13, "%s", SDP_DMM_NOTIME);
     else
         format(out, 13, "%04d%02d%02d.CSV", year % 10000, month % 100, day % 100);
 }

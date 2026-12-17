@@ -30,8 +30,8 @@
 
 #include <stdint.h>
 #include "shackbox_bbs.h"
+#include "sd_paths.h"
 
-#define BBS_DIR       "BBS"             /* in \IC-705 */
 #define BBS_NAME_LEN  13                /* "MSG00042.TXT" and its NUL */
 #define BBS_FILE_MAX  2048              /* the longest file read or written */
 #define BBS_MSGS      24                /* messages kept in RAM (the newest) */

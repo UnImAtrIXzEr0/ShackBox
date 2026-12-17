@@ -5,6 +5,7 @@
 #include "lib.h"
 #include "remote.h"
 #include "sd.h"
+#include "sd_paths.h"
 
 uint32_t ic705_dir;
 char card_info[40] = "not read";
@@ -17,7 +18,7 @@ int card_open(void)
 
     ic705_dir = 0;
     if ((r = sd_init()) || (r = fat_mount()) ||
-        (r = fat_find_in(0, "IC-705", 1, &ic705_dir, &size))) {
+        (r = fat_find_in(0, SDP_OLD_HOME, 1, &ic705_dir, &size))) {
         ic705_dir = 0;
         card_result = r;
         format(card_info, sizeof card_info, "%s", error_name(r));
