@@ -101,6 +101,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "g3ruh"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "libm",
+]
+
+[[package]]
 name = "hell"
 version = "0.1.0"
 dependencies = [
@@ -216,6 +224,7 @@ dependencies = [
  "emergency",
  "ft8",
  "fx25",
+ "g3ruh",
  "hell",
  "il2p",
  "jt65",
