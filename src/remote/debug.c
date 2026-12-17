@@ -5,11 +5,15 @@
  *   go ADDR                     call code sent with "load" (include/bootapi.h)
  *
  * Nothing checks the address: a register that is not there can stop the bus
- * and with it this program. */
+ * and with it this program. A write can key the transmitter (TRAS, the
+ * drive DAC), so "mw" is taken only from the USB console with SET >
+ * Function > Transmit ON (tx_guard_raw_ok; BOOT.BIN has no menu, so
+ * never there), and "go" only from USB. */
 #include "board.h"
 #include "bootapi.h"
 #include "mmu.h"
 #include "remote.h"
+#include "tx_guard.h"
 #include "usb.h"
 
 #define MD_MAX 1024                     /* values per md */
@@ -71,6 +75,11 @@ int cmd_mw(int argc, char **argv)
 
     if (!ok1 || !ok2 || !w || a & (w / 8 - 1))
         return CMD_USAGE;
+    if (!tx_guard_raw_ok(remote_local())) {
+        say("mw: refused; %s\n", remote_local() ? "transmit is off (SET > Function > Transmit)"
+                                                : "the USB console only");
+        return CMD_OK;
+    }
     if (w == 8)
         REG8(a) = v;
     else if (w == 16)
@@ -88,6 +97,10 @@ int cmd_go(int argc, char **argv)
 
     if (!ok)
         return CMD_USAGE;
+    if (!remote_local()) {              /* code sent over the network could key the radio */
+        say("go: refused; the USB console only\n");
+        return CMD_OK;
+    }
     say("go %08lx\n", a);
     usb_flush(100);
     cache_code_written();               /* the code "load" wrote is what runs */
