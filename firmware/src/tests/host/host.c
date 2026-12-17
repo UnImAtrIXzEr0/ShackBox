@@ -105,12 +105,28 @@ static uint32_t card_sectors;
 static uint32_t fail_lo, fail_n;
 static int fail_state;                  /* 0 none, 1 watching, 2 the next fails, 3 it has,
                                          * 4 counting writes to fail_lo */
+static uint32_t rfail_lo, rfail_n;      /* a read error: the rfail_n'th read of rfail_lo */
+static int rfail_done;
 
 void host_card(uint8_t *image, uint32_t size)
 {
     card = image;
     card_sectors = size / 512;
     fail_state = 0;
+    rfail_n = 0;
+    rfail_done = 0;
+}
+
+void host_card_fail_read(uint32_t sector, uint32_t nth)
+{
+    rfail_lo = sector;
+    rfail_n = nth;
+    rfail_done = 0;
+}
+
+int host_card_read_failed(void)
+{
+    return rfail_done;
 }
 
 void host_card_fail_after(uint32_t lo, uint32_t n)
@@ -136,6 +152,10 @@ WEAK int sd_read(uint32_t sector, uint32_t count, void *buffer)
 {
     if (!card || sector + count > card_sectors)
         return -3;                      /* E_CARD */
+    if (rfail_n && sector <= rfail_lo && rfail_lo < sector + count && !--rfail_n) {
+        rfail_done = 1;
+        return -3;                      /* the one read error */
+    }
     memcpy(buffer, card + sector * 512, count * 512);
     return 0;
 }

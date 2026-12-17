@@ -114,6 +114,7 @@ tests/test_autoid.c.
 | MEMORY | MENU 1 > MEMORY | right column | MENU 1 | tone/offset (not built) |
 | MEMORY > CHIRP | MEMORY's CHIRP key: a panel over the page (IMPORT / EXPORT / BACK; IMPORT confirms before it writes, EXPORT asks before it replaces `\IC-705\CHIRP.CSV`; docs/CHIRP.md) | BACK, CANCEL or OK on the panel | MENU 1 (a staged import is let go) | stock IC-705 memory CSV (columns unknown) |
 | SCAN | MENU 1 > SCAN; SCAN key | right column | MENU 1 (a scan runs on the radio's screen; any key stops it) | |
+| SCAN > SCANNER | SCAN's SCANNER key; SCAN while the scanner runs (receive only: groups, priority, hold, lockout, the heard log; docs/SCANNER.md) | right column | MENU 1 (the scanner runs on; its chip or any key stops it) | trunking (phase 2) |
 | MPAD | MENU 1 > MPAD; MPAD key | right column | MENU 1 | |
 | METER | MENU 1 > METER | right column | MENU 1 | |
 | SWR | MENU 1 > SWR | right column | MENU 1 | sweep keys TX-locked (note) |
@@ -173,6 +174,7 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | POTA | 14 | bottom right | DIGITAL; a call or reference being typed first | receive and logging only: SPOT only queues on the card, spot lists from the card (Wi-Fi is phase 2, docs/POTA_SOTA.md) |
 | SCOUT | 15 | bottom right | DIGITAL (Scout runs on with the page closed); MAP opens CLOCK | receive only: FT8 band watch, the scan on the CLOCK map (docs/SCOUT.md) |
 | FOX | 16 | bottom right | DIGITAL; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
+| ACARS | 17 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only (docs/ACARS.md); positions as text, not on the map |
 
 ## Keys on the radio's screen
 

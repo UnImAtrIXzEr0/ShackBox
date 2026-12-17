@@ -422,11 +422,332 @@ static void test_write_back_error(const char *file, const char *mkfs, int kbytes
     }
 }
 
+/* the cache emptied (nothing in it waiting to be written): the next read
+ * of any sector goes to the card */
+static void cache_drop(void)
+{
+    CHECK_EQ(dirty, 0);
+    cache_valid = 0;
+}
+
+/* directory @d (one cluster, as fat_mkdir makes it) filled with files,
+ * a second cluster linked after it as a PC grows a directory, LAST.TXT
+ * (data[0..20000), several clusters) and directory SUB made in that
+ * second cluster, then the first file deleted: a free slot in the first
+ * cluster. 1 if all went as it should. */
+static int grow_dir(uint32_t d)
+{
+    char name[13];
+    uint32_t c, sub;
+    int r = 0, n;
+
+    fill(10, 4);
+    for (n = 0; n < 2000 && !(r = fat_write(d, (format(name, sizeof name, "G%d.DAT", n), name),
+                                            data, 10, DATE, 0)); n++)
+        ;
+    if (r != E_DIRFULL || alloc(d, &c) || write_back())
+        return 0;
+    memset(back, 0, v.spc * 512);
+    if (sd_write(cluster_lba(c), v.spc, back))
+        return 0;
+    fill(20000, 8);
+    if (fat_write(d, "LAST.TXT", data, 20000, DATE, 0) || fat_mkdir(d, "SUB", DATE, 0, &sub))
+        return 0;
+    return !fat_delete(d, "G0.DAT") && holds_in(d, "LAST.TXT", 20000);
+}
+
+/* A card read error as a directory's or a file's cluster chain is
+ * followed: the error, not the chain's end. Taken as the end, a file in
+ * the directory's second cluster was not found, and written again as a
+ * second entry of the same name (a directory too); a file's load or map
+ * said its chain was broken. Nothing is changed on the card. */
+static void test_chain_read_error(const char *file, const char *mkfs, int kbytes)
+{
+    uint32_t d, f, size, last, spc, lba[64], sub;
+
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "D", DATE, 0, &d), 0);
+    CHECK(grow_dir(d));
+    CHECK_EQ(fat_find_in(d, "LAST.TXT", 0, &last, &size), 0);
+    CHECK(fsck(file));
+
+    /* the error at D's FAT entry, read as the directory is gone through */
+    cache_drop();
+    host_card_fail_read(fat_sector_of(d, 0), 1);
+    CHECK_EQ(fat_find_in(d, "LAST.TXT", 0, &f, &size), E_CARD);
+    CHECK(host_card_read_failed());
+    cache_drop();
+    host_card_fail_read(fat_sector_of(d, 0), 1);
+    listed = 0;
+    CHECK_EQ(fat_dir(d, count_entry, "LAST.TXT"), E_CARD);
+    cache_drop();
+    host_card_fail_read(fat_sector_of(d, 0), 1);
+    CHECK_EQ(fat_delete(d, "LAST.TXT"), E_CARD);
+    cache_drop();
+    host_card_fail_read(fat_sector_of(d, 0), 1);
+    CHECK_EQ(fat_write(d, "LAST.TXT", data, 0, DATE, 0), E_CARD);
+    cache_drop();
+    host_card_fail_read(fat_sector_of(d, 0), 1);
+    CHECK_EQ(fat_append(d, "LAST.TXT", data, 10, DATE, 0), E_CARD);
+    cache_drop();
+    host_card_fail_read(fat_sector_of(d, 0), 1);
+    CHECK_EQ(fat_mkdir(d, "SUB", DATE, 0, &sub), E_CARD);
+    CHECK(host_card_read_failed());
+    host_card_fail_read(0, 0);
+    CHECK(holds_in(d, "LAST.TXT", 20000));
+    listed = 0;
+    CHECK_EQ(fat_dir(d, count_entry, "LAST.TXT"), 0);
+    CHECK_EQ(listed, 1);
+    listed = 0;
+    CHECK_EQ(fat_dir(d, count_entry, "SUB"), 0);
+    CHECK_EQ(listed, 1);
+
+    /* the error at the file's first FAT entry, read as it is loaded or mapped */
+    cache_drop();
+    host_card_fail_read(fat_sector_of(last, 0), 1);
+    CHECK_EQ(fat_load(last, 20000, back, sizeof back), E_CARD);
+    cache_drop();
+    host_card_fail_read(fat_sector_of(last, 0), 1);
+    CHECK_EQ(fat_map(last, 20000, lba, 64, &spc), E_CARD);
+    CHECK(host_card_read_failed());
+    host_card_fail_read(0, 0);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(holds_in(d, "LAST.TXT", 20000));
+}
+
+/* card @file made by @mkfs, with STAY.TXT and OLD.BIN, mounted; OLD.BIN
+ * deleted, and the write of its FAT sector (the clusters given back)
+ * fails: that sector waits in the cache. 1 if all went as it should. */
+static int card_with_pending(const char *file, const char *mkfs, int kbytes)
+{
+    uint32_t cluster, size;
+
+    if (!make_image(file, mkfs, kbytes) || fat_mount())
+        return 0;
+    fill(3000, 5);
+    if (fat_write(0, "STAY.TXT", data, 3000, DATE, 0) ||
+        fat_write(0, "OLD.BIN", data, 3000, DATE, 0) ||
+        fat_find_in(0, "OLD.BIN", 0, &cluster, &size))
+        return 0;
+    host_card_fail_write(fat_sector_of(cluster, 0), 1);
+    if (fat_delete(0, "OLD.BIN") != E_NOTFREED || !host_card_failed())
+        return 0;
+    host_card_fail_write(0, 0);
+    return dirty;
+}
+
+/* A sector waiting to be written (its write failed) when a card is
+ * mounted: written to the card it came from when that card is mounted
+ * again (after another card or none in between too), never to another
+ * card, even one formatted the same way (its FAT where the first's is). */
+static void test_mount_pending(const char *mkfs_a, const char *mkfs_b, int kbytes)
+{
+    uint8_t *a, *b0;
+    long a_size;
+    uint32_t cluster, size;
+
+    /* mounted again: the sector goes to the same card */
+    CHECK(card_with_pending("carda.img", mkfs_a, kbytes));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_find_in(0, "OLD.BIN", 0, &cluster, &size), E_NOFILE);
+    CHECK(holds("STAY.TXT", 3000));
+    CHECK(fsck("carda.img"));
+
+    /* another card in its place: nothing of the first's written to it, at
+     * the mount or after; a W line says the first needs a disk check */
+    CHECK(card_with_pending("carda.img", mkfs_a, kbytes));
+    a = image;
+    a_size = image_size;
+    image = 0;
+    CHECK(make_image("cardb.img", mkfs_b, kbytes));
+    b0 = malloc(image_size);
+    memcpy(b0, image, image_size);
+    host_text_clear();
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(memcmp(image, b0, image_size) == 0);
+    CHECK(host_text_has("disk check"));
+    CHECK_EQ(fat_find_in(0, "STAY.TXT", 0, &cluster, &size), E_NOFILE);
+    fill(1000, 6);
+    CHECK_EQ(fat_write(0, "B.TXT", data, 1000, DATE, 0), 0);
+    CHECK(holds("B.TXT", 1000));
+    CHECK(fsck("cardb.img"));
+    free(b0);
+    free(image);
+
+    /* a card that is not FAT in between: not written, and the first card,
+     * back, gets its sector */
+    image = a;
+    image_size = a_size;
+    host_card(image, image_size);
+    fill(3000, 5);
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(holds("STAY.TXT", 3000));
+    CHECK(card_with_pending("carda.img", mkfs_a, kbytes));
+    a = image;
+    b0 = calloc(1, 1 << 20);
+    host_card(b0, 1 << 20);
+    CHECK_EQ(fat_mount(), E_NOFS);
+    for (int i = 0; i < 1 << 20; i++)
+        if (b0[i]) {
+            CHECK(!"the blank card written");
+            break;
+        }
+    free(b0);
+    host_card(a, image_size);
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_find_in(0, "OLD.BIN", 0, &cluster, &size), E_NOFILE);
+    CHECK(holds("STAY.TXT", 3000));
+    CHECK(fsck("carda.img"));
+}
+
+/* A delete whose directory-entry write fails: the error, and the file
+ * there whole with its clusters, after later calls too (before, the
+ * entry, kept to be written again, went to the card with the next call,
+ * and the clusters, never given back, were lost). The same when the
+ * sector already held another call's change still to be written: that
+ * one is written later, not lost with the delete's. */
+static void test_delete_error(const char *file, const char *mkfs, int kbytes)
+{
+    uint32_t cluster, size, clusters, bytes, free0;
+
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    fat_size(&clusters, &bytes);
+    fill(3000, 5);
+    CHECK_EQ(fat_write(0, "DEL.BIN", data, 3000, DATE, 0), 0);
+    CHECK_EQ(fat_write(0, "RENA.TXT", data, 10, DATE, 0), 0);
+    free0 = free_now();
+    host_card_fail_write(entry_sector(0, "DEL.BIN"), 1);
+    CHECK_EQ(fat_delete(0, "DEL.BIN"), E_CARD);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    CHECK(holds("DEL.BIN", 3000));
+    fill(1000, 6);
+    CHECK_EQ(fat_write(0, "AFTER.TXT", data, 1000, DATE, 0), 0);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    fill(3000, 5);
+    CHECK(holds("DEL.BIN", 3000));
+    CHECK_EQ(free_now(), free0 - clusters_of(1000, bytes));
+
+    /* a rename's write fails, then the delete's in the same sector */
+    CHECK_EQ(entry_sector(0, "RENA.TXT"), entry_sector(0, "DEL.BIN"));
+    host_card_fail_write(entry_sector(0, "RENA.TXT"), 1);
+    CHECK_EQ(fat_rename(0, "RENA.TXT", "RENB.TXT"), E_CARD);
+    host_card_fail_write(entry_sector(0, "DEL.BIN"), 1);
+    CHECK_EQ(fat_delete(0, "DEL.BIN"), E_CARD);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    CHECK_EQ(fat_write(0, "AFTER2.TXT", data, 1000, DATE, 0), 0);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(holds("DEL.BIN", 3000));
+    CHECK_EQ(fat_find_in(0, "RENB.TXT", 0, &cluster, &size), 0);
+    CHECK_EQ(fat_find_in(0, "RENA.TXT", 0, &cluster, &size), E_NOFILE);
+
+    /* and deleted once the card works */
+    CHECK_EQ(fat_delete(0, "DEL.BIN"), 0);
+    CHECK_EQ(fat_find_in(0, "DEL.BIN", 0, &cluster, &size), E_NOFILE);
+    CHECK(fsck(file));
+}
+
+/* the cluster alloc() takes next, 0 if none */
+static uint32_t next_free(void)
+{
+    for (uint32_t i = 0; i < v.clusters; i++) {
+        uint32_t c = 2 + (hint - 2 + i) % v.clusters, e;
+
+        if (fat_get(c, &e))
+            return 0;
+        if (!e)
+            return c;
+    }
+    return 0;
+}
+
+/* A directory made as the card fails: the error, no directory, and its
+ * cluster not lost. The write of the FAT sector marking the cluster used
+ * fails (at each FAT copy): before, that sector stayed to be written by
+ * the next call, the cluster used and in no directory. The entry's write
+ * fails and a read of that FAT sector fails (the first read of it, the
+ * second, ...): where that is as the cluster is given back, it cannot be,
+ * and a W line asks for a disk check. */
+static void test_mkdir_error(const char *file, const char *mkfs, int kbytes)
+{
+    uint32_t c, d, lba, size, clusters, bytes, free0;
+    int warned = 0;
+
+    for (uint32_t copy = 0; copy < 2; copy++) {
+        if (!make_image(file, mkfs, kbytes)) {
+            CHECK(!"mkfs.vfat made an image");
+            return;
+        }
+        CHECK_EQ(fat_mount(), 0);
+        fat_size(&clusters, &bytes);
+        free0 = free_now();
+        c = next_free();
+        CHECK(c >= 2);
+        host_card_fail_write(fat_sector_of(c, copy), 1);
+        CHECK_EQ(fat_mkdir(0, "NEWDIR", DATE, 0, &d), E_CARD);
+        CHECK(host_card_failed());
+        host_card_fail_write(0, 0);
+        fill(1000, 6);
+        CHECK_EQ(fat_write(0, "AFTER.TXT", data, 1000, DATE, 0), 0);
+        CHECK(fsck(file));
+        CHECK_EQ(fat_mount(), 0);
+        CHECK_EQ(fat_find_in(0, "NEWDIR", 1, &d, &size), E_NOFILE);
+        CHECK_EQ(free_now(), free0 - clusters_of(1000, bytes));
+    }
+
+    for (uint32_t nth = 1; nth <= 6; nth++) {
+        int has;
+
+        if (!make_image(file, mkfs, kbytes)) {
+            CHECK(!"mkfs.vfat made an image");
+            return;
+        }
+        CHECK_EQ(fat_mount(), 0);
+        c = next_free();
+        lba = entry_sector(0, "NEWDIR");
+        cache_drop();
+        host_text_clear();
+        host_card_fail_write(lba, 1);
+        host_card_fail_read(fat_sector_of(c, 0), nth);
+        CHECK_EQ(fat_mkdir(0, "NEWDIR", DATE, 0, &d), E_CARD);
+        host_card_fail_write(0, 0);
+        host_card_fail_read(0, 0);
+        fill(1000, 6);
+        CHECK_EQ(fat_write(0, "AFTER.TXT", data, 1000, DATE, 0), 0);
+        CHECK_EQ(fat_find_in(0, "NEWDIR", 1, &d, &size), E_NOFILE);
+        has = host_text_has("disk check");
+        warned += has;
+        CHECK(has || fsck(file));
+    }
+    CHECK(warned);                      /* the read as the cluster is given back was among them */
+}
+
 int main(void)
 {
     test_volume("card16.img", "mkfs.vfat -C -F 16", 32768, "FAT16");
     test_volume("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000, "FAT32");
     test_write_back_error("card16.img", "mkfs.vfat -C -F 16", 32768);
     test_write_back_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_chain_read_error("card16.img", "mkfs.vfat -C -F 16", 32768);
+    test_chain_read_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_mount_pending("mkfs.vfat -C -F 16 -i 1111AAAA", "mkfs.vfat -C -F 16 -i 2222BBBB", 32768);
+    test_mount_pending("mkfs.vfat -C -F 32 -s 1 -i 1111AAAA", "mkfs.vfat -C -F 32 -s 1 -i 2222BBBB",
+                       66000);
+    test_delete_error("card16.img", "mkfs.vfat -C -F 16", 32768);
+    test_delete_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_mkdir_error("card16.img", "mkfs.vfat -C -F 16", 32768);
+    test_mkdir_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     return check_done("test_fat");
 }

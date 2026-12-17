@@ -1,0 +1,12 @@
+# SCAN > SCANNER's list for the simulator (docs/SCANNER.md).
+# Made-up channels: not any agency's frequencies.
+FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT
+155.100000,FM,County Fire Disp,FIRE,1,0
+155.200000,FM,Fire Tac 2,FIRE,0,0
+460.100000,P25,Police North,POLICE,0,0
+460.200000,P25,Police South,POLICE,0,0
+460.300000,DMR,Police Tac,POLICE,0,1
+155.300000,FM,EMS Dispatch,EMS,0,0
+162.550000,FM,Weather,WX,0,0
+151.100000,AM,"Ops, Yard",OTHER,0,0
+151.2x,FM,A bad line,OTHER,0,0

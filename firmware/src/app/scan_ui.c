@@ -8,6 +8,7 @@
 #include "radio_ui.h"
 #include "scan.h"
 #include "scan_ui.h"
+#include "scanner_ui.h"
 #include "settings.h"
 #include "theme.h"
 #include "lang.h"
@@ -21,6 +22,8 @@ static struct {
     void (*exit)(void), (*done)(void);
     uint32_t mem_seq;
     int hold_shown;
+    int top;
+    int scanner;                        /* the page shows SCANNER (scanner_ui.c) */
 } p;
 
 static uint32_t now_ms(void)
@@ -105,6 +108,7 @@ static void start(enum scan_kind kind)
     struct scan_cfg c = { 0 };
     char t[48];
 
+    scanner_ui_stop();                  /* one scan at a time */
     c.kind = kind;
     c.resume = !hold();
     c.get = memory_get;
@@ -133,6 +137,7 @@ void scan_ui_poll(void)
     uint32_t hz;
     int mode, held;
 
+    scanner_ui_poll();
     if (!scan_running(&scan)) {
         chip_show(0);
         return;
@@ -154,13 +159,14 @@ void scan_ui_poll(void)
 
 int scan_ui_running(void)
 {
-    return scan_running(&scan);
+    return scan_running(&scan) || scanner_ui_running();
 }
 
 void scan_ui_stop(void)
 {
     scan_stop(&scan);
     chip_show(0);
+    scanner_ui_stop();
 }
 
 /* ------------------------------------------------------------ the page */
@@ -185,6 +191,25 @@ static void on_resume(lv_event_t *e)
     settings_get(&s);
     s.scan_hold = !s.scan_hold;
     settings_set(&s);
+}
+
+/* after the click (its key is deleted with the rest of the page) */
+static void show_scanner(void *arg)
+{
+    (void)arg;
+    if (!p.root || p.scanner)
+        return;
+    scan_stop(&scan);                   /* one scan at a time */
+    chip_show(0);
+    lv_obj_clean(p.root);
+    p.scanner = 1;
+    scanner_ui_build(p.root, p.top, p.exit);
+}
+
+static void on_scanner(lv_event_t *e)
+{
+    (void)e;
+    lv_async_call(show_scanner, 0);
 }
 
 static void on_return(lv_event_t *e)
@@ -226,6 +251,13 @@ void scan_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(voi
     p.done = done;
     p.mem_seq = 0;
     p.hold_shown = -1;
+    p.top = top;
+    p.scanner = 0;
+    if (scanner_ui_running()) {          /* it runs: its page */
+        p.scanner = 1;
+        scanner_ui_build(root, top, exit);
+        return;
+    }
     scan_key(top + 8, "PROGRAM SCAN", on_prog, &p.prog_text);
     scan_key(top + 72, "MEMORY SCAN", on_mem, &p.mem_text);
     l = ui_text(root, &ui_font_bold_16, UI_FG, tr(STR_SCAN_RESUME));
@@ -235,6 +267,11 @@ void scan_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(voi
     lv_obj_center(p.resume_text);
     l = ui_text(root, &ui_font_semi_12, UI_DIM, tr(STR_SCAN_ON_ON_AGAIN_2));
     lv_obj_align(l, LV_ALIGN_TOP_LEFT, 182, top + 138);
+    k = key(root, 8, top + 182, LV_HOR_RES - 34 - UI_POPUP_RETURN_W, UI_POPUP_RETURN_H, on_scanner);
+    l = ui_text(k, &ui_font_bold_18, UI_FG, tr(STR_SCANNER_SCANNER));
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, 12, 0);
+    l = ui_text(k, &ui_font_semi_12, UI_CYAN, tr(STR_SCANNER_KEY_DETAIL));
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, 110, 0);
     k = key(root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, top + 182, UI_POPUP_RETURN_W, UI_POPUP_RETURN_H,
             on_return);
     ui_return_icon(k);
@@ -248,6 +285,10 @@ void scan_ui_update(void)
 
     if (!p.root)
         return;
+    if (p.scanner) {
+        scanner_ui_update();
+        return;
+    }
     if (prog_range(&lo, &hi)) {
         int mode = tuned_mode();
 
@@ -278,5 +319,8 @@ void scan_ui_update(void)
 
 void scan_ui_closed(void)
 {
+    if (p.scanner)
+        scanner_ui_closed();
+    p.scanner = 0;
     p.root = 0;
 }

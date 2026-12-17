@@ -21,6 +21,7 @@ static const struct {
     [SDP_PICTURE] = { SDP_D_PICTURE, PIC_DIR },
     [SDP_NAVTEX]  = { SDP_D_NAVTEX,  NAVTEX_DIR },
     [SDP_BBS]     = { SDP_D_BBS,     BBS_DIR },
+    [SDP_ACARS]   = { SDP_D_ACARS,   ACARS_DIR },
 };
 
 static uint32_t ready;                  /* bit k: kind k's new folder, after sdp_start */

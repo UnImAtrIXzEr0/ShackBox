@@ -54,6 +54,7 @@
 #include "home.h"
 #include "ids.h"
 #include "chirp_file.h"
+#include "scanner_file.h"
 #include "memory.h"
 #include "menu_ui.h"
 #include "mpad.h"
@@ -71,6 +72,7 @@
 #include "sstv_rx.h"
 #include "navtex_rx.h"
 #include "fox_card.h"
+#include "acars_rx.h"
 #include "gps.h"
 #include "tx_guard.h"
 #include "tx_enable.h"
@@ -195,6 +197,7 @@ static void card_poll(void)
     call_log_poll();
     memory_poll();
     chirp_file_poll();
+    scanner_file_poll(sim_ms);
     mpad_poll();
     rpt_file_poll();
     dtmf_poll();
@@ -205,6 +208,7 @@ static void card_poll(void)
     sstv_rx_poll();
     navtex_rx_poll();
     fox_card_poll(sim_ms);
+    acars_rx_poll();
     home_card_poll();
     dmm_poll();
     world_file_poll();
@@ -429,6 +433,34 @@ int sim_command(char *line)
     }
     if (same_text(argv[0], "pos") && argc == 3) {     /* pos 41.714 -72.727 */
         sim_set_position((int32_t)(atof(argv[1]) * 1e6), (int32_t)(atof(argv[2]) * 1e6));
+        return 0;
+    }
+    if (same_text(argv[0], "busy") && argc >= 2) {  /* busy 155100000 ...: the squelch open there only; busy all */
+        uint32_t hz[8];
+        int n = 0;
+
+        if (same_text(argv[1], "all")) {
+            sim_busy(-1, hz);
+            return 0;
+        }
+        for (int i = 1; i < argc && n < 8; i++)
+            if (!same_text(argv[i], "none"))
+                hz[n++] = (uint32_t)atol(argv[i]);
+        sim_busy(n, hz);
+        return 0;
+    }
+    if (same_text(argv[0], "dvcall") && (argc == 2 || argc >= 3)) {  /* dvcall SRC DST [group] [crypt]; dvcall off */
+        int group = 0, crypt = 0;
+
+        if (argc == 2) {
+            sim_dvcall(0, 0, 0, 0, 0);
+            return 0;
+        }
+        for (int i = 3; i < argc; i++) {
+            group |= same_text(argv[i], "group");
+            crypt |= same_text(argv[i], "crypt");
+        }
+        sim_dvcall(1, (uint32_t)atol(argv[1]), (uint32_t)atol(argv[2]), group, crypt);
         return 0;
     }
     if (same_text(argv[0], "fox") && (argc == 3 || argc == 2)) {     /* fox 41.716 -72.722, or fox off */

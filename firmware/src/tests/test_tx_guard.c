@@ -118,6 +118,21 @@ static void not_amateur(void)
 {
     /* the ones the audit names */
     CHECK_EQ(tx_guard_freq(MHZ(121.5), RADIO_AM, 0), TXG_OUT_OF_BAND);     /* aviation emergency */
+    /* the airband: no allocation holds any of it, and MENU > DIGITAL >
+     * ACARS's channels (app/acars_msg.c) are refused in every mode, the
+     * digital modulator's too: the receive-only page could not transmit
+     * there even if something keyed */
+    CHECK_EQ(tx_guard_band_of(MHZ(108.0), MHZ(137.0)), -1);
+    for (uint32_t hz = MHZ(108.0); hz <= MHZ(137.0); hz += MHZ(0.5))
+        CHECK_EQ(tx_guard_band_of(hz, hz), -1);
+    {
+        static const uint32_t acars[] = { 131550000, 131725000, 130025000, 129125000, 130450000, 131125000 };
+
+        for (unsigned i = 0; i < sizeof acars / sizeof acars[0]; i++)
+            for (int mode = 0; mode < RADIO_MODES; mode++)
+                for (int digital = 0; digital < 2; digital++)
+                    CHECK(tx_guard_freq(acars[i], mode, digital) != TXG_OK);
+    }
     CHECK_EQ(tx_guard_freq(MHZ(156.8), RADIO_FM, 0), TXG_OUT_OF_BAND);     /* marine 16 */
     CHECK_EQ(tx_guard_freq(MHZ(406.025), RADIO_FM, 0), TXG_OUT_OF_BAND);   /* EPIRB */
     CHECK_EQ(tx_guard_freq(MHZ(1.0), RADIO_AM, 0), TXG_OUT_OF_BAND);       /* AM broadcast */

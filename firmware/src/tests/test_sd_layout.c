@@ -135,6 +135,7 @@ static void all_made(void)
 {
     static const char *const top[] = {
         SDP_D_MAPS, SDP_D_SPLASH, SDP_D_SSTV, SDP_D_RECORD, SDP_D_PICTURE, SDP_D_NAVTEX, SDP_D_BBS,
+        SDP_D_ACARS,
     };
 
     for (unsigned i = 0; i < sizeof top / sizeof top[0]; i++)

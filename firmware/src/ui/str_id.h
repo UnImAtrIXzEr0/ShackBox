@@ -89,6 +89,7 @@ enum str_id {
     STR_MENU_SCOUT,
     STR_MENU_SCOUT_STOPPED,
     STR_MENU_FOX,
+    STR_MENU_ACARS,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -243,6 +244,8 @@ enum str_id {
     STR_NAV_DIGI_SCOUT_FT8_BAND_WATCH,
     STR_NAV_DIGI_FOX,
     STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP,
+    STR_NAV_DIGI_ACARS,
+    STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -568,6 +571,30 @@ enum str_id {
     STR_SCAN_NO_CHANNELS_MENU_MEMORY,
     STR_SCAN_OFF,
     STR_SCAN_ON,
+    STR_SCANNER_SCANNER,
+    STR_SCANNER_KEY_DETAIL,
+    STR_SCANNER_WAIT,
+    STR_SCANNER_LOADING,
+    STR_SCANNER_STOPPED,
+    STR_SCANNER_NO_CHANNELS,
+    STR_SCANNER_NO_FILE,
+    STR_SCANNER_SCANNING,
+    STR_SCANNER_RECEIVING,
+    STR_SCANNER_PRIORITY,
+    STR_SCANNER_HOLD,
+    STR_SCANNER_ENCRYPTED,
+    STR_SCANNER_NOTHING_TO_SCAN,
+    STR_SCANNER_FROM_FILE,
+    STR_SCANNER_FROM_MEMORY,
+    STR_SCANNER_TG_FROM,
+    STR_SCANNER_TO_FROM,
+    STR_SCANNER_HEARD,
+    STR_SCANNER_NOTHING_HEARD,
+    STR_SCANNER_START,
+    STR_SCANNER_STOP,
+    STR_SCANNER_SKIP,
+    STR_SCANNER_LOCKOUT,
+    STR_SCANNER_UNLOCK,
     STR_MEM_MEMORY_EMPTY,
     STR_MEM_MEMORY_CAN_T_TUNE,
     STR_MEM_WRITE_NO_FREQUENCY_YET,
@@ -1363,6 +1390,30 @@ enum str_id {
     STR_FOX_CARD_ERROR,
     STR_FOX_LOGGING,
     STR_FOX_NO_GPS_FIX_NO_MAP,
+    STR_ACARS_CANNOT_TUNE,
+    STR_ACARS_LIST,
+    STR_ACARS_READ,
+    STR_ACARS_CHAN,
+    STR_ACARS_SAVE,
+    STR_ACARS_ON,
+    STR_ACARS_OFF,
+    STR_ACARS_HEADS,
+    STR_ACARS_LEGAL,
+    STR_ACARS_NONE_YET,
+    STR_ACARS_READ_HEAD,
+    STR_ACARS_READ_SUB,
+    STR_ACARS_BCS_OK,
+    STR_ACARS_BCS_FAILED,
+    STR_ACARS_INCOMPLETE,
+    STR_ACARS_POS_UNCONFIRMED,
+    STR_ACARS_NOT_AM,
+    STR_ACARS_SQUELCH,
+    STR_ACARS_STARTING,
+    STR_ACARS_REFUSED,
+    STR_ACARS_COUNTS,
+    STR_ACARS_RECEIVING,
+    STR_ACARS_CARD_ERROR,
+    STR_ACARS_INFO,
     STR_N
 };
 
@@ -1451,6 +1502,7 @@ enum str_id {
 #define STR_MENU_SCOUT_EN "SCOUT"
 #define STR_MENU_SCOUT_STOPPED_EN "Scout stopped:\nthis page has the receiver"
 #define STR_MENU_FOX_EN "FOX"
+#define STR_MENU_ACARS_EN "ACARS"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -1605,6 +1657,8 @@ enum str_id {
 #define STR_NAV_DIGI_SCOUT_FT8_BAND_WATCH_EN "FT8 band watch on the map; RX only"
 #define STR_NAV_DIGI_FOX_EN "FOX"
 #define STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP_EN "fox hunt: strength map; RX only"
+#define STR_NAV_DIGI_ACARS_EN "ACARS"
+#define STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES_EN "airband aircraft messages; RX only"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -1930,6 +1984,30 @@ enum str_id {
 #define STR_SCAN_NO_CHANNELS_MENU_MEMORY_EN "no channels: MENU > MEMORY, WRITE"
 #define STR_SCAN_OFF_EN "OFF"
 #define STR_SCAN_ON_EN "ON"
+#define STR_SCANNER_SCANNER_EN "SCANNER"
+#define STR_SCANNER_KEY_DETAIL_EN "your list by group: police, fire, EMS"
+#define STR_SCANNER_WAIT_EN "The scanner is still writing its log: try again"
+#define STR_SCANNER_LOADING_EN "READING THE LIST"
+#define STR_SCANNER_STOPPED_EN "STOPPED"
+#define STR_SCANNER_NO_CHANNELS_EN "NO CHANNELS"
+#define STR_SCANNER_NO_FILE_EN "Put a channel list in %s (docs/SCANNER.md)"
+#define STR_SCANNER_SCANNING_EN "SCANNING"
+#define STR_SCANNER_RECEIVING_EN "RECEIVING"
+#define STR_SCANNER_PRIORITY_EN "PRIORITY"
+#define STR_SCANNER_HOLD_EN "HOLD"
+#define STR_SCANNER_ENCRYPTED_EN "ENCRYPTED: skipped"
+#define STR_SCANNER_NOTHING_TO_SCAN_EN "ALL GROUPS OFF"
+#define STR_SCANNER_FROM_FILE_EN "%s: %d ch, %d groups, %d bad"
+#define STR_SCANNER_FROM_MEMORY_EN "No list file: %d memory channels"
+#define STR_SCANNER_TG_FROM_EN "TG %u from %u"
+#define STR_SCANNER_TO_FROM_EN "to %u from %u"
+#define STR_SCANNER_HEARD_EN "Heard (receive only)"
+#define STR_SCANNER_NOTHING_HEARD_EN "Nothing heard (receive only)"
+#define STR_SCANNER_START_EN "START"
+#define STR_SCANNER_STOP_EN "STOP"
+#define STR_SCANNER_SKIP_EN "SKIP"
+#define STR_SCANNER_LOCKOUT_EN "LOCKOUT"
+#define STR_SCANNER_UNLOCK_EN "UNLOCK %d"
 #define STR_MEM_MEMORY_EMPTY_EN "MEMORY %03d: empty"
 #define STR_MEM_MEMORY_CAN_T_TUNE_EN "MEMORY %03d: can't tune"
 #define STR_MEM_WRITE_NO_FREQUENCY_YET_EN "WRITE: no frequency yet"
@@ -2725,6 +2803,30 @@ enum str_id {
 #define STR_FOX_CARD_ERROR_EN "Card error"
 #define STR_FOX_LOGGING_EN "Logging...%s"
 #define STR_FOX_NO_GPS_FIX_NO_MAP_EN "No GPS fix: no map yet"
+#define STR_ACARS_CANNOT_TUNE_EN "ACARS: the radio cannot\nreceive AM there"
+#define STR_ACARS_LIST_EN "LIST"
+#define STR_ACARS_READ_EN "READ"
+#define STR_ACARS_CHAN_EN "CHAN"
+#define STR_ACARS_SAVE_EN "SAVE"
+#define STR_ACARS_ON_EN "ON"
+#define STR_ACARS_OFF_EN "OFF"
+#define STR_ACARS_HEADS_EN "UTC     REG       FLIGHT   LB  TEXT"
+#define STR_ACARS_LEGAL_EN "Receive only. Listening to or keeping airband data is restricted in some countries (UK, Germany; Japan: no divulging): your responsibility."
+#define STR_ACARS_NONE_YET_EN "No messages yet"
+#define STR_ACARS_READ_HEAD_EN "%s  %s  label %s  block %c"
+#define STR_ACARS_READ_SUB_EN "%s UTC  %lu.%03lu MHz  %s%s"
+#define STR_ACARS_BCS_OK_EN "BCS ok"
+#define STR_ACARS_BCS_FAILED_EN "BCS FAILED: the text may be wrong"
+#define STR_ACARS_INCOMPLETE_EN ", incomplete"
+#define STR_ACARS_POS_UNCONFIRMED_EN "Position %s (UNCONFIRMED scaling; not on the map)"
+#define STR_ACARS_NOT_AM_EN "The radio is not in AM: CHAN tunes it"
+#define STR_ACARS_SQUELCH_EN "The squelch is closed: open it to hear ACARS"
+#define STR_ACARS_STARTING_EN "Starting the decoder..."
+#define STR_ACARS_REFUSED_EN "The decoder refused the audio rate"
+#define STR_ACARS_COUNTS_EN "good %u  BCS failed %u  CPU %d.%d%%%s"
+#define STR_ACARS_RECEIVING_EN "  receiving..."
+#define STR_ACARS_CARD_ERROR_EN "  card error"
+#define STR_ACARS_INFO_EN "%lu.%03lu MHz AM   %d kept   %u saved%s"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -2813,6 +2915,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_SCOUT",
     "MENU_SCOUT_STOPPED",
     "MENU_FOX",
+    "MENU_ACARS",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -2967,6 +3070,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_SCOUT_FT8_BAND_WATCH",
     "NAV_DIGI_FOX",
     "NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP",
+    "NAV_DIGI_ACARS",
+    "NAV_DIGI_ACARS_AIRBAND_MESSAGES",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -3292,6 +3397,30 @@ static const char *const lang_key_names[STR_N] = {
     "SCAN_NO_CHANNELS_MENU_MEMORY",
     "SCAN_OFF",
     "SCAN_ON",
+    "SCANNER_SCANNER",
+    "SCANNER_KEY_DETAIL",
+    "SCANNER_WAIT",
+    "SCANNER_LOADING",
+    "SCANNER_STOPPED",
+    "SCANNER_NO_CHANNELS",
+    "SCANNER_NO_FILE",
+    "SCANNER_SCANNING",
+    "SCANNER_RECEIVING",
+    "SCANNER_PRIORITY",
+    "SCANNER_HOLD",
+    "SCANNER_ENCRYPTED",
+    "SCANNER_NOTHING_TO_SCAN",
+    "SCANNER_FROM_FILE",
+    "SCANNER_FROM_MEMORY",
+    "SCANNER_TG_FROM",
+    "SCANNER_TO_FROM",
+    "SCANNER_HEARD",
+    "SCANNER_NOTHING_HEARD",
+    "SCANNER_START",
+    "SCANNER_STOP",
+    "SCANNER_SKIP",
+    "SCANNER_LOCKOUT",
+    "SCANNER_UNLOCK",
     "MEM_MEMORY_EMPTY",
     "MEM_MEMORY_CAN_T_TUNE",
     "MEM_WRITE_NO_FREQUENCY_YET",
@@ -4087,6 +4216,30 @@ static const char *const lang_key_names[STR_N] = {
     "FOX_CARD_ERROR",
     "FOX_LOGGING",
     "FOX_NO_GPS_FIX_NO_MAP",
+    "ACARS_CANNOT_TUNE",
+    "ACARS_LIST",
+    "ACARS_READ",
+    "ACARS_CHAN",
+    "ACARS_SAVE",
+    "ACARS_ON",
+    "ACARS_OFF",
+    "ACARS_HEADS",
+    "ACARS_LEGAL",
+    "ACARS_NONE_YET",
+    "ACARS_READ_HEAD",
+    "ACARS_READ_SUB",
+    "ACARS_BCS_OK",
+    "ACARS_BCS_FAILED",
+    "ACARS_INCOMPLETE",
+    "ACARS_POS_UNCONFIRMED",
+    "ACARS_NOT_AM",
+    "ACARS_SQUELCH",
+    "ACARS_STARTING",
+    "ACARS_REFUSED",
+    "ACARS_COUNTS",
+    "ACARS_RECEIVING",
+    "ACARS_CARD_ERROR",
+    "ACARS_INFO",
 };
 #endif
 
