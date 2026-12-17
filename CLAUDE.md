@@ -489,7 +489,17 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   commands keep working; `log` alone also printed nothing. Earlier the
   same run (06:45) `log all` worked. The nightly screen test needs it.
   Repeat: run the radio >2 h, then `ic705_update.py --timeout 60 --cmd
-  "log all"`. Status: being looked at on branch log-all (2026-12-17).
+  "log all"`. Status (2026-12-17): intermittent. At 8067 s up the same
+  command answered at once (52 lines, 3 KB; USB counters normal, no bus
+  reset, log head unmoved), so it is not simply "after the ring wraps".
+  Branch log-all (d18c756, 120441 checks, 0 failed; failing first:
+  test_log_all 4 of 15) fixes a real bug found on the way: `log all`/`log`
+  read up to the log's moving end, so with lines arriving faster than the
+  link prints it never finished; now it stops at the end as it was when
+  asked. That does not explain a missing echo. Next time it happens,
+  before anything else: `info` (USB bytes out, bus resets) and
+  `md 209c8000 4 32` (third word: log head) before and after the failed
+  `log all`, and note whether the screen test was running.
 - Fix: after a failed card write the FAT cache is marked clean (found by
   the sd-layout work 2026-12-17, by reading the code, not on the radio):
   src/fs/fat.c write_back() clears `dirty` before sd_write, so when the
