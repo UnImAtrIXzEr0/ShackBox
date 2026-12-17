@@ -16,8 +16,10 @@
 static uint8_t sec[512] __attribute__((aligned(4)));
 static uint32_t cached;                 /* sector in sec[] when cache_valid */
 static int cache_valid;                 /* zero-initialised: also runs from flash (sdhook) */
+static int dirty;                       /* sec[] changed, not yet written (see write_back) */
+static uint8_t vbuf[32 * 512] __attribute__((aligned(4)));     /* read-back; fat_mount's */
 
-static struct {
+struct volume {
     uint32_t fat_lba;           /* first FAT */
     uint32_t root_lba;          /* FAT16: the fixed root directory */
     uint32_t root_sectors;      /* FAT16: its size; FAT32: 0 */
@@ -28,7 +30,9 @@ static struct {
     uint32_t fats, fat_size;    /* number of FATs, sectors each */
     uint32_t fsinfo_lba;        /* FAT32: the FSInfo sector, or 0 */
     int fat32;
-} v;
+    uint32_t id;                /* the volume serial number (0: none): tells cards apart */
+};
+static struct volume v;
 
 static uint32_t le16(const uint8_t *p)
 {
@@ -64,19 +68,32 @@ static int is_boot_sector(const uint8_t *b)
            le16(b + 14) && (b[16] == 1 || b[16] == 2);
 }
 
+/*
+ * The card's boot sector read into vbuf, not through the cache: sec[] may
+ * hold a sector still to be written (its write failed, see write_back),
+ * and it is written only to the card it came from. Mounted again (the
+ * same volume: the same layout and serial number) it stays, to be written
+ * as before; another card's mount drops it, with a W line, as nothing of
+ * the old card may go to the new. A mount that fails keeps it and the old
+ * volume, for that card to come back. Two cards with the same layout and
+ * serial number (one copied sector by sector from the other) are taken
+ * for one.
+ */
 int fat_mount(void)
 {
+    uint8_t *b = vbuf;
     uint32_t part = 0, reserved, fats, entries, total, fat_size;
+    struct volume n;
     int r;
 
-    cache_valid = 0;                    /* a new card may be in the slot */
-    if ((r = read_sector(0)))
+    cache_valid = 0;                    /* a new card may be in the slot (a changed sector stays) */
+    if ((r = sd_read(0, 1, b)))
         return r;
-    if (le16(sec + 510) != 0xAA55)
+    if (le16(b + 510) != 0xAA55)
         return E_NOFS;
-    if (!is_boot_sector(sec)) {         /* an MBR: take the first FAT partition */
+    if (!is_boot_sector(b)) {           /* an MBR: take the first FAT partition */
         for (int i = 0; i < 4 && !part; i++) {
-            const uint8_t *e = sec + 446 + 16 * i;
+            const uint8_t *e = b + 446 + 16 * i;
             uint8_t type = e[4];
 
             if (type == 0x04 || type == 0x06 || type == 0x0E || type == 0x0B || type == 0x0C)
@@ -84,30 +101,39 @@ int fat_mount(void)
         }
         if (!part)
             return E_NOFS;
-        if ((r = read_sector(part)))
+        if ((r = sd_read(part, 1, b)))
             return r;
-        if (!is_boot_sector(sec))
+        if (!is_boot_sector(b))
             return E_NOFS;
     }
-    v.spc = sec[13];
-    reserved = le16(sec + 14);
-    fats = sec[16];
-    entries = le16(sec + 17);
-    total = le16(sec + 19) ? le16(sec + 19) : le32(sec + 32);
-    fat_size = le16(sec + 22) ? le16(sec + 22) : le32(sec + 36);
+    n.spc = b[13];
+    reserved = le16(b + 14);
+    fats = b[16];
+    entries = le16(b + 17);
+    total = le16(b + 19) ? le16(b + 19) : le32(b + 32);
+    fat_size = le16(b + 22) ? le16(b + 22) : le32(b + 36);
 
-    v.fat_lba = part + reserved;
-    v.root_lba = v.fat_lba + fats * fat_size;
-    v.root_sectors = (entries * 32 + 511) / 512;
-    v.data_lba = v.root_lba + v.root_sectors;
-    v.clusters = (total - (v.data_lba - part)) / v.spc;
-    if (v.clusters < 4085)
+    n.fat_lba = part + reserved;
+    n.root_lba = n.fat_lba + fats * fat_size;
+    n.root_sectors = (entries * 32 + 511) / 512;
+    n.data_lba = n.root_lba + n.root_sectors;
+    n.clusters = (total - (n.data_lba - part)) / n.spc;
+    if (n.clusters < 4085)
         return E_FAT12;
-    v.fat32 = v.clusters >= 65525;
-    v.root_cluster = v.fat32 ? le32(sec + 44) : 0;
-    v.fats = fats;
-    v.fat_size = fat_size;
-    v.fsinfo_lba = v.fat32 && le16(sec + 48) ? part + le16(sec + 48) : 0;
+    n.fat32 = n.clusters >= 65525;
+    n.root_cluster = n.fat32 ? le32(b + 44) : 0;
+    n.fats = fats;
+    n.fat_size = fat_size;
+    n.fsinfo_lba = n.fat32 && le16(b + 48) ? part + le16(b + 48) : 0;
+    /* the extended boot signature, then the serial number */
+    n.id = n.fat32 ? (b[66] == 0x29 ? le32(b + 67) : 0) : (b[38] == 0x29 ? le32(b + 39) : 0);
+
+    if (dirty && memcmp(&n, &v, sizeof n)) {
+        dirty = 0;                      /* the old card's: never written to this one */
+        log_write(LOG_WARN, "card", "card changed before a write was done; "
+                  "run a disk check on the old card (chkdsk /f, fsck.fat -a)");
+    }
+    v = n;
     return 0;
 }
 
@@ -304,9 +330,7 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
  * copy. Dropped instead, allocations other calls still count on (a
  * stream's chain between its parts) would be lost from the FAT.
  */
-static int dirty;                       /* sec[] changed, not yet written */
 static uint32_t hint = 2;               /* where to look for a free cluster */
-static uint8_t vbuf[32 * 512] __attribute__((aligned(4)));     /* read-back */
 
 static int write_back(void)
 {
