@@ -59,6 +59,10 @@
 #define BBS_DIR         "BBS"           /* bbs_card.c: the BBS's mail */
 #define DMM_DIR         "DMM"           /* dmm.c: the meter's logs, a file a day */
 #define SDP_DMM_NOTIME  "NOTIME.CSV"    /* dmm_stat.c: a day's log with no clock */
+#define POTA_DIR        "POTA"          /* pota_card.c: POTA/SOTA's logs, A/H<yymmdd>.ADI (pota.h), private */
+#define POTA_QUEUE_FILE "SPOTQ.TXT"     /* pota_card.c: the self-spot queue */
+#define SDP_POTASPOT    "POTASPOT.JSN"  /* pota_card.c: the spot lists, read only */
+#define SDP_SOTASPOT    "SOTASPOT.JSN"
 
 /* ---- \SHACKBOX: what is seen, swapped or kept, one folder a kind
  * (sd_paths.c). The folders are made at start (sdp_start); a kind is read

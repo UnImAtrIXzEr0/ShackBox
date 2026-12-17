@@ -2,11 +2,11 @@
  * the page (the GUI task) and the card (the remote task, its owner):
  * pota_card.c. The logic is pota.c and pota_spot.c.
  *
- * Where the files go: the one place that says so is POTA_CARD_DIR_TEXT
- * (below) with pota.h's POTA_DIR. Today that is \IC-705\POTA, beside the
- * other logs (\IC-705\LOG.TXT, CALLLOG.BIN); when the card's folders move
- * (a \SHACKBOX layer is planned), only those two lines and the remote
- * task's ic705_dir change. Each contact is added to its file as it is
+ * Where the files go: POTA_DIR and the files' names are in fs/sd_paths.h
+ * with the card's other names; POTA_CARD_DIR_TEXT (below) is the folder
+ * for the screen. Today that is \IC-705\POTA, beside the other logs
+ * (\IC-705\LOG.TXT, CALLLOG.BIN); when it moves to \SHACKBOX, only those
+ * names and the remote task's ic705_dir change. Each contact is added to its file as it is
  * logged (A<yymmdd><k>.ADI an activation, H<yymmdd>.ADI the day's hunted
  * contacts: pota.h), so a power cut loses at most the one being written.
  *
@@ -27,7 +27,7 @@
 #include "pota.h"
 #include "pota_spot.h"
 
-#define POTA_CARD_DIR_TEXT "\\IC-705\\POTA"
+#define POTA_CARD_DIR_TEXT SDP_IN_OLD(POTA_DIR)
 #define POTA_CARD_PEND     8            /* contacts waiting for the card at most */
 #define POTA_SPOT_FILE_MAX (64 * 1024)  /* a spot list read at most (the rest left) */
 #define POTA_ADIF_FILE_MAX (48 * 1024)  /* an ADIF file read at most */

@@ -519,8 +519,8 @@ static const char *spots_text(int st_)
     switch (st_) {
     case POTA_SPOTS_READING: return "Reading the spot list";
     case POTA_SPOTS_NOCARD:  return "No SD card";
-    case POTA_SPOTS_NOFILE:  return st.prog == POTA_PROG_SOTA ? "No " POTA_CARD_DIR_TEXT "\\SOTASPOT.JSN on the card"
-                                                              : "No " POTA_CARD_DIR_TEXT "\\POTASPOT.JSN on the card";
+    case POTA_SPOTS_NOFILE:  return st.prog == POTA_PROG_SOTA ? "No " POTA_CARD_DIR_TEXT "\\" SDP_SOTASPOT " on the card"
+                                                              : "No " POTA_CARD_DIR_TEXT "\\" SDP_POTASPOT " on the card";
     case POTA_SPOTS_NOMEM:   return HEAP_NO_ROOM;
     default:                 return "";
     }

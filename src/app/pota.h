@@ -26,6 +26,7 @@
 #define POTA_H
 
 #include <stdint.h>
+#include "sd_paths.h"                   /* POTA_DIR, POTA_QUEUE_FILE */
 
 enum { POTA_PROG_NONE, POTA_PROG_POTA, POTA_PROG_SOTA };
 
@@ -93,7 +94,7 @@ int pota_adif_record(char *out, int size, const struct pota_qso *q, const char *
  * that are not contacts (pota_qso_ok) are given too: the caller checks. */
 int pota_adif_next(const char *s, int n, int *at, struct pota_qso *q);
 
-/* The card's files, in POTA_DIR (pota_card.c):
+/* The card's files, in POTA_DIR (pota_card.c; the names in fs/sd_paths.h):
  *   A<yymmdd><k>.ADI  an activation: the contacts made from reference
  *                     number k ('A'..'Z') of that UTC day, in the order
  *                     they were first used
@@ -101,8 +102,6 @@ int pota_adif_next(const char *s, int n, int *at, struct pota_qso *q);
  *   SPOTQ.TXT         the self-spot queue (pota_queue_line)
  *   POTASPOT.JSN, SOTASPOT.JSN   spot lists (pota_spot.h)
  * @k: 0 'A' .. 25 'Z'; -1 the hunter's file. 0, or -1 (@date or @k bad). */
-#define POTA_DIR  "POTA"
-#define POTA_QUEUE_FILE "SPOTQ.TXT"
 int pota_file_name(char *out, int size, uint32_t date, int k);
 
 /* A self-spot waiting for Wi-Fi (phase 2 sends it), one line of

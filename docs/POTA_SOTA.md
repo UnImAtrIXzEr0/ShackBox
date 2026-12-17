@@ -55,13 +55,12 @@ SOTA reference and SOTA's rule.
 
 ## The card
 
-All in one folder, named in one place (`POTA_CARD_DIR_TEXT` in
-`src/app/pota_card.h`, with `POTA_DIR` in `pota.h`): today
-**`\IC-705\POTA`**, beside the other logs (`\IC-705\LOG.TXT`,
-`CALLLOG.BIN`). When the card's folders move (a `\SHACKBOX\` layer is
-planned on another branch), only those lines and the remote task's
-`ic705_dir` change. The folder is private: the release never packs it and
-`shackbox-setup` never touches it.
+All in one folder, its name and its files' names in one place with the
+card's other names (`POTA_DIR` and the rest in `src/fs/sd_paths.h`,
+`docs/SD_LAYOUT.md`): today **`\IC-705\POTA`**, beside the other logs
+(`\IC-705\LOG.TXT`, `CALLLOG.BIN`). When it moves to `\SHACKBOX\`, only
+those names and the remote task's `ic705_dir` change. The folder is
+private: the release never packs it and `shackbox-setup` never touches it.
 
 | File | What |
 |---|---|

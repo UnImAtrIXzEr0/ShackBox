@@ -487,7 +487,7 @@ static void read_spots(int prog)
         st = POTA_SPOTS_NOMEM;
     else if (open_dir(0, 0))
         st = ic705_dir ? POTA_SPOTS_NOFILE : POTA_SPOTS_NOCARD;
-    else if (!(b = read_file(prog == POTA_PROG_SOTA ? "SOTASPOT.JSN" : "POTASPOT.JSN", POTA_SPOT_FILE_MAX,
+    else if (!(b = read_file(prog == POTA_PROG_SOTA ? SDP_SOTASPOT : SDP_POTASPOT, POTA_SPOT_FILE_MAX,
                              &n, &why)))
         st = why;
     else
