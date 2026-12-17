@@ -72,6 +72,8 @@ pictures every time.
 | `audio FILE` | the receive audio from FILE (raw 16-bit little-endian mono at 16 kHz, the feed's rate) instead of the made-up audio, while a page has the feed on, until the file ends; `audio off` stops it |
 | `detect CODE HZ [SHIFT]` | what the made-up mode detector answers for each six seconds it runs (SET > Function > Mode Labels on Scope): `include/open705_detect.h`'s code (2 CW, 3 RTTY, 4 AFSK, 5 Hell, 6 FT8, 8 PSK31, 9 WSPR, 10 PSK63, 11 SSTV; 0 noise; -1 none), the signal's audio Hz (the lower tone), RTTY's shift. The real detector is not in the simulator: it does not look at the audio |
 | `echo TEXT` | TEXT on stdout |
+| `dprs CALL LINE` | a D-STAR GPS line heard from CALL (its header's MY call; `-` none), as the slow data would bring it: through the same parser and checks (`modes/dprs.c`, the CRC included) into the CLOCK page's map; LINE without spaces, e.g. `$$CRCCE3E,AE5PL-T>API282,DSTAR*:!3302.39N/09644.66W>/` |
+| `dvheard CALL` | a D-STAR call from CALL ended, into the RX HISTORY (so the CLOCK page places it by its prefix); one a second of the radio's time |
 
 To find where to touch: take a shot and read the pixel position off it
 (the screen is 1:1). The pages keep stock's layout, so the same places work

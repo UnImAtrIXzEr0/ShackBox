@@ -229,3 +229,37 @@ library's `crates/psk/src/rx.rs`, written from the published descriptions
 above (and Steve Ford, WB8IMY, "PSK31 - Has RTTY's Replacement Arrived?",
 QST, May 1999). The test signal (`src/tests/host/psk_gen.c`) is written from
 the same descriptions.
+
+## D-STAR position reports (`src/modes/dprs.c`)
+
+How D-STAR callers' positions are read from the slow data, for the CLOCK
+page's map (receive only; the positions are shown on screen and kept
+nowhere else). Formats only: no code was taken from any program, and no
+GPL D-STAR software was read.
+
+- **JARL, D-STAR standard STD 7.0**
+  (`https://www.jarl.com/d-star/STD7_0.pdf`, read 2026-12-16): 6.1.3, the
+  slow data's mini headers (0x3X "simple data", 1 to 5 characters a block;
+  D-PRS is carried as simple data); 6.2 and 6.6, the frame a gateway sends
+  for a lost packet (data E7 84 76 with the silence voice frame
+  9E 8D 32 88 26 1A 3F 61 E8), taken as frames lost; 6.7, the GPS mode's
+  lines (1 to 3 NMEA sentences, an 8-character call, a 20-character
+  message); 6.8, D-PRS ("$$CRC" and four characters, the call with its
+  SSID, APRS fields, "_" for a time not known).
+- **Pete Loveall AE5PL, "APRS and D-STAR = D-PRS"** (2007,
+  `https://www.aprs-is.net/images/D-PRS.pdf`): the GPS-A CRC (the CCITT CRC
+  of the radio header, reflected 0x1021 from 0xFFFF, inverted) over the line
+  from the call's first character to the carriage return, which is included;
+  the identification line "MYCALL I,GPS MESSAGE" with its comma ninth; a
+  GPS sentence not in lock not shown. Its example line
+  `$$CRCCE3E,AE5PL-T>API282,DSTAR*:!3302.39N/09644.66W>/` is a test fixture
+  (`src/tests/test_dprs.c`, `src/tests/test_dstar_pos.c`); its CRC was also
+  checked by an independent script.
+- **TAPR, APRS Protocol Reference 1.0.1**: position reports (chapter 8)
+  and compressed positions (chapter 9; its example `/5L!!<*e7>` for 49 deg
+  30 min N, 72 deg 45 min W is a test fixture).
+- **NMEA 0183 GGA, RMC, GLL**: the widely published example sentences
+  (`$GPGGA,123519,4807.038,N,...*47`, `$GPRMC,123519,A,...*6A`,
+  `$GPGLL,4916.45,N,12311.12,W,225444,A*31`) are test fixtures; their
+  checksums were checked by an independent script.
+- The calls in the simulator script `sim/scripts/dprs.txt` are made up.

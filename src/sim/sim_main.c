@@ -69,6 +69,8 @@
 #include "world_feed.h"
 #include "world_file.h"
 #include "wspr_rx.h"
+#include "call_rx.h"
+#include "../modes/dstar.h"
 
 uint16_t *sim_fb;
 static char out_dir[512] = "sim/out";
@@ -339,6 +341,29 @@ int sim_command(char *line)
         tm.tm_mon -= 1;
         sim_set_utc((int64_t)timegm(&tm));
         sim_hw_poll();
+        return 0;
+    }
+    if (same_text(argv[0], "dprs") && argc == 3) {    /* dprs AE5PL $$CRCCE3E,AE5PL-T>...: a D-STAR position */
+        if (dstar_pos_text(same_text(argv[1], "-") ? "" : argv[1], argv[2]) < 1) {
+            fprintf(stderr, "sim: dprs: no position taken (CRC or format)\n");
+            return -1;
+        }
+        sim_step();
+        return 0;
+    }
+    if (same_text(argv[0], "dvheard") && argc == 2) {  /* dvheard K1ABC: a D-STAR call ended (RX HISTORY) */
+        struct call_entry e;
+        struct settings st;
+
+        memset(&e, 0, sizeof e);
+        settings_get(&st);
+        e.start = st.starts;
+        e.at_s = world_feed_now();
+        e.mode = CALL_DSTAR;
+        e.len_s = 5;
+        snprintf(e.text[CALL_T_SRC], sizeof e.text[CALL_T_SRC], "%s", argv[1]);
+        call_log_add(&e);
+        sim_step();
         return 0;
     }
     if (same_text(argv[0], "pos") && argc == 3) {     /* pos 41.714 -72.727 */

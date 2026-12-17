@@ -58,6 +58,94 @@ static char sent[6][DSTAR_MSG_LEN + 1]; /* the fields sent, DV_T_SRC .. DV_T_MSG
  * frames are played; with CSQL 0 until a header says the call is for us */
 static int open_sql;
 static int flags_seen;          /* this call's BK, EMR counted */
+/* [ShackBox] positions in the slow data (dprs.h): the receiver, the gaps
+ * it was told of, the ring (dstar.h) */
+static dprs_rx dprs;
+static uint32_t gaps_seen;
+static struct dprs_pos pos_ring[DSTAR_POS_N];
+static volatile uint32_t pos_seq;
+
+static int same_pos(const struct dprs_pos *a, const struct dprs_pos *b)
+{
+    return a->lat_e6 == b->lat_e6 && a->lon_e6 == b->lon_e6 && !strcmp(a->call, b->call);
+}
+
+static void pos_put(const struct dprs_pos *p)
+{
+    if (pos_seq && same_pos(&pos_ring[(pos_seq - 1) % DSTAR_POS_N], p))
+        return;                         /* sent again and again while PTT is held */
+    pos_ring[pos_seq % DSTAR_POS_N] = *p;
+    __asm__ volatile("" ::: "memory");  /* the entry in place before the count */
+    pos_seq++;
+}
+
+uint32_t dstar_pos_seq(void)
+{
+    return pos_seq;
+}
+
+int dstar_pos_get(uint32_t i, struct dprs_pos *out)
+{
+    uint32_t seq = pos_seq;
+
+    if (i >= seq || seq - i > DSTAR_POS_N)
+        return -1;
+    __asm__ volatile("" ::: "memory");
+    *out = pos_ring[i % DSTAR_POS_N];
+    __asm__ volatile("" ::: "memory");
+    /* entry i + DSTAR_POS_N is written while the count is i + DSTAR_POS_N:
+     * the copy is good if the count has not got there */
+    return pos_seq - i < DSTAR_POS_N ? 0 : -1;
+}
+
+void dstar_pos_clear(void)
+{
+    pos_seq = 0;
+}
+
+const dprs_rx *dstar_dprs(void)
+{
+    return &dprs;
+}
+
+int dstar_pos_text(const char *my_call, const char *text)
+{
+    static dprs_rx d;                   /* its own: a call being received is left alone */
+    static char s[4 * DPRS_LINE];
+    struct dprs_pos p;
+    int len = 0, taken = 0;
+
+    dprs_init(&d);
+    for (; *text && len < (int)sizeof s - 1; text++)
+        s[len++] = *text == '\n' ? '\r' : *text;
+    if (len && s[len - 1] != '\r')
+        s[len++] = '\r';
+    for (int i = 0; i < len; i += 5) {  /* blocks of 5 characters, the last shorter */
+        uint8_t blk[6];
+        int n = len - i < 5 ? len - i : 5;
+
+        blk[0] = (uint8_t)(0x30 | n);
+        memcpy(&blk[1], &s[i], (unsigned)n);
+        if (dprs_block(&d, blk, my_call, &p)) {
+            pos_put(&p);
+            taken++;
+        }
+    }
+    return taken;
+}
+
+/* the header's MY call, cut at its first space ("" if none was read), as
+ * the world map names a D-STAR call (world_feed.c) */
+static void header_call(char out[DPRS_CALL])
+{
+    int i = 0;
+
+    if (drx.header_ok)
+        for (; i < 8 && i < DPRS_CALL - 1 && drx.header[DSTAR_H_MY1 + i] > ' ' &&
+               drx.header[DSTAR_H_MY1 + i] < 0x7F; i++)
+            out[i] = (char)drx.header[DSTAR_H_MY1 + i];
+    out[i] = 0;
+}
 
 /* the digital squelch for a header's UR @ur, flag byte 1 @f1 (@ur NULL:
  * none read yet) */
@@ -161,6 +249,10 @@ static void on_voice(void)
 {
     int n = (drx.voice_n + 20) % 21;    /* the frame just in (0: the one with the data sync) */
 
+    if (drx.gaps != gaps_seen) {        /* frames lost: the slow data has a hole */
+        gaps_seen = drx.gaps;
+        dprs_gap(&dprs);
+    }
     if (!active) {
         /* late entry (dstar_radio.c): noise matches a data sync within a
          * bit every ~10 s, so the frames found that way wait for the next
@@ -169,8 +261,11 @@ static void on_voice(void)
         uint8_t d49[49];
         int sure = n == 1 && drx.late_sync_errors == 0 && ambe_dstar_decode_frame(drx.voice, d49) <= 1;
 
-        if (!header_seen && !(n == 0 && drx.sync_ok) && !sure)
+        if (!header_seen && !(n == 0 && drx.sync_ok) && !sure) {
+            if (drx.block_new)
+                dprs_gap(&dprs);        /* its slow data not taken */
             return;
+        }
         call_begin();
         if (drx.header_ok)              /* resent in the slow data before */
             take_header();
@@ -192,6 +287,14 @@ static void on_voice(void)
         take_header();
     if (drx.msg_new)
         field(DV_T_MSG, drx.msg);
+    if (drx.block_new) {                /* a position in the GPS slow data: to the ring */
+        char my[DPRS_CALL];
+        struct dprs_pos p;
+
+        header_call(my);
+        if (dprs_block(&dprs, drx.block, my, &p))
+            pos_put(&p);
+    }
 }
 
 static void on_bit(void *ctx, int bit)
@@ -200,10 +303,12 @@ static void on_bit(void *ctx, int bit)
     if (bit == DSTAR_DEMOD_LOST) {
         dstar_rx_reset(&drx);
         header_seen = 0;
+        dprs_reset(&dprs);
         return;
     }
     switch (dstar_rx_bit(&drx, bit)) {
     case DSTAR_RX_HEADER:
+        dprs_reset(&dprs);              /* a new transmission */
         dstar_stats.headers++;
         if (!drx.header_ok)
             dstar_stats.headers_bad++;
@@ -219,6 +324,7 @@ static void on_bit(void *ctx, int bit)
     case DSTAR_RX_END:
     case DSTAR_RX_LOST:
         header_seen = 0;
+        dprs_reset(&dprs);
         call_end();
         break;
     default:
@@ -230,6 +336,8 @@ static void dstar_rx_start(void)
 {
     dstar_demod_init(demod, on_bit, NULL);
     dstar_rx_init(&drx);
+    dprs_init(&dprs);
+    gaps_seen = 0;
     call_end();
     header_seen = 0;
     now = last_frame = 0;
