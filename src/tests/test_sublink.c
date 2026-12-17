@@ -38,5 +38,19 @@ int main(void)
     CHECK_EQ(TAKE(0xFC, 0x20, 0xFF, 0xFE), 1);
     CHECK_EQ(regs[0x20], 0xFF);
     CHECK(sublink_regs() == regs);
+
+    /* the start: the sub-CPU reset first, as stock (SCRES, P10_7: latch
+     * low, an output 10 ms, an input again, 10 ms), then the frames */
+    {
+        uint32_t t0 = host_ticks;
+
+        sublink_start();
+        CHECK_EQ(stats.resets, 1);
+        CHECK_EQ(REG32(0xFCFE3128), 0x00800000);    /* PSR10: the latch low */
+        CHECK_EQ(REG32(0xFCFE3828), 0x00800080);    /* PMSR10: released, an input */
+        CHECK_EQ(REG16(0xFCFE3428) & 0x80, 0);      /* PMC10: a GPIO */
+        CHECK(host_ticks - t0 >= 20 * TICKS_PER_MS);
+        CHECK(stats.sent > 0);                      /* the start frames after it */
+    }
     return check_done("test_sublink");
 }

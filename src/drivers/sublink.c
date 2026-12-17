@@ -215,8 +215,30 @@ void sublink_command(uint8_t c)
     send_frame(f, sizeof f);
 }
 
+/* The sub-CPU's reset (P10_7 SCRES to its NRST, docs/ic705/IO_MAP.md), as
+ * the stock firmware pulses it at every start and after a sub update
+ * (docs/ic705/SUBCPU_UPDATE.md 1.4: latch low, an output for 10 ms, an input
+ * again, 10 ms). The sub-CPU keeps its power while the radio is off and
+ * across a restart of ours, so whatever state the run before left it in
+ * (a frame cut off, its loader ending in "b ." after a failed handshake)
+ * would last until the battery is out; from its reset it starts its
+ * program as at power-on. Its outputs (backlight, LEDs, BTHOP) go to their
+ * reset levels until the start frames below set them. */
+#define SCRES (1u << 7)                 /* P10_7 */
+
+static void sub_reset(void)
+{
+    pins_gpio(10, SCRES);
+    PSR(10) = (uint32_t)SCRES << 16;            /* the latch low first */
+    PMSR(10) = (uint32_t)SCRES << 16;           /* an output: SCRES low, the sub in reset */
+    delay_ms(10);
+    PMSR(10) = (uint32_t)SCRES << 16 | SCRES;   /* an input: released (pulled up on the board) */
+    delay_ms(10);                               /* its program starts */
+    stats.resets++;
+}
+
 /* What the stock firmware sends at power-on, in its order, before the first
- * backlight level. */
+ * backlight level: after the reset of the sub-CPU, as stock. */
 void sublink_start(void)
 {
     /* registers 0..21: backlight and outputs off, no frequency, requests for
@@ -228,6 +250,9 @@ void sublink_start(void)
     };
     static const uint8_t temp_pws = 0x04, readings = 0x3F;
 
+    sublink_lock();
+    sub_reset();
+    sublink_unlock();
     sublink_command(0xA4);
     sublink_write(2, &temp_pws, 1);
     sublink_write(12, &readings, 1);
