@@ -511,17 +511,34 @@ impl Receiver {
         }
         // Signal power for the estimate: each tone's strongest neighbouring
         // half-bin (a tone between bins is not undercounted). Noise: the
-        // floor (bins' medians over time, 30th percentile over +-111 Hz) as
-        // the mean of an exponential. Right for flat noise; where the
-        // receiver's passband slopes the floor reads low and the SNR high.
+        // median of the other tones' cells, leaving out the two next to the
+        // signal's (its leakage), as the mean of an exponential.
         let mut s = 0.0f32;
+        let mut hist = [0u32; 256];
+        let mut cells = 0u32;
         for &pos in DATA_AT.iter() {
             let row = &self.wf[t0 + PER_SYM * pos as usize];
-            let c = col + 2 * t[pos as usize] as usize;
+            let tone = t[pos as usize] as usize;
+            let c = col + 2 * tone;
             let v = row[c - 1].max(row[c]).max(row[(c + 1).min(BINS - 1)]);
             s += self.lin[v as usize];
+            for other in 1..=8usize {
+                if other.abs_diff(tone) > 1 {
+                    hist[row[col + 2 * other] as usize] += 1;
+                    cells += 1;
+                }
+            }
         }
-        let noise = self.noise[col] / core::f32::consts::LN_2;
+        let mut acc = 0u32;
+        let mut med = 255usize;
+        for (v, &n) in hist.iter().enumerate() {
+            acc += n;
+            if 2 * acc >= cells {
+                med = v;
+                break;
+            }
+        }
+        let noise = self.lin[med] / core::f32::consts::LN_2;
         let level = s / DATA_SYMBOLS as f32 / noise - 1.0;
         let snr = 10.0 * libm::log10f(level.max(1e-3)) + 10.0 * libm::log10f(crate::TONE_HZ / 2500.0);
         Some((
