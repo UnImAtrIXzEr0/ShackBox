@@ -27,6 +27,10 @@ later; --run and --boot need the USB cable. --password (or the
 environment's IC705_CONSOLE_PASSWORD) answers CONSOLE_PASSWORD in
 WIFI.TXT.
 
+Every file is checked before any is sent (its name; BOOT.BIN and APP.BIN
+their header and CRC, and their size against what the radio's put takes,
+from its "info"), so that a refusal leaves the card as it was.
+
 The port is found by its USB ID (1209:0001) unless --port or --host names
 it; with --port socket://127.0.0.1:4520 it talks to the emulator
 (ic705_emu.py --usb 4520). Needs pyserial (pip install pyserial).
@@ -45,6 +49,15 @@ import serial.tools.list_ports
 VID, PID = 0x1209, 0x0001
 PROMPT = b"ic705> "
 NET_PORT = 7050                         # APP.BIN's command line over Wi-Fi (src/wifi/netcon.c)
+
+# What the radio's put takes (src/include/board.h, src/remote/transfer.c):
+# a BOOT.BIN or APP.BIN is checked against where it must end; one bigger
+# than the staging area is refused by a radio whose "info" lacks STREAMS
+# (built before 2026-12-17), which checked them in RAM only
+APP_MIN, APP_MAX, BOOT_MAX = 0x20010200, 0x20700000, 0x20800000
+STAGE_MAX = 0x209C0000 - 0x20840000     # 1572864
+STREAMS = "put: big BOOT.BIN, APP.BIN streamed"
+PROGRAMS = {"BOOT.BIN": BOOT_MAX, "APP.BIN": APP_MAX}
 
 
 def find_port(wait):
@@ -146,6 +159,59 @@ class Radio:
         print("%s: %s (%.1f s)" % (name, out, time.time() - start))
         if not out.startswith("ok "):
             sys.exit(1)
+
+
+def good_name(name):
+    """An 8.3 name of letters, digits, _ and - (transfer.c good_name)."""
+    base, dot, ext = name.partition(".")
+    ok = all(c.isascii() and (c.isalnum() or c in "_-") for c in base + ext)
+    return ok and 1 <= len(base) <= 8 and (not dot or 1 <= len(ext) <= 3)
+
+
+def check_program(data, limit):
+    """What is wrong with @data as a program (tools/mkboot.py) that must
+    end below @limit, as the radio checks it (card.c check_header); None
+    if nothing."""
+    if len(data) < 512 + 4:
+        return "too short"
+    magic, version, load, size, entry, image_crc, header_crc = struct.unpack_from("<8s6I", data)
+    if magic != b"IC705SDB":
+        return "no IC705SDB header (mkboot.py)"
+    if version != 1 or zlib.crc32(data[:28]) != header_crc:
+        return "header damaged"
+    if size != len(data) - 512:
+        return "size differs from the header"
+    if (load & 511 or load < APP_MIN or load > limit or size > limit - load
+            or entry < load or entry >= load + size or entry & 3):
+        return "load address out of range"
+    if zlib.crc32(data[512:]) != image_crc:
+        return "image CRC wrong"
+    return None
+
+
+def check_files(files, streams):
+    """What would make the radio refuse any of @files ((path, NAME) pairs),
+    before one is sent; @streams: its put takes a BOOT.BIN or APP.BIN
+    bigger than the staging area. A list of problems, empty if none."""
+    problems = []
+    for path, name in files:
+        try:
+            data = open(path, "rb").read()
+        except OSError as e:
+            problems.append("%s: %s" % (path, e.strerror or e))
+            continue
+        if not good_name(name):
+            problems.append("%s: not an 8.3 name of letters, digits, _ and -" % name)
+        elif name in PROGRAMS:
+            why = check_program(data, PROGRAMS[name])
+            if why:
+                problems.append("%s (%s): %s" % (name, path, why))
+            elif len(data) > STAGE_MAX and not streams:
+                problems.append("%s: %d bytes; the BOOT.BIN and APP.BIN running take at most %d "
+                                "over the console: copy the new BOOT.BIN and APP.BIN to \\IC-705 "
+                                "with a card reader once (after that they take any size)"
+                                % (name, len(data), STAGE_MAX))
+    return problems
 
 
 def png(path, w, h, rgb565):
@@ -298,15 +364,31 @@ def args():
     return a
 
 
+def put_all(r, specs):
+    """FILE or FILE=NAME each to \\IC-705, all checked first: none is sent
+    if the radio would refuse any."""
+    files = []
+    for f in specs:
+        path, _, name = f.partition("=")
+        files.append((path, (name or os.path.basename(path)).upper()))
+    if not files:
+        return
+    problems = check_files(files, STREAMS in r.command("info"))
+    if problems:
+        for p in problems:
+            print(p, file=sys.stderr)
+        sys.exit("nothing sent: the card is as it was")
+    for path, name in files:
+        r.put(path, name)
+
+
 def run(a):
     sys.stdout.reconfigure(errors="replace")    # whatever the radio sends
     r = Radio(a.port or find_port(a.wait))
     if a.port.startswith("socket://") and a.password is not None:
         r.login(a.password)
     r.sync()
-    for f in a.files:
-        path, _, name = f.partition("=")
-        r.put(path, (name or os.path.basename(path)).upper())
+    put_all(r, a.files)
     for spec in a.load:
         load(r, spec)
     if a.ls:

@@ -221,10 +221,14 @@ python3 tools/ic705_update.py --cmd "md fcff770c 1" --cmd info   # any command
 ```
 
 A file reaches the card only if its CRC-32 is right, and `BOOT.BIN` and
-`APP.BIN` only with a valid header. On the radio an 8 KB file takes 0.2 s,
-the screen 0.7 s, and the port is back 4 s after `boot`. With
-`--port socket://127.0.0.1:4520` the tool talks to the emulator
-(`ic705_emu.py --usb 4520`).
+`APP.BIN` only with a valid header. The tool checks every file before it
+sends any (the name; `BOOT.BIN` and `APP.BIN` their header and CRC, and
+their size against what the radio takes: a `BOOT.BIN` or `APP.BIN` built
+before 2026-12-17 takes at most 1.5 MB of either, so the first update past
+that goes by card reader), so that a refusal leaves the card as it was.
+On the radio an 8 KB file takes 0.2 s, the screen 0.7 s, and the port is
+back 4 s after `boot`. With `--port socket://127.0.0.1:4520` the tool
+talks to the emulator (`ic705_emu.py --usb 4520`).
 
 ## Commands
 
@@ -233,7 +237,7 @@ Any terminal program works too; `help` lists them:
 | Command | |
 |---|---|
 | `help` | this list |
-| `info` | version, USB counters, when the host came, the card |
+| `info` | version, USB counters, when the host came, the card, `put: big BOOT.BIN, APP.BIN streamed` (what `ic705_update.py` asks) |
 | `echo TEXT` | print `TEXT` |
 | `ls` | the files in `\IC-705` |
 | `put NAME SIZE CRC [DATE TIME]` | `SIZE` bytes after `ready` to `\IC-705\NAME`, CRC-32 in hex; over 1.5 MB (the staging area) the file goes to the card a megabyte at a time as it arrives, to clusters that become the file only if the CRC is right (`fat_stream_*`); a big `BOOT.BIN` or `APP.BIN` is checked as it arrives (its header in the first megabyte, its image CRC piece by piece) and replaces the old one, in one directory-sector write, only if all is right |

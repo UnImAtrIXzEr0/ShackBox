@@ -204,6 +204,8 @@ test:
 	[ $$s -le 1 ] || echo "test_make_release: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_eeprom_backup.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_eeprom_backup: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_ic705_update.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_ic705_update: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/mktz.py --check; s=$$?; \
 	[ $$s -le 1 ] || echo "mktz: stopped (status $$s), 1 checks, 1 failed"; \
 	} | awk '{ print } / checks, / { n += $$(NF-3); m += $$(NF-1) } \
