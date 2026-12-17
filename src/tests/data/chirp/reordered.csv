@@ -1,0 +1,6 @@
+Location,Mode,"Frequency",Extra Column,Name
+20,USB,3.573000,ignored,"FT8, 80M"
+21,,146.580000,x,"Say ""hi"""
+22,AM,0.540000,,  MW LOW  
+"23",FM,"433.500000",,UHF
+24,WFM,98.000000,,"A NAME LONGER THAN SIXTEEN"

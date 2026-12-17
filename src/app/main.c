@@ -51,6 +51,7 @@
 #include "call_rx.h"
 #include "ids.h"
 #include "call_log.h"
+#include "chirp_file.h"
 #include "memory.h"
 #include "mpad.h"
 #include "rpt_file.h"
@@ -600,6 +601,7 @@ static void card_poll(void)
     call_log_poll();
     wifi_file_poll();
     memory_poll();
+    chirp_file_poll();                  /* MENU > MEMORY: CHIRP.CSV IMPORT and EXPORT, when asked */
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */
     dtmf_poll();

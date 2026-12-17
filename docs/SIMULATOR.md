@@ -50,6 +50,10 @@ named) or a shot could not be written.
 DIGITAL, FT8, DMM (and back to DIGITAL on its row), CLOCK, SET, SET >
 Display and SET > Time Set.
 
+`sim/scripts/chirp.txt` works MENU > MEMORY's CHIRP panel: IMPORT of
+`sim/card/IC-705/CHIRP.CSV` (its confirm and summary), then EXPORT, which
+asks before it replaces the file (docs/CHIRP.md).
+
 `sim/scripts/filters.txt` works the FILTER popup (presets, SHAPE), the
 PBT dial and the filter chip in USB, AM and FM; `python3
 tools/test_sim_filters.py` runs it and checks the console's `filter`
