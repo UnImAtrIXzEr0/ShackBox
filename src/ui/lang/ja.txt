@@ -1396,6 +1396,18 @@ SAT_DOWN_DOPPLER_HZ=ダウン %s  ドップラー %+d Hz
 SAT_TRACK_RECEIVER_SET_TO=追尾: 受信を %s に設定
 SAT_PLACE_FROM_THE_GRID=位置はグリッドから (GPS未測位): 時刻は概算
 SAT_SEARCHING_OF=検索中 %d / %d
+SAT_READING=%s を読み込み中
+SAT_NO_FILE=カードに %s がありません
+SAT_TOO_LONG=%s か %s が長すぎます (48 kB / 8 kB) または読めません
+SAT_NO_USABLE_SETS=%s に使える軌道要素がありません (または %s に記載なし)
+SAT_NO_DOWNLINK_LISTED=%s にダウンリンクの記載がありません
+SAT_ELEMENTS_A_WEEK_OLD=軌道要素が1週間以上前: 新しい %s を入手
+SAT_ELEMENTS_30_DAYS_OLD=軌道要素が30日以上前: パス予報は不確か
+SAT_ELEMENTS_AHEAD=軌道要素の日付が時計より先: 時刻を確認
+SAT_NO_POSITION=この衛星の軌道要素では位置が出ません (落下?)
+SAT_TRACK_NO_DOWNLINK=TRACK: %s にこの衛星のダウンリンクなし
+SAT_TRACK_WAITING=TRACK: パスを待っています
+SAT_TRACK_OUT_OF_BAND=TRACK: ダウンリンクが受信範囲外です
 
 # src/app/pota_ui.c
 POTA_SPOT_GONE=スポットがリストから消えました: もう一度タッチ
