@@ -1,4 +1,4 @@
-//! SGP4 orbit propagation (near-earth).
+//! SGP4/SDP4 orbit propagation.
 //!
 //! Written from the published model: Hoots and Roehrich, "Models for
 //! Propagation of NORAD Element Sets", Spacetrack Report #3 (1980), with the
@@ -11,11 +11,13 @@
 //! SDP4 ([`crate::deep`]): lunar and solar perturbations and the 12- and
 //! 24-hour resonances (geostationary, Molniya, high elliptical).
 //!
-//! Everything is `f64`. `f32` (about 7 significant digits) would quantise a
-//! 7000 km position to about 0.5 m and the minutes-since-epoch to about a
-//! second after a few days, and the many differences of nearly equal terms
-//! in the model lose more; Doppler at 435 MHz needs range rate to a few m/s.
-//! The Cortex-A9's VFPv3 does doubles in hardware, so the cost is small.
+//! Everything is `f64`. With `f32` (24-bit mantissa): a day count since
+//! 1970 (about 20,000) would step in 2.4e-3 days, over three minutes; even
+//! minutes since the epoch would step in about 0.04 s a few days out (0.3
+//! km of ISS travel); a 7000 km position would step in about 0.4 m; and
+//! the model's many differences of nearly equal terms lose more digits on
+//! top. Doppler at 435 MHz needs range rate to a few m/s. The Cortex-A9's
+//! VFPv3 does doubles in hardware, so `f64` costs little there.
 //!
 //! Output is in the TEME frame (true equator, mean equinox of date), km and
 //! km/s, as the model defines.
