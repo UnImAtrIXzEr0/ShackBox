@@ -126,7 +126,7 @@ ARM API (`drivers/radio.h`): `radio_tx_audio_source(src)`
 ## Bench checks before `TX_AUDIO_ARM_ENABLED` = 1
 
 From the SSB transmit-path research (`docs/SSB_TX_PATH.md` in
-open705-modes, section 4). Into a dummy load, RF POWER 10 % or less, an
+shackbox-modes, section 4). Into a dummy load, RF POWER 10 % or less, an
 attenuator to an SDR. The SWR, power and duty-cycle checks of the transmit
 safety notes apply to every step. Record band, RF POWER, source and level
 for each result.

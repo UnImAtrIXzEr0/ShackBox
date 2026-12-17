@@ -12,7 +12,7 @@
  * - the card's file for a message: its name (B1B2B3B4.TXT, a letter
  *   added if that is taken) and its text.
  *
- * The decoder (open705-modes, include/shackbox_navtex.h) gives a message's
+ * The decoder (shackbox-modes, include/shackbox_navtex.h) gives a message's
  * text with LF line ends, '*' for characters it lost, and only once the
  * header ZCZC B1B2B3B4 came in whole. */
 #ifndef NAVTEX_MSG_H

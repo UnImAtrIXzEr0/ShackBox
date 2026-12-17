@@ -1,4 +1,4 @@
-/* The packet BBS (bbs.c): open705-modes' personal mailbox on an AX.25
+/* The packet BBS (bbs.c): shackbox-modes' personal mailbox on an AX.25
  * link (include/shackbox_bbs.h), receive side only for now.
  *
  * Nothing runs until the BBS page (bbs_ui.h) is first opened: no memory,

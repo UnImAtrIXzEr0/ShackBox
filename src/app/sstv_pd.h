@@ -4,7 +4,7 @@
  * laid out as its sync and its scans, the sync tracked, the scans read
  * against it. Integers only, no allocation, no FreeRTOS: the host tests
  * run it (tests/test_sstv_pd.c, tests/test_sstv_modes.c). Martin M1/M2
- * stay with open705-modes' decoder (shackbox_sstv.h); sstv_rx.c feeds both
+ * stay with shackbox-modes' decoder (shackbox_sstv.h); sstv_rx.c feeds both
  * and lets one picture in at a time. (The file keeps its first mode
  * family's name.)
  *
@@ -64,7 +64,7 @@
  * mean over its part of the scan) and lines * 320 / width rows tall
  * (PD120: 320 x 248; Robot: 320 x 240), each row the mean of the source
  * rows it covers; the rest of SSTV's 256 rows stay as they were. Modes are
- * named by their VIS code, apart from open705-modes' 1 and 2 (Martin).
+ * named by their VIS code, apart from shackbox-modes' 1 and 2 (Martin).
  *
  * Checked only against our own encoders written from the same paper
  * (tests/test_sstv_pd.c, tests/test_sstv_modes.c): never against another

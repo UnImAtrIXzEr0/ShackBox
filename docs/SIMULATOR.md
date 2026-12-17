@@ -121,7 +121,7 @@ Made up (`src/sim/`):
 | FreeRTOS: one thread, the tasks as coroutines, run to their next wait; the heap counted (576 kB, as on the radio) | `sim_rtos.c`, `include/` |
 | the radio (`drivers/radio.c`): requests done at once, no DSP; the band scope's noise and stations at fixed frequencies (`stations[]`), the S-meter from them | `fake_radio.c` |
 | the GPS (a 3D fix, 9 satellites, the time from `utc`), the sub-CPU (an E radio, see `sub`), Bluetooth on, Wi-Fi off (a scan finds three made-up networks), USB connected, 7.8 V, the backlight | `fake_hw.c` |
-| the decoders (open705-modes): FT8 / FT4 decodes each slot (`ft8_heard[]`), WSPR spots (`wspr_heard[]`), APRS stations about the GPS's position (`aprs_heard[]`), CW and RTTY text; the mode detector's answer from the script's `detect`; the receive audio is noise with the FT8 stations' tones, for the waterfalls | `fake_modes.c` |
+| the decoders (shackbox-modes): FT8 / FT4 decodes each slot (`ft8_heard[]`), WSPR spots (`wspr_heard[]`), APRS stations about the GPS's position (`aprs_heard[]`), CW and RTTY text; the mode detector's answer from the script's `detect`; the receive audio is noise with the FT8 stations' tones, for the waterfalls | `fake_modes.c` |
 | the card: `sim/card/` copied onto a FAT32 image in memory at each start | `sim_main.c` |
 
 The callsigns in the canned data are made up, apart from W1AW.
@@ -148,7 +148,7 @@ The callsigns in the canned data are made up, apart from W1AW.
   `src/sim/fake_modes.c`, not the real one); BBS has no connections.
   SSTV receives nothing from the made-up audio, but its PD, Scottie and
   Robot modes (our own receiver, `app/sstv_pd.c`) decode a recording
-  played with `audio FILE`; Martin M1/M2 (open705-modes) do not, as the
+  played with `audio FILE`; Martin M1/M2 (shackbox-modes) do not, as the
   simulator has a stand-in for that library.
 - Wi-Fi never connects; the web page and the network console are not
   there.

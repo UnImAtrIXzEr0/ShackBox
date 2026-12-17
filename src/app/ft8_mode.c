@@ -1,5 +1,5 @@
-/* FT8 as an Open705 digital mode, transmit only: open705-modes' Rust
- * transmitter in a struct dv_mode (from open705-modes'
+/* FT8 as an Open705 digital mode, transmit only: shackbox-modes' Rust
+ * transmitter in a struct dv_mode (from shackbox-modes'
  * crates/shackbox-ffi/c/ft8_mode.c, MIT), run by the voc task while
  * ft8_tx.c keys for FT8 (voc_cmd.c mode_of). Receive does not come this
  * way: it needs the SSB audio (ft8_rx.c), not the discriminator. */

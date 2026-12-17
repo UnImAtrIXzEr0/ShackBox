@@ -1,5 +1,5 @@
 /* SSTV receive (sstv_rx.c): Martin M1 and M2 pictures from the receive
- * audio, decoded by open705-modes' SSTV decoder (include/shackbox_sstv.h,
+ * audio, decoded by shackbox-modes' SSTV decoder (include/shackbox_sstv.h,
  * linked from libshackbox_modes.a), and the PD modes (PD50, PD90, PD120,
  * PD160, PD180, PD240, PD290), Scottie S1, S2, DX and Robot 36, 72 by our
  * own (sstv_pd.h), and kept on the card. Both hear the audio until one

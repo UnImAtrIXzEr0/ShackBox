@@ -1,7 +1,7 @@
 /* The NAVTEX receive page (navtex_ui.c), for MENU's DIGITAL list. While it
  * is open the radio decodes NAVTEX (SITOR-B: CCIR 476 FEC, 100 baud,
  * 170 Hz shift; ITU-R M.476-5, M.540-2) from the receive audio (dig_rx.h,
- * open705-modes' decoder) and the live text runs along under a waterfall
+ * shackbox-modes' decoder) and the live text runs along under a waterfall
  * of 0 to 1.5 kHz with the two tones marked.
  *
  * Keys:

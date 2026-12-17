@@ -1,7 +1,7 @@
 /* APRS receive on the radio (aprs_rx.c), receive only: the receive audio
  * (the DSP's 16 kHz remote-audio feed, as FT8's: what the speaker gets
  * before its volume, squelched) taken to 24 kHz (aprs_view.h) and decoded
- * by open705-modes' AFSK 1200 modem, HDLC, AX.25 and APRS parser
+ * by shackbox-modes' AFSK 1200 modem, HDLC, AX.25 and APRS parser
  * (include/shackbox_aprs.h, linked from libshackbox_modes.a) in a task of
  * its own, "aprs", one over the idle task. In FM the speaker's audio is
  * the discriminator de-emphasized: the modem's per-tone AGC takes the

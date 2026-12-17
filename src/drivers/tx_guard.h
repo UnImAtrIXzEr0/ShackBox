@@ -1,7 +1,7 @@
 /* Transmit safeguards (tx_guard.c): the decisions only, no hardware, so
  * they run under the host tests (tests/test_tx_guard.c). radio.c asks
  * before it keys and while it transmits, and does what the answer says.
- * docs/TX_SAFETY.md (open705-modes) is the audit this follows.
+ * docs/TX_SAFETY.md (shackbox-modes) is the audit this follows.
  *
  * Who calls what:
  *   the radio task (radio.c tx_poll)    tx_guard_may_key, before keying;
@@ -15,7 +15,7 @@
  * docs/TX_WATCHDOG.md (this tree) is the automatic-transmit audit.
  *
  * The band plan is a programmer's reading of 47 CFR 97.301 and 97.303
- * (eCFR, 2026-12-01; open705-modes docs/PART97.md), NOT legal advice and
+ * (eCFR, 2026-12-01; shackbox-modes docs/PART97.md), NOT legal advice and
  * not checked by anyone licensed to give it. It knows nothing of the
  * operator's licence class or of the band segments by emission
  * (97.305): it only keeps the whole emission inside a US amateur

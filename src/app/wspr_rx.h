@@ -1,7 +1,7 @@
 /* WSPR receive on the radio (wspr_rx.c): the receive audio (the DSP's
  * 16 kHz remote-audio feed, as FT8's) cut into two-minute UTC slots from
  * each even minute, converted to 12 kHz (wspr_slot.c) and decoded at the
- * slot's end by open705-modes' WSPR receiver (include/shackbox_wsprrx.h,
+ * slot's end by shackbox-modes' WSPR receiver (include/shackbox_wsprrx.h,
  * MIT, libshackbox_modes.a) in a task of its own, "wspr", one over the idle
  * task, made when the page opens; turned off, it ends (its 40 kB of stack
  * back to the heap) once the decoder's area is let go.

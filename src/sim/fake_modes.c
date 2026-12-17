@@ -1,4 +1,4 @@
-/* The screen simulator's decoders (docs/SIMULATOR.md): open705-modes'
+/* The screen simulator's decoders (docs/SIMULATOR.md): shackbox-modes'
  * functions (include/open705_*.h), with canned answers. The app's tasks
  * run as on the radio (sim_rtos.c) and call these, so the pages show
  * what they would: FT8 / FT4 decodes each slot, WSPR spots and MarsChat

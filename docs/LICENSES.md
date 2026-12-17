@@ -202,9 +202,9 @@ linking exception and is not linked into DSPPROG.BIN today.
    sources' headers name them. Check against upstream and add the
    GPG key line mbelib's notice has, if any.
 4. **Which Rust library is linked.** `src/Makefile` links
-   `~/open705-modes` (`libshackbox_modes.a`, no VARA crate) by default;
-   `shackbox-modes` is the one audited and listed. Both are MIT with the
-   same contents apart from VARA; build the release against the one meant.
+   `~/shackbox-modes` (`libshackbox_modes.a`) by default (`SBX_MODES_LIB`
+   for another checkout); `shackbox-modes` is the one audited and listed.
+   Build the release against the one meant.
 5. **The library's copyright line** names a person (its `LICENSE`).
    `THIRD_PARTY_NOTICES.txt` repeats it, as the MIT licence asks. If the
    project wants "The ShackBox authors" there instead, change the library's

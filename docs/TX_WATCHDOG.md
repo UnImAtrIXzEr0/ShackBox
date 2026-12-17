@@ -38,7 +38,7 @@ Automatic paths (keyed with no one at the PTT):
 
 | Path | File:function | Trigger | Try limit (no reply) | Key-down max | Locked today | SWR / TOT / heartbeat |
 |---|---|---|---|---|---|---|
-| FT8 auto-sequence | app/ft8_tx.c `ft8_tx_poll` → `radio_tx_ask(14, TXG_SRC_FT8)`; sequencer in the ft8 task | slot timer, after the operator's CQ or answer | 5 sends without a reply (tx_guard), CQ 5 times (ft8_tx.c), the sequencer's own repeat limit (open705-modes, not re-checked here) | 14 s (ft8_tx.c, radio.c), 16 s (tx_guard) | yes: `ft8 unlock` on the console, not saved | yes / yes / yes |
+| FT8 auto-sequence | app/ft8_tx.c `ft8_tx_poll` → `radio_tx_ask(14, TXG_SRC_FT8)`; sequencer in the ft8 task | slot timer, after the operator's CQ or answer | 5 sends without a reply (tx_guard), CQ 5 times (ft8_tx.c), the sequencer's own repeat limit (shackbox-modes, not re-checked here) | 14 s (ft8_tx.c, radio.c), 16 s (tx_guard) | yes: `ft8 unlock` on the console, not saved | yes / yes / yes |
 | WSPR beacon | not in the firmware (wspr_rx.c receives only) | — | 5 transmissions without an operator touch (rule ready) | 120 s (rule ready) | no code | would go through tx_poll |
 | APRS beacon, SmartBeaconing | not in the firmware (aprs_rx.c receives only; the library's `sbx_aprs_send_*` is never called) | — | 10 beacons without an operator touch (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
 | APRS digipeater | not in the firmware | — | per-hour budget 30 (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |

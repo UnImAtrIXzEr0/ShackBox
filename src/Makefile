@@ -105,7 +105,7 @@ $(OUT)/$(1): $(2) $(3)
 	$(MKBOOT) $$(basename $$@).raw $$@ --load $(4)
 endef
 $(eval $(call image,BOOT.BIN,$(call objs,$(BOOT_SRC)),boot/link.ld,0x20700000))
-# open705-modes (MIT; docs/INTEGRATION.md there): FT8 and APRS receive, built
+# shackbox-modes (MIT; docs/INTEGRATION.md there): FT8 and APRS receive, built
 # hard-float with integers and pointers only across, so the softfp
 # objects here link with it once ld is told not to mind the tag
 SBX_MODES_LIB ?= $(HOME)/shackbox-modes/target/armv7a-none-eabihf/release/libshackbox_modes.a

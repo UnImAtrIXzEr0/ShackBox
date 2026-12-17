@@ -46,7 +46,7 @@ static int clear_pending;               /* the task's: the picture to blank when
 static volatile int auto_save = 1;
 static int seconds[3];                  /* a picture of each mode (1, 2) takes: asked outside the callbacks */
 /* our modes' receiver (sstv_pd.h: PD, Scottie, Robot), the task's, from the heap with the
- * picture; it and open705-modes' Martin decoder hear the audio in turn:
+ * picture; it and shackbox-modes' Martin decoder hear the audio in turn:
  * while one has a picture coming the other is not fed */
 static struct sstv_pd *pd;
 static int martin_rx;                   /* the Martin decoder has a picture coming */

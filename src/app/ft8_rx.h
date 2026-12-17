@@ -1,7 +1,7 @@
 /* FT8 receive on the radio (ft8_rx.c): the receive audio (the DSP's 16 kHz
  * remote-audio feed, scope_rx.h) cut into 15 s UTC slots (FT4: 7.5 s
  * cycles, ft8_rx_set_ft4, shackbox_ft4.h) and decoded by
- * open705-modes' FT8 receiver (include/shackbox_ft8.h, linked from
+ * shackbox-modes' FT8 receiver (include/shackbox_ft8.h, linked from
  * libshackbox_modes.a) in a task of its own, "ft8", one over the idle task.
  *
  * The decoder's memory is the receivers' shared work area

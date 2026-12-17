@@ -281,7 +281,7 @@ static void ft8_task(void *arg)
             /* All rounds took 14 s a slot on the radio at the idle task's
              * priority, 7.3 s one level up [HW, 2026-12-15]: one round when
              * the last was slow, or a contact waits. FT4's round cost
-             * 0.4-0.5 of FT8's on a PC (open705-modes); not measured here. */
+             * 0.4-0.5 of FT8's on a PC (shackbox-modes); not measured here. */
             if (ft4)
                 n = fast ? sbx_ft4_finish_fast() : sbx_ft4_finish();
             else

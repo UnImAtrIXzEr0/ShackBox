@@ -72,7 +72,7 @@ struct bbs_tnc2 {
 };
 int bbs_tnc2_split(const char *t, int len, struct bbs_tnc2 *out);
 
-/* The band lock: the library's default list (open705-modes,
+/* The band lock: the library's default list (shackbox-modes,
  * crates/bbs/src/policy.rs DEFAULT_ALLOWED, edges included; 0 Hz, not
  * known, never allowed), copied here because linking the library's BBS
  * (sbx_bbs_allowed) takes about 35 kB of RAM (its state, 21.7 kB, and

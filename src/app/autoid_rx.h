@@ -2,7 +2,7 @@
  * labels (autoid.h): the receive audio (the DSP's 16 kHz remote-audio
  * feed, radio_audio_use RADIO_AUDIO_AUTOID) into a ring of its own
  * (autoid_rx_sample, from main.c's audio_sample), taken to 12 kHz
- * (sstv_pic.c's resampler) and given to open705-modes' detector
+ * (sstv_pic.c's resampler) and given to shackbox-modes' detector
  * (include/shackbox_detect.h, linked from libshackbox_modes.a) in a task of
  * its own, "autoid", one over the idle task, as "ft8" and "dig".
  *

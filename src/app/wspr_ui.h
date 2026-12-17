@@ -19,7 +19,7 @@
  * and the line under the list gives the station, frames and losses.
  * Punctuation and phrases show as {38} and {P2}: not decoded yet.
  *
- * No drift column: open705-modes' receiver does not measure drift. */
+ * No drift column: shackbox-modes' receiver does not measure drift. */
 #ifndef WSPR_UI_H
 #define WSPR_UI_H
 

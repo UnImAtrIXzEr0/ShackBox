@@ -1,6 +1,6 @@
 /* CW, RTTY, PSK and NAVTEX receive on the radio (dig_rx.c): the receive
  * audio (the DSP's 16 kHz remote-audio feed, radio_audio_use) taken to
- * 8 kHz (dig_half.c) and decoded by open705-modes' CW, RTTY or NAVTEX
+ * 8 kHz (dig_half.c) and decoded by shackbox-modes' CW, RTTY or NAVTEX
  * decoder (include/shackbox_cw.h, shackbox_rtty.h, shackbox_navtex.h, linked
  * from libshackbox_modes.a), or PSK31/PSK63 by psk_dec.c (the library's
  * crates/psk ported to C), in
