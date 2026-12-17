@@ -748,7 +748,7 @@ void wifi_file_poll(void)
                cfg.console ? "ON" : "OFF", cfg.console_pass, cfg.name,
                cfg.power_save ? "ON" : "OFF");
     taskEXIT_CRITICAL();
-    if ((r = fat_write(ic705_dir, WIFI_FILE, text, n, FILE_DATE, 0)))
+    if ((r = fat_done(fat_write(ic705_dir, WIFI_FILE, text, n, FILE_DATE, 0))))
         LOGW("%s not saved: %s", WIFI_FILE, error_name(r));
 }
 

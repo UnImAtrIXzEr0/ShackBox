@@ -235,7 +235,8 @@ static void dtmf_save(void)
         LOGW("%s: does not fit", DTMF_FILE);
         return;
     }
-    if ((r = fat_write(ic705_dir, DTMF_FILE, (const uint8_t *)dtmf_text, (uint32_t)n, DTMF_DATE, 0))) {
+    if ((r = fat_done(fat_write(ic705_dir, DTMF_FILE, (const uint8_t *)dtmf_text, (uint32_t)n,
+                                DTMF_DATE, 0)))) {
         LOGW("%s: %s", DTMF_FILE, error_name(r));
         taskENTER_CRITICAL();
         dtmf_unsaved = 1;               /* again in a while */

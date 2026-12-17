@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include "host.h"
 #include "../fs/fat.c"
+#include "fat_fail.h"
 #include "../app/memory.c"
 #include "../app/mpad.c"
 
@@ -188,6 +189,24 @@ static void test_card(void)
     memos_n = 5;
     mpad_load();
     CHECK_EQ(mpad_count(), 0);
+
+    /* a card error as the old file's clusters are given back: the file
+     * is written, so not "again in a while" */
+    mpad_write(7074000u, RADIO_USB);
+    CHECK(fail_freeing(ic705_dir, MPAD_FILE));
+    host_text_clear();
+    host_rtos_ticks += MPAD_SAVE_DELAY;
+    mpad_poll();
+    CHECK(host_card_failed());
+    CHECK(host_text_has("old space not freed; run a disk check"));
+    CHECK(!host_text_has(MPAD_FILE));
+    CHECK_EQ(mpad_unsaved, 0);
+    memos_n = 0;
+    mpad_load();
+    CHECK_EQ(mpad_count(), 1);
+    CHECK_EQ(mpad_get(0, &out), 1);
+    CHECK_EQ(out.hz, 7074000u);
+    host_card_fail_after(0, 0);
 }
 
 int main(void)

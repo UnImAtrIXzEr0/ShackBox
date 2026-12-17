@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include "host.h"
 #include "../fs/fat.c"
+#include "fat_fail.h"
 #include "../app/memory.c"
 
 static uint8_t image[16 << 20];
@@ -168,6 +169,23 @@ static void test_card(void)
     memset(chans, 0, sizeof chans);
     memory_load();
     CHECK_EQ(memory_get(4, &out), 0);
+
+    /* a card error as the old file's clusters are given back: the file
+     * is written, so not "again in a while" (and again, and again) */
+    memory_put(6, &c);
+    CHECK(fail_freeing(ic705_dir, MEM_FILE));
+    host_text_clear();
+    host_rtos_ticks += SAVE_DELAY;
+    memory_poll();
+    CHECK(host_card_failed());
+    CHECK(host_text_has("old space not freed; run a disk check"));
+    CHECK(!host_text_has(MEM_FILE));
+    CHECK_EQ(unsaved, 0);
+    memset(chans, 0, sizeof chans);
+    memory_load();
+    CHECK_EQ(memory_get(6, &out), 1);
+    CHECK_EQ(out.hz, 162550000u);
+    host_card_fail_after(0, 0);
 }
 
 int main(void)

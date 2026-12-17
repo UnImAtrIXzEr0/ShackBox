@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include "host.h"
 #include "../fs/fat.c"
+#include "fat_fail.h"
 #include "../app/dtmf.c"
 
 static uint8_t image[16 << 20];
@@ -214,6 +215,23 @@ static void test_card(void)
     CHECK_STR(c, "");
     CHECK_EQ(dtmf_get(9, c), 1);
     CHECK_STR(c, "#*");
+
+    /* a card error as the old file's clusters are given back: the file
+     * is written, so not "again in a while" */
+    dtmf_set(5, "55");
+    CHECK(fail_freeing(ic705_dir, DTMF_FILE));
+    host_text_clear();
+    host_rtos_ticks += DTMF_SAVE_DELAY;
+    dtmf_poll();
+    CHECK(host_card_failed());
+    CHECK(host_text_has("old space not freed; run a disk check"));
+    CHECK(!host_text_has(DTMF_FILE));
+    CHECK_EQ(dtmf_unsaved, 0);
+    memset(codes, 0, sizeof codes);
+    dtmf_load();
+    CHECK_EQ(dtmf_get(5, c), 1);
+    CHECK_STR(c, "55");
+    host_card_fail_after(0, 0);
 }
 
 int main(void)
