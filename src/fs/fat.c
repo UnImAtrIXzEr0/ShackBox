@@ -116,15 +116,19 @@ const char *fat_type(void)
     return v.fat32 ? "FAT32" : "FAT16";
 }
 
-/* The cluster after @c, or 0 at the end of the chain (or on an error). */
-static uint32_t next(uint32_t c)
+/* *@n: the cluster after @c, or 0 at the end of the chain; 0 or a card
+ * error (not taken as the end: a directory or file would look shorter) */
+static int next(uint32_t c, uint32_t *n)
 {
-    uint32_t off = c * (v.fat32 ? 4 : 2), n;
+    uint32_t off = c * (v.fat32 ? 4 : 2), x;
+    int r;
 
-    if (read_sector(v.fat_lba + off / 512))
-        return 0;
-    n = v.fat32 ? le32(sec + off % 512) & 0x0FFFFFFFu : le16(sec + off % 512);
-    return n >= 2 && n < v.clusters + 2 ? n : 0;
+    *n = 0;
+    if ((r = read_sector(v.fat_lba + off / 512)))
+        return r;
+    x = v.fat32 ? le32(sec + off % 512) & 0x0FFFFFFFu : le16(sec + off % 512);
+    *n = x >= 2 && x < v.clusters + 2 ? x : 0;
+    return 0;
 }
 
 static uint32_t cluster_lba(uint32_t c)
@@ -150,7 +154,8 @@ static int walk(uint32_t dir, int (*fn)(const uint8_t *e, void *ctx), void *ctx)
                 return 0;
             lba = cluster_lba(cluster);
             left = v.spc;
-            cluster = next(cluster);
+            if ((r = next(cluster, &cluster)))
+                return r;
         }
         if ((r = read_sector(lba)))
             return r;
@@ -228,6 +233,7 @@ int fat_find_in(uint32_t dir, const char *name, int want_dir, uint32_t *cluster,
 int fat_map(uint32_t cluster, uint32_t size, uint32_t *lba, int max, uint32_t *spc)
 {
     uint32_t n = (size + v.spc * 512 - 1) / (v.spc * 512);
+    int r;
 
     if (!size)
         return E_EMPTY;
@@ -237,8 +243,8 @@ int fat_map(uint32_t cluster, uint32_t size, uint32_t *lba, int max, uint32_t *s
         if (cluster < 2)
             return E_CHAIN;
         lba[i] = cluster_lba(cluster);
-        if (i + 1 < n)
-            cluster = next(cluster);
+        if (i + 1 < n && (r = next(cluster, &cluster)))
+            return r;
     }
     *spc = v.spc;
     return (int)n;
@@ -259,7 +265,11 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
         if (cluster < 2)
             return E_CHAIN;
         /* one transfer for a run of consecutive clusters */
-        while (n * v.spc < sectors && (nx = next(cluster)) == cluster + 1) {
+        while (n * v.spc < sectors) {
+            if ((r = next(cluster, &nx)))
+                return r;
+            if (nx != cluster + 1)
+                break;
             cluster = nx;
             n++;
         }
@@ -268,8 +278,8 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
             return r;
         dest += count * 512;
         sectors -= count;
-        if (sectors)
-            cluster = next(cluster);
+        if (sectors && (r = next(cluster, &cluster)))
+            return r;
     }
     return 0;
 }
@@ -490,7 +500,8 @@ static int dir_slot(uint32_t dir, const char *n83, uint32_t *lba_out, int *index
                 break;
             lba = cluster_lba(cluster);
             left = v.spc;
-            cluster = next(cluster);
+            if ((r = next(cluster, &cluster)))
+                return r;
         }
         if ((r = read_sector(lba)))
             return r;
@@ -680,9 +691,12 @@ int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, 
         uint32_t k = size ? (size - 1) / bytes : 0;
 
         cur = first;
-        for (uint32_t i = 0; i < k; i++)
-            if (!(cur = next(cur)))
+        for (uint32_t i = 0; i < k; i++) {
+            if ((r = next(cur, &cur)))
+                return r;
+            if (!cur)
                 return E_CHAIN;
+        }
         old_last = cur;
     }
     for (pos = size; done < n;) {
@@ -732,9 +746,9 @@ int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, 
 fail:
     if (grew) {                         /* the clusters added: back */
         if (old_last) {
-            uint32_t added = next(old_last);
+            uint32_t added;
 
-            if (added)
+            if (!next(old_last, &added) && added)
                 free_chain(added);
             fat_set(old_last, eoc());
         } else if (first) {
@@ -793,8 +807,8 @@ int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint
     int index, found, r;
     uint8_t *e;
 
-    if (!fat_find_in(dir, name, 1, cluster, &size))
-        return 0;                       /* there already */
+    if ((r = fat_find_in(dir, name, 1, cluster, &size)) != E_NOFILE)
+        return r;                       /* there already (0), or a card error */
     name83(name, n83);
     if ((r = dir_slot(dir, n83, &lba, &index, &found)))
         return r;
