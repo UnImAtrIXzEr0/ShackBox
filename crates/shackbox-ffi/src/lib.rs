@@ -34,6 +34,7 @@ pub mod webmap_if;
 pub mod detect_if;
 pub mod digi_if;
 pub mod log_if;
+pub mod emergency_if;
 pub mod map_if;
 pub mod rxmode_if;
 pub mod wsprrx_if;
@@ -516,6 +517,7 @@ mod abi_guard {
             include_str!("digi_if.rs"),
             include_str!("log_if.rs"),
             include_str!("contest_if.rs"),
+            include_str!("emergency_if.rs"),
             include_str!("map_if.rs"),
             include_str!("rxmode_if.rs"),
             include_str!("wsprrx_if.rs"),
@@ -570,6 +572,7 @@ mod abi_guard {
             include_str!("../include/shackbox_digi.h"),
             include_str!("../include/shackbox_log.h"),
             include_str!("../include/shackbox_contest.h"),
+            include_str!("../include/shackbox_emergency.h"),
             include_str!("../include/shackbox_map.h"),
             include_str!("../include/shackbox_rxmode.h"),
             include_str!("../include/shackbox_wsprrx.h"),
