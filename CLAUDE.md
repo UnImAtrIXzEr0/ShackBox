@@ -599,6 +599,12 @@ Build beta2-next only against the pinned library /root/sbx-pin (0d47b04):
 crates, about 26 KB more RAM).
 Cloud branches merged to master 2026-12-17: cloud/psk, cloud/sat,
 cloud/sstv-modes (573 tests, 0 failed; clippy, ARM, C tests clean).
+Then (14:xx ET): cloud/contest, emergency, il2p, olivia, skimmer, wefax
+(760 tests, 0 failed, 21 ignored; clippy, ARM build, C tests clean).
+HELD: cloud/jt65 (tests pair W1BAW with grid FN41; docs/cloud/jt65.md lists
+real third-party calls from the WSJT samples; use N0CALL and made-up calls,
+then it can merge). To do: the skimmer's speed fix (3cfdd7db) has no test
+that fails without it.
 shackbox.app: certificate approved 10:12, HTTPS enforced.
 
 - Fix: the console's `log all` gets no answer after the radio has run a
