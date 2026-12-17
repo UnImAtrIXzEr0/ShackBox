@@ -66,6 +66,7 @@
 #include "pic.h"
 #include "sstv_rx.h"
 #include "navtex_rx.h"
+#include "acars_rx.h"
 #include "fox_card.h"
 #include "eebackup.h"
 #include "call_ui.h"
@@ -358,6 +359,7 @@ static void audio_sample(int16_t s)
     wspr_rx_sample(s);
     autoid_rx_sample(s);                /* the scope's mode labels (SET > Function) */
     replay_sample(s);                   /* instant replay's store (SET > Function), while ON */
+    acars_rx_sample(s);                 /* MENU > DIGITAL > ACARS (nothing until opened) */
 }
 
 static void info(void)
@@ -613,6 +615,7 @@ static void card_poll(void)
     bbs_card_poll();                    /* MENU > DIGITAL > BBS: its mail (nothing until opened) */
     sstv_rx_poll();                     /* MENU > DIGITAL > SSTV: pictures to and from the card */
     navtex_rx_poll();                   /* MENU > DIGITAL > NAVTEX: messages to the card */
+    acars_rx_poll();                    /* MENU > DIGITAL > ACARS: messages to the card */
     fox_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* MENU > DIGITAL > FOX: the track (nothing until opened) */
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
     dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */

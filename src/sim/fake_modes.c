@@ -3,12 +3,12 @@
  * run as on the radio (sim_rtos.c) and call these, so the pages show
  * what they would: FT8 / FT4 decodes each slot, WSPR spots and MarsChat
  * messages, APRS stations around the GPS's position, CW, RTTY and NAVTEX
- * text, and the mode detector the answer a script sets (sim_detect: the
+ * text, ACARS messages (made up), and the mode detector the answer a script sets (sim_detect: the
  * script's "detect" line; it does not look at the audio). Hellschreiber,
  * SSTV and transmitting give nothing.
  *
  * To change what is heard: the tables below (FT8_HEARD, WSPR_HEARD,
- * APRS_HEARD, CW_TEXT, RTTY_TEXT, NAVTEX_HEARD). The receive audio (sim_audio_sample)
+ * APRS_HEARD, CW_TEXT, RTTY_TEXT, NAVTEX_HEARD, ACARS_HEARD). The receive audio (sim_audio_sample)
  * is noise with the FT8 stations' tones in it, for the waterfalls. */
 #include <math.h>
 #include <string.h>
@@ -17,6 +17,7 @@
 #include "FreeRTOS.h"
 #include "gps.h"
 #include "radio.h"
+#include "shackbox_acars.h"
 #include "shackbox_aprs.h"
 #include "shackbox_audio.h"
 #include "shackbox_cw.h"
@@ -970,4 +971,101 @@ int16_t sim_audio_sample(uint32_t n, int utc_ms)
     }
     (void)n;
     return (int16_t)(s > 32767 ? 32767 : s < -32768 ? -32768 : s);
+}
+
+/* ------------------------------------------------------------ ACARS */
+
+/* made-up messages (registrations N0..., which no aircraft can have: an N
+ * number never starts with 0; flights XX..), a few seconds apart: the
+ * first with a position (labels H1 and 20), the fourth failing its BCS,
+ * the last long enough to page through in the reader */
+static const struct {
+    const char *reg, *flight, *label, *text;
+    char block;
+    int bcs_ok, pos_at;                 /* pos_at: where "N....." starts, -1 none */
+    int32_t lat, lon;
+} ACARS_HEARD[] = {
+    { "N0SBX1", "XX1234", "H1", "M01AXX1234POSN43312W123174,350,M42,2047,TEST", '3', 1, 13, 43312, -123174 },
+    { "N0SBX2", "XX0077", "5Z", "M02AXX0077/OUT 1523 FUEL 112 SAMPLE TEXT", '4', 1, -1, 0, 0 },
+    { "N0SBX3", "", "_d", "", 'A', 1, -1, 0, 0 },
+    { "N0SBX4", "XX0510", "H1", "M03AXX0510WEATHER REQ SAMPLE AIRPORT", '5', 0, -1, 0, 0 },
+    { "N0SBX5", "XX2001", "20", "M04AXX2001POSN51150E000200,FL370", '6', 1, 13, 51150, 200 },
+    { "N0SBX6", "XX0042", "H1", "M05AXX0042SAMPLE LONG MESSAGE\r\nLINE 2 OF A MADE-UP REPORT FOR THE SIMULATOR\r\n"
+      "LINE 3: WIND 270/45 TEMP -52 FUEL 18.4 ETA 1712\r\nLINE 4: NOTHING HERE IS REAL\r\nLINE 5\r\nLINE 6\r\n"
+      "LINE 7\r\nLINE 8\r\nLINE 9: THE READER PAGES DOWN ON A TOUCH\r\nLINE 10: END", '7', 1, -1, 0, 0 },
+};
+#define ACARS_N ((int)(sizeof ACARS_HEARD / sizeof ACARS_HEARD[0]))
+
+static uint32_t ac_next, ac_seq;
+static int ac_i, ac_on;
+
+int sbx_acars_init(int rate_hz)
+{
+    if (rate_hz != 12000)
+        return -1;
+    ac_i = 0;
+    ac_on = 1;
+    ac_next = sim_ms + 2000;
+    return 0;
+}
+
+void sbx_acars_push(const int16_t *x, int n)
+{
+}
+
+int sbx_acars_state(void)
+{
+    return ac_on && ac_i < ACARS_N && (int32_t)(sim_ms - ac_next) >= -400 ? SBX_ACARS_IN_BLOCK : 0;
+}
+
+void sbx_acars_flush(void)
+{
+}
+
+void sbx_acars_counts(struct sbx_acars_counts *out)
+{
+    memset(out, 0, sizeof *out);
+    for (int i = 0; i < ac_i; i++) {
+        out->syncs++;
+        if (ACARS_HEARD[i].bcs_ok)
+            out->good++;
+        else
+            out->failed++;
+    }
+}
+
+int sbx_acars_take(struct sbx_acars_msg *m, char *text, int cap)
+{
+    int n;
+
+    if (!ac_on || ac_i >= ACARS_N || (int32_t)(sim_ms - ac_next) < 0 || cap < 1)
+        return 0;
+    memset(m, 0, sizeof *m);
+    strcpy(m->reg, ACARS_HEARD[ac_i].reg);
+    m->addr[0] = '.';
+    strcpy(m->addr + 1, ACARS_HEARD[ac_i].reg);
+    strcpy(m->flight, ACARS_HEARD[ac_i].flight);
+    m->mode = '2';
+    m->label[0] = (uint8_t)ACARS_HEARD[ac_i].label[0];
+    m->label[1] = (uint8_t)ACARS_HEARD[ac_i].label[1];
+    m->block_id = (uint8_t)ACARS_HEARD[ac_i].block;
+    m->bcs_ok = (uint8_t)ACARS_HEARD[ac_i].bcs_ok;
+    m->complete = 1;
+    m->blocks = 1;
+    n = (int)strlen(ACARS_HEARD[ac_i].text);
+    m->text_len = (uint16_t)n;
+    if (n > cap - 1)
+        n = cap - 1;
+    memcpy(text, ACARS_HEARD[ac_i].text, (size_t)n);
+    text[n] = 0;
+    if (ACARS_HEARD[ac_i].pos_at >= 0) {
+        m->has_pos = 1;
+        m->pos_at = (uint16_t)ACARS_HEARD[ac_i].pos_at;
+        m->lat_mdeg = ACARS_HEARD[ac_i].lat;
+        m->lon_mdeg = ACARS_HEARD[ac_i].lon;
+    }
+    m->seq = ++ac_seq;
+    ac_i++;
+    ac_next = sim_ms + 2500;
+    return 1;
 }

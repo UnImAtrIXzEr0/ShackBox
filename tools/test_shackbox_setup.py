@@ -393,7 +393,9 @@ def main():
                    "IC-705/SAT/TLE.TXT": b"ISS", "IC-705/SAT/SATS.TXT": b"25544",
                    "SHACKBOX/RECORD/REC00001.WAV": b"RIFF", "SHACKBOX/SSTV/SSTV0001.BMP": b"BM",
                    "SHACKBOX/BBS/MSG00001.TXT": b"# mail", "SHACKBOX/PICTURE/RAW00001.BIN": b"raw",
-                   "SHACKBOX/NAVTEX/OA01.TXT": b"ZCZC OA01"}
+                   "SHACKBOX/NAVTEX/OA01.TXT": b"ZCZC OA01",
+                   "IC-705/ACARS/ACARS.TXT": b"N0SBX1", "SHACKBOX/ACARS/ACARS.TXT": b"N0SBX1",
+                   "SHACKBOX/ACARS/ACARS1.TXT": b"N0SBX2"}
         for rel, blob in private.items():
             write(card / rel, blob)
         stamps = {rel: os.stat(str(card / rel)).st_mtime_ns for rel in private}
