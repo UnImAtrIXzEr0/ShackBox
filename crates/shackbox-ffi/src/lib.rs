@@ -21,6 +21,7 @@ pub mod axsw_if;
 pub mod bbs_if;
 pub mod contest_if;
 pub mod cw_if;
+pub mod track_if;
 /// Tests that use the shared station table or the map window take this.
 #[cfg(test)]
 pub(crate) static SHARED: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -553,6 +554,7 @@ mod abi_guard {
             include_str!("bbs_if.rs"),
             include_str!("wspr_if.rs"),
             include_str!("ardop_if.rs"),
+            include_str!("track_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -613,6 +615,7 @@ mod abi_guard {
             include_str!("../include/shackbox_bbs.h"),
             include_str!("../include/shackbox_wspr.h"),
             include_str!("../include/shackbox_ardop.h"),
+            include_str!("../include/shackbox_track.h"),
         ];
         for line in hs
             .iter()
