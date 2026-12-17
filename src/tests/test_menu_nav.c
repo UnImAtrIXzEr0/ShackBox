@@ -49,6 +49,7 @@ static void back_to_where_it_came_from(void)
     }
     CHECK_EQ(menu_nav_back(P_DMM), P_DIGI);
     CHECK_EQ(menu_nav_back(P_SAT), P_DIGI);
+    CHECK_EQ(menu_nav_back(P_POTA), P_DIGI);
     CHECK_EQ(menu_nav_back(P_REF), P_FUNC);
     CHECK_EQ(menu_nav_back(P_DVMODE), P_DVM);
     {
@@ -100,7 +101,8 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_PSK), 3);          /* .. PSK's, after RTTY */
     CHECK_EQ(menu_nav_back_row(P_NAVTEX), 12);      /* ... NAVTEX's */
     CHECK_EQ(menu_nav_back(P_NAVTEX), P_DIGI);
-    CHECK_EQ(menu_nav_back_row(P_SAT), 13);         /* and SAT's, the last */
+    CHECK_EQ(menu_nav_back_row(P_SAT), 13);         /* and SAT's */
+    CHECK_EQ(menu_nav_back_row(P_POTA), 14);        /* and POTA's, the last */
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
     CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
     CHECK_EQ(menu_nav_back_row(P_MEM), -1);         /* to MENU: tiles, no row */
@@ -128,6 +130,8 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_NAVTEX), "NAVTEX");
     CHECK_STR(tr_id(menu_digi_modes[13].name), "SAT");
     CHECK_STR(menu_nav_name(P_SAT), "SAT");
+    CHECK_STR(tr_id(menu_digi_modes[14].name), "POTA");
+    CHECK_STR(menu_nav_name(P_POTA), "POTA");
 }
 
 /* SET > Function > TX Band Plan: narrowing to Japan's plan from the

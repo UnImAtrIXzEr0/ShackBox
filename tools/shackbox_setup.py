@@ -85,7 +85,7 @@ PRIVATE_NAMES = [
 ]
 # SAT: the satellites the operator follows (TLE.TXT, SATS.TXT); RECORD: \SHACKBOX\RECORD,
 # where recordings go now (docs/SD_LAYOUT.md); the other new folders have the old names
-PRIVATE_DIRS = {"DMM", "REC", "RECORD", "BBS", "SSTV", "NAVTEX", "PICTURE", "LOG", "LOGS", "SAT"}
+PRIVATE_DIRS = {"DMM", "REC", "RECORD", "BBS", "SSTV", "NAVTEX", "POTA", "PICTURE", "LOG", "LOGS", "SAT"}
 
 
 def is_private(rel):

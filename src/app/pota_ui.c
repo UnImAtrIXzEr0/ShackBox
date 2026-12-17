@@ -1,0 +1,583 @@
+/* MENU > DIGITAL > POTA: see pota_ui.h */
+#include <string.h>
+#include "FreeRTOS.h"
+#include "task.h"
+#include "dig_ui.h"
+#include "entry.h"
+#include "gps.h"
+#include "heap_room.h"
+#include "menu_ui.h"
+#include "popup.h"
+#include "pota.h"
+#include "pota_card.h"
+#include "pota_spot.h"
+#include "pota_ui.h"
+#include "radio.h"
+#include "settings.h"
+#include "theme.h"
+#include "timeset.h"
+
+#define ROWS     8                      /* spots on the screen at once */
+#define RECENT   4                      /* contacts shown */
+#define ROW_H    18
+#define LEFT_W   (DIG_UI_KEYS_X - 8)
+#define KEY_H    32
+#define KEY_STEP 36
+
+enum { K_PROG, K_SIDE, K_LOG, K_SPOT, K_MORE, K_N };
+
+/* kept while the page is closed (until the radio restarts) */
+static struct {
+    int prog;                           /* POTA_PROG_POTA, _SOTA */
+    int hunter;                         /* 0 the activator's side */
+    char ref[2][POTA_REF_MAX + 1];      /* our reference, POTA's and SOTA's */
+} st = { POTA_PROG_POTA, 0, { "", "" } };
+
+static struct {
+    lv_obj_t *root, *key[K_N], *key_lbl[K_N], *side_lbl, *ref_lbl, *ref_box, *ref_text, *clock, *count, *count_what,
+             *recent[RECENT], *head, *row[ROWS], *cell[ROWS][5], *note;
+    void (*exit)(void);
+    int built, first, sel;              /* sel: the picked spot (its index in spots), -1 none */
+    uint32_t seq_shown, date_loaded;
+    int32_t second_shown;
+    int spots_n, spots_bad, spots_state;
+    struct pota_spot sel_spot;          /* the picked one, as it was picked */
+    int no_room;                        /* pota_card_open refused: the page does nothing */
+    char note_text[80];
+    char card_note[64];                 /* the card's last note shown */
+    int dupe;                           /* the contact being written is a dupe */
+} u;
+
+static int prog_i(void)
+{
+    return st.prog == POTA_PROG_SOTA;
+}
+
+/* the GPS's UTC now: YYYYMMDD, HHMMSS; 0 if not known */
+static int utc_now(uint32_t *date, uint32_t *time)
+{
+    uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS, at;
+    int y, mo, d, hh, mm, ss;
+
+    if (!timeset_ok(&gps, now))
+        return 0;
+    do {
+        at = gps.rmc_ms;
+        y = gps.year, mo = gps.month, d = gps.day;
+        hh = gps.hh, mm = gps.mm, ss = gps.ss;
+    } while (at != gps.rmc_ms);
+    *date = (uint32_t)(y * 10000 + mo * 100 + d);
+    *time = (uint32_t)(hh * 10000 + mm * 100 + ss);
+    return y >= 2000;
+}
+
+static int64_t unix_now(void)
+{
+    uint32_t d, t;
+    char iso[24];
+
+    if (!utc_now(&d, &t))
+        return 0;
+    lv_snprintf(iso, sizeof iso, "%04d-%02d-%02dT%02d:%02d:%02d", (int)(d / 10000), (int)(d / 100 % 100),
+                (int)(d % 100), (int)(t / 10000), (int)(t / 100 % 100), (int)(t % 100));
+    return pota_spot_time(iso, 19);
+}
+
+static void say(const char *t)
+{
+    lv_snprintf(u.note_text, sizeof u.note_text, "%s", t);
+    if (u.built)
+        lv_label_set_text(u.note, u.note_text);
+}
+
+/* the radio's mode as a log's mode name, "" for one not logged here */
+static const char *mode_name(int m)
+{
+    switch (m) {
+    case RADIO_LSB: case RADIO_USB: return "SSB";
+    case RADIO_CW: case RADIO_CWR:  return "CW";
+    case RADIO_RTTY:                return "RTTY";
+    case RADIO_AM:                  return "AM";
+    case RADIO_FM: case RADIO_WFM:  return "FM";
+    case RADIO_DV:                  return "DSTAR";
+    case RADIO_DMR:                 return "DMR";
+    case RADIO_YSF:                 return "C4FM";
+    case RADIO_M17:                 return "M17";
+    default:                        return "";
+    }
+}
+
+static const struct pota_spot *picked(void)
+{
+    return u.sel >= 0 && u.sel < u.spots_n ? &u.sel_spot : 0;
+}
+
+/* ------------------------------------------------------------ logging */
+
+static void log_done(const char *text)
+{
+    struct pota_qso q;
+    struct settings s;
+    const struct pota_spot *sp = st.hunter ? picked() : 0;
+    const char *m;
+    int r, dupe;
+
+    memset(&q, 0, sizeof q);
+    if (!text || !text[0])
+        return;
+    if (st.hunter && !sp) {
+        say("The spot is gone from the list: touch it again");
+        return;
+    }
+    if (!utc_now(&q.date, &q.time)) {
+        say("No UTC time from the GPS yet: not logged");
+        return;
+    }
+    lv_snprintf(q.call, sizeof q.call, "%s", text);
+    q.hz = radio.hz;
+    m = mode_name(radio.mode);
+    /* a data mode the spot names (FT8 on USB), the radio still on it */
+    if (sp && sp->mode[0] && radio.mode == RADIO_USB && q.hz + 3000 > sp->hz && q.hz < sp->hz + 3000 &&
+        strcmp(sp->mode, "SSB") && strcmp(sp->mode, "USB"))
+        m = sp->mode;
+    if (!m[0]) {
+        say("This mode is not logged here");
+        return;
+    }
+    lv_snprintf(q.mode, sizeof q.mode, "%s", m);
+    if (!strcmp(m, "CW") || !strcmp(m, "RTTY")) {
+        strcpy(q.rst_sent, "599");
+        strcpy(q.rst_rcvd, "599");
+    } else if (!strcmp(m, "SSB") || !strcmp(m, "FM") || !strcmp(m, "AM")) {
+        strcpy(q.rst_sent, "59");
+        strcpy(q.rst_rcvd, "59");
+    }
+    if (st.hunter) {
+        q.their_prog = (uint8_t)st.prog;
+        lv_snprintf(q.their_ref, sizeof q.their_ref, "%s", sp->ref);
+    } else {
+        q.my_prog = (uint8_t)st.prog;
+        lv_snprintf(q.my_ref, sizeof q.my_ref, "%s", st.ref[prog_i()]);
+    }
+    dupe = !st.hunter && pota_card_dupe(st.prog, &q);
+    settings_get(&s);
+    r = pota_card_log(&q, s.ft8_call);
+    if (r == -2)
+        say("Not a call sign: not logged");
+    else if (r)
+        say("The log is full, or the card is not taking it: not logged");
+    else if (dupe)
+        say(st.prog == POTA_PROG_SOTA ? "Logged; a dupe (this station today): does not count"
+                                      : "Logged; a dupe (band and mode today): does not count");
+    else
+        say("Logged; writing to the card");
+    u.dupe = !r && dupe;
+    u.card_note[0] = 0;                 /* the card's answer to this one shown */
+    u.seq_shown = 0;
+}
+
+static void on_log(void)
+{
+    const struct pota_spot *sp = picked();
+
+    if (!st.hunter && !st.ref[prog_i()][0]) {
+        say(st.prog == POTA_PROG_SOTA ? "Type your summit first (touch MY SUMMIT)" : "Type your park first (touch MY PARK)");
+        return;
+    }
+    if (st.hunter && !sp) {
+        say("Touch the spot you worked first");
+        return;
+    }
+    ui_entry_open("THEIR CALL", UI_ENTRY_CALL, sp ? sp->call : "", POTA_CALL_MAX, log_done);
+}
+
+static void ref_done(const char *text)
+{
+    char t[POTA_REF_MAX + 1];
+
+    if (!text)
+        return;
+    if (!text[0]) {
+        st.ref[prog_i()][0] = 0;
+        say("Reference cleared");
+    } else if (pota_ref_valid(st.prog, text, t)) {
+        memcpy(st.ref[prog_i()], t, sizeof t);
+        say("");
+    } else {
+        say(st.prog == POTA_PROG_SOTA ? "Not a summit reference: like W1/AM-001"
+                                      : "Not a park reference: like US-1234 or K-1234");
+    }
+    u.seq_shown = 0;
+}
+
+static void on_spot(void)
+{
+    struct pota_selfspot s;
+    const char *m = mode_name(radio.mode);
+
+    memset(&s, 0, sizeof s);
+    if (!st.ref[prog_i()][0]) {
+        say("Type your reference first");
+        return;
+    }
+    if (!utc_now(&s.date, &s.time)) {
+        say("No UTC time from the GPS yet: not queued");
+        return;
+    }
+    s.prog = (uint8_t)st.prog;
+    memcpy(s.ref, st.ref[prog_i()], sizeof s.ref);
+    s.hz = radio.hz;
+    lv_snprintf(s.mode, sizeof s.mode, "%s", m);
+    if (pota_card_queue(&s))
+        say("Not queued (no mode, or the queue is full)");
+    else
+        say("Queued; sending spots over Wi-Fi is not built yet");
+}
+
+/* ------------------------------------------------------------ keys */
+
+static void show_side(void);
+
+static void on_key(lv_event_t *e)
+{
+    int k = (int)(intptr_t)lv_event_get_user_data(e);
+
+    if (u.no_room) {
+        say(HEAP_NO_ROOM);
+        return;
+    }
+    switch (k) {
+    case K_PROG:
+        st.prog = st.prog == POTA_PROG_POTA ? POTA_PROG_SOTA : POTA_PROG_POTA;
+        u.sel = -1;
+        u.first = 0;
+        if (st.hunter) {
+            pota_card_spots_ask(st.prog);
+            u.spots_state = POTA_SPOTS_READING;
+        }
+        say("");
+        break;
+    case K_SIDE:
+        st.hunter = !st.hunter;
+        u.sel = -1;
+        u.first = 0;
+        if (st.hunter) {
+            pota_card_spots_ask(st.prog);
+            u.spots_state = POTA_SPOTS_READING;
+        }
+        say("");
+        break;
+    case K_LOG:
+        on_log();
+        break;
+    case K_SPOT:
+        if (st.hunter) {
+            pota_card_spots_ask(st.prog);
+            u.spots_state = POTA_SPOTS_READING;
+        } else {
+            on_spot();
+        }
+        break;
+    case K_MORE:
+        u.first = u.first + ROWS < u.spots_n ? u.first + ROWS : 0;
+        break;
+    }
+    show_side();
+    u.seq_shown = 0;
+}
+
+static void on_ref(lv_event_t *e)
+{
+    (void)e;
+    if (u.no_room) {
+        say(HEAP_NO_ROOM);
+        return;
+    }
+    ui_entry_open(st.prog == POTA_PROG_SOTA ? "MY SUMMIT" : "MY PARK", UI_ENTRY_CALL, st.ref[prog_i()],
+                  POTA_REF_MAX, ref_done);
+}
+
+static void on_row(lv_event_t *e)
+{
+    int i = u.first + (int)(intptr_t)lv_event_get_user_data(e);
+    char t[64];
+
+    if (!pota_card_spot(i, &u.sel_spot))
+        return;
+    u.sel = i;
+    if (pota_tune_to(&u.sel_spot) == 0) {
+        lv_snprintf(t, sizeof t, "Receiver tuned to %s (receive only)", u.sel_spot.call);
+        say(t);
+    } else {
+        say("That frequency is outside the receiver's range: not tuned");
+    }
+    u.seq_shown = 0;
+}
+
+static void on_return(lv_event_t *e)
+{
+    (void)e;
+    if (u.exit)
+        u.exit();
+}
+
+static lv_obj_t *box(int x, int y, int w, int h, lv_event_cb_t cb, void *data)
+{
+    lv_obj_t *k = ui_box(u.root, x, y, w, h);
+
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, data);
+    return k;
+}
+
+static lv_obj_t *text(lv_obj_t *parent, int x, int y, int w, const lv_font_t *f, uint32_t colour)
+{
+    lv_obj_t *l = ui_text(parent, f, colour, "");
+
+    lv_obj_set_pos(l, x, y);
+    lv_obj_set_width(l, w);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
+    return l;
+}
+
+static void hide(lv_obj_t *o, int hidden)
+{
+    if (hidden)
+        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+}
+
+static const int col_x[5] = { 4, 98, 186, 280, 330 }, col_w[5] = { 92, 86, 92, 48, 50 };
+static const char *const col_head[5] = { "CALL", "REF", "MHz", "MODE", "AGE" };
+
+static void show_side(void)
+{
+    int h = st.hunter;
+
+    lv_label_set_text(u.key_lbl[K_PROG], st.prog == POTA_PROG_SOTA ? "SOTA" : "POTA");
+    lv_label_set_text(u.key_lbl[K_SIDE], h ? "HUNTER" : "ACTIVATE");
+    lv_label_set_text(u.key_lbl[K_SPOT], h ? "READ" : "SPOT");
+    hide(u.key[K_MORE], !h);
+    lv_label_set_text(u.side_lbl, h ? (st.prog == POTA_PROG_SOTA ? "HUNTER: SOTA spots, touch one to tune"
+                                                                 : "HUNTER: POTA spots, touch one to tune")
+                                    : "ACTIVATOR");
+    hide(u.ref_lbl, h);
+    hide(u.ref_box, h);
+    hide(u.count, h);
+    hide(u.count_what, h);
+    for (int i = 0; i < RECENT; i++)
+        hide(u.recent[i], h);
+    hide(u.head, !h);
+    for (int i = 0; i < ROWS; i++)
+        hide(u.row[i], !h);
+    lv_label_set_text(u.ref_lbl, st.prog == POTA_PROG_SOTA ? "MY SUMMIT" : "MY PARK");
+}
+
+void pota_ui_build(lv_obj_t *root, int top, void (*exit)(void))
+{
+    static const char *const names[K_N] = { "POTA", "ACTIVATE", "LOG", "SPOT", "MORE" };
+    int y;
+
+    memset(&u, 0, sizeof u);
+    pota_card_note(u.card_note, sizeof u.card_note);  /* old news */
+    u.root = root;
+    u.exit = exit;
+    u.sel = -1;
+    u.second_shown = -1;
+    for (int k = 0; k < K_N; k++) {
+        u.key[k] = box(DIG_UI_KEYS_X, top + 4 + k * KEY_STEP, DIG_UI_KEY_W, KEY_H, on_key, (void *)(intptr_t)k);
+        u.key_lbl[k] = ui_text(u.key[k], &ui_font_semi_14, UI_FG, names[k]);
+        lv_obj_center(u.key_lbl[k]);
+    }
+    ui_return_icon(box(LV_HOR_RES - 6 - UI_POPUP_RETURN_W + 30, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
+                       UI_POPUP_RETURN_W - 30, UI_POPUP_RETURN_H, on_return, 0));
+
+    u.side_lbl = text(root, 6, top + 4, 250, &ui_font_semi_12, UI_DIM);
+    u.clock = text(root, 256, top + 4, LEFT_W - 256, &ui_font_semi_12, UI_DIM);
+    lv_obj_set_style_text_align(u.clock, LV_TEXT_ALIGN_RIGHT, 0);
+    /* the activator's side */
+    y = top + 24;
+    u.ref_lbl = text(root, 6, y + 9, 80, &ui_font_semi_12, UI_DIM);
+    u.ref_box = box(84, y, 190, 32, on_ref, 0);
+    u.ref_text = ui_text(u.ref_box, &ui_font_bold_18, UI_FG, "");
+    lv_obj_align(u.ref_text, LV_ALIGN_LEFT_MID, 8, 0);
+    y += 40;
+    u.count = text(root, 6, y, 130, &ui_font_bold_28, UI_AMBER);
+    u.count_what = text(root, 140, y, LEFT_W - 140, &ui_font_semi_12, UI_FG);
+    lv_label_set_long_mode(u.count_what, LV_LABEL_LONG_WRAP);
+    y += 40;
+    for (int i = 0; i < RECENT; i++)
+        u.recent[i] = text(root, 6, y + i * 17, LEFT_W, &ui_font_semi_14, UI_FG);
+    /* the hunter's side */
+    y = top + 22;
+    u.head = ui_box(root, 4, y, LEFT_W - 4, 14);
+    for (int c = 0; c < 5; c++)
+        lv_label_set_text(text(u.head, col_x[c], 0, col_w[c], &ui_font_semi_12, UI_DIM), col_head[c]);
+    y += 16;
+    for (int i = 0; i < ROWS; i++) {
+        u.row[i] = box(4, y + i * (ROW_H + 2), LEFT_W - 4, ROW_H, on_row, (void *)(intptr_t)i);
+        lv_obj_set_style_radius(u.row[i], 3, 0);
+        for (int c = 0; c < 5; c++)
+            u.cell[i][c] = text(u.row[i], col_x[c], 1, col_w[c], &ui_font_semi_12, UI_FG);
+    }
+    u.note = text(root, 6, LV_VER_RES - 46, DIG_UI_KEYS_X - 12, &ui_font_semi_12, UI_AMBER);
+    u.built = 1;
+    if (pota_card_open()) {             /* no room: a note, the keys do nothing */
+        u.no_room = 1;
+        lv_snprintf(u.note_text, sizeof u.note_text, "%s", HEAP_NO_ROOM);
+    }
+    show_side();
+    lv_label_set_text(u.note, u.note_text);
+    if (st.hunter && !u.no_room) {
+        pota_card_spots_ask(st.prog);
+        u.spots_state = POTA_SPOTS_READING;
+    }
+    pota_ui_update();
+}
+
+void pota_ui_closed(void)
+{
+    u.built = 0;
+    u.root = 0;
+    pota_card_close();                  /* the lists back to the heap */
+}
+
+/* ------------------------------------------------------------ drawing */
+
+static void draw_activator(uint32_t date)
+{
+    char t[80];
+    const char *ref = st.ref[prog_i()];
+    int need = st.prog == POTA_PROG_SOTA ? SOTA_NEED : POTA_NEED, n = 0, shown = 0;
+
+    lv_label_set_text(u.ref_text, ref[0] ? ref : "touch to type");
+    lv_obj_set_style_text_color(u.ref_text, ui_c(ref[0] ? UI_FG : UI_DIM), 0);
+    if (ref[0] && date)
+        n = pota_card_count(st.prog, ref, date);
+    lv_snprintf(t, sizeof t, "%d / %d", n, need);
+    lv_label_set_text(u.count, t);
+    lv_obj_set_style_text_color(u.count, ui_c(n >= need ? UI_GREEN : UI_AMBER), 0);
+    if (!date)
+        lv_snprintf(t, sizeof t, "No UTC time from the GPS: the day's count needs it");
+    else if (!ref[0])
+        lv_snprintf(t, sizeof t, "Type your %s to start", st.prog == POTA_PROG_SOTA ? "summit" : "park");
+    else if (n >= need)
+        lv_snprintf(t, sizeof t, "contacts today (UTC) that count:\n%s", st.prog == POTA_PROG_SOTA
+                    ? "enough for the summit's points" : "a valid activation");
+    else
+        lv_snprintf(t, sizeof t, "contacts today (UTC) that count:\n%d more for %s", need - n,
+                    st.prog == POTA_PROG_SOTA ? "the summit's points" : "a valid activation");
+    lv_label_set_text(u.count_what, t);
+    /* the newest contacts from this reference */
+    for (int i = 0; shown < RECENT && i < POTA_LOG_N; i++) {
+        struct pota_qso q;
+
+        if (!pota_card_recent(i, &q))
+            break;
+        if (q.my_prog != st.prog || strcmp(q.my_ref, ref))
+            continue;
+        lv_snprintf(t, sizeof t, "%02d:%02d  %-10s %-5s %s", (int)(q.time / 10000), (int)(q.time / 100 % 100),
+                    q.call, pota_band(q.hz), q.mode);
+        lv_label_set_text(u.recent[shown++], t);
+    }
+    while (shown < RECENT)
+        lv_label_set_text(u.recent[shown++], "");
+}
+
+static void draw_hunter(int64_t now)
+{
+    char t[32];
+
+    for (int r = 0; r < ROWS; r++) {
+        int i = u.first + r;
+        struct pota_spot spot, *s = &spot;
+
+        if (!pota_card_spot(i, s)) {
+            hide(u.row[r], 1);
+            continue;
+        }
+        hide(u.row[r], 0);
+        ui_tile_style(u.row[r], i == u.sel ? UI_TILE_CYAN : UI_TILE_NORMAL);
+        lv_obj_set_style_radius(u.row[r], 3, 0);
+        lv_label_set_text(u.cell[r][0], s->call);
+        lv_label_set_text(u.cell[r][1], s->ref);
+        lv_snprintf(t, sizeof t, "%u.%03u.%u", (unsigned)(s->hz / 1000000), (unsigned)(s->hz / 1000 % 1000),
+                    (unsigned)(s->hz / 100 % 10));
+        lv_label_set_text(u.cell[r][2], t);
+        lv_label_set_text(u.cell[r][3], s->mode);
+        pota_spot_age(t, sizeof t, s, now);
+        lv_label_set_text(u.cell[r][4], t);
+    }
+    hide(u.key[K_MORE], u.spots_n <= ROWS);
+}
+
+static const char *spots_text(int st_)
+{
+    switch (st_) {
+    case POTA_SPOTS_READING: return "Reading the spot list";
+    case POTA_SPOTS_NOCARD:  return "No SD card";
+    case POTA_SPOTS_NOFILE:  return st.prog == POTA_PROG_SOTA ? "No " POTA_CARD_DIR_TEXT "\\SOTASPOT.JSN on the card"
+                                                              : "No " POTA_CARD_DIR_TEXT "\\POTASPOT.JSN on the card";
+    case POTA_SPOTS_NOMEM:   return HEAP_NO_ROOM;
+    default:                 return "";
+    }
+}
+
+void pota_ui_update(void)
+{
+    uint32_t date = 0, time = 0, seq = pota_card_seq();
+    int32_t second;
+    char t[80];
+
+    if (!u.built)
+        return;
+    if (!utc_now(&date, &time))
+        date = time = 0;
+    second = date ? (int32_t)time : -2;
+    if (date && date != u.date_loaded) {        /* a new UTC day, or the first: its contacts */
+        u.date_loaded = date;
+        pota_card_load(date);
+    }
+    if (seq == u.seq_shown && second == u.second_shown)
+        return;
+    if (seq != u.seq_shown) {
+        int was = u.spots_state;
+
+        u.spots_state = pota_card_spots(&u.spots_n, &u.spots_bad);
+        if (u.sel >= u.spots_n)
+            u.sel = -1;
+        if (u.first >= u.spots_n)
+            u.first = 0;
+        pota_card_note(t, sizeof t);
+        if (t[0] && strcmp(t, u.card_note)) {   /* new from the card: written, or why not */
+            char d[96];
+
+            lv_snprintf(u.card_note, sizeof u.card_note, "%s", t);
+            lv_snprintf(d, sizeof d, "%s%s", u.dupe ? "Dupe, not counted. " : "", t);
+            u.dupe = 0;
+            say(d);
+        }
+        if (st.hunter && u.spots_state != was && u.spots_state != POTA_SPOTS_OK)
+            say(spots_text(u.spots_state));
+        else if (st.hunter && u.spots_state != was && u.spots_state == POTA_SPOTS_OK) {
+            lv_snprintf(t, sizeof t, u.spots_n ? "%d spots%s" : "No spots in the list%s", u.spots_n,
+                        u.spots_bad ? " (the file is damaged after them)" : "");
+            say(t);
+        }
+    }
+    u.seq_shown = seq;
+    u.second_shown = second;
+    if (date)
+        lv_snprintf(t, sizeof t, "%04d-%02d-%02d %02d:%02d UTC", (int)(date / 10000), (int)(date / 100 % 100),
+                    (int)(date % 100), (int)(time / 10000), (int)(time / 100 % 100));
+    else
+        lv_snprintf(t, sizeof t, "no UTC time (GPS)");
+    lv_label_set_text(u.clock, t);
+    if (st.hunter)
+        draw_hunter(unix_now());
+    else
+        draw_activator(date);
+}

@@ -54,6 +54,7 @@
 #include "hotspot_ui.h"
 #include "world_ui.h"
 #include "sat_ui.h"
+#include "pota_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
 #include "menu_ui.h"
@@ -637,10 +638,19 @@ static void build_dmm(void)
 }
 
 /* MENU > DIGITAL > SAT: passes, sky plot, TRACK (receive only) */
+static void build_pota(void);
+
 static void build_sat(void)
 {
     pg.root = frame(0, tr(STR_MENU_SAT));
     sat_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > POTA: POTA/SOTA activator and hunter (receive and logging only) */
+static void build_pota(void)
+{
+    pg.root = frame(0, "POTA");
+    pota_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > CLOCK: the world map; its return (and EXIT): the radio's screen */
@@ -1716,6 +1726,8 @@ void menu_ui_update(int dv)
             dmm_ui_closed();
         if (pg.at == P_SAT)
             sat_ui_closed();
+        if (pg.at == P_POTA)
+            pota_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1809,6 +1821,8 @@ void menu_ui_update(int dv)
                 build_dmm();
             else if (pg.at == P_SAT)
                 build_sat();
+            else if (pg.at == P_POTA)
+                build_pota();
             else
                 build_list(pg.at);
         }
@@ -1901,5 +1915,7 @@ void menu_ui_update(int dv)
         dmm_ui_update();
     if (pg.at == P_SAT)
         sat_ui_update();
+    if (pg.at == P_POTA)
+        pota_ui_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }

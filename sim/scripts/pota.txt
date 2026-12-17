@@ -1,0 +1,140 @@
+# MENU > DIGITAL > POTA (docs/POTA_SOTA.md) with the simulator's card
+# (sim/card/IC-705/POTA: hand-written spot lists, N0CALL-style calls and
+# made-up references). The contacts go to the card image in memory:
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/pota.txt
+utc 2026-12-16 14:46:55
+radio 14062000 CW
+ui touch 432 255 1200
+wait 300
+ui touch 432 255 1200
+wait 3000
+
+# MENU, page 2, DIGITAL, its last row (POTA, the 15th: four MAIN clicks a row)
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 56
+wait 300
+ui key MULTI_push
+wait 1000
+shot pota_1_activator.png
+
+# MY PARK: US-1234 typed
+ui touch 179 85
+wait 300
+ui touch 308 119
+wait 150
+ui touch 83 159
+wait 150
+ui touch 353 199
+wait 150
+ui touch 38 79
+wait 150
+ui touch 83 79
+wait 150
+ui touch 128 79
+wait 150
+ui touch 173 79
+wait 300
+shot pota_2_entry.png
+ui touch 330 239
+wait 1000
+
+# three contacts logged (LOG, their call, ENT), the third a dupe
+ui touch 442 137
+wait 300
+ui touch 263 199
+wait 150
+ui touch 443 79
+wait 150
+ui touch 128 199
+wait 150
+ui touch 38 159
+wait 150
+ui touch 398 159
+wait 150
+ui touch 398 159
+wait 150
+ui touch 330 239
+wait 2000
+radio 7030000 CW
+ui touch 442 137
+wait 300
+ui touch 263 199
+wait 150
+ui touch 443 79
+wait 150
+ui touch 128 199
+wait 150
+ui touch 38 159
+wait 150
+ui touch 398 159
+wait 150
+ui touch 398 159
+wait 150
+ui touch 330 239
+wait 2000
+radio 7031000 CW
+ui touch 442 137
+wait 300
+ui touch 263 199
+wait 150
+ui touch 443 79
+wait 150
+ui touch 128 199
+wait 150
+ui touch 38 159
+wait 150
+ui touch 398 159
+wait 150
+ui touch 398 159
+wait 150
+ui touch 330 239
+wait 3000
+shot pota_3_logged.png
+
+# SPOT: a self-spot queued on the card (sending is phase 2)
+ui touch 442 172
+wait 3000
+shot pota_4_selfspot_queued.png
+
+# HUNTER: the POTA spot list from POTASPOT.JSN
+ui touch 442 101
+wait 3000
+shot pota_5_hunter_pota.png
+
+# a spot touched: the receiver tuned to it (receive only), then logged
+ui touch 200 114
+wait 1000
+shot pota_6_hunter_tuned.png
+ui touch 442 137
+wait 300
+shot pota_7_hunter_log_entry.png
+ui touch 330 239
+wait 3000
+shot pota_8_hunter_logged.png
+
+# SOTA's spot list
+ui touch 442 66
+wait 3000
+shot pota_9_hunter_sota.png
+
+# SOTA activator: no summit yet
+ui touch 442 101
+wait 1000
+shot pota_10_sota_activator.png
+
+# a midnight UTC later: the day's count starts again
+ui touch 442 66
+wait 500
+utc 2026-12-17 00:00:30
+wait 3000
+shot pota_11_next_utc_day.png
+
+# the way back: EXIT to the DIGITAL list, on POTA's row
+ui key EXIT
+wait 500
+shot pota_12_back_to_digital.png

@@ -9,6 +9,7 @@ BaseType_t xTaskCreate(TaskFunction_t fn, const char *name, uint32_t words, void
 void vTaskDelete(TaskHandle_t t);
 void vTaskDelay(TickType_t ticks);      /* the clock moves on */
 void vTaskSuspendAll(void);
+BaseType_t xTaskResumeAll(void);       /* one thread: nothing to resume */
 void vTaskStartScheduler(void);
 TaskHandle_t xTaskGetCurrentTaskHandle(void);
 UBaseType_t uxTaskGetNumberOfTasks(void);

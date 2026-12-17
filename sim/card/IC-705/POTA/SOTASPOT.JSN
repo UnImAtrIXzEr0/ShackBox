@@ -1,0 +1,14 @@
+[
+  {"id": 1, "userID": 0, "timeStamp": "2026-12-16T14:42:00.000", "comments": "made-up fixture",
+   "callsign": "N1CALL", "associationCode": "XX", "summitCode": "AA-001",
+   "activatorCallsign": "N6CALL/P", "activatorName": "Example", "frequency": "14.062", "mode": "cw",
+   "summitDetails": "Example Summit, 1000m, 10 points", "highlightColor": null},
+  {"id": 2, "userID": 0, "timeStamp": "2026-12-16T14:20:00", "comments": null,
+   "callsign": "N7CALL", "associationCode": "XX", "summitCode": "BB-012",
+   "activatorCallsign": "N7CALL", "activatorName": "Example", "frequency": "146.520", "mode": "fm",
+   "summitDetails": null, "highlightColor": null},
+  {"id": 3, "userID": 0, "timeStamp": "2026-12-16T12:00:00", "comments": "",
+   "callsign": "N8CALL", "associationCode": "XY3", "summitCode": "CC-100",
+   "activatorCallsign": "N8CALL", "activatorName": null, "frequency": "7.032", "mode": "ssb",
+   "summitDetails": null, "highlightColor": null}
+]

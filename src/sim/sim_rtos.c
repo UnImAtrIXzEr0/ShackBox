@@ -223,6 +223,11 @@ void vTaskSuspendAll(void)
 {
 }
 
+BaseType_t xTaskResumeAll(void)
+{
+    return 0;
+}
+
 void vTaskStartScheduler(void)
 {
 }

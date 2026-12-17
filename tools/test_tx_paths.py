@@ -211,6 +211,19 @@ def main():
     ok("tx_enable_load(&s)" in strip_comments((root / "app/main.c").read_text()),
        "main.c: the saved Transmit and Max TX Power go to tx_guard at start")
 
+    # -- MENU > DIGITAL > POTA is receive and logging only: a touch on a
+    # spot tunes by radio_request() and nothing in its files keys (phase 1;
+    # docs/POTA_SOTA.md). Its files must be there, so the check cannot pass
+    # by their being gone.
+    pota = sorted(p for p in files if p.relative_to(root).as_posix().startswith("app/pota"))
+    ok(len(pota) >= 5, "POTA's files found (app/pota*.c)")
+    for p in pota:
+        ok(not re.search(r"radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|"
+                         r"radio_tx_audio|rf_dac|tx_on\b|ptt", files[p]),
+           "%s: no transmit path (receive and logging only)" % p.relative_to(root))
+    tune = body(files.get(root / "app/pota_tune.c", ""), "pota_tune_to")
+    ok("radio_request(hz, mode)" in tune, "pota_tune_to(): tunes by radio_request() only")
+
     # -- Open705's test FPGA: refused until the operator allows it on the screen
     ok(re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF\b.*?:\s*test_fpga\s*&&\s*!test_fpga_ok\s*\?\s*TXG_TEST_FPGA\b",
                  may_key, flags=re.S) is not None,

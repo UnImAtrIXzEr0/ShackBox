@@ -314,3 +314,35 @@ from at run time (SHARP and SOFT shapes).
   against it. Stale within weeks: for the simulator's screenshots only.
   The release does not ship it (`SAT` is a private folder in
   `tools/release.py`).
+
+## POTA / SOTA (`src/app/pota*.c`, `sim/card/IC-705/POTA/`)
+
+- **ADIF field names and formats** (`src/app/pota.c`): the ADIF
+  specification, version 3.1.6 (`https://adif.org/316/ADIF_316.htm`, read
+  2026-12-17): CALL, QSO_DATE, TIME_ON, BAND, FREQ, MODE, SUBMODE,
+  RST_SENT, RST_RCVD, STATION_CALLSIGN, MY_SIG, MY_SIG_INFO, SIG, SIG_INFO,
+  MY_POTA_REF and POTA_REF (added in 3.1.4), MY_SOTA_REF, SOTA_REF; the
+  DIGITALVOICE submodes; the record and header syntax. Facts of a public
+  interchange format, written from the specification (no code or tables
+  copied). POTA's own use of MY_SIG/MY_SIG_INFO and SIG/SIG_INFO: its ADIF
+  guide, `https://docs.pota.app/docs/activator_reference/ADIF_for_POTA_reference.html`.
+- **Band edges** (`pota_band`): the ADIF band table, as already used by
+  the logbook crate of shackbox-modes (`crates/logbook/src/band.rs`, MIT).
+- **Activation rules** (10 POTA contacts in a UTC day and its dupe fields;
+  4 SOTA stations): `https://docs.pota.app/docs/rules.html`; SOTA's General
+  Rules through secondary summaries (the official page could not be read):
+  facts, no text copied.
+- **Reference forms** (POTA `PREFIX-NNNN`, the 2024-03-20 move from K- to
+  US-: `https://docs.pota.app/docs/changes.html`; SOTA `ASSOC/RR-NNN`).
+- **Spot list formats** (`src/app/pota_spot.c`): the field names of the
+  JSON that `https://api.pota.app/spot/activator` and
+  `https://api-db2.sota.org.uk/api/spots/...` served on 2026-12-17 (field
+  names and types only; no spot data kept). SOTA's API terms:
+  `https://api2.sota.org.uk/docs/` (docs/POTA_SOTA.md says what they ask).
+- **Fixtures** `sim/card/IC-705/POTA/POTASPOT.JSN` and `SOTASPOT.JSN`,
+  also read by `src/tests/test_pota_spot.c`: written by hand for ShackBox
+  (MIT, as the rest of the tree) in those formats. Every call is an
+  N0CALL-style placeholder (N0CALL ... N8CALL), every reference is made up
+  with the unassigned prefixes XX and XY (XX-0001, XX/AA-001), every name
+  is "Example ...", and the times are 2026-12-16 near the simulator's
+  clock. No real station, park, summit or person is in them.
