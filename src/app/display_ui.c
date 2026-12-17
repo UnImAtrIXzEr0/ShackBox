@@ -12,6 +12,9 @@
 #include "settings.h"
 #include "theme.h"
 #include "lang.h"
+#include "sd_paths.h"
+#include "theme_card.h"
+#include "ui_cmd.h"
 
 #define LBL_X   14
 #define VAL_X   150
@@ -21,13 +24,13 @@
 
 static const int savers[4] = { 0, 15, 30, 60 };
 static const uint16_t saver_names[4] = { STR_DISP_OFF, STR_DISP_15MIN, STR_DISP_30MIN, STR_DISP_60MIN };
-static const uint16_t not_yet[] = { STR_DISP_DISPLAY_TYPE, STR_DISP_METER_PEAK_HOLD, STR_DISP_OPENING_MSG };
+static const uint16_t not_yet[] = { STR_DISP_METER_PEAK_HOLD, STR_DISP_OPENING_MSG };
 
 enum { K_AUTO, K_DOWN, K_UP };
 
 static struct {
     lv_obj_t *root;
-    lv_obj_t *k_auto, *k_saver[4], *k_splash[2], *value, *now;
+    lv_obj_t *k_auto, *k_saver[4], *k_splash[2], *value, *now, *theme;
     void (*exit)(void);
     int light_shown, saver_shown, splash_shown;
     unsigned pwm_shown, sensor_shown;
@@ -126,6 +129,359 @@ static void on_saver(lv_event_t *e)
     save();
 }
 
+/* ------------------------------------------------------------ the theme
+ *
+ * Theme: < and > step through the built-in themes, then the card's
+ * (\SHACKBOX\THEMES, listed as the page opens); a built-in one is put in
+ * use at once, a card one once the remote task has read it. Either way
+ * the main screen and this page are built again in the new colours (no
+ * restart); the choice goes into the settings (byte 386, the card's name
+ * in 388..395). EDIT opens the editor in this page (docs/THEMES.md). */
+
+static const uint16_t theme_names[UI_THEMES_BUILT_IN] = {
+    STR_THEME_CLASSIC, STR_THEME_NIGHT, STR_THEME_CONTRAST, STR_THEME_PHOSPHOR,
+};
+
+/* the editor's, from the heap while it is open */
+struct editor {
+    struct ui_theme t, orig;            /* being edited; in use when it opened */
+    int role, ch;                       /* the role, and its channel the MAIN dial changes (0 R, 1 G, 2 B) */
+    int multi;                          /* MULTI's counts toward a detent */
+    int saving, saved;                  /* asked to write; written (t stays in use on leaving) */
+    char name[THEME_NAME_MAX + 1];      /* it saves as NAME.THM */
+};
+static struct editor *ed;
+static int rebuilding;                  /* the page closed to be built again, not left */
+static int reading;                     /* a card theme asked for */
+static char reading_name[THEME_NAME_MAX + 1];
+static char after_note[64];             /* a note for once the page is built again (over it) */
+
+/* this page built again (at the menu's next turn), in the colours in use */
+static void rebuild(void)
+{
+    rebuilding = 1;
+    menu_ui_show(P_DISP);
+}
+
+/* ... and the main screen too (main.c, at the gui task's next turn) */
+static void restyle(void)
+{
+    ui_layout_state = UI_LAYOUT_WANTED;
+    rebuild();
+}
+
+static void card_name(const struct settings *s, char *out)
+{
+    memcpy(out, s->theme_card, THEME_NAME_MAX);
+    out[THEME_NAME_MAX] = 0;
+}
+
+static void set_theme(int n, const char *card)
+{
+    struct settings s;
+
+    settings_get(&s);
+    s.theme = (uint8_t)n;
+    memset(s.theme_card, 0, sizeof s.theme_card);
+    if (card)
+        memcpy(s.theme_card, card, strlen(card) < sizeof s.theme_card ? strlen(card) : sizeof s.theme_card);
+    settings_set(&s);
+}
+
+/* the settings' theme as a choice: 0.. the built-in ones, then the card's
+ * list; -1 a card theme not listed */
+static int theme_choice(void)
+{
+    struct settings s;
+    char n[THEME_NAME_MAX + 1];
+
+    settings_get(&s);
+    if (s.theme < UI_THEMES_BUILT_IN)
+        return s.theme;
+    if (s.theme != UI_THEME_CARD)
+        return UI_THEME_CLASSIC;
+    card_name(&s, n);
+    for (int i = 0; i < theme_card_count(); i++)
+        if (!strcmp(theme_card_name(i), n))
+            return UI_THEMES_BUILT_IN + i;
+    return -1;
+}
+
+static void theme_text(char *t, int size)
+{
+    struct settings s;
+    char n[THEME_NAME_MAX + 1];
+
+    settings_get(&s);
+    if (reading) {
+        format(t, size, tr(STR_DISP_THEME_READING), reading_name);
+    } else if (s.theme == UI_THEME_CARD) {
+        card_name(&s, n);
+        format(t, size, tr(STR_DISP_THEME_CARD), n);
+    } else {
+        format(t, size, "%s", tr_id(theme_names[s.theme < UI_THEMES_BUILT_IN ? s.theme : 0]));
+    }
+}
+
+static void on_theme(lv_event_t *e)
+{
+    int dir = (int)(intptr_t)lv_event_get_user_data(e), n = UI_THEMES_BUILT_IN + theme_card_count();
+    int at = theme_choice();
+
+    if (reading || theme_card_state() == THEME_C_BUSY)
+        return;
+    at = ((at < 0 ? 0 : at) + dir + n) % n;
+    if (at < UI_THEMES_BUILT_IN) {
+        ui_theme_use(&ui_themes[at]);
+        set_theme(at, 0);
+        restyle();
+    } else {
+        format(reading_name, sizeof reading_name, "%s", theme_card_name(at - UI_THEMES_BUILT_IN));
+        theme_card_read(reading_name);
+        reading = 1;
+    }
+}
+
+/* a card theme asked for: its outcome */
+static void theme_read_done(void)
+{
+    const struct ui_thm_result *r = theme_card_result();
+    int st = theme_card_state();
+    char t[64];
+
+    if (!reading || st == THEME_C_BUSY)
+        return;
+    reading = 0;
+    if (st != THEME_C_READ) {
+        format(t, sizeof t, tr(STR_THEME_NOT_USED), reading_name);
+        menu_ui_note(t);
+        return;
+    }
+    theme_card_take();
+    set_theme(UI_THEME_CARD, reading_name);
+    if (r->bad)
+        format(after_note, sizeof after_note, tr(STR_THEME_BAD_LINES), r->bad, r->first_bad);
+    else if (r->fixed)
+        format(after_note, sizeof after_note, "%s", tr(STR_THEME_MENDED));
+    restyle();
+}
+
+static void on_edit(lv_event_t *e)
+{
+    struct settings s;
+
+    (void)e;
+    if (ed || reading || !(ed = lv_malloc_zeroed(sizeof *ed)))
+        return;
+    memcpy(ed->t.c, ui_th, sizeof ed->t.c);
+    ed->t.wf = ui_th_wf;
+    ed->orig = ed->t;
+    ed->role = UIR_FG;
+    settings_get(&s);
+    if (s.theme == UI_THEME_CARD)
+        card_name(&s, ed->name);
+    if (!theme_name_ok(ed->name))
+        format(ed->name, sizeof ed->name, "USER");
+    rebuild();
+}
+
+/* the editor closed: its theme kept if saved, else the one before */
+static void editor_leave(void)
+{
+    if (!ed)
+        return;
+    if (!ed->saved)
+        ui_theme_use(&ed->orig);
+    lv_free(ed);
+    ed = 0;
+    ui_layout_state = UI_LAYOUT_WANTED;
+}
+
+static void on_editor_return(lv_event_t *e)
+{
+    (void)e;
+    if (ed && ed->saving)
+        return;                         /* (a moment: the card's turn) */
+    editor_leave();
+    rebuild();
+}
+
+/* channel @ch of the role changed by @delta, in use at once */
+static void change(int ch, int delta)
+{
+    uint32_t c = ed->t.c[ed->role];
+    int sh = 16 - 8 * ch, v = (int)(c >> sh & 0xFF) + delta;
+
+    v = v < 0 ? 0 : v > 255 ? 255 : v;
+    ed->t.c[ed->role] = (c & ~(0xFFu << sh)) | (uint32_t)v << sh;
+    ui_theme_use(&ed->t);
+    rebuild();
+}
+
+static void on_role(lv_event_t *e)
+{
+    ed->role = (ed->role + (int)(intptr_t)lv_event_get_user_data(e) + UI_ROLES) % UI_ROLES;
+    rebuild();
+}
+
+static void on_channel(lv_event_t *e)
+{
+    ed->ch = (int)(intptr_t)lv_event_get_user_data(e);
+    rebuild();
+}
+
+static void on_step(lv_event_t *e)
+{
+    int k = (int)(intptr_t)lv_event_get_user_data(e);    /* channel x 2, + 1 for up */
+
+    ed->ch = k / 2;
+    change(k / 2, k % 2 ? 4 : -4);
+}
+
+static void on_save(lv_event_t *e)
+{
+    struct ui_theme check = ed->t;
+
+    (void)e;
+    if (ed->saving || theme_card_state() == THEME_C_BUSY)
+        return;
+    if (ui_theme_check(&check)) {       /* the card would mend it: not saved */
+        menu_ui_note(tr(STR_THEME_LOW_CONTRAST));
+        return;
+    }
+    theme_card_save(ed->name, &ed->t);
+    ed->saving = theme_card_state() == THEME_C_BUSY;
+    if (!ed->saving)
+        menu_ui_note(tr(STR_THEME_NOT_SAVED));
+}
+
+void display_ui_dial(int steps)
+{
+    if (ed && !ed->saving)
+        change(ed->ch, steps * 4);
+}
+
+int display_ui_multi(int counts)
+{
+    if (!ed)
+        return 0;
+    if (ed->saving)
+        return 1;
+    ed->multi += counts;
+    if (ed->multi / 4) {
+        ed->role = ((ed->role + ed->multi / 4) % UI_ROLES + UI_ROLES) % UI_ROLES;
+        ed->multi %= 4;
+        rebuild();
+    }
+    return 1;
+}
+
+static lv_obj_t *key(int x, int y, int w, int h, lv_event_cb_t cb, intptr_t id, const char *name);
+
+static void build_editor(lv_obj_t *root, int top)
+{
+    static const char *const ch_names[3] = { "R", "G", "B" };
+    int y = top + 6, txt = 2100, tx = 2100;
+    uint32_t c = ed->t.c[ed->role];
+    lv_obj_t *box, *l;
+    char t[64];
+
+    lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_DIM, tr(STR_THEME_ROLE)), LBL_X, y + 6);
+    key(70, y, 40, KEY_H, on_role, -1, "<");
+    box = ui_box(root, 114, y, 196, KEY_H);
+    lv_obj_center(ui_text(box, &ui_font_bold_16, UI_FG, ui_role_name(ed->role)));
+    key(314, y, 40, KEY_H, on_role, 1, ">");
+    format(t, sizeof t, tr(STR_THEME_EDITING), ed->name);
+    lv_obj_set_pos(ui_text(root, &ui_font_semi_12, UI_DIM, t), 362, y + 8);
+    y += ROW_H;
+    for (int ch = 0; ch < 3; ch++, y += ROW_H) {
+        lv_obj_t *k = key(LBL_X, y, 40, KEY_H, on_channel, ch, ch_names[ch]);
+
+        if (ch == ed->ch)
+            ui_tile_style(k, UI_TILE_CYAN);
+        key(60, y, 40, KEY_H, on_step, ch * 2, "-");
+        box = ui_box(root, 104, y, 60, KEY_H);
+        format(t, sizeof t, "%u", (unsigned)(c >> (16 - 8 * ch) & 0xFF));
+        lv_obj_center(ui_text(box, &ui_font_bold_16, UI_FG, t));
+        key(168, y, 40, KEY_H, on_step, ch * 2 + 1, "+");
+        /* the channel's level, a bar in its own colour */
+        box = ui_box(root, 216, y + 10, 128, 8);
+        lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(box, ui_c(UI_METER_DARK), 0);
+        l = ui_box(box, 0, 0, (int)(c >> (16 - 8 * ch) & 0xFF) / 2, 8);
+        lv_obj_set_style_bg_opa(l, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(l, ui_c(0xFFu << (16 - 8 * ch)), 0);
+    }
+    /* the preview: the role's colour, text and labels on a panel, a key on,
+     * the TX tag, all in the colours being edited */
+    box = ui_box(root, 352, top + 6 + ROW_H, 118, 3 * ROW_H - 6);
+    ui_panel_style(box, 6, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    l = ui_box(box, 6, 6, 104, 20);
+    lv_obj_set_style_bg_opa(l, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(l, ui_c(c), 0);
+    lv_obj_set_style_border_width(l, 1, 0);
+    lv_obj_set_style_border_color(l, ui_c(UI_EDGE), 0);
+    format(t, sizeof t, "#%06X", (unsigned)c);
+    lv_obj_set_pos(ui_text(box, &ui_font_semi_12, UI_DIM, t), 8, 28);
+    lv_obj_set_pos(ui_text(box, &ui_font_semi_14, UI_FG, tr(STR_THEME_SAMPLE)), 8, 44);
+    lv_obj_set_pos(ui_text(box, &ui_font_semi_12, UI_DIM, tr(STR_THEME_DIM_SAMPLE)), 8, 62);
+    l = ui_box(box, 70, 62, 38, 22);
+    ui_tile_style(l, UI_TILE_CYAN);
+    lv_obj_center(ui_text(l, &ui_font_semi_12, UI_FG, "ON"));
+    l = ui_box(box, 8, 78, 30, 18);     /* as the status bar's */
+    lv_obj_set_style_radius(l, 2, 0);
+    lv_obj_set_style_border_width(l, 2, 0);
+    lv_obj_set_style_border_color(l, ui_c(UI_RED), 0);
+    lv_obj_center(ui_text(l, &ui_font_bold_16, UI_RED, tr(STR_STATUS_TX)));
+    /* the contrast the card asks of a theme (theme_set.h): the worst */
+    {
+        static const uint8_t bgs[] = { UIR_BG0, UIR_BG1, UIR_PANEL, UIR_PANEL_HI };
+        struct ui_theme check = ed->t;
+        int bad = ui_theme_check(&check);
+
+        for (unsigned i = 0; i < sizeof bgs; i++) {
+            int a = ui_contrast(ed->t.c[UIR_FG], ed->t.c[bgs[i]]), b = ui_contrast(ed->t.c[UIR_RED], ed->t.c[bgs[i]]);
+
+            txt = a < txt ? a : txt;
+            tx = b < tx ? b : tx;
+        }
+        format(t, sizeof t, tr(STR_THEME_RATIOS), txt / 100, txt % 100 / 10, tx / 100, tx % 100 / 10);
+        l = ui_text(root, &ui_font_semi_14, bad ? UI_AMBER : UI_DIM, t);
+        lv_obj_set_pos(l, LBL_X, y + 4);
+        if (bad)
+            lv_obj_set_pos(ui_text(root, &ui_font_semi_12, UI_AMBER, tr(STR_THEME_LOW_CONTRAST)), 230, y + 6);
+    }
+    key(LBL_X, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6, 90, UI_POPUP_RETURN_H, on_save, 0, tr(STR_THEME_SAVE));
+    lv_obj_set_pos(ui_text(root, &ui_font_semi_12, UI_DIM, tr(STR_THEME_DIAL_HELP)), 112,
+                   LV_VER_RES - 23 - UI_POPUP_RETURN_H + 2);
+    ui_return_icon(key(LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
+                       UI_POPUP_RETURN_W, UI_POPUP_RETURN_H, on_editor_return, 0, 0));
+}
+
+/* the editor's save: its outcome */
+static void editor_update(void)
+{
+    int st = theme_card_state();
+    char t[48];
+
+    if (!ed->saving || st == THEME_C_BUSY)
+        return;
+    ed->saving = 0;
+    if (st == THEME_C_SAVED) {
+        ed->saved = 1;
+        set_theme(UI_THEME_CARD, ed->name);
+        format(t, sizeof t, "%s.%s", ed->name, SDP_THEME_EXT);
+        {
+            char n[64];
+
+            format(n, sizeof n, tr(STR_THEME_SAVED), t);
+            menu_ui_note(n);
+        }
+    } else {
+        menu_ui_note(tr(STR_THEME_NOT_SAVED));
+    }
+}
+
 static lv_obj_t *key(int x, int y, int w, int h, lv_event_cb_t cb, intptr_t id, const char *name)
 {
     lv_obj_t *k = ui_box(d.root, x, y, w, h);
@@ -153,6 +509,14 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     d.exit = exit;
     d.light_shown = d.saver_shown = d.splash_shown = -2;
     d.pwm_shown = d.sensor_shown = ~0u;
+    d.theme = 0;
+    rebuilding = 0;
+    if (ed) {
+        build_editor(root, top);
+        return;
+    }
+    if (!reading && theme_card_state() != THEME_C_BUSY)
+        theme_card_list();              /* the card's themes, for < and > */
 
     label(y, tr(STR_DISP_LCD_BACKLIGHT), UI_DIM);
     d.k_auto = key(VAL_X, y, 72, KEY_H, on_light, K_AUTO, tr(STR_DISP_AUTO));
@@ -173,6 +537,15 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     d.k_splash[1] = key(VAL_X + 80, y, 74, KEY_H, on_splash, 1, tr(STR_DISP_OFF));
     y += ROW_H;
 
+    label(y, tr(STR_DISP_THEME), UI_DIM);  /* stock's Display Type is its two backgrounds */
+    key(VAL_X, y, 40, KEY_H, on_theme, -1, "<");
+    box = ui_box(root, VAL_X + 44, y, 166, KEY_H);
+    d.theme = ui_text(box, &ui_font_bold_16, UI_FG, "");
+    lv_obj_center(d.theme);
+    key(VAL_X + 214, y, 40, KEY_H, on_theme, 1, ">");
+    key(VAL_X + 262, y, 62, KEY_H, on_edit, 0, tr(STR_DISP_EDIT));
+    y += ROW_H;
+
     for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += 26) {
         label(y, tr_id(not_yet[i]), UI_FAINT);
         lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_FAINT, tr(STR_DISP_NOT_YET)), VAL_X, y + 6);
@@ -182,6 +555,10 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     ui_return_icon(key(LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
                        UI_POPUP_RETURN_W, UI_POPUP_RETURN_H, on_return, 0, 0));
+    if (after_note[0]) {
+        menu_ui_note(after_note);       /* (made after the page: over it) */
+        after_note[0] = 0;
+    }
     display_ui_update();
 }
 
@@ -198,6 +575,18 @@ void display_ui_update(void)
 
     if (!d.root)
         return;
+    if (ed) {
+        editor_update();
+        return;
+    }
+    theme_read_done();
+    if (d.theme) {
+        theme_text(t, sizeof t);
+        if (strcmp(lv_label_get_text(d.theme), t)) {
+            lv_label_set_text(d.theme, t);
+            lv_obj_center(d.theme);
+        }
+    }
     if (light != d.light_shown || (light < 0 && pwm != d.pwm_shown)) {
         d.light_shown = light;
         pick_style(d.k_auto, light < 0);
@@ -232,4 +621,7 @@ void display_ui_update(void)
 void display_ui_closed(void)
 {
     d.root = 0;
+    d.theme = 0;
+    if (!rebuilding)
+        editor_leave();                 /* left with EXIT or MENU: not saved, the theme before */
 }

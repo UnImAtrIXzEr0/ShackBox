@@ -1,0 +1,123 @@
+# Themes (docs/THEMES.md): SET > Display > Theme stepped through the
+# built-in ones, each shot on the page and on the main screen; a card
+# theme from sim/card/SHACKBOX/THEMES; the editor; back to Classic.
+#
+#   src/build/sim/shackbox-sim sim/scripts/themes.txt
+
+utc 2026-12-16 16:49:00
+radio 7072400 USB
+scope 1000 FIX
+ui demo
+wait 1500
+
+# SET > Display, as tour.txt
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 28
+wait 300
+ui key MULTI_push
+wait 500
+shot th01_display_classic.png
+
+# > : Night
+ui touch 384 168
+wait 500
+shot th02_display_night.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 1000
+shot th03_main_night.png
+ptt
+wait 300
+shot th04_main_night_ptt.png
+ui key MENU
+wait 300
+shot th05_menu_night.png
+ui touch 425 180
+wait 300
+ui dial MAIN 28
+wait 300
+ui key MULTI_push
+wait 500
+
+# > : High contrast
+ui touch 384 168
+wait 500
+shot th06_display_contrast.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 1000
+shot th07_main_contrast.png
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 28
+wait 300
+ui key MULTI_push
+wait 500
+
+# > : Phosphor
+ui touch 384 168
+wait 500
+shot th08_display_phosphor.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 1000
+shot th09_main_phosphor.png
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 28
+wait 300
+ui key MULTI_push
+wait 500
+
+# > : the card's first theme (or Classic with none)
+ui touch 384 168
+wait 1000
+shot th10_display_card.png
+
+# EDIT: the editor, the text's red channel down, the role stepped on
+ui touch 443 166
+wait 500
+shot th11_editor.png
+ui dial MAIN -40
+wait 300
+shot th12_editor_changed.png
+ui dial MULTI 24
+wait 300
+shot th13_editor_role.png
+# SAVE: as USER.THM, or the card theme's name
+ui touch 59 247
+wait 1500
+shot th14_editor_saved.png
+ui touch 431 247
+wait 500
+shot th15_display_after_edit.png
+
+# < back round to Classic
+ui touch 170 166
+wait 1000
+ui touch 170 166
+wait 1000
+shot th16_display_back.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 1000
+shot th17_main_classic.png

@@ -4,7 +4,7 @@
  *                            DISPLAY
  *   LCD Backlight     [ AUTO ] [ - ]  50%  [ + ]
  *   Screen Saver      [ OFF | 15min | 30min | 60min ]
- *   Display Type      not yet
+ *   Theme             [ < ]  Classic  [ > ] [ EDIT ]
  *   Meter Peak Hold   not yet
  *   Opening Message   not yet
  *   Now: 38%, light sensor 312
@@ -24,6 +24,10 @@
 void display_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void display_ui_update(void);           /* often, while it is open */
 void display_ui_closed(void);           /* @root deleted */
+/* the theme editor (Theme's EDIT): the MAIN dial changes the colour's
+ * channel picked, MULTI picks the role */
+void display_ui_dial(int steps);
+int display_ui_multi(int counts);       /* 1 if taken (the editor open) */
 
 /* the gui task: every 0.1 s, the backlight as the settings say */
 void display_ui_tick(void);

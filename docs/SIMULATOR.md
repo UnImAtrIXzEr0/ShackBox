@@ -65,6 +65,12 @@ PBT dial and the filter chip in USB, AM and FM; `python3
 tools/test_sim_filters.py` runs it and checks the console's `filter`
 lines after each step (the simulator built first).
 
+`sim/scripts/themes.txt` steps SET > Display > Theme through the
+built-in themes (docs/THEMES.md), each shot on the page and the main
+screen (Night's with the PTT pressed), then the card's example theme
+`sim/card/IC-705/SUNSET.THM` (its bad line reported), the editor (a
+channel down, the role stepped on, SAVE) and back to Classic.
+
 `sim/scripts/scout.txt` runs MENU > DIGITAL > SCOUT for five minutes of
 the radio's time and shoots the page, the CLOCK map with the scan's
 squares, and the radio given back its frequency after STOP. On FT8's dials
