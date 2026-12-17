@@ -88,6 +88,7 @@ enum str_id {
     STR_MENU_POTA,
     STR_MENU_SCOUT,
     STR_MENU_SCOUT_STOPPED,
+    STR_MENU_FOX,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -1285,6 +1286,40 @@ enum str_id {
     STR_REPLAY_OFF,
     STR_REPLAY_S_NO_ROOM,
     STR_REPLAY_S,
+    STR_FOX_STILL_WRITING,
+    STR_FOX_NOT_ENOUGH_MEMORY,
+    STR_FOX_MARK_NO_GPS_FIX,
+    STR_FOX_BEARING_MARKED,
+    STR_FOX_CLEAR_TOUCH_AGAIN,
+    STR_FOX_MAP_EMPTIED,
+    STR_FOX_ATT_HF_ONLY,
+    STR_FOX_RUN,
+    STR_FOX_PAUSE,
+    STR_FOX_MARK,
+    STR_FOX_CLEAR,
+    STR_FOX_SURE,
+    STR_FOX_ATT,
+    STR_FOX_ATT_OFF,
+    STR_FOX_RF,
+    STR_FOX_NO_S_METER,
+    STR_FOX_SCOPE_DB,
+    STR_FOX_SCOPE_NONE,
+    STR_FOX_BEST,
+    STR_FOX_BEST_NONE,
+    STR_FOX_GUESS,
+    STR_FOX_GUESS_NONE,
+    STR_FOX_CROSS,
+    STR_FOX_CROSS_NONE,
+    STR_FOX_BRG,
+    STR_FOX_READINGS,
+    STR_FOX_WRITING_THE_LAST,
+    STR_FOX_LOST,
+    STR_FOX_NO_GPS_FIX_LOGGED,
+    STR_FOX_TRACK_NOT_SAVED,
+    STR_FOX_NO_SD_CARD,
+    STR_FOX_CARD_ERROR,
+    STR_FOX_LOGGING,
+    STR_FOX_NO_GPS_FIX_NO_MAP,
     STR_N
 };
 
@@ -1372,6 +1407,7 @@ enum str_id {
 #define STR_MENU_POTA_EN "POTA"
 #define STR_MENU_SCOUT_EN "SCOUT"
 #define STR_MENU_SCOUT_STOPPED_EN "Scout stopped:\nthis page has the receiver"
+#define STR_MENU_FOX_EN "FOX"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -2569,6 +2605,40 @@ enum str_id {
 #define STR_REPLAY_OFF_EN "OFF"
 #define STR_REPLAY_S_NO_ROOM_EN "%d s: no room"
 #define STR_REPLAY_S_EN "%d s"
+#define STR_FOX_STILL_WRITING_EN "FOX: still writing the\nlast track to the card"
+#define STR_FOX_NOT_ENOUGH_MEMORY_EN "FOX: not enough memory"
+#define STR_FOX_MARK_NO_GPS_FIX_EN "MARK: no GPS fix,\nno place to mark from"
+#define STR_FOX_BEARING_MARKED_EN "Bearing %d° marked"
+#define STR_FOX_CLEAR_TOUCH_AGAIN_EN "CLEAR: touch again to\nempty the map (new file)"
+#define STR_FOX_MAP_EMPTIED_EN "FOX: map emptied;\na new file from here"
+#define STR_FOX_ATT_HF_ONLY_EN "ATT: HF only so far\n(V/UHF: use RF)"
+#define STR_FOX_RUN_EN "RUN"
+#define STR_FOX_PAUSE_EN "PAUSE"
+#define STR_FOX_MARK_EN "MARK"
+#define STR_FOX_CLEAR_EN "CLEAR"
+#define STR_FOX_SURE_EN "SURE?"
+#define STR_FOX_ATT_EN "ATT"
+#define STR_FOX_ATT_OFF_EN "ATT off"
+#define STR_FOX_RF_EN "RF"
+#define STR_FOX_NO_S_METER_EN "no S-meter"
+#define STR_FOX_SCOPE_DB_EN "scope %d dB"
+#define STR_FOX_SCOPE_NONE_EN "scope -"
+#define STR_FOX_BEST_EN "best %s"
+#define STR_FOX_BEST_NONE_EN "best -"
+#define STR_FOX_GUESS_EN "guess %s %d°"
+#define STR_FOX_GUESS_NONE_EN "guess -"
+#define STR_FOX_CROSS_EN "cross %s %d°"
+#define STR_FOX_CROSS_NONE_EN "cross -"
+#define STR_FOX_BRG_EN "BRG %d° (%u)"
+#define STR_FOX_READINGS_EN "%u readings"
+#define STR_FOX_WRITING_THE_LAST_EN "Writing the last track to the card..."
+#define STR_FOX_LOST_EN ", %u lost"
+#define STR_FOX_NO_GPS_FIX_LOGGED_EN "No GPS fix: strength still logged, with no position (not on the map)%s"
+#define STR_FOX_TRACK_NOT_SAVED_EN "%s: the track is not being saved%s"
+#define STR_FOX_NO_SD_CARD_EN "No SD card"
+#define STR_FOX_CARD_ERROR_EN "Card error"
+#define STR_FOX_LOGGING_EN "Logging...%s"
+#define STR_FOX_NO_GPS_FIX_NO_MAP_EN "No GPS fix: no map yet"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -2656,6 +2726,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_POTA",
     "MENU_SCOUT",
     "MENU_SCOUT_STOPPED",
+    "MENU_FOX",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -3853,6 +3924,40 @@ static const char *const lang_key_names[STR_N] = {
     "REPLAY_OFF",
     "REPLAY_S_NO_ROOM",
     "REPLAY_S",
+    "FOX_STILL_WRITING",
+    "FOX_NOT_ENOUGH_MEMORY",
+    "FOX_MARK_NO_GPS_FIX",
+    "FOX_BEARING_MARKED",
+    "FOX_CLEAR_TOUCH_AGAIN",
+    "FOX_MAP_EMPTIED",
+    "FOX_ATT_HF_ONLY",
+    "FOX_RUN",
+    "FOX_PAUSE",
+    "FOX_MARK",
+    "FOX_CLEAR",
+    "FOX_SURE",
+    "FOX_ATT",
+    "FOX_ATT_OFF",
+    "FOX_RF",
+    "FOX_NO_S_METER",
+    "FOX_SCOPE_DB",
+    "FOX_SCOPE_NONE",
+    "FOX_BEST",
+    "FOX_BEST_NONE",
+    "FOX_GUESS",
+    "FOX_GUESS_NONE",
+    "FOX_CROSS",
+    "FOX_CROSS_NONE",
+    "FOX_BRG",
+    "FOX_READINGS",
+    "FOX_WRITING_THE_LAST",
+    "FOX_LOST",
+    "FOX_NO_GPS_FIX_LOGGED",
+    "FOX_TRACK_NOT_SAVED",
+    "FOX_NO_SD_CARD",
+    "FOX_CARD_ERROR",
+    "FOX_LOGGING",
+    "FOX_NO_GPS_FIX_NO_MAP",
 };
 #endif
 

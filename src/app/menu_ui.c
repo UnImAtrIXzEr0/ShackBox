@@ -649,7 +649,7 @@ static void build_pota(void);
 /* MENU > DIGITAL > FOX: fox hunting, the hound's side (receive only) */
 static void build_fox(void)
 {
-    pg.root = frame(0, "FOX");
+    pg.root = frame(0, tr(STR_MENU_FOX));
     fox_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
 }
 
