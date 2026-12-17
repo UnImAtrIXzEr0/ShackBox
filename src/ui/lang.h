@@ -23,12 +23,16 @@
 #include <stdint.h>
 #include "str_id.h"
 
-/* the translation's text, every string's bytes with its NUL. The English
- * is about 18 KB key by key; Japanese, 3 bytes a character in UTF-8 and
- * about half the characters, runs 1.3 to 1.8 times that: 40 KB leaves
- * room for it and for strings still to come (docs/LANGUAGES.md). Under
- * 64 KB: at[] keeps 16-bit offsets. */
+/* the most text a translation may have, every string's bytes with its
+ * NUL. The English is about 18 KB key by key; Japanese, 3 bytes a
+ * character in UTF-8 and about half the characters, runs 1.3 to 1.8 times
+ * that: 40 KB leaves room for it and for strings still to come
+ * (docs/LANGUAGES.md). Under 64 KB: the table keeps 16-bit offsets. */
 #define LANG_ARENA     (40 * 1024)
+/* the memory a translation with @text bytes of text takes: its table (an
+ * offset a string) and its text; taken from the heap only when there is
+ * one (app/lang_card.c), none at all with no file */
+#define LANG_MEM(text) ((uint32_t)STR_N * 2u + (uint32_t)(text))
 #define LANG_LINE_MAX  480              /* a line of the file, its end not counted */
 #define LANG_KEY_MAX   40               /* a key's characters */
 
@@ -66,16 +70,26 @@ int lang_utf8_ok(const uint8_t *s, uint32_t n);
  * at all. */
 struct lang_load {
     char line[LANG_LINE_MAX + 1];
+    uint8_t seen[(STR_N + 7) / 8];      /* the keys taken */
+    uint16_t *at;                       /* where it goes; 0: only counted */
+    char *text;
+    uint32_t room;                      /* text's bytes */
     uint32_t len, lineno, used;
     int over;                           /* the line is too long: skipped to its end */
     int good, bad, nul, start, refused;
     char why[96];                       /* the first problem, for the log */
 };
-/* 0, or -1 if a translation is already in use (it is never replaced) */
-int lang_begin(struct lang_load *l);
+/* A file is read twice: with @mem 0, only counted (lang_end's answer and
+ * l->used, the text's bytes, at most LANG_ARENA); then into @mem,
+ * LANG_MEM(l->used) bytes, 2-byte aligned, which lang_end() makes the
+ * translation in use: it is kept for good. 0, or -1 if a translation is
+ * already in use (it is never replaced) or @mem is too small for the
+ * table. */
+int lang_begin(struct lang_load *l, void *mem, uint32_t size);
 void lang_feed(struct lang_load *l, const uint8_t *data, uint32_t n);
-/* the strings taken (the translation now in use), or -1: none used, why
- * in l->why. l->bad lines were skipped (l->why the first) */
+/* the strings taken, or -1: none used, why in l->why. l->bad lines were
+ * skipped (l->why the first). Read into memory, the translation is now in
+ * use; counted, nothing changes */
 int lang_end(struct lang_load *l);
 int lang_active(void);
 void lang_forget(void);                 /* tests only: back to English */

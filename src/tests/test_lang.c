@@ -1,5 +1,6 @@
 /* lang.c: the string table, its lookup and English fallback, the
  * translation file's reader against good, bad and random files */
+#include <stdlib.h>
 #include "host.h"
 #include "lib.h"
 #define LANG_KEY_NAMES
@@ -7,6 +8,8 @@
 #include "../ui/str_en.c"
 
 static struct lang_load ld;
+static uint8_t *mem;                    /* the translation's, as the heap would give it */
+static uint32_t mem_size;
 
 /* 1 if @s holds @sub */
 static int has(const char *s, const char *sub)
@@ -25,14 +28,36 @@ static int has(const char *s, const char *sub)
 /* @text fed in pieces of @piece bytes (0: at once): lang_end()'s answer */
 static int load(const char *text, uint32_t n, uint32_t piece)
 {
+    int counted;
+    uint32_t used;
+
     lang_forget();
-    if (lang_begin(&ld))
-        return -2;
+    free(mem);
+    mem = 0;
+    mem_size = 0;
     if (!piece)
         piece = n ? n : 1;
+    /* counted first, as app/lang_card.c does */
+    if (lang_begin(&ld, 0, 0))
+        return -2;
     for (uint32_t i = 0; i < n; i += piece)
         lang_feed(&ld, (const uint8_t *)text + i, n - i < piece ? n - i : piece);
-    return lang_end(&ld);
+    if ((counted = lang_end(&ld)) < 0)
+        return counted;
+    if (lang_active())
+        return -3;                      /* counting made it used */
+    used = ld.used;
+    /* then read into memory of just that size (the address checks see
+     * a byte past it) */
+    mem_size = LANG_MEM(used);
+    mem = malloc(mem_size);
+    if (lang_begin(&ld, mem, mem_size))
+        return -2;
+    for (uint32_t i = 0; i < n; i += piece)
+        lang_feed(&ld, (const uint8_t *)text + i, n - i < piece ? n - i : piece);
+    if (lang_end(&ld) != counted || ld.used != used || !lang_active())
+        return -4;                      /* the two readings differ */
+    return counted;
 }
 
 static int load_s(const char *text)
@@ -41,15 +66,15 @@ static int load_s(const char *text)
 }
 
 /* 1 if every string lang_str() gives is inside the English pool or the
- * arena, NUL-terminated there */
+ * translation's text, NUL-terminated there */
 static int all_sane(void)
 {
     for (unsigned i = 0; i < STR_N; i++) {
         const char *s = lang_str(i);
         const char *lo, *hi;
 
-        if (s >= arena && s < arena + sizeof arena)
-            lo = arena, hi = arena + sizeof arena;
+        if (mem && s >= (char *)mem + LANG_MEM(0) && s < (char *)mem + mem_size)
+            lo = (char *)mem + LANG_MEM(0), hi = (char *)mem + mem_size;
         else if (s == lang_en(i))
             lo = lang_en_pool, hi = lang_en_pool + sizeof lang_en_pool;
         else
@@ -148,13 +173,47 @@ static void loader(void)
     CHECK_STR(tr(STR_LANG_NAME), "\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e");
     CHECK_EQ(ld.bad, 0);
     CHECK(all_sane());
+    CHECK_EQ(mem_size, LANG_MEM(10));   /* the table, 9 bytes and a NUL: no more */
     /* once in use, never replaced */
-    CHECK_EQ(lang_begin(&ld), -1);
+    CHECK_EQ(lang_begin(&ld, 0, 0), -1);
     lang_feed(&ld, (const uint8_t *)"LANG_NAME=X\n", 12);
     CHECK_EQ(lang_end(&ld), -1);
     CHECK_STR(tr(STR_LANG_NAME), "\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e");
     lang_forget();
     CHECK_STR(tr(STR_LANG_NAME), "English");
+
+    /* counted only: nothing used, nothing written */
+    CHECK_EQ(lang_begin(&ld, 0, 0), 0);
+    lang_feed(&ld, (const uint8_t *)"LANG_NAME=Xy\n", 13);
+    CHECK_EQ(lang_end(&ld), 1);
+    CHECK_EQ(ld.used, 3);
+    CHECK(!lang_active());
+    CHECK_STR(tr(STR_LANG_NAME), "English");
+    /* memory too small for the table: refused, nothing used */
+    {
+        static uint16_t small[4];
+
+        CHECK_EQ(lang_begin(&ld, small, sizeof small), -1);
+        CHECK(has(ld.why, "memory"));
+        lang_feed(&ld, (const uint8_t *)"LANG_NAME=Xy\n", 13);
+        CHECK_EQ(lang_end(&ld), -1);
+        CHECK(!lang_active());
+        CHECK_STR(tr(STR_LANG_NAME), "English");
+    }
+    /* memory for less text than the file has: the lines that fit, the
+     * end never passed (the address checks would see it) */
+    {
+        uint8_t *m = malloc(LANG_MEM(3));
+
+        CHECK_EQ(lang_begin(&ld, m, LANG_MEM(3)), 0);
+        lang_feed(&ld, (const uint8_t *)"LANG_NAME=Xy\nMENU_TILE_SET=Z\n", 29);
+        CHECK_EQ(lang_end(&ld), 1);
+        CHECK(has(ld.why, "line 2:") && has(ld.why, "no room"));
+        CHECK_STR(tr(STR_LANG_NAME), "Xy");
+        CHECK_STR(tr(STR_MENU_TILE_SET), "SET");
+        lang_forget();
+        free(m);
+    }
 
     /* CR LF, a byte-order mark, no end of line at the end, spaces */
     CHECK_EQ(load_s("\xef\xbb\xbf# c\r\n  LANG_NAME =  Nihongo \r\n"), 1);

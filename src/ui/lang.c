@@ -2,9 +2,10 @@
 #include "lib.h"
 #include "lang.h"
 
-static char arena[LANG_ARENA];
 _Static_assert(LANG_ARENA < 65535, "at[] holds 16-bit offsets");
-static uint16_t at[STR_N];              /* a translation's offset in arena + 1; 0: English */
+/* the translation in use, in the memory lang_begin() was given: */
+static const uint16_t *at;              /* a string's offset in text + 1; 0: English */
+static const char *text;
 static volatile int active;
 
 const char *lang_en(unsigned id)
@@ -17,7 +18,7 @@ const char *lang_str(unsigned id)
     if (id >= STR_N)
         return "";
     if (active && at[id])
-        return arena + at[id] - 1;
+        return text + at[id] - 1;
     return lang_en_pool + lang_en_at[id];
 }
 
@@ -29,7 +30,8 @@ int lang_active(void)
 void lang_forget(void)
 {
     active = 0;
-    memset(at, 0, sizeof at);
+    at = 0;
+    text = 0;
 }
 
 /* ------------------------------------------------------------ checks */
@@ -162,17 +164,24 @@ static int key_id(const char *k, uint32_t n)
     return -1;
 }
 
-int lang_begin(struct lang_load *l)
+int lang_begin(struct lang_load *l, void *mem, uint32_t size)
 {
     memset(l, 0, sizeof *l);
     l->start = 1;
     l->lineno = 1;
-    if (active) {
+    l->room = LANG_ARENA;
+    if (active || (mem && size < LANG_MEM(0))) {
         l->refused = 1;
-        format(l->why, sizeof l->why, "a translation is in use already");
+        format(l->why, sizeof l->why, active ? "a translation is in use already" : "no memory for it");
         return -1;
     }
-    memset(at, 0, sizeof at);
+    if (mem) {
+        l->at = mem;
+        l->text = (char *)mem + LANG_MEM(0);
+        if (size - LANG_MEM(0) < l->room)
+            l->room = size - LANG_MEM(0);
+        memset(l->at, 0, LANG_MEM(0));
+    }
     return 0;
 }
 
@@ -233,7 +242,7 @@ static void take_line(struct lang_load *l)
         skip(l, "a key this firmware does not have");
         return;
     }
-    if (at[id]) {
+    if (l->seen[id / 8] & 1 << id % 8) {
         skip(l, "the key again (the first kept)");
         return;
     }
@@ -266,12 +275,15 @@ static void take_line(struct lang_load *l)
         skip(l, "its % conversions differ from the English's");
         return;
     }
-    if (l->used + tn + 1 > LANG_ARENA) {
+    if (l->used + tn + 1 > l->room) {
         skip(l, "no room left for the text (the file is too big)");
         return;
     }
-    memcpy(arena + l->used, t, tn + 1);
-    at[id] = (uint16_t)(l->used + 1);
+    if (l->at) {
+        memcpy(l->text + l->used, t, tn + 1);
+        l->at[id] = (uint16_t)(l->used + 1);
+    }
+    l->seen[id / 8] |= (uint8_t)(1 << id % 8);
     l->used += tn + 1;
     l->good++;
 }
@@ -320,7 +332,6 @@ int lang_end(struct lang_load *l)
     l->len = 0;
     l->over = 0;
     if (l->nul || l->bad > l->good || !l->good) {
-        memset(at, 0, sizeof at);
         if (!l->nul && !l->good && !l->bad)
             format(l->why, sizeof l->why, "no translated strings in it");
         else if (!l->nul && l->bad > l->good) {
@@ -332,7 +343,11 @@ int lang_end(struct lang_load *l)
         }
         return -1;
     }
-    __asm__ volatile("" ::: "memory");  /* the table in place before it is used */
-    active = 1;
+    if (l->at) {
+        at = l->at;
+        text = l->text;
+        __asm__ volatile("" ::: "memory");  /* the table in place before it is used */
+        active = 1;
+    }
     return l->good;
 }

@@ -32,9 +32,15 @@ MENU_NOT_YET=%s: 未対応
 - **Empty text:** `KEY=` shows the English.
 - **Line ends and size:** CR LF or LF, and an optional byte-order mark. A
   line may be at most 480 bytes, and the whole file at most 256 KB.
-- **Room:** the radio keeps 40 KB for the translated text (`LANG_ARENA`
+- **Room:** a translation may have up to 40 KB of text (`LANG_ARENA`
   in `src/ui/lang.h`, each string's bytes plus one). The English is about
   18 KB key by key, and Japanese runs about 1.3 to 1.8 times that.
+- **Memory:** with no file, none. With one, the radio reads it twice:
+  first to count what it needs, then into heap memory of just that size,
+  which it keeps. That is 2 bytes a string (about 2.3 KB) plus the
+  translated text (`LANG_MEM` in `lang.h`; the log's I line gives the
+  figure). About 3 KB more is borrowed while it reads, then given back.
+  No room in the heap: English, and a W line.
 
 ## How to translate
 
@@ -59,9 +65,9 @@ English, and the log says why in one line (the console's `log`, tag
 | The file | Shown | Log |
 |---|---|---|
 | none | English | nothing |
-| good | the translation; English for keys it leaves out | `I lang LANG.TXT: <LANG_NAME>, N strings` |
-| some bad lines | the good lines; English for the bad ones | `W lang ... N strings; M lines skipped (English for them), the first: line L: why` |
-| a NUL byte, not text, empty, over 256 KB, more bad lines than good, no good line, or a card error | English, all of it | `W lang LANG.TXT: not used, English shown: why` |
+| good | the translation; English for keys it leaves out | `I lang LANG.TXT: <LANG_NAME>, N strings in B bytes` |
+| some bad lines | the good lines; English for the bad ones | `W lang ... N strings in B bytes; M lines skipped (English for them), the first: line L: why` |
+| a NUL byte, not text, empty, over 256 KB, more bad lines than good, no good line, no room in the heap, or a card error | English, all of it | `W lang LANG.TXT: not used, English shown: why` |
 
 A line is bad if:
 
@@ -69,7 +75,7 @@ A line is bad if:
 - it repeats a key (the first one is kept);
 - it is not UTF-8, or it has a control character or an unknown escape;
 - its format codes differ from the English;
-- it is too long, or the 40 KB is full.
+- it is too long, or the 40 KB of text is full.
 
 The translation is loaded before `LAYOUT.JSN`. If one is taken and there
 is no layout file, the main screen is built again. Other pages are built
@@ -89,8 +95,12 @@ when they open, so they use it as well.
 - **Tests:**
   - `make -C src test` runs `tests/test_lang.c` (the table, fallback,
     format codes, UTF-8, the reader, a full arena, and a fuzz of 3000
-    random or spoilt files fed whole and in pieces) and `tools/test_lang.py`.
-    It also checks that `str_id.h` and `str_en.c` are current.
+    random or spoilt files fed whole and in pieces, each counted and then
+    read into memory of exactly the size counted),
+    `tests/test_lang_card.c` (the card: no file takes no memory, a file
+    one block of its size, and no memory or a card error gives English
+    with nothing kept) and `tools/test_lang.py`. It also checks that
+    `str_id.h` and `str_en.c` are current.
   - `sim/lang/` holds a test translation, in a made-up ASCII language with
     two bad lines:
 
