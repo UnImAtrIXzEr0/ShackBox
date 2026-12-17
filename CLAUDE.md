@@ -1061,9 +1061,9 @@ Licensing and release:
   system, receive only, clear talkgroups only, on the radio with no SDR or
   laptop). Idea from the chat (unproven): from 25 MHz up the LMX2571 local
   oscillator sits 39.35 MHz above the signal (Open705 docs/ic705/SUBCPU.md
-  section 5); set it near 410-415 MHz (inside Icom's own divider rows, so no
-  new PLL table) and its SECOND harmonic, about 860 MHz + 39.35, mixes the
-  851-869 MHz tower side down to the IF. Unknowns: how much the 70 cm input
+  section 5); set it to (f + 39.35 MHz) / 2, about 445-454 MHz for 851-869 MHz
+  (Icom's own row 9, divide 10, VCO 4.45-4.54 GHz, so no new PLL table),
+  and its SECOND harmonic mixes the tower side down to the IF. Unknowns: how much the 70 cm input
   filter and preamp cut at 860 MHz, and the harmonic mixing loss (guess 10-20
   dB more). Also possible later: a new LMX2571 row dividing by 5 (VCO 4.3-5.4
   GHz -> 860-1075 MHz fundamental; check the datasheet's allowed dividers).
