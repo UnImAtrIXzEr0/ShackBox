@@ -7,6 +7,7 @@
 #include "popup.h"
 #include "radio.h"
 #include "theme.h"
+#include "lang.h"
 
 #define ROWS      6
 #define KEYS_X    (LV_HOR_RES - 70)
@@ -49,12 +50,12 @@ static void tune_to(int ch)
     char t[40];
 
     if (!memory_get(ch, &c)) {
-        lv_snprintf(t, sizeof t, "MEMORY %03d: empty", ch + 1);
+        lv_snprintf(t, sizeof t, tr(STR_MEM_MEMORY_EMPTY), ch + 1);
         menu_ui_note(t);
         return;
     }
     if (!radio_can_tune(c.hz) || !radio_mode_ok(c.mode, c.hz)) {
-        lv_snprintf(t, sizeof t, "MEMORY %03d: can't tune", ch + 1);
+        lv_snprintf(t, sizeof t, tr(STR_MEM_MEMORY_CAN_T_TUNE), ch + 1);
         menu_ui_note(t);
         return;
     }
@@ -95,7 +96,7 @@ static void on_write(lv_event_t *e)
 
     (void)e;
     if (!hz) {
-        menu_ui_note("WRITE: no frequency yet");
+        menu_ui_note(tr(STR_MEM_WRITE_NO_FREQUENCY_YET));
         return;
     }
     if (!memory_get(sel, &c))
@@ -104,7 +105,7 @@ static void on_write(lv_event_t *e)
     c.mode = (int8_t)mode;
     memory_put(sel, &c);
     m.clear_armed = 0;
-    lv_snprintf(t, sizeof t, "MEMORY %03d written", sel + 1);
+    lv_snprintf(t, sizeof t, tr(STR_MEM_MEMORY_WRITTEN), sel + 1);
     menu_ui_note(t);
 }
 
@@ -114,7 +115,7 @@ static void on_clear(lv_event_t *e)
 
     (void)e;
     if (!memory_get(sel, &c)) {
-        menu_ui_note("CLEAR: the channel is empty");
+        menu_ui_note(tr(STR_MEM_CLEAR_THE_CHANNEL_IS));
         return;
     }
     if (!m.clear_armed) {
@@ -181,9 +182,9 @@ void memory_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(v
     k = key(top + 44, 38, on_down);
     lv_obj_center(ui_text(k, &ui_font_bold_18, UI_FG, "\xE2\x96\xBC"));
     k = key(top + 86, 38, on_write);
-    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, "WRITE"));
+    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_MEM_WRITE)));
     m.clear_key = key(top + 128, 38, on_clear);
-    m.clear_text = ui_text(m.clear_key, &ui_font_bold_16, UI_FG, "CLEAR");
+    m.clear_text = ui_text(m.clear_key, &ui_font_bold_16, UI_FG, tr(STR_MEM_CLEAR));
     lv_obj_center(m.clear_text);
     k = key(top + 172, UI_POPUP_RETURN_H, on_return);
     ui_return_icon(k);
@@ -199,7 +200,7 @@ void memory_ui_update(void)
     if (m.clear_armed && xTaskGetTickCount() - m.clear_armed > pdMS_TO_TICKS(CLEAR_MS))
         m.clear_armed = 0;
     armed = m.clear_armed != 0;
-    lv_label_set_text(m.clear_text, armed ? "SURE?" : "CLEAR");
+    lv_label_set_text(m.clear_text, armed ? tr(STR_MEM_SURE) : tr(STR_MEM_CLEAR));
     lv_obj_set_style_text_color(m.clear_text, ui_c(armed ? UI_RED : UI_FG), 0);
     if (m.seq_shown == memory_seq() && m.sel_shown == sel)
         return;
@@ -229,7 +230,7 @@ void memory_ui_update(void)
         lv_obj_set_style_text_color(m.freq[r], ui_c(used ? UI_FG : UI_FAINT), 0);
         lv_obj_set_style_bg_opa(m.row[r], ch == sel ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     }
-    lv_snprintf(t, sizeof t, "%d-%d of %d", m.top + 1,
+    lv_snprintf(t, sizeof t, tr(STR_MEM_OF), m.top + 1,
                 m.top + ROWS < MEM_N ? m.top + ROWS : MEM_N, MEM_N);
     lv_label_set_text(m.page_text, t);
 }

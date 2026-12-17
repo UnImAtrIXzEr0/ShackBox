@@ -8,6 +8,7 @@
 #include "rec_ui.h"
 #include "sd_text.h"
 #include "theme.h"
+#include "lang.h"
 
 #define KEYS_X   (LV_HOR_RES - 70)
 #define ROWS     5
@@ -54,9 +55,9 @@ static void on_rec(lv_event_t *e)
     if (r.s.recording)
         rec_ask(REC_STOP, 0);
     else if (!r.s.open)
-        menu_ui_note("RECORD: no card");
+        menu_ui_note(tr(STR_REC_RECORD_NO_CARD));
     else if (r.s.counted < 100)
-        menu_ui_note("RECORD: counting free space");
+        menu_ui_note(tr(STR_REC_RECORD_COUNTING_FREE_SPACE));
     else
         rec_ask(REC_START, 0);
 }
@@ -68,11 +69,11 @@ static void on_delete(lv_event_t *e)
 
     (void)e;
     if (rec_list(r.sel, &f)) {
-        menu_ui_note("RECORD: nothing to delete");
+        menu_ui_note(tr(STR_REC_RECORD_NOTHING_TO_DELETE));
         return;
     }
     if (r.s.recording && !strcmp(f.name, r.s.name)) {
-        menu_ui_note("RECORD: STOP it first");
+        menu_ui_note(tr(STR_REC_RECORD_STOP_IT_FIRST));
         return;
     }
     if (r.del_name[0] && !strcmp(f.name, r.del_name) && now - r.del_at < pdMS_TO_TICKS(CONFIRM_MS)) {
@@ -158,10 +159,10 @@ void rec_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_align(r.row_size[i], LV_ALIGN_RIGHT_MID, -8, 0);
     }
     r.rec_key = key(24, 48, on_rec);
-    r.rec_text = ui_text(r.rec_key, &ui_font_bold_18, UI_RED, "REC");
+    r.rec_text = ui_text(r.rec_key, &ui_font_bold_18, UI_RED, tr(STR_REC_REC));
     lv_obj_center(r.rec_text);
     k = key(78, 40, on_delete);
-    r.del_text = ui_text(k, &ui_font_bold_16, UI_FG, "DELETE");
+    r.del_text = ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_REC_DELETE));
     lv_obj_center(r.del_text);
     k = key(124, 36, on_up);
     lv_obj_center(ui_text(k, &ui_font_bold_28, UI_FG, "\xE2\x96\xB2"));
@@ -186,7 +187,7 @@ static void rows(void)
         int at = r.top + i;
 
         if (rec_list(at, &f)) {
-            set_text(r.row_name[i], at == 0 && i == 0 && r.s.looked ? "No recordings yet" : "");
+            set_text(r.row_name[i], at == 0 && i == 0 && r.s.looked ? tr(STR_REC_NO_RECORDINGS_YET) : "");
             lv_obj_set_style_text_color(r.row_name[i], ui_c(UI_DIM), 0);
             set_text(r.row_len[i], "");
             set_text(r.row_size[i], "");
@@ -196,7 +197,7 @@ static void rows(void)
         set_text(r.row_name[i], f.name);
         lv_obj_set_style_text_color(r.row_name[i], ui_c(UI_FG), 0);
         if (r.s.recording && !strcmp(f.name, r.s.name)) {
-            set_text(r.row_len[i], "recording");
+            set_text(r.row_len[i], tr(STR_REC_RECORDING));
             set_text(r.row_size[i], "");
         } else {
             rec_time(t, sizeof t, f.seconds);
@@ -221,34 +222,34 @@ void rec_ui_update(void)
         pick(r.sel);
     }
     if (r.s.recording) {
-        set_text(r.state, "RECORDING");
+        set_text(r.state, tr(STR_REC_RECORDING_2));
         lv_obj_set_style_text_color(r.state, ui_c(UI_RED), 0);
     } else {
-        set_text(r.state, r.s.open ? "STOPPED" : "NO CARD");
+        set_text(r.state, r.s.open ? tr(STR_REC_STOPPED) : tr(STR_REC_NO_CARD));
         lv_obj_set_style_text_color(r.state, ui_c(UI_DIM), 0);
     }
     set_text(r.name, r.s.recording ? r.s.name : "");
     rec_time(t, sizeof t, r.s.recording ? rec_seconds(r.s.bytes, REC_RATE) : 0);
     set_text(r.elapsed, t);
     sd_text_bytes(u, sizeof u, r.s.recording ? r.s.bytes + REC_HEADER : 0);
-    lv_snprintf(t, sizeof t, "Size %s%s", u, r.s.lost ? ", samples lost" : "");
+    lv_snprintf(t, sizeof t, tr(STR_REC_SIZE), u, r.s.lost ? tr(STR_REC_SAMPLES_LOST) : "");
     set_text(r.size, t);
     if (!r.s.open)
-        lv_snprintf(t, sizeof t, "Free: no card");
+        lv_snprintf(t, sizeof t, tr(STR_REC_FREE_NO_CARD));
     else if (r.s.counted < 100)
-        lv_snprintf(t, sizeof t, "Free: counting %d%%", r.s.counted);
+        lv_snprintf(t, sizeof t, tr(STR_REC_FREE_COUNTING), r.s.counted);
     else {
         sd_text_kb(u, sizeof u, r.s.free_kb);
-        lv_snprintf(t, sizeof t, "Free %s, ", u);
+        lv_snprintf(t, sizeof t, tr(STR_REC_FREE), u);
         rec_time(u, sizeof u, (uint32_t)((uint64_t)r.s.free_kb * 1024 / (REC_RATE * 2)));
-        lv_snprintf(t + strlen(t), (int)(sizeof t - strlen(t)), "%s at 16 kHz", u);
+        lv_snprintf(t + strlen(t), (int)(sizeof t - strlen(t)), tr(STR_REC_AT_16_KHZ), u);
     }
     set_text(r.free, t);
     confirm = r.del_name[0] && xTaskGetTickCount() - r.del_at < pdMS_TO_TICKS(CONFIRM_MS);
     if (!confirm)
         r.del_name[0] = 0;
     if (confirm)
-        lv_snprintf(t, sizeof t, "DELETE again to delete %s", r.del_name);
+        lv_snprintf(t, sizeof t, tr(STR_REC_DELETE_AGAIN_TO_DELETE), r.del_name);
     else if (r.s.note[0])
         lv_snprintf(t, sizeof t, "%s", r.s.note);
     else
@@ -258,7 +259,7 @@ void rec_ui_update(void)
         lv_label_set_text(r.note, t);
         lv_obj_set_style_text_color(r.note, ui_c(confirm ? UI_AMBER : r.s.error ? UI_RED : UI_DIM), 0);
     }
-    set_text(r.rec_text, r.s.recording ? "STOP" : "REC");
+    set_text(r.rec_text, r.s.recording ? tr(STR_REC_STOP) : tr(STR_REC_REC));
     lv_obj_set_style_text_color(r.rec_text, ui_c(r.s.recording ? UI_FG : r.s.open && r.s.counted >= 100
                                                  ? UI_RED : UI_FAINT), 0);
     lv_obj_set_style_text_color(r.del_text, ui_c(confirm ? UI_AMBER : count() ? UI_FG : UI_FAINT), 0);

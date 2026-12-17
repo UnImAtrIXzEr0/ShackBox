@@ -8,6 +8,7 @@
 #include "refcal.h"
 #include "refcal_ui.h"
 #include "theme.h"
+#include "lang.h"
 
 #define LIST_W  232                     /* the left half */
 #define KEY_H   38
@@ -32,7 +33,7 @@ static void on_key(lv_event_t *e)
     switch ((int)(intptr_t)lv_event_get_user_data(e)) {
     case 0:
         if (refcal_busy())
-            menu_ui_note("REF: running already");
+            menu_ui_note(tr(STR_REF_REF_RUNNING_ALREADY));
         else
             refcal_start();
         break;
@@ -40,14 +41,14 @@ static void on_key(lv_event_t *e)
         if (refcal_busy())
             refcal_stop();
         else
-            menu_ui_note("REF: nothing running");
+            menu_ui_note(tr(STR_REF_REF_NOTHING_RUNNING));
         break;
     case 2:
         if (refcal_busy()) {
-            menu_ui_note("Running: saved when done");
+            menu_ui_note(tr(STR_REF_RUNNING_SAVED_WHEN_DONE));
         } else {
             refcal_save();
-            menu_ui_note("Trim saved");
+            menu_ui_note(tr(STR_REF_TRIM_SAVED));
         }
         break;
     default:
@@ -129,10 +130,10 @@ void refcal_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     r.bar = pill(root, COL_X, ky - 20, r.bar_w, 10, UI_EDGE_DIM);
     r.bar_fill = pill(r.bar, 0, 0, 10, 10, UI_CYAN);
 
-    r.k_start = key(0, ky, "START");
-    r.k_stop = key(1, ky, "STOP");
+    r.k_start = key(0, ky, tr(STR_REF_START));
+    r.k_stop = key(1, ky, tr(STR_REF_STOP));
     r.stop_text = lv_obj_get_child(r.k_stop, 0);
-    r.k_save = key(2, ky, "SAVE");
+    r.k_save = key(2, ky, tr(STR_REF_SAVE));
     ui_return_icon(key(4, ky, ""));             /* back, as on the other pages */
     r.seq = refcal.seq - 1;                     /* everything at the first update */
     r.trim_shown = r.busy = -1;
@@ -183,7 +184,7 @@ void refcal_ui_update(void)
     if (saved != r.saved_trim) {
         r.saved_trim = saved;
         if (saved < 0)
-            lv_label_set_text(r.saved, "none (0FF)");
+            lv_label_set_text(r.saved, tr(STR_REF_NONE_0FF));
         else {
             format(t, sizeof t, "%03X", saved);
             lv_label_set_text(r.saved, t);
@@ -216,7 +217,7 @@ void refcal_ui_update(void)
         format(t, sizeof t, "%s Hz", u);
         lv_label_set_text(r.offset, t);
         milli(u, sizeof u, e);
-        format(t, sizeof t, "%s ppm", u);
+        format(t, sizeof t, tr(STR_REF_PPM), u);
         lv_label_set_text(r.error, t);
         lv_obj_set_style_text_color(r.error, ui_c(good ? UI_GREEN : UI_AMBER), 0);
     } else {
@@ -225,12 +226,12 @@ void refcal_ui_update(void)
         lv_obj_set_style_text_color(r.error, ui_c(UI_FG), 0);
     }
     if (refcal.station >= 0 && refcal.state != REFCAL_SCAN) {
-        format(t, sizeof t, "SNR %d dB", refcal.snr_db);
+        format(t, sizeof t, tr(STR_REF_SNR_DB), refcal.snr_db);
         lv_label_set_text(r.snr, t);
     } else {
         lv_label_set_text(r.snr, "");
     }
-    lv_label_set_text(r.msg, refcal.state == REFCAL_IDLE ? "START: the strongest station" : refcal.msg);
+    lv_label_set_text(r.msg, refcal.state == REFCAL_IDLE ? tr(STR_REF_START_THE_STRONGEST_STATIO) : refcal.msg);
     lv_obj_set_style_text_color(r.msg, ui_c(refcal.state == REFCAL_FAILED ? UI_RED
                                             : refcal.state == REFCAL_DONE ? UI_GREEN : UI_FG), 0);
     lv_obj_set_width(r.bar_fill, 10 + (r.bar_w - 10) * refcal.progress / 100);

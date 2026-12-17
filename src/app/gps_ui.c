@@ -19,6 +19,7 @@
 #include "settings.h"
 #include "tz_clock.h"
 #include "theme.h"
+#include "lang.h"
 
 #define SKY_W   232                     /* the left half */
 #define KEY_H   38
@@ -217,10 +218,10 @@ static void on_key(lv_event_t *e)
         save_on(gps_wanted());
         break;
     case 1:
-        menu_ui_note(gps_request("GSP") < 0 ? "GPS is off" : "Hot start");
+        menu_ui_note(gps_request("GSP") < 0 ? tr(STR_GPS_GPS_IS_OFF) : tr(STR_GPS_HOT_START));
         break;
     case 2:
-        menu_ui_note(gps_request("GCD") < 0 ? "GPS is off" : "Cold start");
+        menu_ui_note(gps_request("GCD") < 0 ? tr(STR_GPS_GPS_IS_OFF) : tr(STR_GPS_COLD_START));
         break;
     case 3:
         gps.raw = !gps.raw;
@@ -306,9 +307,9 @@ void gps_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_style_radius(g.knob, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(g.knob, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(g.knob, ui_c(UI_FG), 0);
-    key(1, ky, "HOT", 0);                       /* a hot start (@GSP) */
-    key(2, ky, "COLD", 0);                      /* a cold start (@GCD) */
-    g.k_log = key(3, ky, "NMEA", 0);            /* the sentences to the log */
+    key(1, ky, tr(STR_GPS_HOT), 0);                       /* a hot start (@GSP) */
+    key(2, ky, tr(STR_GPS_COLD), 0);                      /* a cold start (@GCD) */
+    g.k_log = key(3, ky, tr(STR_GPS_NMEA), 0);            /* the sentences to the log */
     ui_return_icon(key(4, ky, "", 0));          /* back, as on the other pages */
     g.cycle = gps.cycle - 1;                    /* everything at the first update */
     g.on = g.raw = -1;
@@ -361,11 +362,11 @@ void gps_ui_update(void)
     taskEXIT_CRITICAL();
 
     if (!gps.on)
-        chip(on ? "STARTING" : "GPS OFF", UI_FAINT);
+        chip(on ? tr(STR_GPS_STARTING) : tr(STR_GPS_GPS_OFF), UI_FAINT);
     else if (!gps.fix)
-        chip("NO FIX", UI_AMBER);
+        chip(tr(STR_GPS_NO_FIX), UI_AMBER);
     else
-        chip(gps.fix_type == 2 ? "2D FIX" : "3D FIX", UI_GREEN);
+        chip(gps.fix_type == 2 ? tr(STR_GPS_2D_FIX) : tr(STR_GPS_3D_FIX), UI_GREEN);
 
     for (int i = 0; i < g.n_sat; i++)
         used += g.sat[i].used;
@@ -379,7 +380,7 @@ void gps_ui_update(void)
         degrees(t, sizeof t, gps.lat_e6, 'N', 'S');
         degrees(u, sizeof u, gps.lon_e6, 'E', 'W');
         lv_label_set_text_fmt(g.pos, "%s   %s", t, u);
-        lv_label_set_text_fmt(g.alt, "%ld m", (long)gps.alt_dm / 10);
+        lv_label_set_text_fmt(g.alt, tr(STR_GPS_M), (long)gps.alt_dm / 10);
         if (gps.hdop_x10 >= 0)
             lv_label_set_text_fmt(g.hdop, "%d.%d", gps.hdop_x10 / 10, gps.hdop_x10 % 10);
     } else {
