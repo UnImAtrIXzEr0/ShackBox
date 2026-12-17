@@ -64,6 +64,10 @@ impl Observer {
         if az < 0.0 {
             az += 2.0 * PI;
         }
+        // -0.0 or a tiny negative wraps to exactly 2π: keep 0..360.
+        if az >= 2.0 * PI {
+            az -= 2.0 * PI;
+        }
         // The observer does not move in the Earth-fixed frame.
         let range_rate = (rho[0] * v[0] + rho[1] * v[1] + rho[2] * v[2]) / range;
         let (lat, lon, alt) = ecef_to_geodetic(r);
