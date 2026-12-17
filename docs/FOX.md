@@ -92,9 +92,9 @@ hundreds.
 ## The file
 
 `\IC-705\FOX\FOXnnnn.CSV`, a new number each time the page is opened and
-after CLEAR. The path is named in one place, `FOX_DIR` in
-`src/app/fox_card.h`; another branch is making a `\SHACKBOX` folder for
-ShackBox's files and the track moves there with it. The lines go to the
+after CLEAR. The folder is named in one place with the card's
+other names, `FOX_DIR` in `src/fs/sd_paths.h` (`docs/SD_LAYOUT.md`); it
+moves under `\SHACKBOX` in a later change. The lines go to the
 card every 5 s (or sooner when the buffer is half full); when the page is
 left the rest are written before its memory is given back. With no card,
 or the card too slow, lines are counted as lost and the status line says

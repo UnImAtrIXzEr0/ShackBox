@@ -518,9 +518,9 @@ static void show_status(void)
         lv_snprintf(t, sizeof t, "%s: the track is not being saved%s",
                     s.error == E_NOCARD ? "No SD card" : "Card error", extra);
     else if (s.name[0])
-        lv_snprintf(t, sizeof t, "\\IC-705\\FOX\\%s: %u lines%s", s.name, (unsigned)s.written, extra);
+        lv_snprintf(t, sizeof t, SDP_IN_OLD(FOX_DIR) "\\%s: %u lines%s", s.name, (unsigned)s.written, extra);
     else if (!u.m->log.running)
-        lv_snprintf(t, sizeof t, "RUN: a reading a second to the map and \\IC-705\\FOX. Receive only.");
+        lv_snprintf(t, sizeof t, "RUN: a reading a second to the map and " SDP_IN_OLD(FOX_DIR) ". Receive only.");
     else
         lv_snprintf(t, sizeof t, "Logging...%s", extra);
     lv_label_set_text(u.status, t);

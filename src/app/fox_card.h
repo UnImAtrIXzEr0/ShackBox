@@ -20,8 +20,8 @@
 
 #include <stdint.h>
 #include "fox_log.h"
+#include "sd_paths.h"                  /* FOX_DIR: \IC-705\FOX (to move under \SHACKBOX) */
 
-#define FOX_DIR      "FOX"              /* \IC-705\FOX (to move under \SHACKBOX) */
 #define FOX_OUT      1536               /* a half: about 30 s of lines */
 #define FOX_FLUSH_MS 5000
 

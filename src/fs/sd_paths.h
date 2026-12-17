@@ -63,6 +63,7 @@
 #define POTA_QUEUE_FILE "SPOTQ.TXT"     /* pota_card.c: the self-spot queue */
 #define SDP_POTASPOT    "POTASPOT.JSN"  /* pota_card.c: the spot lists, read only */
 #define SDP_SOTASPOT    "SOTASPOT.JSN"
+#define FOX_DIR         "FOX"           /* fox_card.c: fox hunts' tracks, FOXnnnn.CSV, private */
 
 /* ---- \SHACKBOX: what is seen, swapped or kept, one folder a kind
  * (sd_paths.c). The folders are made at start (sdp_start); a kind is read

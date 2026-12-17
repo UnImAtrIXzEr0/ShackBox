@@ -150,7 +150,7 @@ static int new_file(char name[13])
     format(name, 13, "FOX%04d.CSV", top + 1);
     r = fat_done(fat_append(dir, name, (const uint8_t *)FOX_CSV_HEAD, sizeof FOX_CSV_HEAD - 1, date, time));
     if (!r)
-        LOGI("track to \\IC-705\\%s\\%s", FOX_DIR, name);
+        LOGI("track to " SDP_IN_OLD(FOX_DIR) "\\%s", name);
     return r;
 }
 
