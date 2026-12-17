@@ -1,0 +1,19 @@
+# A test translation for the simulator (docs/LANGUAGES.md; sim/lang/lang.txt shows it): a few keys
+# in a made-up language, ASCII only, so the built-in fonts show it.
+LANG_NAME=Test
+MENU_TILE_SCOPE=SKOPE
+MENU_TILE_AUDIO=AUDIO-X
+MENU_TILE_MEMORY=MEMORI
+MENU_TILE_SET=SETTE
+MENU_TILE_DIGITAL=DIGITALE
+RADIO_AF_GAIN=AF-VOL
+RADIO_RF_GAIN=RF-VOL
+RADIO_FILTER=FILTRO (%s)
+RADIO_TS=PASSO (%s)
+MODEPOP_MODE=MODO
+BANDPOP_BAND=BANDA
+SCOPE_CENTER=CENTRO
+# a bad line: other conversions than the English's; English kept
+RADIO_WPM=%s WPM
+# a bad line: no such key
+NO_SUCH_KEY=x

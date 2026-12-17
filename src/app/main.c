@@ -57,6 +57,7 @@
 #include "dtmf.h"
 #include "sdcard.h"
 #include "splash.h"
+#include "lang_card.h"
 #include "audio_ui.h"
 #include "rec.h"
 #include "pic.h"
@@ -574,7 +575,7 @@ static void card_ready(void)
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);
     dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
-    ui_cmd_started();
+    ui_cmd_started(lang_card_load());   /* LANG.TXT, then LAYOUT.JSN (lang_card.h) */
     call_log_load();
     wifi_file_load();
     memory_load();

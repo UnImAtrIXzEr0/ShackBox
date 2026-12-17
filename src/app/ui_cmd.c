@@ -500,10 +500,15 @@ const struct remote_command ui_commands[] = {
 };
 const int ui_n_commands = sizeof ui_commands / sizeof ui_commands[0];
 
-void ui_cmd_started(void)
+void ui_cmd_started(int rebuild)
 {
     int r = ask_file(LAYOUT_FILE);
 
     if (r && r != E_NOFILE)
         LOGW("layout: %s: %s", LAYOUT_FILE, error_name(r));
+    if (r && rebuild) {                 /* the built-in layout, built again */
+        ui_layout_text[0] = 0;
+        __asm__ volatile("" ::: "memory");
+        ui_layout_state = UI_LAYOUT_WANTED;
+    }
 }
