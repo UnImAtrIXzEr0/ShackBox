@@ -43,7 +43,7 @@ crate (and "FT8 caller selection" from the radio survey).
   dupes, weak, hashed, own, bad and malformed calls skipped; directed CQs
   (DX, POTA, numeric) only when allowed, CQ without a grid; the choice
   driving the real `Sequencer` both ways (answering a CQ gives
-  `K1ABC W1BAW FN41`; a picked caller to our CQ gives `K3GHI W1BAW -02`);
+  `K1ABC W9XYZ JJ00`; a picked caller to our CQ gives `K3GHI W9XYZ -02`);
   clear frequency in a known layout, empty and full bands, and 2000
   random layouts never overlapping a signal's guard.
 

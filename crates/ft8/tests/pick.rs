@@ -3,7 +3,7 @@
 use ft8::pick::*;
 use ft8::qso::{Sequencer, State};
 
-const ME: &str = "W1BAW";
+const ME: &str = "W9XYZ";
 
 fn h(text: &'static str, snr_db: i32, freq_hz: u16, odd: bool) -> Heard<'static> {
     Heard { text, snr_db, freq_hz, odd }
@@ -21,8 +21,8 @@ fn never(_: &str, _: Option<&str>) -> Worked {
 fn a_station_calling_me_comes_first() {
     let heard = [
         h("CQ K1ABC FN42", 10, 1000, false),
-        h("W1BAW K2DEF FN31", -15, 1500, true),
-        h("W1BAW K3GHI -07", -5, 1700, true),
+        h("W9XYZ K2DEF FN31", -15, 1500, true),
+        h("W9XYZ K3GHI -07", -5, 1700, true),
         h("CQ K4JKL EM73", 5, 900, false),
     ];
     let c = choose(&heard, &prefs(), never).unwrap();
@@ -33,7 +33,7 @@ fn a_station_calling_me_comes_first() {
 
 #[test]
 fn replies_to_finished_exchanges_are_not_calls() {
-    let heard = [h("W1BAW K2DEF RR73", 0, 1500, true), h("W1BAW K2DEF 73", 0, 1500, true), h("W1BAW K2DEF RRR", 0, 1500, true)];
+    let heard = [h("W9XYZ K2DEF RR73", 0, 1500, true), h("W9XYZ K2DEF 73", 0, 1500, true), h("W9XYZ K2DEF RRR", 0, 1500, true)];
     assert!(choose(&heard, &prefs(), never).is_none());
 }
 
@@ -61,7 +61,7 @@ fn dupes_weak_hashed_self_and_bad_calls_are_skipped() {
         h("CQ K1ABC FN42", 10, 1000, false),
         h("CQ K5XYZ EM10", -26, 1000, false),
         h("CQ <...> FN42", 10, 1000, false),
-        h("CQ W1BAW FN42", 10, 1000, false),
+        h("CQ W9XYZ FN42", 10, 1000, false),
         h("CQ K6 FN42", 10, 1000, false),
         h("CQ K7AAA FN42 extra", 10, 1000, false),
         h("CQ K8BBB XX99", 10, 1000, false),
@@ -95,18 +95,18 @@ fn the_choice_drives_the_sequencer() {
     // Answer a CQ.
     let heard = [h("CQ K1ABC FN42", -8, 1000, false)];
     let c = choose(&heard, &prefs(), never).unwrap();
-    let mut s = Sequencer::new(ME, "FN41");
+    let mut s = Sequencer::new(ME, "JJ00");
     s.answer(c.call.as_str(), c.snr_db);
-    assert_eq!(s.next_tx().unwrap().as_str(), "K1ABC W1BAW FN41");
+    assert_eq!(s.next_tx().unwrap().as_str(), "K1ABC W9XYZ JJ00");
     // Someone answering our CQ: the picked message is handed to `hear`.
-    let mut s = Sequencer::new(ME, "FN41");
+    let mut s = Sequencer::new(ME, "JJ00");
     s.call_cq();
-    let heard = [h("W1BAW K2DEF FN31", -12, 1500, true), h("W1BAW K3GHI FN20", -2, 1700, true)];
+    let heard = [h("W9XYZ K2DEF FN31", -12, 1500, true), h("W9XYZ K3GHI FN20", -2, 1700, true)];
     let c = choose(&heard, &prefs(), never).unwrap();
     assert!(s.hear(heard[c.index].text, c.snr_db));
     assert_eq!(s.state(), State::SendReport);
     assert_eq!(s.partner(), "K3GHI");
-    assert_eq!(s.next_tx().unwrap().as_str(), "K3GHI W1BAW -02");
+    assert_eq!(s.next_tx().unwrap().as_str(), "K3GHI W9XYZ -02");
 }
 
 #[test]
