@@ -39,7 +39,7 @@ static int fsck(const char *file)
 
     fwrite(image, 1, image_size, fp);
     fclose(fp);
-    format(cmd, sizeof cmd, "fsck.fat -n %s >fsck.out 2>&1 || cat fsck.out", file);
+    format(cmd, sizeof cmd, "fsck.fat -n %s >fsck.out 2>&1 || { cat fsck.out; exit 1; }", file);
     return system(cmd) == 0;
 }
 

@@ -154,7 +154,7 @@ static int fsck(void)
 
     fwrite(image, 1, sizeof image, fp);
     fclose(fp);
-    return system("fsck.fat -n rec.img >fsck.out 2>&1 || cat fsck.out") == 0;
+    return system("fsck.fat -n rec.img >fsck.out 2>&1 || { cat fsck.out; exit 1; }") == 0;
 }
 
 /* the card's task's turns until the page's job is done */
