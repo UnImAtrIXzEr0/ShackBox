@@ -845,8 +845,11 @@ priority, before the public announcement:
   call `eebackup_poll()` from the card poll); on start, if the card has no
   backup, it saves EEPR705.BIN and EEPR706.BIN to \IC-705 (read twice,
   never overwritten), and once a boot with the GPS date it adds a dated
-  copy (A/B<YYMMDD>.BIN) of a chip that changed, at most once a week. Host-tested only; confirm on the real radio that the
-  files appear and match tools/eeprom_backup's copy.
+  copy (A/B<YYMMDD>.BIN) of a chip that changed, at most once a week. DONE
+  on the real radio 2026-12-16 (beta.1, export): EEPR705/706.BIN kept,
+  dated copies A/B261217.BIN made by the weekly check; eeprom_backup.py over
+  USB matched both (same CRC-32 as the dated copies). The backup itself is
+  private, kept off the repo.
 - Also must pass: the SWR trip in the transmit path and the transmit
   watchdog, dummy-load transmit tests, a backup-and-restore guide, and a bug
   report template.
