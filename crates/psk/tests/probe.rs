@@ -52,3 +52,15 @@ fn probe_acquisition() {
         }
     }
 }
+#[test]
+#[ignore]
+fn probe_sizes_and_speed() {
+    println!("Receiver {} bytes, Modulator {} bytes", std::mem::size_of::<psk::rx::Receiver>(), std::mem::size_of::<psk::modulator::Modulator>());
+    let x = vec![0i16; 12_000 * 60];
+    for mode in [psk::Mode::Psk31, psk::Mode::Psk125] {
+        let mut rx = psk::rx::Receiver::new(mode, 12_000, 1500).unwrap();
+        let t = std::time::Instant::now();
+        rx.push(&x);
+        println!("{mode:?}: 60 s of 12 kHz audio in {:?} on this PC", t.elapsed());
+    }
+}
