@@ -382,8 +382,11 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, pad382), 382);
     CHECK_EQ((int)offsetof(struct settings, civ_usb), 384);
     CHECK_EQ((int)offsetof(struct settings, civ_addr), 385);
-    CHECK_EQ((int)offsetof(struct settings, pad386), 386);
-    CHECK_EQ((int)sizeof(struct settings), 388);
+    CHECK_EQ((int)offsetof(struct settings, theme), 386);
+    CHECK_EQ((int)offsetof(struct settings, pad387), 387);
+    CHECK_EQ((int)offsetof(struct settings, theme_card), 388);
+    CHECK_EQ((int)sizeof(((struct settings *)0)->theme_card), 8);
+    CHECK_EQ((int)sizeof(struct settings), 396);
     {
         uint8_t old[280];
         struct settings s;
@@ -1045,7 +1048,7 @@ static void test_civ_usb(void)
         restart();
         settings_load();
         settings_get(&s);
-        CHECK_EQ(s.civ_usb | s.civ_addr | s.pad386[0] | s.pad386[1], 0);
+        CHECK_EQ(s.civ_usb | s.civ_addr | s.theme | s.pad387, 0);
         if (sizes[i] == 384)
             CHECK_EQ(s.pad382[1], 0xFF);    /* the file's own, read */
     }
@@ -1063,8 +1066,54 @@ static void test_civ_usb(void)
     settings_get(&s);
     CHECK_EQ(s.civ_usb, 1);
     CHECK_EQ(s.civ_addr, 0x94);
-    CHECK_EQ(s.pad382[0] | s.pad382[1] | s.pad386[0] | s.pad386[1], 0);
+    CHECK_EQ(s.pad382[0] | s.pad382[1] | s.theme | s.pad387, 0);
     CHECK_EQ(s.scan_lock[24] | s.replay_len | s.tx_enable | s.tx_max_pct, 0);
+}
+
+/* SET > Display > Theme (byte 386) and the card theme's name (388..395):
+ * every older file, even one full of 0xFF, reads Classic and no name;
+ * one saved before them with 0 in byte 386 too (the padding it had);
+ * saved and read back; nothing round them moved */
+static void test_theme(void)
+{
+    static const int sizes[] = { 0, 116, 344, 384, 386 };
+    struct settings s;
+    uint8_t old[388];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 800 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.theme | s.pad387, 0);
+        for (int k = 0; k < 8; k++)
+            CHECK_EQ(s.theme_card[k], 0);
+    }
+    memset(old, 0xFF, sizeof old);      /* a 388-byte file of the CI-V version: its padding 0 */
+    old[386] = old[387] = 0;
+    put_file("SETTINGS.BIN", 900, old, 388, 1);
+    put_file("SETTINGS.BAK", 0, "", 0, 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.theme, 0);
+    CHECK_EQ(s.theme_card[0] | s.theme_card[7], 0);
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    s.theme = 4;
+    memcpy(s.theme_card, "MYTHEME", 7);
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.theme, 4);
+    CHECK(!memcmp(s.theme_card, "MYTHEME\0", 8));
+    CHECK_EQ(s.pad387 | s.civ_usb | s.civ_addr, 0);
 }
 
 int main(void)
@@ -1091,5 +1140,7 @@ int main(void)
     test_scanner_saved();
     make_card();
     test_civ_usb();
+    make_card();
+    test_theme();
     return check_done("test_settings");
 }
