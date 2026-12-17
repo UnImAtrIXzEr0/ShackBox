@@ -475,7 +475,8 @@ static void save_begin(const struct rec_source *src)
 {
     uint16_t date, time;
     char name[13];
-    int r;
+    uint32_t d;
+    int r, had;
 
     saving = src;
     if (st.recording) {
@@ -484,16 +485,20 @@ static void save_begin(const struct rec_source *src)
         return;
     }
     stamp(&date, &time);
-    look();                             /* the folder and the highest number, as they are now */
-    if (!rec_dir) {
-        if ((r = fat_mkdir(ic705_dir, REC_DIR, date, time, &rec_dir))) {
-            rec_dir = 0;
-            note(r, "\\IC-705\\REC not made");
-            save_done(r, "", 0);
-            return;
-        }
-        used(cluster_bytes, 0);
+    /* the folder as start()'s: \SHACKBOX\RECORD if it is there, else \IC-705\REC */
+    had = !sdp_new_dir(SDP_RECORD, &d) || !sdp_old_dir(SDP_RECORD, &d);
+    if ((r = sdp_write_dir(SDP_RECORD, date, time, &rec_dir))) {
+        char where[24];
+
+        rec_dir = 0;
+        sdp_path(SDP_RECORD, SDP_AT_WRITE, where, sizeof where);
+        note(r, "%s not made", where);
+        save_done(r, "", 0);
+        return;
     }
+    if (!had)
+        used(cluster_bytes, 0);         /* the folder just made */
+    look();                             /* the highest number in either folder, as it is now */
     if (max_no >= REC_MAX_NO) {
         note(E_DIRFULL, "No names left: delete REC99999.WAV");
         save_done(E_DIRFULL, "", 0);

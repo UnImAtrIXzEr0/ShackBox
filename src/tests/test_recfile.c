@@ -650,6 +650,39 @@ static void test_save(void)
     gps.time_ok = 0;
 }
 
+/* rec_save once \SHACKBOX\RECORD is there: to it, as a recording, numbered
+ * after the old folder's; the old folder not written */
+static void test_save_folders(void)
+{
+    static uint8_t riff[4] __attribute__((aligned(4))) = { 'R', 'I', 'F', 'F' };
+    struct rec_file f;
+    uint32_t old, nw, cluster, size;
+
+    make_card32(0);
+    st.open = st.looked = 0;            /* a new card */
+    rec_dir = 0;
+    counted = 0;
+    max_no = 0;
+    CHECK_EQ(fat_mkdir(ic705_dir, REC_DIR, DATE, 0, &old), 0);
+    CHECK_EQ(fat_write(old, "REC00004.WAV", riff, sizeof riff, DATE, 0), 0);
+    CHECK_EQ(sdp_start(), 0);
+    CHECK_EQ(sdp_new_dir(SDP_RECORD, &nw), 0);
+    rec_ask(REC_LOOK, 0);
+    turns(1);
+    ramp_set(8000, 1);
+    rec_save(&ramp_src);
+    turns(1);
+    CHECK_EQ(ramp.done, 1);
+    CHECK_EQ(ramp.error, 0);
+    CHECK_STR(ramp.name, "REC00005.WAV");
+    CHECK_EQ(fat_find_in(nw, "REC00005.WAV", 0, &cluster, &size), 0);
+    CHECK_EQ(size, REC_HEADER + 16000);
+    CHECK_EQ(fat_find_in(old, "REC00005.WAV", 0, &cluster, &size), E_NOFILE);
+    CHECK_EQ(rec_list(0, &f), 0);
+    CHECK_STR(f.name, "REC00005.WAV");
+    CHECK(fsck());
+}
+
 int main(void)
 {
     test_text();
@@ -658,5 +691,6 @@ int main(void)
     test_not_freed();
     test_folders();
     test_save();
+    test_save_folders();
     return check_done("test_recfile");
 }
