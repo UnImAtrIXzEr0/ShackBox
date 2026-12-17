@@ -65,6 +65,75 @@ int o705_wsprrx_spot(int i, struct o705_wsprrx_spot *out)
     return -1;
 }
 
+/* MarsChat: the decoder's frames of the last slot, and what was done with
+ * them */
+static struct o705_wsprrx_frame mc_frames[3];
+static int mc_n, mc_bad = -1;           /* frames; one that cannot be read */
+static struct {
+    uint8_t bits[7];
+    int32_t freq_dhz;
+    int16_t snr_db, dt_ds;
+    uint32_t slot_s;
+} mc_heard[8];
+static int mc_heard_n, mc_ends, mc_cyrillic = -1;
+static uint32_t mc_end_s;
+static struct o705_marschat_station mc_st[O705_MARSCHAT_STATIONS];
+
+int o705_wsprrx_mc_count(void)
+{
+    return mc_n;
+}
+
+int o705_wsprrx_mc_frame(int i, struct o705_wsprrx_frame *out)
+{
+    if (i < 0 || i >= mc_n || i == mc_bad)
+        return -1;
+    *out = mc_frames[i];
+    return 0;
+}
+
+int o705_marschat_heard(const uint8_t *bits, int32_t freq_dhz, int16_t snr_db, int16_t dt_ds, uint32_t slot_s)
+{
+    if (mc_heard_n < 8) {
+        memcpy(mc_heard[mc_heard_n].bits, bits, 7);
+        mc_heard[mc_heard_n].freq_dhz = freq_dhz;
+        mc_heard[mc_heard_n].snr_db = snr_db;
+        mc_heard[mc_heard_n].dt_ds = dt_ds;
+        mc_heard[mc_heard_n].slot_s = slot_s;
+    }
+    mc_heard_n++;
+    return 1;
+}
+
+void o705_marschat_slot_end(uint32_t slot_s)
+{
+    mc_ends++;
+    mc_end_s = slot_s;
+}
+
+void o705_marschat_show_cyrillic(int on)
+{
+    mc_cyrillic = on;
+}
+
+uint32_t o705_marschat_changes(void)
+{
+    return (uint32_t)mc_heard_n;
+}
+
+int o705_marschat_msg(int i, struct o705_marschat_msg *out)
+{
+    return -1;
+}
+
+int o705_marschat_station(int i, struct o705_marschat_station *out)
+{
+    if (i < 0 || i >= O705_MARSCHAT_STATIONS || !mc_st[i].label)
+        return -1;
+    *out = mc_st[i];
+    return 0;
+}
+
 /* the page opened, the task run a while, the page closed */
 static void test_cycles(void)
 {
@@ -173,8 +242,74 @@ static void test_no_room(void)
     CHECK_EQ(host_heap_used, used);
 }
 
+/* a slot's MarsChat frames: each given with the slot's start, one that
+ * cannot be read skipped, then the slot's end; none: the end only */
+static void test_marschat_frames(void)
+{
+    mc_n = 3;
+    mc_bad = 1;
+    for (int i = 0; i < 3; i++) {
+        memset(&mc_frames[i], 0, sizeof mc_frames[i]);
+        mc_frames[i].bits[0] = (uint8_t)(0x80 | i);
+        mc_frames[i].bits[6] = 0xC0;
+        mc_frames[i].freq_dhz = 15000 + 10 * i;
+        mc_frames[i].snr_db = (int16_t)(-20 - i);
+        mc_frames[i].dt_ds = (int16_t)i;
+    }
+    mc_heard_n = mc_ends = 0;
+    CHECK_EQ(publish_mc(7200), 2);
+    CHECK_EQ(mc_heard_n, 2);
+    CHECK_EQ(mc_heard[0].bits[0], 0x80);
+    CHECK_EQ(mc_heard[0].bits[6], 0xC0);
+    CHECK_EQ(mc_heard[1].bits[0], 0x82);
+    CHECK_EQ(mc_heard[1].freq_dhz, 15020);
+    CHECK_EQ(mc_heard[1].snr_db, -22);
+    CHECK_EQ(mc_heard[1].dt_ds, 2);
+    CHECK_EQ(mc_heard[0].slot_s, 7200);
+    CHECK_EQ(mc_heard[1].slot_s, 7200);
+    CHECK_EQ(mc_ends, 1);
+    CHECK_EQ(mc_end_s, 7200);
+    CHECK_EQ(wspr_rx_mc_changes(), 2);
+    mc_n = 0;
+    CHECK_EQ(publish_mc(7320), 0);
+    CHECK_EQ(mc_heard_n, 2);
+    CHECK_EQ(mc_ends, 2);
+    CHECK_EQ(mc_end_s, 7320);
+    mc_bad = -1;
+}
+
+/* a station found by its label, not its place */
+static void test_marschat_station(void)
+{
+    struct o705_marschat_station s;
+
+    memset(mc_st, 0, sizeof mc_st);
+    mc_st[2].label = 5;
+    mc_st[2].freq_dhz = 15010;
+    mc_st[4].label = 7;
+    CHECK_EQ(wspr_rx_mc_station(5, &s), 0);
+    CHECK_EQ(s.freq_dhz, 15010);
+    CHECK_EQ(wspr_rx_mc_station(7, &s), 0);
+    CHECK_EQ(s.label, 7);
+    CHECK_EQ(wspr_rx_mc_station(6, &s), -1);
+}
+
+/* the task tells the decoder the screen has no Cyrillic letters */
+static void test_marschat_latin(void)
+{
+    mc_cyrillic = -1;
+    wspr_rx_on(1);
+    CHECK_EQ(host_tasks_run(2), 1);
+    CHECK_EQ(mc_cyrillic, 0);
+    wspr_rx_on(0);
+    CHECK_EQ(host_tasks_run(2), 0);
+}
+
 int main(void)
 {
+    test_marschat_frames();
+    test_marschat_station();
+    test_marschat_latin();
     test_cycles();
     test_reopen();
     test_quick();

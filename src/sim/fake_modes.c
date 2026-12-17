@@ -1,10 +1,10 @@
 /* The screen simulator's decoders (docs/SIMULATOR.md): open705-modes'
  * functions (include/open705_*.h), with canned answers. The app's tasks
  * run as on the radio (sim_rtos.c) and call these, so the pages show
- * what they would: FT8 / FT4 decodes each slot, WSPR spots, APRS
- * stations around the GPS's position, CW and RTTY text, and the mode
- * detector the answer a script sets (sim_detect: the script's "detect"
- * line; it does not look at the audio). Hellschreiber, SSTV and
+ * what they would: FT8 / FT4 decodes each slot, WSPR spots and MarsChat
+ * messages, APRS stations around the GPS's position, CW and RTTY text, and
+ * the mode detector the answer a script sets (sim_detect: the script's
+ * "detect" line; it does not look at the audio). Hellschreiber, SSTV and
  * transmitting give nothing.
  *
  * To change what is heard: the tables below (FT8_HEARD, WSPR_HEARD,
@@ -13,6 +13,7 @@
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
+#include <string.h>
 #include "FreeRTOS.h"
 #include "gps.h"
 #include "open705_aprs.h"
@@ -24,6 +25,7 @@
 #include "open705_ft8q.h"
 #include "open705_hell.h"
 #include "open705_hellt.h"
+#include "open705_marschat.h"
 #include "open705_radar.h"
 #include "open705_rtty.h"
 #include "open705_rxmode.h"
@@ -291,6 +293,93 @@ int o705_wsprrx_spot(int i, struct o705_wsprrx_spot *out)
     if (i < 0 || i >= (int)(sizeof wspr_heard / sizeof wspr_heard[0]))
         return -1;
     *out = wspr_heard[i];
+    return 0;
+}
+
+/* ------------------------------------------------------------- MarsChat */
+
+/* the messages shown once a slot has been decoded (the newest first):
+ * station, slots back from that slot, Hz * 10, SNR, frames, lost, flags,
+ * what, text. Two sides of a chat on 1500 Hz (#1 even slots, #2 odd) and
+ * a beacon (#3). */
+static const struct {
+    uint8_t station, back;
+    int32_t freq_dhz;
+    int16_t snr_db;
+    uint8_t frames, lost, flags, what;
+    const char *text;
+} mc_heard[] = {
+    { 1, 0, 14988, -23, 4, 0, 0, O705_MARSCHAT_TEXT, "WX HERE IS SUNNY AND COLD" },
+    { 2, 1, 15006, -26, 3, 0, O705_MARSCHAT_DONE, O705_MARSCHAT_TEXT, "GOOD COPY {P5} 73" },
+    { 3, 2, 15412, -19, 1, 0, O705_MARSCHAT_DONE, O705_MARSCHAT_CONTROL, "PING 4242" },
+    { 1, 4, 14990, -24, 5, 1, O705_MARSCHAT_DONE, O705_MARSCHAT_TEXT, "QTH IS NEAR LON_____ IN THE UK" },
+    { 2, 7, 15004, -27, 2, 0, O705_MARSCHAT_DONE, O705_MARSCHAT_TEXT, "HELLO FROM MARS" },
+    { 3, 8, 15410, -18, 3, 0, O705_MARSCHAT_DONE, O705_MARSCHAT_TEXT, "BEACON TEST 1 2 3" },
+};
+#define MC_N (int)(sizeof mc_heard / sizeof mc_heard[0])
+static uint32_t mc_slot_s, mc_slots;
+
+int o705_wsprrx_mc_count(void)
+{
+    return 0;
+}
+
+int o705_wsprrx_mc_frame(int i, struct o705_wsprrx_frame *out)
+{
+    return -1;
+}
+
+void o705_marschat_show_cyrillic(int on)
+{
+}
+
+int o705_marschat_heard(const uint8_t *bits, int32_t freq_dhz, int16_t snr_db, int16_t dt_ds, uint32_t slot_s)
+{
+    return 0;
+}
+
+void o705_marschat_slot_end(uint32_t slot_s)
+{
+    mc_slot_s = slot_s;
+    mc_slots++;
+}
+
+uint32_t o705_marschat_changes(void)
+{
+    return mc_slots;
+}
+
+int o705_marschat_msg(int i, struct o705_marschat_msg *out)
+{
+    if (!mc_slots || i < 0 || i >= MC_N)
+        return -1;
+    memset(out, 0, sizeof *out);
+    out->id = (uint32_t)(MC_N - i);
+    out->station = mc_heard[i].station;
+    out->last_s = (mc_slot_s + 86400u - 120u * mc_heard[i].back) % 86400u;
+    out->first_s = out->last_s;
+    out->freq_dhz = mc_heard[i].freq_dhz;
+    out->snr_db = mc_heard[i].snr_db;
+    out->frames = mc_heard[i].frames;
+    out->lost = mc_heard[i].lost;
+    out->flags = mc_heard[i].flags;
+    out->what = mc_heard[i].what;
+    snprintf(out->text, sizeof out->text, "%s", mc_heard[i].text);
+    return 0;
+}
+
+int o705_marschat_station(int i, struct o705_marschat_station *out)
+{
+    static const uint8_t halves[3] = { 1, 2, 3 };
+
+    if (!mc_slots || i < 0 || i >= 3)
+        return -1;
+    memset(out, 0, sizeof *out);
+    out->label = (uint8_t)(i + 1);
+    out->halves = halves[i];
+    out->flags = O705_MARSCHAT_ACTIVE | (i < 2 ? O705_MARSCHAT_CHAT | O705_MARSCHAT_REPORT : 0);
+    out->freq_dhz = i == 2 ? 15410 : 14990 + 16 * i;
+    out->rep_snr_db = (int8_t)(i ? -24 : -26);
     return 0;
 }
 
