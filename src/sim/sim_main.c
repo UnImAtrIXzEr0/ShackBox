@@ -83,6 +83,7 @@
 #include "world_file.h"
 #include "sat_trk.h"
 #include "pota_card.h"
+#include "contest_card.h"
 #include "scout_run.h"
 #include "wspr_rx.h"
 #include "call_rx.h"
@@ -214,6 +215,7 @@ static void card_poll(void)
     world_file_poll();
     sat_file_poll();
     pota_card_poll();
+    contest_card_poll();
 }
 
 /* ------------------------------------------------------------ the loop */
