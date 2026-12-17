@@ -16,6 +16,31 @@ repo's CLAUDE.md must point here
 (https://github.com/bwattendorf/ShackBox/blob/master/CLAUDE.md) and do
 the same. Tell Bruce in one line when something new has appeared.
 
+**DO TONIGHT, AS SOON AS YOU CAN (Bruce, 2026-12-17 08:50, before Friday's
+transmit tests and the freeze; ahead of everything else, including ideas):**
+1. Transmit switch and power cap in the test build: confirm, in the build
+   Bruce will bench-test this weekend, that SET > Function > Transmit is
+   there, OFF by default (and after a fresh install or settings reset), and
+   checked by the transmit code itself; and that Max transmit power exists,
+   defaults to 1 %, and no path or knob goes above it. docs/TX_SAFETY.md
+   still says "no hard power ceiling": if either is missing or only on a
+   branch, build/merge it now, with the tests that every transmit path
+   (PTT, FT8/WSPR/CW/RTTY/APRS/BBS/digipeater, web PTT, antenna sweep,
+   DTMF send, hotspot) is blocked while OFF and clamped by the ceiling.
+   Report plainly in one line what is in the build and what is not.
+2. One test build: merge the radio-untested firmware branches (sd-log,
+   fat-wb, fat-free-err, big-app-put, log-all, fpga-choice, sd-layout,
+   pota, fox, replay and any other open ones) into ONE beta build, one at
+   a time with the full host tests after each, then load it on the radio
+   and run the nightly UI test. Leave out anything that breaks a test or
+   the radio; list what was left out.
+3. Lockup fix on the radio: with that build, confirm the sub-CPU reset at
+   every start and the start-up timeouts; then make it hang if you can,
+   restart without a battery pull, and save the SD-card log. Leave the
+   hardware watchdog OFF unless its register addresses are checked against
+   the RZ/A1H manual. Never transmit for this test.
+Tell Bruce in one line per item what passed and what did not.
+
 **When you run out of asked-for work (Bruce, 2026-12-16):** keep going on
 whatever in this file is not done yet, in this order, one item per commit:
 (1) the release must-pass safety items: SWR trip in the transmit path,
