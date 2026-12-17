@@ -22,6 +22,10 @@ the code that keys asks it, and that nothing else keys:
   - the console's raw writes (mw, dsp w/dac/f40/f24, tx sub/subcmd) ask
     tx_guard_raw_ok, "go" is USB only, and "tx on" is USB only;
   - the menu rows only set the value;
+  - MENU > MEMORY's CHIRP.CSV import and export (app/chirp_csv.c,
+    app/chirp_file.c, the page's CHIRP panel) never key, tune, or touch
+    the transmit switch, the power cap, the band limits or the settings:
+    an imported channel is only memory_put();
   - Open705's test FPGA (TXG_TEST_FPGA) refuses every keying after
     Transmit OFF, until allowed on the screen only: not at power-on, not
     kept over tx_guard_init or a new start on it, not while keyed, and
@@ -241,6 +245,35 @@ def main():
     ok(0 <= i < j, "main.c: the test FPGA refused before the radio starts on it")
     ok("tx_guard_test_fpga(1)" in body(dsp, "cmd_fpga") and "tx_guard_test_fpga(0)" in body(dsp, "cmd_fpga"),
        "console fpga: the test FPGA refused when the radio goes onto it, cleared off it")
+
+    # -- CHIRP.CSV (MENU > MEMORY): import and export touch no transmit path
+    #    and no setting; an imported channel goes in by memory_put() only
+    tx_words = (r"radio_tx_ask|radio_want_tx|tx_guard\w*|tx_enable\w*|\brf_\w+\(|\btx_on\b|"
+                r"radio_request|radio_want_hz|radio_want_mode|\bsettings_\w+\(|\bpower_\w+\(|"
+                r"\beeprom\w*\(|\bsub_\w+\(")
+    for name in ("app/chirp_csv.c", "app/chirp_file.c"):
+        path = root / name
+        ok(path.exists(), "%s is there" % name)
+        text = strip_comments(path.read_text()) if path.exists() else ""
+        hit = re.search(tx_words, text)
+        ok(hit is None, "%s touches transmit, tuning or settings (%s)" % (name, hit.group(0) if hit else ""))
+    chirp_file = strip_comments((root / "app/chirp_file.c").read_text()) if (root / "app/chirp_file.c").exists() else ""
+    apply = body(chirp_file, "chirp_file_apply")
+    ok("memory_put(" in apply, "chirp_file_apply() writes the channels with memory_put()")
+    calls = set(re.findall(r"\b([a-z_][a-z0-9_]*)\s*\(", apply)) - {"if", "for", "while", "return"}
+    ok(calls <= {"memory_put", "LOGI", "chirp_file_done"},
+       "chirp_file_apply() calls only memory_put, LOGI, chirp_file_done (got %s)" % sorted(calls))
+    mem_ui = strip_comments((root / "app/memory_ui.c").read_text())
+    for fn in ("panel_show", "body_add", "body_losses", "show_confirm", "show_outcome", "on_csv",
+               "on_panel_key", "panel_build"):
+        b = body(mem_ui, fn)
+        ok(b != "", "memory_ui.c has %s()" % fn)
+        hit = re.search(tx_words, b)
+        ok(hit is None, "memory_ui.c %s() touches transmit, tuning or settings (%s)" % (fn, hit.group(0) if hit else ""))
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/memory_ui.c", "app/chirp_file.c"):
+            ok(not re.search(r"\bchirp_file_apply\(", s), "%s applies a CHIRP import (the MEMORY page only)" % rel)
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
