@@ -46,4 +46,5 @@ voicemem = { path = "../voicemem" }
 jt65 = { path = "../jt65" }
 jt9 = { path = "../jt9" }
 sideband = { path = "../sideband" }
+repeaters = { path = "../repeaters" }
 libm = "0.2"

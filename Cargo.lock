@@ -201,6 +201,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "repeaters"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "libm",
+]
+
+[[package]]
 name = "rtty"
 version = "0.1.0"
 dependencies = [
@@ -245,6 +253,7 @@ dependencies = [
  "navtex",
  "olivia",
  "psk",
+ "repeaters",
  "rtty",
  "sat",
  "sideband",
