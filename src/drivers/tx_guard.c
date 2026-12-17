@@ -18,6 +18,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_BUDGET] = "hourly transmit budget used",
     [TXG_TOO_SOON] = "too soon after the last",
     [TXG_REGION] = "radio region not known",
+    [TXG_TX_OFF] = "transmit is off (SET > Function)",
 };
 
 const char *tx_guard_why_text(int why)
@@ -135,6 +136,63 @@ void tx_guard_set_radio_jp(void)
 int tx_guard_radio_jp(void)
 {
     return radio_jp;
+}
+
+/* --------------------------------------------- the master switch, ceiling */
+
+static volatile int tx_enabled;         /* SET > Function > Transmit: OFF at power-on */
+static volatile int max_pct = TX_GUARD_MAX_POWER_DEFAULT;      /* ... > Max TX Power */
+static void note_set(const char *head, const char *why);
+
+int tx_guard_enabled(void)
+{
+    return tx_enabled;
+}
+
+void tx_guard_set_enabled(int on)
+{
+    int was = tx_enabled;
+
+    tx_enabled = on == 1;
+    if (was && !tx_enabled && tx_guard_keyed_now())
+        note_set("TX off:", why_text[TXG_TX_OFF]);  /* the radio task cuts it */
+}
+
+int tx_guard_enabled_of(int saved)
+{
+    return saved == TXG_ENABLE_ON;
+}
+
+int tx_guard_raw_ok(int local)
+{
+    return local && tx_enabled;
+}
+
+int tx_guard_max_power(void)
+{
+    return max_pct;
+}
+
+int tx_guard_set_max_power(int pct)
+{
+    if (pct < 1 || pct > 100)
+        return -1;
+    max_pct = pct;
+    return 0;
+}
+
+int tx_guard_max_power_of(int saved)
+{
+    return saved >= 1 && saved <= 100 ? saved : TX_GUARD_MAX_POWER_DEFAULT;
+}
+
+int tx_guard_ceiling(void)
+{
+    int m = max_pct;
+
+    if (m < 1 || m > 100)
+        m = TX_GUARD_MAX_POWER_DEFAULT;     /* never wider for a bad word */
+    return m < TX_GUARD_POWER_MAX_PCT ? m : TX_GUARD_POWER_MAX_PCT;
 }
 
 static volatile int hold;               /* TXG_HOLD_*: none at power-on */
@@ -488,7 +546,8 @@ int tx_guard_watch(void)
 
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
 {
-    int why = hold != TXG_HOLD_NONE ? TXG_REGION
+    int why = !tx_enabled ? TXG_TX_OFF          /* the master switch first, for every source */
+              : hold != TXG_HOLD_NONE ? TXG_REGION
               : (src == TXG_SRC_MIC || src == TXG_SRC_BT) && ptt_lock ? TXG_PTT_LOCK : tx_guard_latched();
 
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src))
@@ -651,7 +710,9 @@ static volatile int expert;             /* RAM only: off at every start */
 
 int tx_guard_power(int pct)
 {
-    return pct < 0 ? 0 : pct > TX_GUARD_POWER_MAX_PCT ? TX_GUARD_POWER_MAX_PCT : pct;
+    int c = tx_guard_ceiling();
+
+    return pct < 0 ? 0 : pct > c ? c : pct;
 }
 
 uint8_t tx_guard_drive_of(const uint8_t *t, int pct)
@@ -676,7 +737,7 @@ uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand)
 
     if (!t)
         return 0;
-    cap = tx_guard_drive_of(t, TX_GUARD_POWER_MAX_PCT);
+    cap = tx_guard_drive_of(t, tx_guard_ceiling());   /* Max TX Power, under the build cap */
     if (st.folded || st.temp_down)
         d = t[0];                       /* MIN */
     else if (by_hand >= 0)
@@ -768,6 +829,8 @@ void tx_guard_init(void)
     radio_jp = TX_GUARD_RADIO_JP;
     region = TX_GUARD_RADIO_JP ? TXG_REGION_JP : TXG_REGION_US;
     hold = TXG_HOLD_NONE;
+    tx_enabled = 0;                     /* Transmit OFF, 1 % until the settings say otherwise */
+    max_pct = TX_GUARD_MAX_POWER_DEFAULT;
     note.seq = note.shown = 0;
     note.text[0] = 0;
 }
