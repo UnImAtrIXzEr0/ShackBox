@@ -87,10 +87,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "fx25"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+]
+
+[[package]]
 name = "hell"
 version = "0.1.0"
 dependencies = [
  "libm",
+]
+
+[[package]]
+name = "il2p"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "fx25",
 ]
 
 [[package]]
@@ -170,7 +185,9 @@ dependencies = [
  "detect",
  "emergency",
  "ft8",
+ "fx25",
  "hell",
+ "il2p",
  "libm",
  "logbook",
  "mapfile",
