@@ -34,6 +34,7 @@
 #include "remote.h"
 #include "sd.h"
 #include "usb.h"
+#include "wdt.h"
 
 #define WAIT_CONFIGURED (5 * TICKS_PER_SEC)
 #define WAIT_OPEN       (2 * TICKS_PER_SEC)
@@ -239,6 +240,8 @@ int main(void)
     log_init(!stay && !run);
     LOGI("BOOT.BIN %s", stay ? "started again" : run ? "started again, for APP.BIN" :
          "after power-on");
+    if (wdt_was_reset())                /* WRCSR.WOVF, if the stock firmware left it */
+        LOGW("the last reset was the chip's watchdog's (wdt.h)");
     power_on = ticks();
     power_init();
     usb_init();

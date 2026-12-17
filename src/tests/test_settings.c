@@ -219,7 +219,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, splash_off), 308);
     CHECK_EQ((int)offsetof(struct settings, pad309), 309);
     CHECK_EQ((int)offsetof(struct settings, ft8_bg), 312);
-    CHECK_EQ((int)offsetof(struct settings, pad313), 313);
+    CHECK_EQ((int)offsetof(struct settings, hw_wdt), 313);
+    CHECK_EQ((int)offsetof(struct settings, pad314), 314);
     CHECK_EQ((int)sizeof(struct settings), 316);
     {
         uint8_t old[280];
@@ -284,7 +285,8 @@ static void test_layouts(void)
         settings_get(&s);
         CHECK_EQ(s.splash_off, 0xFF);   /* ours, read from the file */
         CHECK_EQ(s.ft8_bg, 0);
-        CHECK_EQ(s.pad313[0] | s.pad313[1] | s.pad313[2], 0);
+        CHECK_EQ(s.hw_wdt, 0);          /* the chip's watchdog off: the safe default */
+        CHECK_EQ(s.pad314[0] | s.pad314[1], 0);
     }
     /* ON saved and read back */
     {

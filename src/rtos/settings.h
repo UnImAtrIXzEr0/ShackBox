@@ -145,9 +145,13 @@ struct settings {
      * FT8 page closed (app/ft8_bg.h); 0 OFF, the default, as files before
      * it (312 bytes) read */
     uint8_t ft8_bg;
-    /* bytes 313..315: padding, named so files saved from now hold 0 there;
+    /* the chip's own watchdog (drivers/wdt.h): 1 on, kicked by the
+     * program's watchdog interrupt; 0 off, the default, as files before it
+     * read (byte 313 was named padding, saved as 0). The console's "wdt" */
+    uint8_t hw_wdt;
+    /* bytes 314..315: padding, named so files saved from now hold 0 there;
      * a field added later may use them */
-    uint8_t pad313[3];
+    uint8_t pad314[2];
 };
 
 /* the remote task, once the card is open: the newer good file, or the

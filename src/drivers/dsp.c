@@ -41,6 +41,7 @@
 #include "log.h"
 #include "mmu.h"
 #include "pins.h"
+#include "wdt.h"
 
 #define STBCR10     REG8(0xFCFE043C)
 #define MSTP_RSPI3  (1u << 4)
@@ -616,6 +617,7 @@ static int fast_word(uint32_t w)
 {
     uint32_t t0 = ticks();
 
+    wdt_kick();                         /* interrupts are off (fast_send): the kicks here */
     SPDR32(RSPI3) = w;
     while (!RX_COUNT(RSPI3))
         if (ticks() - t0 > 10 * TICKS_PER_MS)
@@ -633,6 +635,7 @@ static int wait_hsk0(int level, uint32_t ms)
 {
     uint32_t t0 = ticks();
 
+    wdt_kick();                         /* at most 100 ms each, under the WDT's 131 */
     while (!!(PPR(7) & HSK0) != level)
         if (ticks() - t0 > ms * TICKS_PER_MS)
             return 0;

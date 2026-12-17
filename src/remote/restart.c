@@ -12,6 +12,7 @@
 #include "radio.h"
 #include "remote.h"
 #include "usb.h"
+#include "wdt.h"
 
 #define LINGER (100 * TICKS_PER_MS)
 #define TRAMP  ((uint32_t *)RAM_TRAMP)
@@ -40,6 +41,7 @@ static void boot_again(const char *why, uint32_t magic)
         return;
     say("starting BOOT.BIN, %lu bytes at %08lx\n", h->size, h->load);
     remote_leave_usb();
+    wdt_stop();                         /* BOOT.BIN does not kick the chip's watchdog */
     __asm__ volatile("cpsid if");       /* whatever ran, it stops here */
     /* every DMA channel too: one may still be writing into RAM that the
      * next program is loaded over (the band scope, drivers/scope_rx.c) */
