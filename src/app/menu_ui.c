@@ -11,6 +11,7 @@
 #include "dials.h"
 #include "gps.h"
 #include "gps_ui.h"
+#include "passband.h"
 #include "radio.h"
 #include "refcal_ui.h"
 #include "wifi_ui.h"
@@ -298,7 +299,7 @@ static const struct tile_def menu_tiles[2][10] = {
 
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
-       F_N };
+       F_SSB_SHAPE, F_CW_SHAPE, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const char *const func_not_yet[] = {
     [F_BEEP] = "Beep Level",            /* no beep sound is made */
@@ -819,6 +820,12 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = "Mode Labels on Scope";
         lv_snprintf(t, size, "%s", s.scope_labels ? "ON" : "OFF");
         return 0;
+    case F_SSB_SHAPE:                   /* the receive filter's shape (passband.h) */
+    case F_CW_SHAPE:
+        *name = i == F_SSB_SHAPE ? "SSB Filter Shape" : "CW Filter Shape";
+        lv_snprintf(t, size, "%s", s.rx_soft & (i == F_SSB_SHAPE ? PASSBAND_SOFT_SSB : PASSBAND_SOFT_CW)
+                                   ? "SOFT" : "SHARP");
+        return 0;
     default:
         *name = i < F_N ? func_not_yet[i] : "";
         lv_snprintf(t, size, "not yet");
@@ -906,6 +913,17 @@ static void func_open(int i)
         s.scope_labels = !s.scope_labels;
         settings_set(&s);
         LOGI("Mode Labels on Scope %s (SET > Function)", s.scope_labels ? "on" : "off");
+        break;
+    case F_SSB_SHAPE:
+    case F_CW_SHAPE:
+        /* our SHARC program's filters only: stock's has the one shape */
+        s.rx_soft = (s.rx_soft & (PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW)) ^
+                    (i == F_SSB_SHAPE ? PASSBAND_SOFT_SSB : PASSBAND_SOFT_CW);
+        settings_set(&s);
+        radio_rx_soft = s.rx_soft;
+        radio_want_passband = 1;        /* radio_poll(): the passband again, with the shape */
+        LOGI("%s %s (SET > Function)", i == F_SSB_SHAPE ? "SSB Filter Shape" : "CW Filter Shape",
+             s.rx_soft & (i == F_SSB_SHAPE ? PASSBAND_SOFT_SSB : PASSBAND_SOFT_CW) ? "SOFT" : "SHARP");
         break;
     default:
         if (i < F_N) {

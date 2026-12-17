@@ -43,6 +43,31 @@ int passband_edges(uint32_t w, int *lo, int *hi);
  * audio = display + bfo - rf. *@rf_lo <= *@rf_hi. */
 void passband_rf(int lo, int hi, int lower, int bfo, int *rf_lo, int *rf_hi);
 
+/* PBT, the passband moved (an IF shift): both edges of a 20 word, or the
+ * centre of a narrow 21 word, by @shift Hz; the width kept. The low edge
+ * stays at 0 Hz or above, the high one within the 20 word's 6375 Hz, and a
+ * narrow centre within its 12 bits' 2559 Hz (the move is cut short
+ * there); FM's 21 words (no centre) and other words as they are. The PBT
+ * dial steps PASSBAND_SHIFT_STEP up to PASSBAND_SHIFT_MAX either way
+ * (passband_shift_step); 0 is none. */
+#define PASSBAND_SHIFT_STEP 50
+#define PASSBAND_SHIFT_MAX  1200
+uint32_t passband_shift_word(uint32_t w, int shift);
+/* @shift moved @dir steps (+ up, - down), within +-PASSBAND_SHIFT_MAX; not
+ * a multiple of the step: from 0 */
+int passband_shift_step(int shift, int dir);
+
+/* The receive filter's shape, our SHARC program's 70 word (src/dsp/main.c,
+ * filt_proto.h): SHARP, the elliptic filter it always had, or SOFT (no
+ * ripple, the same width at -6 dB, gentler skirts, about half the
+ * ringing). Kept as bits per mode group (settings.h rx_soft): SSB (USB,
+ * LSB) and CW (CW, CW-R); RTTY and AM stay SHARP. */
+#define PASSBAND_SHARP    0
+#define PASSBAND_SOFT     1
+#define PASSBAND_SOFT_SSB 0x01
+#define PASSBAND_SOFT_CW  0x02
+uint32_t passband_shape_word(int shape);    /* not SOFT: SHARP's */
+
 /* SSB's TX bandwidth (TBW): the low byte of the 22 word (the mode),
  * as stock's ARM sends it [VM: docs/ic705/DSP.md, "NB and NR levels,
  * TBW, COMP"]: WIDE 13, MID 19, NAR 1C. Our SHARC program reads bits

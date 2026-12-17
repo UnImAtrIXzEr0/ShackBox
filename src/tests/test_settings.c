@@ -5,6 +5,7 @@
 #include "host.h"
 #include "../fs/fat.c"
 #include "../rtos/settings.c"
+#include "passband.h"
 
 static uint8_t image[16 << 20];         /* mkfs.vfat writes it, 16 MB */
 static uint8_t file[512] __attribute__((aligned(4)));
@@ -354,7 +355,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, tx_region), 313);
     CHECK_EQ((int)offsetof(struct settings, utc_auto), 314);
     CHECK_EQ((int)offsetof(struct settings, scope_labels), 315);
-    CHECK_EQ((int)sizeof(struct settings), 316);
+    CHECK_EQ((int)offsetof(struct settings, rx_soft), 316);
+    CHECK_EQ((int)offsetof(struct settings, pad317), 317);
+    CHECK_EQ((int)sizeof(struct settings), 320);
     {
         uint8_t old[280];
         struct settings s;
@@ -439,6 +442,60 @@ static void test_layouts(void)
         CHECK_EQ(s.ft8_bg, 1);
     }
     test_late_fields();
+    /* the layout before rx_soft: 316 bytes, scope_labels its last field
+     * (313..315 the late fields, 0 here); the filters stay SHARP, the
+     * default */
+    {
+        uint8_t old[316];
+        struct settings s;
+
+        memset(old, 0xFF, sizeof old);
+        old[313] = old[314] = old[315] = 0;
+        put_file("SETTINGS.BIN", 100, old, sizeof old, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);     /* not a newer one from the tests above */
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.ft8_bg, 0xFF);       /* ours, read from the file */
+        CHECK_EQ(s.rx_soft, 0);
+        CHECK_EQ(s.scope_labels, 0);
+        CHECK_EQ(s.pad317[0] | s.pad317[1] | s.pad317[2], 0);
+    }
+    /* every older size the tests know, the 316 included: rx_soft reads 0
+     * (SHARP), and so does the padding after it */
+    {
+        static const int sizes[] = { 0, 116, 272, 276, 280, 308, 312, 316 };
+
+        for (int k = 0; k < (int)(sizeof sizes / sizeof sizes[0]); k++) {
+            uint8_t old[316];
+            struct settings s;
+
+            memset(old, 0xFF, sizeof old);
+            old[313] = old[314] = old[315] = 0;
+            put_file("SETTINGS.BIN", 500 + k, old, sizes[k], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.rx_soft, 0);
+            CHECK_EQ(s.pad317[0] | s.pad317[1] | s.pad317[2], 0);
+        }
+    }
+    /* SOFT saved and read back */
+    {
+        struct settings s;
+
+        restart();
+        settings_load();
+        settings_get(&s);
+        s.rx_soft = PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW;
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.rx_soft, PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW);
+    }
 }
 
 /* a change goes to the card SETTINGS_SAVE_DELAY_MS after the last one, once */

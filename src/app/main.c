@@ -509,6 +509,7 @@ static void card_ready(void)
     display_load(s.lcd_light, s.saver_min);     /* SET > Display (display_ui.c) */
     radio_ssb_hpf = passband_hpf_hz(s.ssb_hpf);     /* SET > Tone Control/TBW (tone_ui.c) */
     radio_ssb_lpf = passband_lpf_hz(s.ssb_lpf);
+    radio_rx_soft = s.rx_soft & (PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW);    /* SET > Function */
     radio_want_passband = 1;
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer (tx_guard.h) */                /* SET > Function > Auto Power OFF (apo.h) */

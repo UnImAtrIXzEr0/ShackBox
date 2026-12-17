@@ -127,6 +127,7 @@ static void card_ready(void)
     display_load(s.lcd_light, s.saver_min);
     radio_ssb_hpf = passband_hpf_hz(s.ssb_hpf);
     radio_ssb_lpf = passband_lpf_hz(s.ssb_lpf);
+    radio_rx_soft = s.rx_soft & (PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW);    /* SET > Function */
     radio_want_passband = 1;
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);

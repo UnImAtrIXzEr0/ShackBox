@@ -285,6 +285,16 @@ extern volatile int radio_tx_swr;
  * the passband again. radio_passband: the 20/21 word last sent (0 none),
  * for reading back what the DSP has. */
 extern volatile int radio_ssb_hpf, radio_ssb_lpf;
+/* PBT: each mode's passband shift, Hz (passband.h passband_shift_word; 0
+ * none; not kept over a restart), used in SSB, CW and RTTY. The filter
+ * shape (passband.h PASSBAND_SOFT_SSB, _CW bits: SOFT), sent to our SHARC
+ * program only (word 70; stock's has none). Set either, then
+ * radio_want_passband = 1. */
+extern volatile int radio_pbt[RADIO_MODES];
+extern volatile int radio_rx_soft;
+/* the shift and shape @mode takes: 0 / PASSBAND_SHARP where it has none */
+int radio_pbt_ok(int mode);
+int radio_shape_of(int mode);
 extern volatile int radio_want_passband;
 extern uint32_t radio_passband;
 /* the passband radio_passband gives, in radio frequency: Hz from the

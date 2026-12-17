@@ -161,9 +161,17 @@ struct settings {
      * guesses labelled on the band scope (app/autoid.h); 0 OFF, the
      * default. Byte 315 was named padding, 0 in every file that has it,
      * and files before it (312 bytes) read 0: OFF. The last free byte of
-     * the 316: a field added later goes after it (the file grows, and
-     * older, shorter files read it as 0). */
+     * the 316: fields added later go after it (the file grows, and older,
+     * shorter files read them as 0). */
     uint8_t scope_labels;
+    /* SET > Function > SSB / CW Filter Shape: drivers/passband.h's
+     * PASSBAND_SOFT_SSB, PASSBAND_SOFT_CW bits set for SOFT; 0, the
+     * default, SHARP, as files before it (316 bytes) read and as the
+     * receive filter always was */
+    uint8_t rx_soft;
+    /* bytes 317..319: padding, named so files saved from now hold 0 there;
+     * a field added later may use them */
+    uint8_t pad317[3];
 };
 
 /* the remote task, once the card is open: the newer good file, or the

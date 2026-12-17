@@ -533,6 +533,17 @@ click per filter as above) [VM]:
   - The units are [inferred] from these points.
 - **FM:** `21 00 00 ww` with ww = 0x27, 0x1D, 0x17 for 15, 10 and 7 kHz. That fits (ww − 9) × 500 Hz, but three points are thin [inferred]. TWIN PBT sends nothing in FM.
 
+**Our filter shape: `70 00 00 0s`** (ours; stock's program has no 70
+word, and the ARM sends it only to ours). s = 0 SHARP, the elliptic
+low-pass of order 8 the program always had (and has at the start); s = 1
+SOFT, an inverse Chebyshev of order 10: no passband ripple, 6 dB down where
+SHARP is, 80 dB down from 1.55 times the low-pass's cut-off instead of 1.35,
+and about half the ringing. Other values: SHARP. It applies in SSB, CW,
+RTTY (ssb.c) and AM (am.c); FM, WFM and the digital voice modes keep
+SHARP. The prototypes are `src/dsp/filt_proto.h`, made by
+`tools/filters/design.py`; `src/tests/test_rx_filt.c` measures both through
+the SSB machine on the host. Not yet heard on a radio.
+
 **AF gain: the low byte of `50 80 80 xx`.**
 - The AF/RF-SQL knob is the encoder on P8_8/P8_9. One click is two transitions, and adds 3.
 - At `50808036` the screen shows AF GAIN 21%: 0x36 = 54, and 54/255 = 21%.

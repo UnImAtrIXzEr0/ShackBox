@@ -134,3 +134,52 @@ void passband_tbw_edges(uint32_t w, int *lo, int *hi)
     *lo = lo_hz[(b >> 2) & 3];
     *hi = hi_hz[b & 3];
 }
+
+uint32_t passband_shift_word(uint32_t w, int shift)
+{
+    if (w >> 24 == 0x20) {
+        int l = (int)((w >> 16) & 3) << 8 | (int)((w >> 8) & 0xFF);
+        int lo = (l - 0x280) * 25 / 2, hi = (int)(w & 0xFF) * 25;   /* Hz */
+
+        if (lo + shift < 0)
+            shift = lo < 0 ? 0 : -lo;
+        if (hi + shift > 0xFF * 25)
+            shift = hi > 0xFF * 25 ? 0 : 0xFF * 25 - hi;
+        shift -= shift % 25;            /* whole steps of both fields */
+        l += shift * 2 / 25;
+        hi = (int)(w & 0xFF) + shift / 25;
+        return (w & 0xFFFC0000u) | (uint32_t)(l >> 8) << 16 | (uint32_t)(l & 0xFF) << 8 | (uint32_t)hi;
+    }
+    if (w >> 24 == 0x21 && ((w >> 8) & 0xFFF)) {
+        int c = (int)((w >> 8) & 0xFFF), half = (int)(w & 0xFF) * 50 / 2;
+        int centre = c * 5 / 8;
+
+        /* the centre in 0.625 Hz: 8 units are 5 Hz */
+        if (centre + shift < half)
+            shift = centre < half ? 0 : half - centre;
+        c += shift * 8 / 5;
+        if (c > 0xFFF)
+            c = 0xFFF;
+        if (c < 1)
+            c = 1;
+        return (w & 0xFF0000FFu) | (uint32_t)c << 8;
+    }
+    return w;
+}
+
+int passband_shift_step(int shift, int dir)
+{
+    if (shift % PASSBAND_SHIFT_STEP || shift > PASSBAND_SHIFT_MAX || shift < -PASSBAND_SHIFT_MAX)
+        shift = 0;
+    shift += dir * PASSBAND_SHIFT_STEP;
+    if (shift > PASSBAND_SHIFT_MAX)
+        shift = PASSBAND_SHIFT_MAX;
+    if (shift < -PASSBAND_SHIFT_MAX)
+        shift = -PASSBAND_SHIFT_MAX;
+    return shift;
+}
+
+uint32_t passband_shape_word(int shape)
+{
+    return 0x70000000u | (shape == PASSBAND_SOFT ? PASSBAND_SOFT : PASSBAND_SHARP);
+}

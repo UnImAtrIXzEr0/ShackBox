@@ -84,6 +84,7 @@
 #include "mode_popup.h"
 #include "span_popup.h"
 #include "multi_popup.h"
+#include "passband.h"
 #include "popup.h"
 #include "radio.h"
 #include "radio_ui.h"
@@ -1911,7 +1912,35 @@ static int key_rit(void)                /* RIT on / off */
 }
 
 /* -- the knobs, pushed */
-static int key_pbt_push(void) { return not_yet(KEY_PBT_PUSH); }  /* TWIN PBT: held clears it */
+/* PBT pushed: the passband back to the centre (radio_pbt), in the modes
+ * that have it (radio_pbt_ok) */
+static int key_pbt_push(void)
+{
+    int mode = radio.mode;
+
+    if (!radio.rx || mode < 0 || mode >= RADIO_MODES || !radio_pbt_ok(mode))
+        return not_yet(KEY_PBT_PUSH);
+    radio_pbt[mode] = 0;
+    radio_want_passband = 1;
+    return 1;
+}
+
+/* the PBT dial: the passband moved PASSBAND_SHIFT_STEP a click (two counts,
+ * as the AF knob's [inferred]), shown by the scope's passband lane */
+static void pbt_turn(int value)
+{
+    static int counts;
+    int mode = radio.mode;
+
+    if (!radio.rx || mode < 0 || mode >= RADIO_MODES || !radio_pbt_ok(mode))
+        return;
+    counts += value;
+    if (counts / 2) {
+        radio_pbt[mode] = passband_shift_step(radio_pbt[mode], counts / 2);
+        radio_want_passband = 1;
+    }
+    counts %= 2;
+}
 
 static int key_multi_push(void)         /* the MULTI column; a second push closes it */
 {
@@ -1983,6 +2012,8 @@ int radio_ui_input(const struct input_event *e)
             counts %= 4;
         } else if (e->id == DIAL_AF) {
             knob_turn(e->value);
+        } else if (e->id == DIAL_PBT) {
+            pbt_turn(e->value);         /* PBT: the passband moved */
         } else if (e->id == DIAL_MULTI && ui_span_popup_is_open()) {
             ui_span_popup_turn(e->value);       /* the SPAN popup's width */
         } else if (e->id == DIAL_MULTI && scope_adj && scope_on && !ui_multi_popup_is_open()) {
