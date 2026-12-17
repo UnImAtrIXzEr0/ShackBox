@@ -37,6 +37,9 @@
 #define SDP_LOG3        "LOG3.TXT"
 #define MEM_FILE        "MEMORY.CSV"    /* memory.c */
 #define CHIRP_FILE      "CHIRP.CSV"     /* chirp_file.c: MENU > MEMORY's CHIRP import and export, private */
+#define SCAN_FILE       "SCANNER.CSV"   /* scanner_file.c: SCAN > SCANNER's channel list, read only, private */
+#define SCAN_LOG        "SCANLOG.CSV"   /* scanner_log.c: what the scanner heard, private */
+#define SCAN_LOG_OLD    "SCANLOG1.CSV"  /* ... its older part */
 #define MPAD_FILE       "MPAD.CSV"      /* mpad.c */
 #define DTMF_FILE       "DTMF.CSV"      /* dtmf.c */
 #define HOME_FILE       "HOME.CSV"      /* home.c */

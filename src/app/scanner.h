@@ -1,0 +1,205 @@
+/* SCANNER (scanner.c): conventional scanning of a channel list for public
+ * safety listening, receive only (docs/SCANNER.md). Nothing here keys,
+ * transmits or touches a transmit setting: it only says where to tune.
+ *
+ * The list: the user's own SCANNER.CSV on the card (sd_paths.h), read a
+ * piece at a time with scanner_rd_*, or the memory channels
+ * (scanner_list_from_mem) when there is no file. No frequencies are
+ * shipped. A line of the file:
+ *
+ *   # a comment; the header line (FREQUENCY first) is skipped too
+ *   FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT
+ *   155.475000,FM,County Fire Disp,FIRE,1,0
+ *
+ * FREQUENCY in MHz (up to 6 decimals; in Hz without a '.'); MODE one of
+ * FM AM P25 DMR NXDN NXDN-N DV (also D-STAR, DSTAR) YSF; NAME up to
+ * SCNR_NAME characters (more are cut), in double quotes if it has a
+ * comma; GROUP up to SCNR_GNAME characters, kept in capitals, empty is
+ * OTHER, at most SCNR_GROUPS different; PRIORITY and LOCKOUT 1/Y/YES or
+ * 0/N/NO or empty, may be left off. A bad line is skipped and counted
+ * (the first SCNR_FIRST kept with their line and reason).
+ *
+ * The scan: like scan.c, a state machine driven by scanner_poll() with
+ * the time and the squelch, the same on the radio and in the tests
+ * (tests/test_scanner.c). Each channel: tuned, settled, listened to for
+ * the dwell. The squelch open: received (SCNR_EV_HEARD) until it has
+ * been shut the resume delay, then on (SCNR_EV_ENDED). Also:
+ *
+ *   - groups on and off (scanner_group_set): only channels of groups
+ *     that are on are scanned;
+ *   - lockout (the file's flag, or scanner_lockout on the channel now):
+ *     never stopped on; scanner_unlock_all clears them (not the file);
+ *   - priority: the first usable channel flagged PRIORITY is looked at
+ *     every pri_ms, also while another channel is being received or
+ *     held; a signal there takes over;
+ *   - hold (scanner_hold): stays on the channel now (priority still
+ *     checked);
+ *   - a carrier that stays open busy_ms (not held) is left and skipped
+ *     for skip_ms;
+ *   - scanner_skip: leave the channel now, skipped for a while (the UI
+ *     uses it for a call the decoder flags encrypted: never decoded).
+ *
+ * The heard log: a CSV line for each reception (scanner_log_line), see
+ * SCNR_LOG_HEAD. */
+#ifndef SCANNER_H
+#define SCANNER_H
+
+#include <stdint.h>
+
+#define SCNR_MAX_CH     200             /* channels in a list */
+#define SCNR_GROUPS     8
+#define SCNR_NAME       16
+#define SCNR_GNAME      10
+#define SCNR_LINE       160             /* a file line's bytes kept; longer: skipped */
+#define SCNR_FIRST      3               /* bad lines' reasons kept */
+
+#define SCNR_SETTLE_MS  100
+#define SCNR_DWELL_MS   150
+#define SCNR_TUNE_MS    1000
+#define SCNR_RESUME_MS  2000            /* the resume delay, after the squelch shuts */
+#define SCNR_PRI_MS     2000            /* the priority channel looked at this often */
+#define SCNR_BUSY_MS    60000           /* a carrier open this long (not held): left */
+#define SCNR_SKIP_MS    60000           /* ... and skipped this long */
+#define SCNR_SKIPS      4               /* channels skipped at once; the oldest makes room */
+
+/* a channel's flags */
+#define SCNR_PRI   1
+#define SCNR_LOCK  2
+
+struct scanner_ch {
+    uint32_t hz;
+    int8_t mode;                        /* RADIO_* */
+    uint8_t group;                      /* 0 .. n_groups - 1 */
+    uint8_t flags;                      /* SCNR_PRI | SCNR_LOCK */
+    char name[SCNR_NAME + 1];
+};
+
+/* why a line was skipped */
+enum { SCNR_W_OK, SCNR_W_FREQ, SCNR_W_RANGE, SCNR_W_MODE, SCNR_W_GROUP, SCNR_W_FLAG, SCNR_W_FULL,
+       SCNR_W_LONG, SCNR_W_N };
+
+struct scanner_bad {
+    int line, why;
+};
+
+struct scanner_list {
+    struct scanner_ch ch[SCNR_MAX_CH];
+    int n;
+    char group[SCNR_GROUPS][SCNR_GNAME + 1];
+    int n_groups;
+    int rows;                           /* lines with a channel on them, good or bad */
+    int bad;                            /* of them skipped */
+    int n_first;
+    struct scanner_bad first[SCNR_FIRST];
+};
+
+/* the reader of the file, fed as the bytes come off the card */
+struct scanner_rd {
+    struct scanner_list *l;
+    int (*can_tune)(uint32_t hz);
+    int line;                           /* the line now, from 1 */
+    int len, over;                      /* its bytes kept; it was longer than SCNR_LINE */
+    int bom;                            /* bytes of a UTF-8 BOM matched (only at the start) */
+    char buf[SCNR_LINE + 1];
+};
+
+void scanner_list_clear(struct scanner_list *l);
+/* @l emptied, then ready for the file; @can_tune: 1 for a frequency the
+ * receiver covers (radio_can_tune) */
+void scanner_rd_init(struct scanner_rd *rd, struct scanner_list *l, int (*can_tune)(uint32_t hz));
+void scanner_rd_feed(struct scanner_rd *rd, const char *p, int n);
+void scanner_rd_end(struct scanner_rd *rd);         /* the last line without a line end */
+/* the memory channels (memory_get, MEM_N of them) in the modes a scanner
+ * takes, group MEMORY, into @l (emptied first): how many */
+struct mem_ch;
+int scanner_list_from_mem(struct scanner_list *l, int (*get)(int ch, struct mem_ch *out), int n_mem);
+/* a mode's name as the file has it: RADIO_*, or -1 (not one a scanner takes) */
+int scanner_parse_mode(const char *s);
+int scanner_mode_ok(int mode);          /* RADIO_* is one a scanner takes */
+/* MHz ("155.475") or Hz ("155475000") into *@hz: 1, or 0 */
+int scanner_parse_hz(const char *s, uint32_t *hz);
+const char *scanner_why_name(int why);              /* "frequency", "mode" ... */
+
+/* ---- the scan ---- */
+enum scanner_state { SCNR_OFF, SCNR_EMPTY, SCNR_TUNING, SCNR_WAITING, SCNR_SETTLING, SCNR_LISTENING,
+                     SCNR_RECEIVING };
+
+/* scanner_poll's answer, bits */
+#define SCNR_EV_TUNE  1                 /* tune to *hz, *mode */
+#define SCNR_EV_HEARD 2                 /* a reception began on cur */
+#define SCNR_EV_ENDED 4                 /* one ended: on ended_ch, ended_ms long */
+
+struct scanner_cfg {
+    uint32_t pri_ms, busy_ms, skip_ms, resume_ms;
+};
+
+struct scanner {
+    struct scanner_list *l;
+    struct scanner_cfg cfg;
+    enum scanner_state state;
+    uint8_t on[SCNR_GROUPS];            /* a group scanned */
+    int cur;                            /* the channel tuned (or going to be) */
+    int hold;                           /* the user's HOLD */
+    int pri_look;                       /* cur is a look at the priority channel */
+    int ret, ret_rx;                    /* ... the channel to go back to, receiving there */
+    uint32_t t;                         /* when the state began */
+    uint32_t last_open;                 /* receiving: the squelch last open */
+    uint32_t rx_start;                  /* receiving: since */
+    uint32_t ret_start;                 /* ret's reception: since */
+    uint32_t ret_carrier;               /* ... its carrier: since */
+    uint32_t pri_due;                   /* the next look at the priority channel */
+    int skip_ch[SCNR_SKIPS];            /* -1 none */
+    uint32_t skip_until[SCNR_SKIPS];
+    int ev;                             /* events waiting for scanner_poll */
+    int ended_ch;
+    uint32_t ended_ms;
+};
+
+/* the defaults above */
+void scanner_cfg_default(struct scanner_cfg *c);
+/* ready on @l (every group on), not running */
+void scanner_init(struct scanner *s, struct scanner_list *l, const struct scanner_cfg *cfg);
+/* from the top of the list: 0, or -1 if nothing is scanned (it waits in
+ * SCNR_EMPTY, running, until a group comes on) */
+int scanner_start(struct scanner *s, uint32_t now);
+void scanner_stop(struct scanner *s);
+int scanner_running(const struct scanner *s);
+/* every few ms: the radio on @hz_now (0 not known), its squelch @open.
+ * SCNR_EV_* bits; with SCNR_EV_TUNE, *@hz and *@mode */
+int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uint32_t *hz, int *mode);
+/* the channel now, or 0 (empty, off) */
+const struct scanner_ch *scanner_cur(const struct scanner *s);
+void scanner_hold(struct scanner *s, int on);
+/* the channel now locked out, and on */
+void scanner_lockout(struct scanner *s, uint32_t now);
+void scanner_unlock_all(struct scanner *s);
+int scanner_locked(const struct scanner *s);        /* how many */
+/* leave the channel now; not stopped on again for @ms */
+void scanner_skip(struct scanner *s, uint32_t now, uint32_t ms);
+void scanner_group_set(struct scanner *s, int g, int on, uint32_t now);
+/* the priority channel: its index, or -1 */
+int scanner_pri(const struct scanner *s, uint32_t now);
+
+/* ---- the heard log ---- */
+struct scanner_heard {
+    uint16_t date;                      /* FAT date (UTC); 0 not known */
+    uint32_t sod;                       /* UTC second of the day, with date */
+    uint32_t up_s;                      /* the radio's uptime, s */
+    uint32_t hz;
+    int8_t mode;
+    uint8_t crypt;                      /* the decoder flagged it encrypted */
+    uint8_t ids;                        /* src and dst are the decoder's */
+    uint8_t to_group;                   /* dst is a talkgroup */
+    uint32_t src, dst;
+    uint32_t len_s;
+    char name[SCNR_NAME + 1];
+    char group[SCNR_GNAME + 1];
+};
+
+#define SCNR_LOG_HEAD "utc,uptime_s,frequency_mhz,mode,group,name,seconds,unit_id,to_id,to_group,encrypted\r\n"
+#define SCNR_LOG_LINE 160               /* a line's room, CR LF and 0 */
+/* @h as a line (CR LF) into @out (SCNR_LOG_LINE); @mode_name the mode's
+ * name: its length */
+int scanner_log_line(char *out, const struct scanner_heard *h, const char *mode_name);
+
+#endif
