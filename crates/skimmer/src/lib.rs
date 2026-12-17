@@ -123,6 +123,21 @@ impl Spot {
     }
 }
 
+/// The decoder's speed, corrected for the channel filter: the 20 ms
+/// moving sum, read with the decoder's thresholds (50% power to go down,
+/// 40% to come up), shortens every mark by about 0.34 of its length and
+/// lengthens every gap by as much, so dot + dah (four dits) reads short by
+/// two of those.
+fn wpm_of(d: &Decoder) -> f32 {
+    const STRETCH: f32 = 0.34 * (BOX * BLOCK) as f32 / FS as f32 / 2.0;
+    let w = d.wpm();
+    if w > 0.0 && w.is_finite() {
+        1.2 / (1.2 / w + STRETCH)
+    } else {
+        0.0
+    }
+}
+
 /// What a channel is doing, for a screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChannelInfo {
@@ -427,7 +442,7 @@ impl Skimmer {
         let (_, _, open) = d.levels();
         Some(ChannelInfo {
             offset_hz: c.hz,
-            wpm: d.wpm(),
+            wpm: wpm_of(d),
             keying: open,
             snr_db: self.snr_db(c.mark),
         })
@@ -571,7 +586,7 @@ impl Skimmer {
             used: true,
         };
         self.i_recent = (self.i_recent + 1) % RECENT;
-        let wpm = self.ch[i].dec.as_ref().map_or(0.0, |d| d.wpm());
+        let wpm = self.ch[i].dec.as_ref().map_or(0.0, wpm_of);
         let hi = self.ch[i].mark;
         let spot = Spot {
             offset_hz: hz,
