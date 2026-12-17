@@ -31,3 +31,5 @@ audio = { path = "../audio" }
 sstv = { path = "../sstv" }
 mapfile = { path = "../mapfile" }
 ardop = { path = "../ardop" }
+sat = { path = "../sat" }
+libm = "0.2"

@@ -134,6 +134,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sat"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "shackbox-ffi"
 version = "0.1.0"
 dependencies = [
@@ -148,12 +155,14 @@ dependencies = [
  "detect",
  "ft8",
  "hell",
+ "libm",
  "logbook",
  "mapfile",
  "marschat",
  "navtex",
  "psk",
  "rtty",
+ "sat",
  "sstv",
  "vara",
  "wspr",

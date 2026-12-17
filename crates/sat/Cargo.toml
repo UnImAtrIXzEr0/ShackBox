@@ -1,0 +1,10 @@
+[package]
+name = "sat"
+description = "no_std satellite tracking for ShackBox: TLE parsing, SGP4, look angles, passes and Doppler (receive side)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
