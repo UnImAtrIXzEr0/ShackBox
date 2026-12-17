@@ -46,6 +46,12 @@ the code that keys asks it, and that nothing else keys:
     the power cap or the band limits), tune only by radio_request() in
     civ.c after radio_mode_ok(); USB's DTR and RTS reach no radio code;
     its menu rows only set the value;
+  - USB audio (app/usb_audio.c, app/uac_rate.c, docs/USB_AUDIO.md) is
+    receive audio to the PC only: its sources name no transmit entry
+    point, modulator or playback path, tune nothing and write no setting;
+    usb.c gives it an isochronous IN pipe only, never read; the
+    descriptors' audio function has one endpoint, IN, and one terminal
+    each way (the receiver in, USB streaming out to the PC);
   - Open705's test FPGA (TXG_TEST_FPGA) refuses every keying after
     Transmit OFF, until allowed on the screen only: not at power-on, not
     kept over tx_guard_init or a new start on it, not while keyed, and
@@ -434,6 +440,76 @@ def main():
         ok(m is not None, "menu: %s chosen does something" % case)
         ok(not re.search(r"radio_tx_ask|radio_want_tx|tx_guard|tx_enable|rf_dac|tx_on|radio_request", text),
            "menu: %s only sets the value" % case)
+
+    # -- USB audio (app/usb_audio.c, app/uac_rate.c, docs/USB_AUDIO.md): the
+    # receive audio to the PC, never the other way. Its sources name no
+    # transmit entry point, no modulator or playback path (play_tx, the
+    # replay's 6F word), tune nothing and write no setting; the USB driver
+    # gives it an isochronous IN pipe only and reads nothing from it; the
+    # descriptors have one audio endpoint, IN, and the PC's stream is only
+    # ever an output terminal (to the PC). Its files must be there, so the
+    # check cannot pass by their being gone.
+    uac_names = ("app/usb_audio.c", "app/usb_audio.h", "app/uac_rate.c", "app/uac_rate.h")
+    for name in uac_names:
+        p = root / name
+        ok(p.exists(), "%s is there" % name)
+        if not p.exists():
+            continue
+        s = strip_comments(p.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it logs
+        idents = set(re.findall(r"\b[A-Za-z_]\w*\b", s))
+        bad = sorted(n for n in idents if transmit_word(n))
+        ok(not bad, "%s (USB audio: receive only) names transmit: %s" % (name, ", ".join(bad)))
+        ok(not re.search(r"\b(tx_guard\w*|tx_enable\w*|radio_want_tx|radio_tx\w*|radio_sub_\w+|max_pct|"
+                         r"play_\w+|radio_replay_audio|replay_play|dsp_word|mic\w*|modulat\w*)\b", s),
+           "%s names the transmit switch, the modulator, the playback path or a raw write" % name)
+        ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|power_\w+|eeprom\w*|sub_\w+)\s*\(", s),
+           "%s keys, drives the transmitter or writes the hardware" % name)
+        ok(not re.search(r"\bradio_(request|set|tune|restart|rit|volume|rf_gain|sql)\s*\(|\bradio_want_\w+\s*=(?!=)", s),
+           "%s tunes or asks the radio for anything" % name)
+        ok(not re.search(r"\bsettings_\w+\s*\(", s), "%s calls the settings (it may only be handed them)" % name)
+        ok(not re.search(r"\bs->\w+\s*(\[[^]]*\]\s*)*[-+*/|&^]?=(?!=)", s), "%s writes a settings field" % name)
+        ok(not re.search(r"\busb_(civ_)?read\s*\(", s), "%s reads anything from the PC" % name)
+    uac_c = strip_comments((root / "app/usb_audio.c").read_text()) if (root / "app/usb_audio.c").exists() else ""
+    ok(re.findall(r"\bradio_\w+", uac_c) and set(re.findall(r"\bradio_\w+", uac_c)) == {"radio_audio_use"},
+       "usb_audio.c: the one radio call is radio_audio_use (the receive audio feed)")
+    usb_h = strip_comments((root / "drivers/usb.h").read_text())
+    ok(set(re.findall(r"\b(usb_audio_\w+)\s*\(", usb_h)) == {"usb_audio_enable", "usb_audio_on", "usb_audio_streaming"},
+       "drivers/usb.h: USB audio is enable, on, streaming: nothing reads audio from the PC")
+    ok(re.search(r"pipe_setup\(PIPE_AUDIO,[^;]*\bTYPE_ISO\b[^;]*\bDIR_IN\b", usb_c) is not None,
+       "drivers/usb.c: the audio pipe is isochronous IN")
+    ok(len(re.findall(r"\bpipe_setup\(PIPE_AUDIO\b", usb_c)) == 1, "drivers/usb.c: the audio pipe set up once")
+    ok(not re.search(r"fifo_select\(PIPE_AUDIO,\s*0\)", usb_c) and "fifo_get(" not in body(usb_c, "move_audio")
+       and "fifo_put(" in body(usb_c, "move_audio"),
+       "drivers/usb.c: the audio pipe is only written (to the PC), never read")
+    desc_h = strip_comments((root / "drivers/usb_desc.h").read_text())
+    m = re.search(r"#define\s+USB_EP_AUDIO\s+0x([0-9A-Fa-f]{2})\b", desc_h)
+    ok(m is not None and int(m.group(1), 16) & 0x80 and int(m.group(1), 16) & 0x7F not in (1, 4),
+       "usb_desc.h: the audio endpoint is IN (bit 7), not the serial ports' OUT")
+    desc_c = strip_comments((root / "drivers/usb_desc.c").read_text())
+    mac = re.search(r"#define\s+UAC_FUNC\(c, s, ep\)((?:[^\n]*\\\n)*[^\n]*)", desc_c)
+    func = re.sub(r"\s+", " ", mac.group(1).replace("\\\n", " ")) if mac else ""
+    ok(mac is not None, "usb_desc.c: the audio function's descriptors (UAC_FUNC) are there")
+    ok(len(re.findall(r"\b9, 5, ep, 0x05\b", func)) == 1 and len(re.findall(r"\b[79], 5,", func)) == 1,
+       "usb_desc.c: the audio function has one endpoint, isochronous, its address @ep")
+    ok(re.search(r"12, 0x24, 2, UAC_IT_ID, 0x01, 0x02,", func) is not None
+       and re.search(r"9, 0x24, 3, UAC_OT_ID, 0x01, 0x01,", func) is not None
+       and len(re.findall(r"0x24, 2, UAC_IT_ID", func)) == 1 and len(re.findall(r"0x24, 3, UAC_OT_ID", func)) == 1,
+       "usb_desc.c: one input terminal (the receiver), one output terminal (USB streaming, to the PC)")
+    uses = re.findall(r"\bUAC_FUNC\(([^)]*)\)", re.sub(r"#define\s+UAC_FUNC\(c, s, ep\)", "", desc_c))
+    ok(uses and all(u.split(",")[-1].strip() == "USB_EP_AUDIO" for u in uses),
+       "usb_desc.c: every audio function on USB_EP_AUDIO")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/main.c", "app/usb_audio.c"):
+            ok(not re.search(r"\busb_audio_sample\s*\(", s), "%s feeds USB audio (only main.c audio_sample)" % rel)
+        if rel not in ("app/menu_ui.c", "app/usb_audio.c"):
+            ok(not re.search(r"\busb_audio_ask\s*\(", s), "%s turns USB audio on or off (the menu only)" % rel)
+    m = re.search(r"case F_USB_AUDIO:(.*?)break;", fo, flags=re.S)
+    text = m.group(1) if m else ""
+    ok(m is not None, "menu: F_USB_AUDIO chosen does something")
+    ok(not re.search(r"radio_tx_ask|radio_want_tx|tx_guard|tx_enable|rf_dac|tx_on|radio_request", text),
+       "menu: F_USB_AUDIO only sets the value")
 
     # -- Open705's test FPGA: refused until the operator allows it on the screen
     ok(re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF\b.*?:\s*test_fpga\s*&&\s*!test_fpga_ok\s*\?\s*TXG_TEST_FPGA\b",
