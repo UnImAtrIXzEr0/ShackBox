@@ -19,6 +19,11 @@ void remote_task_start(const char *banner, void (*more_info)(void));
  * enum remote_event + 1, 0 if nothing new since the last call */
 int remote_note(char *text, int size);
 
+/* Restart the program, as the console's "restart" (the settings saved,
+ * the modules told, then BOOT.BIN starts APP.BIN again), from any task:
+ * the remote task does it once the card is free. Returns at once. */
+void remote_task_restart(void);
+
 /* the program provides it: switch off, from any task ("off") */
 void __attribute__((noreturn)) app_switch_off(void);
 

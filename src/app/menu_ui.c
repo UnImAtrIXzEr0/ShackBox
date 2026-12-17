@@ -65,6 +65,9 @@
 #include "tz_clock.h"
 #include "tx_guard.h"
 #include "tx_enable.h"
+#include "dsp_files.h"
+#include "fpga_choice.h"
+#include "remote_task.h"
 #define LOG_TAG "menu"
 #include "log.h"
 
@@ -302,7 +305,7 @@ static const struct tile_def menu_tiles[2][10] = {
 
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
-       F_SSB_SHAPE, F_CW_SHAPE, F_N };
+       F_SSB_SHAPE, F_CW_SHAPE, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const char *const func_not_yet[] = {
     [F_BEEP] = "Beep Level",            /* no beep sound is made */
@@ -462,6 +465,59 @@ static lv_obj_t *key(lv_obj_t *parent, int x, int y, int w, int h, lv_event_cb_t
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, arg);
     return k;
+}
+
+/* A question over the page (SET > Function > FPGA's restart, TX on Test
+ * FPGA's confirm): @text, a key @yes that runs @on_yes, and Cancel; with
+ * @yes 0 only OK. A key closes it, and so does the page closing (EXIT).
+ * Nothing under it can be touched while it is up. */
+static lv_obj_t *ask_box;
+static void (*ask_yes)(void);
+
+static void ask_close(void)
+{
+    if (ask_box)
+        lv_obj_delete_async(ask_box);   /* from its own key's event too */
+    ask_box = 0;
+    ask_yes = 0;
+}
+
+static void on_ask(lv_event_t *e)
+{
+    void (*yes)(void) = lv_event_get_user_data(e) ? ask_yes : 0;
+
+    ask_close();
+    if (yes)
+        yes();
+}
+
+static void ask(const char *text, const char *yes, void (*on_yes)(void))
+{
+    lv_obj_t *box, *l, *k;
+
+    ask_close();
+    ask_box = ui_box(lv_layer_top(), 0, 0, LV_HOR_RES, LV_VER_RES);
+    lv_obj_add_flag(ask_box, LV_OBJ_FLAG_CLICKABLE);    /* touches stop here */
+    lv_obj_set_style_bg_opa(ask_box, LV_OPA_60, 0);
+    lv_obj_set_style_bg_color(ask_box, ui_c(0x000000), 0);
+    box = ui_box(ask_box, 0, 0, 360, 156);
+    ui_panel_style(box, 8, UI_PANEL, UI_PANEL_HI, UI_AMBER);
+    lv_obj_align(box, LV_ALIGN_CENTER, 0, 0);
+    l = ui_text(box, &ui_font_bold_16, UI_FG, text);
+    lv_obj_set_width(l, 340);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 10);
+    if (yes) {
+        k = key(box, 24, 108, 148, 38, on_ask, (void *)1);
+        lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, yes));
+        k = key(box, 188, 108, 148, 38, on_ask, 0);
+        lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, "Cancel"));
+    } else {
+        k = key(box, 106, 108, 148, 38, on_ask, 0);
+        lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, "OK"));
+    }
+    ask_yes = on_yes;
 }
 
 static void build_gps(void)
@@ -780,6 +836,31 @@ static const char *quick_name(int i)
     return i == Q_HISTORY ? "RX History" : "Call Display";
 }
 
+/* SET > Function > FPGA (fpga_choice.h): what runs now */
+static int fpga_running(void)
+{
+    return radio_fpga_ours ? FPGA_OURS : FPGA_STOCK;
+}
+
+/* the prompt's Restart: as the console's "restart" (the setting saved) */
+static void fpga_restart(void)
+{
+    LOGW("restart asked (SET > Function > FPGA)");
+    menu_ui_note("Restarting...");
+    remote_task_restart();
+}
+
+/* TX on Test FPGA's confirm: allowed until the next start */
+static void fpga_allow(void)
+{
+    if (tx_guard_test_fpga_allow(1)) {
+        menu_ui_note("TX on Test FPGA:\nlet go of the PTT first");
+        return;
+    }
+    LOGW("transmit allowed on Open705's test FPGA by the operator (SET > Function)");
+    menu_ui_note("TX on Test FPGA:\nallowed until the next start");
+}
+
 /* FUNCTION's row @i: its name, its value into @t; 1 when it is greyed */
 static int func_row(int i, const char **name, char *t, int size)
 {
@@ -850,6 +931,22 @@ static int func_row(int i, const char **name, char *t, int size)
         lv_snprintf(t, size, "%s", s.rx_soft & (i == F_SSB_SHAPE ? PASSBAND_SOFT_SSB : PASSBAND_SOFT_CW)
                                    ? "SOFT" : "SHARP");
         return 0;
+    case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
+        *name = "FPGA";
+        lv_snprintf(t, size, "%s", fpga_choice_name(fpga_choice_decode(s.fpga_choice)));
+        return 0;
+    case F_FPGA_RUN:                    /* which one runs now (radio_fpga_ours) */
+        *name = "FPGA Running";
+        lv_snprintf(t, size, "%s", fpga_choice_running_text(fpga_running(),
+                    fpga_choice_decode(s.fpga_choice), dsp_files_ours_present()));
+        return 0;
+    case F_FPGA_TX:                     /* transmit on Open705's FPGA (tx_guard.h TXG_TEST_FPGA) */
+        *name = "TX on Test FPGA";
+        switch (tx_guard_test_fpga_state()) {
+        case TXG_FPGA_ALLOWED: lv_snprintf(t, size, "Allowed"); return 0;
+        case TXG_FPGA_REFUSED: lv_snprintf(t, size, "Refused"); return 0;
+        default:               lv_snprintf(t, size, "-"); return 1;     /* stock's runs */
+        }
     default:
         *name = i < F_N ? func_not_yet[i] : "";
         lv_snprintf(t, size, "not yet");
@@ -958,6 +1055,42 @@ static void func_open(int i)
         radio_want_passband = 1;        /* radio_poll(): the passband again, with the shape */
         LOGI("%s %s (SET > Function)", i == F_SSB_SHAPE ? "SSB Filter Shape" : "CW Filter Shape",
              s.rx_soft & (i == F_SSB_SHAPE ? PASSBAND_SOFT_SSB : PASSBAND_SOFT_CW) ? "SOFT" : "SHARP");
+        break;
+    case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
+        int restart, to = fpga_choice_toggle(&s.fpga_choice);
+        const char *say = fpga_choice_prompt(to, fpga_running(), dsp_files_ours_present(), &restart);
+
+        settings_set(&s);
+        LOGW("FPGA %s at the next start (SET > Function)", fpga_choice_name(to));
+        ask(say, restart ? "Restart" : 0, restart ? fpga_restart : 0);
+        break;
+    }
+    case F_FPGA_RUN: {                  /* a restart, if it would change what runs */
+        int next = fpga_choice_try(fpga_choice_decode(s.fpga_choice), dsp_files_ours_present())
+                   ? FPGA_OURS : FPGA_STOCK;
+
+        if (next != fpga_running())
+            ask(next == FPGA_OURS ? "FPGA: Open705 (test) is chosen.\nRestart now to run it?"
+                                  : "FPGA: Stock is chosen.\nRestart now to run it?", "Restart", fpga_restart);
+        else
+            menu_ui_note(fpga_running() == FPGA_OURS ? "FPGA Running:\nOpen705 (test)" : "FPGA Running:\nStock");
+        break;
+    }
+    case F_FPGA_TX:                     /* the operator's confirm, on the radio only */
+        switch (tx_guard_test_fpga_state()) {
+        case TXG_FPGA_REFUSED:
+            ask("Allow transmit on Open705's test FPGA? Its harmonics and spurs are not "
+                "checked yet: dummy load, low power. Until the next start.", "Allow TX", fpga_allow);
+            break;
+        case TXG_FPGA_ALLOWED:
+            tx_guard_test_fpga_allow(0);
+            LOGW("transmit refused again on Open705's test FPGA (SET > Function)");
+            menu_ui_note("TX on Test FPGA:\nrefused again");
+            break;
+        default:
+            menu_ui_note("TX on Test FPGA:\nstock's FPGA runs");
+            break;
+        }
         break;
     default:
         if (i < F_N) {
@@ -1496,6 +1629,7 @@ void menu_ui_update(int dv)
         note = 0;
     }
     if (pg.close || pg.want != P_NONE) {
+        ask_close();                    /* a question over the page goes with it */
         if (pg.root)
             lv_obj_delete(pg.root);
         if (pg.at == P_GPS)

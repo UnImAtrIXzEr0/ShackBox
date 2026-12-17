@@ -48,5 +48,8 @@ int radio_ui_shown(void);
 int radio_ui_input(const struct input_event *e);
 void radio_ui_update(void);             /* every 100 ms: the radio's state onto the screen */
 void radio_ui_demo(int on);             /* made-up scope lines and spots, for screenshots */
+/* a few seconds of @text (copied) at the bottom of the screen, over
+ * whatever is shown */
+void radio_ui_toast(const char *text);
 
 #endif

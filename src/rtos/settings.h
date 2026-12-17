@@ -193,9 +193,10 @@ struct settings {
     uint8_t tx_max_pct;
     /* bytes 346..347: padding, named so files saved from now hold 0 there */
     uint8_t pad346[2];
-    /* byte 348: kept for the FPGA choice another branch adds (stock's FPGA
-     * or Open705's); padding until then, 0 in files saved from here */
-    uint8_t pad348_fpga;
+    /* SET > Function > FPGA, used at the next start (app/fpga_choice.h):
+     * FPGA_CHOICE_OURS (1) Open705's test design, FPGATEST.BIN; anything
+     * else Stock, the default, as every older file (344, 348 bytes) reads */
+    uint8_t fpga_choice;
     /* the chip's own watchdog (drivers/wdt.h): 1 on, kicked by the
      * program's watchdog interrupt; 0 off, the default. Every file saved
      * before it is shorter than 350 bytes, so the byte is not there and

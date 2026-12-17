@@ -1355,10 +1355,115 @@ static void region_hold(void)
     CHECK_STR(tx_guard_why_text(TXG_REGION), "radio region not known");
 }
 
+/* every source, as held_everywhere: how many were refused for @why */
+static int refused_everywhere(int why)
+{
+    static const struct { uint32_t hz; int mode; } where[] = {
+        { 7100000, RADIO_CW }, { 14074000, RADIO_USB }, { 50300000, RADIO_USB },
+        { 145000000, RADIO_FM }, { 435000000, RADIO_FM },
+    };
+    int n = 0;
+
+    for (int s = -1; s <= TXG_SRC_N; s++)
+        for (int i = 0; i < (int)(sizeof where / sizeof where[0]); i++) {
+            n += tx_guard_may_key(s, where[i].hz, where[i].mode, 0) == why;
+            n += tx_guard_may_key(s, where[i].hz, where[i].mode, 1) == why;
+        }
+    return n;
+}
+
+/* Open705's test FPGA (app/fpga_choice.h): every keying refused while the
+ * radio runs on it, until the operator allows it; asked again at every
+ * start and every time the radio goes onto it */
+static void test_fpga_hold(void)
+{
+    char t[64];
+
+    /* power-on: stock's, nothing refused for it */
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_STOCK);
+    CHECK_EQ(refused_everywhere(TXG_TEST_FPGA), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    /* nothing to allow on stock's */
+    CHECK_EQ(tx_guard_test_fpga_allow(1), -1);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_STOCK);
+    tx_guard_test_fpga(0);              /* main.c: started on stock's */
+    CHECK_EQ(refused_everywhere(TXG_TEST_FPGA), 0);
+
+    /* started on ours: everything refused, the note says why */
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    while (tx_guard_note(t, sizeof t))
+        ;
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_TEST_FPGA);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\ntest FPGA, not allowed yet");
+    CHECK_EQ(refused_everywhere(TXG_TEST_FPGA), HELD_ALL);
+    /* not a latch: "tx clear" and TX Protection leave it */
+    CHECK(tx_guard_latched() == TXG_OK);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    CHECK_EQ(refused_everywhere(TXG_TEST_FPGA), HELD_ALL);
+    /* the PTT lock on too: still refused (either way nothing keys) */
+    tx_guard_set_ptt_lock(1);
+    CHECK(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0) != TXG_OK);
+    tx_guard_set_ptt_lock(0);
+    /* the region hold is still the stronger answer */
+    tx_guard_hold(TXG_HOLD_WAIT);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_REGION);
+    tx_guard_hold(TXG_HOLD_NONE);
+    /* not with the PTT held */
+    tx_guard_ptt(1);
+    CHECK_EQ(tx_guard_test_fpga_allow(1), -1);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    tx_guard_ptt(0);
+
+    /* the operator allows it: the other safeguards still hold */
+    CHECK_EQ(tx_guard_test_fpga_allow(1), 0);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_ALLOWED);
+    CHECK_EQ(refused_everywhere(TXG_TEST_FPGA), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(152.0), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    tx_guard_set_ptt_lock(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_PTT_LOCK);
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_power(100), TX_GUARD_POWER_MAX_PCT);     /* the ceiling as before */
+    /* and refuses again */
+    CHECK_EQ(tx_guard_test_fpga_allow(0), 0);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_TEST_FPGA);
+
+    /* allowed, then onto it again ("fpga sharc"): asked again */
+    CHECK_EQ(tx_guard_test_fpga_allow(1), 0);
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    /* allowed, back to stock's ("fpga stock") and onto ours: asked again */
+    CHECK_EQ(tx_guard_test_fpga_allow(1), 0);
+    tx_guard_test_fpga(0);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_STOCK);
+    CHECK_EQ(refused_everywhere(TXG_TEST_FPGA), 0);
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+
+    /* allowed, then the next start (tx_guard_init is power-on; main.c
+     * says ours again): refused */
+    CHECK_EQ(tx_guard_test_fpga_allow(1), 0);
+    tx_guard_init();
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_STOCK);
+    tx_guard_set_ptt_lock(0);
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    CHECK_EQ(refused_everywhere(TXG_TEST_FPGA), HELD_ALL);
+    CHECK_STR(tx_guard_why_text(TXG_TEST_FPGA), "test FPGA, not allowed yet");
+    tx_guard_init();
+}
+
 int main(void)
 {
     console_words();
     region_hold();
+    test_fpga_hold();
     edges();
     jp_edges();
     regions();

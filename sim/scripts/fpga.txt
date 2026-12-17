@@ -1,0 +1,74 @@
+# SET > Function > FPGA (app/fpga_choice.h): the rows, the prompt that
+# the choice takes effect at the next start, the running-FPGA indicator
+# and transmit's confirm on the test FPGA. Run with a card that has
+# \IC-705\FPGATEST.BIN on it (any bytes: the simulator never starts it):
+#   src/build/sim/shackbox-sim -c CARD sim/scripts/fpga.txt
+# Rows on screen at y 73, 129, 185, 241; the question's keys at y 185,
+# x 158 (Restart / Allow TX) and 322 (Cancel), OK at 240.
+
+utc 2026-12-16 16:49:00
+radio 14074000 USB
+wait 1000
+
+# SET (MENU's last tile), Function (its 2nd row), FPGA (row 15: page 4)
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 4
+wait 300
+ui key MULTI_push
+wait 500
+ui dial MAIN 56
+wait 300
+shot fpga_01_set_rows_stock.png
+
+# FPGA touched: Open705 (test), and the question
+ui key MULTI_push
+wait 500
+shot fpga_02_next_start_prompt.png
+# Cancel: the setting stays, Running says a restart would change it
+ui touch 322 185
+wait 500
+shot fpga_03_set_rows_chosen.png
+# FPGA Running touched: the restart offered again
+ui dial MAIN 4
+wait 300
+ui key MULTI_push
+wait 500
+shot fpga_04_running_restart_prompt.png
+ui touch 322 185
+wait 300
+
+# as if the radio had restarted on Open705's FPGA: the note, the status bar
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+fpga ours
+wait 1000
+shot fpga_05_running_ours_main.png
+
+# SET > Function: TX on Test FPGA refused; the confirm
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 4
+wait 300
+ui key MULTI_push
+wait 500
+ui dial MAIN 64
+wait 300
+shot fpga_06_tx_refused.png
+ui key MULTI_push
+wait 500
+shot fpga_07_tx_confirm.png
+ui touch 158 185
+wait 500
+shot fpga_08_tx_allowed.png
+ui dial MAIN -8
+wait 300
+shot fpga_09_set_rows_ours.png

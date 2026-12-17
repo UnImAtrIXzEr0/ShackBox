@@ -90,6 +90,7 @@
 #include "menu_ui.h"
 #include "tx_guard.h"
 #include "tx_enable.h"
+#include "fpga_choice.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
@@ -127,6 +128,12 @@ static lv_obj_t *label(lv_obj_t *parent, int x, int y, const lv_font_t *font, ui
  * gui task); 1 asks power_task for the POWER key's power-off */
 static uint32_t apo_last;
 static volatile int apo_off;
+/* what the FPGA's start says to the operator (fpga_choice.h), for the gui
+ * task to show once; 0 none */
+static const char *volatile fpga_start_note;
+/* SET > Function > FPGA as it was when the files were read (card_ready):
+ * the start goes by it, whatever the menu does meanwhile */
+static volatile int fpga_choice_now;
 
 static uint32_t now_ms(void)
 {
@@ -306,6 +313,10 @@ static void gui_task(void *arg)
                 if (tx_guard_note(t, sizeof t))
                     menu_ui_note(t);
             }
+            if (fpga_start_note && radio_ui_shown()) {  /* the FPGA's start, once (fpga_choice.h) */
+                radio_ui_toast(fpga_start_note);
+                fpga_start_note = 0;
+            }
             if (radio.hz != fm_hz || radio.volume != fm_volume) {
                 fm_hz = radio.hz;
                 fm_volume = radio.volume;
@@ -438,25 +449,41 @@ static void dsp_task(void *arg)
 
     }
     radio_tx_check = menu_ui_tx_missing;        /* who we are (SET > DV My Station) */
-    /* Our FPGA (FPGATEST.BIN on the card) if it is there, else stock's;
-     * and stock's if ours does not start: the radio always comes up
-     * (with FPGATEST.BIN, fpga is 0: stock's from the image flash) */
+    /* Open705's FPGA (FPGATEST.BIN) when SET > Function > FPGA says so and
+     * it is on the card, else stock's; and stock's if ours does not start:
+     * the radio always comes up (with FPGATEST.BIN read, fpga is 0:
+     * stock's from the image flash). Transmit is refused on ours until the
+     * operator allows it (tx_guard.h TXG_TEST_FPGA), set before the radio
+     * runs. */
     {
         const struct dsp_image *ours = dsp_files_ours();
+        const char *note;
+        int choice = fpga_choice_now, file = dsp_files_ours_present(), ok = 0;
         int e = -1;                     /* not started yet */
 
-        if (ours) {
+        if (fpga_choice_try(choice, file)) {
             radio_fpga_ours = 1;
-            e = dsp_start(ours, prog);
-            if (e != DSP_OK) {
-                LOGW("our FPGA (FPGATEST.BIN) did not start: %s; stock's", dsp_error(e));
+            tx_guard_test_fpga(1);
+            if (ours)                   /* read (not too big, no card error) */
+                e = dsp_start(ours, prog);
+            ok = e == DSP_OK;
+            if (!ok) {
+                LOGW("Open705's FPGA (FPGATEST.BIN) did not start: %s; stock's",
+                     ours ? dsp_error(e) : "not read");
                 radio_fpga_ours = 0;
+                tx_guard_test_fpga(0);
             } else {
-                LOGI("started on our FPGA (FPGATEST.BIN)");
+                LOGI("started on Open705's FPGA (FPGATEST.BIN); transmit refused until allowed");
             }
+        } else if (file) {
+            LOGI("FPGATEST.BIN on the card, not used: SET > Function > FPGA is Stock");
         }
-        if (e != DSP_OK)
+        if (fpga_choice_start(choice, file, ok, &note) == FPGA_STOCK && e != DSP_OK)
             e = dsp_start(fpga, prog);
+        if (note) {
+            LOGW("%s", note);
+            fpga_start_note = note;     /* the gui task shows it */
+        }
         started = e == DSP_OK;
     }
     if (!started) {
@@ -542,7 +569,10 @@ static void card_ready(void)
     tx_guard_set_region(s.tx_region, 1);    /* "tx region": whose band plan (tx_guard.h) */
     tx_enable_load(&s);                 /* SET > Function > Transmit, Max TX Power: OFF, 1 % unless saved */
     dvmode_ui_load(&s);                 /* SET > DV Modes: the receive filters (dvmode_ui.h) */
-    dsp_files_load();                   /* first: the dsp task waits for it */
+    /* first: the dsp task waits for it. FPGATEST.BIN only when SET >
+     * Function > FPGA says so (settings_load ran before this: remote_task.c) */
+    fpga_choice_now = fpga_choice_decode(s.fpga_choice);
+    dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
     ui_cmd_started();
     call_log_load();

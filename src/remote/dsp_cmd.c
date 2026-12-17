@@ -298,6 +298,9 @@ static void guard_state(void)
         tx_guard_expert() ? "on" : "off", tx_guard_ptt_lock() ? "on" : "off", tx_guard_tot_min(),
         tx_guard_region_name(tx_guard_region()),
         tx_guard_held() == TXG_HOLD_NONE ? "no" : tx_guard_held() == TXG_HOLD_WAIT ? "waiting" : "until power-off");
+    say("test FPGA: %s\n", tx_guard_test_fpga_state() == TXG_FPGA_STOCK ? "no (stock's)"
+        : tx_guard_test_fpga_state() == TXG_FPGA_ALLOWED ? "running, transmit allowed on the screen"
+        : "running, transmit refused (SET > Function > TX on Test FPGA)");
     say("automatic TX: %s; last touch %lu s ago, stops at %d min (docs/TX_WATCHDOG.md)\n",
         tx_guard_idle_ms() >= (uint32_t)tx_guard_auto_min() * 60000u ? "stopped, touch a key" : "armed",
         (unsigned long)(tx_guard_idle_ms() / 1000), tx_guard_auto_min());
@@ -453,6 +456,7 @@ int cmd_fpga(int argc, char **argv)
              * scope may go wider (rx_scope.sv; the older designs on trial
              * have no scope and send WFM at 48 kHz: not for those) */
             radio_fpga_ours = 1;
+            tx_guard_test_fpga(1);      /* transmit refused until allowed on the screen */
             if (radio.hz)
                 radio_restart(radio.hz, radio.mode);
             radio_sub_resend();         /* hf_rx.sv tunes from FP_* (fp_freq.sv) */
@@ -528,6 +532,7 @@ int cmd_fpga(int argc, char **argv)
         if (dsp_files_wait)
             dsp_files_wait(0, &f, &p);  /* the SHARC program the radio started with */
         radio_fpga_ours = 0;
+        tx_guard_test_fpga(0);
         if (radio.scope_khz > 1000)     /* stock's scope goes to 1000 kHz */
             radio.scope_khz = 1000;
         e = fpga_test_stock(p);

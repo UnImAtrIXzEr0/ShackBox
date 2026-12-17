@@ -1,0 +1,23 @@
+# SET > Function > FPGA with no FPGATEST.BIN on the card: Open705 (test)
+# chosen says so, and stock's keeps running (no restart offered).
+#   src/build/sim/shackbox-sim sim/scripts/fpga_nofile.txt
+
+utc 2026-12-16 16:49:00
+radio 14074000 USB
+wait 1000
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 4
+wait 300
+ui key MULTI_push
+wait 500
+ui dial MAIN 56
+wait 300
+ui key MULTI_push
+wait 500
+shot fpga_10_no_file_prompt.png
+ui touch 240 185
+wait 500
+shot fpga_11_no_file_rows.png

@@ -11,6 +11,7 @@
 #include "../drivers/filpreset.c"
 #include "../drivers/tx_guard.c"
 #include "../app/tx_enable.c"
+#include "../app/fpga_choice.c"
 
 static uint8_t image[16 << 20];         /* mkfs.vfat writes it, 16 MB */
 static uint8_t file[512] __attribute__((aligned(4)));
@@ -368,7 +369,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, tx_enable), 344);
     CHECK_EQ((int)offsetof(struct settings, tx_max_pct), 345);
     CHECK_EQ((int)offsetof(struct settings, pad346), 346);
-    CHECK_EQ((int)offsetof(struct settings, pad348_fpga), 348);
+    CHECK_EQ((int)offsetof(struct settings, fpga_choice), 348);
     CHECK_EQ((int)offsetof(struct settings, hw_wdt), 349);
     CHECK_EQ((int)offsetof(struct settings, pad350), 350);
     CHECK_EQ((int)sizeof(struct settings), 352);
@@ -439,7 +440,7 @@ static void test_layouts(void)
         CHECK_EQ(s.utc_auto, 0);        /* Manual, as before */
         CHECK_EQ(s.scope_labels, 0);    /* OFF, as before */
         CHECK_EQ(s.hw_wdt, 0);          /* the chip's watchdog off: the safe default */
-        CHECK_EQ(s.pad348_fpga | s.pad350[0] | s.pad350[1], 0);
+        CHECK_EQ(s.fpga_choice | s.pad350[0] | s.pad350[1], 0);
     }
     /* ON saved and read back */
     {
@@ -581,6 +582,68 @@ static void test_layouts(void)
         /* a byte the dial cannot give reads as none (main.c) */
         CHECK(!passband_shift_ok(100 * PASSBAND_SHIFT_STEP));
         CHECK(!passband_shift_ok(-25 * PASSBAND_SHIFT_STEP));
+    }
+    /* SET > Function > FPGA (byte 348): every older size, the 344 of the
+     * filters and the 348 of the transmit switch included, reads Stock;
+     * 344..347 come back as the file has them */
+    {
+        static const int sizes[] = { 0, 116, 272, 276, 280, 308, 312, 316, 320, 344, 348 };
+
+        for (int k = 0; k < (int)(sizeof sizes / sizeof sizes[0]); k++) {
+            uint8_t old[348];
+            struct settings s;
+
+            memset(old, 0xFF, sizeof old);
+            old[313] = old[314] = old[315] = 0;
+            old[344] = 1;                       /* tx_enable ON */
+            old[345] = 25;                      /* ... and tx_max_pct */
+            old[346] = old[347] = 0;
+            put_file("SETTINGS.BIN", 2000 + k, old, sizes[k], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.fpga_choice, 0);
+            CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_STOCK);
+            CHECK_EQ(s.hw_wdt | s.pad350[0] | s.pad350[1], 0);
+            if (sizes[k] == 348) {
+                CHECK_EQ(s.tx_enable, 1);      /* kept, not ours to change */
+                CHECK_EQ(s.tx_max_pct, 25);
+            } else {
+                CHECK_EQ(s.tx_enable | s.tx_max_pct | s.pad346[0] | s.pad346[1], 0);
+            }
+        }
+    }
+    /* a 352-byte file with something not 1 at 348: Stock */
+    {
+        uint8_t full[352];
+        struct settings s;
+
+        memset(full, 0, sizeof full);
+        full[348] = 0xFF;
+        put_file("SETTINGS.BIN", 3000, full, sizeof full, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.fpga_choice, 0xFF);
+        CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_STOCK);
+    }
+    /* Open705 (test) saved and read back */
+    {
+        struct settings s;
+
+        restart();
+        settings_load();
+        settings_get(&s);
+        s.fpga_choice = fpga_choice_encode(FPGA_OURS);
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.fpga_choice, FPGA_CHOICE_OURS);
+        CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_OURS);
     }
 }
 
@@ -779,7 +842,7 @@ static void test_hw_wdt_off(void)
     settings_get(&s);
     CHECK_EQ(s.hw_wdt, 1);
     CHECK_EQ(s.tx_region, 0);
-    CHECK_EQ(s.pad348_fpga | s.pad350[0] | s.pad350[1], 0);
+    CHECK_EQ(s.fpga_choice | s.pad350[0] | s.pad350[1], 0);
     CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
     CHECK_EQ(settings_hw_wdt_on(&s), 1);
     /* byte 349 neither 0 nor 1 (a damaged byte): off, like Transmit */
