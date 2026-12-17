@@ -39,6 +39,7 @@ wefax = { path = "../wefax" }
 mapfile = { path = "../mapfile" }
 ardop = { path = "../ardop" }
 sat = { path = "../sat" }
+voicemem = { path = "../voicemem" }
 jt65 = { path = "../jt65" }
 jt9 = { path = "../jt9" }
 libm = "0.2"
