@@ -7,7 +7,7 @@
 #include "remote.h"
 #include "sd_paths.h"
 
-#define DATE 0x5D90                     /* 2026-12-16: the folders are made before any clock */
+#define MADE_ON 0x5D90                  /* 2026-12-16: the folders are made before any clock */
 
 static const struct {
     const char *name;                   /* in \SHACKBOX */
@@ -37,14 +37,14 @@ int sdp_start(void)
     ready = 0;
     if (!ic705_dir)
         return E_NOCARD;                /* no card, or not ours: said already (card_open) */
-    if ((r = fat_mkdir(0, SDP_NEW_HOME, DATE, 0, &home))) {
+    if ((r = fat_mkdir(0, SDP_NEW_HOME, MADE_ON, 0, &home))) {
         LOGW("%s not made: %s; files stay in %s", SDP_NEW_PATH, error_name(r), SDP_OLD_PATH);
         return r;
     }
     for (int k = 0; k < SDP_KINDS; k++) {
         /* the first failure ends it: a card that fails once may fail each
          * time, after its time-out, and the start would wait for each */
-        if ((r = fat_mkdir(home, kinds[k].name, DATE, 0, &dir))) {
+        if ((r = fat_mkdir(home, kinds[k].name, MADE_ON, 0, &dir))) {
             LOGW("%s\\%s not made: %s; it and the folders after it stay in %s", SDP_NEW_PATH,
                  kinds[k].name, error_name(r), SDP_OLD_PATH);
             return r;

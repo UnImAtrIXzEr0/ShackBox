@@ -280,7 +280,7 @@ static void writes_go_new(int fat32)
     CHECK_STR(t, "?");
 }
 
-/* the card fills while it makes \SHACKBOX\SSTV: what was made is used,
+/* the card fills while it makes \SHACKBOX\SPLASH: what was made is used,
  * the rest stays in the old places; one W line; the start goes on */
 static void full_card(int fat32)
 {
