@@ -961,6 +961,80 @@ static void test_fsinfo_error(const char *file, const char *mkfs, int kbytes)
     CHECK(holds("LOG.TXT", 3000));
 }
 
+/* directory @d's clusters, @n of them, the first's "." and ".." kept,
+ * all deleted entries: no end mark. 1 if written. */
+static int no_end(uint32_t d, uint32_t n)
+{
+    uint32_t c = d;
+
+    for (uint32_t k = 0; k < n; k++) {
+        for (uint32_t i = 0; i < v.spc; i++) {
+            if (sd_read(cluster_lba(c) + i, 1, back))
+                return 0;
+            for (int e = k || i ? 0 : 2; e < 16; e++)
+                memset(back + 32 * e, 0xE5, 32);
+            if (sd_write(cluster_lba(c) + i, 1, back))
+                return 0;
+        }
+        if (k + 1 < n && (next(c, &c) || !c))
+            return 0;
+    }
+    return 1;
+}
+
+/* A directory whose cluster chain loops (its cluster linked to itself)
+ * with no end mark in it: the walk stops at 4096 sectors (2 MiB, the most
+ * a directory can hold) with E_CHAIN, as dir_slot does; before, it ended
+ * as at the directory's end: "no such file" (a mkdir then made another
+ * in the broken directory) and a listing that looked whole. A directory
+ * of exactly 4096 sectors, its chain whole, ends as before. */
+static void test_dir_loop(const char *file, const char *mkfs, int kbytes)
+{
+    uint32_t d, c, f, size, n, made = 0;
+
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "LOOP", DATE, 0, &d), 0);
+    CHECK(no_end(d, 1));
+    CHECK_EQ(fat_set(d, d), 0);
+    CHECK_EQ(write_back(), 0);
+    cache_drop();
+    CHECK_EQ(fat_find_in(d, "X.TXT", 0, &f, &size), E_CHAIN);
+    CHECK_EQ(fat_find_in(d, "SUB", 1, &f, &size), E_CHAIN);
+    listed = 0;
+    CHECK_EQ(fat_dir(d, count_entry, "X.TXT"), E_CHAIN);
+    fill(10, 1);
+    CHECK_EQ(fat_mkdir(d, "SUB", DATE, 0, &f), E_CHAIN);
+    CHECK_EQ(fat_write(d, "X.TXT", data, 10, DATE, 0), E_CHAIN);
+    CHECK_EQ(fat_append(d, "X.TXT", data, 10, DATE, 0), E_CHAIN);
+    CHECK_EQ(fat_delete(d, "X.TXT"), E_CHAIN);
+    CHECK_EQ(fat_rename(d, "X.TXT", "Y.TXT"), E_CHAIN);
+
+    /* 4096 sectors exactly */
+    CHECK(make_image(file, mkfs, kbytes));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "BIG", DATE, 0, &d), 0);
+    n = 4096 / v.spc;
+    c = d;
+    for (uint32_t k = 1; k < n; k++)
+        made += !alloc(c, &c);
+    CHECK_EQ(made, n - 1);
+    CHECK_EQ(write_back(), 0);
+    CHECK(no_end(d, n));
+    cache_drop();
+    CHECK_EQ(fat_find_in(d, "X.TXT", 0, &f, &size), E_NOFILE);
+    listed = 0;
+    CHECK_EQ(fat_dir(d, count_entry, "X.TXT"), 0);
+    CHECK_EQ(fat_write(d, "X.TXT", data, 10, DATE, 0), 0);
+    CHECK(holds_in(d, "X.TXT", 10));
+    CHECK_EQ(fat_delete(d, "X.TXT"), 0);
+    CHECK_EQ(fat_find_in(d, "X.TXT", 0, &f, &size), E_NOFILE);
+    CHECK(fsck(file));
+}
+
 int main(void)
 {
     test_volume("card16.img", "mkfs.vfat -C -F 16", 32768, "FAT16");
@@ -981,5 +1055,7 @@ int main(void)
     test_append_error("card16.img", "mkfs.vfat -C -F 16", 32768);
     test_append_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_fsinfo_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);   /* FAT16 has none */
+    test_dir_loop("card16.img", "mkfs.vfat -C -F 16", 32768);
+    test_dir_loop("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     return check_done("test_fat");
 }

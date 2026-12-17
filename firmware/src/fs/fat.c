@@ -164,7 +164,10 @@ static uint32_t cluster_lba(uint32_t c)
 
 /* Call @fn for each file and directory in a directory until it returns
  * non-zero: @dir is the directory's first cluster, or 0 for the root.
- * @fn must not read sectors: @e points into sec[]. */
+ * @fn must not read sectors: @e points into sec[]. A directory that goes
+ * on past 4096 sectors (2 MiB, 65536 entries: the most one can hold) is
+ * E_CHAIN, its chain looping or broken: not its end, which would say a
+ * file is not there that may be. */
 static int walk(uint32_t dir, int (*fn)(const uint8_t *e, void *ctx), void *ctx)
 {
     uint32_t cluster = dir ? dir : v.root_cluster;
@@ -173,8 +176,6 @@ static int walk(uint32_t dir, int (*fn)(const uint8_t *e, void *ctx), void *ctx)
     int r;
 
     for (;;) {
-        if (++sectors > 4096)
-            return 0;                   /* 2 MiB, more than a directory can hold: a loop */
         if (!left) {                    /* FAT32: on to the next cluster */
             if (cluster < 2)
                 return 0;
@@ -183,6 +184,8 @@ static int walk(uint32_t dir, int (*fn)(const uint8_t *e, void *ctx), void *ctx)
             if ((r = next(cluster, &cluster)))
                 return r;
         }
+        if (++sectors > 4096)
+            return E_CHAIN;             /* more than a directory can hold: a loop */
         if ((r = read_sector(lba)))
             return r;
         for (int i = 0; i < 512; i += 32) {
@@ -535,7 +538,8 @@ static int write_chain(const uint8_t *data, uint32_t size, uint32_t *first, uint
     return 0;
 }
 
-/* Where @name83 is in directory @dir (0: the root), or the first free slot. */
+/* Where @name83 is in directory @dir (0: the root), or the first free
+ * slot. Past 4096 sectors, E_CHAIN (as walk). */
 static int dir_slot(uint32_t dir, const char *n83, uint32_t *lba_out, int *index, int *found)
 {
     uint32_t cluster = dir ? dir : v.root_cluster;
@@ -543,7 +547,7 @@ static int dir_slot(uint32_t dir, const char *n83, uint32_t *lba_out, int *index
     int have_free = 0, r;
 
     *found = 0;
-    for (uint32_t sectors = 0; sectors < 4096; sectors++) {
+    for (uint32_t sectors = 0;; sectors++) {
         if (!left) {
             if (cluster < 2)
                 break;
@@ -552,6 +556,8 @@ static int dir_slot(uint32_t dir, const char *n83, uint32_t *lba_out, int *index
             if ((r = next(cluster, &cluster)))
                 return r;
         }
+        if (sectors >= 4096)
+            return E_CHAIN;             /* more than a directory can hold: a loop */
         if ((r = read_sector(lba)))
             return r;
         for (int i = 0; i < 16; i++) {
