@@ -120,6 +120,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "psk"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "rtty"
 version = "0.1.0"
 dependencies = [
@@ -145,6 +152,7 @@ dependencies = [
  "mapfile",
  "marschat",
  "navtex",
+ "psk",
  "rtty",
  "sstv",
  "vara",
