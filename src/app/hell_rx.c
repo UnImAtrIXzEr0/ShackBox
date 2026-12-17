@@ -7,7 +7,7 @@
 #include "hell_rx.h"
 #include "hell_strip.h"
 #include "log.h"
-#include "open705_hellt.h"
+#include "shackbox_hellt.h"
 #include "radio.h"
 
 #undef LOG_TAG
@@ -20,7 +20,7 @@
 #define COLS_N  64u                     /* columns for the page: 3.6 s of them */
 #define STACK   1536                    /* words: 6 kB. Measured for the earlier receiver
                                          * (objdump, the frames on the deepest path):
-                                         * o705_hellt_rx_init 928 bytes (libm's sinf), the push 240
+                                         * sbx_hellt_rx_init 928 bytes (libm's sinf), the push 240
                                          * (+ the column closure), log_write 632, this task 104;
                                          * with the saved FPU context under 2 kB. The receiver's
                                          * state is static. Each stop logs what was never used. */
@@ -51,9 +51,9 @@ void hell_rx_sample(int16_t s)
 /* the receiver (re)started as asked */
 static void apply(int mode, int tone)
 {
-    int bad = mode == HELL_FSK    ? o705_hellt_rx_fsk(HELL_RATE, tone, tone + HELL_FSK_SHIFT) != 0
-              : mode == HELL_FSKR ? o705_hellt_rx_fsk(HELL_RATE, tone, tone - HELL_FSK_SHIFT) != 0
-                                  : o705_hellt_rx_init(HELL_RATE, tone) != 0;
+    int bad = mode == HELL_FSK    ? sbx_hellt_rx_fsk(HELL_RATE, tone, tone + HELL_FSK_SHIFT) != 0
+              : mode == HELL_FSKR ? sbx_hellt_rx_fsk(HELL_RATE, tone, tone - HELL_FSK_SHIFT) != 0
+                                  : sbx_hellt_rx_init(HELL_RATE, tone) != 0;
 
     if (bad)
         LOGW("the receiver refused the tone %d Hz", tone);
@@ -70,8 +70,8 @@ static void apply(int mode, int tone)
 static void set_auto(int on)
 {
     if (!on)
-        o705_hellt_rx_trim(o705_hellt_rx_clock());
-    o705_hellt_rx_auto(on);
+        sbx_hellt_rx_trim(sbx_hellt_rx_clock());
+    sbx_hellt_rx_auto(on);
 }
 
 /* the receiver's columns to the page's queue (the oldest lost if it is full) */
@@ -80,7 +80,7 @@ static void take_cols(void)
     uint8_t b[4 * HELL_ROWS];
     int k;
 
-    while ((k = o705_hellt_rx_read(b, 4)) > 0) {
+    while ((k = sbx_hellt_rx_read(b, 4)) > 0) {
         taskENTER_CRITICAL();
         for (int i = 0; i < k; i++) {
             if (cols_w - cols_r >= COLS_N) {
@@ -155,7 +155,7 @@ static void hell_task(void *arg)
         }
         while (slips != want.slips) {
             slips++;
-            o705_hellt_rx_slip();
+            sbx_hellt_rx_slip();
         }
         {
             uint32_t w = ring_w, lost = 0;
@@ -174,22 +174,22 @@ static void hell_task(void *arg)
                 wf_w++;
                 blk[n++] = y;
                 if (n == BLK) {
-                    o705_hellt_rx_push(blk, n);
+                    sbx_hellt_rx_push(blk, n);
                     n = 0;
                     take_cols();        /* the library keeps 20: take them as they come */
                 }
             }
             if (n)
-                o705_hellt_rx_push(blk, n);
+                sbx_hellt_rx_push(blk, n);
             take_cols();
-            ll = o705_hellt_rx_lost();
+            ll = sbx_hellt_rx_lost();
             taskENTER_CRITICAL();
             st.lost += lost;
             if (ll > lib_lost)
                 st.cols_lost += (uint32_t)(ll - lib_lost);
-            st.signal = o705_hellt_rx_signal();
-            st.locked = o705_hellt_rx_locked();
-            st.clock_ppm = o705_hellt_rx_clock();
+            st.signal = sbx_hellt_rx_signal();
+            st.locked = sbx_hellt_rx_locked();
+            st.clock_ppm = sbx_hellt_rx_clock();
             st.stack_free = (uint32_t)uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t);
             taskEXIT_CRITICAL();
             lib_lost = ll;

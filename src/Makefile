@@ -108,8 +108,8 @@ $(eval $(call image,BOOT.BIN,$(call objs,$(BOOT_SRC)),boot/link.ld,0x20700000))
 # open705-modes (MIT; docs/INTEGRATION.md there): FT8 and APRS receive, built
 # hard-float with integers and pointers only across, so the softfp
 # objects here link with it once ld is told not to mind the tag
-O705_MODES_LIB ?= $(HOME)/open705-modes/target/armv7a-none-eabihf/release/libopen705_modes.a
-$(OUT)/app/APP.BIN: LDLIBS := $(O705_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
+SBX_MODES_LIB ?= $(HOME)/shackbox-modes/target/armv7a-none-eabihf/release/libshackbox_modes.a
+$(OUT)/app/APP.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 # The room left in the 6 MB under the MMU table (rtos/app.ld), printed
 # each build; the build fails under RAM_MARGIN bytes, so that a merge that
 # eats it up shows at once

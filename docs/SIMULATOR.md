@@ -75,7 +75,7 @@ pictures every time.
 | `radio HZ [MODE]` | tune, as a band key would: `LSB USB CW CW-R RTTY AM FM WFM DV DMR YSF P25 M17 NXDN48 NXDN96` |
 | `scope KHZ [FIX\|CENTER]` | the band scope's span (kHz across) and mode |
 | `audio FILE` | the receive audio from FILE (raw 16-bit little-endian mono at 16 kHz, the feed's rate) instead of the made-up audio, while a page has the feed on, until the file ends; `audio off` stops it |
-| `detect CODE HZ [SHIFT]` | what the made-up mode detector answers for each six seconds it runs (SET > Function > Mode Labels on Scope): `include/open705_detect.h`'s code (2 CW, 3 RTTY, 4 AFSK, 5 Hell, 6 FT8, 8 PSK31, 9 WSPR, 10 PSK63, 11 SSTV; 0 noise; -1 none), the signal's audio Hz (the lower tone), RTTY's shift. The real detector is not in the simulator: it does not look at the audio |
+| `detect CODE HZ [SHIFT]` | what the made-up mode detector answers for each six seconds it runs (SET > Function > Mode Labels on Scope): `include/shackbox_detect.h`'s code (2 CW, 3 RTTY, 4 AFSK, 5 Hell, 6 FT8, 8 PSK31, 9 WSPR, 10 PSK63, 11 SSTV; 0 noise; -1 none), the signal's audio Hz (the lower tone), RTTY's shift. The real detector is not in the simulator: it does not look at the audio |
 | `sub E\|J\|none` | the sub-CPU's region letter (and the EEPROM tag's), before 1 s (first in a script): `J` a Japanese radio, `none` it never reports (transmit held, app/radio_region.h); `E` by default |
 | `ptt` | the microphone's PTT pressed (PTT Lock off): tx_guard answers as on the radio, and its note shows (with SET > Function > Transmit OFF: "transmit is off"); nothing transmits |
 | `echo TEXT` | TEXT on stdout |

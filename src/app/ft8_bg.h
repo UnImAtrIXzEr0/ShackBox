@@ -6,7 +6,7 @@
  * It runs only with the setting ON, the page closed (open, the page runs
  * the receiver itself, as before), the radio in USB on one of TUNE's dial
  * frequencies (ft8_is_dial: FT8's, else FT4's, which says the mode), the
- * squelch not shut, and the receivers' shared work area (open705_rxmode.h)
+ * squelch not shut, and the receivers' shared work area (shackbox_rxmode.h)
  * left to it: while another of its users (WSPR's page) is turned on or
  * holds it, background decoding lets it go and waits. The mode detector
  * (the scope's mode labels, autoid_rx.h) gives the area way to it. Receive only:
@@ -26,7 +26,7 @@ struct ft8_bg_in {
     uint32_t dial_hz;                   /* its dial: the one asked for, else the radio's */
     int sql_shut;                       /* the squelch closed for a while (ft8_bg_sql) */
     int other_on;                       /* another user of the work area turned on (WSPR) */
-    int owner;                          /* the area's holder, O705_RXMODE_* */
+    int owner;                          /* the area's holder, SBX_RXMODE_* */
 };
 
 /* what background decoding should run now: enum ft8_bg_mode */

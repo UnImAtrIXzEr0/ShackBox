@@ -8,8 +8,8 @@
 #include "dig_tune.h"
 #include "heap_room.h"
 #include "log.h"
-#include "open705_cw.h"
-#include "open705_rtty.h"
+#include "shackbox_cw.h"
+#include "shackbox_rtty.h"
 #include "navtex_rx.h"
 #include "psk_dec.h"
 #include "radio.h"
@@ -42,7 +42,7 @@ static struct psk_dec psk;              /* the PSK receiver (6 kB) */
 static struct dig_psk_cfg psk_on;       /* as it was set: what a request changes */
 static struct dig_rx_status st;
 static int heard;                       /* CW: a character since the start (the WPM means something) */
-static char msg_text[O705_NAVTEX_TEXT_MAX];   /* NAVTEX: a message's text, taken from the decoder */
+static char msg_text[SBX_NAVTEX_TEXT_MAX];   /* NAVTEX: a message's text, taken from the decoder */
 static TaskHandle_t task;
 
 void dig_rx_sample(int16_t s)
@@ -52,7 +52,7 @@ void dig_rx_sample(int16_t s)
     ring_w++;
 }
 
-/* the decoder's text in (called from o705_cw_rx_samples, in the task) */
+/* the decoder's text in (called from sbx_cw_rx_samples, in the task) */
 static void cw_text(const char *t)
 {
     taskENTER_CRITICAL();
@@ -102,22 +102,22 @@ static void apply(int mode, int fresh, int pitch, const struct dig_rtty_cfg *rc,
     int bad = 0;
 
     if (mode == DIG_CW) {
-        o705_cw_on_text(cw_text);
-        o705_cw_rx_start(DIG_RATE, dig_cw_pitch(pitch));
+        sbx_cw_on_text(cw_text);
+        sbx_cw_rx_start(DIG_RATE, dig_cw_pitch(pitch));
         heard = 0;
     } else {
-        o705_cw_on_text(0);
+        sbx_cw_on_text(0);
     }
     if (mode == DIG_RTTY) {
-        bad = o705_rtty_rx_init(DIG_RATE, rc->baud, rc->mark_hz, rc->shift_hz, rc->reverse) != 0;
-        o705_rtty_rx_set_usos(rc->usos);
+        bad = sbx_rtty_rx_init(DIG_RATE, rc->baud, rc->mark_hz, rc->shift_hz, rc->reverse) != 0;
+        sbx_rtty_rx_set_usos(rc->usos);
         if (bad)
             LOGW("RTTY refused: baud %d, mark %d, shift %d", rc->baud, rc->mark_hz, rc->shift_hz);
     }
     if (mode == DIG_PSK)
         bad = psk_apply(fresh, pc);
     if (mode == DIG_NAVTEX) {
-        bad = (fresh ? o705_navtex_rx_init(DIG_RATE, center) : o705_navtex_rx_retune(center)) != 0;
+        bad = (fresh ? sbx_navtex_rx_init(DIG_RATE, center) : sbx_navtex_rx_retune(center)) != 0;
         if (bad)
             LOGW("NAVTEX refused: centre %d Hz", center);
     }
@@ -131,29 +131,29 @@ static void apply(int mode, int fresh, int pitch, const struct dig_rtty_cfg *rc,
 static void push(int mode, const int16_t *x, int n)
 {
     if (mode == DIG_CW)
-        o705_cw_rx_samples(x, n);
+        sbx_cw_rx_samples(x, n);
     else if (mode == DIG_RTTY)
-        o705_rtty_rx_push(x, n);
+        sbx_rtty_rx_push(x, n);
     else if (mode == DIG_PSK)
         psk_dec_push(&psk, x, n, psk_text, 0);
     else if (mode == DIG_NAVTEX)
-        o705_navtex_rx_push(x, n);
+        sbx_navtex_rx_push(x, n);
 }
 
 /* NAVTEX's text and finished messages out of the decoder */
 static void navtex_out(int center)
 {
-    struct o705_navtex_msg m;
+    struct sbx_navtex_msg m;
     char b[64];
     int k;
 
-    while ((k = o705_navtex_rx_read(b, sizeof b)) > 0) {
+    while ((k = sbx_navtex_rx_read(b, sizeof b)) > 0) {
         taskENTER_CRITICAL();
         for (int i = 0; i < k; i++)
             dig_text_put(&text, (unsigned char)b[i]);
         taskEXIT_CRITICAL();
     }
-    while (o705_navtex_msg_take(&m, msg_text, sizeof msg_text))
+    while (sbx_navtex_msg_take(&m, msg_text, sizeof msg_text))
         navtex_rx_heard(&m, msg_text, radio.mode == RADIO_LSB ? radio.hz - (uint32_t)center
                                                                : radio.hz + (uint32_t)center);
 }
@@ -213,7 +213,7 @@ static void dig_task(void *arg)
             if (mode != DIG_OFF)
                 apply(mode, fresh, pitch, &rc, &pc, center);
             else
-                o705_cw_on_text(0);
+                sbx_cw_on_text(0);
         }
         if (mode == DIG_OFF) {
             if (leave())
@@ -249,7 +249,7 @@ static void dig_task(void *arg)
                 char b[64];
                 int k;
 
-                while ((k = o705_rtty_rx_read(b, sizeof b)) > 0) {
+                while ((k = sbx_rtty_rx_read(b, sizeof b)) > 0) {
                     taskENTER_CRITICAL();
                     for (int i = 0; i < k; i++)
                         dig_text_put(&text, (unsigned char)b[i]);
@@ -261,9 +261,9 @@ static void dig_task(void *arg)
             taskENTER_CRITICAL();
             st.lost += lost;
             if (mode == DIG_CW) {
-                st.wpm = heard ? o705_cw_rx_wpm() : 0;
+                st.wpm = heard ? sbx_cw_rx_wpm() : 0;
             } else if (mode == DIG_RTTY) {
-                st.signal = o705_rtty_rx_signal();
+                st.signal = sbx_rtty_rx_signal();
             } else if (mode == DIG_PSK) {
                 st.signal = psk.open;
                 st.psk_quality = psk_dec_quality(&psk);
@@ -272,13 +272,13 @@ static void dig_task(void *arg)
             }
             taskEXIT_CRITICAL();
             if (mode == DIG_NAVTEX) {
-                struct o705_navtex_counts c;
-                int s = o705_navtex_rx_state(), afc = o705_navtex_rx_afc();
+                struct sbx_navtex_counts c;
+                int s = sbx_navtex_rx_state(), afc = sbx_navtex_rx_afc();
 
-                o705_navtex_rx_counts(&c);
+                sbx_navtex_rx_counts(&c);
                 taskENTER_CRITICAL();
                 st.navtex = s;
-                st.signal = s & O705_NAVTEX_PHASED;
+                st.signal = s & SBX_NAVTEX_PHASED;
                 st.afc = afc;
                 st.counts = c;
                 taskEXIT_CRITICAL();

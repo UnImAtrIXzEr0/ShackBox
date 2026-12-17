@@ -8,7 +8,7 @@
 #include "heap_room.h"
 #include "lib.h"
 #include "log.h"
-#include "open705_sstv.h"
+#include "shackbox_sstv.h"
 #include "radio.h"
 #include "recfile.h"
 #include "remote.h"
@@ -25,7 +25,7 @@
 #define LEVEL_N 1200                    /* the level over 0.1 s */
 #define POLL_MS 20
 /* words: 8 kB. The deepest call, from the disassembly: sstv_task 128 bytes,
- * o705_sstv_rx_push 160 (d8-d15 saved), then Decoder::demod 80, sinf 40
+ * sbx_sstv_rx_push 160 (d8-d15 saved), then Decoder::demod 80, sinf 40
  * and libm's rem_pio2_large 648 (768), or a callback's LOGI (on_end 32,
  * log_write 504, vformat 96): about 1.1 kB, 1.4 kB with the VFP's context.
  * The library's state is static (no big frame seen: its largest is 648
@@ -106,7 +106,7 @@ const char *sstv_rx_mode_name(int mode)
     return mode == 1 ? "Martin M1" : mode == 2 ? "Martin M2" : m ? m->name : "";
 }
 
-/* the decoders' events (from o705_sstv_rx_push and sstv_pd_push, in the task) */
+/* the decoders' events (from sbx_sstv_rx_push and sstv_pd_push, in the task) */
 static void on_start(int mode)
 {
     int pd_mode = sstv_pd_mode(mode) != 0;
@@ -137,7 +137,7 @@ static void on_martin_start(int mode)
 static void on_pd_start(int vis)
 {
     martin_rx = 0;
-    o705_sstv_rx_reset();
+    sbx_sstv_rx_reset();
     on_start(vis);
 }
 
@@ -200,7 +200,7 @@ static void on_martin_end(int lost)
 
 static void on_pd_end(int lost)
 {
-    o705_sstv_rx_reset();
+    sbx_sstv_rx_reset();
     on_end(lost);
 }
 
@@ -209,7 +209,7 @@ static const struct sstv_pd_cb pd_cb = { on_pd_start, on_line, on_pd_end };
 /* both decoders looking for a VIS anew */
 static void decoders_reset(void)
 {
-    o705_sstv_rx_reset();
+    sbx_sstv_rx_reset();
     martin_rx = 0;
     if (pd)
         sstv_pd_reset(pd);
@@ -321,7 +321,7 @@ static void push(const int16_t *x, int n)
     if (!pd)
         return;
     if (!sstv_pd_busy(pd))
-        o705_sstv_rx_push(x, (uint32_t)n);
+        sbx_sstv_rx_push(x, (uint32_t)n);
     if (!martin_rx)
         sstv_pd_push(pd, x, (uint32_t)n);
 }
@@ -334,9 +334,9 @@ static void sstv_task(void *arg)
 
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* the decoder is built hard-float */
-    o705_sstv_rx_set(on_martin_start, on_line, on_martin_end);
-    seconds[1] = (int)o705_sstv_seconds(1);
-    seconds[2] = (int)o705_sstv_seconds(2);
+    sbx_sstv_rx_set(on_martin_start, on_line, on_martin_end);
+    seconds[1] = (int)sbx_sstv_seconds(1);
+    seconds[2] = (int)sbx_sstv_seconds(2);
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         if (want.gen != gen) {

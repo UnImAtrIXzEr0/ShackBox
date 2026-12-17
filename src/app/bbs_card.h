@@ -15,10 +15,10 @@
  * from the name): the files read, or an E_ code (none: 0, no BBS folder
  * yet is not an error). *@bad counts files skipped (not a message, too
  * big, not read). @tmp is room for one. */
-int bbs_card_load(uint32_t ic705, uint8_t *buf, o705_bbs_msg *tmp,
-                  void (*put)(const o705_bbs_msg *m, void *ctx), void *ctx, int *bad);
+int bbs_card_load(uint32_t ic705, uint8_t *buf, sbx_bbs_msg *tmp,
+                  void (*put)(const sbx_bbs_msg *m, void *ctx), void *ctx, int *bad);
 /* @m into its file, the folder made if there is none: 0 or an E_ code */
-int bbs_card_write(uint32_t ic705, const o705_bbs_msg *m, uint8_t *buf);
+int bbs_card_write(uint32_t ic705, const sbx_bbs_msg *m, uint8_t *buf);
 /* message @number's file deleted: 0 (also when there was none) or an E_ code */
 int bbs_card_delete(uint32_t ic705, uint16_t number);
 

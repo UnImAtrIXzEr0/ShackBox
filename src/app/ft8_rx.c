@@ -7,10 +7,10 @@
 #include "ft8_tx.h"
 #include "gps.h"
 #include "log.h"
-#include "open705_audio.h"
-#include "open705_ft4.h"
-#include "open705_ft8.h"
-#include "open705_rxmode.h"
+#include "shackbox_audio.h"
+#include "shackbox_ft4.h"
+#include "shackbox_ft8.h"
+#include "shackbox_rxmode.h"
 #include "radio.h"
 #include "settings.h"
 #include "wspr_rx.h"
@@ -71,9 +71,9 @@ int ft8_rx_ft4(void)
 static void push12k(const int16_t *x, int n)
 {
     if (ft4)
-        o705_ft4_push(x, (uint32_t)n);
+        sbx_ft4_push(x, (uint32_t)n);
     else
-        o705_ft8_push(x, (uint32_t)n);
+        sbx_ft8_push(x, (uint32_t)n);
 }
 
 static uint32_t now_ms(void)
@@ -112,7 +112,7 @@ static int want_now(int *run_ft4)
     in.dial_hz = usb_dial();
     in.sql_shut = ft8_bg_sql(&sql, radio.squelch_open, now_ms());
     in.other_on = wspr_rx_wanted();
-    in.owner = o705_rxmode_owner();
+    in.owner = sbx_rxmode_owner();
     for_page = page;
     return ft8_bg_want(page, want_ft4, ft8_bg_mode(&in), run_ft4);
 }
@@ -130,10 +130,10 @@ static void publish(int n, uint32_t slot_s)
     uint32_t dial = usb_dial() == slot_dial ? slot_dial : 0;    /* moved during the slot: not known */
 
     for (int i = 0; i < n; i++) {
-        struct o705_ft8_spot sp;
+        struct sbx_ft8_spot sp;
         struct ft8_line l;
 
-        if (ft4 ? o705_ft4_spot(i, &sp) : o705_ft8_spot(i, &sp))
+        if (ft4 ? sbx_ft4_spot(i, &sp) : sbx_ft8_spot(i, &sp))
             continue;
         memcpy(l.text, sp.text, FT8_TEXT);
         l.text[FT8_TEXT - 1] = 0;
@@ -174,9 +174,9 @@ static void slot_begin(uint32_t first, uint32_t slot_t, int *ours, uint32_t *end
      * one round, so the answer is ready for the next slot's start */
     *end = first + (!ft4 && for_page && ft8_tx_hurry() ? HURRY_N : slot_n());
     if (ft4)
-        o705_ft4_start();
+        sbx_ft4_start();
     else
-        o705_ft8_start();
+        sbx_ft8_start();
     taskENTER_CRITICAL();
     st.state = FT8_RX_LISTENING;
     st.slot_s = slot_s;
@@ -190,8 +190,8 @@ static void ft8_task(void *arg)
 
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* the decoder is built hard-float (VFP, NEON) */
-    o705_audio_set_rate(RATE);
-    if (o705_audio_add(12000, push12k) < 0)
+    sbx_audio_set_rate(RATE);
+    if (sbx_audio_add(12000, push12k) < 0)
         LOGE("no 16 to 12 kHz conversion");
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
@@ -205,7 +205,7 @@ static void ft8_task(void *arg)
                 radio_audio_use(RADIO_AUDIO_FT8, on);
                 set_state(on ? FT8_RX_WAITING : FT8_RX_OFF);
                 if (held) {             /* off, or the other mode: the decoder's memory let go */
-                    o705_rxmode_release(ft4 ? O705_RXMODE_FT4 : O705_RXMODE_FT8);
+                    sbx_rxmode_release(ft4 ? SBX_RXMODE_FT4 : SBX_RXMODE_FT8);
                     held = 0;
                 }
             }
@@ -216,7 +216,7 @@ static void ft8_task(void *arg)
         if (!held) {                    /* the decoder's memory: WSPR may still hold it */
             int mode = run_ft4;
 
-            if (o705_rxmode_claim(mode ? O705_RXMODE_FT4 : O705_RXMODE_FT8)) {
+            if (sbx_rxmode_claim(mode ? SBX_RXMODE_FT4 : SBX_RXMODE_FT8)) {
                 set_state(FT8_RX_BUSY);
                 continue;
             }
@@ -267,7 +267,7 @@ static void ft8_task(void *arg)
             }
             to = (int32_t)(w - end) >= 0 ? end : w;
             while (r != to)
-                o705_audio_feed(ring[r++ % RING_N]);
+                sbx_audio_feed(ring[r++ % RING_N]);
             if (r != end)
                 continue;
         }
@@ -283,9 +283,9 @@ static void ft8_task(void *arg)
              * the last was slow, or a contact waits. FT4's round cost
              * 0.4-0.5 of FT8's on a PC (open705-modes); not measured here. */
             if (ft4)
-                n = fast ? o705_ft4_finish_fast() : o705_ft4_finish();
+                n = fast ? sbx_ft4_finish_fast() : sbx_ft4_finish();
             else
-                n = fast ? o705_ft8_finish_fast() : o705_ft8_finish();
+                n = fast ? sbx_ft8_finish_fast() : sbx_ft8_finish();
             took = now_ms() - t0;
             publish(n, slot_s);
             taskENTER_CRITICAL();

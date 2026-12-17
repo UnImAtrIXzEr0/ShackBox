@@ -201,7 +201,7 @@ static void test_biggest(void)
 
 static void test_msg(void)
 {
-    static o705_bbs_msg m;
+    static sbx_bbs_msg m;
     const struct json *j;
     int n;
 

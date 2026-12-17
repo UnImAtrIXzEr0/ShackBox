@@ -1,7 +1,7 @@
 /* PSK31 and PSK63 receive (psk_dec.c): audio in, text out. A C port of
  * ShackBox's library decoder (shackbox-modes crates/psk, src/rx.rs and
  * src/varicode.rs, MIT, branch psk31-rx), same method and constants, as the
- * firmware still links the library from before its rename (o705_ names)
+ * firmware still links the library from before its rename (sbx_ names)
  * and the receiver is small; keep the two alike.
  *
  * The mode (G3PLX, "PSK31: A New Radio-Teletype Mode", Radio Communication

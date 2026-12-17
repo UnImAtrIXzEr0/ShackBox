@@ -15,11 +15,11 @@ void radio_audio_use(int who, int on)
     audio_users = on ? audio_users | who : audio_users & ~who;
 }
 
-void o705_sstv_rx_set(void (*start)(int mode), void (*line)(int y, const uint8_t *rgb),
+void sbx_sstv_rx_set(void (*start)(int mode), void (*line)(int y, const uint8_t *rgb),
                       void (*end)(int lost)) {}
-void o705_sstv_rx_reset(void) {}
-void o705_sstv_rx_push(const int16_t *x, uint32_t n) {}
-uint32_t o705_sstv_seconds(int mode) { return 114; }
+void sbx_sstv_rx_reset(void) {}
+void sbx_sstv_rx_push(const int16_t *x, uint32_t n) {}
+uint32_t sbx_sstv_seconds(int mode) { return 114; }
 
 /* sstv_pd.c's (tested in test_sstv_pd.c): only the memory counts here */
 void sstv_pd_init(struct sstv_pd *d, const struct sstv_pd_cb *cb) {}

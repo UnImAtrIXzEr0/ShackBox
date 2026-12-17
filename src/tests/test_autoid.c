@@ -18,15 +18,15 @@ static const struct autoid_side USB = { 0, 0, 0 }, LSB = { 0, 1, 0 }, CW = { 0, 
 static void test_labels(void)
 {
     static const struct { int code, label; const char *text; } t[] = {
-        { O705_DET_CW, AID_CW, "CW" },
-        { O705_DET_RTTY, AID_RTTY, "RTTY 170" },
-        { O705_DET_AFSK1200, AID_AFSK, "AFSK" },
-        { O705_DET_HELL, AID_HELL, "Hell" },
-        { O705_DET_FT8, AID_FT8, "FT8" },
-        { O705_DET_PSK31, AID_PSK31, "PSK31" },
-        { O705_DET_PSK63, AID_PSK63, "PSK63" },
-        { O705_DET_WSPR, AID_WSPR, "WSPR" },
-        { O705_DET_SSTV, AID_SSTV, "SSTV" },
+        { SBX_DET_CW, AID_CW, "CW" },
+        { SBX_DET_RTTY, AID_RTTY, "RTTY 170" },
+        { SBX_DET_AFSK1200, AID_AFSK, "AFSK" },
+        { SBX_DET_HELL, AID_HELL, "Hell" },
+        { SBX_DET_FT8, AID_FT8, "FT8" },
+        { SBX_DET_PSK31, AID_PSK31, "PSK31" },
+        { SBX_DET_PSK63, AID_PSK63, "PSK63" },
+        { SBX_DET_WSPR, AID_WSPR, "WSPR" },
+        { SBX_DET_SSTV, AID_SSTV, "SSTV" },
     };
     char s[16];
 
@@ -38,9 +38,9 @@ static void test_labels(void)
         CHECK_STR(s, t[i].text);
     }
     /* never a label for noise, a carrier, unknown, no answer, a code added later */
-    CHECK_EQ(autoid_label(O705_DET_NOISE, 1, 14100000), AID_NONE);
-    CHECK_EQ(autoid_label(O705_DET_CARRIER, 1, 14100000), AID_NONE);
-    CHECK_EQ(autoid_label(O705_DET_UNKNOWN, 1, 14100000), AID_NONE);
+    CHECK_EQ(autoid_label(SBX_DET_NOISE, 1, 14100000), AID_NONE);
+    CHECK_EQ(autoid_label(SBX_DET_CARRIER, 1, 14100000), AID_NONE);
+    CHECK_EQ(autoid_label(SBX_DET_UNKNOWN, 1, 14100000), AID_NONE);
     CHECK_EQ(autoid_label(-1, 1, 14100000), AID_NONE);
     CHECK_EQ(autoid_label(12, 1, 14100000), AID_NONE);
     autoid_text(AID_NONE, 0, s, sizeof s);
@@ -55,9 +55,9 @@ static void test_labels(void)
     autoid_text(AID_RTTY, 170, s, 6);   /* cut short, still ended */
     CHECK_STR(s, "RTTY ");
     /* FT8's answer on an FT4 dial in USB: "FT4?" (FT8's dial, LSB: FT8) */
-    CHECK_EQ(autoid_label(O705_DET_FT8, 1, 14080000), AID_FT4Q);
-    CHECK_EQ(autoid_label(O705_DET_FT8, 0, 14080000), AID_FT8);
-    CHECK_EQ(autoid_label(O705_DET_FT8, 1, 14074000), AID_FT8);
+    CHECK_EQ(autoid_label(SBX_DET_FT8, 1, 14080000), AID_FT4Q);
+    CHECK_EQ(autoid_label(SBX_DET_FT8, 0, 14080000), AID_FT8);
+    CHECK_EQ(autoid_label(SBX_DET_FT8, 1, 14074000), AID_FT8);
     autoid_text(AID_FT4Q, 0, s, sizeof s);
     CHECK_STR(s, "FT4?");
 }
@@ -395,7 +395,7 @@ static struct autoid_in base(void)
     in.setting = 1;
     in.scope_shown = 1;
     in.radio_mode = RADIO_USB;
-    in.owner = O705_RXMODE_NONE;
+    in.owner = SBX_RXMODE_NONE;
     return in;
 }
 
@@ -405,7 +405,7 @@ static void test_run(void)
     char t[40];
 
     CHECK_EQ(autoid_run(&in), AID_RUN);
-    in.owner = O705_RXMODE_DETECT;      /* its own */
+    in.owner = SBX_RXMODE_DETECT;      /* its own */
     CHECK_EQ(autoid_run(&in), AID_RUN);
     autoid_busy_text(&in, t, sizeof t);
     CHECK_STR(t, "");
@@ -433,7 +433,7 @@ static void test_run(void)
     CHECK_EQ(autoid_run(&in), AID_BUSY);
     autoid_busy_text(&in, t, sizeof t);
     CHECK_STR(t, "Labels paused: FT8");
-    in.owner = O705_RXMODE_DETECT;      /* still holding it: it must let go */
+    in.owner = SBX_RXMODE_DETECT;      /* still holding it: it must let go */
     CHECK_EQ(autoid_run(&in), AID_BUSY);
     in = base();
     in.wspr_on = 1;
@@ -441,11 +441,11 @@ static void test_run(void)
     autoid_busy_text(&in, t, sizeof t);
     CHECK_STR(t, "Labels paused: WSPR");
     in = base();
-    in.owner = O705_RXMODE_FT4;
+    in.owner = SBX_RXMODE_FT4;
     CHECK_EQ(autoid_run(&in), AID_BUSY);
     autoid_busy_text(&in, t, sizeof t);
     CHECK_STR(t, "Labels paused: FT4");
-    in.owner = O705_RXMODE_WSPR;
+    in.owner = SBX_RXMODE_WSPR;
     autoid_busy_text(&in, t, sizeof t);
     CHECK_STR(t, "Labels paused: WSPR");
     in.owner = 7;                       /* a user added later */
@@ -464,8 +464,8 @@ static int area;
 
 static int claim(int mode)
 {
-    if (area != O705_RXMODE_NONE && area != mode)
-        return O705_RXMODE_BUSY;
+    if (area != SBX_RXMODE_NONE && area != mode)
+        return SBX_RXMODE_BUSY;
     area = mode;
     return 0;
 }
@@ -473,7 +473,7 @@ static int claim(int mode)
 static void release(int mode)
 {
     if (area == mode)
-        area = O705_RXMODE_NONE;
+        area = SBX_RXMODE_NONE;
 }
 
 static void test_hand_over(void)
@@ -481,7 +481,7 @@ static void test_hand_over(void)
     struct autoid_in in = base();
     int det_held = 0, ft8_held = 0, ft8_on = 0, waited = 0;
 
-    area = O705_RXMODE_NONE;
+    area = SBX_RXMODE_NONE;
     for (int round = 0; round < 40; round++) {
         if (round == 10)
             ft8_on = 1;                 /* FT8 in background starts (a band change to an FT8 dial) */
@@ -491,20 +491,20 @@ static void test_hand_over(void)
         in.ft8_on = ft8_on;
         in.owner = area;
         if (autoid_run(&in) == AID_RUN) {
-            if (!det_held && !claim(O705_RXMODE_DETECT))
+            if (!det_held && !claim(SBX_RXMODE_DETECT))
                 det_held = 1;
         } else if (det_held) {
-            release(O705_RXMODE_DETECT);
+            release(SBX_RXMODE_DETECT);
             det_held = 0;
         }
         /* FT8's round */
         if (ft8_on && !ft8_held) {
-            if (!claim(O705_RXMODE_FT8))
+            if (!claim(SBX_RXMODE_FT8))
                 ft8_held = 1;
             else
                 waited++;
         } else if (!ft8_on && ft8_held) {
-            release(O705_RXMODE_FT8);
+            release(SBX_RXMODE_FT8);
             ft8_held = 0;
         }
         CHECK(!(det_held && ft8_held));

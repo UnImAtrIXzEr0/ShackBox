@@ -36,7 +36,7 @@ static void stamp(uint16_t *date, uint16_t *time)
     }
 }
 
-void navtex_rx_heard(const struct o705_navtex_msg *m, const char *text, uint32_t hz)
+void navtex_rx_heard(const struct sbx_navtex_msg *m, const char *text, uint32_t hz)
 {
     uint16_t date, time;
 

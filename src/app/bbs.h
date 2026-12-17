@@ -1,5 +1,5 @@
 /* The packet BBS (bbs.c): open705-modes' personal mailbox on an AX.25
- * link (include/open705_bbs.h), receive side only for now.
+ * link (include/shackbox_bbs.h), receive side only for now.
  *
  * Nothing runs until the BBS page (bbs_ui.h) is first opened: no memory,
  * no card access, no listener. bbs_start() then takes its memory (once,
@@ -9,14 +9,14 @@
  * user of its own, APRS_RX_BBS, so neither page stops the other).
  *
  * TRANSMIT IS LOCKED (BBS_TX_LOCKED): the BBS is never enabled, and
- * nothing here calls o705_bbs_enable, o705_bbs_poll, o705_ax25_* or
- * o705_axsw_* (so the link has no call, does not listen and queues
- * nothing), o705_aprs_send_*, o705_aprs_tx_* or o705_aprs_tx_pending (the
+ * nothing here calls sbx_bbs_enable, sbx_bbs_poll, sbx_ax25_* or
+ * sbx_axsw_* (so the link has no call, does not listen and queues
+ * nothing), sbx_aprs_send_*, sbx_aprs_tx_* or sbx_aprs_tx_pending (the
  * only way a frame reaches the modulator), or any radio_tx/keying; no
- * o705_bbs_* at all (only its message type is used): the band lock is
+ * sbx_bbs_* at all (only its message type is used): the band lock is
  * the library's default list copied (bbs_band_allowed, bbs_mon.h: the
  * library's BBS does not fit in RAM yet), and the card store
- * (bbs_store()) is ready for o705_bbs_set_store() but not given. Until
+ * (bbs_store()) is ready for sbx_bbs_set_store() but not given. Until
  * the bench check the page shows what the BBS WOULD do: the connect
  * requests to our call it would have answered.
  *
@@ -40,7 +40,7 @@ int bbs_listening(void);
 uint32_t bbs_seq(void);                 /* changes with what bbs_snap() gives */
 void bbs_snap(struct bbs_snap *out);    /* any task; zeros before the start */
 /* a message by number: 0, or -1 if there is none */
-int bbs_get(uint16_t number, o705_bbs_msg *out);
+int bbs_get(uint16_t number, sbx_bbs_msg *out);
 /* the GUI: message @number deleted (its file too, in a while) or marked
  * read: 0, or -1 (none, or the card behind: try again) */
 int bbs_delete(uint16_t number);
@@ -53,8 +53,8 @@ uint8_t bbs_ssid_value(int ssid);
 
 void bbs_card_poll(void);               /* the remote task, its turn with the card (main.c) */
 
-/* the mailbox as the library's store (o705_bbs_set_store), for when the
+/* the mailbox as the library's store (sbx_bbs_set_store), for when the
  * BBS is switched on; 0 before the start. Not given to the library yet. */
-const o705_bbs_store_ops *bbs_store(void);
+const sbx_bbs_store_ops *bbs_store(void);
 
 #endif

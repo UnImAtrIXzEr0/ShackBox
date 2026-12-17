@@ -1,8 +1,8 @@
 /* CW, RTTY, PSK and NAVTEX receive on the radio (dig_rx.c): the receive
  * audio (the DSP's 16 kHz remote-audio feed, radio_audio_use) taken to
  * 8 kHz (dig_half.c) and decoded by open705-modes' CW, RTTY or NAVTEX
- * decoder (include/open705_cw.h, open705_rtty.h, open705_navtex.h, linked
- * from libopen705_modes.a), or PSK31/PSK63 by psk_dec.c (the library's
+ * decoder (include/shackbox_cw.h, shackbox_rtty.h, shackbox_navtex.h, linked
+ * from libshackbox_modes.a), or PSK31/PSK63 by psk_dec.c (the library's
  * crates/psk ported to C), in
  * a task of its own, "dig", one over the idle task, as "ft8", made by a start
  * and ended by DIG_OFF (its stack back to the heap). One mode at a
@@ -14,12 +14,12 @@
 #define DIG_RX_H
 
 #include <stdint.h>
-#include "open705_navtex.h"
+#include "shackbox_navtex.h"
 
 enum { DIG_OFF, DIG_CW, DIG_RTTY, DIG_PSK, DIG_NAVTEX };
 
 struct dig_rtty_cfg {
-    int baud;                           /* o705_rtty's code: 0 45.45, 1 50, 2 75 */
+    int baud;                           /* sbx_rtty's code: 0 45.45, 1 50, 2 75 */
     int mark_hz, shift_hz;              /* audio Hz; space at mark + shift (- if reverse) */
     int reverse, usos;                  /* space below mark; unshift on space */
 };
@@ -53,9 +53,9 @@ struct dig_rx_status {
     int signal;                         /* RTTY: a tone pair over the squelch; PSK: over the squelch;
                                          * NAVTEX: in step (phased) */
     int bad;                            /* RTTY, NAVTEX: the decoder refused the settings */
-    int navtex;                         /* NAVTEX: o705_navtex_rx_state()'s bits */
+    int navtex;                         /* NAVTEX: sbx_navtex_rx_state()'s bits */
     int afc;                            /* NAVTEX: the AFC's correction, Hz */
-    struct o705_navtex_counts counts;   /* NAVTEX: the decoder's counts */
+    struct sbx_navtex_counts counts;   /* NAVTEX: the decoder's counts */
     int no_mem;                         /* the task not made: not the room in the heap */
     int psk_quality;                    /* PSK: the phase quality, % */
     int psk_centihz;                    /* PSK: the carrier as the AFC follows it, 0.01 Hz */

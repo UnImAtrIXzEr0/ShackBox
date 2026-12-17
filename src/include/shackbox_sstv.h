@@ -1,8 +1,8 @@
 /* SSTV, Martin M1 (code 1) and M2 (code 2): 320 x 256 colour pictures.
  *
- * Receive: 12 kHz audio in (o705_audio_add(12000, ...) feeds it), a
+ * Receive: 12 kHz audio in (sbx_audio_add(12000, ...) feeds it), a
  * callback per line out. Transmit: audio samples out (an audio mode, so it
- * needs the audio transmit path Open705 does not have yet), the picture
+ * needs the audio transmit path the ShackBox firmware does not have yet), the picture
  * pulled line by line. Pixels are R, G, B bytes, 320 to a line (960 bytes).
  * Integers and pointers only. One task; callbacks must not call back in.
  *
@@ -10,8 +10,8 @@
  * been checked against another SSTV program. The receiver needs about 50 ms
  * of audio after the last line to finish it.
  */
-#ifndef OPEN705_SSTV_H
-#define OPEN705_SSTV_H
+#ifndef SHACKBOX_SSTV_H
+#define SHACKBOX_SSTV_H
 
 #include <stdint.h>
 
@@ -21,20 +21,20 @@ extern "C" {
 
 /* start(mode): a picture begins. line(y, rgb): line y (0..255) is in, rgb is
  * valid during the call only. end(lost): 0 = all 256 lines, 1 = sync lost. */
-void o705_sstv_rx_set(void (*start)(int mode),
+void sbx_sstv_rx_set(void (*start)(int mode),
                       void (*line)(int y, const uint8_t *rgb),
                       void (*end)(int lost));
-void o705_sstv_rx_reset(void);
-int  o705_sstv_rx_busy(void);
-void o705_sstv_rx_push(const int16_t *x, uint32_t n);
+void sbx_sstv_rx_reset(void);
+int  sbx_sstv_rx_busy(void);
+void sbx_sstv_rx_push(const int16_t *x, uint32_t n);
 
 /* picture(y, rgb) must fill rgb[0..960) with line y. Returns 1 if started. */
-int      o705_sstv_tx_start(int mode, uint32_t rate, void (*picture)(int y, uint8_t *rgb));
+int      sbx_sstv_tx_start(int mode, uint32_t rate, void (*picture)(int y, uint8_t *rgb));
 /* Up to n samples; 0 when finished. */
-uint32_t o705_sstv_tx_read(int16_t *out, uint32_t n);
+uint32_t sbx_sstv_tx_read(int16_t *out, uint32_t n);
 
 /* Seconds a whole picture takes; 0 for an unknown mode. */
-uint32_t o705_sstv_seconds(int mode);
+uint32_t sbx_sstv_seconds(int mode);
 
 #ifdef __cplusplus
 }

@@ -14,7 +14,7 @@ static struct ft8_bg_in base(void)
     in.setting = 1;
     in.usb = 1;
     in.dial_hz = 14074000;
-    in.owner = O705_RXMODE_NONE;
+    in.owner = SBX_RXMODE_NONE;
     return in;
 }
 
@@ -67,13 +67,13 @@ static void test_mode(void)
 
     /* the work area: ours (FT8 or FT4) goes on; WSPR's, or WSPR asking: not */
     in = base();
-    in.owner = O705_RXMODE_FT8;
+    in.owner = SBX_RXMODE_FT8;
     CHECK_EQ(ft8_bg_mode(&in), FT8_BG_FT8);
-    in.owner = O705_RXMODE_FT4;
+    in.owner = SBX_RXMODE_FT4;
     CHECK_EQ(ft8_bg_mode(&in), FT8_BG_FT8);
-    in.owner = O705_RXMODE_WSPR;
+    in.owner = SBX_RXMODE_WSPR;
     CHECK_EQ(ft8_bg_mode(&in), FT8_BG_OFF);
-    in.owner = O705_RXMODE_DETECT;      /* the scope's mode labels: they give way */
+    in.owner = SBX_RXMODE_DETECT;      /* the scope's mode labels: they give way */
     CHECK_EQ(ft8_bg_mode(&in), FT8_BG_FT8);
     in.dial_hz = 14080000;              /* ... on an FT4 dial too */
     CHECK_EQ(ft8_bg_mode(&in), FT8_BG_FT4);
@@ -83,7 +83,7 @@ static void test_mode(void)
     in = base();
     in.other_on = 1;
     CHECK_EQ(ft8_bg_mode(&in), FT8_BG_OFF);
-    in.owner = O705_RXMODE_FT8;         /* still ours: let go */
+    in.owner = SBX_RXMODE_FT8;         /* still ours: let go */
     CHECK_EQ(ft8_bg_mode(&in), FT8_BG_OFF);
 }
 
@@ -126,14 +126,14 @@ static void test_sql(void)
 
 /* ---- the hand-over: the two tasks' rounds as ft8_rx.c and wspr_rx.c run
  * them (each claims from its own task, lets go when off), the area as
- * open705_rxmode.h's */
+ * shackbox_rxmode.h's */
 
 static int area, releases;
 
 static int claim(int mode)
 {
-    if (area != O705_RXMODE_NONE && area != mode)
-        return O705_RXMODE_BUSY;
+    if (area != SBX_RXMODE_NONE && area != mode)
+        return SBX_RXMODE_BUSY;
     area = mode;
     return 0;
 }
@@ -141,8 +141,8 @@ static int claim(int mode)
 static int release(int mode)
 {
     if (area != mode)
-        return O705_RXMODE_BUSY;
-    area = O705_RXMODE_NONE;
+        return SBX_RXMODE_BUSY;
+    area = SBX_RXMODE_NONE;
     releases++;
     return 0;
 }
@@ -165,11 +165,11 @@ static void ft8_round(struct sim *m)
     if (on != m->ft8_on || (m->ft8_held && ft4 != m->ft8_ft4)) {
         m->ft8_on = on;
         if (m->ft8_held) {
-            CHECK_EQ(release(m->ft8_ft4 ? O705_RXMODE_FT4 : O705_RXMODE_FT8), 0);
+            CHECK_EQ(release(m->ft8_ft4 ? SBX_RXMODE_FT4 : SBX_RXMODE_FT8), 0);
             m->ft8_held = 0;
         }
     }
-    if (m->ft8_on && !m->ft8_held && !claim(ft4 ? O705_RXMODE_FT4 : O705_RXMODE_FT8)) {
+    if (m->ft8_on && !m->ft8_held && !claim(ft4 ? SBX_RXMODE_FT4 : SBX_RXMODE_FT8)) {
         m->ft8_held = 1;
         m->ft8_ft4 = ft4;
     }
@@ -178,10 +178,10 @@ static void ft8_round(struct sim *m)
 static void wspr_round(struct sim *m)
 {
     if (!m->wspr_want && m->wspr_held) {
-        CHECK_EQ(release(O705_RXMODE_WSPR), 0);
+        CHECK_EQ(release(SBX_RXMODE_WSPR), 0);
         m->wspr_held = 0;
     }
-    if (m->wspr_want && !m->wspr_held && !claim(O705_RXMODE_WSPR))
+    if (m->wspr_want && !m->wspr_held && !claim(SBX_RXMODE_WSPR))
         m->wspr_held = 1;
 }
 
@@ -203,67 +203,67 @@ static void test_wspr_handover(void)
 {
     struct sim m = { 0 };
 
-    area = O705_RXMODE_NONE;
+    area = SBX_RXMODE_NONE;
     m.in = base();
     rounds(&m, 3);                      /* background FT8 decoding */
     CHECK(m.ft8_on && m.ft8_held);
-    CHECK_EQ(area, O705_RXMODE_FT8);
+    CHECK_EQ(area, SBX_RXMODE_FT8);
 
     m.wspr_want = 1;                    /* WSPR's page opened: FT8 gives way */
     rounds(&m, 3);
     CHECK(!m.ft8_on && !m.ft8_held);
     CHECK(m.wspr_held);
-    CHECK_EQ(area, O705_RXMODE_WSPR);
+    CHECK_EQ(area, SBX_RXMODE_WSPR);
     rounds(&m, 10);                     /* and stays off */
-    CHECK_EQ(area, O705_RXMODE_WSPR);
+    CHECK_EQ(area, SBX_RXMODE_WSPR);
     CHECK(!m.ft8_on);
 
     m.wspr_want = 0;                    /* closed: FT8 on again */
     rounds(&m, 3);
     CHECK(!m.wspr_held);
     CHECK(m.ft8_on && m.ft8_held);
-    CHECK_EQ(area, O705_RXMODE_FT8);
+    CHECK_EQ(area, SBX_RXMODE_FT8);
 
     /* WSPR's task slow letting go (a decode finishing): FT8 waits for it */
     m.wspr_want = 1;
     rounds(&m, 2);
-    CHECK_EQ(area, O705_RXMODE_WSPR);
+    CHECK_EQ(area, SBX_RXMODE_WSPR);
     m.wspr_want = 0;
     ft8_round(&m);                      /* WSPR still holds it: not claimed */
     CHECK(!m.ft8_held);
-    CHECK_EQ(area, O705_RXMODE_WSPR);
+    CHECK_EQ(area, SBX_RXMODE_WSPR);
     wspr_round(&m);
     ft8_round(&m);
     CHECK(m.ft8_held);
-    CHECK_EQ(area, O705_RXMODE_FT8);
+    CHECK_EQ(area, SBX_RXMODE_FT8);
 
     /* FT4's dial: the area handed from FT8 to FT4 in the one task */
     m.in.dial_hz = 14080000;
     rounds(&m, 2);
     CHECK(m.ft8_on && m.ft8_held && m.ft8_ft4);
-    CHECK_EQ(area, O705_RXMODE_FT4);
+    CHECK_EQ(area, SBX_RXMODE_FT4);
     m.wspr_want = 1;                    /* and to WSPR from FT4 */
     rounds(&m, 3);
-    CHECK_EQ(area, O705_RXMODE_WSPR);
+    CHECK_EQ(area, SBX_RXMODE_WSPR);
     m.wspr_want = 0;
     rounds(&m, 3);
-    CHECK_EQ(area, O705_RXMODE_FT4);
+    CHECK_EQ(area, SBX_RXMODE_FT4);
 
     /* tuned away: let go; back: again */
     m.in.dial_hz = 14200000;
     rounds(&m, 2);
     CHECK(!m.ft8_on && !m.ft8_held);
-    CHECK_EQ(area, O705_RXMODE_NONE);
+    CHECK_EQ(area, SBX_RXMODE_NONE);
     m.in.dial_hz = 14074000;
     rounds(&m, 2);
     CHECK(m.ft8_on && !m.ft8_ft4);
-    CHECK_EQ(area, O705_RXMODE_FT8);
+    CHECK_EQ(area, SBX_RXMODE_FT8);
     m.in.usb = 0;                       /* the mode changed */
     rounds(&m, 2);
-    CHECK_EQ(area, O705_RXMODE_NONE);
+    CHECK_EQ(area, SBX_RXMODE_NONE);
     m.in.usb = 1;
     rounds(&m, 2);
-    CHECK_EQ(area, O705_RXMODE_FT8);
+    CHECK_EQ(area, SBX_RXMODE_FT8);
 
     /* the page opened over background FT8: the same receiver goes on,
      * not let go and claimed again */
@@ -275,13 +275,13 @@ static void test_wspr_handover(void)
         CHECK_EQ(releases, was);
     }
     CHECK(m.ft8_on && m.ft8_held);
-    CHECK_EQ(area, O705_RXMODE_FT8);
+    CHECK_EQ(area, SBX_RXMODE_FT8);
     /* the page's WSPR rule as before: WSPR asking does not stop the page */
     m.wspr_want = 1;
     rounds(&m, 3);
     CHECK(m.ft8_held);
     CHECK(!m.wspr_held);
-    CHECK_EQ(area, O705_RXMODE_FT8);
+    CHECK_EQ(area, SBX_RXMODE_FT8);
     m.wspr_want = 0;
     /* closed again: background on, the receiver kept */
     {
@@ -292,13 +292,13 @@ static void test_wspr_handover(void)
         CHECK_EQ(releases, was);
     }
     CHECK(m.ft8_on && m.ft8_held);
-    CHECK_EQ(area, O705_RXMODE_FT8);
+    CHECK_EQ(area, SBX_RXMODE_FT8);
 
     /* the setting OFF: let go */
     m.in.setting = 0;
     rounds(&m, 2);
     CHECK(!m.ft8_on);
-    CHECK_EQ(area, O705_RXMODE_NONE);
+    CHECK_EQ(area, SBX_RXMODE_NONE);
 }
 
 int main(void)

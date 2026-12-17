@@ -438,7 +438,7 @@ void navtex_ui_update(void)
     }
     on = s.mode == DIG_NAVTEX && s.signal;
     lv_snprintf(t, sizeof t, "NAVTEX  centre %d Hz  %s%s  AFC %+d Hz", center,
-                on ? "PHASED" : "hunting", s.navtex & O705_NAVTEX_REVERSED ? " REV" : "", s.afc);
+                on ? "PHASED" : "hunting", s.navtex & SBX_NAVTEX_REVERSED ? " REV" : "", s.afc);
     dig_page_set(r.p.info, r.p.info_shown, t);
     if (on != r.sig_shown) {
         r.sig_shown = on;
@@ -458,7 +458,7 @@ void navtex_ui_update(void)
         lv_snprintf(t, sizeof t, "%s", ns.note);
     else if (view == V_MSGS && shown < ns.n)
         lv_snprintf(t, sizeof t, "%d of %d messages shown: %d hidden by FILTER", shown, ns.n, ns.n - shown);
-    else if (s.navtex & O705_NAVTEX_IN_MSG)
+    else if (s.navtex & SBX_NAVTEX_IN_MSG)
         lv_snprintf(t, sizeof t, "Receiving a message");
     else if (on)
         lv_snprintf(t, sizeof t, "In step: waiting for ZCZC");

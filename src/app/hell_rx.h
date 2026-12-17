@@ -1,7 +1,7 @@
 /* Hellschreiber receive on the radio (hell_rx.c): the receive audio (the
  * DSP's 16 kHz remote-audio feed, radio_audio_use RADIO_AUDIO_HELL) taken to
  * 8 kHz (its own dig_half) and given to the modes library's Hell picture
- * receiver (include/open705_hellt.h: Feld Hell or FSK Hell, columns of 14
+ * receiver (include/shackbox_hellt.h: Feld Hell or FSK Hell, columns of 14
  * grey slots at 17.5 a second, its own clock), in a task of its own, "hell", one over the idle
  * task, made when the page asks (nothing at power-on) and ended when it
  * closes (hell_rx_off: its stack back to the heap). The columns wait in a small queue for the page to draw.

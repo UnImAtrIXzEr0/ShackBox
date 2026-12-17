@@ -1,7 +1,7 @@
 /* FT8 in background: see ft8_bg.h */
 #include "ft8_bg.h"
 #include "ft8_view.h"
-#include "open705_rxmode.h"
+#include "shackbox_rxmode.h"
 
 int ft8_bg_mode(const struct ft8_bg_in *in)
 {
@@ -9,8 +9,8 @@ int ft8_bg_mode(const struct ft8_bg_in *in)
         return FT8_BG_OFF;
     /* the work area: another user asking for it, or holding it, first;
      * not the mode detector, which gives way (autoid_rx.h) */
-    if (in->other_on || (in->owner != O705_RXMODE_NONE && in->owner != O705_RXMODE_FT8 &&
-                         in->owner != O705_RXMODE_FT4 && in->owner != O705_RXMODE_DETECT))
+    if (in->other_on || (in->owner != SBX_RXMODE_NONE && in->owner != SBX_RXMODE_FT8 &&
+                         in->owner != SBX_RXMODE_FT4 && in->owner != SBX_RXMODE_DETECT))
         return FT8_BG_OFF;
     if (ft8_is_dial(in->dial_hz, 0))
         return FT8_BG_FT8;

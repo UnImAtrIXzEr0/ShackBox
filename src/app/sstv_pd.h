@@ -4,7 +4,7 @@
  * laid out as its sync and its scans, the sync tracked, the scans read
  * against it. Integers only, no allocation, no FreeRTOS: the host tests
  * run it (tests/test_sstv_pd.c, tests/test_sstv_modes.c). Martin M1/M2
- * stay with open705-modes' decoder (open705_sstv.h); sstv_rx.c feeds both
+ * stay with open705-modes' decoder (shackbox_sstv.h); sstv_rx.c feeds both
  * and lets one picture in at a time. (The file keeps its first mode
  * family's name.)
  *

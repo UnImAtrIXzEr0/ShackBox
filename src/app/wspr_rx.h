@@ -1,13 +1,13 @@
 /* WSPR receive on the radio (wspr_rx.c): the receive audio (the DSP's
  * 16 kHz remote-audio feed, as FT8's) cut into two-minute UTC slots from
  * each even minute, converted to 12 kHz (wspr_slot.c) and decoded at the
- * slot's end by open705-modes' WSPR receiver (include/open705_wsprrx.h,
- * MIT, libopen705_modes.a) in a task of its own, "wspr", one over the idle
+ * slot's end by open705-modes' WSPR receiver (include/shackbox_wsprrx.h,
+ * MIT, libshackbox_modes.a) in a task of its own, "wspr", one over the idle
  * task, made when the page opens; turned off, it ends (its 40 kB of stack
  * back to the heap) once the decoder's area is let go.
  *
  * The receiver (911 kB) is the receivers' shared work area
- * (include/open705_rxmode.h), FT8's and FT4's too: the task claims it when
+ * (include/shackbox_rxmode.h), FT8's and FT4's too: the task claims it when
  * turned on and lets it go when turned off; while FT8 or FT4 holds it,
  * WSPR waits (WSPR_RX_BUSY).
  *
@@ -17,13 +17,13 @@
  *
  * MarsChat (M0NKA's text chat sent as WSPR) comes out of the same slots:
  * the decoder keeps its frames apart from the spots, and each slot's are
- * put together into messages per station (include/open705_marschat.h),
+ * put together into messages per station (include/shackbox_marschat.h),
  * read here for the page's MarsChat view. */
 #ifndef WSPR_RX_H
 #define WSPR_RX_H
 
 #include <stdint.h>
-#include "open705_marschat.h"
+#include "shackbox_marschat.h"
 #include "wspr_slot.h"
 
 void wspr_rx_sample(int16_t s);         /* the radio task: a sample of the feed */
@@ -59,7 +59,7 @@ void wspr_rx_grid(char *g);
 /* MarsChat: goes up when anything to show changes; message @i, the newest
  * first, and the station labelled @label: 0, or -1 none */
 uint32_t wspr_rx_mc_changes(void);
-int wspr_rx_mc_msg(int i, struct o705_marschat_msg *out);
-int wspr_rx_mc_station(int label, struct o705_marschat_station *out);
+int wspr_rx_mc_msg(int i, struct sbx_marschat_msg *out);
+int wspr_rx_mc_station(int label, struct sbx_marschat_station *out);
 
 #endif

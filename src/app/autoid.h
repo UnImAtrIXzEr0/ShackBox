@@ -1,6 +1,6 @@
 /* Mode labels on the band scope (SET > Function > Mode Labels on Scope):
- * what the mode detector (include/open705_detect.h, linked from
- * libopen705_modes.a) makes of the receive audio, shown as a short label
+ * what the mode detector (include/shackbox_detect.h, linked from
+ * libshackbox_modes.a) makes of the receive audio, shown as a short label
  * ("CW", "RTTY 170", "FT8") over the signal on the scope, in all four of
  * its views; a touch on a label opens that mode's receive page, set to the
  * signal. Worked out here without LVGL or the RTOS (autoid.c), for the
@@ -17,7 +17,7 @@
  * AUTOID_GONE_MS after its signal was last named, dimmed for the last
  * part, so signals named in turn are labelled together for a while.
  *
- * Its 262 kB are the receivers' shared work area (open705_rxmode.h): it
+ * Its 262 kB are the receivers' shared work area (shackbox_rxmode.h): it
  * runs only while FT8, FT4 and WSPR do not, and gives way to them (FT8 in
  * background, say); the scope then says it is paused. */
 #ifndef AUTOID_H
@@ -35,7 +35,7 @@ enum autoid_label {
     AID_LABELS
 };
 
-/* the detector's mode code @code (O705_DET_*, -1 none) as a label; the
+/* the detector's mode code @code (SBX_DET_*, -1 none) as a label; the
  * radio in USB (@usb) on @dial_hz: FT8 on an FT4 dial (ft8_is_dial) is
  * AID_FT4Q, as the detector does not tell the two apart */
 int autoid_label(int code, int usb, uint32_t dial_hz);
@@ -152,7 +152,7 @@ struct autoid_in {
     int scope_shown;                    /* the radio's screen with its scope, no page over it */
     int radio_mode;                     /* RADIO_* */
     int ft8_on, wspr_on;                /* FT8 / FT4 (page or background), WSPR asking for the area */
-    int owner;                          /* the area's holder now, O705_RXMODE_* */
+    int owner;                          /* the area's holder now, SBX_RXMODE_* */
 };
 
 int autoid_run(const struct autoid_in *in);

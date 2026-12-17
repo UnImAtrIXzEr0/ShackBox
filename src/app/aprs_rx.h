@@ -2,7 +2,7 @@
  * (the DSP's 16 kHz remote-audio feed, as FT8's: what the speaker gets
  * before its volume, squelched) taken to 24 kHz (aprs_view.h) and decoded
  * by open705-modes' AFSK 1200 modem, HDLC, AX.25 and APRS parser
- * (include/open705_aprs.h, linked from libopen705_modes.a) in a task of
+ * (include/shackbox_aprs.h, linked from libshackbox_modes.a) in a task of
  * its own, "aprs", one over the idle task. In FM the speaker's audio is
  * the discriminator de-emphasized: the modem's per-tone AGC takes the
  * twist, so the SHARC needs no APRS mode of its own.
@@ -11,7 +11,7 @@
  * and is built hard-float): the page reads a copy, struct aprs_snap, made
  * once a second and on each frame. Nothing here sends: no call, beacon,
  * digipeater or message is ever set up, and the library's transmitter
- * (dv_aprs) is not given to the modes' task; o705_aprs_tx_pending(), the
+ * (dv_aprs) is not given to the modes' task; sbx_aprs_tx_pending(), the
  * only way a frame reaches the modulator, is called nowhere. */
 #ifndef APRS_RX_H
 #define APRS_RX_H

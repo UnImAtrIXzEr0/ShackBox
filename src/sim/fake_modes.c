@@ -16,22 +16,22 @@
 #include <string.h>
 #include "FreeRTOS.h"
 #include "gps.h"
-#include "open705_aprs.h"
-#include "open705_audio.h"
-#include "open705_cw.h"
-#include "open705_detect.h"
-#include "open705_ft4.h"
-#include "open705_ft8.h"
-#include "open705_ft8q.h"
-#include "open705_hell.h"
-#include "open705_hellt.h"
-#include "open705_marschat.h"
-#include "open705_navtex.h"
-#include "open705_radar.h"
-#include "open705_rtty.h"
-#include "open705_rxmode.h"
-#include "open705_sstv.h"
-#include "open705_wsprrx.h"
+#include "shackbox_aprs.h"
+#include "shackbox_audio.h"
+#include "shackbox_cw.h"
+#include "shackbox_detect.h"
+#include "shackbox_ft4.h"
+#include "shackbox_ft8.h"
+#include "shackbox_ft8q.h"
+#include "shackbox_hell.h"
+#include "shackbox_hellt.h"
+#include "shackbox_marschat.h"
+#include "shackbox_navtex.h"
+#include "shackbox_radar.h"
+#include "shackbox_rtty.h"
+#include "shackbox_rxmode.h"
+#include "shackbox_sstv.h"
+#include "shackbox_wsprrx.h"
 #include "dig_rx.h"
 #include "psk_gen.h"
 #include "sim.h"
@@ -45,29 +45,29 @@ static int rxmode;
 static struct { int code, hz, shift; } det_fake = { -1, 0, 0 };
 static struct { int have, code, hz, shift; uint32_t n; } det;
 
-int o705_rxmode_claim(int mode)
+int sbx_rxmode_claim(int mode)
 {
-    if (mode < O705_RXMODE_FT8 || mode > O705_RXMODE_DETECT)
-        return O705_RXMODE_BAD;
+    if (mode < SBX_RXMODE_FT8 || mode > SBX_RXMODE_DETECT)
+        return SBX_RXMODE_BAD;
     if (rxmode && rxmode != mode)
-        return O705_RXMODE_BUSY;
-    if (mode == O705_RXMODE_DETECT && rxmode != mode)
+        return SBX_RXMODE_BUSY;
+    if (mode == SBX_RXMODE_DETECT && rxmode != mode)
         det.n = 0;                      /* a claim: the six seconds from empty */
     rxmode = mode;
     return 0;
 }
 
-int o705_rxmode_release(int mode)
+int sbx_rxmode_release(int mode)
 {
-    if (mode < O705_RXMODE_FT8 || mode > O705_RXMODE_DETECT)
-        return O705_RXMODE_BAD;
+    if (mode < SBX_RXMODE_FT8 || mode > SBX_RXMODE_DETECT)
+        return SBX_RXMODE_BAD;
     if (rxmode != mode)
-        return O705_RXMODE_BUSY;
-    rxmode = O705_RXMODE_NONE;
+        return SBX_RXMODE_BUSY;
+    rxmode = SBX_RXMODE_NONE;
     return 0;
 }
 
-int o705_rxmode_owner(void)
+int sbx_rxmode_owner(void)
 {
     return rxmode;
 }
@@ -81,9 +81,9 @@ void sim_detect(int code, int hz, int shift)
     det_fake.shift = shift;
 }
 
-int o705_detect_push(const int16_t *x, int n)
+int sbx_detect_push(const int16_t *x, int n)
 {
-    if (!x || n <= 0 || rxmode != O705_RXMODE_DETECT)
+    if (!x || n <= 0 || rxmode != SBX_RXMODE_DETECT)
         return 0;
     det.n += (uint32_t)n;
     if (det.n < 72000)
@@ -96,13 +96,13 @@ int o705_detect_push(const int16_t *x, int n)
     return 1;
 }
 
-void o705_detect_reset(void)
+void sbx_detect_reset(void)
 {
     det.n = 0;
     det.have = 0;
 }
 
-int o705_detect_result(int *confidence, int *freq_hz, int *shift_hz)
+int sbx_detect_result(int *confidence, int *freq_hz, int *shift_hz)
 {
     if (!det.have)
         return -1;
@@ -132,7 +132,7 @@ static const struct { const char *text; int16_t snr; uint16_t hz; } ft8_heard[2]
 
 static uint32_t ft8_slots;              /* slots started, the set by it */
 
-static int ft8_spot_of(int i, struct o705_ft8_spot *out)
+static int ft8_spot_of(int i, struct sbx_ft8_spot *out)
 {
     int set = ft8_slots & 1;
 
@@ -146,150 +146,150 @@ static int ft8_spot_of(int i, struct o705_ft8_spot *out)
     return 0;
 }
 
-int o705_ft8_start(void)
+int sbx_ft8_start(void)
 {
-    if (rxmode != O705_RXMODE_FT8)
+    if (rxmode != SBX_RXMODE_FT8)
         return -1;
     ft8_slots++;
     return 0;
 }
 
-void o705_ft8_push(const int16_t *samples, uint32_t n)
+void sbx_ft8_push(const int16_t *samples, uint32_t n)
 {
 }
 
-int o705_ft8_finish(void)
+int sbx_ft8_finish(void)
 {
-    return rxmode == O705_RXMODE_FT8 ? FT8_N : -1;
+    return rxmode == SBX_RXMODE_FT8 ? FT8_N : -1;
 }
 
-int o705_ft8_finish_fast(void)
+int sbx_ft8_finish_fast(void)
 {
-    return rxmode == O705_RXMODE_FT8 ? FT8_N * 2 / 3 : -1;
+    return rxmode == SBX_RXMODE_FT8 ? FT8_N * 2 / 3 : -1;
 }
 
-int o705_ft8_spot(int i, struct o705_ft8_spot *out)
+int sbx_ft8_spot(int i, struct sbx_ft8_spot *out)
 {
     return ft8_spot_of(i, out);
 }
 
-int o705_ft4_start(void)
+int sbx_ft4_start(void)
 {
-    if (rxmode != O705_RXMODE_FT4)
+    if (rxmode != SBX_RXMODE_FT4)
         return -1;
     ft8_slots++;
     return 0;
 }
 
-void o705_ft4_push(const int16_t *samples, uint32_t n)
+void sbx_ft4_push(const int16_t *samples, uint32_t n)
 {
 }
 
-int o705_ft4_finish(void)
+int sbx_ft4_finish(void)
 {
-    return rxmode == O705_RXMODE_FT4 ? FT8_N / 2 : -1;
+    return rxmode == SBX_RXMODE_FT4 ? FT8_N / 2 : -1;
 }
 
-int o705_ft4_finish_fast(void)
+int sbx_ft4_finish_fast(void)
 {
-    return o705_ft4_finish();
+    return sbx_ft4_finish();
 }
 
-int o705_ft4_spot(int i, struct o705_ft8_spot *out)
+int sbx_ft4_spot(int i, struct sbx_ft8_spot *out)
 {
     return i < FT8_N / 2 ? ft8_spot_of(i, out) : -1;
 }
 
 /* transmitting: never (the simulator has no transmitter) */
-int o705_ft8_set_message(const char *text)
+int sbx_ft8_set_message(const char *text)
 {
     return 0;
 }
 
-void o705_ft8_set_offset_hz(int hz)
+void sbx_ft8_set_offset_hz(int hz)
 {
 }
 
-int o705_ft8_tx_pending(void)
-{
-    return 0;
-}
-
-void o705_ft8_tx_start(void)
-{
-}
-
-int o705_ft8_tx_sample(int16_t mic, int16_t *out3)
+int sbx_ft8_tx_pending(void)
 {
     return 0;
 }
 
-void o705_ft8_tx_stop(void)
+void sbx_ft8_tx_start(void)
+{
+}
+
+int sbx_ft8_tx_sample(int16_t mic, int16_t *out3)
+{
+    return 0;
+}
+
+void sbx_ft8_tx_stop(void)
 {
 }
 
 /* the contact's sequencer: idle */
 static int q_state;
 
-int o705_ft8q_init(const char *call, const char *grid4)
+int sbx_ft8q_init(const char *call, const char *grid4)
 {
     return 0;
 }
 
-void o705_ft8q_call_cq(void)
+void sbx_ft8q_call_cq(void)
 {
     q_state = 1;
 }
 
-void o705_ft8q_answer(const char *call, int snr_db)
+void sbx_ft8q_answer(const char *call, int snr_db)
 {
     q_state = 2;
 }
 
-void o705_ft8q_abort(void)
+void sbx_ft8q_abort(void)
 {
     q_state = 0;
 }
 
-int o705_ft8q_hear(const char *text, int snr_db)
+int sbx_ft8q_hear(const char *text, int snr_db)
 {
     return 0;
 }
 
-int o705_ft8q_next_tx(uint8_t *out, uint32_t cap)
+int sbx_ft8q_next_tx(uint8_t *out, uint32_t cap)
 {
     return 0;
 }
 
-int o705_ft8q_state(void)
+int sbx_ft8q_state(void)
 {
     return q_state;
 }
 
 /* ---------------------------------------------------------------- WSPR */
 
-static const struct o705_wsprrx_spot wspr_heard[] = {
+static const struct sbx_wsprrx_spot wspr_heard[] = {
     { "K1ABC", "FN42", 37, 0, 14970, 1, -18 },
     { "G4XYZ", "IO91", 23, 0, 15210, 3, -24 },
     { "VK2ABC", "QF56", 30, 0, 14530, -2, -27 },
     { "W6XYZ", "CM87", 33, 0, 15460, 0, -21 },
 };
 
-int o705_wsprrx_start(void)
+int sbx_wsprrx_start(void)
 {
-    return rxmode == O705_RXMODE_WSPR ? 0 : -1;
+    return rxmode == SBX_RXMODE_WSPR ? 0 : -1;
 }
 
-void o705_wsprrx_push(const int16_t *samples, uint32_t n)
+void sbx_wsprrx_push(const int16_t *samples, uint32_t n)
 {
 }
 
-int o705_wsprrx_finish(void)
+int sbx_wsprrx_finish(void)
 {
-    return rxmode == O705_RXMODE_WSPR ? (int)(sizeof wspr_heard / sizeof wspr_heard[0]) : -1;
+    return rxmode == SBX_RXMODE_WSPR ? (int)(sizeof wspr_heard / sizeof wspr_heard[0]) : -1;
 }
 
-int o705_wsprrx_spot(int i, struct o705_wsprrx_spot *out)
+int sbx_wsprrx_spot(int i, struct sbx_wsprrx_spot *out)
 {
     if (i < 0 || i >= (int)(sizeof wspr_heard / sizeof wspr_heard[0]))
         return -1;
@@ -310,47 +310,47 @@ static const struct {
     uint8_t frames, lost, flags, what;
     const char *text;
 } mc_heard[] = {
-    { 1, 0, 14988, -23, 4, 0, 0, O705_MARSCHAT_TEXT, "WX HERE IS SUNNY AND COLD" },
-    { 2, 1, 15006, -26, 3, 0, O705_MARSCHAT_DONE, O705_MARSCHAT_TEXT, "GOOD COPY {P5} 73" },
-    { 3, 2, 15412, -19, 1, 0, O705_MARSCHAT_DONE, O705_MARSCHAT_CONTROL, "PING 4242" },
-    { 1, 4, 14990, -24, 5, 1, O705_MARSCHAT_DONE, O705_MARSCHAT_TEXT, "QTH IS NEAR LON_____ IN THE UK" },
-    { 2, 7, 15004, -27, 2, 0, O705_MARSCHAT_DONE, O705_MARSCHAT_TEXT, "HELLO FROM MARS" },
-    { 3, 8, 15410, -18, 3, 0, O705_MARSCHAT_DONE, O705_MARSCHAT_TEXT, "BEACON TEST 1 2 3" },
+    { 1, 0, 14988, -23, 4, 0, 0, SBX_MARSCHAT_TEXT, "WX HERE IS SUNNY AND COLD" },
+    { 2, 1, 15006, -26, 3, 0, SBX_MARSCHAT_DONE, SBX_MARSCHAT_TEXT, "GOOD COPY {P5} 73" },
+    { 3, 2, 15412, -19, 1, 0, SBX_MARSCHAT_DONE, SBX_MARSCHAT_CONTROL, "PING 4242" },
+    { 1, 4, 14990, -24, 5, 1, SBX_MARSCHAT_DONE, SBX_MARSCHAT_TEXT, "QTH IS NEAR LON_____ IN THE UK" },
+    { 2, 7, 15004, -27, 2, 0, SBX_MARSCHAT_DONE, SBX_MARSCHAT_TEXT, "HELLO FROM MARS" },
+    { 3, 8, 15410, -18, 3, 0, SBX_MARSCHAT_DONE, SBX_MARSCHAT_TEXT, "BEACON TEST 1 2 3" },
 };
 #define MC_N (int)(sizeof mc_heard / sizeof mc_heard[0])
 static uint32_t mc_slot_s, mc_slots;
 
-int o705_wsprrx_mc_count(void)
+int sbx_wsprrx_mc_count(void)
 {
     return 0;
 }
 
-int o705_wsprrx_mc_frame(int i, struct o705_wsprrx_frame *out)
+int sbx_wsprrx_mc_frame(int i, struct sbx_wsprrx_frame *out)
 {
     return -1;
 }
 
-void o705_marschat_show_cyrillic(int on)
+void sbx_marschat_show_cyrillic(int on)
 {
 }
 
-int o705_marschat_heard(const uint8_t *bits, int32_t freq_dhz, int16_t snr_db, int16_t dt_ds, uint32_t slot_s)
+int sbx_marschat_heard(const uint8_t *bits, int32_t freq_dhz, int16_t snr_db, int16_t dt_ds, uint32_t slot_s)
 {
     return 0;
 }
 
-void o705_marschat_slot_end(uint32_t slot_s)
+void sbx_marschat_slot_end(uint32_t slot_s)
 {
     mc_slot_s = slot_s;
     mc_slots++;
 }
 
-uint32_t o705_marschat_changes(void)
+uint32_t sbx_marschat_changes(void)
 {
     return mc_slots;
 }
 
-int o705_marschat_msg(int i, struct o705_marschat_msg *out)
+int sbx_marschat_msg(int i, struct sbx_marschat_msg *out)
 {
     if (!mc_slots || i < 0 || i >= MC_N)
         return -1;
@@ -369,7 +369,7 @@ int o705_marschat_msg(int i, struct o705_marschat_msg *out)
     return 0;
 }
 
-int o705_marschat_station(int i, struct o705_marschat_station *out)
+int sbx_marschat_station(int i, struct sbx_marschat_station *out)
 {
     static const uint8_t halves[3] = { 1, 2, 3 };
 
@@ -378,7 +378,7 @@ int o705_marschat_station(int i, struct o705_marschat_station *out)
     memset(out, 0, sizeof *out);
     out->label = (uint8_t)(i + 1);
     out->halves = halves[i];
-    out->flags = O705_MARSCHAT_ACTIVE | (i < 2 ? O705_MARSCHAT_CHAT | O705_MARSCHAT_REPORT : 0);
+    out->flags = SBX_MARSCHAT_ACTIVE | (i < 2 ? SBX_MARSCHAT_CHAT | SBX_MARSCHAT_REPORT : 0);
     out->freq_dhz = i == 2 ? 15410 : 14990 + 16 * i;
     out->rep_snr_db = (int8_t)(i ? -24 : -26);
     return 0;
@@ -397,18 +397,18 @@ static const struct { const char *name; int32_t north_m, east_m; char table, cod
 };
 #define APRS_N (int)(sizeof aprs_heard / sizeof aprs_heard[0])
 
-static o705_aprs_frame_cb aprs_cb;
+static sbx_aprs_frame_cb aprs_cb;
 static int aprs_on, aprs_n;             /* heard so far: the first aprs_n */
 static uint32_t aprs_next, aprs_frames, aprs_when[APRS_N], aprs_packets[APRS_N];
 
-void o705_aprs_rx_start(void)
+void sbx_aprs_rx_start(void)
 {
     aprs_on = 1;
     if (!aprs_next)
         aprs_next = sim_ms + 2000;
 }
 
-void o705_aprs_rx_samples(const int16_t *x, int n)
+void sbx_aprs_rx_samples(const int16_t *x, int n)
 {
     char t[120];
     int i;
@@ -427,35 +427,35 @@ void o705_aprs_rx_samples(const int16_t *x, int n)
         aprs_cb(t, (int)lib_strlen(t));
 }
 
-void o705_aprs_on_frame(o705_aprs_frame_cb cb)
+void sbx_aprs_on_frame(sbx_aprs_frame_cb cb)
 {
     aprs_cb = cb;
 }
 
-uint32_t o705_aprs_seconds(void)
+uint32_t sbx_aprs_seconds(void)
 {
     return sim_ms / 1000;
 }
 
-uint32_t o705_aprs_frames_ok(void)
+uint32_t sbx_aprs_frames_ok(void)
 {
     return aprs_frames;
 }
 
-int o705_aprs_station_count(void)
+int sbx_aprs_station_count(void)
 {
     return aprs_n;
 }
 
 #define M_PER_DEG 111320.0
 
-int o705_aprs_station_get(int i, o705_aprs_station *out)
+int sbx_aprs_station_get(int i, sbx_aprs_station *out)
 {
     double lat = gps.lat_e6 / 1e6;
 
     if (i < 0 || i >= aprs_n)
         return -1;
-    *out = (o705_aprs_station){ 0 };
+    *out = (sbx_aprs_station){ 0 };
     format(out->name, sizeof out->name, "%s", aprs_heard[i].name);
     out->lat = lat + aprs_heard[i].north_m / M_PER_DEG;
     out->lon = gps.lon_e6 / 1e6 + aprs_heard[i].east_m / (M_PER_DEG * cos(lat * M_PI / 180));
@@ -469,7 +469,7 @@ int o705_aprs_station_get(int i, o705_aprs_station *out)
     return 0;
 }
 
-int o705_aprs_station_comment(int i, char *out, uint32_t cap)
+int sbx_aprs_station_comment(int i, char *out, uint32_t cap)
 {
     if (i < 0 || i >= aprs_n || !cap)
         return 0;
@@ -479,7 +479,7 @@ int o705_aprs_station_comment(int i, char *out, uint32_t cap)
 /* the radar: a flat map about our position */
 static struct { int32_t lat, lon; uint32_t m_px; uint16_t w, h; uint32_t fade, expire; int set; } radar;
 
-int o705_radar_set(int32_t own_lat_e6, int32_t own_lon_e6, uint32_t m_per_px,
+int sbx_radar_set(int32_t own_lat_e6, int32_t own_lon_e6, uint32_t m_per_px,
                    uint16_t width, uint16_t height, uint32_t fade_after_s, uint32_t expire_s)
 {
     if (!m_per_px || !width || !height)
@@ -490,16 +490,16 @@ int o705_radar_set(int32_t own_lat_e6, int32_t own_lon_e6, uint32_t m_per_px,
     return 0;
 }
 
-int o705_radar_items(uint32_t now, uint16_t min_dist, struct o705_radar_item *out, uint32_t cap)
+int sbx_radar_items(uint32_t now, uint16_t min_dist, struct sbx_radar_item *out, uint32_t cap)
 {
     uint32_t k = 0;
 
     for (int i = 0; i < aprs_n && k < cap && radar.set; i++) {
-        o705_aprs_station s;
+        sbx_aprs_station s;
         double north, east, d;
         uint32_t age;
 
-        if (o705_aprs_station_get(i, &s))
+        if (sbx_aprs_station_get(i, &s))
             continue;
         age = now - s.heard;
         if (age > radar.expire)
@@ -507,7 +507,7 @@ int o705_radar_items(uint32_t now, uint16_t min_dist, struct o705_radar_item *ou
         north = (s.lat - radar.lat / 1e6) * M_PER_DEG;
         east = (s.lon - radar.lon / 1e6) * M_PER_DEG * cos(radar.lat / 1e6 * M_PI / 180);
         d = sqrt(north * north + east * east);
-        out[k] = (struct o705_radar_item){ 0 };
+        out[k] = (struct sbx_radar_item){ 0 };
         out[k].station = (uint16_t)i;
         out[k].x = (int16_t)(radar.w / 2 + east / radar.m_px);
         out[k].y = (int16_t)(radar.h / 2 - north / radar.m_px);
@@ -527,7 +527,7 @@ int o705_radar_items(uint32_t now, uint16_t min_dist, struct o705_radar_item *ou
     return (int)k;
 }
 
-int o705_radar_rings(uint16_t min_gap_px, struct o705_radar_ring *out, uint32_t cap)
+int sbx_radar_rings(uint16_t min_gap_px, struct sbx_radar_ring *out, uint32_t cap)
 {
     static const uint32_t steps[] = { 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000,
                                       200000, 500000, 1000000 };
@@ -542,11 +542,11 @@ int o705_radar_rings(uint16_t min_gap_px, struct o705_radar_ring *out, uint32_t 
         return 0;
     half = (radar.w > radar.h ? radar.w : radar.h) / 2u;
     for (uint32_t m = step; k < cap && m / radar.m_px <= half; m += step, k++)
-        out[k] = (struct o705_radar_ring){ m, (uint16_t)(m / radar.m_px), 0 };
+        out[k] = (struct sbx_radar_ring){ m, (uint16_t)(m / radar.m_px), 0 };
     return (int)k;
 }
 
-int o705_radar_format_distance(uint32_t metres, char *out, uint32_t cap)
+int sbx_radar_format_distance(uint32_t metres, char *out, uint32_t cap)
 {
     if (!cap)
         return 0;
@@ -562,22 +562,22 @@ int o705_radar_format_distance(uint32_t metres, char *out, uint32_t cap)
 static const char cw_text[] = "CQ CQ CQ DE K1ABC K1ABC K1ABC PSE K   ";
 static const char rtty_text[] = "CQ CQ CQ DE W9XYZ W9XYZ W9XYZ PSE K\r\n";
 
-static o705_cw_text_cb cw_cb;
+static sbx_cw_text_cb cw_cb;
 static uint32_t cw_next, rtty_next;
 static unsigned cw_at, rtty_at;
 
-void o705_cw_rx_start(int sample_rate, int pitch_hz)
+void sbx_cw_rx_start(int sample_rate, int pitch_hz)
 {
     cw_at = 0;
     cw_next = sim_ms + 1000;
 }
 
-void o705_cw_on_text(o705_cw_text_cb cb)
+void sbx_cw_on_text(sbx_cw_text_cb cb)
 {
     cw_cb = cb;
 }
 
-void o705_cw_rx_samples(const short *x, int n)
+void sbx_cw_rx_samples(const short *x, int n)
 {
     char t[2] = { 0, 0 };
 
@@ -588,27 +588,27 @@ void o705_cw_rx_samples(const short *x, int n)
     cw_cb(t);
 }
 
-int o705_cw_rx_wpm(void)
+int sbx_cw_rx_wpm(void)
 {
     return 18;
 }
 
-int o705_rtty_rx_init(int rate_hz, int baud_code, int mark_hz, int shift_hz, int reverse)
+int sbx_rtty_rx_init(int rate_hz, int baud_code, int mark_hz, int shift_hz, int reverse)
 {
     rtty_at = 0;
     rtty_next = sim_ms + 1000;
     return 0;
 }
 
-void o705_rtty_rx_set_usos(int on)
+void sbx_rtty_rx_set_usos(int on)
 {
 }
 
-void o705_rtty_rx_push(const int16_t *x, int n)
+void sbx_rtty_rx_push(const int16_t *x, int n)
 {
 }
 
-int o705_rtty_rx_read(char *out, int cap)
+int sbx_rtty_rx_read(char *out, int cap)
 {
     if (cap < 1 || (int32_t)(sim_ms - rtty_next) < 0)
         return 0;
@@ -617,7 +617,7 @@ int o705_rtty_rx_read(char *out, int cap)
     return 1;
 }
 
-int o705_rtty_rx_signal(void)
+int sbx_rtty_rx_signal(void)
 {
     return 1;
 }
@@ -641,7 +641,7 @@ static const char *const NAVTEX_HEARD[] = {
 static uint32_t nx_next, nx_seq;
 static int nx_msg, nx_at, nx_ready, nx_on;
 
-int o705_navtex_rx_init(int rate_hz, int center_hz)
+int sbx_navtex_rx_init(int rate_hz, int center_hz)
 {
     nx_msg = nx_at = nx_ready = 0;
     nx_next = sim_ms + 1500;            /* phasing first */
@@ -649,16 +649,16 @@ int o705_navtex_rx_init(int rate_hz, int center_hz)
     return 0;
 }
 
-int o705_navtex_rx_retune(int center_hz)
+int sbx_navtex_rx_retune(int center_hz)
 {
     return 0;
 }
 
-void o705_navtex_rx_push(const int16_t *x, int n)
+void sbx_navtex_rx_push(const int16_t *x, int n)
 {
 }
 
-int o705_navtex_rx_read(char *out, int cap)
+int sbx_navtex_rx_read(char *out, int cap)
 {
     const char *m;
     char c;
@@ -676,24 +676,24 @@ int o705_navtex_rx_read(char *out, int cap)
     return 1;
 }
 
-int o705_navtex_rx_state(void)
+int sbx_navtex_rx_state(void)
 {
-    return nx_on && (int32_t)(sim_ms - nx_next) >= -1000 ? O705_NAVTEX_PHASED : 0;
+    return nx_on && (int32_t)(sim_ms - nx_next) >= -1000 ? SBX_NAVTEX_PHASED : 0;
 }
 
-int o705_navtex_rx_afc(void)
+int sbx_navtex_rx_afc(void)
 {
     return 3;
 }
 
-void o705_navtex_rx_counts(struct o705_navtex_counts *out)
+void sbx_navtex_rx_counts(struct sbx_navtex_counts *out)
 {
     memset(out, 0, sizeof *out);
     out->syncs = (uint32_t)nx_msg + 1;
 }
 
 /* the message just ended: its header and text, as the decoder gives them */
-int o705_navtex_msg_take(struct o705_navtex_msg *m, char *text, int cap)
+int sbx_navtex_msg_take(struct sbx_navtex_msg *m, char *text, int cap)
 {
     const char *s, *body, *end;
     int n = 0;
@@ -721,47 +721,47 @@ int o705_navtex_msg_take(struct o705_navtex_msg *m, char *text, int cap)
     return 1;
 }
 
-int o705_navtex_shows(int station, int subject, int serial, uint32_t stations, uint32_t subjects)
+int sbx_navtex_shows(int station, int subject, int serial, uint32_t stations, uint32_t subjects)
 {
     return 1;
 }
 
-int o705_navtex_mandatory(int subject)
+int sbx_navtex_mandatory(int subject)
 {
     return subject == 'A' || subject == 'B' || subject == 'D' || subject == 'L';
 }
 
-int o705_navtex_subject_name(int subject, char *out, int cap)
+int sbx_navtex_subject_name(int subject, char *out, int cap)
 {
     return 0;
 }
 
 /* ------------------------------------------- Hellschreiber, SSTV: quiet */
 
-int o705_hell_rx_init(int rate_hz, int tone_hz)
+int sbx_hell_rx_init(int rate_hz, int tone_hz)
 {
     return 0;
 }
 
-void o705_hell_rx_slip(void)
+void sbx_hell_rx_slip(void)
 {
 }
 
-void o705_hell_rx_push(const int16_t *x, int n)
+void sbx_hell_rx_push(const int16_t *x, int n)
 {
 }
 
-int o705_hell_rx_read(uint8_t *out, int max_cols)
-{
-    return 0;
-}
-
-int o705_hell_rx_signal(void)
+int sbx_hell_rx_read(uint8_t *out, int max_cols)
 {
     return 0;
 }
 
-int o705_hell_rx_lost(void)
+int sbx_hell_rx_signal(void)
+{
+    return 0;
+}
+
+int sbx_hell_rx_lost(void)
 {
     return 0;
 }
@@ -792,28 +792,28 @@ static const uint8_t *hell_glyph(char c)
     return none;
 }
 
-int o705_hellt_rx_init(int rate_hz, int tone_hz)
+int sbx_hellt_rx_init(int rate_hz, int tone_hz)
 {
     hell_pushed = hell_cols = 0;
     hell_on = 1;
     return 0;
 }
 
-int o705_hellt_rx_fsk(int rate_hz, int ink_hz, int blank_hz)
+int sbx_hellt_rx_fsk(int rate_hz, int ink_hz, int blank_hz)
 {
-    return o705_hellt_rx_init(rate_hz, ink_hz);
+    return sbx_hellt_rx_init(rate_hz, ink_hz);
 }
 
-void o705_hellt_rx_slip(void)
+void sbx_hellt_rx_slip(void)
 {
 }
 
-void o705_hellt_rx_push(const int16_t *x, int n)
+void sbx_hellt_rx_push(const int16_t *x, int n)
 {
     hell_pushed += (uint32_t)n;
 }
 
-int o705_hellt_rx_read(uint8_t *out, int max_cols)
+int sbx_hellt_rx_read(uint8_t *out, int max_cols)
 {
     int n = 0;
 
@@ -832,50 +832,50 @@ int o705_hellt_rx_read(uint8_t *out, int max_cols)
     return n;
 }
 
-int o705_hellt_rx_signal(void)
+int sbx_hellt_rx_signal(void)
 {
     return hell_on && hell_cols > 0;
 }
 
-int o705_hellt_rx_lost(void)
+int sbx_hellt_rx_lost(void)
 {
     return 0;
 }
 
-void o705_hellt_rx_auto(int on)
+void sbx_hellt_rx_auto(int on)
 {
     hell_auto = on;
 }
 
-void o705_hellt_rx_trim(int ppm)
+void sbx_hellt_rx_trim(int ppm)
 {
     hell_trim = ppm;
 }
 
-int o705_hellt_rx_clock(void)
+int sbx_hellt_rx_clock(void)
 {
     return hell_auto ? 40 : hell_trim;
 }
 
-int o705_hellt_rx_locked(void)
+int sbx_hellt_rx_locked(void)
 {
     return hell_auto && hell_cols > 40;
 }
 
-void o705_sstv_rx_set(void (*start)(int mode), void (*line)(int y, const uint8_t *rgb),
+void sbx_sstv_rx_set(void (*start)(int mode), void (*line)(int y, const uint8_t *rgb),
                       void (*end)(int lost))
 {
 }
 
-void o705_sstv_rx_reset(void)
+void sbx_sstv_rx_reset(void)
 {
 }
 
-void o705_sstv_rx_push(const int16_t *x, uint32_t n)
+void sbx_sstv_rx_push(const int16_t *x, uint32_t n)
 {
 }
 
-uint32_t o705_sstv_seconds(int mode)
+uint32_t sbx_sstv_seconds(int mode)
 {
     return 114;                         /* Scottie 1's, about */
 }
@@ -883,16 +883,16 @@ uint32_t o705_sstv_seconds(int mode)
 /* ------------------------------------------------- the audio converter */
 
 /* no conversion: the decoders above take nothing from the sound */
-void o705_audio_set_rate(uint32_t hz)
+void sbx_audio_set_rate(uint32_t hz)
 {
 }
 
-int o705_audio_add(uint32_t out_hz, void (*callback)(const int16_t *x, int n))
+int sbx_audio_add(uint32_t out_hz, void (*callback)(const int16_t *x, int n))
 {
     return 0;
 }
 
-void o705_audio_feed(int16_t x)
+void sbx_audio_feed(int16_t x)
 {
 }
 

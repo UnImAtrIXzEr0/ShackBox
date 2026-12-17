@@ -11,9 +11,9 @@
 #define DIG_BIN_HZ(b) ((b) * 125 / 8)   /* 8000 / 512 */
 #define DIG_HZ_BIN(hz) (((hz) * 8 + 62) / 125)
 
-#define DIG_CW_MIN    200               /* the decoder's pitch range (o705_cw_rx_start) */
+#define DIG_CW_MIN    200               /* the decoder's pitch range (sbx_cw_rx_start) */
 #define DIG_CW_MAX    1400
-#define DIG_RTTY_LO   300               /* RTTY's tones: o705_rtty_rx_init's least, */
+#define DIG_RTTY_LO   300               /* RTTY's tones: sbx_rtty_rx_init's least, */
 #define DIG_RTTY_HI   3000              /* and the SSB filter's top */
 
 /* the mean of @db[lo..hi) (tenths of a dB): the noise, as tones are few bins */
@@ -42,7 +42,7 @@ int dig_cw_pitch(int hz);
 #define DIG_SHIFTS 4
 #define DIG_BAUDS  3
 extern const int dig_shift_hz[DIG_SHIFTS];          /* 170, 200, 425, 850 */
-extern const char *const dig_baud_name[DIG_BAUDS];  /* "45.45", "50", "75": o705_rtty's codes 0..2 */
+extern const char *const dig_baud_name[DIG_BAUDS];  /* "45.45", "50", "75": sbx_rtty's codes 0..2 */
 /* space: @shift above @mark, below it if @reverse */
 int dig_space_hz(int mark, int shift, int reverse);
 /* @mark moved so that both tones are in DIG_RTTY_LO..DIG_RTTY_HI */

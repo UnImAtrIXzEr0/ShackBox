@@ -50,7 +50,7 @@ uint8_t hell_grey(int level, int contrast);
 
 /* the tone: Hz on a waterfall of @w pixels spanning 0..@span_hz and back,
  * kept in the receiver's range and on 10 Hz */
-#define HELL_TONE_MIN  300              /* o705_hellt_rx_init's range */
+#define HELL_TONE_MIN  300              /* sbx_hellt_rx_init's range */
 #define HELL_TONE_MAX  2700             /* and the SSB filter's top, less the signal's width */
 #define HELL_TONE_STEP 10
 int hell_tone(int hz);                  /* in range, on a 10 Hz step */

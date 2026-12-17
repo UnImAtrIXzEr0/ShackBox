@@ -3,13 +3,13 @@
  * feed, radio_audio_use RADIO_AUDIO_AUTOID) into a ring of its own
  * (autoid_rx_sample, from main.c's audio_sample), taken to 12 kHz
  * (sstv_pic.c's resampler) and given to open705-modes' detector
- * (include/open705_detect.h, linked from libopen705_modes.a) in a task of
+ * (include/shackbox_detect.h, linked from libshackbox_modes.a) in a task of
  * its own, "autoid", one over the idle task, as "ft8" and "dig".
  *
  * The task is made when the setting is turned on and ends when it is
  * turned off (its stack back to the heap). It runs the detector only
  * while radio_ui says AID_RUN (autoid_run): it claims the receivers' work
- * area (O705_RXMODE_DETECT) then, and lets go at once otherwise, so FT8,
+ * area (SBX_RXMODE_DETECT) then, and lets go at once otherwise, so FT8,
  * FT4 and WSPR always get it (they ask; the gui sees them and says
  * AID_BUSY within a frame; their claim meanwhile fails once and is tried
  * again). A new dial, RIT or mode starts the six seconds over, so each
@@ -33,7 +33,7 @@ struct autoid_rx_status {
     int held;                           /* it holds the work area: detecting */
     int no_mem;                         /* the task not made: not the room in the heap */
     uint32_t seq;                       /* moves on with each answer */
-    int code;                           /* the last answer: O705_DET_*, -1 none */
+    int code;                           /* the last answer: SBX_DET_*, -1 none */
     int confidence, freq_hz, shift_hz;
     uint32_t dial_hz;                   /* ... heard on this dial (the receiver's, with RIT) */
     int mode;                           /* ... in this mode (RADIO_*) */

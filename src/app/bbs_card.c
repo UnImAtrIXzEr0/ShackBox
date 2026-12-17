@@ -30,8 +30,8 @@ static void each(const char *name, uint32_t size, int is_dir, void *ctx)
         s->num[low] = (uint16_t)v;
 }
 
-int bbs_card_load(uint32_t ic705, uint8_t *buf, o705_bbs_msg *tmp,
-                  void (*put)(const o705_bbs_msg *m, void *ctx), void *ctx, int *bad)
+int bbs_card_load(uint32_t ic705, uint8_t *buf, sbx_bbs_msg *tmp,
+                  void (*put)(const sbx_bbs_msg *m, void *ctx), void *ctx, int *bad)
 {
     struct scan s;
     uint32_t dir, cluster, size;
@@ -72,7 +72,7 @@ int bbs_card_load(uint32_t ic705, uint8_t *buf, o705_bbs_msg *tmp,
     return read;
 }
 
-int bbs_card_write(uint32_t ic705, const o705_bbs_msg *m, uint8_t *buf)
+int bbs_card_write(uint32_t ic705, const sbx_bbs_msg *m, uint8_t *buf)
 {
     char name[BBS_NAME_LEN];
     uint32_t dir;

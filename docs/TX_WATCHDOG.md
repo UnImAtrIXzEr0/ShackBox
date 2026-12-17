@@ -40,7 +40,7 @@ Automatic paths (keyed with no one at the PTT):
 |---|---|---|---|---|---|---|
 | FT8 auto-sequence | app/ft8_tx.c `ft8_tx_poll` → `radio_tx_ask(14, TXG_SRC_FT8)`; sequencer in the ft8 task | slot timer, after the operator's CQ or answer | 5 sends without a reply (tx_guard), CQ 5 times (ft8_tx.c), the sequencer's own repeat limit (open705-modes, not re-checked here) | 14 s (ft8_tx.c, radio.c), 16 s (tx_guard) | yes: `ft8 unlock` on the console, not saved | yes / yes / yes |
 | WSPR beacon | not in the firmware (wspr_rx.c receives only) | — | 5 transmissions without an operator touch (rule ready) | 120 s (rule ready) | no code | would go through tx_poll |
-| APRS beacon, SmartBeaconing | not in the firmware (aprs_rx.c receives only; the library's `o705_aprs_send_*` is never called) | — | 10 beacons without an operator touch (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
+| APRS beacon, SmartBeaconing | not in the firmware (aprs_rx.c receives only; the library's `sbx_aprs_send_*` is never called) | — | 10 beacons without an operator touch (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
 | APRS digipeater | not in the firmware | — | per-hour budget 30 (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
 | Packet BBS | app/bbs.c (receive and store only; `BBS_TX_LOCKED` 1 with an `#error` if 0) | — | 5 without a reply, 30 an hour (rule ready) | 10 s (rule ready) | yes, cannot be built unlocked | would go through tx_poll |
 | CW memory / beacon | not in the firmware (the library's keyer is not called) | — | 5 (rule ready) | 60 s (rule ready) | no code | would go through tx_poll |
@@ -92,7 +92,7 @@ but tx_guard knew FT8 only as "asked", the same as the console: no
 per-source key-down, no try limit, no operator check in the guard; the SWR
 trip ran only in the radio task. Now FT8 asks as TXG_SRC_FT8, calls CQ 5
 times at most (the guard's tries), tells the guard when the other station
-answers (`o705_ft8q_hear` moved the contact on → `tx_guard_auto_reply`),
+answers (`sbx_ft8q_hear` moved the contact on → `tx_guard_auto_reply`),
 and ends the contact when a key-up of its is refused ("transmit refused:
 contact stopped"), so a refusal is not retried every slot.
 

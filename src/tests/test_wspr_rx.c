@@ -15,19 +15,19 @@ void radio_audio_use(int who, int on)
     audio_users = on ? audio_users | who : audio_users & ~who;
 }
 
-int o705_rxmode_claim(int mode)
+int sbx_rxmode_claim(int mode)
 {
     if (area && area != mode)
-        return O705_RXMODE_BUSY;
+        return SBX_RXMODE_BUSY;
     area = mode;
     return 0;
 }
 
-int o705_rxmode_release(int mode)
+int sbx_rxmode_release(int mode)
 {
     if (area != mode)
-        return O705_RXMODE_BUSY;
-    area = O705_RXMODE_NONE;
+        return SBX_RXMODE_BUSY;
+    area = SBX_RXMODE_NONE;
     return 0;
 }
 
@@ -46,28 +46,28 @@ int32_t ft8_rx_utc_ms(void)
     return -1;                          /* no time: the task waits */
 }
 
-int o705_wsprrx_start(void)
+int sbx_wsprrx_start(void)
 {
     return 0;
 }
 
-void o705_wsprrx_push(const int16_t *samples, uint32_t n)
+void sbx_wsprrx_push(const int16_t *samples, uint32_t n)
 {
 }
 
-int o705_wsprrx_finish(void)
+int sbx_wsprrx_finish(void)
 {
     return 0;
 }
 
-int o705_wsprrx_spot(int i, struct o705_wsprrx_spot *out)
+int sbx_wsprrx_spot(int i, struct sbx_wsprrx_spot *out)
 {
     return -1;
 }
 
 /* MarsChat: the decoder's frames of the last slot, and what was done with
  * them */
-static struct o705_wsprrx_frame mc_frames[3];
+static struct sbx_wsprrx_frame mc_frames[3];
 static int mc_n, mc_bad = -1;           /* frames; one that cannot be read */
 static struct {
     uint8_t bits[7];
@@ -77,14 +77,14 @@ static struct {
 } mc_heard[8];
 static int mc_heard_n, mc_ends, mc_cyrillic = -1;
 static uint32_t mc_end_s;
-static struct o705_marschat_station mc_st[O705_MARSCHAT_STATIONS];
+static struct sbx_marschat_station mc_st[SBX_MARSCHAT_STATIONS];
 
-int o705_wsprrx_mc_count(void)
+int sbx_wsprrx_mc_count(void)
 {
     return mc_n;
 }
 
-int o705_wsprrx_mc_frame(int i, struct o705_wsprrx_frame *out)
+int sbx_wsprrx_mc_frame(int i, struct sbx_wsprrx_frame *out)
 {
     if (i < 0 || i >= mc_n || i == mc_bad)
         return -1;
@@ -92,7 +92,7 @@ int o705_wsprrx_mc_frame(int i, struct o705_wsprrx_frame *out)
     return 0;
 }
 
-int o705_marschat_heard(const uint8_t *bits, int32_t freq_dhz, int16_t snr_db, int16_t dt_ds, uint32_t slot_s)
+int sbx_marschat_heard(const uint8_t *bits, int32_t freq_dhz, int16_t snr_db, int16_t dt_ds, uint32_t slot_s)
 {
     if (mc_heard_n < 8) {
         memcpy(mc_heard[mc_heard_n].bits, bits, 7);
@@ -105,30 +105,30 @@ int o705_marschat_heard(const uint8_t *bits, int32_t freq_dhz, int16_t snr_db, i
     return 1;
 }
 
-void o705_marschat_slot_end(uint32_t slot_s)
+void sbx_marschat_slot_end(uint32_t slot_s)
 {
     mc_ends++;
     mc_end_s = slot_s;
 }
 
-void o705_marschat_show_cyrillic(int on)
+void sbx_marschat_show_cyrillic(int on)
 {
     mc_cyrillic = on;
 }
 
-uint32_t o705_marschat_changes(void)
+uint32_t sbx_marschat_changes(void)
 {
     return (uint32_t)mc_heard_n;
 }
 
-int o705_marschat_msg(int i, struct o705_marschat_msg *out)
+int sbx_marschat_msg(int i, struct sbx_marschat_msg *out)
 {
     return -1;
 }
 
-int o705_marschat_station(int i, struct o705_marschat_station *out)
+int sbx_marschat_station(int i, struct sbx_marschat_station *out)
 {
-    if (i < 0 || i >= O705_MARSCHAT_STATIONS || !mc_st[i].label)
+    if (i < 0 || i >= SBX_MARSCHAT_STATIONS || !mc_st[i].label)
         return -1;
     *out = mc_st[i];
     return 0;
@@ -145,13 +145,13 @@ static void test_cycles(void)
         CHECK_EQ(host_tasks_run(3), 1);
         CHECK_EQ(host_heap_used, used + STACK * sizeof(StackType_t) + sizeof(struct host_task));
         CHECK(audio_users & RADIO_AUDIO_WSPR);
-        CHECK_EQ(area, O705_RXMODE_WSPR);
+        CHECK_EQ(area, SBX_RXMODE_WSPR);
         wspr_rx_on(0);
         CHECK_EQ(host_tasks_run(3), 0);
         CHECK_EQ(host_heap_used, used);
         CHECK_EQ(host_heap_blocks, blocks);
         CHECK_EQ(audio_users, 0);
-        CHECK_EQ(area, O705_RXMODE_NONE);
+        CHECK_EQ(area, SBX_RXMODE_NONE);
         CHECK_EQ(task, 0);
     }
     CHECK_EQ(host_heap_full, 0);
@@ -185,7 +185,7 @@ static void test_quick(void)
     CHECK_EQ(host_tasks_run(2), 0);
     CHECK_EQ(host_heap_used, used);
     CHECK_EQ(audio_users, 0);
-    CHECK_EQ(area, O705_RXMODE_NONE);
+    CHECK_EQ(area, SBX_RXMODE_NONE);
 }
 
 /* the heap filled until @left bytes are free: the block that does it */
@@ -281,7 +281,7 @@ static void test_marschat_frames(void)
 /* a station found by its label, not its place */
 static void test_marschat_station(void)
 {
-    struct o705_marschat_station s;
+    struct sbx_marschat_station s;
 
     memset(mc_st, 0, sizeof mc_st);
     mc_st[2].label = 5;

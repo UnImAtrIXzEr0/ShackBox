@@ -1,5 +1,5 @@
 /* NAVTEX's messages (navtex_rx.c): what the decoder (dig_rx.c's NAVTEX
- * mode, open705-modes' include/open705_navtex.h) hands over when a
+ * mode, open705-modes' include/shackbox_navtex.h) hands over when a
  * message ends, kept in a list (navtex_msg.h) while the radio is on, and
  * written to the card as \IC-705\NAVTEX\B1B2B3B4.TXT.
  *
@@ -19,7 +19,7 @@
 
 #include <stdint.h>
 #include "navtex_msg.h"
-#include "open705_navtex.h"
+#include "shackbox_navtex.h"
 
 #define NAVTEX_DIR "NAVTEX"
 
@@ -34,7 +34,7 @@ struct navtex_rx_status {
 };
 
 /* the dig task: a message ended (@text m->len bytes), heard on @hz */
-void navtex_rx_heard(const struct o705_navtex_msg *m, const char *text, uint32_t hz);
+void navtex_rx_heard(const struct sbx_navtex_msg *m, const char *text, uint32_t hz);
 
 /* any task */
 void navtex_rx_status(struct navtex_rx_status *s);

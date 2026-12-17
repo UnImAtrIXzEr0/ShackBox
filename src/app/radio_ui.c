@@ -67,7 +67,7 @@
 #include "cw_ui.h"
 #include "hell_ui.h"
 #include "psk_ui.h"
-#include "open705_rxmode.h"
+#include "shackbox_rxmode.h"
 #include "rtty_ui.h"
 #include "wspr_rx.h"
 #include "func_popup.h"
@@ -2302,7 +2302,7 @@ static void aid_poll(void)
     in.radio_mode = radio.mode;
     in.ft8_on = fs.state != FT8_RX_OFF;
     in.wspr_on = wspr_rx_wanted();
-    in.owner = o705_rxmode_owner();
+    in.owner = sbx_rxmode_owner();
     run = autoid_run(&in);
     autoid_rx_want(run);
     autoid_busy_text(&in, aid_busy, sizeof aid_busy);

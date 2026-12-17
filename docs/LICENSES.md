@@ -56,7 +56,7 @@ which those terms allow.
 | Saira | SIL OFL 1.1, The Saira Project Authors | `tools/fonts/`; rendered into `src/ui/fonts/freq_*` | as above | yes |
 | DejaVu Sans Mono Bold (8x16 bitmap) | Bitstream Vera licence (DejaVu's changes public domain) | `src/lib/font.h` (BOOT.BIN) | copyright, trademark and permission notice with copies; not sold by itself | yes |
 | Natural Earth 1:110m | public domain | `card/WORLD.MAP`, `src/app/prefix_tab.c` (`docs/PROVENANCE.md`) | none ("Made with Natural Earth" as courtesy) | yes |
-| ShackBox modes library (`shackbox-modes`, Rust) | MIT (`cargo metadata`: every workspace crate is `MIT`; one crates.io dependency, `libm`) | linked into APP.BIN (`src/Makefile`, `O705_MODES_LIB`) | keep its notice | yes |
+| ShackBox modes library (`shackbox-modes`, Rust) | MIT (`cargo metadata`: every workspace crate is `MIT`; one crates.io dependency, `libm`) | linked into APP.BIN (`src/Makefile`, `SBX_MODES_LIB`) | keep its notice | yes |
 | ft8_lib-derived tables | MIT, "Copyright (c) 2018 Kārlis Goba" | `crates/ft8/src/tables.rs` (the library's `docs/PROVENANCE.md`) | keep the notice | yes |
 | vara-by-ear-derived code | MIT, "Copyright (c) 2026 whatthebaud" | `crates/vara/src/format.rs`, method of `seeds.rs` | keep the notice | yes |
 | ardopcf-derived code | MIT | **not present**: no ardopcf code in `shackbox-modes` (searched for it) | none | n/a |
@@ -202,7 +202,7 @@ linking exception and is not linked into DSPPROG.BIN today.
    sources' headers name them. Check against upstream and add the
    GPG key line mbelib's notice has, if any.
 4. **Which Rust library is linked.** `src/Makefile` links
-   `~/open705-modes` (`libopen705_modes.a`, no VARA crate) by default;
+   `~/open705-modes` (`libshackbox_modes.a`, no VARA crate) by default;
    `shackbox-modes` is the one audited and listed. Both are MIT with the
    same contents apart from VARA; build the release against the one meant.
 5. **The library's copyright line** names a person (its `LICENSE`).

@@ -1,5 +1,5 @@
 /* NAVTEX (SITOR-B: CCIR 476 Mode B, FEC) receive for ShackBox
- * (open705-modes, crates/navtex and crates/open705-ffi/src/navtex_if.rs).
+ * (shackbox-modes, crates/navtex and crates/shackbox-ffi/src/navtex_if.rs).
  *
  * 100 baud FSK, 170 Hz shift, B the higher tone (ITU-R M.476-5); messages
  * framed ZCZC B1B2B3B4 ... NNNN (ITU-R M.540-2). Sent on 518 kHz
@@ -11,8 +11,8 @@
  * be either way round (found by the decoder). Receive only: nothing here
  * transmits. Tested on synthetic audio only. Integers and pointers only;
  * one task. */
-#ifndef OPEN705_NAVTEX_H
-#define OPEN705_NAVTEX_H
+#ifndef SHACKBOX_NAVTEX_H
+#define SHACKBOX_NAVTEX_H
 
 #include <stdint.h>
 
@@ -20,7 +20,7 @@
 extern "C" {
 #endif
 
-struct o705_navtex_msg {
+struct sbx_navtex_msg {
     uint8_t station;        /* B1: the station's letter, 'A'..'Z' */
     uint8_t subject;        /* B2: the kind of message, 'A'..'Z' */
     uint8_t serial;         /* B3B4: 0..99 (00: always shown) */
@@ -33,7 +33,7 @@ struct o705_navtex_msg {
     uint32_t seq;           /* counts finished messages since rx_init */
 };
 
-struct o705_navtex_counts {
+struct sbx_navtex_counts {
     uint32_t both;          /* characters with both copies good */
     uint32_t one;           /* characters repaired from the other copy */
     uint32_t none;          /* characters lost */
@@ -43,26 +43,26 @@ struct o705_navtex_counts {
     uint32_t chars_lost;    /* live text dropped: the 512-byte ring full */
 };
 
-#define O705_NAVTEX_PHASED   1   /* o705_navtex_rx_state() bits */
-#define O705_NAVTEX_IN_MSG   2
-#define O705_NAVTEX_REVERSED 4
-#define O705_NAVTEX_TEXT_MAX 4096
+#define SBX_NAVTEX_PHASED   1   /* sbx_navtex_rx_state() bits */
+#define SBX_NAVTEX_IN_MSG   2
+#define SBX_NAVTEX_REVERSED 4
+#define SBX_NAVTEX_TEXT_MAX 4096
 
-int  o705_navtex_rx_init(int rate_hz, int center_hz);   /* 0, or -1; forgets everything */
-int  o705_navtex_rx_retune(int center_hz);              /* 0, or -1; keeps the repeat list */
-void o705_navtex_rx_push(const int16_t *x, int n);
-int  o705_navtex_rx_read(char *out, int cap);           /* live text: LF new line, '*' lost */
-int  o705_navtex_rx_state(void);                        /* O705_NAVTEX_* bits */
-int  o705_navtex_rx_afc(void);                          /* AFC correction, Hz */
-void o705_navtex_rx_counts(struct o705_navtex_counts *out);
+int  sbx_navtex_rx_init(int rate_hz, int center_hz);   /* 0, or -1; forgets everything */
+int  sbx_navtex_rx_retune(int center_hz);              /* 0, or -1; keeps the repeat list */
+void sbx_navtex_rx_push(const int16_t *x, int n);
+int  sbx_navtex_rx_read(char *out, int cap);           /* live text: LF new line, '*' lost */
+int  sbx_navtex_rx_state(void);                        /* SBX_NAVTEX_* bits */
+int  sbx_navtex_rx_afc(void);                          /* AFC correction, Hz */
+void sbx_navtex_rx_counts(struct sbx_navtex_counts *out);
 /* 1 and the message (text NUL-terminated, cut to cap - 1), or 0: none */
-int  o705_navtex_msg_take(struct o705_navtex_msg *m, char *text, int cap);
+int  sbx_navtex_msg_take(struct sbx_navtex_msg *m, char *text, int cap);
 
 /* the page's filter: bit 0 = 'A' .. bit 25 = 'Z'; serial 00 and kinds
  * A, B, D, L always pass */
-int  o705_navtex_shows(int station, int subject, int serial, uint32_t stations, uint32_t subjects);
-int  o705_navtex_mandatory(int subject);
-int  o705_navtex_subject_name(int subject, char *out, int cap);   /* length; 0 not a letter */
+int  sbx_navtex_shows(int station, int subject, int serial, uint32_t stations, uint32_t subjects);
+int  sbx_navtex_mandatory(int subject);
+int  sbx_navtex_subject_name(int subject, char *out, int cap);   /* length; 0 not a letter */
 
 #ifdef __cplusplus
 }

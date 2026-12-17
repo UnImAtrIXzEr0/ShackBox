@@ -112,7 +112,7 @@ static void on_return(lv_event_t *e)
 /* row @r's MarsChat message id (newest first), 0 none */
 static uint32_t row_mc(int r)
 {
-    struct o705_marschat_msg m;
+    struct sbx_marschat_msg m;
 
     return wspr_rx_mc_msg(r, &m) ? 0 : m.id;
 }
@@ -411,20 +411,20 @@ static void show_status(const char *t, int picked)
 
 /* the message picked: its station (frequency and slots), frames, and the
  * station's last report of the other side */
-static void mc_sel_text(char *t, int size, const struct o705_marschat_msg *m)
+static void mc_sel_text(char *t, int size, const struct sbx_marschat_msg *m)
 {
-    struct o705_marschat_station s;
+    struct sbx_marschat_station s;
     char rep[24] = "";
     const char *half = "";
 
     if (!wspr_rx_mc_station(m->station, &s)) {
         half = s.halves == 1 ? " even" : s.halves == 2 ? " odd" : "";
-        if (s.flags & O705_MARSCHAT_REPORT)
+        if (s.flags & SBX_MARSCHAT_REPORT)
             lv_snprintf(rep, sizeof rep, ", hears %+d dB", s.rep_snr_db);
     }
     lv_snprintf(t, size, "#%u%s, %d Hz: %u frame%s, %u lost%s%s", m->station, half, (int)(m->freq_dhz + 22) / 10,
                 m->frames, m->frames == 1 ? "" : "s", m->lost,
-                (m->flags & O705_MARSCHAT_DONE) ? "" : ", more to come", rep);
+                (m->flags & SBX_MARSCHAT_DONE) ? "" : ", more to come", rep);
 }
 
 /* the MarsChat view: the messages, the newest first: UTC of the newest
@@ -433,7 +433,7 @@ static void mc_sel_text(char *t, int size, const struct o705_marschat_msg *m)
  * frames lost dim; control frames violet. */
 static void chat_update(void)
 {
-    struct o705_marschat_msg m;
+    struct sbx_marschat_msg m;
     char t[120];
     uint32_t ch = wspr_rx_mc_changes();
     int sel_row = -1, any = !wspr_rx_mc_msg(0, &m);
@@ -480,13 +480,13 @@ static void chat_update(void)
         lv_snprintf(t, sizeof t, "#%u", m.station);
         lv_label_set_text(f.call[r], t);
         lv_obj_set_style_text_color(f.call[r], ui_c(UI_CYAN), 0);
-        if (m.what == O705_MARSCHAT_ENCRYPTED)
+        if (m.what == SBX_MARSCHAT_ENCRYPTED)
             lv_snprintf(t, sizeof t, "(encrypted: not shown)");
         else
-            lv_snprintf(t, sizeof t, "%s%s", (m.flags & O705_MARSCHAT_CYRILLIC) ? "[CYR] " : "", m.text);
-        if (m.what != O705_MARSCHAT_TEXT)
+            lv_snprintf(t, sizeof t, "%s%s", (m.flags & SBX_MARSCHAT_CYRILLIC) ? "[CYR] " : "", m.text);
+        if (m.what != SBX_MARSCHAT_TEXT)
             c = UI_VIOLET;
-        else if (!(m.flags & O705_MARSCHAT_DONE))
+        else if (!(m.flags & SBX_MARSCHAT_DONE))
             c = UI_AMBER;
         else if (m.lost)
             c = UI_DIM;

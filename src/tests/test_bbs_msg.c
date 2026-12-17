@@ -16,7 +16,7 @@ static uint8_t image[16 << 20];
 static uint8_t zeros[64 * 512] __attribute__((aligned(4)));
 static uint8_t buf[BBS_FILE_MAX] __attribute__((aligned(4)));
 static char text[BBS_FILE_MAX];
-static o705_bbs_msg m, got, tmp;
+static sbx_bbs_msg m, got, tmp;
 static struct bbs_box box;
 
 static void make_card(void)
@@ -48,7 +48,7 @@ static void make_card(void)
     ic705_dir = cluster;
 }
 
-static void set(o705_bbs_msg *x, const char *from, const char *to, const char *subj, const char *body)
+static void set(sbx_bbs_msg *x, const char *from, const char *to, const char *subj, const char *body)
 {
     memset(x, 0, sizeof *x);
     memcpy(x->from, from, strlen(from) + 1);
@@ -204,7 +204,7 @@ static void test_clean(void)
 
 static void test_box(void)
 {
-    o705_bbs_msg out;
+    sbx_bbs_msg out;
     uint16_t num;
 
     bbs_box_init(&box);
@@ -281,7 +281,7 @@ static void test_box(void)
     CHECK_EQ(bbs_box_add(&box, &m), -1);
 }
 
-static void put_box(const o705_bbs_msg *x, void *ctx)
+static void put_box(const sbx_bbs_msg *x, void *ctx)
 {
     bbs_box_put(ctx, x);
 }

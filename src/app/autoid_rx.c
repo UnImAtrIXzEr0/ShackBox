@@ -6,8 +6,8 @@
 #include "ft8_rx.h"
 #include "heap_room.h"
 #include "log.h"
-#include "open705_detect.h"
-#include "open705_rxmode.h"
+#include "shackbox_detect.h"
+#include "shackbox_rxmode.h"
 #include "radio.h"
 #include "sstv_pic.h"
 #include "wspr_rx.h"
@@ -92,7 +92,7 @@ static void set_held(int held)
 /* the six seconds' answer, of the audio heard as @h */
 static void answer(const struct heard *h, uint32_t us)
 {
-    int conf = 0, f = 0, sh = 0, code = o705_detect_result(&conf, &f, &sh);
+    int conf = 0, f = 0, sh = 0, code = sbx_detect_result(&conf, &f, &sh);
 
     taskENTER_CRITICAL();
     st.code = code;
@@ -120,7 +120,7 @@ static void push(const struct heard *h, int n)
 {
     uint32_t t = ticks();
 
-    if (o705_detect_push(blk, n) == 1)
+    if (sbx_detect_push(blk, n) == 1)
         answer(h, (ticks() - t) / (TICKS_PER_MS / 1000));
 }
 
@@ -163,7 +163,7 @@ static void autoid_task(void *arg)
         taskEXIT_CRITICAL();
         if (run != AID_RUN) {           /* the area let go at once: FT8 or WSPR may want it */
             if (held) {
-                o705_rxmode_release(O705_RXMODE_DETECT);
+                sbx_rxmode_release(SBX_RXMODE_DETECT);
                 radio_audio_use(RADIO_AUDIO_AUTOID, 0);
                 held = 0;
                 set_held(0);
@@ -173,7 +173,7 @@ static void autoid_task(void *arg)
             continue;
         }
         if (!held) {                    /* a claim: the six seconds from empty */
-            if (o705_rxmode_claim(O705_RXMODE_DETECT))
+            if (sbx_rxmode_claim(SBX_RXMODE_DETECT))
                 continue;               /* another has it: radio_ui says BUSY soon */
             held = 1;
             set_held(1);
@@ -186,7 +186,7 @@ static void autoid_task(void *arg)
         heard_now(&now);
         if (!same(&now, &was)) {        /* retuned: what is in is of another dial */
             was = now;
-            o705_detect_reset();
+            sbx_detect_reset();
             sstv_rs_reset(&rs);
             n = 0;
             r = ring_w;
@@ -210,7 +210,7 @@ static void autoid_task(void *arg)
                 }
             }
             if (lost) {                 /* a gap: the six seconds from it, not across it */
-                o705_detect_reset();
+                sbx_detect_reset();
                 sstv_rs_reset(&rs);
                 n = 0;
                 taskENTER_CRITICAL();

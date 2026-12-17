@@ -16,29 +16,29 @@ void radio_audio_use(int who, int on)
 /* the receiver, as hell_rx.c asks for it */
 static int lib_kind, lib_ink, lib_blank, lib_auto, lib_trim, lib_clock;
 
-int o705_hellt_rx_init(int rate_hz, int tone_hz)
+int sbx_hellt_rx_init(int rate_hz, int tone_hz)
 {
     lib_kind = 'F';
     lib_ink = tone_hz;
     lib_blank = 0;
     return rate_hz == HELL_RATE ? 0 : -1;
 }
-int o705_hellt_rx_fsk(int rate_hz, int ink_hz, int blank_hz)
+int sbx_hellt_rx_fsk(int rate_hz, int ink_hz, int blank_hz)
 {
     lib_kind = 'S';
     lib_ink = ink_hz;
     lib_blank = blank_hz;
     return rate_hz == HELL_RATE ? 0 : -1;
 }
-void o705_hellt_rx_slip(void) {}
-void o705_hellt_rx_push(const int16_t *x, int n) {}
-int o705_hellt_rx_read(uint8_t *out, int max_cols) { return 0; }
-int o705_hellt_rx_signal(void) { return 0; }
-int o705_hellt_rx_lost(void) { return 0; }
-void o705_hellt_rx_auto(int on) { lib_auto = on; }
-void o705_hellt_rx_trim(int ppm) { lib_trim = ppm; }
-int o705_hellt_rx_clock(void) { return lib_auto ? lib_clock : lib_trim; }
-int o705_hellt_rx_locked(void) { return 0; }
+void sbx_hellt_rx_slip(void) {}
+void sbx_hellt_rx_push(const int16_t *x, int n) {}
+int sbx_hellt_rx_read(uint8_t *out, int max_cols) { return 0; }
+int sbx_hellt_rx_signal(void) { return 0; }
+int sbx_hellt_rx_lost(void) { return 0; }
+void sbx_hellt_rx_auto(int on) { lib_auto = on; }
+void sbx_hellt_rx_trim(int ppm) { lib_trim = ppm; }
+int sbx_hellt_rx_clock(void) { return lib_auto ? lib_clock : lib_trim; }
+int sbx_hellt_rx_locked(void) { return 0; }
 
 /* Feld Hell, then FSK Hell, opened and closed: nothing kept */
 static void test_cycles(void)

@@ -26,8 +26,8 @@ static const char *const view_name[] = { "HEARD", "CONNECTS", "MAIL", "READ" };
  * memory, bbs.c, stays: it runs with its page closed) */
 struct mem {
     struct bbs_snap snap;
-    o705_bbs_msg msg;                   /* the one being read */
-    char body[sizeof ((o705_bbs_msg *)0)->body + 1];
+    sbx_bbs_msg msg;                   /* the one being read */
+    char body[sizeof ((sbx_bbs_msg *)0)->body + 1];
 };
 static struct mem *M;
 static enum view view = V_HEARD;        /* kept from one opening to the next */
@@ -419,7 +419,7 @@ static void draw_mail(void)
 
 static void draw_read(void)
 {
-    const o705_bbs_msg *m = &M->msg;
+    const sbx_bbs_msg *m = &M->msg;
     char t[64];
     int lines = 0, k = 0;
 

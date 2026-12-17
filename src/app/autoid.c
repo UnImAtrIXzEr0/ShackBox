@@ -3,22 +3,22 @@
 #include "dig_tune.h"
 #include "ft8_view.h"
 #include "hell_strip.h"
-#include "open705_detect.h"
-#include "open705_rxmode.h"
+#include "shackbox_detect.h"
+#include "shackbox_rxmode.h"
 #include "radio.h"
 
 int autoid_label(int code, int usb, uint32_t dial_hz)
 {
     switch (code) {
-    case O705_DET_CW: return AID_CW;
-    case O705_DET_RTTY: return AID_RTTY;
-    case O705_DET_AFSK1200: return AID_AFSK;
-    case O705_DET_HELL: return AID_HELL;
-    case O705_DET_FT8: return usb && ft8_is_dial(dial_hz, 1) ? AID_FT4Q : AID_FT8;
-    case O705_DET_PSK31: return AID_PSK31;
-    case O705_DET_PSK63: return AID_PSK63;
-    case O705_DET_WSPR: return AID_WSPR;
-    case O705_DET_SSTV: return AID_SSTV;
+    case SBX_DET_CW: return AID_CW;
+    case SBX_DET_RTTY: return AID_RTTY;
+    case SBX_DET_AFSK1200: return AID_AFSK;
+    case SBX_DET_HELL: return AID_HELL;
+    case SBX_DET_FT8: return usb && ft8_is_dial(dial_hz, 1) ? AID_FT4Q : AID_FT8;
+    case SBX_DET_PSK31: return AID_PSK31;
+    case SBX_DET_PSK63: return AID_PSK63;
+    case SBX_DET_WSPR: return AID_WSPR;
+    case SBX_DET_SSTV: return AID_SSTV;
     default: return AID_NONE;          /* noise, carrier, unknown, none yet, a code added later */
     }
 }
@@ -298,7 +298,7 @@ int autoid_run(const struct autoid_in *in)
         return AID_HIDDEN;
     if (!autoid_mode_ok(in->radio_mode))
         return AID_MODE;
-    if (in->ft8_on || in->wspr_on || (in->owner != O705_RXMODE_NONE && in->owner != O705_RXMODE_DETECT))
+    if (in->ft8_on || in->wspr_on || (in->owner != SBX_RXMODE_NONE && in->owner != SBX_RXMODE_DETECT))
         return AID_BUSY;
     return AID_RUN;
 }
@@ -306,9 +306,9 @@ int autoid_run(const struct autoid_in *in)
 void autoid_busy_text(const struct autoid_in *in, char *out, int cap)
 {
     /* the holder first; one only asking: the one asking */
-    const char *who = in->owner == O705_RXMODE_FT8 ? "FT8"
-                      : in->owner == O705_RXMODE_FT4 ? "FT4"
-                      : in->owner == O705_RXMODE_WSPR ? "WSPR"
+    const char *who = in->owner == SBX_RXMODE_FT8 ? "FT8"
+                      : in->owner == SBX_RXMODE_FT4 ? "FT4"
+                      : in->owner == SBX_RXMODE_WSPR ? "WSPR"
                       : in->ft8_on ? "FT8"
                       : in->wspr_on ? "WSPR" : "";
     char t[32] = "Labels paused";

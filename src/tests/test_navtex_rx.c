@@ -61,7 +61,7 @@ static void make_card(void)
 
 static void heard(const char *id, int repeat, const char *text)
 {
-    struct o705_navtex_msg m;
+    struct sbx_navtex_msg m;
 
     memset(&m, 0, sizeof m);
     m.station = (uint8_t)id[0];
