@@ -91,12 +91,12 @@ def generator():
     table = [("B_KEY", 'say "hi"\\now'), ("A_KEY", "%d of %s"), ("C_KEY", "say \"hi\"\\now"),
              ("D_KEY", "what??!"), ("E_KEY", "two\nlines")]
     h, c, size = lang.generate(table)
-    ok("STR_B_KEY,\n    STR_A_KEY," in h and h.index("STR_N") > h.index("STR_E_KEY,"), "ids in the file's order")
+    ok("STR_NONE,\n    STR_B_KEY,\n    STR_A_KEY," in h and h.index("    STR_N\n") > h.index("STR_E_KEY,"), "ids in the file's order")
     ok('#define STR_B_KEY_EN "say \\"hi\\"\\\\now"' in h, "quotes and backslashes in C")
     ok('#define STR_D_KEY_EN "what?""?!"' in h, "no trigraphs")
     ok('#define STR_E_KEY_EN "two\\nlines"' in h, "a new line")
     ok(c.count('"say \\"hi\\"\\\\now"') == 1, "the same text kept once")
-    ok(size == len('say "hi"\\now') + 1 + len("%d of %s") + 1 + len("what??!") + 1 + len("two\nlines") + 1,
+    ok(size == 1 + len('say "hi"\\now') + 1 + len("%d of %s") + 1 + len("what??!") + 1 + len("two\nlines") + 1,
        "the pool's size")
     hashes = sorted(lang.fnv1a(k) for k, _ in table)
     ok(c.index("0x%08x" % hashes[0]) < c.index("0x%08x" % hashes[-1]), "the hashes sorted")

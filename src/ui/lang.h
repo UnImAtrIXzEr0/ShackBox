@@ -6,6 +6,7 @@
  *   lv_label_set_text(l, tr(STR_MENU_SET));
  *   format(t, sizeof t, tr(STR_MENU_NOT_YET), name);     -- "%s: not yet"
  *   const uint16_t names[] = { STR_A, STR_B };  ...  tr_id(names[i])
+ *       (0, STR_NONE, is no string: a designated table's gaps stay 0)
  *
  * tr(STR_X) hands gcc the English text too (format_arg), so a call that
  * uses it as a printf format is checked against its arguments as a literal
@@ -29,7 +30,8 @@
 #define LANG_LINE_MAX  480              /* a line of the file, its end not counted */
 #define LANG_KEY_MAX   40               /* a key's characters */
 
-/* string @id: the translation's, else the English; "" for an @id out of range */
+/* string @id: the translation's, else the English; "" for STR_NONE (a
+ * table's gap) or an @id out of range */
 const char *lang_str(unsigned id);
 
 static inline const char *lang_str_(unsigned id, const char *en) __attribute__((format_arg(2)));
@@ -44,8 +46,8 @@ static inline const char *lang_str_(unsigned id, const char *en)
 /* the built-in English, generated (str_en.c) */
 extern const char lang_en_pool[];
 extern const uint16_t lang_en_at[STR_N];
-extern const uint32_t lang_key_hash[STR_N];     /* the keys' FNV-1a hashes, sorted */
-extern const uint16_t lang_key_id[STR_N];       /* ... and their ids */
+extern const uint32_t lang_key_hash[STR_N - 1]; /* the keys' FNV-1a hashes, sorted */
+extern const uint16_t lang_key_id[STR_N - 1];   /* ... and their ids */
 const char *lang_en(unsigned id);
 
 /* 1 if @a and @b take the same printf arguments: the same conversions in

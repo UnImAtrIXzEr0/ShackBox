@@ -152,7 +152,7 @@ static uint32_t fnv1a(const char *s, uint32_t n)
 static int key_id(const char *k, uint32_t n)
 {
     uint32_t h = fnv1a(k, n);
-    int lo = 0, hi = STR_N - 1;
+    int lo = 0, hi = STR_N - 2;
 
     while (lo <= hi) {
         int m = (lo + hi) / 2;

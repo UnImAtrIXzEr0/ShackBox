@@ -80,13 +80,15 @@ static void table(void)
     uint32_t prev = 0;
 
     CHECK(STR_N > 0);
+    CHECK(STR_NONE == 0);
+    CHECK_STR(lang_str(STR_NONE), "");                  /* a table's gap */
     for (unsigned i = 0; i < STR_N; i++) {
         CHECK(lang_str(i) == lang_en(i));               /* nothing loaded: English */
-        CHECK(lang_en(i)[0]);                           /* no empty English */
+        CHECK(!lang_en(i)[0] == (i == STR_NONE));       /* no other empty English */
         CHECK(lang_en_at[i] < sizeof lang_en_pool);
-        CHECK(key_id(lang_key_names[i], strlen(lang_key_names[i])) == (int)i);
+        CHECK(key_id(lang_key_names[i], strlen(lang_key_names[i])) == (i ? (int)i : -1));
     }
-    for (unsigned i = 0; i < STR_N; i++) {              /* sorted, no two the same */
+    for (unsigned i = 0; i < STR_N - 1; i++) {          /* sorted, no two the same */
         CHECK(i == 0 || lang_key_hash[i] > prev);
         prev = lang_key_hash[i];
     }
@@ -247,7 +249,7 @@ static void fuzz(void)
     int sane = 1, same = 1, used = 0, keys = 0;
 
     /* every key it has room for, each text the English and a "!" */
-    for (unsigned i = 0; i < STR_N; i++) {
+    for (unsigned i = 1; i < STR_N; i++) {
         const char *e = lang_en(i);
 
         if (text + strlen(e) + 2 > LANG_ARENA || n + 2 * strlen(e) + 64 > sizeof good)
