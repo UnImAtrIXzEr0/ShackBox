@@ -609,8 +609,12 @@ checks, 0 failed; RAM 122280 B free): card C:\open705\card-beta2-int8
 (APP 97a4e136, BOOT 7046aacd). Then fat-fix4 and e141 (Icom 705E141.dat
 1.41 accepted as untested, --untested / the installer's tick box) merged
 (3e64fca; 209581 checks, 0 failed): card C:\open705\card-beta2-int10
-(APP d509d4c1, BOOT ed17de80) is the one to load. 1.41 never installed on
-a radio yet.
+(APP d509d4c1, BOOT ed17de80). 1.41 never installed on a radio yet.
+Then sat-page merged (f2d5653; 209805 checks, 0 failed; RAM 121864 B free):
+card C:\open705\card-beta2-int11 (APP 30dd3808, BOOT ed17de80) is the
+FREEZE build and the one to load. New firmware features after this wait
+for the bench session (Japanese screens and the emergency page are on
+branches ja-lang and emergency-page).
 FREEZE (Bruce, 2026-12-17 ~15:00 ET): not tonight as planned; keep merging,
 then freeze after int10 and the firmware satellite page (branch sat-page).
 Build beta2-next only against the pinned library /root/sbx-pin (0d47b04):
