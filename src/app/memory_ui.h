@@ -6,13 +6,19 @@
  *   002  162.550.00  FM   NOAA                     [ down  ]
  *   003  -                                         [ WRITE ]
  *   ...                                            [ CLEAR ]
+ *                                                  [ CHIRP ]
  *                                                  [return ]
  *
  * A touch on a channel picks it; a second touch, or MULTI pushed, tunes
  * the radio to it and closes the menu. The MAIN dial moves along them.
  * WRITE puts the frequency and mode the radio is on into the channel
  * picked (its name stays); CLEAR empties it, on a second press within a
- * few seconds. The names come from MEMORY.CSV, written on a computer. */
+ * few seconds. The names come from MEMORY.CSV, written on a computer.
+ * CHIRP opens a panel over the page for CHIRP.CSV (chirp_file.h,
+ * docs/CHIRP.md): IMPORT reads it and shows how many rows would replace
+ * which channels (and what was skipped or not kept) before anything
+ * changes; EXPORT writes all the channels, asking before it replaces a
+ * file that is there. */
 #ifndef MEMORY_UI_H
 #define MEMORY_UI_H
 

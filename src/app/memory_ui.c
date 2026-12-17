@@ -1,6 +1,8 @@
 /* The MEMORY page: see memory_ui.h */
+#include <stdarg.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "chirp_file.h"
 #include "memory.h"
 #include "memory_ui.h"
 #include "menu_ui.h"
@@ -11,6 +13,11 @@
 #define ROWS      6
 #define KEYS_X    (LV_HOR_RES - 70)
 #define CLEAR_MS  3000                  /* CLEAR's second press, within this */
+#define KEY_H     32                    /* the right column's keys */
+#define BODY_N    480                   /* the CHIRP panel's text */
+
+/* the CHIRP panel (over the page while it is open) */
+enum { CP_SHUT, CP_MENU, CP_BUSY, CP_CONFIRM, CP_EXISTS, CP_DONE };
 
 static struct {
     lv_obj_t *root;
@@ -21,6 +28,9 @@ static struct {
     uint32_t seq_shown;                 /* memory_seq() when drawn; 0 draw again */
     int sel_shown;
     TickType_t clear_armed;             /* 0: CLEAR not pressed once */
+    lv_obj_t *panel, *p_body, *p_key[3], *p_key_text[3];
+    int p_mode;                         /* CP_* */
+    char body[BODY_N];
 } m;
 
 static int sel;                         /* the channel picked, kept from one opening to the next */
@@ -47,6 +57,9 @@ static void tune_to(int ch)
 {
     struct mem_ch c;
     char t[40];
+
+    if (m.p_mode != CP_SHUT)
+        return;                         /* the CHIRP panel first */
 
     if (!memory_get(ch, &c)) {
         lv_snprintf(t, sizeof t, "MEMORY %03d: empty", ch + 1);
@@ -125,6 +138,216 @@ static void on_clear(lv_event_t *e)
     m.clear_armed = 0;
 }
 
+/* ------------------------------------------------------------ CHIRP.CSV */
+
+/* the panel's text and keys (0: none) */
+static void panel_show(int mode, const char *k0, const char *k1, const char *k2)
+{
+    const char *k[3] = { k0, k1, k2 };
+
+    m.p_mode = mode;
+    if (!m.panel)
+        return;
+    if (mode == CP_SHUT) {
+        lv_obj_add_flag(m.panel, LV_OBJ_FLAG_HIDDEN);
+        m.seq_shown = 0;
+        return;
+    }
+    lv_obj_remove_flag(m.panel, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(m.panel);
+    lv_label_set_text(m.p_body, m.body);
+    for (int i = 0; i < 3; i++) {
+        if (k[i]) {
+            lv_label_set_text(m.p_key_text[i], k[i]);
+            lv_obj_remove_flag(m.p_key[i], LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(m.p_key[i], LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+}
+
+static int body_add(int n, const char *fmt, ...)
+{
+    va_list ap;
+    int k;
+
+    if (n >= BODY_N - 1)
+        return n;
+    va_start(ap, fmt);
+    k = lv_vsnprintf(m.body + n, BODY_N - n, fmt, ap);
+    va_end(ap);
+    return k < 0 ? n : n + k < BODY_N ? n + k : BODY_N - 1;
+}
+
+/* what the import skipped and dropped, after @n */
+static int body_losses(int n, const struct chirp_import *imp)
+{
+    int any = 0;
+
+    if (imp->skipped) {
+        n = body_add(n, "\nSkipped %d row%s:", imp->skipped, imp->skipped == 1 ? "" : "s");
+        for (int i = 0; i < imp->n_first; i++)
+            n = body_add(n, "%s line %d %s \"%s\"", i ? ";" : "", imp->first[i].line,
+                         chirp_why_name(imp->first[i].why), imp->first[i].what);
+        if (imp->skipped > imp->n_first)
+            n = body_add(n, "; ...");
+    }
+    for (int i = 0; i < CHIRP_DROPS; i++)
+        if (imp->drops[i]) {
+            n = body_add(n, "%s %s %d", any ? "," : "\nNot kept (no room in a channel):",
+                         chirp_drop_name(i), imp->drops[i]);
+            any = 1;
+        }
+    return n;
+}
+
+static void show_confirm(const struct chirp_import *imp)
+{
+    char ranges[120];
+    struct mem_ch c;
+    int used = 0, n;
+
+    for (int ch = 0; ch < MEM_N; ch++)
+        used += imp->set[ch] && memory_get(ch, &c);
+    chirp_file_ranges(ranges, sizeof ranges, imp);
+    n = body_add(0, "%s: %d row%s.\n", chirp_file_path(), imp->rows, imp->rows == 1 ? "" : "s");
+    if (!imp->taken) {
+        n = body_add(n, "No channel to import.");
+        body_losses(n, imp);
+        panel_show(CP_DONE, 0, 0, "OK");
+        return;
+    }
+    n = body_add(n, "%d channel%s into %s; %d of them in use now, replaced. The others stay.",
+                 imp->taken, imp->taken == 1 ? "" : "s", ranges, used);
+    body_losses(n, imp);
+    panel_show(CP_CONFIRM, "IMPORT", 0, "CANCEL");
+}
+
+static void show_outcome(int s)
+{
+    const char *why = 0;
+
+    switch (s) {
+    case CHIRP_F_READ:
+        if (chirp_file_import_list()) {
+            show_confirm(chirp_file_import_list());
+            return;
+        }
+        why = "not read";
+        break;
+    case CHIRP_F_WROTE:
+        body_add(0, "%d channel%s written to %s, as CHIRP's CSV.", chirp_file_exported(),
+                 chirp_file_exported() == 1 ? "" : "s", chirp_file_path());
+        chirp_file_done();
+        panel_show(CP_DONE, 0, 0, "OK");
+        return;
+    case CHIRP_F_EXISTS:
+        body_add(0, "%s is on the card already. Replace it with the channels here?", chirp_file_path());
+        chirp_file_done();
+        panel_show(CP_EXISTS, "REPLACE", 0, "CANCEL");
+        return;
+    case CHIRP_F_IDLE:                  /* let go (CANCEL, then asked again too soon) */
+        panel_show(CP_SHUT, 0, 0, 0);
+        return;
+    case CHIRP_F_NOFILE:   why = "no such file (put CHIRP's CSV export there)"; break;
+    case CHIRP_F_NOCARD:   why = "no card"; break;
+    case CHIRP_F_NOMEM:    why = "no memory free for it now"; break;
+    case CHIRP_F_NOTCHIRP: why = "not a CHIRP CSV (its first line must be the header, Location first, "
+                                 "with Frequency)"; break;
+    case CHIRP_F_EMPTY:    why = "the file is empty"; break;
+    case CHIRP_F_BIG:      why = "the file is too big"; break;
+    default:               why = "the card could not be read or written"; break;
+    }
+    body_add(0, "%s: %s.", chirp_file_path(), why);
+    chirp_file_done();
+    panel_show(CP_DONE, 0, 0, "OK");
+}
+
+static void on_csv(lv_event_t *e)
+{
+    (void)e;
+    m.clear_armed = 0;
+    body_add(0, "CHIRP's CSV file: %s\n\nIMPORT reads it, shows what it would change and asks first; "
+                "only the channels it names are replaced.\nEXPORT writes all the channels to it.",
+             chirp_file_path());
+    panel_show(CP_MENU, "IMPORT", "EXPORT", "BACK");
+}
+
+static void on_panel_key(lv_event_t *e)
+{
+    int k = (int)(intptr_t)lv_event_get_user_data(e);
+    int n;
+
+    switch (m.p_mode) {
+    case CP_MENU:
+        if (k == 0) {
+            chirp_file_import();
+            body_add(0, "Reading %s ...", chirp_file_path());
+            panel_show(CP_BUSY, 0, 0, "CANCEL");
+        } else if (k == 1) {
+            chirp_file_export(0);
+            body_add(0, "Writing %s ...", chirp_file_path());
+            panel_show(CP_BUSY, 0, 0, "CANCEL");
+        } else {
+            panel_show(CP_SHUT, 0, 0, 0);
+        }
+        break;
+    case CP_CONFIRM:
+        if (k == 0 && chirp_file_import_list()) {
+            const struct chirp_import *imp = chirp_file_import_list();
+            char ranges[120];
+
+            chirp_file_ranges(ranges, sizeof ranges, imp);
+            n = body_add(0, "Imported %d channel%s: %s.", imp->taken, imp->taken == 1 ? "" : "s", ranges);
+            body_losses(n, imp);
+            chirp_file_apply();
+            panel_show(CP_DONE, 0, 0, "OK");
+        } else {
+            chirp_file_done();
+            panel_show(CP_SHUT, 0, 0, 0);
+        }
+        break;
+    case CP_EXISTS:
+        if (k == 0) {
+            chirp_file_export(1);
+            body_add(0, "Writing %s ...", chirp_file_path());
+            panel_show(CP_BUSY, 0, 0, "CANCEL");
+        } else {
+            panel_show(CP_SHUT, 0, 0, 0);
+        }
+        break;
+    default:                            /* CCP_BUSY's CANCEL (the job lets its outcome go), CCP_DONE's OK */
+        chirp_file_done();
+        panel_show(CP_SHUT, 0, 0, 0);
+        break;
+    }
+}
+
+static void panel_build(lv_obj_t *root, int top)
+{
+    int w = LV_HOR_RES, h = LV_VER_RES - 23 - top;
+
+    m.panel = ui_box(root, 0, top, w, h);
+    ui_panel_style(m.panel, 0, UI_PANEL, UI_PANEL, UI_EDGE);
+    lv_obj_add_flag(m.panel, LV_OBJ_FLAG_CLICKABLE);    /* the rows under it take no touch */
+    m.p_body = ui_text(m.panel, &ui_font_semi_14, UI_FG, "");
+    lv_label_set_long_mode(m.p_body, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(m.p_body, w - 20);
+    lv_obj_align(m.p_body, LV_ALIGN_TOP_LEFT, 10, 6);
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *k = ui_box(m.panel, 10 + i * (w - 20) / 3, h - 44, (w - 20) / 3 - 8, 38);
+
+        ui_tile_style(k, UI_TILE_NORMAL);
+        lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+        lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(k, on_panel_key, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        m.p_key[i] = k;
+        m.p_key_text[i] = ui_text(k, &ui_font_bold_16, UI_FG, "");
+        lv_obj_center(m.p_key_text[i]);
+    }
+    lv_obj_add_flag(m.panel, LV_OBJ_FLAG_HIDDEN);
+}
+
 static void on_return(lv_event_t *e)
 {
     (void)e;
@@ -176,17 +399,22 @@ void memory_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(v
     m.page_text = ui_text(root, &ui_font_semi_12, UI_DIM, "");
     lv_obj_align(m.page_text, LV_ALIGN_TOP_LEFT, 8, top + ROWS * rh + 2);
 
-    k = key(top + 2, 38, on_up);
+    k = key(top + 2, KEY_H, on_up);
     lv_obj_center(ui_text(k, &ui_font_bold_18, UI_FG, "\xE2\x96\xB2"));
-    k = key(top + 44, 38, on_down);
+    k = key(top + 2 + (KEY_H + 2), KEY_H, on_down);
     lv_obj_center(ui_text(k, &ui_font_bold_18, UI_FG, "\xE2\x96\xBC"));
-    k = key(top + 86, 38, on_write);
+    k = key(top + 2 + 2 * (KEY_H + 2), KEY_H, on_write);
     lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, "WRITE"));
-    m.clear_key = key(top + 128, 38, on_clear);
+    m.clear_key = key(top + 2 + 3 * (KEY_H + 2), KEY_H, on_clear);
     m.clear_text = ui_text(m.clear_key, &ui_font_bold_16, UI_FG, "CLEAR");
     lv_obj_center(m.clear_text);
+    k = key(top + 2 + 4 * (KEY_H + 2), KEY_H, on_csv);
+    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, "CHIRP"));
     k = key(top + 172, UI_POPUP_RETURN_H, on_return);
     ui_return_icon(k);
+    chirp_file_done();                  /* an outcome left from before: not shown */
+    m.p_mode = CP_SHUT;
+    panel_build(root, top);
 }
 
 void memory_ui_update(void)
@@ -196,6 +424,8 @@ void memory_ui_update(void)
 
     if (!m.root)
         return;
+    if (m.p_mode == CP_BUSY && chirp_file_state() != CHIRP_F_BUSY)
+        show_outcome(chirp_file_state());
     if (m.clear_armed && xTaskGetTickCount() - m.clear_armed > pdMS_TO_TICKS(CLEAR_MS))
         m.clear_armed = 0;
     armed = m.clear_armed != 0;
@@ -237,6 +467,9 @@ void memory_ui_update(void)
 void memory_ui_closed(void)
 {
     m.root = 0;
+    m.panel = 0;
+    m.p_mode = CP_SHUT;
+    chirp_file_done();                  /* a staged import is let go: nothing changes */
 }
 
 void memory_ui_dial(int steps)
