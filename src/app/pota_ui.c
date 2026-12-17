@@ -5,6 +5,7 @@
 #include "dig_ui.h"
 #include "entry.h"
 #include "gps.h"
+#include "heap_room.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "pota.h"
@@ -39,8 +40,9 @@ static struct {
     int built, first, sel;              /* sel: the picked spot (its index in spots), -1 none */
     uint32_t seq_shown, date_loaded;
     int32_t second_shown;
-    struct pota_spots spots;
-    int spots_state;
+    int spots_n, spots_bad, spots_state;
+    struct pota_spot sel_spot;          /* the picked one, as it was picked */
+    int no_room;                        /* pota_card_open refused: the page does nothing */
     char note_text[80];
     char card_note[64];                 /* the card's last note shown */
     int dupe;                           /* the contact being written is a dupe */
@@ -107,7 +109,7 @@ static const char *mode_name(int m)
 
 static const struct pota_spot *picked(void)
 {
-    return u.sel >= 0 && u.sel < u.spots.n ? &u.spots.s[u.sel] : 0;
+    return u.sel >= 0 && u.sel < u.spots_n ? &u.sel_spot : 0;
 }
 
 /* ------------------------------------------------------------ logging */
@@ -240,6 +242,10 @@ static void on_key(lv_event_t *e)
 {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
 
+    if (u.no_room) {
+        say(HEAP_NO_ROOM);
+        return;
+    }
     switch (k) {
     case K_PROG:
         st.prog = st.prog == POTA_PROG_POTA ? POTA_PROG_SOTA : POTA_PROG_POTA;
@@ -273,7 +279,7 @@ static void on_key(lv_event_t *e)
         }
         break;
     case K_MORE:
-        u.first = u.first + ROWS < u.spots.n ? u.first + ROWS : 0;
+        u.first = u.first + ROWS < u.spots_n ? u.first + ROWS : 0;
         break;
     }
     show_side();
@@ -283,6 +289,10 @@ static void on_key(lv_event_t *e)
 static void on_ref(lv_event_t *e)
 {
     (void)e;
+    if (u.no_room) {
+        say(HEAP_NO_ROOM);
+        return;
+    }
     ui_entry_open(st.prog == POTA_PROG_SOTA ? "MY SUMMIT" : "MY PARK", UI_ENTRY_CALL, st.ref[prog_i()],
                   POTA_REF_MAX, ref_done);
 }
@@ -292,11 +302,11 @@ static void on_row(lv_event_t *e)
     int i = u.first + (int)(intptr_t)lv_event_get_user_data(e);
     char t[64];
 
-    if (i >= u.spots.n)
+    if (!pota_card_spot(i, &u.sel_spot))
         return;
     u.sel = i;
-    if (pota_tune_to(&u.spots.s[i]) == 0) {
-        lv_snprintf(t, sizeof t, "Receiver tuned to %s (receive only)", u.spots.s[i].call);
+    if (pota_tune_to(&u.sel_spot) == 0) {
+        lv_snprintf(t, sizeof t, "Receiver tuned to %s (receive only)", u.sel_spot.call);
         say(t);
     } else {
         say("That frequency is outside the receiver's range: not tuned");
@@ -415,9 +425,13 @@ void pota_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     }
     u.note = text(root, 6, LV_VER_RES - 46, DIG_UI_KEYS_X - 12, &ui_font_semi_12, UI_AMBER);
     u.built = 1;
+    if (pota_card_open()) {             /* no room: a note, the keys do nothing */
+        u.no_room = 1;
+        lv_snprintf(u.note_text, sizeof u.note_text, "%s", HEAP_NO_ROOM);
+    }
     show_side();
     lv_label_set_text(u.note, u.note_text);
-    if (st.hunter) {
+    if (st.hunter && !u.no_room) {
         pota_card_spots_ask(st.prog);
         u.spots_state = POTA_SPOTS_READING;
     }
@@ -428,6 +442,7 @@ void pota_ui_closed(void)
 {
     u.built = 0;
     u.root = 0;
+    pota_card_close();                  /* the lists back to the heap */
 }
 
 /* ------------------------------------------------------------ drawing */
@@ -478,9 +493,9 @@ static void draw_hunter(int64_t now)
 
     for (int r = 0; r < ROWS; r++) {
         int i = u.first + r;
-        const struct pota_spot *s = &u.spots.s[i];
+        struct pota_spot spot, *s = &spot;
 
-        if (i >= u.spots.n) {
+        if (!pota_card_spot(i, s)) {
             hide(u.row[r], 1);
             continue;
         }
@@ -496,7 +511,7 @@ static void draw_hunter(int64_t now)
         pota_spot_age(t, sizeof t, s, now);
         lv_label_set_text(u.cell[r][4], t);
     }
-    hide(u.key[K_MORE], u.spots.n <= ROWS);
+    hide(u.key[K_MORE], u.spots_n <= ROWS);
 }
 
 static const char *spots_text(int st_)
@@ -506,7 +521,7 @@ static const char *spots_text(int st_)
     case POTA_SPOTS_NOCARD:  return "No SD card";
     case POTA_SPOTS_NOFILE:  return st.prog == POTA_PROG_SOTA ? "No " POTA_CARD_DIR_TEXT "\\SOTASPOT.JSN on the card"
                                                               : "No " POTA_CARD_DIR_TEXT "\\POTASPOT.JSN on the card";
-    case POTA_SPOTS_NOMEM:   return "Not enough memory: close the page, try again";
+    case POTA_SPOTS_NOMEM:   return HEAP_NO_ROOM;
     default:                 return "";
     }
 }
@@ -531,10 +546,10 @@ void pota_ui_update(void)
     if (seq != u.seq_shown) {
         int was = u.spots_state;
 
-        u.spots_state = pota_card_spots(&u.spots);
-        if (u.sel >= u.spots.n)
+        u.spots_state = pota_card_spots(&u.spots_n, &u.spots_bad);
+        if (u.sel >= u.spots_n)
             u.sel = -1;
-        if (u.first >= u.spots.n)
+        if (u.first >= u.spots_n)
             u.first = 0;
         pota_card_note(t, sizeof t);
         if (t[0] && strcmp(t, u.card_note)) {   /* new from the card: written, or why not */
@@ -548,8 +563,8 @@ void pota_ui_update(void)
         if (st.hunter && u.spots_state != was && u.spots_state != POTA_SPOTS_OK)
             say(spots_text(u.spots_state));
         else if (st.hunter && u.spots_state != was && u.spots_state == POTA_SPOTS_OK) {
-            lv_snprintf(t, sizeof t, u.spots.n ? "%d spots%s" : "No spots in the list%s", u.spots.n,
-                        u.spots.bad ? " (the file is damaged after them)" : "");
+            lv_snprintf(t, sizeof t, u.spots_n ? "%d spots%s" : "No spots in the list%s", u.spots_n,
+                        u.spots_bad ? " (the file is damaged after them)" : "");
             say(t);
         }
     }

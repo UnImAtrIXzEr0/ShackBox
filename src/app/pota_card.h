@@ -12,7 +12,14 @@
  *
  * The page asks; the remote task does it at its next turn (pota_card_poll,
  * from app/main.c's card_poll). Every function but pota_card_poll is for
- * the GUI task. */
+ * the GUI task.
+ *
+ * RAM: the contacts kept (POTA_LOG_N) and the spot list are taken from
+ * the heap when the page opens (pota_card_open, page_mem_take) and given
+ * back when it closes; while it is closed only the contacts still to be
+ * written (POTA_CARD_PEND) and the self-spots to queue stay, so they still
+ * reach the card. Without the page open, the functions below answer
+ * "none" (no contacts, no spots, 0 counted) and logging is refused. */
 #ifndef POTA_CARD_H
 #define POTA_CARD_H
 
@@ -25,12 +32,18 @@
 #define POTA_SPOT_FILE_MAX (64 * 1024)  /* a spot list read at most (the rest left) */
 #define POTA_ADIF_FILE_MAX (48 * 1024)  /* an ADIF file read at most */
 
+/* the page's lists from the heap: 0, or -1 no room (the page says
+ * HEAP_NO_ROOM and does nothing else); pota_card_close gives them back */
+int pota_card_open(void);
+void pota_card_close(void);
+int pota_card_is_open(void);
+
 /* the contacts of UTC day @date (YYYYMMDD) read again from the card, the
  * ones in RAM replaced by them (and those not yet written) */
 void pota_card_load(uint32_t date);
 /* contact @q kept and written to its file, with @my_call (STATION_CALLSIGN,
- * may be ""): 0; -1 the RAM list or the card's queue is full; -2 not a
- * contact (pota_qso_ok) */
+ * may be ""): 0; -1 the page is not open, or the RAM list or the card's
+ * queue is full; -2 not a contact (pota_qso_ok) */
 int pota_card_log(const struct pota_qso *q, const char *my_call);
 /* pota.h's count and dupe check on the contacts kept */
 int pota_card_count(int prog, const char *ref, uint32_t date);
@@ -44,8 +57,11 @@ int pota_card_queue(const struct pota_selfspot *s);
 void pota_card_spots_ask(int prog);
 enum { POTA_SPOTS_NONE, POTA_SPOTS_READING, POTA_SPOTS_OK, POTA_SPOTS_NOCARD, POTA_SPOTS_NOFILE,
        POTA_SPOTS_NOMEM };
-/* the list as read, and its state (POTA_SPOTS_*) */
-int pota_card_spots(struct pota_spots *out);
+/* the list's state (POTA_SPOTS_*), its length into *@n, and whether its
+ * text was damaged after them into *@bad */
+int pota_card_spots(int *n, int *bad);
+/* spot @i (0 the newest) into *@out: 1, or 0 none */
+int pota_card_spot(int i, struct pota_spot *out);
 
 /* changes with every change above, for the page to redraw */
 uint32_t pota_card_seq(void);

@@ -32,6 +32,12 @@ in the simulator (`sim/scripts/pota.txt`); **not yet run on a radio**.
 - The program, side and references stay in RAM while the radio is on (not
   in SETTINGS.BIN); the day's contacts are read back from the card when the
   page opens or the UTC day changes.
+- RAM: the day's contacts (128 kept) and the spot list, about 11.5 KB,
+  are taken from the heap when the page opens (`pota_card_open`,
+  `page_mem_take`) and given back when it closes. With no room the page
+  says "Not enough memory: close the page, try again" and does nothing
+  else. With the page closed only the contacts still to be written (8 at
+  most) and the self-spots to queue stay, so they still reach the card.
 
 ## The count and the dupe rule
 

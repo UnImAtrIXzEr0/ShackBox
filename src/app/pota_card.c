@@ -7,14 +7,24 @@
 #include "heap_room.h"
 #include "lib.h"
 #include "log.h"
+#include "page_mem.h"
 #include "pota_card.h"
 #include "remote.h"
 
 #define RETRY pdMS_TO_TICKS(10000)      /* a card that failed: tried again after this */
 
-/* under the critical section (no interrupt touches them: the long
- * reads, the count and the dupe check, only hold the other tasks) */
-static struct pota_log list;            /* the contacts kept: the day's, and new ones */
+/* The page's contacts and spot list: from the heap while the page is
+ * open (pota_card_open), gone when it closes. The pointer and what it
+ * points to change under the critical section only; the long reads (the
+ * count, the dupe check) hold the other tasks instead (no interrupt
+ * touches them). */
+struct pota_mem {
+    struct pota_log list;               /* the contacts kept: the day's, and new ones */
+    struct pota_spots spots;
+};
+static struct pota_mem *mem;
+
+/* under the critical section, the page open or not */
 static struct {
     struct pota_qso q;
     char my_call[POTA_CALL_MAX + 1];
@@ -24,7 +34,7 @@ static struct pota_selfspot qpend[2];
 static int qpend_n;
 static uint32_t want_date;              /* 0: no load asked */
 static int want_spots;                  /* POTA_PROG_*: a list asked */
-static struct pota_spots spots;
+static int loading;                     /* the list being read again: new contacts go to pend only */
 static int spots_state;
 static uint32_t seq = 1;
 static char note_text[64];
@@ -56,6 +66,42 @@ static void note(const char *fmt, const char *a, const char *b)
 
 /* ---------------------------------------------------------- GUI side */
 
+int pota_card_open(void)
+{
+    struct pota_mem *m;
+
+    if (mem)
+        return 0;
+    if (!(m = page_mem_take(sizeof *m, "POTA page")))
+        return -1;
+    memset(m, 0, sizeof *m);
+    taskENTER_CRITICAL();
+    mem = m;
+    spots_state = POTA_SPOTS_NONE;
+    changed();
+    taskEXIT_CRITICAL();
+    return 0;
+}
+
+void pota_card_close(void)
+{
+    struct pota_mem *m;
+
+    taskENTER_CRITICAL();
+    m = mem;
+    mem = 0;
+    want_date = 0;                      /* nothing to read into now */
+    want_spots = 0;
+    changed();
+    taskEXIT_CRITICAL();
+    vPortFree(m);                       /* the contacts not yet written stay in pend */
+}
+
+int pota_card_is_open(void)
+{
+    return mem != 0;
+}
+
 void pota_card_load(uint32_t date)
 {
     taskENTER_CRITICAL();
@@ -70,7 +116,9 @@ int pota_card_log(const struct pota_qso *q, const char *my_call)
     if (pota_qso_ok(q))
         return -2;
     taskENTER_CRITICAL();
-    if (pend_n < POTA_CARD_PEND && !pota_log_add(&list, q)) {
+    if (mem && pend_n < POTA_CARD_PEND && mem->list.n < POTA_LOG_N) {
+        if (!loading)                   /* else the end of the reading adds it */
+            pota_log_add(&mem->list, q);
         pend[pend_n].q = *q;
         for (k = 0; my_call && my_call[k] && k < POTA_CALL_MAX; k++)
             pend[pend_n].my_call[k] = my_call[k];
@@ -85,20 +133,22 @@ int pota_card_log(const struct pota_qso *q, const char *my_call)
 
 int pota_card_count(int prog, const char *ref, uint32_t date)
 {
-    int n;
+    int n = 0;
 
     vTaskSuspendAll();                  /* long: tasks held, interrupts left on */
-    n = pota_count(&list, prog, ref, date);
+    if (mem)
+        n = pota_count(&mem->list, prog, ref, date);
     xTaskResumeAll();
     return n;
 }
 
 int pota_card_dupe(int prog, const struct pota_qso *q)
 {
-    int d;
+    int d = 0;
 
     vTaskSuspendAll();
-    d = pota_is_dupe(&list, prog, q);
+    if (mem)
+        d = pota_is_dupe(&mem->list, prog, q);
     xTaskResumeAll();
     return d;
 }
@@ -108,9 +158,9 @@ int pota_card_recent(int i, struct pota_qso *q)
     int ok;
 
     taskENTER_CRITICAL();
-    ok = i >= 0 && i < list.n;
+    ok = mem && i >= 0 && i < mem->list.n;
     if (ok)
-        *q = list.q[list.n - 1 - i];
+        *q = mem->list.q[mem->list.n - 1 - i];
     taskEXIT_CRITICAL();
     return ok;
 }
@@ -135,21 +185,36 @@ int pota_card_queue(const struct pota_selfspot *s)
 void pota_card_spots_ask(int prog)
 {
     taskENTER_CRITICAL();
-    want_spots = prog;
-    spots_state = POTA_SPOTS_READING;
-    changed();
+    if (mem) {
+        want_spots = prog;
+        spots_state = POTA_SPOTS_READING;
+        changed();
+    }
     taskEXIT_CRITICAL();
 }
 
-int pota_card_spots(struct pota_spots *out)
+int pota_card_spots(int *n, int *bad)
 {
     int st;
 
     taskENTER_CRITICAL();
-    *out = spots;
-    st = spots_state;
+    *n = mem ? mem->spots.n : 0;
+    *bad = mem ? mem->spots.bad : 0;
+    st = mem ? spots_state : POTA_SPOTS_NONE;
     taskEXIT_CRITICAL();
     return st;
+}
+
+int pota_card_spot(int i, struct pota_spot *out)
+{
+    int ok;
+
+    taskENTER_CRITICAL();
+    ok = mem && i >= 0 && i < mem->spots.n;
+    if (ok)
+        *out = mem->spots.s[i];
+    taskEXIT_CRITICAL();
+    return ok;
 }
 
 uint32_t pota_card_seq(void)
@@ -203,7 +268,7 @@ static int open_dir(uint32_t date, uint32_t time)
 }
 
 /* file @name of the POTA folder into a block from the heap (to free), at
- * most @max bytes read: its length into *@n; 0 none, or not the room */
+ * most @max bytes read: its length into *@n; 0 none (*@why: POTA_SPOTS_*) */
 static char *read_file(const char *name, uint32_t max, uint32_t *n, int *why)
 {
     uint32_t cluster, size, room;
@@ -310,7 +375,7 @@ static int flush(void)
         int r, have;
 
         taskENTER_CRITICAL();
-        have = pend_n > 0;
+        have = pend_n > 0 && !loading;
         if (have) {
             q = pend[0].q;
             memcpy(call, pend[0].my_call, sizeof call);
@@ -359,84 +424,89 @@ static int flush_queue(void)
     }
 }
 
-/* @date's files read into the list (the ones not yet written kept) */
+/* @date's files read into the page's list, a record at a time (no copy
+ * of the list); the contacts not yet written added at the end. The page
+ * closed meanwhile: the reading stops. */
 static void load(uint32_t date)
 {
-    struct pota_log *got;
     char name[16];
-    uint32_t n;
-    int why, r;
+    uint32_t n, got = 0;
+    int why, r, open;
 
-    if ((r = open_dir(0, 0)) && r != E_NOFILE) {
-        note("No SD card: contacts kept in RAM only%s%s", "", "");
-        return;
+    if ((r = open_dir(0, 0)) && r != E_NOFILE)
+        note("No SD card: contacts kept in RAM only%s%s", "", "");  /* those waiting still listed */
+    taskENTER_CRITICAL();
+    open = mem != 0;
+    if (open) {
+        mem->list.n = 0;
+        loading = 1;
     }
-    if (!heap_room(sizeof *got) || !(got = pvPortMalloc(sizeof *got))) {
-        note("Not enough memory to read the day's log%s%s", "", "");
+    taskEXIT_CRITICAL();
+    if (!open)
         return;
-    }
-    got->n = 0;
     refs_date = 0;
     if (!r) {
         refs_for(date);
-        for (int k = -1; k < refs_n; k++) {
+        for (int k = -1; k < refs_n && open; k++) {
             char *b;
             int at = 0;
             struct pota_qso q;
 
             if (pota_file_name(name, sizeof name, date, k) || !(b = read_file(name, POTA_ADIF_FILE_MAX, &n, &why)))
                 continue;
-            while (pota_adif_next(b, (int)n, &at, &q))
-                if (!pota_qso_ok(&q))
-                    pota_log_add(got, &q);
+            while (open && pota_adif_next(b, (int)n, &at, &q)) {
+                if (pota_qso_ok(&q))
+                    continue;
+                taskENTER_CRITICAL();
+                open = mem != 0;
+                if (open && !pota_log_add(&mem->list, &q))
+                    got++;
+                taskEXIT_CRITICAL();
+            }
             vPortFree(b);
         }
     }
-    n = (uint32_t)got->n;
     taskENTER_CRITICAL();
-    list = *got;
-    for (int i = 0; i < pend_n; i++)    /* not on the card yet */
-        pota_log_add(&list, &pend[i].q);
+    loading = 0;
+    if (mem)
+        for (int i = 0; i < pend_n; i++)    /* not on the card yet */
+            pota_log_add(&mem->list, &pend[i].q);
     changed();
     taskEXIT_CRITICAL();
-    vPortFree(got);
-    LOGI("%lu: %lu contacts read", (unsigned long)date, (unsigned long)n);
+    LOGI("%lu: %lu contacts read", (unsigned long)date, (unsigned long)got);
 }
 
 static void read_spots(int prog)
 {
-    struct pota_spots *got;
+    struct pota_spots *got = 0;
     uint32_t n;
-    char *b;
+    char *b = 0;
     int why = POTA_SPOTS_NOCARD, st;
 
-    if (!heap_room(sizeof *got) || !(got = pvPortMalloc(sizeof *got))) {
+    if (!heap_room(sizeof *got) || !(got = pvPortMalloc(sizeof *got)))
         st = POTA_SPOTS_NOMEM;
-        got = 0;
-    } else if (open_dir(0, 0)) {
+    else if (open_dir(0, 0))
         st = ic705_dir ? POTA_SPOTS_NOFILE : POTA_SPOTS_NOCARD;
-    } else if (!(b = read_file(prog == POTA_PROG_SOTA ? "SOTASPOT.JSN" : "POTASPOT.JSN", POTA_SPOT_FILE_MAX,
-                               &n, &why))) {
+    else if (!(b = read_file(prog == POTA_PROG_SOTA ? "SOTASPOT.JSN" : "POTASPOT.JSN", POTA_SPOT_FILE_MAX,
+                             &n, &why)))
         st = why;
-    } else {
-        pota_spot_parse(prog, b, (int)n, got);
-        vPortFree(b);
+    else
         st = POTA_SPOTS_OK;
+    if (b) {
+        pota_spot_parse(prog, b, (int)n, got);  /* outside the critical section: it may be long */
+        vPortFree(b);
     }
     taskENTER_CRITICAL();
-    if (want_spots == prog || !want_spots) {    /* not asked for the other meanwhile */
-        if (got)
-            spots = *got;
+    if (mem && !want_spots) {           /* still open, the other list not asked meanwhile */
+        if (got && st == POTA_SPOTS_OK)
+            mem->spots = *got;
         else
-            memset(&spots, 0, sizeof spots);
-        if (st != POTA_SPOTS_OK)
-            spots.n = 0;
+            memset(&mem->spots, 0, sizeof mem->spots);
         spots_state = st;
     }
     changed();
     taskEXIT_CRITICAL();
-    if (got)
-        vPortFree(got);
+    vPortFree(got);
 }
 
 void pota_card_poll(void)
