@@ -12,6 +12,7 @@ failed" as tools/test_release.py does.
 import argparse
 import contextlib
 import hashlib
+import importlib.util
 import io
 import os
 import random
@@ -82,25 +83,28 @@ def fake_image(fpga):
     return bytes(img)
 
 
-def seal(header, body, iv, dsp_stream, wlan, dsp_target):
-    """Icom's container around a made-up main @body, DSP stream and WLAN bytes."""
+def seal(header, body, iv, dsp_stream, wlan, dsp_target, aux=(b"", b"")):
+    """Icom's container around a made-up main @body, @aux = (aux1, aux2) parts
+    (none: the zeroed placeholder, as 705J140.dat), DSP stream and WLAN bytes."""
     main_stored, _ = D.feedback_encode(bytes(body), 0x64, iv)
     div = 0x37
     dsp_stored, _ = D.feedback_encode(dsp_stream, 0x64, div)
     h = bytearray(header)
     struct.pack_into("<I", h, 0x38, len(main_stored))
-    struct.pack_into("<IIII", h, 0x44, 0, 0, 0, 0)
+    struct.pack_into("<IIII", h, 0x44, len(aux[0]), len(aux[0]), len(aux[1]), len(aux[1]))
     struct.pack_into("<II", h, 0x54, len(dsp_stored), dsp_target)
     struct.pack_into("<II", h, 0x5C, len(wlan), len(wlan))
-    out = bytearray(h) + main_stored + hashlib.md5(main_stored).digest() + bytes(16)
+    group = aux[0] + aux[1]
+    out = bytearray(h) + main_stored + hashlib.md5(main_stored).digest()
+    out += group + (hashlib.md5(group).digest() if group else bytes(16))
     out += dsp_stored + hashlib.md5(dsp_stored).digest() + wlan + hashlib.md5(wlan).digest() + b"@u"
     return bytes(out)
 
 
-Fake = namedtuple("Fake", "data body iv dsp_stream wlan header dsp_target")
+Fake = namedtuple("Fake", "data body iv dsp_stream wlan header dsp_target aux")
 
 
-def fake_package(region="E", seed=1, fpga=b"\x5a\x3c" * 900, main=MAIN):
+def fake_package(region="E", seed=1, fpga=b"\x5a\x3c" * 900, main=MAIN, aux=True):
     rng = random.Random(seed)
     header = bytearray(0x64)
     header[:4] = S.PACKAGE_MAGIC
@@ -109,8 +113,10 @@ def fake_package(region="E", seed=1, fpga=b"\x5a\x3c" * 900, main=MAIN):
     iv = 0x42
     dsp_stream = lzss_literal(fake_image(fpga))
     wlan = bytes(rng.getrandbits(8) for _ in range(4096))
-    data = seal(header, body, iv, dsp_stream, wlan, S.FLASH_IMAGE)
-    return Fake(data, body, iv, dsp_stream, wlan, header, S.FLASH_IMAGE)
+    parts = (bytes(rng.getrandbits(8) for _ in range(300)), bytes(rng.getrandbits(8) for _ in range(200))) \
+        if aux else (b"", b"")
+    data = seal(header, body, iv, dsp_stream, wlan, S.FLASH_IMAGE, parts)
+    return Fake(data, body, iv, dsp_stream, wlan, header, S.FLASH_IMAGE, parts)
 
 
 def apply_hook(fake, hook, stray=None, body_change=None, header_change=False):
@@ -127,7 +133,7 @@ def apply_hook(fake, hook, stray=None, body_change=None, header_change=False):
     header = bytearray(fake.header)
     if header_change:
         header[0x30] ^= 1
-    return seal(header, body, fake.iv, fake.dsp_stream, fake.wlan, fake.dsp_target)
+    return seal(header, body, fake.iv, fake.dsp_stream, fake.wlan, fake.dsp_target, fake.aux)
 
 
 # ------------------------------------------------------------------ the run, with made-up parts
@@ -209,10 +215,10 @@ def main():
         saved_md5 = S.STOCK_BOOTSTRAP_MD5
         S.STOCK_BOOTSTRAP_MD5 = stock
 
-        def go(a, ui=None, detect=fat32, usage=Usage(), known_=known):
+        def go(a, ui=None, detect=fat32, usage=Usage(), known_=known, runner_=runner):
             ui = ui or QuietUi()
             try:
-                status = S.run(a, ui, tools=tools, known=known_, runner=runner, detect=detect, usage=usage)
+                status = S.run(a, ui, tools=tools, known=known_, runner=runner_, detect=detect, usage=usage)
                 return status, "\n".join(ui.lines), ui
             except S.SetupError as e:
                 return 2, str(e), ui
@@ -227,10 +233,14 @@ def main():
                 ("too small", b"D\x00wU" + bytes(1000), "bytes; Icom's IC-705 package is about 12 MB"),
                 ("not a package", b"PK\x03\x04" + bytes(2 * 1024 * 1024), "not an Icom IC-705 update package"),
                 ("damaged", fake.data[:5000] + bytes([fake.data[5000] ^ 1]) + fake.data[5001:], "damaged"),
-                ("unknown version", fake.data, "not a package version ShackBox setup knows")]:
+                ("unknown version", fake.data, "not a package version ShackBox setup knows"),
+                ("unknown version: advice for both regions", fake.data, "705E140.dat (1.40, export radios)"),
+                ("unknown version: 1.41 and J 1.40 as untested", fake.data,
+                 "705E141.dat (1.41, export radios) and 705J140.dat (1.40, Japanese radios) are accepted as "
+                 "UNTESTED packages with --untested")]:
             p = write(root / "bad" / (what.replace(" ", "_") + ".dat"), blob)
             try:
-                S.check_package(p, tools, known=known if what != "unknown version" else {})
+                S.check_package(p, tools, known={} if what.startswith("unknown version") else known)
                 ok(False, "%s: refused" % what)
             except S.SetupError as e:
                 ok(expect in str(e), "%s: refused with '%s': %s" % (what, expect, e))
@@ -240,28 +250,194 @@ def main():
         except S.SetupError as e:
             ok("no such file" in str(e), "a missing package: %s" % e)
 
-        # Japanese: only with --japanese-untested, and said to be untested
-        jfake = fake_package(region="J", seed=2, fpga=fpga)
+        # the real lists: 705E140.dat tested; 705J140.dat 1.40 untested, the one package without aux parts
+        J140 = "2522f62211ad5fdb313e793f94bb0574a22327660bdbde47ba9124f424114e45"
+        ok([v["name"] for v in S.KNOWN_PACKAGES.values()] == ["705E140.dat"], "tested: 705E140.dat only")
+        ok(J140 in S.UNTESTED_PACKAGES and S.UNTESTED_PACKAGES[J140]["name"] == "705J140.dat"
+           and S.UNTESTED_PACKAGES[J140]["region"] == "J", "untested: 705J140.dat 1.40, by SHA-256")
+        ok(S.AUX_OMITTED_PACKAGES == {J140}, "without aux parts: 705J140.dat 1.40 only")
+        spec = importlib.util.spec_from_file_location("make_dat", REPO / "hook" / "make_dat.py")
+        make_dat = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(make_dat)
+        ok(set(make_dat.AUX_OMITTED_PACKAGES) == S.AUX_OMITTED_PACKAGES, "the same list as make_dat.py's")
+        ok(make_dat.STOCK_BOOTSTRAP_MD5 == saved_md5, "the same stock bootstrap MD5 as make_dat.py's")
+
+        # Japanese (made up, laid out as 705J140.dat: no aux parts): only with
+        # --japanese-untested, only by its SHA-256, and said to be untested
+        jfake = fake_package(region="J", seed=2, fpga=fpga, aux=False)
         jpkg = write(root / "pkgs/705J140.dat", jfake.data)
+        jsha = hashlib.sha256(jfake.data).hexdigest()
+        untested = {jsha: dict(name="705J140.dat", region="J", version="1.40", size=len(jfake.data),
+                               fpga_sha256=hashlib.sha256(fpga).hexdigest(), fpga_size=len(fpga))}
         saved_main = S.MAIN_SIZE
         S.MAIN_SIZE = MAIN
         S.STOCK_BOOTSTRAP_MD5 = hashlib.md5(bytes(jfake.body[:S.BOOT])).hexdigest()
         try:
-            S.check_package(jpkg, tools, known=known)
+            S.check_package(jpkg, tools, known=known, untested=untested)
             ok(False, "J without --japanese-untested: refused")
         except S.SetupError as e:
             ok("--japanese-untested" in str(e) and "NEVER" in str(e), "J refused, names the flag: %s" % e)
-        _, jinfo = S.check_package(jpkg, tools, japanese_untested=True, known=known)
-        ok(jinfo["region"] == "J" and jinfo["tested"] is False, "J with the flag: accepted as untested")
+        _, jinfo = S.check_package(jpkg, tools, japanese_untested=True, known=known, untested=untested)
+        ok(jinfo["region"] == "J" and jinfo["tested"] is False and jinfo["version"] == "1.40",
+           "J with the flag: accepted as untested")
         jf, _ = S.make_fpga(jfake.data, jinfo, tools)
-        ok(jf == fpga, "J: FPGA.BIN made (no known hash to check)")
+        ok(jf == fpga, "J: FPGA.BIN made, its SHA-256 checked")
+        try:
+            S.make_fpga(jfake.data, dict(jinfo, fpga_sha256="0" * 64), tools)
+            ok(False, "J: FPGA.BIN with an unexpected hash: refused")
+        except S.SetupError as e:
+            ok("not the expected one" in str(e), "J: FPGA.BIN with an unexpected hash: %s" % e)
+        try:
+            S.check_package(jpkg, tools, japanese_untested=True, known=known, untested={})
+            ok(False, "a J package not on the list: refused even with the flag")
+        except S.SetupError as e:
+            ok("not a package version" in str(e), "a J package not on the list: refused even with the flag: %s" % e)
+        try:
+            S.check_package(jpkg, tools, japanese_untested=True, known=known)
+            ok(False, "a J package not on the real list: refused even with the flag")
+        except S.SetupError as e:
+            ok("not a package version" in str(e) and "705J140.dat (SHA-256 2522f62211ad5fdb..., untested)" in str(e),
+               "a J package not on the real list: refused even with the flag, the list named: %s" % e)
+        try:
+            S.check_package(jpkg, tools, japanese_untested=True, known=known,
+                            untested={jsha: dict(untested[jsha], region="E")})
+            ok(False, "a J package listed as another region: refused")
+        except S.SetupError as e:
+            ok("not a package version" in str(e), "a J package listed as another region: refused")
+
+        # the hook package's container checks: no aux parts only for a package on the list
+        jhook = apply_hook(jfake, hook)
+        ok(S.check_hook_package(jfake.data, jhook, hook, tools, aux_omitted={jsha}) == [],
+           "J: a good hook package, no aux parts, its SHA-256 on the list: passes")
+        why = S.check_hook_package(jfake.data, jhook, hook, tools)
+        ok(any("container checks" in w and "omitted_zero_placeholder" in w for w in why),
+           "J: no aux parts, its SHA-256 not on the real list: caught: %s" % why)
+        why = S.check_hook_package(jfake.data, jhook, hook, tools, aux_omitted={J140, hashlib.sha256(fake.data).hexdigest()})
+        ok(any("container checks" in w for w in why), "J: no aux parts, other packages on the list: caught: %s" % why)
+        S.STOCK_BOOTSTRAP_MD5 = stock
+        efake_noaux = fake_package(seed=1, fpga=fpga, aux=False)
+        why = S.check_hook_package(efake_noaux.data, apply_hook(efake_noaux, hook), hook, tools)
+        ok(any("container checks" in w for w in why), "an E package without aux parts: caught: %s" % why)
+        ok(S.check_hook_package(fake.data, apply_hook(fake, hook), hook, tools, aux_omitted=set()) == [],
+           "E with aux parts: every check True, passes with an empty list")
+
+        # a whole J run, as --japanese-untested runs it
+        def jrunner(package, hook_path, out, tools_):
+            write(out, apply_hook(jfake, Path(hook_path).read_bytes()))
+            return "%s: hook %d bytes" % (out, Path(hook_path).stat().st_size)
+        saved_lists = S.UNTESTED_PACKAGES, S.AUX_OMITTED_PACKAGES
+        S.UNTESTED_PACKAGES, S.AUX_OMITTED_PACKAGES = untested, {jsha}
+        S.STOCK_BOOTSTRAP_MD5 = hashlib.md5(bytes(jfake.body[:S.BOOT])).hexdigest()
+        jcard = root / "jcard"
+        jcard.mkdir()
+        status, out, _ = go(args(package=str(jpkg), card=str(jcard)), runner_=jrunner)
+        ok(status == 2 and "--japanese-untested" in out and not any(jcard.iterdir()),
+           "a J run without the flag: refused, nothing written")
+        status, out, _ = go(args(package=str(jpkg), card=str(jcard), japanese_untested=True), runner_=jrunner)
+        jic = jcard / "IC-705"
+        ok(status == 0 and (jic / "Firmware/705J140.dat").read_bytes() == jfake.data
+           and (jic / "FPGA.BIN").read_bytes() == fpga
+           and S.check_hook_package(jfake.data, (jic / "Firmware/705SDB40.dat").read_bytes(), hook, tools) == [],
+           "a J run with the flag: done, 705J140.dat and 705SDB40.dat on the card (%s) %s" % (status, out[-300:]))
+        ok("NOT TESTED" in out and "never been tried" in out and "SHA-256 as expected" in out,
+           "a J run: said to be untested, FPGA.BIN hash checked")
+        S.AUX_OMITTED_PACKAGES = set()
+        jcard2 = root / "jcard2"
+        jcard2.mkdir()
+        status, out, _ = go(args(package=str(jpkg), card=str(jcard2), japanese_untested=True), runner_=jrunner)
+        ok(status == 2 and "container checks" in out and not any(jcard2.iterdir()),
+           "a J run, the package not on the no-aux list: refused at the hook check, nothing written")
+        S.UNTESTED_PACKAGES, S.AUX_OMITTED_PACKAGES = saved_lists
+        S.STOCK_BOOTSTRAP_MD5 = stock
+
         S.MAIN_SIZE = saved_main
         S.STOCK_BOOTSTRAP_MD5 = stock
         try:
-            S.check_package(jpkg, tools, japanese_untested=True, known=known)
+            S.check_package(jpkg, tools, japanese_untested=True, known=known, untested=untested)
             ok(False, "J of another layout: refused even with the flag")
         except S.SetupError as e:
             ok("not a package version" in str(e), "J of another layout: %s" % e)
+
+        # Export 1.41 (made up, laid out as 705E141.dat: aux parts as 1.40's): an
+        # untested package like 705J140.dat, only with --untested (or its old
+        # name --japanese-untested), only by its SHA-256, said to be untested
+        E141 = "707d40103806f15d757767c0859315200a58322b6f0e32a3e7c87d8467db74c6"
+        ok(E141 in S.UNTESTED_PACKAGES and S.UNTESTED_PACKAGES[E141]["name"] == "705E141.dat"
+           and S.UNTESTED_PACKAGES[E141]["region"] == "E" and S.UNTESTED_PACKAGES[E141]["version"] == "1.41"
+           and S.UNTESTED_PACKAGES[E141]["size"] == 12279020
+           and S.UNTESTED_PACKAGES[E141]["fpga_sha256"] == S.KNOWN_PACKAGES[
+               "132383f8388641d02d0fadaccf9878d01a1960fa77a028328f0eb33dcfbc147b"]["fpga_sha256"],
+           "the real untested list: 705E141.dat 1.41, by SHA-256, the same FPGA.BIN as 1.40")
+        ok(sorted(S.UNTESTED_PACKAGES) == sorted([J140, E141]), "untested: 705J140.dat 1.40 and 705E141.dat 1.41 only")
+        ok(E141 not in S.AUX_OMITTED_PACKAGES and E141 not in S.KNOWN_PACKAGES, "705E141.dat: has aux parts, not tested")
+        efake = fake_package(region="E", seed=3, fpga=fpga)
+        epkg = write(root / "pkgs/705E141.dat", efake.data)
+        esha = hashlib.sha256(efake.data).hexdigest()
+        euntested = {esha: dict(name="705E141.dat", region="E", version="1.41", size=len(efake.data),
+                                fpga_sha256=hashlib.sha256(fpga).hexdigest(), fpga_size=len(fpga))}
+        S.MAIN_SIZE = MAIN
+        S.STOCK_BOOTSTRAP_MD5 = hashlib.md5(bytes(efake.body[:S.BOOT])).hexdigest()
+        try:
+            S.check_package(epkg, tools, known=known, untested=euntested)
+            ok(False, "E 1.41 without --untested: refused")
+        except S.SetupError as e:
+            ok("--untested" in str(e) and "705E141.dat" in str(e) and "1.41" in str(e)
+               and "checked on a computer, not yet installed on a radio with ShackBox" in str(e),
+               "E 1.41 refused, names the package and the flag, says why: %s" % e)
+        _, einfo = S.check_package(epkg, tools, untested_ok=True, known=known, untested=euntested)
+        ok(einfo["name"] == "705E141.dat" and einfo["version"] == "1.41" and einfo["region"] == "E"
+           and einfo["tested"] is False, "E 1.41 with --untested: accepted as untested: %s" % einfo)
+        _, einfo2 = S.check_package(epkg, tools, japanese_untested=True, known=known, untested=euntested)
+        ok(einfo2 == einfo, "E 1.41 with the old name --japanese-untested: the same")
+        other = fake_package(region="E", seed=4, fpga=fpga)
+        opkg = write(root / "pkgs/other/705E141.dat", other.data)
+        for what, kw in [("--untested", dict(untested_ok=True)), ("--japanese-untested", dict(japanese_untested=True))]:
+            try:
+                S.check_package(opkg, tools, known=known, untested=euntested, **kw)
+                ok(False, "an unknown E package with %s: refused" % what)
+            except S.SetupError as e:
+                ok("not a package version ShackBox setup knows" in str(e),
+                   "an unknown E package, even named 705E141.dat, with %s: refused: %s" % (what, e))
+        try:
+            S.check_package(epkg, tools, untested_ok=True, known=known)
+            ok(False, "a made-up E 1.41 not on the real list: refused even with the flag")
+        except S.SetupError as e:
+            ok("not a package version" in str(e) and "705E141.dat (SHA-256 707d40103806f15d..., untested)" in str(e),
+               "a made-up E 1.41 not on the real list: refused, the list named: %s" % e)
+        try:
+            S.check_package(epkg, tools, untested_ok=True, known=known,
+                            untested={esha: dict(euntested[esha], region="J")})
+            ok(False, "an E package listed as another region: refused")
+        except S.SetupError as e:
+            ok("not a package version" in str(e), "an E package listed as another region: refused")
+
+        # a whole E 1.41 run, as --untested runs it
+        def erunner(package, hook_path, out, tools_):
+            write(out, apply_hook(efake, Path(hook_path).read_bytes()))
+            return "%s: hook %d bytes" % (out, Path(hook_path).stat().st_size)
+        saved_lists = S.UNTESTED_PACKAGES, S.AUX_OMITTED_PACKAGES
+        S.UNTESTED_PACKAGES = euntested
+        ecard = root / "ecard"
+        ecard.mkdir()
+        status, out, _ = go(args(package=str(epkg), card=str(ecard)), runner_=erunner)
+        ok(status == 2 and "--untested" in out and not any(ecard.iterdir()),
+           "an E 1.41 run without the flag: refused, nothing written")
+        status, out, _ = go(args(package=str(epkg), card=str(ecard), untested=True), runner_=erunner)
+        eic = ecard / "IC-705"
+        ok(status == 0 and (eic / "Firmware/705E141.dat").read_bytes() == efake.data
+           and (eic / "FPGA.BIN").read_bytes() == fpga
+           and S.check_hook_package(efake.data, (eic / "Firmware/705SDB40.dat").read_bytes(), hook, tools) == [],
+           "an E 1.41 run with the flag: done, 705E141.dat and 705SDB40.dat on the card (%s) %s" % (status, out[-300:]))
+        ok("705E141.dat, version 1.41 (E): NOT TESTED" in out
+           and "checked on a computer, not yet installed on a radio with ShackBox" in out
+           and "SHA-256 as expected" in out and "REMEMBER: 705E141.dat" in out,
+           "an E 1.41 run: said to be untested, FPGA.BIN hash checked: %s" % out)
+        S.UNTESTED_PACKAGES, S.AUX_OMITTED_PACKAGES = saved_lists
+        S.MAIN_SIZE = saved_main
+        S.STOCK_BOOTSTRAP_MD5 = stock
+        for argv in (["--untested"], ["--japanese-untested"]):
+            ok(S.parse_args(argv).untested is True, "%s: sets untested" % argv[0])
+        ok(S.parse_args([]).untested is False, "no flag: untested is off")
 
         # ---- FPGA.BIN
         f, tag = S.make_fpga(fake.data, info, tools)
