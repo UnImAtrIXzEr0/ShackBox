@@ -95,7 +95,7 @@ These stay in `\IC-705`, read and written as before:
   last thing wanted when something went wrong. Phase 2 can move it, with
   `BOOT.BIN`;
 - the files you edit on a PC: `MEMORY.CSV`, `MPAD.CSV`, `DTMF.CSV`,
-  `HOME.CSV`, `RPT.CSV`, `DMM.TXT`, `LAYOUT.JSN`, `LANG.TXT`
+  `HOME.CSV`, `RPT.CSV`, `DMM.TXT`, `LAYOUT.JSN`, `LANG.TXT` and its font `LANG.FNT`
   (`docs/LANGUAGES.md`), `CHIRP.CSV` (`docs/CHIRP.md`), `SCANNER.CSV` and the heard log `SCANLOG.CSV`, `SCANLOG1.CSV` (`docs/SCANNER.md`), `SAT\TLE.TXT` and `SATS.TXT`, and `CALLLOG.BIN`,
   `IDS.BIN`. `MEMORY.CSV`, `MPAD.CSV`,
   `DTMF.CSV` and `CALLLOG.BIN` are also written by the radio: read new,

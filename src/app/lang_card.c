@@ -1,10 +1,11 @@
-/* The card's translation file: see lang_card.h */
+/* The card's translation file and its font: see lang_card.h */
 #include "FreeRTOS.h"
 #include "errors.h"
 #include "fat.h"
 #include "heap_room.h"
 #include "lang.h"
 #include "lang_card.h"
+#include "lang_font.h"
 #include "lib.h"
 #include "log.h"
 #include "remote.h"
@@ -15,9 +16,13 @@
 
 #define CHUNK 4                         /* sectors read at a time */
 
-/* the file at @cluster, @size bytes, fed to @l; 0, or -1 with why in @why */
-static int feed_file(struct lang_load *l, uint32_t cluster, uint32_t size, uint32_t *lba, int max,
-                     uint8_t *buf, char *why, int why_n)
+/* what a file's bytes are given to: @n bytes from offset @pos */
+typedef void (*feed_fn)(void *ctx, uint32_t pos, const uint8_t *data, uint32_t n);
+
+/* the file at @cluster, @size bytes, given to @fn in turn; 0, or -1 with
+ * why in @why */
+static int read_file(uint32_t cluster, uint32_t size, uint32_t *lba, int max, uint8_t *buf, feed_fn fn,
+                     void *ctx, char *why, int why_n)
 {
     uint32_t spc, s = 0, sectors = (size + 511) / 512;
     int k = fat_map(cluster, size, lba, max, &spc);
@@ -37,18 +42,113 @@ static int feed_file(struct lang_load *l, uint32_t cluster, uint32_t size, uint3
             return -1;
         }
         bytes = s * 512 + n * 512 <= size ? n * 512 : size - s * 512;
-        lang_feed(l, buf, bytes);
+        fn(ctx, s * 512, buf, bytes);
         s += n;
     }
     return 0;
 }
 
+static void to_lang(void *ctx, uint32_t pos, const uint8_t *data, uint32_t n)
+{
+    (void)pos;
+    lang_feed(ctx, data, n);
+}
+
+static int feed_file(struct lang_load *l, uint32_t cluster, uint32_t size, uint32_t *lba, int max,
+                     uint8_t *buf, char *why, int why_n)
+{
+    return read_file(cluster, size, lba, max, buf, to_lang, l, why, why_n);
+}
+
+/* ------------------------------------------------------------ the font */
+
+struct font_read {
+    const struct lfont_file *f;
+    void **mem;
+    uint32_t got;                       /* bytes of the header in head[] */
+    uint8_t head[LFONT_HEAD(LFONT_FACES)];
+};
+
+static void to_head(void *ctx, uint32_t pos, const uint8_t *data, uint32_t n)
+{
+    struct font_read *r = ctx;
+
+    for (; n && pos < sizeof r->head; n--)
+        r->head[pos++] = *data++;
+    if (pos > r->got)
+        r->got = pos;
+}
+
+static void to_font(void *ctx, uint32_t pos, const uint8_t *data, uint32_t n)
+{
+    struct font_read *r = ctx;
+
+    lfont_feed(r->f, r->mem, pos, data, n);
+}
+
+/* The card's font (LANG_FONT_NAME, ui/lang_font.h), for a translation with
+ * characters the built-in fonts lack: read into the heap, a block a size,
+ * and made the built-in fonts' fallback, kept for good. 0, or -1: nothing
+ * kept, why in @why. @buf: CHUNK sectors, borrowed. */
+static int font_load(uint8_t *buf, char *why, int why_n)
+{
+    static struct lfont_file f;         /* (100 bytes, off the task's stack) */
+    struct font_read r = { .f = &f };
+    void *mem[LFONT_FACES] = { 0 };
+    uint32_t cluster, size, *lba = 0, total = 0;
+    int max, ok = -1;
+
+    if (fat_find_in(ic705_dir, LANG_FONT_NAME, 0, &cluster, &size)) {
+        format(why, why_n, "not on the card");
+        return -1;
+    }
+    if (size > LFONT_MAX) {
+        format(why, why_n, "%lu bytes (at most %d)", (unsigned long)size, LFONT_MAX);
+        return -1;
+    }
+    max = (int)((size + 511) / 512) + 1;
+    if (!heap_room((size_t)max * 4) || !(lba = pvPortMalloc((size_t)max * 4))) {
+        format(why, why_n, "no room in the heap to read it");
+        return -1;
+    }
+    /* the header: in the first sector (LFONT_HEAD(LFONT_FACES) bytes) */
+    if (read_file(cluster, size < 512 ? size : 512, lba, max, buf, to_head, &r, why, why_n) ||
+        lfont_head(&f, r.head, r.got, size, why, why_n))
+        goto out;
+    for (int i = 0; i < f.faces; i++) {
+        if (!heap_room(f.face[i].mem) || !(mem[i] = pvPortMalloc(f.face[i].mem))) {
+            format(why, why_n, "no room in the heap for its %d sizes", f.faces);
+            goto out;
+        }
+        total += f.face[i].mem;
+    }
+    r.mem = mem;
+    if (read_file(cluster, size, lba, max, buf, to_font, &r, why, why_n))
+        goto out;
+    for (int i = 0; i < f.faces; i++)
+        if (lfont_make(&f.face[i], mem[i], why, why_n))
+            goto out;
+    lfont_attach(mem, &f);
+    LOGI("%s: %d sizes, %d to %d px, %lu bytes", LANG_FONT_NAME, f.faces, f.face[0].px,
+         f.face[f.faces - 1].px, (unsigned long)total);
+    ok = 0;
+out:
+    if (ok)
+        for (int i = 0; i < LFONT_FACES; i++)
+            vPortFree(mem[i]);
+    vPortFree(lba);
+    return ok;
+}
+
+/* ------------------------------------------------------------ the words */
+
 /* the file counted, then read into memory of the size it needs, taken
  * from the heap (kept for good if used): the strings used, or -1 (said
- * in the log) */
+ * in the log). A translation with characters the built-in fonts lack has
+ * its font read between the two; without it, English. */
 static int read_in(struct lang_load *l, uint32_t cluster, uint32_t size, uint32_t *lba, int max, uint8_t *buf)
 {
-    char why[48] = "";
+    char why[64] = "";
     uint32_t need;
     void *mem;
     int r = -1;
@@ -69,6 +169,15 @@ static int read_in(struct lang_load *l, uint32_t cluster, uint32_t size, uint32_
              (unsigned long)need);
         return -1;
     }
+    /* its letters before its words, so they never show as gaps. Once
+     * attached the font is kept, even if the reading below fails (a card
+     * error): the gui task may be drawing with it. */
+    if (l->beyond && font_load(buf, why, sizeof why)) {
+        LOGW(LANG_CARD_NAME ": its letters need " LANG_FONT_NAME ": %s: not used, English shown", why);
+        vPortFree(mem);
+        return -1;
+    }
+    why[0] = 0;
     if (lang_begin(l, mem, need) || feed_file(l, cluster, size, lba, max, buf, why, sizeof why) ||
         (r = lang_end(l)) < 0) {
         LOGW(LANG_CARD_NAME ": %s: not used, English shown", why[0] ? why : l->why);

@@ -49,6 +49,7 @@
 #define IDS_FILE        "IDS.BIN"       /* ids.c: the DMR ID database, read only */
 #define LAYOUT_FILE     "LAYOUT.JSN"    /* ui_cmd.c: the main screen's layout, read only */
 #define LANG_CARD_NAME  "LANG.TXT"      /* lang_card.c: the screen's words in another language, read only */
+#define LANG_FONT_NAME  "LANG.FNT"      /* lang_card.c: the letters LANG.TXT needs (ui/lang_font.h), read only */
 #define SDP_SAT_DIR     "SAT"           /* sat_trk.c, read only: */
 #define SDP_SAT_TLE     "TLE.TXT"
 #define SDP_SAT_SATS    "SATS.TXT"

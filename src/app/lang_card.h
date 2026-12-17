@@ -10,6 +10,14 @@
  * and a W line. About 3 KB more is borrowed while it reads, and given
  * back.
  *
+ * Its letters: a translation with characters the built-in fonts lack
+ * (lang.h lang_builtin) is used only with its font, \IC-705\LANG.FNT
+ * (LANG_FONT_NAME, ui/lang_font.h), read between the counting and the
+ * reading into heap memory, a block a size, and made the built-in fonts'
+ * fallback, kept for good. No font, or one that is bad, too big or finds
+ * no room: English, nothing kept, one W line. A plain translation reads
+ * no font.
+ *
  * The file's place: \IC-705\LANG.TXT for now, its name LANG_CARD_NAME in
  * fs/sd_paths.h with the card's other names; one language on the card.
  * To become \SHACKBOX\LANG\<code>.TXT with a choice in SET. */
