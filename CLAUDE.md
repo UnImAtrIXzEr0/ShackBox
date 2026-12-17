@@ -468,6 +468,15 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
 
 ## Ideas list (after transmit is solid)
 
+- Fix: the AF knob does nothing on MENU / SET / QUICK pages (found by Bruce
+  on the radio, 2026-12-16, beta.1): no volume change and no AF GAIN bar;
+  RF GAIN / SQL opened on a push but could not be turned. Cause:
+  menu_ui_input() swallowed every dial it did not use. Fixed on branch
+  af-knob (4426d81, test_menu_nav routing check that fails without it,
+  simulator before/after shots); merging into beta2. Loaded on Bruce's
+  radio over USB 2026-12-16 21:0x (card-afknob, APP 19a70e0d); radio retest
+  by Bruce pending.
+
 - Fix: the log is lost at a battery pull (added 2026-12-16, Bruce; do
   first, it is what will pin down the lockup bug below). Today the log
   (src/lib/log.c) is a 32 KiB ring in RAM: it survives a crash and a warm
