@@ -35,6 +35,7 @@ static void vPortGetHeapStats(HeapStats_t *s)
 }
 
 #include "../fs/fat.c"
+#include "fat_fail.h"
 #include "eebackup.c"
 
 struct gps_state gps;
@@ -338,11 +339,19 @@ int main(void)
     reads = 0;
     CHECK_EQ(eebackup_poll(), 0);
     CHECK_EQ(reads, 0);
-    /* a week on: each chip read once and compared */
+    /* a week on: each chip read once and compared; EECHECK.TXT written
+     * over it with a card error as its old cluster is given back: written,
+     * so not "not written", the W line instead */
     reboot();
     set_date(2027, 2, 8);
     reads = 0;
+    CHECK(fail_freeing(ic705_dir, "EECHECK.TXT"));
+    host_text_clear();
     CHECK_EQ(eebackup_poll(), 0);
+    CHECK(host_card_failed());
+    CHECK(!host_text_has("not written"));
+    CHECK(host_text_has("old space not freed; run a disk check"));
+    host_card_fail_after(0, 0);
     CHECK_EQ(reads, 2 * CHIP_SIZE / STRIPE);
     CHECK_EQ(entry_date("EECHECK TXT"), (2027 - 1980) << 9 | 2 << 5 | 8);
     CHECK_EQ(heap_used, 0);
