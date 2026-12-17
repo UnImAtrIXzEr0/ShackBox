@@ -7,6 +7,7 @@
 #include "ft8_rx.h"
 #include "lanes.h"
 #include "menu_ui.h"
+#include "page_mem.h"
 #include "popup.h"
 #include "radio.h"
 #include "radio_ui.h"
@@ -33,7 +34,11 @@
 #define LAB_H   13                      /* a row of calls; two of them */
 #define RGB565(r, g, b) (uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
 
-static uint16_t wf_px[WF_H * WF_W];
+#define WF_BYTES (WF_H * WF_W * sizeof(uint16_t))
+
+/* the waterfall's pixels, from the heap while the page is open (page_mem.h);
+ * 0 closed, or refused (the page goes on without them: a note in their place) */
+static uint16_t *wf_px;
 static uint16_t palette[256];
 
 /* the WSPR dial frequencies, USB, one a band (the band keys' ranges pick) */
@@ -181,7 +186,9 @@ static void waterfall_row(void)
         sum += db[k];
     sum /= BINS - 2;                    /* this row's mean: the floor follows it slowly */
     f.floor10 = f.floor10 ? f.floor10 + (sum - f.floor10) / 8 : sum;
-    memmove(wf_px + WF_W, wf_px, sizeof wf_px - WF_W * sizeof wf_px[0]);
+    if (!wf_px)
+        return;
+    memmove(wf_px + WF_W, wf_px, WF_BYTES - WF_W * sizeof wf_px[0]);
     for (int k = 0; k < BINS; k++) {
         int v = (db[k] - f.floor10 + 30) * 255 / 300;  /* 3 dB under the floor to 27 over */
         uint16_t c = palette[v < 0 ? 0 : v > 255 ? 255 : v];
@@ -274,7 +281,8 @@ void wspr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     f.lab_slot = 0xFFFFFFFFu;
     if (!palette[255])
         make_palette();
-    memset(wf_px, 0, sizeof wf_px);
+    if (!wf_px)
+        wf_px = page_mem_take(WF_BYTES, "WSPR waterfall");
     /* the frequency on the title's line, as FT8's */
     f.freq = ui_text(root, &ui_font_bold_16, UI_FG, "");
     lv_obj_set_pos(f.freq, 8, 2);
@@ -282,8 +290,14 @@ void wspr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_pos(f.mode, 92, 2);
     f.view = ui_text(root, &ui_font_bold_16, UI_VIOLET, "");   /* "MarsChat" in that view */
     lv_obj_set_pos(f.view, 136, 2);
-    f.wf = lv_canvas_create(root);
-    lv_canvas_set_buffer(f.wf, wf_px, WF_W, WF_H, LV_COLOR_FORMAT_RGB565);
+    if (wf_px) {
+        memset(wf_px, 0, WF_BYTES);
+        f.wf = lv_canvas_create(root);
+        lv_canvas_set_buffer(f.wf, wf_px, WF_W, WF_H, LV_COLOR_FORMAT_RGB565);
+    } else {                            /* the place kept: the calls over it */
+        f.wf = ui_box(root, 0, 0, WF_W, WF_H);
+        lv_obj_center(ui_text(f.wf, &ui_font_semi_12, UI_RED, "Not enough memory for the waterfall"));
+    }
     lv_obj_set_pos(f.wf, WF_X, top + 2);
     for (int i = 0; i < 4; i++) {       /* under it, each at its place: 0, 1, 2, 3 kHz */
         int x = WF_X + i * WF_W / 3, lw = lv_text_get_width(scale[i], strlen(scale[i]), &ui_font_semi_12, 0);
@@ -592,4 +606,6 @@ void wspr_ui_closed(void)
 {
     f.root = 0;
     wspr_rx_on(0);
+    vPortFree(wf_px);                   /* the canvas, gone with the root, no longer draws it */
+    wf_px = 0;
 }
