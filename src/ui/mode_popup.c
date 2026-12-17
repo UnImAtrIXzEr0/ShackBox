@@ -45,7 +45,7 @@ static struct {
 static int nmd, nfil, md_cur = -1, fil_cur = -1;
 /* the presets row and the SHAPE tile: the caller's (0 none) */
 static const struct ui_filter_more *more;
-static lv_obj_t *pre[UI_FILTER_PRESETS], *shape_tile, *shape_value;
+static lv_obj_t *pre[UI_FILTER_PRESETS], *shape_tile, *shape_value, *shape_caption;
 static int npre;
 static const struct ui_mode_item *md_items;     /* all the modes (the caller's) */
 static int md_all, page, ntabs;                 /* their number; the page shown; tabs (0: one page) */
@@ -63,7 +63,7 @@ static void closed(void)
     md_cur = fil_cur = -1;
     md_card = tab[0] = tab[1] = 0;
     more = 0;
-    shape_tile = shape_value = 0;
+    shape_tile = shape_value = shape_caption = 0;
 }
 
 /* "2.4k", "500"; 0 "-" */
@@ -138,6 +138,7 @@ static void show_shape(int shape)
     enable_tile(shape_tile, en);
     lv_label_set_text(shape_value, shape ? "SOFT" : "SHARP");
     lv_obj_set_style_text_color(shape_value, ui_c(!en ? UI_FAINT : UI_FG), 0);
+    lv_obj_set_style_text_color(shape_caption, ui_c(!en ? UI_FAINT : shape ? 0xC8E4FF : UI_DIM), 0);
 }
 
 /* the widest filter shown: their passbands are drawn relative to it */
@@ -380,11 +381,10 @@ void ui_filter_popup_open(const char *title, const struct ui_filter_item *f, int
 
     /* the SHAPE tile right of the filters */
     if (more->shape >= 0) {
-        lv_obj_t *l;
 
         shape_tile = tile(card, SHAPE_X, 30, SHAPE_W, 80, SHAPE_VALUE);
-        l = ui_text(shape_tile, &ui_font_semi_12, UI_DIM, "SHAPE");
-        lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 10);
+        shape_caption = ui_text(shape_tile, &ui_font_semi_12, UI_DIM, "SHAPE");
+        lv_obj_align(shape_caption, LV_ALIGN_TOP_MID, 0, 10);
         shape_value = ui_text(shape_tile, &ui_font_bold_16, UI_FG, "");
         lv_obj_align(shape_value, LV_ALIGN_CENTER, 0, 8);
         show_shape(more->shape);
