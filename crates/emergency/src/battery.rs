@@ -37,15 +37,19 @@ pub struct BatteryConfig {
     pub rise_permille: u16,
 }
 
+impl BatteryConfig {
+    pub const DEFAULT: BatteryConfig = BatteryConfig {
+        window_s: 7200,
+        min_span_s: 900,
+        min_samples: 6,
+        min_drop_permille: 20,
+        rise_permille: 30,
+    };
+}
+
 impl Default for BatteryConfig {
     fn default() -> Self {
-        BatteryConfig {
-            window_s: 7200,
-            min_span_s: 900,
-            min_samples: 6,
-            min_drop_permille: 20,
-            rise_permille: 30,
-        }
+        Self::DEFAULT
     }
 }
 
@@ -75,7 +79,7 @@ pub struct Estimator {
 }
 
 impl Estimator {
-    pub fn new(cfg: BatteryConfig) -> Self {
+    pub const fn new(cfg: BatteryConfig) -> Self {
         Estimator {
             cfg,
             t: [0; SLOTS],

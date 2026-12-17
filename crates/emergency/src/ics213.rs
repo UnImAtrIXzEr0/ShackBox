@@ -26,6 +26,11 @@ pub struct Person {
 }
 
 impl Person {
+    pub const EMPTY: Person = Person {
+        name: Text::new(),
+        position: Text::new(),
+    };
+
     pub fn is_empty(&self) -> bool {
         self.name.is_empty() && self.position.is_empty()
     }
@@ -126,6 +131,22 @@ fn valid_hhmm(t: u16) -> bool {
 }
 
 impl Ics213 {
+    /// An empty form (also `Default`), usable in a `static`.
+    pub const EMPTY: Ics213 = Ics213 {
+        incident: Text::new(),
+        to: Person::EMPTY,
+        from: Person::EMPTY,
+        subject: Text::new(),
+        date: 0,
+        time: 0,
+        message: Text::new(),
+        approved_by: Person::EMPTY,
+        reply: Text::new(),
+        replied_by: Person::EMPTY,
+        reply_date: 0,
+        reply_time: 0,
+    };
+
     /// The first problem, block by block.
     pub fn validate(&self) -> Result<(), FormError> {
         let err = |block, problem| Err(FormError { block, problem });

@@ -45,15 +45,21 @@ pub struct PressConfig {
     pub debounce_ms: u32,
 }
 
+impl PressConfig {
+    /// 5 presses in 3 s, each at most 400 ms, gaps at most 800 ms, 15 ms
+    /// of bounce.
+    pub const DEFAULT: PressConfig = PressConfig {
+        presses: 5,
+        window_ms: 3000,
+        max_press_ms: 400,
+        max_gap_ms: 800,
+        debounce_ms: 15,
+    };
+}
+
 impl Default for PressConfig {
     fn default() -> Self {
-        PressConfig {
-            presses: 5,
-            window_ms: 3000,
-            max_press_ms: 400,
-            max_gap_ms: 800,
-            debounce_ms: 15,
-        }
+        Self::DEFAULT
     }
 }
 
@@ -191,12 +197,17 @@ pub struct ConfirmConfig {
     pub arm_ms: u32,
 }
 
+impl ConfirmConfig {
+    /// Cancel after 10 s; ignore a confirm in the first 1 s.
+    pub const DEFAULT: ConfirmConfig = ConfirmConfig {
+        timeout_ms: 10_000,
+        arm_ms: 1_000,
+    };
+}
+
 impl Default for ConfirmConfig {
     fn default() -> Self {
-        ConfirmConfig {
-            timeout_ms: 10_000,
-            arm_ms: 1_000,
-        }
+        Self::DEFAULT
     }
 }
 
@@ -278,6 +289,23 @@ pub struct Emergency {
 }
 
 impl Emergency {
+    /// With [`PressConfig::DEFAULT`] and [`ConfirmConfig::DEFAULT`] (both
+    /// pass their checks: see the tests). Usable in a `static`.
+    pub const DEFAULT: Emergency = Emergency {
+        det: PressDetector {
+            cfg: PressConfig::DEFAULT,
+            down: false,
+            down_at: 0,
+            last_edge: None,
+            last_up: 0,
+            starts: [0; MAX_PRESSES],
+            count: 0,
+        },
+        ccfg: ConfirmConfig::DEFAULT,
+        state: State::Normal,
+        asked_at: 0,
+    };
+
     pub fn new(press: PressConfig, confirm: ConfirmConfig) -> Result<Self, ConfigError> {
         confirm.validate()?;
         Ok(Emergency {
@@ -515,6 +543,13 @@ mod tests {
             fired = press(&mut d, start.wrapping_add(i * 300), 100);
         }
         assert!(fired);
+    }
+
+    #[test]
+    fn defaults_pass_their_checks() {
+        assert_eq!(PressConfig::DEFAULT.validate(), Ok(()));
+        assert_eq!(ConfirmConfig::DEFAULT.validate(), Ok(()));
+        assert_eq!(Emergency::DEFAULT.state(), State::Normal);
     }
 
     #[test]
