@@ -282,6 +282,7 @@ static library for the radio's Cortex-A9.
 | `cw` | Morse keyer (WPM, Farnsworth, weight, PTT hold) and adaptive decoder | **PC-TESTED** |
 | `rtty` | ITA2 Baudot, FSK decoder and modulator | **PC-TESTED** |
 | `navtex` | NAVTEX receive (SITOR-B: CCIR 476 FEC, 100 baud, 170 Hz shift): demodulator with AFC, DX/RX time-diversity repair, phasing sync, ZCZC/NNNN messages, repeat list, station/kind filter | **PC-TESTED** on synthetic audio only, **RX ONLY** |
+| `acars` | ACARS receive (VHF airband, 2400 bit/s MSK on AM): demodulator, block fields, parity, BCS (confirmed on a real recording), multi-block joining, positions (scaling unconfirmed); see [ACARS receive](#acars-receive-library-only) | **PC-TESTED** on one real recording and synthetic audio, **RX ONLY** |
 | `aprs` | AFSK 1200 modem, HDLC, AX.25, APRS parsing, station table, SmartBeaconing, digipeater, radar and map geometry, web-map JSON | **PC-TESTED** |
 | `ax25link`, `bbs` | AX.25 connected mode (several links at once, modulo 128 optional) and the personal mailbox | **PC-TESTED** |
 | `hell` | Feld Hell, FM Hell (FSK), full-resolution Hell receive | **PC-TESTED** |
@@ -294,6 +295,50 @@ static library for the radio's Cortex-A9.
 | `mapfile`, `tools/mapbake` | Street maps baked from OpenStreetMap for the SD card, and their reader | **PC-TESTED**; see [docs/MAP_FORMAT.md](docs/MAP_FORMAT.md) |
 | `web/` | A Wi-Fi map page (radar and baked map) | **PC-TESTED** in a headless browser with mock data |
 
+
+### ACARS receive (library only)
+
+`crates/acars` decodes plain-old VHF ACARS, the short text messages aircraft
+and ground stations exchange on the airband (131.550 MHz worldwide, 131.725
+Europe, 130.025 / 129.125 / 130.450 / 131.125 US and others): 2400 bit/s MSK
+on AM, so it works from the radio's AM receive audio (12 kHz). **Receive
+only**: nothing here transmits. C interface: `shackbox_acars.h`
+(`sbx_acars_*`). There is no radio page yet.
+
+What it does: MSK demodulator (our own: 1800 Hz mixer, one-bit differential
+detector, clock loop, a sync search on all five sample phases, either
+polarity), the block fields (mode, registration, ack, label, block id,
+text), odd-parity check per character, the block check (BCS), joining of
+multi-block (ETB) messages when the block ids follow, drop of resent blocks,
+flight id and message number of downlinks, and positions in labels H1 and 20.
+
+- **The BCS is confirmed** on a real recording (Wikimedia Commons
+  `Acars_sample.ogg`, public domain): CRC-16 with the reflected polynomial
+  0x8408, start 0 (CRC-16/KERMIT), over Mode..ETX with the parity bits, low
+  byte first. That recording decodes to B-18722, flight CI5118, label B9,
+  with a good BCS and no parity errors. A message that fails the BCS is given
+  marked failed, never as good.
+- **Positions are unconfirmed**: `POSN43312W123174` is read as thousandths
+  of a degree (43.312, -123.174) as the public notes do; it could be degrees
+  and tenths of minutes. The raw text is kept next to it.
+- **Tested** (PC, `cargo test -p acars`): the one real recording (an
+  `#[ignore]`d test, file not in the repository), and synthetic audio from a
+  test-only transmitter: clean, tones off by up to 50 Hz, bit clock off by
+  0.5%, through an AM carrier and envelope detector, two messages back to
+  back, a bad parity character, a bad BCS, multi-block messages, noise alone
+  (no messages), and fuzzed bits and audio. With white noise, every block of
+  a 20-block run decodes at 11 dB SNR in 3 kHz, 16 of 20 at 10 dB, 9 of 20
+  at 9 dB, none at 6 dB.
+- **Not tested**: on the radio, the firmware hook, real airband reception
+  (only the one recording), real multi-block messages (the block id order
+  is our assumption), uplinks.
+
+**The law.** Listening to ACARS is allowed in the US (18 U.S.C.
+2511(2)(g)(ii)(IV)), but in the UK it is an offence under the Wireless
+Telegraphy Act 2006 s.48, in Germany receiving addressed traffic is not
+permitted (TDDDG s.5), and in Japan divulging or using what is heard is
+forbidden (Radio Act art. 59). Other countries have their own rules. Check
+yours before using this; it is not legal advice.
 [docs/FEATURES.md](docs/FEATURES.md) lists features asked for and their state.
 
 ### Tools and testing
@@ -488,6 +533,10 @@ renamed `libshackbox_modes.a` and `sbx_` symbols is pending.
   until you load them on purpose. They send station ID. See
   [docs/PART97.md](docs/PART97.md) (a reading of the rule text, not legal
   advice).
+- **ACARS (airband) receive** is not legal everywhere: allowed in the US, an
+  offence in the UK (WTA 2006 s.48), not permitted in Germany, and in Japan
+  what is heard may not be divulged or used. See
+  [ACARS receive](#acars-receive-library-only).
 - **DTMF home automation** receives only, but your handheld sends the digits
   in the clear; identify as your licence requires and never use it for
   anything that must be secure.

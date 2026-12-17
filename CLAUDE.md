@@ -493,13 +493,44 @@ or CLAUDE.md (no conflicts with this session). Started 2026-12-17:
   sstv crate; then `cloud/contest`: Cabrillo export, contest and Field Day
   scoring in the logbook crate.
 Each branch ends with docs/cloud/<branch>.md: what was built, what was
-tested, what was not. Feature freeze for the weekend's transmit tests:
-do NOT merge these into master until after the weekend bench session;
-then this session reviews, merges one at a time, wires them into the
-firmware and moves the items to In progress / Added on the site.
+tested, what was not.
+TIMING (Bruce, 2026-12-17 07:42, changed): he wants these MERGED before
+Friday's transmit tests, and all building stops tonight (feature freeze).
+Cloud sessions: get each branch to a finished, fully tested state and push
+it by 18:00 ET today (23:00 UTC); a half-done item is cut back to what
+passes, or left out and listed as not done, never pushed half-working.
+This (local) session: tonight, before the freeze, review each pushed cloud/*
+branch, run the full tests, and merge them into master one at a time
+(library crates only; wiring into the firmware and the site status can wait
+until after the weekend). Anything not ready by the freeze waits until
+after the weekend bench session.
+KEEP GOING (Bruce, 2026-12-17 07:42): when a cloud session finishes its
+assigned branches, it does not stop: it works through the Ideas list top
+to bottom, taking every item (or the part of an item) that can be built
+and tested on a PC without the radio and without touching firmware/,
+site/ or CLAUDE.md: new or extended library crates, their ffi glue, PC
+tools and docs. Examples: CW skimmer, Olivia, WEFAX, MSK144/JT65/JT9,
+IL2P/FX.25, ACARS decoder, CHIRP/CS-705 CSV import/export, the time-zone
+table for the automatic UTC offset, Emergency/POTA/scanner logic that has
+no radio code. Skip anything already done, In progress on the site, on
+a firmware branch named in this file, or needing the radio. Before
+starting an item, claim it: `git ls-remote --heads origin 'cloud/*'`; if
+nobody has it, push an empty branch cloud/<item> at once so the other
+cloud sessions skip it. One branch per item, same rules and docs/cloud/
+status file. Stop starting new items at 16:00 ET; everything pushed and
+tested by 18:00 ET for tonight's merge. After the weekend, new cloud runs
+pick up where this left off.
 Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
+
+Next beta.2 (2026-12-17, firmware branch beta2-next in WSL
+/root/open705-int6, 64540f4): fat-wb, sd-layout, lang-table, pota, scout,
+log-all, replay, fox and chirp-csv merged, plus a POTA crash fix (an empty
+spot list passed a number to a %s; tools/test_tr_choice.py now checks every
+choice of two table strings used as one format). 206594 checks, 0 failed;
+RAM 174488 B free. Card: C:\open705\card-beta2-int6 (APP d22bb209). Not
+loaded: after Bruce's weekend listen test on card-beta2-next.
 
 - Fix: the console's `log all` gets no answer after the radio has run a
   while (found 2026-12-17 on the radio, beta.2 a6baae2, card-beta2-next;
@@ -781,6 +812,10 @@ Licensing and release:
   between: hotspot mode shows who is talking, scout mode shows band
   openings. The map keeps the last scan with its time on it after
   switching. Add it to shackbox.app once built and tested on the radio.
+  Status (2026-12-17): built on firmware branch scout (MENU > DIGITAL >
+  SCOUT; 120939 checks, 0 failed; NOT on a radio): hops the FT8 dial table
+  160 m-2 m, 1-4 slots a band, per-band summary, CLOCK map squares by band,
+  refuses the hotspot, pauses FT8 in Background, restores on STOP.
 
 - Satellite mode (added 2026-12-16, Bruce's request; already in the README
   roadmap as PLANNED, nothing built). In this order:
@@ -835,6 +870,12 @@ Licensing and release:
   (black box), never their code.
   Writes from the PC never change the transmit switch, power cap or band
   limits.
+  Status (2026-12-17): card phase built on firmware branch chirp-csv
+  (MEMORY > CHIRP: IMPORT with a confirm listing replaced channels and
+  skipped rows, EXPORT with replace confirm; \IC-705\CHIRP.CSV). A memory
+  channel holds only frequency, mode and name, so offsets, tones and D-STAR
+  calls are dropped and reported. NOT tried with a real CHIRP file or on a
+  radio; the stock IC-705 memory CSV still needs a file from the radio.
   Research (2026-12-17): CHIRP does NOT support the IC-705 (its request
   #8431 for a CI-V driver is blocked; a duplicate was rejected 2025-11),
   so this fills a real gap. CHIRP CSV header: Location,Name,Frequency,

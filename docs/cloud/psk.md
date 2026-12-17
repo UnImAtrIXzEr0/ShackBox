@@ -38,10 +38,10 @@ reviews and merges.
 
 ## Tests that ran (all pass)
 
-`cargo test --workspace --release` (92 test binaries, 0 failed),
+`cargo test --workspace --release` (96 test binaries after merging master, 0 failed),
 `cargo clippy --workspace --all-targets` (no warnings),
 `cargo build --release -p shackbox-ffi --target armv7a-none-eabihf`,
-`make -C crates/shackbox-ffi/c test` (all C host tests, with a clone of
+`make -C crates/shackbox-ffi/c test` (all C host tests including master's test_acars, with a clone of
 Open705 for `modes.h`; `test_psk` passes each mode with a 30 Hz offset).
 
 `crates/psk/tests/psk.rs` (the receiver tests use a test-only
