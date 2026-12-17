@@ -48,10 +48,8 @@ static int read_sector(uint32_t lba)
 
     if (cache_valid && lba == cached)
         return 0;
-    if ((r = write_back())) {
-        cache_valid = 0;
-        return r;
-    }
+    if ((r = write_back()))
+        return r;                       /* the changed sector kept, to be written again */
     r = sd_read(lba, 1, sec);
     cached = lba;
     cache_valid = !r;
@@ -290,6 +288,11 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
  * go to every FAT copy. On FAT32 the FSInfo free count is set to "unknown".
  * A card error after 2 (in 3, or in the FSInfo write) is E_NOTFREED: the
  * new file is there, the old chain (some of it) lost clusters.
+ *
+ * A sector whose write fails (any FAT copy) stays changed in the cache:
+ * it is not read over, and the next write-back writes it again, every
+ * copy. Dropped instead, allocations other calls still count on (a
+ * stream's chain between its parts) would be lost from the FAT.
  */
 static int dirty;                       /* sec[] changed, not yet written */
 static uint32_t hint = 2;               /* where to look for a free cluster */
@@ -301,13 +304,14 @@ static int write_back(void)
 
     if (!dirty)
         return 0;
-    dirty = 0;
     if (cached >= v.fat_lba && cached < v.fat_lba + v.fat_size) {
         for (uint32_t i = 0; i < v.fats && !r; i++)
             r = sd_write(cached + i * v.fat_size, 1, sec);
-        return r;
+    } else {
+        r = sd_write(cached, 1, sec);
     }
-    return sd_write(cached, 1, sec);
+    dirty = r != 0;
+    return r;
 }
 
 static void put16(uint8_t *p, uint32_t x)
@@ -846,6 +850,7 @@ int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint
 
 fail:
     cache_valid = 0;
+    dirty = 0;                          /* the entry, if its write failed: not made */
     free_chain(c);
     write_back();
     return r;
