@@ -304,6 +304,24 @@ static void test_volume(const char *file, const char *mkfs, int kbytes, const ch
     CHECK(host_card_failed());
     CHECK_EQ(fat_find_in(0, "OLD.BIN", 0, &cluster, &size), E_NOFILE);
     host_card_fail_after(0, 0);
+
+    /* no old clusters (a new file, an empty one deleted): on FAT32 the
+     * FSInfo sector is still written after the entry, and an error there
+     * is E_NOTFREED as well, not a failure: the file is there (gone) */
+    CHECK_EQ(fat_delete(0, "F1.DAT"), 0);
+    fail_freeing(0, "NEW.BIN");
+    r = fat_write(0, "NEW.BIN", data, 20, DATE, 0);
+    CHECK_EQ(host_card_failed(), v.fat32);
+    CHECK_EQ(r, v.fat32 ? E_NOTFREED : 0);
+    CHECK(holds("NEW.BIN", 20));
+    host_card_fail_after(0, 0);             /* FAT16: no write after the entry, none failed */
+    CHECK_EQ(fat_write(0, "NEW.BIN", data, 0, DATE, 0), 0);
+    fail_freeing(0, "NEW.BIN");
+    r = fat_delete(0, "NEW.BIN");
+    CHECK_EQ(host_card_failed(), v.fat32);
+    CHECK_EQ(r, v.fat32 ? E_NOTFREED : 0);
+    CHECK_EQ(fat_find_in(0, "NEW.BIN", 0, &cluster, &size), E_NOFILE);
+    host_card_fail_after(0, 0);
 }
 
 int main(void)

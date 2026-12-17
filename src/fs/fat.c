@@ -287,8 +287,8 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
  * Power lost before 2 leaves the old file and some lost clusters; after 2,
  * the new file and perhaps the old chain still marked in use. FAT sectors
  * go to every FAT copy. On FAT32 the FSInfo free count is set to "unknown".
- * A card error in 3 is E_NOTFREED: the new file is there, the old chain
- * (some of it) lost clusters.
+ * A card error after 2 (in 3, or in the FSInfo write) is E_NOTFREED: the
+ * new file is there, the old chain (some of it) lost clusters.
  */
 static int dirty;                       /* sec[] changed, not yet written */
 static uint32_t hint = 2;               /* where to look for a free cluster */
@@ -558,7 +558,7 @@ static int set_entry(uint32_t dir, const char *name, uint32_t first, uint32_t si
     if ((r = write_back()))
         return r;
     if (!old || old == first)
-        return free_count_unknown();
+        return free_count_unknown() ? E_NOTFREED : 0;  /* FAT32: FSInfo */
     return free_chain(old) || free_count_unknown() ? E_NOTFREED : 0;
 
 fail:
@@ -593,7 +593,7 @@ int fat_delete(uint32_t dir, const char *name)
     if ((r = write_back()))
         return r;
     if (!first)
-        return free_count_unknown();
+        return free_count_unknown() ? E_NOTFREED : 0;  /* FAT32: FSInfo */
     return free_chain(first) || free_count_unknown() ? E_NOTFREED : 0;
 }
 
