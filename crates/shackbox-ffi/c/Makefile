@@ -3,7 +3,7 @@ OPEN705 ?= ../../../../Open705
 ROOT    := ../../..
 LIB     := $(ROOT)/target/release/libshackbox_modes.a
 
-test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop
+test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_sat
 	./test_host
 	./test_wspr
 	./test_ft8
@@ -12,6 +12,7 @@ test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx 
 	./test_fmhell
 	./test_vara_rx
 	./test_ardop
+	./test_sat
 
 $(LIB):
 	cd $(ROOT) && cargo build --release -p shackbox-ffi
@@ -48,7 +49,11 @@ test_ardop: test_ardop.c ../include/shackbox_ardop.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include -I$(OPEN705)/src/modes \
 		test_ardop.c $(LIB) -lm -lpthread -ldl -o $@
 
+test_sat: test_sat.c ../include/shackbox_sat.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_sat.c $(LIB) -lm -lpthread -ldl -o $@
+
 clean:
-	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop
+	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_sat
 
 .PHONY: test clean $(LIB)

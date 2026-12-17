@@ -304,11 +304,13 @@ pub struct CardFile<'a> {
     lines: core::str::Lines<'a>,
     line_no: u32,
     check_sum: bool,
+    /// A line read ahead that starts the next entry, and its number.
+    pending: Option<(&'a str, u32)>,
 }
 
 impl<'a> CardFile<'a> {
     pub fn new(text: &'a str) -> Self {
-        CardFile { lines: text.lines(), line_no: 0, check_sum: true }
+        CardFile { lines: text.lines(), line_no: 0, check_sum: true, pending: None }
     }
 
     /// Accept sets whose checksums do not match (test data only).
@@ -318,6 +320,10 @@ impl<'a> CardFile<'a> {
     }
 
     fn next_line(&mut self) -> Option<&'a str> {
+        if let Some((l, n)) = self.pending.take() {
+            self.line_no = n;
+            return Some(l);
+        }
         loop {
             let l = self.lines.next()?;
             self.line_no += 1;
@@ -348,12 +354,19 @@ impl<'a> Iterator for CardFile<'a> {
             };
             start = self.line_no;
             if !first.starts_with("1 ") {
+                // Perhaps a name line: let it start the next entry.
+                self.pending = Some((first, self.line_no));
                 return Some(Entry::Err { line: start, error: TleError::LineNumber });
             }
         }
         let Some(second) = self.next_line() else {
             return Some(Entry::Err { line: start, error: TleError::LineNumber });
         };
+        if !second.starts_with("2 ") {
+            // A broken entry: do not let it swallow the next one's lines.
+            self.pending = Some((second, self.line_no));
+            return Some(Entry::Err { line: start, error: TleError::LineNumber });
+        }
         // Lines in the test sets carry extra columns after 69 (times):
         // TLE fields stop at 69, so cut there.
         let cut = |s: &'a str| -> &'a str {

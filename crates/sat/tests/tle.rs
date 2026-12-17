@@ -170,3 +170,20 @@ fn card_file_stray_line_two() {
     assert_eq!(v[0], Entry::Err { line: 1, error: TleError::LineNumber });
     assert!(matches!(v[1], Entry::Ok(_)));
 }
+
+#[test]
+fn a_broken_entry_does_not_swallow_the_next() {
+    // A name with a cut-off line 1, then a good named set; a stray name,
+    // then a good unnamed set.
+    let text = format!("BROKEN\n1 2\nGOOD\n{L1}\n{L2}\nSTRAY\nNAME2\n{L1}\n{L2}\n");
+    let v: Vec<Entry> = CardFile::new(&text).collect();
+    let ok: Vec<&str> = v
+        .iter()
+        .filter_map(|e| match e {
+            Entry::Ok(t) => Some(t.name_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(ok, ["GOOD", "NAME2"], "{v:?}");
+    assert_eq!(v[0], Entry::Err { line: 2, error: TleError::LineNumber });
+}
