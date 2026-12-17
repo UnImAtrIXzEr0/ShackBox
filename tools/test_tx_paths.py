@@ -22,6 +22,7 @@ the code that keys asks it, and that nothing else keys:
   - the console's raw writes (mw, dsp w/dac/f40/f24, tx sub/subcmd) ask
     tx_guard_raw_ok, "go" is USB only, and "tx on" is USB only;
   - the menu rows only set the value;
+  - the receive-only FOX page (app/fox_*) names no transmit entry point;
   - Open705's test FPGA (TXG_TEST_FPGA) refuses every keying after
     Transmit OFF, until allowed on the screen only: not at power-on, not
     kept over tx_guard_init or a new start on it, not while keyed, and
@@ -227,6 +228,21 @@ def main():
            "%s: no transmit path (receive and logging only)" % p.relative_to(root))
     tune = body(files.get(root / "app/pota_tune.c", ""), "pota_tune_to")
     ok("radio_request(hz, mode)" in tune, "pota_tune_to(): tunes by radio_request() only")
+    # -- receive-only pages: MENU > DIGITAL > FOX (the hound's side) names
+    # no transmit entry point at all: no identifier with "tx" or "ptt" in
+    # it (radio_tx_ask, radio_want_tx, tx_guard_*, play_tx_*, ft8_tx_*,
+    # the PTT), and no T/R line or RF DAC
+    for name in ("app/fox_log.c", "app/fox_card.c", "app/fox_ui.c", "app/fox_log.h", "app/fox_card.h",
+                 "app/fox_ui.h"):
+        p = root / name
+        ok(p.exists(), "%s is there" % name)
+        if not p.exists():
+            continue
+        s = strip_comments(p.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it shows
+        bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
+        ok(not bad, "%s (receive only) names transmit: %s" % (name, ", ".join(bad)))
+        ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
 
     # -- Open705's test FPGA: refused until the operator allows it on the screen
     ok(re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF\b.*?:\s*test_fpga\s*&&\s*!test_fpga_ok\s*\?\s*TXG_TEST_FPGA\b",
