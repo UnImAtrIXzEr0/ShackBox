@@ -1,0 +1,18 @@
+[
+  {"spotId": 1, "activator": "N0CALL", "frequency": "14062", "mode": "CW", "reference": "XX-0001",
+   "parkName": null, "spotTime": "2026-12-16T14:40:00", "spotter": "N1CALL", "comments": "made-up fixture",
+   "source": "fixture", "invalid": null, "name": "Example Park One", "locationDesc": "XX-AA",
+   "grid4": null, "grid6": null, "latitude": null, "longitude": null, "count": 2, "expire": 1500},
+  {"spotId": 2, "activator": "N2CALL/P", "frequency": "7255.5", "mode": "SSB", "reference": "XX-0002",
+   "parkName": null, "spotTime": "2026-12-16T14:31:10", "spotter": "N2CALL", "comments": "self spot",
+   "source": "fixture", "invalid": null, "name": "Example Park Two", "locationDesc": "XX-BB",
+   "grid4": null, "grid6": null, "latitude": null, "longitude": null, "count": 1, "expire": 900},
+  {"spotId": 3, "activator": "N3CALL", "frequency": "14074", "mode": "FT8", "reference": "XY-10001",
+   "parkName": null, "spotTime": "2026-12-16T13:05:00", "spotter": "N4CALL", "comments": "",
+   "source": "fixture", "invalid": null, "name": "Example Park Three", "locationDesc": "XY-CC",
+   "grid4": null, "grid6": null, "latitude": null, "longitude": null, "count": 5, "expire": 300},
+  {"spotId": 4, "activator": "N5CALL", "frequency": "146520", "mode": "FM", "reference": "XX-0003",
+   "parkName": null, "spotTime": "2026-12-16T14:45:30", "spotter": "N5CALL", "comments": "simplex",
+   "source": "fixture", "invalid": null, "name": "Example Park Four", "locationDesc": "XX-AA",
+   "grid4": null, "grid6": null, "latitude": null, "longitude": null, "count": 1, "expire": 1700}
+]
