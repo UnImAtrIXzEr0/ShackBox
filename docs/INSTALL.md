@@ -88,7 +88,8 @@ steady supply.
 
 ## 0. Back up first
 
-Do this before anything else.
+Do this before anything else. `docs/BACKUP.md` covers backing up and
+restoring in full.
 
 1. **Save your stock settings** the stock way: put a card in the radio,
    MENU > SET > SD Card > Save Setting. Copy the saved file to your
