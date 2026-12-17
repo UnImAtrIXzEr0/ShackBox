@@ -612,9 +612,11 @@ checks, 0 failed; RAM 122280 B free): card C:\open705\card-beta2-int8
 (APP d509d4c1, BOOT ed17de80). 1.41 never installed on a radio yet.
 Then sat-page merged (f2d5653; 209805 checks, 0 failed; RAM 121864 B free):
 card C:\open705\card-beta2-int11 (APP 30dd3808, BOOT ed17de80) is the
-FREEZE build and the one to load. New firmware features after this wait
-for the bench session (Japanese screens and the emergency page are on
-branches ja-lang and emergency-page).
+base for tonight. Bruce (2026-12-17 ~17:00 ET): no freeze after all:
+keep building through the WHOLE list until it is all done; int12 (int11 +
+ja-lang, emergency-page, civ-usb, contest-page and whatever else passes)
+is the build he hopes to test tonight. Merge each branch into beta2-next
+as it passes the full tests; then int13, ... as more finish.
 FREEZE (Bruce, 2026-12-17 ~15:00 ET): not tonight as planned; keep merging,
 then freeze after int10 and the firmware satellite page (branch sat-page).
 Build beta2-next only against the pinned library /root/sbx-pin (0d47b04):
