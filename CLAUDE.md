@@ -940,6 +940,13 @@ Licensing and release:
   The fox side (Bruce agreed): the 705 as the hidden transmitter, a timed
   beacon with the call in CW, behind the transmit switch, power cap and
   watchdog. Add it to shackbox.app once tested on the radio.
+  Status (2026-12-17): hound side built on firmware branch fox (MENU >
+  DIGITAL > FOX; 122039 checks, 0 failed; NOT on a radio). ~1 reading/s
+  (S-meter dB, scope level, GPS, ATT, RF) as coloured dots around you;
+  best guess = strength-weighted centroid of the 8 strongest (can only land
+  where you went: within 60 m in tests); hand bearings with crossings;
+  ATT (HF only so far), RF gain steps; track to \IC-705\FOX\FOXnnnn.CSV;
+  28 KB only while the page is open. Fox (transmit) side not built.
 
 - Instant replay (added 2026-12-16, Bruce's request): always keep the last
   ~30 s of receive audio in a fixed ring buffer (small, fixed size, counted
