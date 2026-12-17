@@ -843,8 +843,13 @@ int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint
         return r;
     if (found)
         return E_UNUSABLE;              /* a file has the name */
-    if ((r = alloc(0, &c)) || (r = write_back()))
+    if ((r = alloc(0, &c)))
         return r;
+    if ((r = write_back())) {           /* the cluster given back in the cache: nothing changed */
+        free_chain(c);                  /* its FAT sector is the cached one: no card access */
+        write_back();
+        return r;
+    }
     cache_valid = 0;                    /* sec[] is the first sector's now, not a cache */
     for (uint32_t i = 1; i < v.spc; i++)
         if ((r = write_run(cluster_lba(c) + i, 1, blank)))
@@ -894,7 +899,9 @@ int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint
 fail:
     cache_valid = 0;
     dirty = 0;                          /* the entry, if its write failed: not made */
-    free_chain(c);
+    if (free_chain(c))                  /* (a failed write-back is kept, written later) */
+        log_write(LOG_WARN, "card", "a new folder's space not freed; "
+                  "run a disk check (chkdsk /f, fsck.fat -a)");
     write_back();
     return r;
 }
