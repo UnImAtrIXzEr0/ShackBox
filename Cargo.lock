@@ -169,6 +169,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "skimmer"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "libm",
+]
+
+[[package]]
 name = "sstv"
 version = "0.1.0"
 dependencies = [
