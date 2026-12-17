@@ -63,6 +63,7 @@
 #include "sdcard.h"
 #include "splash.h"
 #include "sstv_rx.h"
+#include "navtex_rx.h"
 #include "tx_guard.h"
 #include "ui_cmd.h"
 #include "world_feed.h"
@@ -150,6 +151,7 @@ static void card_poll(void)
     pic_poll();
     bbs_card_poll();
     sstv_rx_poll();
+    navtex_rx_poll();
     home_card_poll();
     dmm_poll();
     world_file_poll();

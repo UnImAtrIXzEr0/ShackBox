@@ -96,6 +96,8 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_MYST), SET_MYST);
     CHECK_EQ(menu_nav_back_row(P_DVM), SET_DVM);
     CHECK_EQ(menu_nav_back_row(P_DMM), 10);         /* DIGITAL's DMM row */
+    CHECK_EQ(menu_nav_back_row(P_NAVTEX), 11);      /* ... and NAVTEX's, the last */
+    CHECK_EQ(menu_nav_back(P_NAVTEX), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
     CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
     CHECK_EQ(menu_nav_back_row(P_MEM), -1);         /* to MENU: tiles, no row */

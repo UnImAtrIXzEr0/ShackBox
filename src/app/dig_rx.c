@@ -1,4 +1,4 @@
-/* CW and RTTY receive: see dig_rx.h */
+/* CW, RTTY and NAVTEX receive: see dig_rx.h */
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
@@ -10,6 +10,7 @@
 #include "log.h"
 #include "open705_cw.h"
 #include "open705_rtty.h"
+#include "navtex_rx.h"
 #include "radio.h"
 
 #undef LOG_TAG
@@ -32,10 +33,12 @@ static struct dig_text text;
 static struct {
     int mode, pitch;
     struct dig_rtty_cfg rc;
+    int center;
     uint32_t gen;
 } want;
 static struct dig_rx_status st;
 static int heard;                       /* CW: a character since the start (the WPM means something) */
+static char msg_text[O705_NAVTEX_TEXT_MAX];   /* NAVTEX: a message's text, taken from the decoder */
 static TaskHandle_t task;
 
 void dig_rx_sample(int16_t s)
@@ -58,11 +61,13 @@ static void cw_text(const char *t)
 
 static int audio_bit(int mode)
 {
-    return mode == DIG_CW ? RADIO_AUDIO_CW : mode == DIG_RTTY ? RADIO_AUDIO_RTTY : 0;
+    return mode == DIG_CW ? RADIO_AUDIO_CW : mode == DIG_RTTY ? RADIO_AUDIO_RTTY
+         : mode == DIG_NAVTEX ? RADIO_AUDIO_NAVTEX : 0;
 }
 
-/* the decoder (re)started as asked */
-static void apply(int mode, int pitch, const struct dig_rtty_cfg *rc)
+/* the decoder (re)started as asked; NAVTEX's made afresh when the mode
+ * comes (@fresh), retuned after (keeping its repeats) */
+static void apply(int mode, int pitch, const struct dig_rtty_cfg *rc, int center, int fresh)
 {
     int bad = 0;
 
@@ -79,6 +84,11 @@ static void apply(int mode, int pitch, const struct dig_rtty_cfg *rc)
         if (bad)
             LOGW("RTTY refused: baud %d, mark %d, shift %d", rc->baud, rc->mark_hz, rc->shift_hz);
     }
+    if (mode == DIG_NAVTEX) {
+        bad = (fresh ? o705_navtex_rx_init(DIG_RATE, center) : o705_navtex_rx_retune(center)) != 0;
+        if (bad)
+            LOGW("NAVTEX refused: centre %d Hz", center);
+    }
     taskENTER_CRITICAL();
     st.bad = bad;
     st.wpm = 0;
@@ -92,6 +102,26 @@ static void push(int mode, const int16_t *x, int n)
         o705_cw_rx_samples(x, n);
     else if (mode == DIG_RTTY)
         o705_rtty_rx_push(x, n);
+    else if (mode == DIG_NAVTEX)
+        o705_navtex_rx_push(x, n);
+}
+
+/* NAVTEX's text and finished messages out of the decoder */
+static void navtex_out(int center)
+{
+    struct o705_navtex_msg m;
+    char b[64];
+    int k;
+
+    while ((k = o705_navtex_rx_read(b, sizeof b)) > 0) {
+        taskENTER_CRITICAL();
+        for (int i = 0; i < k; i++)
+            dig_text_put(&text, (unsigned char)b[i]);
+        taskEXIT_CRITICAL();
+    }
+    while (o705_navtex_msg_take(&m, msg_text, sizeof msg_text))
+        navtex_rx_heard(&m, msg_text, radio.mode == RADIO_LSB ? radio.hz - (uint32_t)center
+                                                               : radio.hz + (uint32_t)center);
 }
 
 /* off, and still not wanted: the task ends. Its handle let go first (in
@@ -112,14 +142,14 @@ static int leave(void)
 static void dig_task(void *arg)
 {
     uint32_t gen = 0, r = 0;
-    int mode = DIG_OFF;
+    int mode = DIG_OFF, center = 0;
 
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* the decoders are built hard-float */
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         if (want.gen != gen) {
-            int m, pitch;
+            int m, pitch, fresh;
             struct dig_rtty_cfg rc;
 
             taskENTER_CRITICAL();
@@ -127,7 +157,9 @@ static void dig_task(void *arg)
             m = want.mode;
             pitch = want.pitch;
             rc = want.rc;
+            center = want.center;
             taskEXIT_CRITICAL();
+            fresh = m != mode;
             if (m != mode) {
                 radio_audio_use(audio_bit(mode), 0);
                 if (m != DIG_OFF)
@@ -143,7 +175,7 @@ static void dig_task(void *arg)
             }
             mode = m;
             if (mode != DIG_OFF)
-                apply(mode, pitch, &rc);
+                apply(mode, pitch, &rc, center, fresh);
             else
                 o705_cw_on_text(0);
         }
@@ -175,6 +207,8 @@ static void dig_task(void *arg)
             }
             if (n)
                 push(mode, blk, n);
+            if (mode == DIG_NAVTEX)
+                navtex_out(center);
             if (mode == DIG_RTTY) {
                 char b[64];
                 int k;
@@ -190,8 +224,22 @@ static void dig_task(void *arg)
             st.lost += lost;
             if (mode == DIG_CW)
                 st.wpm = heard ? o705_cw_rx_wpm() : 0;
-            else
+            else if (mode == DIG_RTTY)
                 st.signal = o705_rtty_rx_signal();
+            taskEXIT_CRITICAL();
+            if (mode == DIG_NAVTEX) {
+                struct o705_navtex_counts c;
+                int s = o705_navtex_rx_state(), afc = o705_navtex_rx_afc();
+
+                o705_navtex_rx_counts(&c);
+                taskENTER_CRITICAL();
+                st.navtex = s;
+                st.signal = s & O705_NAVTEX_PHASED;
+                st.afc = afc;
+                st.counts = c;
+                taskEXIT_CRITICAL();
+            }
+            taskENTER_CRITICAL();
             st.stack_free = (uint32_t)uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t);
             taskEXIT_CRITICAL();
         }
@@ -207,7 +255,10 @@ static void ask(int mode, int pitch, const struct dig_rtty_cfg *rc)
 
     taskENTER_CRITICAL();
     want.mode = mode;
-    want.pitch = pitch;
+    if (mode == DIG_NAVTEX)
+        want.center = pitch;
+    else
+        want.pitch = pitch;
     if (rc)
         want.rc = *rc;
     want.gen++;
@@ -236,6 +287,11 @@ void dig_rx_cw(int pitch_hz)
 void dig_rx_rtty(const struct dig_rtty_cfg *c)
 {
     ask(DIG_RTTY, 0, c);
+}
+
+void dig_rx_navtex(int center_hz)
+{
+    ask(DIG_NAVTEX, center_hz, 0);
 }
 
 void dig_rx_off(void)

@@ -23,6 +23,7 @@
 #include "bbs_ui.h"
 #include "hell_ui.h"
 #include "sstv_ui.h"
+#include "navtex_ui.h"
 #include "dmm_ui.h"
 #include "home_ui.h"
 #include "others_ui.h"
@@ -514,6 +515,12 @@ static void build_rtty(void)
 {
     pg.root = frame(0, "RTTY");
     rtty_ui_build(pg.root, BAR_H, go_back);
+}
+
+static void build_navtex(void)
+{
+    pg.root = frame(0, "NAVTEX");
+    navtex_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
 }
 
 static void build_aprs(void)
@@ -1306,6 +1313,10 @@ int menu_ui_input(const struct input_event *e)
         bbs_ui_dial(e->value);          /* MULTI: the pick, or scrolling */
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_NAVTEX) {
+        navtex_ui_dial(e->value);       /* MULTI: the list in MSGS, else the centre */
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_HELL) {
         hell_ui_dial(e->value);         /* MULTI: the tone, 10 Hz a step */
         return 1;
@@ -1336,6 +1347,8 @@ int menu_ui_input(const struct input_event *e)
             ;                           /* the list or the keyboard first */
         else if (pg.at == P_SSTV && sstv_ui_back())
             ;                           /* the saved pictures first */
+        else if (pg.at == P_NAVTEX && navtex_ui_back())
+            ;                           /* the messages or the filter first */
         else if (pg.at == P_HOTSPOT && hotspot_ui_back())
             ;                           /* the keyboard first */
         else if (pg.at == P_PIC && pic_ui_back())
@@ -1409,6 +1422,8 @@ void menu_ui_update(int dv)
             cw_ui_closed();
         if (pg.at == P_RTTY)
             rtty_ui_closed();
+        if (pg.at == P_NAVTEX)
+            navtex_ui_closed();
         if (pg.at == P_APRS)
             aprs_ui_closed();
         if (pg.at == P_WSPR)
@@ -1496,6 +1511,8 @@ void menu_ui_update(int dv)
                 build_cw();
             else if (pg.at == P_RTTY)
                 build_rtty();
+            else if (pg.at == P_NAVTEX)
+                build_navtex();
             else if (pg.at == P_APRS)
                 build_aprs();
             else if (pg.at == P_WSPR)
@@ -1582,6 +1599,8 @@ void menu_ui_update(int dv)
         cw_ui_update();
     if (pg.at == P_RTTY)
         rtty_ui_update();
+    if (pg.at == P_NAVTEX)
+        navtex_ui_update();
     if (pg.at == P_APRS)
         aprs_ui_update();
     if (pg.at == P_WSPR)
