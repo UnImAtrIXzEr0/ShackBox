@@ -84,6 +84,7 @@
 #include "mode_popup.h"
 #include "span_popup.h"
 #include "multi_popup.h"
+#include "filpreset.h"
 #include "passband.h"
 #include "popup.h"
 #include "radio.h"
@@ -733,21 +734,115 @@ static void filter_chosen(int filter)
     radio_want_filter = filter;
 }
 
+/* @mode's FIL @f's width, Hz: the preset it is set to (the FILTER
+ * popup's, radio_fil_preset), else stock's */
+static int filter_width(int mode, int f)
+{
+    int p;
+
+    if (mode < 0 || mode >= RADIO_MODES || f < 0 || f > 2)
+        return 0;
+    if (mode < FILP_MODES && (p = radio_fil_preset[mode][f]) && filp_slot_ok(mode, p))
+        return filp_width(mode, p - 1);
+    return filter_bw[mode][f];
+}
+
+/* the receive filter's shape bit of @mode (passband.h PASSBAND_SOFT_...),
+ * 0 where it has none (RTTY, AM: SHARP only) */
+static int shape_bit(int mode)
+{
+    return mode == RADIO_LSB || mode == RADIO_USB ? PASSBAND_SOFT_SSB
+           : mode == RADIO_CW || mode == RADIO_CWR ? PASSBAND_SOFT_CW : 0;
+}
+
+static int filter_popup_mode = -1;      /* the mode the open FILTER popup is for */
+static struct ui_filter_more filter_more;
+
+void radio_ui_filter_text(char *out, int size)
+{
+    int mode = radio.mode, f = filter_now(), n;
+    struct settings s;
+
+    if (!radio.rx || mode < 0 || mode >= RADIO_MODES || f < 0) {
+        format(out, size, "no filter (%s)", radio.rx && mode >= 0 && mode < RADIO_MODES ? mode_names[mode] : "-");
+        return;
+    }
+    settings_get(&s);
+    n = format(out, size, "%s FIL%d:", mode_names[mode], f + 1);
+    for (int i = 0; i < 3 && n < size; i++)
+        n += format(out + n, size - n, " %s%s", bw_text(filter_width(mode, i)),
+                    mode < FILP_MODES && radio_fil_preset[mode][i] ? "*" : "");
+    if (n < size)
+        n += format(out + n, size - n, " | %s | PBT %s%d", !shape_bit(mode) ? "-"
+                    : radio_shape_of(mode) == PASSBAND_SOFT ? "SOFT" : "SHARP",
+                    radio_pbt[mode] > 0 ? "+" : "", radio_pbt_ok(mode) ? radio_pbt[mode] : 0);
+    if (n < size && mode < FILP_MODES)
+        format(out + n, size - n, " | kept %d %d %d %s%d", s.fil_preset[mode][0], s.fil_preset[mode][1],
+               s.fil_preset[mode][2], s.pbt[mode] > 0 ? "+" : "", s.pbt[mode]);
+}
+
+/* the FILTER popup: the current filter @f set to preset @p, kept (0, the
+ * stock filter, when that is as wide) and sent */
+static void preset_chosen(int f, int p)
+{
+    int mode = filter_popup_mode, v;
+    struct settings s;
+
+    if (mode != radio.mode || mode < 0 || mode >= FILP_MODES || f < 0 || f > 2 ||
+        !filp_width(mode, p))
+        return;
+    v = filp_width(mode, p) == filter_bw[mode][f] ? 0 : p + 1;
+    radio_fil_preset[mode][f] = (uint8_t)v;
+    settings_get(&s);
+    s.fil_preset[mode][f] = (uint8_t)v;
+    settings_set(&s);
+    radio_want_filter = f;              /* radio_poll(): the filter's words again */
+    LOGI("FIL%d %s (FILTER popup)", f + 1, bw_text(filp_width(mode, p)));
+}
+
+/* the FILTER popup's SHAPE: SHARP <-> SOFT, the same setting as SET >
+ * Function's SSB / CW Filter Shape */
+static int shape_touched(void)
+{
+    int bit = shape_bit(filter_popup_mode);
+    struct settings s;
+
+    if (!bit || filter_popup_mode != radio.mode)
+        return radio_shape_of(radio.mode);
+    settings_get(&s);
+    s.rx_soft = (s.rx_soft & (PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW)) ^ bit;
+    settings_set(&s);
+    radio_rx_soft = s.rx_soft;
+    radio_want_passband = 1;            /* radio_poll(): the passband again, with the shape */
+    LOGI("filter shape %s (FILTER popup)", s.rx_soft & bit ? "SOFT" : "SHARP");
+    return s.rx_soft & bit ? PASSBAND_SOFT : PASSBAND_SHARP;
+}
+
 /* the filters of the mode the radio is in: none while it is not receiving,
- * and none in a mode without them (WFM) */
+ * and none in a mode without them (WFM); in LSB .. AM the preset widths
+ * and the SHAPE tile too */
 static void open_filter_popup(void)
 {
     static char title[24];
-    int mode = radio.mode;
+    int mode = radio.mode, n = filp_count(mode);
 
     if (!radio.rx || !radio_func_ok(RADIO_FUNC_FILTER, mode))
         return;
     for (int i = 0; i < 3; i++) {
-        filters[i].bw_hz = filter_bw[mode][i];
+        filters[i].bw_hz = filter_width(mode, i);
         filters[i].enabled = true;
     }
+    filter_popup_mode = mode;
+    filter_more.npreset = n < UI_FILTER_PRESETS ? n : UI_FILTER_PRESETS;
+    for (int i = 0; i < filter_more.npreset; i++)
+        filter_more.preset_hz[i] = filp_width(mode, i);
+    filter_more.preset_chosen = preset_chosen;
+    filter_more.shape = n ? radio_shape_of(mode) : -1;
+    filter_more.shape_enabled = shape_bit(mode) != 0;
+    filter_more.shape_touched = shape_touched;
     lv_snprintf(title, sizeof title, "FILTER (%s)", mode_names[mode]);
-    ui_filter_popup_open(title, filters, 3, filter_now(), where_text(), filter_chosen);
+    ui_filter_popup_open(title, filters, 3, filter_now(), where_text(), filter_chosen,
+                         n ? &filter_more : 0);
 }
 
 /* ------------------------------------------------------------ FUNC popup */
@@ -1044,8 +1139,31 @@ static void tx_warning(void)
     }
 }
 
+/* The filter chip (the layout's "filter_chip"; 0 none) and whether it
+ * shows a PBT shift: then its text is longer ("2.4k -1200"), so smaller
+ * and without the picture; -1 not set yet */
+static lv_obj_t *filter_chip;
+static const lv_font_t *chip_font;      /* the layout's for it */
+static int chip_shifted = -1;
+
+static void filter_chip_shifted(int on)
+{
+    const lv_font_t *font;
+
+    if (!filter_chip || on == chip_shifted)
+        return;
+    chip_shifted = on;
+    font = on ? &ui_font_semi_12 : chip_font;
+    lv_obj_set_style_text_font(filter_chip, font, 0);
+    lv_obj_set_style_pad_left(filter_chip, on ? 2 : 20, 0);
+    lv_obj_set_style_pad_right(filter_chip, on ? 2 : 0, 0);
+    lv_obj_set_style_pad_top(filter_chip,
+                             (lv_obj_get_height(filter_chip) - lv_font_get_line_height(font)) / 2, 0);
+    lv_obj_invalidate(filter_chip);
+}
+
 /* the filter chip's picture: a passband (a trapezoid) at its left, in
- * the chip's text colour */
+ * the chip's text colour; none with a PBT shift shown */
 static void draw_filter_icon(lv_event_t *e)
 {
     lv_obj_t *o = lv_event_get_target(e);
@@ -1054,6 +1172,8 @@ static void draw_filter_icon(lv_event_t *e)
     int x, y;
     static const int8_t pt[4][2] = { { 0, 9 }, { 4, 0 }, { 12, 0 }, { 16, 9 } };
 
+    if (chip_shifted > 0)
+        return;
     lv_obj_get_coords(o, &a);
     x = a.x1 + 8;
     y = (a.y1 + a.y2) / 2 - 4;
@@ -1600,8 +1720,18 @@ static void get(int bind, struct ui_value *v)
             v->enabled = false;
             break;
         }
-        /* its width: "2.4k" (the chip draws a passband before it) */
-        v->text = bw_text(filter_bw[radio.mode][filter_now()]);
+        /* its width: "2.4k" (the chip draws a passband before it); with
+         * PBT moved, the shift after it, "2.4k +150" (filter_chip_shifted) */
+        if (bind == B_FILTER) {
+            static char t[20];
+            int shift = radio_pbt_ok(radio.mode) ? radio_pbt[radio.mode] : 0;
+
+            filp_text(t, sizeof t, filter_width(radio.mode, filter_now()), shift);
+            filter_chip_shifted(shift != 0);
+            v->text = t;
+            break;
+        }
+        v->text = bw_text(filter_width(radio.mode, filter_now()));
         break;
     case B_KEY_AGC: {
         static const char *const agc_names[3] = { "FAST", "MID", "SLOW" };
@@ -1723,7 +1853,10 @@ static void setup_scope(void)
 
     ready_shown = -1;                   /* a new scope: its note again */
     freq_line = freq_zeros = freq_mark = 0;    /* the old screen's are gone */
-    if ((f = ui_layout_find("filter_chip"))) {     /* a passband before the width */
+    filter_chip = ui_layout_find("filter_chip");   /* a new screen's: its shift shown again */
+    chip_shifted = -1;
+    if ((f = filter_chip)) {            /* a passband before the width */
+        chip_font = lv_obj_get_style_text_font(f, 0);
         lv_obj_set_style_pad_left(f, 20, 0);
         lv_obj_add_event_cb(f, draw_filter_icon, LV_EVENT_DRAW_MAIN_END, 0);
     }
@@ -1912,6 +2045,18 @@ static int key_rit(void)                /* RIT on / off */
 }
 
 /* -- the knobs, pushed */
+/* @mode's PBT into the settings (kept per mode, settings.h pbt) */
+static void pbt_keep(int mode)
+{
+    struct settings s;
+
+    if (mode < 0 || mode >= (int)(sizeof s.pbt / sizeof s.pbt[0]))
+        return;
+    settings_get(&s);
+    s.pbt[mode] = (int8_t)(radio_pbt[mode] / PASSBAND_SHIFT_STEP);
+    settings_set(&s);                   /* to the card SETTINGS_SAVE_DELAY_MS after the last click */
+}
+
 /* PBT pushed: the passband back to the centre (radio_pbt), in the modes
  * that have it (radio_pbt_ok) */
 static int key_pbt_push(void)
@@ -1922,6 +2067,7 @@ static int key_pbt_push(void)
         return not_yet(KEY_PBT_PUSH);
     radio_pbt[mode] = 0;
     radio_want_passband = 1;
+    pbt_keep(mode);
     return 1;
 }
 
@@ -1938,6 +2084,7 @@ static void pbt_turn(int value)
     if (counts / 2) {
         radio_pbt[mode] = passband_shift_step(radio_pbt[mode], counts / 2);
         radio_want_passband = 1;
+        pbt_keep(mode);
     }
     counts %= 2;
 }

@@ -381,6 +381,19 @@ static int cmd_region(int argc, char **argv)
     return CMD_OK;
 }
 
+/* "filter": the receive filter, its presets, shape and PBT (radio_ui.h) */
+static int cmd_filter(int argc, char **argv)
+{
+    char t[96];
+
+    (void)argv;
+    if (argc)
+        return CMD_USAGE;
+    radio_ui_filter_text(t, sizeof t);
+    say("%s\n", t);
+    return CMD_OK;
+}
+
 /* "rds [clear]": WFM's RDS (modes/rds.c), what the station sends and how
  * the decoder does */
 static int cmd_rds(int argc, char **argv)
@@ -476,6 +489,7 @@ const struct remote_command ui_commands[] = {
     { "region", "", 0, "E (export) or J (Japan) radio: the sub-CPU's version, the EEPROM tag, the destination code, the transmit lock (radio_region.c)", cmd_region },
     { "smeter", "", 0, "the S-meter: the DSP's field, stock's S value, dB over S9 (radio.c)", cmd_smeter },
     { "autoid", "", 0, "the mode detector behind the scope's mode labels: its state, last answer, time and stack (autoid_rx.c)", cmd_autoid },
+    { "filter", "", 0, "the receive filter: FIL1..3's widths (* a FILTER popup preset), the shape, PBT, what the settings keep (radio_ui.c)", cmd_filter },
     { "rds", "[clear]", 0, "WFM's RDS: the station's PI, PTY, PS name, radio text, time; the decoder's state (modes/rds.c)", cmd_rds },
     { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save (wifi/wifi.c)", cmd_wifi },
     { "ids", "[ID]", 0, "the ID database, " IDS_FILE ", or an ID in it (ids.c)", cmd_ids },

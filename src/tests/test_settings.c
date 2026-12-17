@@ -6,6 +6,9 @@
 #include "../fs/fat.c"
 #include "../rtos/settings.c"
 #include "passband.h"
+#include "radio.h"
+#include "../drivers/passband.c"
+#include "../drivers/filpreset.c"
 
 static uint8_t image[16 << 20];         /* mkfs.vfat writes it, 16 MB */
 static uint8_t file[512] __attribute__((aligned(4)));
@@ -357,7 +360,10 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, scope_labels), 315);
     CHECK_EQ((int)offsetof(struct settings, rx_soft), 316);
     CHECK_EQ((int)offsetof(struct settings, pad317), 317);
-    CHECK_EQ((int)sizeof(struct settings), 320);
+    CHECK_EQ((int)offsetof(struct settings, fil_preset), 320);
+    CHECK_EQ((int)offsetof(struct settings, fil_preset[5][2]), 337);
+    CHECK_EQ((int)offsetof(struct settings, pbt), 338);
+    CHECK_EQ((int)sizeof(struct settings), 344);
     {
         uint8_t old[280];
         struct settings s;
@@ -462,7 +468,8 @@ static void test_layouts(void)
         CHECK_EQ(s.pad317[0] | s.pad317[1] | s.pad317[2], 0);
     }
     /* every older size the tests know, the 316 included: rx_soft reads 0
-     * (SHARP), and so does the padding after it */
+     * (SHARP), and so do the padding after it, the FIL presets and PBT
+     * (the 320 is below, with fil_preset) */
     {
         static const int sizes[] = { 0, 116, 272, 276, 280, 308, 312, 316 };
 
@@ -479,6 +486,11 @@ static void test_layouts(void)
             settings_get(&s);
             CHECK_EQ(s.rx_soft, 0);
             CHECK_EQ(s.pad317[0] | s.pad317[1] | s.pad317[2], 0);
+            for (int m = 0; m < 6; m++)
+                for (int f = 0; f < 3; f++)
+                    CHECK_EQ(s.fil_preset[m][f], 0);
+            for (int i = 0; i < 6; i++)
+                CHECK_EQ(s.pbt[i], 0);
         }
     }
     /* SOFT saved and read back */
@@ -495,6 +507,70 @@ static void test_layouts(void)
         settings_load();
         settings_get(&s);
         CHECK_EQ(s.rx_soft, PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW);
+    }
+    /* the layout before fil_preset: 320 bytes, rx_soft its last field and
+     * 317..319 padding; every FIL slot reads 0, the stock filter */
+    {
+        uint8_t old[320];
+        struct settings s;
+
+        memset(old, 0xFF, sizeof old);
+        old[317] = old[318] = old[319] = 0;
+        put_file("SETTINGS.BIN", 1000, old, sizeof old, 1);   /* newer than the save above */
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.rx_soft, 0xFF);      /* ours, read from the file */
+        for (int m = 0; m < 6; m++)
+            for (int f = 0; f < 3; f++)
+                CHECK_EQ(s.fil_preset[m][f], 0);
+        for (int i = 0; i < 6; i++)
+            CHECK_EQ(s.pbt[i], 0);      /* no PBT shift */
+    }
+    /* FIL slots set, saved and read back */
+    {
+        struct settings s;
+
+        restart();
+        settings_load();
+        settings_get(&s);
+        s.fil_preset[RADIO_USB][0] = 7;         /* 4.5k */
+        s.fil_preset[RADIO_CW][2] = 1;          /* 50 Hz */
+        s.fil_preset[RADIO_AM][1] = 5;          /* +-6k */
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.fil_preset[RADIO_USB][0], 7);
+        CHECK_EQ(s.fil_preset[RADIO_CW][2], 1);
+        CHECK_EQ(s.fil_preset[RADIO_AM][1], 5);
+        CHECK_EQ(s.fil_preset[RADIO_LSB][0], 0);
+        CHECK_EQ(filp_width(RADIO_USB, s.fil_preset[RADIO_USB][0] - 1), 4500);
+        CHECK_EQ(filp_width(RADIO_CW, s.fil_preset[RADIO_CW][2] - 1), 50);
+        CHECK(filp_slot_ok(RADIO_AM, s.fil_preset[RADIO_AM][1]));
+    }
+    /* PBT kept per mode, in 50 Hz steps, both ways */
+    {
+        struct settings s;
+
+        restart();
+        settings_load();
+        settings_get(&s);
+        s.pbt[RADIO_USB] = 150 / PASSBAND_SHIFT_STEP;
+        s.pbt[RADIO_CW] = -PASSBAND_SHIFT_MAX / PASSBAND_SHIFT_STEP;
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.pbt[RADIO_USB] * PASSBAND_SHIFT_STEP, 150);
+        CHECK_EQ(s.pbt[RADIO_CW] * PASSBAND_SHIFT_STEP, -1200);
+        CHECK_EQ(s.pbt[RADIO_LSB], 0);
+        CHECK(passband_shift_ok(s.pbt[RADIO_CW] * PASSBAND_SHIFT_STEP));
+        /* a byte the dial cannot give reads as none (main.c) */
+        CHECK(!passband_shift_ok(100 * PASSBAND_SHIFT_STEP));
+        CHECK(!passband_shift_ok(-25 * PASSBAND_SHIFT_STEP));
     }
 }
 

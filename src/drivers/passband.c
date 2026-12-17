@@ -167,9 +167,14 @@ uint32_t passband_shift_word(uint32_t w, int shift)
     return w;
 }
 
+int passband_shift_ok(int shift)
+{
+    return !(shift % PASSBAND_SHIFT_STEP) && shift <= PASSBAND_SHIFT_MAX && shift >= -PASSBAND_SHIFT_MAX;
+}
+
 int passband_shift_step(int shift, int dir)
 {
-    if (shift % PASSBAND_SHIFT_STEP || shift > PASSBAND_SHIFT_MAX || shift < -PASSBAND_SHIFT_MAX)
+    if (!passband_shift_ok(shift))
         shift = 0;
     shift += dir * PASSBAND_SHIFT_STEP;
     if (shift > PASSBAND_SHIFT_MAX)

@@ -1,0 +1,70 @@
+# The FILTER popup's presets and SHAPE, the filter chip's PBT readout
+# (tools/test_sim_filters.py checks the "filter" lines; the shots go to
+# sim/out/). Run: src/build/sim/shackbox-sim -v sim/scripts/filters.txt
+#
+# The popup's card is at x 8, y 106 (162 high): FIL1..3 tiles at card x
+# 14 + 118 i (110 wide), SHAPE at 368 (82 wide), y 30..110; the presets
+# at card y 118..154, 46 wide (SSB's seven) or 64 (fewer), 4 apart.
+
+utc 2026-12-16 16:49:00
+radio 14074000 USB
+scope 50 CENTER
+wait 1000
+filter
+
+# the popup on USB: FIL2 (2.4k) current, its preset marked
+ui touch 128 38
+wait 300
+shot filters_01_usb.png
+# FIL3, then 4.5k for it: kept as preset 7
+ui touch 313 176
+wait 300
+ui touch 345 242
+wait 300
+filter
+# SHAPE: SOFT, the same setting as SET > Function's SSB Filter Shape
+ui touch 417 176
+wait 300
+filter
+shot filters_02_usb_45_soft.png
+# 1.8k back on FIL3: stock's width, kept as 0
+ui touch 45 242
+wait 300
+filter
+ui touch 417 176
+wait 300
+ui key EXIT
+wait 300
+
+# PBT three clicks up: the chip reads "2.4k +150", kept as 3 steps
+ui dial PBT 6
+wait 500
+filter
+shot filters_03_chip_shift.png
+ui key TWIN_PBT_push
+wait 500
+filter
+
+# AM: five presets, SHAPE dim (SHARP only, a touch does nothing)
+radio 1000000 AM
+wait 500
+ui touch 128 38
+wait 300
+ui touch 417 176
+wait 300
+ui touch 326 242
+wait 300
+filter
+shot filters_04_am.png
+ui key EXIT
+wait 300
+
+# FM: no presets, the popup as before
+radio 145500000 FM
+wait 500
+ui touch 128 38
+wait 300
+shot filters_05_fm.png
+ui key EXIT
+wait 300
+filter

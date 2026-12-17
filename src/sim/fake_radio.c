@@ -9,6 +9,7 @@
 #include "FreeRTOS.h"
 #include "call_rx.h"
 #include "dsp.h"
+#include "filpreset.h"
 #include "passband.h"
 #include "play_tx.h"
 #include "radio.h"
@@ -46,6 +47,7 @@ volatile int radio_sub_readings = 1;
 volatile int radio_ssb_hpf, radio_ssb_lpf;
 volatile int radio_pbt[RADIO_MODES];
 volatile int radio_rx_soft;
+volatile uint8_t radio_fil_preset[FILP_MODES][3];
 volatile int radio_want_passband;
 volatile int radio_ssb_tbw = PASSBAND_TBW_MID;
 uint32_t radio_passband;
@@ -402,16 +404,20 @@ int radio_rx_passband(int *lo, int *hi)
                      am[3] = { 9000, 6000, 3000 }, fm[3] = { 15000, 10000, 7000 };
     int f = radio.filter < 0 || radio.filter > 2 ? 1 : radio.filter, w;
 
+    int p = 0;
+
     if (!radio.rx || radio.mode == RADIO_WFM)
         return 0;
+    if (radio.mode < FILP_MODES && filp_slot_ok(radio.mode, radio_fil_preset[radio.mode][f]))
+        p = filp_width(radio.mode, radio_fil_preset[radio.mode][f] - 1);   /* the slot's preset */
     switch (radio.mode) {
-    case RADIO_USB: *lo = 300; *hi = 300 + ssb[f]; break;
-    case RADIO_LSB: *lo = -300 - ssb[f]; *hi = -300; break;
+    case RADIO_USB: *lo = 300; *hi = 300 + (p ? p : ssb[f]); break;
+    case RADIO_LSB: *lo = -300 - (p ? p : ssb[f]); *hi = -300; break;
     case RADIO_CW: case RADIO_CWR: case RADIO_RTTY:
-        w = cw[f];
+        w = p ? p : cw[f];
         *lo = -w / 2, *hi = w / 2;
         break;
-    case RADIO_AM: *lo = -am[f] / 2, *hi = am[f] / 2; break;
+    case RADIO_AM: w = p ? p : am[f]; *lo = -w / 2, *hi = w / 2; break;
     default:       *lo = -fm[f] / 2, *hi = fm[f] / 2; break;
     }
     if (radio_pbt_ok(radio.mode)) {     /* PBT: the lane moves (the lower side the other way) */

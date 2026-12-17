@@ -22,6 +22,7 @@
 #include "lib.h"
 #include "log.h"
 #include "pins.h"
+#include "filpreset.h"
 #include "passband.h"
 #include "play_tx.h"
 #include "radio.h"
@@ -896,6 +897,8 @@ static uint32_t func_word(int mode)
 volatile int radio_ssb_hpf, radio_ssb_lpf;
 volatile int radio_pbt[RADIO_MODES];
 volatile int radio_rx_soft;
+volatile uint8_t radio_fil_preset[FILP_MODES][3];
+_Static_assert(FILP_MODES == RADIO_AM + 1, "presets for LSB .. AM");
 volatile int radio_want_passband;
 uint32_t radio_passband;
 /* SSB's TX bandwidth (passband.h PASSBAND_TBW_...), in the 22 word's low
@@ -921,11 +924,24 @@ int radio_shape_of(int mode)
 }
 
 /* with our SHARC program, the filter's shape (70); the filter's 20/21
- * word (in SSB with the HPF / LPF; moved by PBT), then 22 (FM-N for FM's
+ * word (the slot's preset or stock's; in SSB with the HPF / LPF; moved by PBT), then 22 (FM-N for FM's
  * FIL2 and FIL3; in SSB with the TBW) */
+uint32_t radio_filter_word(int mode, int f)
+{
+    int p;
+    uint32_t w;
+
+    if (mode < 0 || mode >= RADIO_MODES || f < 0 || f > 2)
+        return 0;
+    if (mode < FILP_MODES && (p = radio_fil_preset[mode][f]) && filp_slot_ok(mode, p) &&
+        (w = filp_word(mode, p - 1, modes[mode].filter)))
+        return w;
+    return modes[mode].filter[f];
+}
+
 static void filter_words(int mode, int f)
 {
-    uint32_t w = modes[mode].filter[f];
+    uint32_t w = radio_filter_word(mode, f);
     uint32_t code = f && modes[mode].code_narrow ? modes[mode].code_narrow : modes[mode].code;
 
     if (mode == RADIO_LSB || mode == RADIO_USB) {
