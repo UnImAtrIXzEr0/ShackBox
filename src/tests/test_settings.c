@@ -372,7 +372,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, pad346), 346);
     CHECK_EQ((int)offsetof(struct settings, fpga_choice), 348);
     CHECK_EQ((int)offsetof(struct settings, hw_wdt), 349);
-    CHECK_EQ((int)offsetof(struct settings, pad350), 350);
+    CHECK_EQ((int)offsetof(struct settings, replay_len), 350);
+    CHECK_EQ((int)offsetof(struct settings, pad351), 351);
     CHECK_EQ((int)sizeof(struct settings), 352);
     {
         uint8_t old[280];
@@ -441,7 +442,7 @@ static void test_layouts(void)
         CHECK_EQ(s.utc_auto, 0);        /* Manual, as before */
         CHECK_EQ(s.scope_labels, 0);    /* OFF, as before */
         CHECK_EQ(s.hw_wdt, 0);          /* the chip's watchdog off: the safe default */
-        CHECK_EQ(s.fpga_choice | s.pad350[0] | s.pad350[1], 0);
+        CHECK_EQ(s.fpga_choice | s.replay_len | s.pad351, 0);
     }
     /* ON saved and read back */
     {
@@ -606,7 +607,7 @@ static void test_layouts(void)
             settings_get(&s);
             CHECK_EQ(s.fpga_choice, 0);
             CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_STOCK);
-            CHECK_EQ(s.hw_wdt | s.pad350[0] | s.pad350[1], 0);
+            CHECK_EQ(s.hw_wdt | s.replay_len | s.pad351, 0);
             if (sizes[k] == 348) {
                 CHECK_EQ(s.tx_enable, 1);      /* kept, not ours to change */
                 CHECK_EQ(s.tx_max_pct, 25);
@@ -902,7 +903,7 @@ static void test_hw_wdt_off(void)
     settings_get(&s);
     CHECK_EQ(s.hw_wdt, 1);
     CHECK_EQ(s.tx_region, 0);
-    CHECK_EQ(s.fpga_choice | s.pad350[0] | s.pad350[1], 0);
+    CHECK_EQ(s.fpga_choice | s.replay_len | s.pad351, 0);
     CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
     CHECK_EQ(settings_hw_wdt_on(&s), 1);
     /* byte 349 neither 0 nor 1 (a damaged byte): off, like Transmit */
@@ -938,6 +939,39 @@ static void test_hw_wdt_off(void)
     CHECK_EQ(settings_hw_wdt_on(&s), 1);
 }
 
+/* Instant Replay (byte 350, was named padding saved as 0): every older
+ * file reads it 0, OFF, even one full of 0xFF up to 350 bytes; 30 saved
+ * and read back; nothing round it moved */
+static void test_replay_len(void)
+{
+    static const int sizes[] = { 0, 4, 116, 316, 344, 348, 350 };
+    struct settings s;
+    uint8_t old[352];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 500 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.replay_len, 0);
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.replay_len, 0);
+    s.replay_len = 30;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.replay_len, 30);
+    CHECK_EQ(s.hw_wdt | s.fpga_choice | s.pad351, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -956,5 +990,7 @@ int main(void)
     test_transmit_off();
     make_card();
     test_hw_wdt_off();
+    make_card();
+    test_replay_len();
     return check_done("test_settings");
 }

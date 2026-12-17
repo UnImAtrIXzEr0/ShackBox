@@ -4,15 +4,46 @@
  * its size, its order across the wrap, blocks gone or being written never
  * decoded, a reader at the playback's pace never overtaken. The SHARC's
  * side (src/dsp/replay.c): the 6F word, the ARM's sound in place of the
- * receive audio only while on and not transmitting. */
+ * receive audio only while on and not transmitting. replay.c, with the
+ * radio's side stood in for: nothing taken from the heap or asked of the
+ * feed while OFF, the store's exact cost while ON, a refusal from the heap
+ * a note (never the malloc-failed hook); playing starts the DSP's
+ * replay, plays all of it at its level and gives the receive audio back
+ * when it ends, when stopped (EXIT), on transmit, in a digital voice mode
+ * or when the setting changes, while the store goes on keeping the
+ * receive audio; saving makes an 8 kHz WAV of it on a card (rec.c) that
+ * reads back, and the store is not given back under it. Nothing here can
+ * key: replay.c links without any transmit entry point (none is stood in
+ * for below), and tools/test_tx_paths.py checks its source. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "rtos.h"
 #include "host.h"
 #include "../app/replay_buf.c"
 #include "../dsp/replay.c"
+#include "../fs/fat.c"
+#include "../app/recfile.c"
+#include "../app/sd_text.c"
+#include "../app/rec.c"
+#include "../app/page_mem.c"
+#include "../app/replay.c"
 
 #define PI 3.14159265358979323846
+
+/* @s holds @part */
+static int has(const char *s, const char *part)
+{
+    for (; *s; s++) {
+        int i = 0;
+
+        while (part[i] && s[i] == part[i])
+            i++;
+        if (!part[i])
+            return 1;
+    }
+    return !*part;
+}
 
 static double rms(const int16_t *x, int n)
 {
@@ -270,7 +301,7 @@ static uint8_t mem[200000] __attribute__((aligned(4)));
 
 /* a block's worth at 8 kHz, every sample @v: its first sample is kept
  * exactly (the header's), so it names the block */
-static void put_block(struct replay_ring *r, int v)
+static void put_one_block(struct replay_ring *r, int v)
 {
     for (int i = 0; i < REPLAY_BLOCK_SAMPLES; i++)
         replay_ring_put8k(r, (int16_t)v);
@@ -311,7 +342,7 @@ static void test_ring_order(void)
 
     /* five blocks: all five, the oldest first */
     for (int b = 1; b <= 5; b++)
-        put_block(&r, b * 100);
+        put_one_block(&r, b * 100);
     CHECK_EQ(replay_ring_snap(&r, &first, &last), 5);
     CHECK_EQ(first, 1);
     CHECK_EQ(last, 5);
@@ -323,7 +354,7 @@ static void test_ring_order(void)
 
     /* round the ring three times: the length's worth, the newest last */
     for (int b = 6; b <= 60; b++)
-        put_block(&r, b * 100);
+        put_one_block(&r, b * 100);
     CHECK_EQ(replay_ring_snap(&r, &first, &last), 16);
     CHECK_EQ(first, 45);
     CHECK_EQ(last, 60);
@@ -364,27 +395,27 @@ static void test_ring_pace(void)
 
     replay_ring_init(&r, mem, 1);
     for (int b = 1; b <= 40; b++)
-        put_block(&r, b);
+        put_one_block(&r, b);
     for (int i = 0; i < 300; i++)       /* the next block part written */
         replay_ring_put8k(&r, 9999);
     replay_ring_snap(&r, &first, &last);
     for (no = first; no <= last; no++) {
         if (replay_ring_read(&r, no, out) || out[0] != (int16_t)no)
             ok = 0;
-        put_block(&r, 9999);
+        put_one_block(&r, 9999);
     }
     CHECK(ok);
 
     replay_ring_init(&r, mem, 1);
     for (int b = 1; b <= 40; b++)
-        put_block(&r, b);
+        put_one_block(&r, b);
     replay_ring_snap(&r, &first, &last);
     for (no = first; no <= last; no++) {
         if (replay_ring_read(&r, no, out))
             break;
         CHECK_EQ(out[0], (int16_t)no);
-        put_block(&r, 9999);
-        put_block(&r, 9999);
+        put_one_block(&r, 9999);
+        put_one_block(&r, 9999);
     }
     CHECK(no <= last);                  /* caught up, and said so */
 }
@@ -449,6 +480,352 @@ static void test_dsp(void)
     CHECK(!replay_on);
 }
 
+/* ------------------------------------------------------------ replay.c */
+
+/* the radio's side, stood in for */
+struct radio_state radio;
+struct radio_tx_state radio_tx;
+struct play_stats play_stats;
+struct gps_state gps;
+
+static int audio_users;                 /* radio_audio_use's mask */
+static int dsp_replay;                  /* the 6F word's last value */
+static int replay_words;                /* 6F words sent */
+static int play_starts;
+static int line_ok = 1;                 /* play_audio_put takes the sound */
+static int ahead_ms;                    /* what the DSP has yet to play */
+static int16_t heard48[48000 * 12];     /* the sound sent, 48 kHz */
+static uint32_t heard_n;
+static int log_errors;
+
+void log_write(enum log_level level, const char *tag, const char *fmt, ...)
+{
+    (void)tag, (void)fmt;
+    log_errors += level == LOG_ERROR;
+}
+
+void radio_audio_use(int who, int on)
+{
+    audio_users = on ? audio_users | who : audio_users & ~who;
+}
+
+void radio_replay_audio(int on)
+{
+    dsp_replay = on;
+    replay_words++;
+}
+
+void play_audio_start(void)
+{
+    play_starts++;
+}
+
+int play_audio_put(const int16_t *s, int n)
+{
+    if (!line_ok)
+        return 0;
+    for (int i = 0; i < n && heard_n < sizeof heard48 / sizeof heard48[0]; i++)
+        heard48[heard_n++] = s[i];
+    ahead_ms += n / 48;
+    return n;
+}
+
+int play_ahead_ms(void)
+{
+    return ahead_ms;
+}
+
+void play_stop(void)
+{
+}
+
+static double tone_hz = 1000;
+static uint32_t fed16;                  /* 16 kHz samples fed, ever */
+
+/* @n polls of 10 ms: the feed's 160 samples of the tone, the poll, the DSP
+ * playing 10 ms of what it was sent */
+static void polls(int n, int setting)
+{
+    for (int k = 0; k < n; k++) {
+        for (int i = 0; i < 160; i++, fed16++)
+            replay_sample((int16_t)(10000 * sin(2 * PI * tone_hz * fed16 / 16000.0)));
+        replay_poll(setting);
+        ahead_ms = ahead_ms > 10 ? ahead_ms - 10 : 0;
+    }
+}
+
+static struct replay_status now(void)
+{
+    struct replay_status s;
+
+    replay_status(&s);
+    return s;
+}
+
+static void test_alloc(void)
+{
+    size_t base = host_heap_used;
+    struct replay_status s;
+    char t[32];
+
+    /* OFF: nothing taken, the feed not asked for, nothing played */
+    polls(10, 0);
+    CHECK_EQ(host_heap_used, base);
+    CHECK_EQ(audio_users & RADIO_AUDIO_REPLAY, 0);
+    CHECK(store == 0);
+    CHECK_EQ(replay_play(), -1);
+    CHECK(has(now().note, "OFF"));
+    CHECK_EQ(replay_save(), -1);
+    CHECK_EQ(replay_words, 0);
+
+    /* the settings' values: 10, 20, 30, 60, anything else OFF */
+    CHECK_EQ(replay_seconds_of(30), 30);
+    CHECK_EQ(replay_seconds_of(0), 0);
+    CHECK_EQ(replay_seconds_of(31), 0);
+    CHECK_EQ(replay_seconds_of(255), 0);
+    CHECK_EQ(replay_next_setting(0), 10);
+    CHECK_EQ(replay_next_setting(10), 20);
+    CHECK_EQ(replay_next_setting(20), 30);
+    CHECK_EQ(replay_next_setting(30), 60);
+    CHECK_EQ(replay_next_setting(60), 0);
+    CHECK_EQ(replay_next_setting(99), 10);       /* a damaged byte: from the start */
+    replay_setting_text(0, t, sizeof t);
+    CHECK_STR(t, "OFF");
+    replay_setting_text(30, t, sizeof t);
+    CHECK_STR(t, "30 s");
+
+    /* 30 s: the store's exact cost from the heap, the feed asked for */
+    polls(1, 30);
+    s = now();
+    CHECK_EQ(s.seconds, 30);
+    CHECK_EQ(s.bytes, sizeof(struct store) + replay_ring_bytes(30));
+    CHECK_EQ(host_heap_used, base + s.bytes);
+    CHECK(audio_users & RADIO_AUDIO_REPLAY);
+    printf("replay: ON at 30 s takes %u bytes of the heap (the ring %u, the rest %u)\n",
+           (unsigned)s.bytes, (unsigned)replay_ring_bytes(30), (unsigned)sizeof(struct store));
+    polls(1, 30);                       /* the same: nothing more */
+    CHECK_EQ(host_heap_used, base + s.bytes);
+
+    /* a damaged byte reads OFF: all given back */
+    polls(1, 77);
+    CHECK_EQ(host_heap_used, base);
+    CHECK_EQ(audio_users & RADIO_AUDIO_REPLAY, 0);
+    CHECK_EQ(now().seconds, 0);
+
+    /* refused by the heap (cut up): a note, the length shown refused, the
+     * malloc-failed hook never reached, not asked again every poll */
+    host_heap_largest = 50000;
+    log_errors = 0;
+    polls(20, 30);
+    s = now();
+    CHECK_EQ(s.seconds, 0);
+    CHECK_EQ(s.refused, 30);
+    CHECK(has(s.note, "no room"));
+    CHECK_EQ(host_heap_full, 0);
+    CHECK_EQ(log_errors, 1);            /* page_mem_take's one line */
+    CHECK_EQ(host_heap_used, base);
+    CHECK_EQ(audio_users & RADIO_AUDIO_REPLAY, 0);
+    replay_setting_text(30, t, sizeof t);
+    CHECK_STR(t, "30 s: no room");
+    CHECK_EQ(replay_play(), -1);
+    /* a shorter one fits */
+    polls(1, 10);
+    s = now();
+    CHECK_EQ(s.seconds, 10);
+    CHECK_EQ(s.refused, 0);
+    CHECK_EQ(host_heap_used, base + sizeof(struct store) + replay_ring_bytes(10));
+    host_heap_largest = (size_t)-1;
+    polls(1, 0);
+    CHECK_EQ(host_heap_used, base);
+}
+
+/* the sound sent at 48 kHz: the tone's level in it, dB against the feed's */
+static double heard_db(uint32_t from, uint32_t n)
+{
+    return db(tone(heard48 + from, (int)n, tone_hz, 48000), 10000);
+}
+
+static void test_play(void)
+{
+    struct replay_status s;
+    uint32_t done0, total;
+    int n;
+
+    /* nothing heard yet: nothing played, the DSP not told */
+    polls(1, 10);
+    replay_play();
+    polls(1, 10);
+    CHECK_EQ(store->ring.done, 0);
+    CHECK(has(now().note, "nothing heard"));
+    CHECK_EQ(dsp_replay, 0);
+    CHECK_EQ(replay_words, 0);
+
+    /* 3 s heard, played: the DSP told, all of it sent at its level, the
+     * receive audio given back at the end, and kept meanwhile */
+    polls(300, 10);
+    s = now();
+    CHECK(s.heard_ms > 2800 && s.heard_ms <= 3000);
+    heard_n = 0;
+    replay_words = 0;
+    CHECK_EQ(replay_play(), 0);
+    CHECK(replay_playing());
+    done0 = store->ring.done;
+    polls(1, 10);
+    s = now();
+    CHECK_EQ(s.state, REPLAY_PLAYING);
+    CHECK_EQ(dsp_replay, 1);
+    CHECK_EQ(replay_words, 1);
+    CHECK(play_starts > 0);
+    total = s.play_total_ms;
+    CHECK(total + 1 >= s.heard_ms - 10 && total <= s.heard_ms + 70);
+    for (n = 0; n < 1000 && now().state == REPLAY_PLAYING; n++)
+        polls(1, 10);
+    CHECK(n >= (int)total / 10 - 6 && n <= (int)total / 10 + 25);    /* in its own time */
+    CHECK_EQ(now().state, REPLAY_IDLE);
+    CHECK(!replay_playing());
+    CHECK_EQ(dsp_replay, 0);            /* the receive audio again */
+    CHECK_EQ(replay_words, 2);
+    CHECK(has(now().note, "played"));
+    CHECK(heard_n >= total * 48 && heard_n <= total * 48 + 4800);
+    printf("replay: played %u ms in %d polls; the tone at %.2f dB\n", (unsigned)total, n,
+           heard_db(4800, total * 48 - 9600));
+    CHECK(fabs(heard_db(4800, total * 48 - 9600)) < 1.0);
+    CHECK(store->ring.done - done0 >= (uint32_t)n * 10 * 8 / REPLAY_BLOCK_SAMPLES - 1);  /* kept on */
+
+    /* stopped (EXIT): at the next poll, the receive audio again */
+    heard_n = 0;
+    replay_play();
+    polls(50, 10);
+    CHECK_EQ(dsp_replay, 1);
+    replay_stop();
+    polls(1, 10);
+    CHECK_EQ(dsp_replay, 0);
+    CHECK_EQ(now().state, REPLAY_IDLE);
+    CHECK(has(now().note, "stopped"));
+    CHECK(heard_n < 48 * 700);
+    replay_stop();                      /* stopped again, or before: nothing */
+    polls(1, 10);
+    CHECK_EQ(dsp_replay, 0);
+
+    /* a stop asked before the play starts: none */
+    replay_play();
+    replay_stop();
+    polls(2, 10);
+    CHECK_EQ(dsp_replay, 0);
+    CHECK_EQ(now().state, REPLAY_IDLE);
+
+    /* transmitting: refused, and a replay playing ends at once */
+    radio_tx.on = 1;
+    replay_words = 0;
+    CHECK_EQ(replay_play(), -1);
+    CHECK(has(now().note, "transmitting"));
+    polls(2, 10);
+    CHECK_EQ(replay_words, 0);
+    radio_tx.on = 0;
+    replay_play();
+    polls(5, 10);
+    CHECK_EQ(dsp_replay, 1);
+    radio_tx.on = 1;
+    polls(1, 10);
+    CHECK_EQ(dsp_replay, 0);
+    CHECK(has(now().note, "transmitting"));
+    radio_tx.on = 0;
+
+    /* a digital voice mode: the same */
+    radio.mode = RADIO_DV;
+    CHECK_EQ(replay_play(), -1);
+    radio.mode = RADIO_USB;
+    replay_play();
+    polls(5, 10);
+    radio.mode = RADIO_DMR;
+    polls(1, 10);
+    CHECK_EQ(dsp_replay, 0);
+    radio.mode = RADIO_USB;
+
+    /* no sound line to the DSP: ended, said so */
+    line_ok = 0;
+    replay_play();
+    polls(2, 10);
+    CHECK_EQ(dsp_replay, 0);
+    CHECK(has(now().note, "no sound line"));
+    line_ok = 1;
+
+    /* the setting changed while playing: ended, then the new store */
+    replay_play();
+    polls(5, 10);
+    CHECK_EQ(dsp_replay, 1);
+    polls(1, 20);
+    CHECK_EQ(dsp_replay, 0);
+    CHECK_EQ(now().seconds, 20);
+    CHECK_EQ(now().state, REPLAY_IDLE);
+    polls(1, 0);
+    CHECK_EQ(dsp_replay, 0);
+}
+
+static uint8_t image[16 << 20];
+
+static void test_save_card(void)
+{
+    static uint8_t buf[1 << 20] __attribute__((aligned(4)));
+    uint32_t dir, cluster, size, rate, data;
+    struct replay_status s;
+    size_t used;
+    FILE *fp;
+    int n;
+
+    if (system("rm -f replay.img; mkfs.vfat -C -F 16 replay.img 16384 >/dev/null") ||
+        !(fp = fopen("replay.img", "rb"))) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fread(image, 1, sizeof image, fp), sizeof image);
+    fclose(fp);
+    host_card(image, sizeof image);
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", DATE, 0, &ic705_dir), 0);
+
+    /* 10 s kept of 12 s heard; saved: an 8 kHz WAV of it, the store not
+     * given back under the save even when the setting goes OFF */
+    tone_hz = 700;
+    polls(1200, 10);
+    used = host_heap_used;
+    CHECK_EQ(replay_save(), 0);
+    s = now();
+    CHECK(s.saving);
+    CHECK_EQ(replay_save(), -1);        /* one at a time */
+    CHECK(has(now().note, "already"));
+    polls(3, 0);                        /* OFF asked meanwhile: waits */
+    CHECK_EQ(host_heap_used, used);
+    CHECK(store != 0);
+    for (n = 0; n < 20 && now().saving; n++)
+        rec_poll();
+    s = now();
+    CHECK(!s.saving);
+    CHECK(has(s.note, "saved REC00001.WAV"));
+    polls(1, 0);                        /* now given back */
+    CHECK(store == 0);
+    CHECK_EQ(fat_find_in(ic705_dir, "REC", 1, &dir, &size), 0);
+    CHECK_EQ(fat_find_in(dir, "REC00001.WAV", 0, &cluster, &size), 0);
+    CHECK_EQ(fat_load(cluster, size, buf, sizeof buf), 0);
+    CHECK_EQ(rec_wav_check(buf, (int)size, &rate, &data), 0);
+    CHECK_EQ(rate, 8000);
+    CHECK_EQ(data, replay_ring_blocks(10) * REPLAY_BLOCK_SAMPLES * 2);
+    CHECK_EQ(size, REC_HEADER + data);
+    {
+        const int16_t *pcm = (const int16_t *)(const void *)(buf + REC_HEADER);
+        double g = db(tone(pcm + 100, (int)(data / 2) - 200, tone_hz, 8000), 10000);
+
+        printf("replay: saved %u bytes at 8 kHz; the tone at %.2f dB\n", (unsigned)data, g);
+        CHECK(fabs(g) < 1.0);
+    }
+
+    /* OFF meanwhile: saving refused, nothing on the card */
+    CHECK_EQ(replay_save(), -1);
+    rec_poll();
+    CHECK_EQ(fat_find_in(dir, "REC00002.WAV", 0, &cluster, &size), E_NOFILE);
+    tone_hz = 1000;
+}
+
 int main(void)
 {
     test_tables();
@@ -462,5 +839,8 @@ int main(void)
     test_ring_pace();
     test_ring_sine();
     test_dsp();
+    test_alloc();
+    test_play();
+    test_save_card();
     return check_done("test_replay");
 }
