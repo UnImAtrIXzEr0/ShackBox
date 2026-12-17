@@ -60,6 +60,7 @@
 #include "lang_card.h"
 #include "audio_ui.h"
 #include "rec.h"
+#include "replay.h"
 #include "pic.h"
 #include "sstv_rx.h"
 #include "navtex_rx.h"
@@ -353,6 +354,7 @@ static void audio_sample(int16_t s)
     home_sample(s);                     /* MENU > DIGITAL > HOME: DTMF (nothing until opened) */
     wspr_rx_sample(s);
     autoid_rx_sample(s);                /* the scope's mode labels (SET > Function) */
+    replay_sample(s);                   /* instant replay's store (SET > Function), while ON */
 }
 
 static void info(void)
@@ -526,6 +528,7 @@ static void dsp_task(void *arg)
             /* what the dials did, into the settings: saved a few seconds
              * after the last change (settings_poll) */
             settings_get(&s);
+            replay_poll(s.replay_len);  /* instant replay: its store as set, its playback fed */
             if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
                              s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||

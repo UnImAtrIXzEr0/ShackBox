@@ -725,8 +725,15 @@ void play_audio_start(void)
 {
 }
 
+/* the sound sent to the DSP: played out by then (the clock, ms), so
+ * play_ahead_ms() moves as the radio's does and a replay takes its time */
+static uint32_t play_until;
+
 int play_audio_put(const int16_t *s, int n)
 {
+    if ((int32_t)(play_until - sim_ms) < 0)
+        play_until = sim_ms;
+    play_until += (uint32_t)n / 48;     /* 48 kHz */
     return n;
 }
 
@@ -737,7 +744,14 @@ int play_tx_put(const int16_t *s, int n, int step)
 
 int play_ahead_ms(void)
 {
-    return 0;
+    return (int32_t)(play_until - sim_ms) > 0 ? (int)(play_until - sim_ms) : 0;
+}
+
+int sim_replay_audio;                   /* the 6F word: the DSP plays the ARM's sound */
+
+void radio_replay_audio(int on)
+{
+    sim_replay_audio = on;
 }
 
 uint32_t dsp_word(uint32_t w)

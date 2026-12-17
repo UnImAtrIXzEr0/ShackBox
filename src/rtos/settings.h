@@ -203,9 +203,13 @@ struct settings {
      * before it is shorter than 350 bytes, so the byte is not there and
      * reads 0: off; so does a reset. The console's "wdt" */
     uint8_t hw_wdt;
-    /* bytes 350..351: padding, named so files saved from now hold 0 there;
-     * a field added later may use them */
-    uint8_t pad350[2];
+    /* SET > Function > Instant Replay (app/replay.h): the seconds of
+     * receive audio kept, 10, 20, 30 or 60; anything else OFF, the default.
+     * Byte 350 was named padding, saved as 0; files before it (350 bytes)
+     * do not have it: OFF */
+    uint8_t replay_len;
+    /* byte 351: padding, named so files saved from now hold 0 there */
+    uint8_t pad351;
 };
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte

@@ -267,6 +267,11 @@ int radio_tx_audio_feed(const int16_t *s, int n)
 #endif
 }
 
+void radio_replay_audio(int on)
+{
+    cmd(0x6F000000u | (on ? 1u : 0u));
+}
+
 static void bt_audio_words(void)
 {
     int src = tx_audio_src >= 0 ? tx_audio_src : ptt_src >= 0 ? ptt_src : bt.audio ? 2 : 0;

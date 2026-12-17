@@ -62,6 +62,7 @@
 #include "radio_region.h"
 #include "radio_ui.h"
 #include "rec.h"
+#include "replay.h"
 #include "rpt_file.h"
 #include "sdcard.h"
 #include "splash.h"
@@ -221,6 +222,7 @@ static void audio_sample(int16_t s)
     home_sample(s);
     wspr_rx_sample(s);
     autoid_rx_sample(s);
+    replay_sample(s);
 }
 
 /* app/main.c's show_input(), without the debugging screen */
@@ -291,8 +293,13 @@ void sim_step(void)
 {
     inputs();
     lv_timer_handler();
-    if (sim_ms % 10 == 0)
+    if (sim_ms % 10 == 0) {
+        struct settings set;
+
         sim_radio_poll();
+        settings_get(&set);
+        replay_poll(set.replay_len);    /* as main.c's dsp_task */
+    }
     if (sim_ms % 20 == 0)
         card_poll();
     if (sim_ms % 100 == 0)

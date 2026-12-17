@@ -105,6 +105,7 @@
 #include "usb.h"
 #include "warn.h"
 #include "wifi.h"
+#include "replay.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 #include "sd_paths.h"
 #include "lang.h"
@@ -366,6 +367,10 @@ static int rit_now(void)
 /* MULTI pressed with RIT on: when, and whether it is still to act on */
 static TickType_t multi_down;
 static int multi_held;
+/* SPEECH: instant replay (replay.h). Let go: play, or stop; held 1 s: save */
+static TickType_t speech_down;
+static int speech_held;
+static unsigned replay_seq;             /* the replay's note last shown */
 
 /* where the receiver is: the station plus RIT */
 static uint32_t rx_hz(void)
@@ -2031,7 +2036,25 @@ static int key_exit(void)               /* a popup closed; none open: the scope 
 static int key_auto_tune(void) { return no_transmit(tr(STR_RADIO_AUTO_TUNE)); }        /* an external tuner's tuning */
 static int key_xfc(void) { return no_transmit(tr(STR_RADIO_XFC)); }              /* listening on the TX frequency */
 static int key_vox(void) { return no_transmit(tr(STR_RADIO_VOX)); }              /* VOX on / off */
-static int key_speech(void) { return not_yet(KEY_SPEECH); }     /* the frequency and mode spoken */
+/* SPEECH: stock's speaks the frequency and mode; ours is instant replay
+ * (replay.h): let go within 1 s it plays the last seconds heard, or stops
+ * them; held 1 s it saves them to the card (radio_ui_update). Its notes
+ * show as they come (radio_ui_update). */
+static void key_speech(int down)
+{
+    if (down) {
+        speech_down = xTaskGetTickCount();
+        speech_held = 1;
+        return;
+    }
+    if (!speech_held)                   /* the hold saved: nothing more */
+        return;
+    speech_held = 0;
+    if (replay_playing())
+        replay_stop();
+    else
+        replay_play();
+}
 static int key_call(void) { return not_yet(KEY_CALL); }         /* the call channel */
 static int key_mpad(void)               /* the MPAD page: its memos, WRITE */
 {
@@ -2131,7 +2154,7 @@ static int key_mic_4(void) { return not_yet(KEY_MIC_4); }       /* the fourth le
 static int (*const key_fn[KEY_COUNT])(void) = {
     [KEY_MENU] = key_menu,         [KEY_FUNCTION] = key_function, [KEY_MSCOPE] = key_mscope,
     [KEY_QUICK] = key_quick,       [KEY_EXIT] = key_exit,         [KEY_AUTO_TUNE] = key_auto_tune,
-    [KEY_XFC] = key_xfc,           [KEY_SPEECH] = key_speech,     [KEY_VOX] = key_vox,
+    [KEY_XFC] = key_xfc,           [KEY_VOX] = key_vox,
     [KEY_CALL] = key_call,         [KEY_RIT] = key_rit,           [KEY_MPAD] = key_mpad,
     [KEY_SCAN] = key_scan,         [KEY_PBT_PUSH] = key_pbt_push, [KEY_MULTI_PUSH] = key_multi_push,
     [KEY_AF_PUSH] = key_af_push,   [KEY_MIC_UP] = key_mic_up,     [KEY_MIC_DN] = key_mic_dn,
@@ -2149,6 +2172,11 @@ int radio_ui_input(const struct input_event *e)
 
     if (!radio_ui_shown())
         return 0;
+    /* EXIT stops a replay playing first, wherever it is pressed */
+    if (e->type == INPUT_KEY && e->id == KEY_EXIT && e->value && replay_playing()) {
+        replay_stop();
+        return 1;
+    }
     if (menu_ui_input(e))               /* a MENU / SET / QUICK page open: its keys */
         return 1;
     if (call_ui_input(e))               /* a history page open: the dial and EXIT are its */
@@ -2182,6 +2210,10 @@ int radio_ui_input(const struct input_event *e)
         }
         return 1;
     case INPUT_KEY:
+        if (e->id == KEY_SPEECH) {      /* down and up both: held, it saves */
+            key_speech(e->value);
+            return 1;
+        }
         if (e->id == KEY_MULTI_PUSH && ui_span_popup_is_open()) {
             if (e->value)
                 ui_span_popup_push();   /* the width: 1-2-5 or fine */
@@ -2489,6 +2521,29 @@ void radio_ui_update(void)
     if (multi_held && xTaskGetTickCount() - multi_down >= pdMS_TO_TICKS(1000)) {
         multi_held = 0;                 /* CLR: RIT to 0 */
         radio_want_rit = 0;
+    }
+    if (speech_held && xTaskGetTickCount() - speech_down >= pdMS_TO_TICKS(1000)) {
+        speech_held = 0;                /* held: the replay saved */
+        replay_save();
+    }
+    {
+        struct replay_status rp;
+
+        replay_status(&rp);
+        if (rp.note_seq != replay_seq) {
+            char t[sizeof rp.note + 1];  /* "Replay: x" as "Replay:\nx", like the others */
+            static const char head[] = "Replay: ";
+            int k = 0;
+
+            while (head[k] && rp.note[k] == head[k])
+                k++;
+            replay_seq = rp.note_seq;
+            if (!head[k])
+                lv_snprintf(t, sizeof t, "Replay:\n%s", rp.note + k);
+            else
+                lv_snprintf(t, sizeof t, "%s", rp.note);
+            menu_ui_note(t);
+        }
     }
     ui_layout_update();
     rds_place();

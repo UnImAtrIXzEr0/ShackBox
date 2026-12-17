@@ -128,7 +128,14 @@ extern volatile int radio_want_audio;
 #define RADIO_AUDIO_AUTOID 2048         /* the scope's mode labels (app/autoid_rx.c) */
 #define RADIO_AUDIO_PSK 4096            /* PSK31/PSK63 receive (app/dig_rx.c) */
 #define RADIO_AUDIO_NAVTEX 8192         /* NAVTEX receive (app/dig_rx.c) */
+#define RADIO_AUDIO_REPLAY 16384        /* instant replay's store, while ON (app/replay.c) */
 void radio_audio_use(int who, int on);
+/* Instant replay (app/replay.h): 1 has the DSP play the ARM's sound
+ * (drivers/play_tx.h) in place of the receive audio, on the speaker or
+ * the headset at the AF gain; 0 the receive audio again (as at the start).
+ * Never while transmitting (the DSP checks too). The 6F word
+ * (src/dsp/replay.h). The radio task (radio_poll's). */
+void radio_replay_audio(int on);
 /* every 10 ms or so: the requests above, the DSP's status words (the
  * S-meter), the squelch */
 void radio_poll(void);

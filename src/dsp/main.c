@@ -36,6 +36,8 @@
        txsrc.c  the transmit source 4: the ARM's sound, faded
        fcal.c   the carrier's IQ for the ARM's reference calibration
        rds.c    WFM's RDS subcarrier to baseband for the ARM (src/modes/rds.c)
+       replay.c instant replay: the ARM's sound in place of the receive
+                audio (the 6F word)
 
    g21k's C: int and float are 32 bits, C89 (declarations first). */
 
@@ -51,6 +53,7 @@
 #include "txsrc.h"
 #include "rds.h"
 #include "filt.h"
+#include "replay.h"
 
 /* Read by tools/sharc/test_dsp_boot.py through the build's symbol dump:
    keep their names. */
@@ -361,6 +364,8 @@ static void command(int w)
     rf_dac3(w);                 /* ours, debugging: three bytes to the DAC (rf.h) */
   else if (top == 0x6B)
     rf_read(w);                 /* ours, debugging: a register read back (rf.h) */
+  else if (top == 0x6F)
+    replay_word(w);             /* ours: instant replay (replay.h) */
   else if (top == 0x00) {
     transmitting = (w >> 23) & 1;
     rf_txrx(w);
@@ -562,6 +567,9 @@ int main(void)
     if (!squelch_open)
       a = 0.0f;
     link_audio(a);              /* the web page's (armlink.h) */
+    /* instant replay: the ARM's sound to the speaker instead (replay.h);
+       after link_audio, so the receive audio is still kept meanwhile */
+    a = replay_out(a, transmitting, play_dbg[1]);
 
     /* both slots the same (mono): the USB codec plays the right one, the
        speaker codec the left */

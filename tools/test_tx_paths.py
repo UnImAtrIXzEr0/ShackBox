@@ -25,7 +25,11 @@ the code that keys asks it, and that nothing else keys:
   - Open705's test FPGA (TXG_TEST_FPGA) refuses every keying after
     Transmit OFF, until allowed on the screen only: not at power-on, not
     kept over tx_guard_init or a new start on it, not while keyed, and
-    set before the radio runs on it.
+    set before the radio runs on it;
+  - instant replay (app/replay.c, docs/REPLAY.md) plays through the
+    receive path only: it names no transmit entry point, is refused and
+    ended while transmitting, and its 6F word is sent by radio.c alone;
+    the SHARC never plays it while transmitting.
 
 Prints "test_tx_paths: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -263,6 +267,29 @@ def main():
         ok(not re.search(r"\bradio_tx_\w+|\bradio_want_tx\b|\btx_guard_\w+|\bft8_tx_\w+|\bft8_cmd\b|"
                          r"\btx_enable_\w+|\bradio_tx\b|\bsbx_ft8_set_message\b", files[p]),
            "%s names a transmit entry point (Scout is receive only)" % p.relative_to(root))
+    # -- instant replay: the receive path only
+    rp = strip_comments((root / "app/replay.c").read_text())
+    for pat in (r"\bradio_tx_ask\(", r"\bradio_want_tx\b", r"\bradio_tx_audio_source\(",
+                r"\bradio_tx_audio_feed\(", r"\bplay_tx_put\(", r"\btx_guard_\w*\(", r"\bdsp_word\(",
+                r"\bradio_tx_digital\b", r"\bradio_sub_\w+", r"\bradio_tx_hold\b", r"\bradio_want_dsp_flash\b"):
+        ok(not re.search(pat, rp), "app/replay.c names %s" % pat)
+    ok(re.search(r"radio_tx\.on", body(rp, "refusal")) is not None, "replay.c refusal(): not while transmitting")
+    poll = body(rp, "replay_poll")
+    ok(re.search(r"refusal\(\)", poll) is not None and "play_end(why)" in poll,
+       "replay_poll(): a replay playing ends once it may not go on (transmitting)")
+    ok(re.search(r"refusal\(\)", body(rp, "play_begin")) is not None, "replay.c play_begin(): asks refusal() first")
+    rra = body(radio, "radio_replay_audio")
+    ok(re.fullmatch(r"\{\s*cmd\(0x6F000000u \| \(on \? 1u : 0u\)\);\s*\}", rra) is not None,
+       "radio.c radio_replay_audio(): the 6F word and nothing else")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/replay.c", "drivers/radio.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bradio_replay_audio\(", s), "%s sends the replay's 6F word" % rel)
+    dsp_rp = strip_comments((root / "dsp/replay.c").read_text())
+    ok(re.search(r"if\s*\(\s*replay_on\s*&&\s*!transmitting\s*\)", body(dsp_rp, "replay_out")) is not None,
+       "dsp/replay.c replay_out(): never while transmitting")
+    ok(re.search(r"\ba\s*=\s*replay_out\(a,\s*transmitting,", strip_comments((root / "dsp/main.c").read_text()))
+       is not None, "dsp/main.c: replay_out() told whether the radio transmits")
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

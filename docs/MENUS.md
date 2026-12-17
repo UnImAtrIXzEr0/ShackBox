@@ -17,7 +17,9 @@ table and checks:
 On the radio, the console's `ui page` reports which page is open (and
 whether a popup is over it). The nightly UI test uses this.
 
-**Before EXIT goes back a page, it first closes whatever is on top of it:**
+**Before EXIT goes back a page, it first stops an instant replay that is
+playing (the SPEECH key, docs/REPLAY.md), then closes whatever is on top of
+it:**
 - a popup over the page: the FUNCTION key's popup, or DV My Station's entry;
 - the TIME SET offset being edited;
 - a page's own keyboard, list or viewer: MY STATION, CS, DTMF's keypad, WLAN,
@@ -43,8 +45,16 @@ Keys marked "not yet" or "locked" give a short note when touched. As of
 FUNCTION's rows, top to bottom: REF Adjust, MAIN Dial Auto TS, Auto Power
 OFF, Beep Level, Screen Capture, **Transmit**, **Max TX Power**, PTT Lock,
 Time-Out Timer, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
-Labels on Scope, SSB Filter Shape, CW Filter Shape, **FPGA**, **FPGA
-Running**, **TX on Test FPGA**.
+Labels on Scope, SSB Filter Shape, CW Filter Shape, **Instant Replay**,
+**FPGA**, **FPGA Running**, **TX on Test FPGA**.
+
+FUNCTION's **Instant Replay** row keeps the last seconds of receive audio
+for the SPEECH key to play again or save (docs/REPLAY.md). A touch steps
+OFF (the default), 10 s, 20 s, 30 s, 60 s and round; saved in the settings
+(byte 350). The store comes from the heap while it is on (30 s: about
+122 KB) and goes back when it is OFF; if the heap has not the room, the
+row says "30 s: no room" and a note says so, and nothing is kept until the
+row is touched again.
 
 FUNCTION's **FPGA** row chooses the FPGA design the radio starts on:
 Stock (the default, and what every older settings file reads) or Open705
@@ -166,10 +176,11 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 
 | Key | What it does |
 |---|---|
-| MENU / QUICK / FUNCTION / M.SCOPE / EXIT | MENU, QUICK MENU, the FUNCTION popup, the scope on or off; EXIT closes a popup, otherwise hides the scope |
+| MENU / QUICK / FUNCTION / M.SCOPE / EXIT | MENU, QUICK MENU, the FUNCTION popup, the scope on or off; EXIT closes a popup, otherwise hides the scope. While an instant replay plays, EXIT stops it first, on any page, and does nothing else |
 | SCAN, MPAD | open the SCAN and MPAD pages |
 | RIT, MULTI push, AF push, MIC UP/DN | RIT, the MULTI popup, RF/SQL, a tuning step |
-| SPEECH, CALL, TWIN PBT push, MIC V/M, MIC 4th key | "not yet" note |
+| SPEECH | instant replay (docs/REPLAY.md): let go within 1 s, plays the last seconds heard, or stops them; held 1 s, saves them to the card as a RECORD recording. A note says what came of it (OFF, nothing heard, transmitting, a digital voice mode) |
+| CALL, TWIN PBT push, MIC V/M, MIC 4th key | "not yet" note |
 | AUTO TUNE, XFC, VOX | transmit features: refused, locked |
 
 ## Bluetooth Set's loose ends (2026-12-16)
