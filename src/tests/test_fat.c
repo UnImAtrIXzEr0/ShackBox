@@ -520,6 +520,91 @@ static void test_chain_read_error(const char *file, const char *mkfs, int kbytes
     CHECK(holds_in(d, "LAST.TXT", 20000));
 }
 
+/* card @file made by @mkfs, with STAY.TXT and OLD.BIN, mounted; OLD.BIN
+ * deleted, and the write of its FAT sector (the clusters given back)
+ * fails: that sector waits in the cache. 1 if all went as it should. */
+static int card_with_pending(const char *file, const char *mkfs, int kbytes)
+{
+    uint32_t cluster, size;
+
+    if (!make_image(file, mkfs, kbytes) || fat_mount())
+        return 0;
+    fill(3000, 5);
+    if (fat_write(0, "STAY.TXT", data, 3000, DATE, 0) ||
+        fat_write(0, "OLD.BIN", data, 3000, DATE, 0) ||
+        fat_find_in(0, "OLD.BIN", 0, &cluster, &size))
+        return 0;
+    host_card_fail_write(fat_sector_of(cluster, 0), 1);
+    if (fat_delete(0, "OLD.BIN") != E_NOTFREED || !host_card_failed())
+        return 0;
+    host_card_fail_write(0, 0);
+    return dirty;
+}
+
+/* A sector waiting to be written (its write failed) when a card is
+ * mounted: written to the card it came from when that card is mounted
+ * again (after another card or none in between too), never to another
+ * card, even one formatted the same way (its FAT where the first's is). */
+static void test_mount_pending(const char *mkfs_a, const char *mkfs_b, int kbytes)
+{
+    uint8_t *a, *b0;
+    long a_size;
+    uint32_t cluster, size;
+
+    /* mounted again: the sector goes to the same card */
+    CHECK(card_with_pending("carda.img", mkfs_a, kbytes));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_find_in(0, "OLD.BIN", 0, &cluster, &size), E_NOFILE);
+    CHECK(holds("STAY.TXT", 3000));
+    CHECK(fsck("carda.img"));
+
+    /* another card in its place: nothing of the first's written to it, at
+     * the mount or after; a W line says the first needs a disk check */
+    CHECK(card_with_pending("carda.img", mkfs_a, kbytes));
+    a = image;
+    a_size = image_size;
+    image = 0;
+    CHECK(make_image("cardb.img", mkfs_b, kbytes));
+    b0 = malloc(image_size);
+    memcpy(b0, image, image_size);
+    host_text_clear();
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(memcmp(image, b0, image_size) == 0);
+    CHECK(host_text_has("disk check"));
+    CHECK_EQ(fat_find_in(0, "STAY.TXT", 0, &cluster, &size), E_NOFILE);
+    fill(1000, 6);
+    CHECK_EQ(fat_write(0, "B.TXT", data, 1000, DATE, 0), 0);
+    CHECK(holds("B.TXT", 1000));
+    CHECK(fsck("cardb.img"));
+    free(b0);
+    free(image);
+
+    /* a card that is not FAT in between: not written, and the first card,
+     * back, gets its sector */
+    image = a;
+    image_size = a_size;
+    host_card(image, image_size);
+    fill(3000, 5);
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(holds("STAY.TXT", 3000));
+    CHECK(card_with_pending("carda.img", mkfs_a, kbytes));
+    a = image;
+    b0 = calloc(1, 1 << 20);
+    host_card(b0, 1 << 20);
+    CHECK_EQ(fat_mount(), E_NOFS);
+    for (int i = 0; i < 1 << 20; i++)
+        if (b0[i]) {
+            CHECK(!"the blank card written");
+            break;
+        }
+    free(b0);
+    host_card(a, image_size);
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_find_in(0, "OLD.BIN", 0, &cluster, &size), E_NOFILE);
+    CHECK(holds("STAY.TXT", 3000));
+    CHECK(fsck("carda.img"));
+}
+
 int main(void)
 {
     test_volume("card16.img", "mkfs.vfat -C -F 16", 32768, "FAT16");
@@ -528,5 +613,8 @@ int main(void)
     test_write_back_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_chain_read_error("card16.img", "mkfs.vfat -C -F 16", 32768);
     test_chain_read_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_mount_pending("mkfs.vfat -C -F 16 -i 1111AAAA", "mkfs.vfat -C -F 16 -i 2222BBBB", 32768);
+    test_mount_pending("mkfs.vfat -C -F 32 -s 1 -i 1111AAAA", "mkfs.vfat -C -F 32 -s 1 -i 2222BBBB",
+                       66000);
     return check_done("test_fat");
 }
