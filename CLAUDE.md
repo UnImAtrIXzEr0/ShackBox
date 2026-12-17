@@ -490,7 +490,16 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   sector dirty (or drop the cache) when any copy's write fails. Test:
   inject a write failure in write_back, then check the card image with the
   disk check (no lost or doubly-used clusters) and that a retry writes it.
-  Status: being fixed on branch fat-wb (2026-12-17).
+  Status (2026-12-17): fixed on branch fat-wb (ba27a62; 120582 checks, 0
+  failed; failing first: test_fat 22 of 486). Worse than thought: a failed
+  write-back also dropped the cached sector, so a streamed write's
+  allocations could vanish and, on FAT32, a cluster be used twice. Now a
+  failed sector stays dirty and is retried (every FAT copy); fat_mkdir's
+  failure path cleans up. RAM 224 B. NOT on a radio. Trade-off: a card
+  that keeps failing writes now makes other reads fail until a write
+  succeeds or a restart. Noticed, not fixed: next() turns a read error
+  into end-of-chain; fat_mount() leaves a pending sector dirty; a failed
+  fat_delete leaves lost clusters; fat_mkdir can leak a cluster.
 - Fix: APP.BIN too big to update over USB or Wi-Fi (found 2026-12-16
   loading beta.2 with ic705_update.py): the console's `put` stages BOOT.BIN
   and APP.BIN in RAM to check the header before writing the card, and
