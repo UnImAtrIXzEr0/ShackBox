@@ -295,19 +295,20 @@ static void test_volume(const char *file, const char *mkfs, int kbytes, const ch
 
     /* no old clusters (a new file, an empty one deleted): on FAT32 the
      * FSInfo sector is still written after the entry, and an error there
-     * is E_NOTFREED as well, not a failure: the file is there (gone) */
+     * is not one: the file is there (gone), nothing left unfreed (the
+     * free count is a hint), so 0, not E_NOTFREED and its W line */
     CHECK_EQ(fat_delete(0, "F1.DAT"), 0);
     fail_freeing(0, "NEW.BIN");
     r = fat_write(0, "NEW.BIN", data, 20, DATE, 0);
     CHECK_EQ(host_card_failed(), v.fat32);
-    CHECK_EQ(r, v.fat32 ? E_NOTFREED : 0);
+    CHECK_EQ(r, 0);
     CHECK(holds("NEW.BIN", 20));
     host_card_fail_after(0, 0);             /* FAT16: no write after the entry, none failed */
     CHECK_EQ(fat_write(0, "NEW.BIN", data, 0, DATE, 0), 0);
     fail_freeing(0, "NEW.BIN");
     r = fat_delete(0, "NEW.BIN");
     CHECK_EQ(host_card_failed(), v.fat32);
-    CHECK_EQ(r, v.fat32 ? E_NOTFREED : 0);
+    CHECK_EQ(r, 0);
     CHECK_EQ(fat_find_in(0, "NEW.BIN", 0, &cluster, &size), E_NOFILE);
     host_card_fail_after(0, 0);
 }
@@ -1124,7 +1125,8 @@ static void test_append_error(const char *file, const char *mkfs, int kbytes)
  * with the next write-back, as any. */
 static void test_fsinfo_error(const char *file, const char *mkfs, int kbytes)
 {
-    uint32_t c, d, size;
+    uint32_t c, d, size, free0, clusters, bytes;
+    int r;
 
     if (!make_image(file, mkfs, kbytes)) {
         CHECK(!"mkfs.vfat made an image");
@@ -1153,6 +1155,34 @@ static void test_fsinfo_error(const char *file, const char *mkfs, int kbytes)
     CHECK_EQ(c, d);
     CHECK(holds_in(d, "IN.TXT", 1000));
     CHECK(holds("LOG.TXT", 3000));
+
+    /* a file replaced and one deleted, their old clusters given back (the
+     * FAT written), then the FSInfo write fails: 0, not E_NOTFREED, and
+     * no "old space not freed" W line from fat_done(): nothing is (before,
+     * both said so and asked for a disk check that had nothing to mend) */
+    fat_size(&clusters, &bytes);
+    free0 = free_now();
+    fill(5000, 7);
+    host_card_fail_write(v.fsinfo_lba, 1);
+    r = fat_write(0, "LOG.TXT", data, 5000, DATE, 0);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    CHECK_EQ(r, 0);
+    host_text_clear();
+    CHECK_EQ(fat_done(r), 0);
+    CHECK(!host_text_has("disk check"));
+    CHECK(holds("LOG.TXT", 5000));
+    host_card_fail_write(v.fsinfo_lba, 1);
+    r = fat_delete(d, "IN.TXT");
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    CHECK_EQ(r, 0);
+    CHECK_EQ(fat_find_in(d, "IN.TXT", 0, &c, &size), E_NOFILE);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(holds("LOG.TXT", 5000));
+    CHECK_EQ(free_now(), free0 + clusters_of(3000, bytes) - clusters_of(5000, bytes) +
+                         clusters_of(1000, bytes));
 }
 
 /* directory @d's clusters, @n of them, the first's "." and ".." kept,

@@ -325,8 +325,9 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
  * Power lost before 2 leaves the old file and some lost clusters; after 2,
  * the new file and perhaps the old chain still marked in use. FAT sectors
  * go to every FAT copy. On FAT32 the FSInfo free count is set to "unknown".
- * A card error after 2 (in 3, or in the FSInfo write) is E_NOTFREED: the
- * new file is there, the old chain (some of it) lost clusters.
+ * A card error after 2, in 3, is E_NOTFREED: the new file is there, the
+ * old chain (some of it) lost clusters. One in the FSInfo write is none:
+ * the count is a hint (free_count_hint), nothing is left unfreed.
  *
  * A sector whose write fails (any FAT copy) stays changed in the cache:
  * it is not read over, and the next write-back writes it again, every
@@ -391,25 +392,10 @@ static int fat_set(uint32_t c, uint32_t val)
     return 0;
 }
 
-/* FAT32: the FSInfo free count set to "unknown", the FAT sector held
- * written first (its error returned, not lost to the FSInfo read) */
-static int free_count_unknown(void)
-{
-    int r;
-
-    if ((r = write_back()))
-        return r;
-    if (v.fsinfo_lba && !(r = read_sector(v.fsinfo_lba)) &&
-        le32(sec) == 0x41615252u && le32(sec + 484) == 0x61417272u) {
-        put32(sec + 488, 0xFFFFFFFFu);  /* free count: unknown */
-        dirty = 1;
-    }
-    return write_back();
-}
-
 /*
  * FAT32: the FSInfo free count set to "unknown" after a call that is done
- * (its entry written), no error returned if that cannot be. The count is
+ * (its entry written, an old chain given back and the FAT written), no
+ * error returned (not E_NOTFREED either) if that cannot be. The count is
  * a hint: the FAT is the truth, and the count may be wrong (a card taken
  * out between a write and its FSInfo update, a system that never updates
  * it), so whoever uses it must check it is in range and may count the
@@ -661,9 +647,10 @@ static int set_entry(uint32_t dir, const char *name, uint32_t first, uint32_t si
             return r;                   /* the chain is the file's own: kept */
         goto fail;
     }
-    if (!old || old == first)
-        return free_count_unknown() ? E_NOTFREED : 0;  /* FAT32: FSInfo */
-    return free_chain(old) || free_count_unknown() ? E_NOTFREED : 0;
+    if (old && old != first && (free_chain(old) || write_back()))
+        return E_NOTFREED;
+    free_count_hint();                  /* FAT32: FSInfo, a hint: not the call's error */
+    return 0;
 
 fail:
     fat_stream_cancel(&(struct fat_stream){ first, 0, 0 });
@@ -704,9 +691,10 @@ int fat_delete(uint32_t dir, const char *name)
                       "run a disk check (chkdsk /f, fsck.fat -a)");
         return r;                       /* not deleted: the sector as the card has it */
     }
-    if (!first)
-        return free_count_unknown() ? E_NOTFREED : 0;  /* FAT32: FSInfo */
-    return free_chain(first) || free_count_unknown() ? E_NOTFREED : 0;
+    if (first && (free_chain(first) || write_back()))
+        return E_NOTFREED;
+    free_count_hint();                  /* FAT32: FSInfo, a hint: not the call's error */
+    return 0;
 }
 
 /* Rename: the entry's 8.3 name rewritten in place; a long name just
