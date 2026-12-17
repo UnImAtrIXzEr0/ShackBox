@@ -1,7 +1,7 @@
 //! Test-only JT65 synthesiser and noise, written for these tests from the
 //! protocol description (tone numbers from the crate's encoder; the audio
 //! made here, not with the crate's modulator).
-#![allow(dead_code)]
+
 
 use jt65::{Submode, SYMBOLS, TONE_HZ};
 

@@ -66,7 +66,7 @@ const TX_HOPS: usize = PER_SYM * (SYMBOLS - 1) + 1;
 /// Decodes kept per minute.
 pub const MAX_DECODES: usize = 16;
 /// Candidates tried per minute.
-pub const MAX_CANDIDATES: usize = 32;
+pub const MAX_CANDIDATES: usize = 64;
 /// Weakest sync score tried.
 pub const SYNC_MIN: f32 = 1.4;
 /// Half-width, in bins, of the window the noise floor is taken over.
