@@ -756,6 +756,19 @@ Licensing and release:
   skimmer; (7) Olivia; (8) WEFAX; (9) MSK144 and JT65/JT9; (10) 9600 baud
   packet (then AIS and 9600 satellite telemetry), after DSP work.
 
+- ACARS receive (added 2026-12-17, Bruce's request): aircraft text
+  messages on VHF airband (131.550, 131.725, 130.025, 129.125 MHz and
+  others by region), 2400 bit/s MSK on AM, so it decodes from the AM audio
+  the ARM already gets. Receive only, never transmits (airband transmit is
+  not allowed for amateurs). Show messages on a page (flight, registration,
+  label, text), with positions on the map/radar when a message carries
+  one, and save to the card. The decoders acarsdec and similar are GPL:
+  never read their code; build from public descriptions of the format
+  (ARINC 618 itself is paywalled), cite sources in docs/PROVENANCE.md, and
+  find a real recording to test against. Note for users: in some countries
+  listening to or keeping airband data is restricted; say so in the docs.
+  Later, maybe: VDL Mode 2 (D8PSK, 25 kHz wide) needs a wider IQ path than
+  the audio, so it waits for DSP work.
 - More digital voice modes (added 2026-12-17, Bruce's request). Today
   beta.2 has Open705's D-STAR, DMR, YSF, P25, NXDN and M17 (receive and
   low-power transmit, not yet re-tested on a ShackBox build). Add:
