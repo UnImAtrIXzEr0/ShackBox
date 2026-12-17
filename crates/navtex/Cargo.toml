@@ -1,0 +1,13 @@
+[package]
+name = "navtex"
+description = "no_std NAVTEX (SITOR-B, CCIR 476 FEC) receive for ShackBox: FSK demodulator, time-diversity decoder and ZCZC/NNNN message framing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
+
+[dev-dependencies]
+rtty = { path = "../rtty" }

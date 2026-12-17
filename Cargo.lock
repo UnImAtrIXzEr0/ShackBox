@@ -105,6 +105,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "navtex"
+version = "0.1.0"
+dependencies = [
+ "libm",
+ "rtty",
+]
+
+[[package]]
 name = "rtty"
 version = "0.1.0"
 dependencies = [
