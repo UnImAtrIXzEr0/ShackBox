@@ -71,7 +71,7 @@ fn dupes_weak_hashed_self_and_bad_calls_are_skipped() {
 
 #[test]
 fn directed_cqs() {
-    let heard = [h("CQ DX JA1XYZ PM95", 0, 800, false), h("CQ POTA K9PRK EN52", -3, 900, false), h("CQ 123 K0ABC EN34", -1, 950, false)];
+    let heard = [h("CQ DX JA1XYZ PM95", 0, 800, false), h("CQ POTA K1ABC EN52", -3, 900, false), h("CQ 123 K0ABC EN34", -1, 950, false)];
     assert!(choose(&heard, &prefs(), never).is_none());
     let mut p = prefs();
     p.directed_ok = true;
