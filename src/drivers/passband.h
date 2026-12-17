@@ -56,6 +56,8 @@ uint32_t passband_shift_word(uint32_t w, int shift);
 /* @shift moved @dir steps (+ up, - down), within +-PASSBAND_SHIFT_MAX; not
  * a multiple of the step: from 0 */
 int passband_shift_step(int shift, int dir);
+/* 1: @shift is one the dial gives (a step's multiple within the ends) */
+int passband_shift_ok(int shift);
 
 /* The receive filter's shape, our SHARC program's 70 word (src/dsp/main.c,
  * filt_proto.h): SHARP, the elliptic filter it always had, or SOFT (no

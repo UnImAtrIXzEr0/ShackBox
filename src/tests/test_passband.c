@@ -163,6 +163,8 @@ static void shift(void)
     CHECK_EQ(passband_shift_step(-1200, 2), -1100);
     CHECK_EQ(passband_shift_step(75, 1), 50);           /* not valid: from 0 */
     CHECK_EQ(passband_shift_step(5000, -1), -50);
+    CHECK(passband_shift_ok(0) && passband_shift_ok(1200) && passband_shift_ok(-1200));
+    CHECK(!passband_shift_ok(1250) && !passband_shift_ok(-1250) && !passband_shift_ok(75));
     /* the shape word: SOFT, else SHARP */
     CHECK_EQ(passband_shape_word(PASSBAND_SOFT), 0x70000001u);
     CHECK_EQ(passband_shape_word(PASSBAND_SHARP), 0x70000000u);

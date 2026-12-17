@@ -1902,6 +1902,18 @@ static int key_rit(void)                /* RIT on / off */
 }
 
 /* -- the knobs, pushed */
+/* @mode's PBT into the settings (kept per mode, settings.h pbt) */
+static void pbt_keep(int mode)
+{
+    struct settings s;
+
+    if (mode < 0 || mode >= (int)(sizeof s.pbt / sizeof s.pbt[0]))
+        return;
+    settings_get(&s);
+    s.pbt[mode] = (int8_t)(radio_pbt[mode] / PASSBAND_SHIFT_STEP);
+    settings_set(&s);                   /* to the card SETTINGS_SAVE_DELAY_MS after the last click */
+}
+
 /* PBT pushed: the passband back to the centre (radio_pbt), in the modes
  * that have it (radio_pbt_ok) */
 static int key_pbt_push(void)
@@ -1912,6 +1924,7 @@ static int key_pbt_push(void)
         return not_yet(KEY_PBT_PUSH);
     radio_pbt[mode] = 0;
     radio_want_passband = 1;
+    pbt_keep(mode);
     return 1;
 }
 
@@ -1928,6 +1941,7 @@ static void pbt_turn(int value)
     if (counts / 2) {
         radio_pbt[mode] = passband_shift_step(radio_pbt[mode], counts / 2);
         radio_want_passband = 1;
+        pbt_keep(mode);
     }
     counts %= 2;
 }

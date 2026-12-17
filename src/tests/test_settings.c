@@ -228,7 +228,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, pad317), 317);
     CHECK_EQ((int)offsetof(struct settings, fil_preset), 320);
     CHECK_EQ((int)offsetof(struct settings, fil_preset[5][2]), 337);
-    CHECK_EQ((int)offsetof(struct settings, pad338), 338);
+    CHECK_EQ((int)offsetof(struct settings, pbt), 338);
     CHECK_EQ((int)sizeof(struct settings), 344);
     {
         uint8_t old[280];
@@ -360,7 +360,7 @@ static void test_layouts(void)
             for (int f = 0; f < 3; f++)
                 CHECK_EQ(s.fil_preset[m][f], 0);
         for (int i = 0; i < 6; i++)
-            CHECK_EQ(s.pad338[i], 0);
+            CHECK_EQ(s.pbt[i], 0);      /* no PBT shift */
     }
     /* FIL slots set, saved and read back */
     {
@@ -384,6 +384,28 @@ static void test_layouts(void)
         CHECK_EQ(filp_width(RADIO_USB, s.fil_preset[RADIO_USB][0] - 1), 4500);
         CHECK_EQ(filp_width(RADIO_CW, s.fil_preset[RADIO_CW][2] - 1), 50);
         CHECK(filp_slot_ok(RADIO_AM, s.fil_preset[RADIO_AM][1]));
+    }
+    /* PBT kept per mode, in 50 Hz steps, both ways */
+    {
+        struct settings s;
+
+        restart();
+        settings_load();
+        settings_get(&s);
+        s.pbt[RADIO_USB] = 150 / PASSBAND_SHIFT_STEP;
+        s.pbt[RADIO_CW] = -PASSBAND_SHIFT_MAX / PASSBAND_SHIFT_STEP;
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.pbt[RADIO_USB] * PASSBAND_SHIFT_STEP, 150);
+        CHECK_EQ(s.pbt[RADIO_CW] * PASSBAND_SHIFT_STEP, -1200);
+        CHECK_EQ(s.pbt[RADIO_LSB], 0);
+        CHECK(passband_shift_ok(s.pbt[RADIO_CW] * PASSBAND_SHIFT_STEP));
+        /* a byte the dial cannot give reads as none (main.c) */
+        CHECK(!passband_shift_ok(100 * PASSBAND_SHIFT_STEP));
+        CHECK(!passband_shift_ok(-25 * PASSBAND_SHIFT_STEP));
     }
 }
 

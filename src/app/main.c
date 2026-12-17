@@ -510,6 +510,9 @@ static void card_ready(void)
     for (int m = 0; m < FILP_MODES; m++)        /* the FILTER popup's presets: not valid, stock */
         for (int f = 0; f < 3; f++)
             radio_fil_preset[m][f] = filp_slot_ok(m, s.fil_preset[m][f]) ? s.fil_preset[m][f] : 0;
+    for (int m = 0; m < FILP_MODES; m++)        /* PBT, as left; not valid: none */
+        radio_pbt[m] = radio_pbt_ok(m) && passband_shift_ok(s.pbt[m] * PASSBAND_SHIFT_STEP)
+                           ? s.pbt[m] * PASSBAND_SHIFT_STEP : 0;
     radio_want_passband = 1;
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer (tx_guard.h) */                /* SET > Function > Auto Power OFF (apo.h) */
