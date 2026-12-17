@@ -3,7 +3,7 @@ OPEN705 ?= ../../../../Open705
 ROOT    := ../../..
 LIB     := $(ROOT)/target/release/libshackbox_modes.a
 
-test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_jt65
+test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_jt65 test_jt9
 	./test_host
 	./test_wspr
 	./test_ft8
@@ -17,6 +17,7 @@ test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx 
 	./test_sat
 	./test_sstv
 	./test_jt65
+	./test_jt9
 
 $(LIB):
 	cd $(ROOT) && cargo build --release -p shackbox-ffi
@@ -61,6 +62,10 @@ test_jt65: test_jt65.c ../include/shackbox_jt65.h ../include/shackbox_rxmode.h $
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_jt65.c $(LIB) -lm -lpthread -ldl -o $@
 
+test_jt9: test_jt9.c ../include/shackbox_jt9.h ../include/shackbox_rxmode.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_jt9.c $(LIB) -lm -lpthread -ldl -o $@
+
 test_psk: test_psk.c ../include/shackbox_psk.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_psk.c $(LIB) -lm -lpthread -ldl -o $@
@@ -74,6 +79,6 @@ test_sstv: test_sstv.c ../include/shackbox_sstv.h $(LIB)
 		test_sstv.c $(LIB) -lm -lpthread -ldl -o $@
 
 clean:
-	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_jt65
+	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_jt65 test_jt9
 
 .PHONY: test clean $(LIB)

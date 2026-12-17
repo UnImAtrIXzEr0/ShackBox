@@ -49,6 +49,7 @@ pub mod psk_if;
 pub mod navtex_if;
 pub mod acars_if;
 pub mod jt65_if;
+pub mod jt9_if;
 pub mod sb_if;
 pub mod wspr_if;
 
@@ -528,6 +529,7 @@ mod abi_guard {
             include_str!("navtex_if.rs"),
             include_str!("acars_if.rs"),
             include_str!("jt65_if.rs"),
+            include_str!("jt9_if.rs"),
             include_str!("hell_if.rs"),
             include_str!("hellt_if.rs"),
             include_str!("fmhell_if.rs"),
@@ -582,6 +584,7 @@ mod abi_guard {
             include_str!("../include/shackbox_navtex.h"),
             include_str!("../include/shackbox_acars.h"),
             include_str!("../include/shackbox_jt65.h"),
+            include_str!("../include/shackbox_jt9.h"),
             include_str!("../include/shackbox_hell.h"),
             include_str!("../include/shackbox_hellt.h"),
             include_str!("../include/shackbox_fmhell.h"),

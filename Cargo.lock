@@ -171,6 +171,7 @@ dependencies = [
  "ft8",
  "hell",
  "jt65",
+ "jt9",
  "libm",
  "logbook",
  "mapfile",
