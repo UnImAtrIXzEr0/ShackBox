@@ -659,6 +659,81 @@ static void test_delete_error(const char *file, const char *mkfs, int kbytes)
     CHECK(fsck(file));
 }
 
+/* the cluster alloc() takes next, 0 if none */
+static uint32_t next_free(void)
+{
+    for (uint32_t i = 0; i < v.clusters; i++) {
+        uint32_t c = 2 + (hint - 2 + i) % v.clusters, e;
+
+        if (fat_get(c, &e))
+            return 0;
+        if (!e)
+            return c;
+    }
+    return 0;
+}
+
+/* A directory made as the card fails: the error, no directory, and its
+ * cluster not lost. The write of the FAT sector marking the cluster used
+ * fails (at each FAT copy): before, that sector stayed to be written by
+ * the next call, the cluster used and in no directory. The entry's write
+ * fails and a read of that FAT sector fails (the first read of it, the
+ * second, ...): where that is as the cluster is given back, it cannot be,
+ * and a W line asks for a disk check. */
+static void test_mkdir_error(const char *file, const char *mkfs, int kbytes)
+{
+    uint32_t c, d, lba, size, clusters, bytes, free0;
+    int warned = 0;
+
+    for (uint32_t copy = 0; copy < 2; copy++) {
+        if (!make_image(file, mkfs, kbytes)) {
+            CHECK(!"mkfs.vfat made an image");
+            return;
+        }
+        CHECK_EQ(fat_mount(), 0);
+        fat_size(&clusters, &bytes);
+        free0 = free_now();
+        c = next_free();
+        CHECK(c >= 2);
+        host_card_fail_write(fat_sector_of(c, copy), 1);
+        CHECK_EQ(fat_mkdir(0, "NEWDIR", DATE, 0, &d), E_CARD);
+        CHECK(host_card_failed());
+        host_card_fail_write(0, 0);
+        fill(1000, 6);
+        CHECK_EQ(fat_write(0, "AFTER.TXT", data, 1000, DATE, 0), 0);
+        CHECK(fsck(file));
+        CHECK_EQ(fat_mount(), 0);
+        CHECK_EQ(fat_find_in(0, "NEWDIR", 1, &d, &size), E_NOFILE);
+        CHECK_EQ(free_now(), free0 - clusters_of(1000, bytes));
+    }
+
+    for (uint32_t nth = 1; nth <= 6; nth++) {
+        int has;
+
+        if (!make_image(file, mkfs, kbytes)) {
+            CHECK(!"mkfs.vfat made an image");
+            return;
+        }
+        CHECK_EQ(fat_mount(), 0);
+        c = next_free();
+        lba = entry_sector(0, "NEWDIR");
+        cache_drop();
+        host_text_clear();
+        host_card_fail_write(lba, 1);
+        host_card_fail_read(fat_sector_of(c, 0), nth);
+        CHECK_EQ(fat_mkdir(0, "NEWDIR", DATE, 0, &d), E_CARD);
+        host_card_fail_write(0, 0);
+        host_card_fail_read(0, 0);
+        fill(1000, 6);
+        CHECK_EQ(fat_write(0, "AFTER.TXT", data, 1000, DATE, 0), 0);
+        CHECK_EQ(fat_find_in(0, "NEWDIR", 1, &d, &size), E_NOFILE);
+        has = host_text_has("disk check");
+        warned += has;
+        CHECK(has || fsck(file));
+    }
+    CHECK(warned);                      /* the read as the cluster is given back was among them */
+}
+
 int main(void)
 {
     test_volume("card16.img", "mkfs.vfat -C -F 16", 32768, "FAT16");
@@ -672,5 +747,7 @@ int main(void)
                        66000);
     test_delete_error("card16.img", "mkfs.vfat -C -F 16", 32768);
     test_delete_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_mkdir_error("card16.img", "mkfs.vfat -C -F 16", 32768);
+    test_mkdir_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     return check_done("test_fat");
 }
