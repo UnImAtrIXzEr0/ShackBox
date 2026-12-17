@@ -233,6 +233,15 @@ docs/fpga/ (PLAN.md, PINS.md) and docs/ic705/ (SUBCPU.md, BOARD.md, IO_MAP.md):
 pins, the ARM-FPGA RSPI3 words, the SHARC SPORT links, the sub-CPU's front-unit
 bus and LMX2571 table, transmit gating and watchdogs. Note what changed here
 in one line and say if it affects ShackBox (merge it, or a test to add).
+Ownership (Bruce, 2026-12-17): VA3BPF owns the FPGA design; ShackBox does
+not fork or edit it, it pulls his FPGA builds in. Keep ShackBox compatible
+through ONE thin layer: every ARM talk to the FPGA (the RSPI3 words, the
+transmit-enable bit, scope/IQ framing, FPGATEST.BIN choice) goes through a
+single module (e.g. src/drivers/fpga_link.c), with a host test of each word
+it sends; nothing else in ShackBox spells an FPGA word or register. If his
+words change, only that module and its tests change. Pin each ShackBox
+release to an FPGA build that was tested on the radio, and name it in the
+release notes.
 
 ## Rules for this repo
 
