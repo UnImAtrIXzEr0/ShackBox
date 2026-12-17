@@ -5,7 +5,9 @@
  * its header and CRCs are right; a bad one leaves the old file and no
  * clusters behind. Then a power cut at each card write of a big APP.BIN
  * put: a valid APP.BIN (the old or the new) is on the card after every
- * one. */
+ * one. Then a card write error at each write after the new entry's,
+ * as the old file's clusters are given back: the new file is whole and
+ * the put says so, and says the old space was not freed; rm the same. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -35,6 +37,9 @@ static uint8_t *image;
 static long image_size;
 static long writes;                     /* sd_write calls so far */
 static long cut_at = -1;                /* the power goes at this write: it and all after are lost */
+static long fail_one = -1;              /* this write alone fails */
+#define LOGGED 200000
+static uint32_t wrote[LOGGED];          /* the first sector of each write */
 
 int sd_init(void)
 {
@@ -58,8 +63,12 @@ int sd_write(uint32_t sector, uint32_t count, const void *buffer)
 {
     long w = writes++;
 
+    if (w < LOGGED)
+        wrote[w] = sector;
     if (cut_at >= 0 && w >= cut_at)
         return E_CARD;                  /* no power: nothing reaches the card */
+    if (w == fail_one)
+        return E_CARD;                  /* a write error: this one only */
     if (!image || (sector + count) * 512 > (uint32_t)image_size)
         return E_CARD;
     memcpy(image + sector * 512, buffer, count * 512);
@@ -214,6 +223,7 @@ static int card_holds(const char *name, const uint8_t *want, uint32_t n)
 static void restart(void)
 {
     cut_at = -1;
+    fail_one = -1;
     cache_valid = 0;
     dirty = 0;
     hint = 2;
@@ -340,6 +350,78 @@ static void test_volume(const char *file, const char *mkfs, int kbytes)
         CHECK(olds > 0);
         CHECK(news > 0);
         CHECK(fsck(file));              /* the last, uncut: clean */
+        memcpy(image, base, image_size);
+        restart();
+        free(base);
+    }
+
+    /* a card write error at each write after the new entry's (the old
+     * file's chain given back, FAT32's free count marked unknown), that
+     * write alone: the new APP.BIN is on the card and the put says it was
+     * written, and that the old one's space was not freed; then rm */
+    {
+        static const char *const warn = "warning: card error freeing the old APP.BIN's space";
+        uint8_t *base = malloc(image_size);
+        long last_dir, n, tried = 0, told = 0;
+        uint32_t dir_lba;
+
+        make_prog(file_a, BIG, 0x20100000, 9);
+        memcpy(base, image, image_size);
+        for (int rm = 0; rm < 2; rm++) {
+            char nm[] = "APP.BIN";
+            char *argv[] = { nm };
+
+            /* the writes, none failing: the entry's the last in the folder */
+            memcpy(image, base, image_size);
+            restart();
+            CHECK_EQ(card_open(), 0);
+            dir_lba = cluster_lba(ic705_dir);
+            writes = 0;
+            if (rm) {
+                host_text_clear();
+                cmd_rm(1, argv);
+                CHECK(host_text_has("ok APP.BIN deleted"));
+            } else {
+                put("APP.BIN", file_a, BIG, 0);
+                CHECK(host_text_has("ok APP.BIN 1698496 bytes written"));
+            }
+            CHECK(!host_text_has("warning"));
+            n = writes < LOGGED ? writes : LOGGED;
+            last_dir = -1;
+            for (long i = 0; i < n; i++)
+                if (wrote[i] >= dir_lba && wrote[i] < dir_lba + v.spc)
+                    last_dir = i;
+            CHECK(last_dir >= 0);
+            CHECK(n - last_dir >= 2);           /* the old chain freed after it */
+            for (long i = last_dir + 1; i < n; i++) {
+                memcpy(image, base, image_size);
+                restart();
+                CHECK_EQ(card_open(), 0);
+                writes = 0;
+                fail_one = i;
+                if (rm) {
+                    host_text_clear();
+                    cmd_rm(1, argv);
+                    told += host_text_has("ok APP.BIN deleted") && host_text_has(warn);
+                } else {
+                    put("APP.BIN", file_a, BIG, 0);
+                    told += host_text_has("ok APP.BIN 1698496 bytes written") && host_text_has(warn);
+                }
+                CHECK(!host_text_has(rm ? "error:" : "writing APP.BIN"));  /* not as failed */
+                fail_one = -1;
+                tried++;
+                restart();
+                CHECK_EQ(card_open(), 0);
+                if (rm)
+                    CHECK_EQ(fat_find_in(ic705_dir, "APP.BIN", 0, &d, &free0), E_NOFILE);
+                else
+                    CHECK(card_holds("APP.BIN", file_a, BIG));
+            }
+        }
+        printf("test_transfer: %s: a write error at each of %ld writes after the entry: "
+               "told %ld\n", file, tried, told);
+        CHECK(tried > 0);
+        CHECK_EQ(told, tried);
         memcpy(image, base, image_size);
         restart();
         free(base);

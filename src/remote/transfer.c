@@ -94,6 +94,14 @@ static int good_name(const char *s)
     return base >= 1 && base <= 8 && ext <= 3 && ext != 0;
 }
 
+/* a card error after the new entry (or the deletion) was written: the
+ * file is right, its old clusters lost until a PC's disk check */
+static void not_freed(const char *name)
+{
+    say("warning: card error freeing the old %s's space; a disk check on a PC"
+        " (chkdsk /f, fsck.fat -a) gets it back\n", name);
+}
+
 int cmd_rm(int argc, char **argv)
 {
     int r;
@@ -104,10 +112,12 @@ int cmd_rm(int argc, char **argv)
         say("error: card: %s\n", card_info);
         return CMD_OK;
     }
-    if ((r = fat_delete(ic705_dir, argv[0])))
+    if ((r = fat_delete(ic705_dir, argv[0])) && r != E_NOTFREED)
         say("error: %s: %s\n", argv[0], error_name(r));
     else
         say("ok %s deleted\n", argv[0]);
+    if (r == E_NOTFREED)
+        not_freed(argv[0]);
     return CMD_OK;
 }
 
@@ -199,10 +209,13 @@ static void receive_done(void)
         } else if (rx.limit && rx.image != rx.head.image_crc) {
             fat_stream_cancel(&rx.stream);
             fail("%s: image CRC wrong; not written", rx.name);
-        } else if ((r = fat_stream_end(&rx.stream, ic705_dir, rx.name, rx.date, rx.time))) {
+        } else if ((r = fat_stream_end(&rx.stream, ic705_dir, rx.name, rx.date, rx.time)) &&
+                   r != E_NOTFREED) {
             fail("writing %s: %s", rx.name, error_name(r));
         } else {
             say("ok %s %lu bytes written\n", rx.name, rx.size);
+            if (r)
+                not_freed(rx.name);
             remote_event(REMOTE_DONE, "%s updated, %lu bytes", rx.name, rx.size);
         }
         return;
@@ -223,11 +236,13 @@ static void receive_done(void)
         fail("%s: %s; not written", rx.name, why);
         return;
     }
-    if ((r = fat_write(ic705_dir, rx.name, STAGE, rx.size, rx.date, rx.time))) {
+    if ((r = fat_write(ic705_dir, rx.name, STAGE, rx.size, rx.date, rx.time)) && r != E_NOTFREED) {
         fail("writing %s: %s", rx.name, error_name(r));
         return;
     }
     say("ok %s %lu bytes written\n", rx.name, rx.size);
+    if (r)
+        not_freed(rx.name);
     remote_event(REMOTE_DONE, "%s updated, %lu bytes", rx.name, rx.size);
 }
 
