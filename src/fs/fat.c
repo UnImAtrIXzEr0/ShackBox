@@ -9,6 +9,7 @@
 #include "errors.h"
 #include "fat.h"
 #include "lib.h"
+#include "log.h"
 #include "sd.h"
 
 static uint8_t sec[512] __attribute__((aligned(4)));
@@ -766,6 +767,14 @@ void fat_stream_cancel(struct fat_stream *s)
         free_chain(s->first);           /* give the chain back */
     write_back();
     s->first = s->last = s->size = 0;
+}
+
+int fat_done(int r)
+{
+    if (r != E_NOTFREED)
+        return r;
+    log_write(LOG_WARN, "card", "old space not freed; run a disk check (chkdsk /f, fsck.fat -a)");
+    return 0;
 }
 
 /* A directory: one cluster, zeroed, with its "." and ".." entries, then

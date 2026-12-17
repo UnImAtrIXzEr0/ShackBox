@@ -90,6 +90,19 @@ static uint32_t free_now(void)
     return free;
 }
 
+/* a card error once @name's entry in @dir is written: as its old
+ * clusters are given back (host_card_fail_after) */
+static void fail_freeing(uint32_t dir, const char *name)
+{
+    char n83[11];
+    uint32_t lba;
+    int index, found;
+
+    name83(name, n83);
+    CHECK_EQ(dir_slot(dir, n83, &lba, &index, &found), 0);
+    host_card_fail_after(lba, 1);
+}
+
 static uint32_t clusters_of(uint32_t n, uint32_t bytes)
 {
     return (n + bytes - 1) / bytes;
@@ -265,6 +278,32 @@ static void test_volume(const char *file, const char *mkfs, int kbytes, const ch
     CHECK(n > 10);
     CHECK(holds("HELLO.TXT", 10));
     CHECK(fsck(file));
+
+    /* a card error as a replaced file's old clusters are given back: the
+     * new file is there, E_NOTFREED, which fat_done() makes 0 with a W
+     * line; the same for a delete (lost clusters after this: no fsck) */
+    fill(3000, 5);
+    CHECK_EQ(fat_delete(0, "F0.DAT"), 0);           /* room in the directory */
+    CHECK_EQ(fat_write(0, "OLD.BIN", data, 3000, DATE, 0), 0);
+    fill(20, 6);
+    fail_freeing(0, "OLD.BIN");
+    r = fat_write(0, "OLD.BIN", data, 20, DATE, 0);
+    CHECK(host_card_failed());
+    CHECK_EQ(r, E_NOTFREED);
+    CHECK(holds("OLD.BIN", 20));
+    host_text_clear();
+    CHECK_EQ(fat_done(r), 0);
+    CHECK(host_text_has("old space not freed; run a disk check"));
+    host_text_clear();
+    CHECK_EQ(fat_done(0), 0);
+    CHECK_EQ(fat_done(E_CARD), E_CARD);
+    CHECK_EQ(fat_done(E_NOFILE), E_NOFILE);
+    CHECK(!host_text_has("disk check"));
+    fail_freeing(0, "OLD.BIN");
+    CHECK_EQ(fat_delete(0, "OLD.BIN"), E_NOTFREED);
+    CHECK(host_card_failed());
+    CHECK_EQ(fat_find_in(0, "OLD.BIN", 0, &cluster, &size), E_NOFILE);
+    host_card_fail_after(0, 0);
 }
 
 int main(void)

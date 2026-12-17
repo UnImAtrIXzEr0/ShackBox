@@ -102,11 +102,26 @@ WEAK char card_info[40] = "not read";
 
 static uint8_t *card;
 static uint32_t card_sectors;
+static uint32_t fail_lo, fail_n;
+static int fail_state;                  /* 0 none, 1 watching, 2 the next fails, 3 it has */
 
 void host_card(uint8_t *image, uint32_t size)
 {
     card = image;
     card_sectors = size / 512;
+    fail_state = 0;
+}
+
+void host_card_fail_after(uint32_t lo, uint32_t n)
+{
+    fail_lo = lo;
+    fail_n = n;
+    fail_state = n ? 1 : 0;
+}
+
+int host_card_failed(void)
+{
+    return fail_state == 3;
 }
 
 WEAK int sd_read(uint32_t sector, uint32_t count, void *buffer)
@@ -121,6 +136,12 @@ WEAK int sd_write(uint32_t sector, uint32_t count, const void *buffer)
 {
     if (!card || sector + count > card_sectors)
         return -3;
+    if (fail_state == 2) {
+        fail_state = 3;
+        return -3;                      /* the one write error */
+    }
+    if (fail_state == 1 && sector < fail_lo + fail_n && sector + count > fail_lo)
+        fail_state = 2;
     memcpy(card + sector * 512, buffer, count * 512);
     return 0;
 }
