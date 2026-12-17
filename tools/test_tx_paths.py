@@ -21,7 +21,11 @@ the code that keys asks it, and that nothing else keys:
     (a bare radio_want_tx write may only stop);
   - the console's raw writes (mw, dsp w/dac/f40/f24, tx sub/subcmd) ask
     tx_guard_raw_ok, "go" is USB only, and "tx on" is USB only;
-  - the menu rows only set the value.
+  - the menu rows only set the value;
+  - Open705's test FPGA (TXG_TEST_FPGA) refuses every keying after
+    Transmit OFF, until allowed on the screen only: not at power-on, not
+    kept over tx_guard_init or a new start on it, not while keyed, and
+    set before the radio runs on it.
 
 Prints "test_tx_paths: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -206,6 +210,37 @@ def main():
            "menu: %s only sets the value" % case)
     ok("tx_enable_load(&s)" in strip_comments((root / "app/main.c").read_text()),
        "main.c: the saved Transmit and Max TX Power go to tx_guard at start")
+
+    # -- Open705's test FPGA: refused until the operator allows it on the screen
+    ok(re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF\b.*?:\s*test_fpga\s*&&\s*!test_fpga_ok\s*\?\s*TXG_TEST_FPGA\b",
+                 may_key, flags=re.S) is not None,
+       "tx_guard_may_key(): the test FPGA refuses (TXG_TEST_FPGA), after Transmit OFF, for every source")
+    ok(re.search(r"static volatile uint8_t test_fpga\s*;", guard) is not None
+       and re.search(r"static volatile uint8_t test_fpga_ok\s*;", guard) is not None,
+       "tx_guard.c: not on the test FPGA and not allowed at power-on (0)")
+    ok(re.search(r"test_fpga\s*=\s*test_fpga_ok\s*=\s*0\s*;", body(guard, "tx_guard_init")) is not None,
+       "tx_guard_init(): the test FPGA's allowance gone")
+    ok(re.search(r"test_fpga_ok\s*=\s*0\s*;", body(guard, "tx_guard_test_fpga")) is not None,
+       "tx_guard_test_fpga(): asked again every time the radio goes onto it")
+    allow = body(guard, "tx_guard_test_fpga_allow")
+    m = re.search(r"if\s*\(\s*!test_fpga\s*\|\|\s*st\.keyed\s*\|\|\s*st\.ptt\s*\)\s*return\s*-1\s*;", allow)
+    ok(m is not None and allow.find("test_fpga_ok = 1") > m.end(),
+       "tx_guard_test_fpga_allow(): not with the transmitter keyed or the PTT held")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel != "drivers/tx_guard.c":
+            ok(not re.search(r"\btest_fpga_ok\b", s), "%s touches test_fpga_ok" % rel)
+        if rel not in ("app/menu_ui.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"tx_guard_test_fpga_allow\(\s*[^0)\s]", s),
+               "%s allows transmit on the test FPGA (the screen's menu only)" % rel)
+    m = re.search(r"case F_FPGA_TX:(.*?)\n\s*break;\n\s*default:", fo, flags=re.S)
+    ok(m is not None and not re.search(r"radio_tx_ask|radio_want_tx|tx_guard_may_key|rf_dac|tx_on", m.group(1)),
+       "menu: F_FPGA_TX only sets the allowance")
+    main_c = strip_comments((root / "app/main.c").read_text())
+    i, j = main_c.find("tx_guard_test_fpga(1)"), main_c.find("dsp_start(ours")
+    ok(0 <= i < j, "main.c: the test FPGA refused before the radio starts on it")
+    ok("tx_guard_test_fpga(1)" in body(dsp, "cmd_fpga") and "tx_guard_test_fpga(0)" in body(dsp, "cmd_fpga"),
+       "console fpga: the test FPGA refused when the radio goes onto it, cleared off it")
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
