@@ -240,6 +240,8 @@ int main(void)
     log_init(!stay && !run);
     LOGI("BOOT.BIN %s", stay ? "started again" : run ? "started again, for APP.BIN" :
          "after power-on");
+    if (app_stopped[0])                 /* the watchdog's or a fault's reason, into the log */
+        LOGE("APP.BIN stopped: %s", app_stopped);
     if (wdt_was_reset())                /* WRCSR.WOVF, if the stock firmware left it */
         LOGW("the last reset was the chip's watchdog's (wdt.h)");
     power_on = ticks();
