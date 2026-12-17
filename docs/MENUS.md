@@ -46,7 +46,19 @@ FUNCTION's rows, top to bottom: REF Adjust, MAIN Dial Auto TS, Auto Power
 OFF, Beep Level, Screen Capture, **Transmit**, **Max TX Power**, PTT Lock,
 Time-Out Timer, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
 Labels on Scope, SSB Filter Shape, CW Filter Shape, **Instant Replay**,
-**FPGA**, **FPGA Running**, **TX on Test FPGA**.
+**CI-V USB**, **CI-V Address**, **FPGA**, **FPGA Running**, **TX on Test
+FPGA**.
+
+FUNCTION's **CI-V USB** row adds a second serial port, for PC programs
+that speak Icom's CI-V (wfview, hamlib), next to the console on the USB
+cable (docs/CIV.md). A touch steps OFF (the default, and what every older
+settings file reads) and ON; the USB cable is detached and attached again
+at once, so that the PC sees the new layout (the console goes for a
+moment). Saved in the settings (byte 384). **CI-V Address** steps A4h
+(the IC-705's, the default) and a few other Icom radios' (94h, A2h, 98h,
+88h, 70h) for programs that know only those (byte 385). Receive only: the
+PC can read and tune the receiver, never key it or change a transmit
+setting.
 
 FUNCTION's **Instant Replay** row keeps the last seconds of receive audio
 for the SPEECH key to play again or save (docs/REPLAY.md). A touch steps
