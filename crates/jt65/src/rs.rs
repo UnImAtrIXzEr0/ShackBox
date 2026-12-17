@@ -199,18 +199,19 @@ pub fn decode(
         for i in 0..r1 {
             discr ^= mul(lambda[i], synd[r1 - 1 - i]);
         }
+        // Degrees of lambda and b stay at most r1 here.
+        let top = r1.min(NROOTS);
         if discr == 0 {
             // b = x b
-            for j in (1..=NROOTS).rev() {
+            for j in (1..=top).rev() {
                 b[j] = b[j - 1];
             }
             b[0] = 0;
             continue;
         }
-        let mut t = [0u8; NROOTS + 1];
-        t[0] = lambda[0];
-        for i in 0..NROOTS {
-            t[i + 1] = lambda[i + 1] ^ mul(discr, b[i]);
+        let mut t = lambda;
+        for i in 0..top {
+            t[i + 1] ^= mul(discr, b[i]);
         }
         if 2 * el < r1 + no_eras {
             el = r1 + no_eras - el;
@@ -219,7 +220,7 @@ pub fn decode(
                 *bj = mul(lj, di);
             }
         } else {
-            for j in (1..=NROOTS).rev() {
+            for j in (1..=top).rev() {
                 b[j] = b[j - 1];
             }
             b[0] = 0;

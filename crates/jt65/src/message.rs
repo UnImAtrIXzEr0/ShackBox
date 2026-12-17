@@ -283,8 +283,11 @@ pub struct Text {
 }
 
 impl Text {
+    /// No text.
+    pub const EMPTY: Text = Text { buf: [0; 24], len: 0 };
+
     const fn new() -> Self {
-        Text { buf: [0; 24], len: 0 }
+        Self::EMPTY
     }
     fn push(&mut self, c: u8) {
         if self.len < self.buf.len() {
