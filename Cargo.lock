@@ -130,6 +130,7 @@ dependencies = [
 name = "shackbox-ffi"
 version = "0.1.0"
 dependencies = [
+ "acars",
  "antenna",
  "aprs",
  "ardop",
