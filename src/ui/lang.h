@@ -48,8 +48,7 @@ static inline const char *lang_str_(unsigned id, const char *en)
 /* the built-in English, generated (str_en.c) */
 extern const char lang_en_pool[];
 extern const uint16_t lang_en_at[STR_N];
-extern const uint32_t lang_key_hash[STR_N - 1]; /* the keys' FNV-1a hashes, sorted */
-extern const uint16_t lang_key_id[STR_N - 1];   /* ... and their ids */
+extern const uint32_t lang_key_hash[STR_N - 1]; /* the keys' FNV-1a hashes, id 1 first */
 const char *lang_en(unsigned id);
 
 /* 1 if @a and @b take the same printf arguments: the same conversions in

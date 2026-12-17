@@ -99,8 +99,10 @@ def generator():
     ok(c.count('"say \\"hi\\"\\\\now"') == 1, "the same text kept once")
     ok(size == 1 + len('say "hi"\\now') + 1 + len("%d of %s") + 1 + len("what??!") + 1 + len("two\nlines") + 1,
        "the pool's size")
-    hashes = sorted(lang.fnv1a(k) for k, _ in table)
-    ok(c.index("0x%08x" % hashes[0]) < c.index("0x%08x" % hashes[-1]), "the hashes sorted")
+    hashes = [lang.fnv1a(k) for k, _ in table]
+    ok(all(c.index("0x%08x" % hashes[i]) < c.index("0x%08x" % hashes[i + 1]) for i in range(len(hashes) - 1)),
+       "the hashes in id order")
+    ok("lang_key_id" not in c, "no id table: the hashes are in id order")
     ok(lang.fnv1a("LANG_NAME") == 0xe1fd645d, "FNV-1a as lang.c's")
 
     with tempfile.TemporaryDirectory() as d:

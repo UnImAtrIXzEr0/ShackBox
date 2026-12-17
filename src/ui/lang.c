@@ -149,22 +149,16 @@ static uint32_t fnv1a(const char *s, uint32_t n)
     return h;
 }
 
-/* the id of key @k (@n characters), or -1 */
+/* the id of key @k (@n characters), or -1. A look through every hash: a
+ * file's lines are read once, at start, and an id table to search faster
+ * would cost 2 KB for good */
 static int key_id(const char *k, uint32_t n)
 {
     uint32_t h = fnv1a(k, n);
-    int lo = 0, hi = STR_N - 2;
 
-    while (lo <= hi) {
-        int m = (lo + hi) / 2;
-
-        if (lang_key_hash[m] == h)
-            return lang_key_id[m];
-        if (lang_key_hash[m] < h)
-            lo = m + 1;
-        else
-            hi = m - 1;
-    }
+    for (int i = 0; i < STR_N - 1; i++)
+        if (lang_key_hash[i] == h)
+            return i + 1;
     return -1;
 }
 

@@ -77,8 +77,6 @@ static int translated(void)
 
 static void table(void)
 {
-    uint32_t prev = 0;
-
     CHECK(STR_N > 0);
     CHECK(STR_NONE == 0);
     CHECK_STR(lang_str(STR_NONE), "");                  /* a table's gap */
@@ -88,10 +86,10 @@ static void table(void)
         CHECK(lang_en_at[i] < sizeof lang_en_pool);
         CHECK(key_id(lang_key_names[i], strlen(lang_key_names[i])) == (i ? (int)i : -1));
     }
-    for (unsigned i = 0; i < STR_N - 1; i++) {          /* sorted, no two the same */
-        CHECK(i == 0 || lang_key_hash[i] > prev);
-        prev = lang_key_hash[i];
-    }
+    for (unsigned i = 0; i < STR_N - 1; i++)            /* no two the same */
+        for (unsigned j = i + 1; j < STR_N - 1; j++)
+            if (lang_key_hash[i] == lang_key_hash[j])
+                CHECK(!"two keys with one hash");
     CHECK_STR(lang_str(STR_N), "");
     CHECK_STR(lang_str(0xFFFFFFFFu), "");
     CHECK_STR(lang_en(STR_N), "");

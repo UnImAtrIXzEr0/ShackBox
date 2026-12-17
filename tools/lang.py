@@ -265,7 +265,6 @@ def generate(table):
         at.append(where[t])
     if off > 0xFFFF:
         raise ValueError("the English is over 64 KB: lang_en_at needs 32 bits")
-    keys = sorted((fnv1a(k), i + 1) for i, (k, _) in enumerate(table))
     c = ["/* The built-in English (lang.h): made by tools/lang.py gen from",
          " * ui/lang/en.txt. Do not edit; change en.txt and run it again. */",
          '#include "lang.h"', "",
@@ -275,11 +274,10 @@ def generate(table):
     c[-1] += ";"
     c += ["", "const uint16_t lang_en_at[STR_N] = {"]
     c += ["    " + ", ".join(str(a) for a in at[i:i + 12]) + "," for i in range(0, n + 1, 12)]
-    c += ["};", "", "/* the keys' FNV-1a hashes, sorted, and their ids (STR_NONE has none) */",
+    hashes = [fnv1a(k) for k, _ in table]
+    c += ["};", "", "/* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */",
           "const uint32_t lang_key_hash[STR_N - 1] = {"]
-    c += ["    " + ", ".join("0x%08x" % k[0] for k in keys[i:i + 8]) + "," for i in range(0, n, 8)]
-    c += ["};", "", "const uint16_t lang_key_id[STR_N - 1] = {"]
-    c += ["    " + ", ".join(str(k[1]) for k in keys[i:i + 12]) + "," for i in range(0, n, 12)]
+    c += ["    " + ", ".join("0x%08x" % k for k in hashes[i:i + 8]) + "," for i in range(0, n, 8)]
     c += ["};", ""]
     return "\n".join(h), "\n".join(c), off
 
