@@ -264,13 +264,13 @@ static void make_rows(struct ctx *c, int64_t now)
     }
 }
 
-static const char *age_note(int age)
+static int age_note(int age)
 {
     switch (age) {
-    case SAT_AGE_OLD:    return "Elements over a week old: get a fresh TLE.TXT";
-    case SAT_AGE_STALE:  return "Elements over 30 days old: passes unreliable";
-    case SAT_AGE_FUTURE: return "Elements dated ahead of the clock: check the time";
-    default:             return "";
+    case SAT_AGE_OLD:    return SAT_NOTE_AGE_OLD;
+    case SAT_AGE_STALE:  return SAT_NOTE_AGE_STALE;
+    case SAT_AGE_FUTURE: return SAT_NOTE_AGE_FUTURE;
+    default:             return SAT_NOTE_NONE;
     }
 }
 
@@ -299,10 +299,10 @@ static void chosen(struct ctx *c, int64_t now)
         c->path_aos = -1;
         o->path_n = 0;
     }
-    if (!o->note[0])
+    if (o->note == SAT_NOTE_NONE)
         o->note = age_note(sat_tle_age(&e->tle, now));
     if (!c->sel_ok || sat_view_at(&c->sel_orb, &c->obs, now, &v)) {
-        o->note = "This satellite's elements give no position (decayed?)";
+        o->note = SAT_NOTE_NO_POSITION;
         return;
     }
     o->have_now = 1;
@@ -340,7 +340,7 @@ static void chosen(struct ctx *c, int64_t now)
     if (!want.track)
         return;
     if (!e->down_hz) {
-        o->note = "TRACK: no downlink for it in SATS.TXT";
+        o->note = SAT_NOTE_NO_DOWNLINK;
         return;
     }
     if (!c->tracking) {
@@ -361,11 +361,11 @@ static void chosen(struct ctx *c, int64_t now)
                 heard = sat_doppler_hz(e->down_hz, a.rate_km_s);
         }
         if (heard < 0) {
-            o->note = "TRACK: waiting for the pass";
+            o->note = SAT_NOTE_WAITING;
             return;
         }
         if (!radio_can_tune((uint32_t)heard)) {
-            o->note = "TRACK: the downlink is outside the receiver's bands";
+            o->note = SAT_NOTE_OUT_OF_BAND;
             return;
         }
         o->tuning = 1;
@@ -385,7 +385,7 @@ static void step(struct ctx *c)
     int64_t now;
     int from_grid;
 
-    o->note = "";
+    o->note = SAT_NOTE_NONE;
     o->have_now = 0;
     o->tuning = 0;
     o->track = want.track;
@@ -525,7 +525,7 @@ void sat_trk_open(void)
     st.state = SAT_ST_READING;
     st.n_rows = 0;
     st.path_n = 0;
-    st.note = "";
+    st.note = SAT_NOTE_NONE;
     make = !task;
     taskEXIT_CRITICAL();
     if (make) {

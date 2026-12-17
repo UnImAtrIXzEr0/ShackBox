@@ -1,10 +1,11 @@
 /* MENU > DIGITAL > SAT: see sat_ui.h. No doubles here (the LVGL task):
- * the sky plot's sines come from a table. */
+ * the sky plot's geometry is sat_sky.c's integers. */
 #include <string.h>
 #include "dig_ui.h"
 #include "popup.h"
 #include "sat_list.h"
 #include "sat_sgp4.h"
+#include "sat_sky.h"
 #include "sat_trk.h"
 #include "sat_ui.h"
 #include "theme.h"
@@ -27,38 +28,10 @@ static struct {
 } u;
 static struct sat_status s, shown;
 
-/* sin of 0..90 degrees x 10000 */
-static const int16_t sin_t[91] = {
-    0, 175, 349, 523, 698, 872, 1045, 1219, 1392, 1564, 1736, 1908, 2079, 2250, 2419, 2588, 2756, 2924,
-    3090, 3256, 3420, 3584, 3746, 3907, 4067, 4226, 4384, 4540, 4695, 4848, 5000, 5150, 5299, 5446, 5592,
-    5736, 5878, 6018, 6157, 6293, 6428, 6561, 6691, 6820, 6947, 7071, 7193, 7314, 7431, 7547, 7660, 7771,
-    7880, 7986, 8090, 8192, 8290, 8387, 8480, 8572, 8660, 8746, 8829, 8910, 8988, 9063, 9135, 9205, 9272,
-    9336, 9397, 9455, 9511, 9563, 9613, 9659, 9703, 9744, 9781, 9816, 9848, 9877, 9903, 9925, 9945, 9962,
-    9976, 9986, 9994, 9998, 10000,
-};
-
-static int isin(int d)
-{
-    d %= 360;
-    if (d < 0)
-        d += 360;
-    if (d <= 90)
-        return sin_t[d];
-    if (d <= 180)
-        return sin_t[180 - d];
-    if (d <= 270)
-        return -sin_t[d - 180];
-    return -sin_t[360 - d];
-}
-
-/* az, el (degrees) to the plot: the zenith in the middle */
+/* az, el (degrees) to the plot: the zenith in the middle (sat_sky.h) */
 static void sky_xy(const lv_area_t *a, int az, int el, int *x, int *y)
 {
-    int r = SKY_R * (90 - (el < 0 ? 0 : el)) / 90;
-    int cx = (a->x1 + a->x2) / 2, cy = (a->y1 + a->y2) / 2;
-
-    *x = cx + r * isin(az) / 10000;
-    *y = cy - r * isin(az + 90) / 10000;
+    sat_sky_xy((a->x1 + a->x2) / 2, (a->y1 + a->y2) / 2, SKY_R, az, el, x, y);
 }
 
 static void ring(lv_layer_t *layer, int cx, int cy, int r, uint32_t colour)
@@ -271,14 +244,17 @@ static void freq(char *t, int size, uint32_t hz)
                 (unsigned)(hz / 100 % 10));
 }
 
-static const char *state_text(int st)
+#define TLE_PATH SDP_IN_OLD(SDP_SAT_DIR "\\" SDP_SAT_TLE)
+
+/* why there are no passes (SAT_ST_*), in @t if it needs a file's name */
+static const char *state_text(int st, char *t, int size)
 {
     switch (st) {
-    case SAT_ST_READING: return "Reading SAT\\TLE.TXT";
+    case SAT_ST_READING: lv_snprintf(t, size, tr(STR_SAT_READING), TLE_PATH); return t;
     case SAT_ST_NOCARD:  return tr(STR_SAT_NO_SD_CARD);
-    case SAT_ST_NOFILE:  return "No " SDP_IN_OLD(SDP_SAT_DIR "\\" SDP_SAT_TLE) " on the card";
-    case SAT_ST_TOOBIG:  return "TLE.TXT or SATS.TXT too long (48 kB / 8 kB) or not read";
-    case SAT_ST_NOSATS:  return "No usable element sets in TLE.TXT (or none listed in SATS.TXT)";
+    case SAT_ST_NOFILE:  lv_snprintf(t, size, tr(STR_SAT_NO_FILE), TLE_PATH); return t;
+    case SAT_ST_TOOBIG:  lv_snprintf(t, size, tr(STR_SAT_TOO_LONG), SDP_SAT_TLE, SDP_SAT_SATS); return t;
+    case SAT_ST_NOSATS:  lv_snprintf(t, size, tr(STR_SAT_NO_USABLE_SETS), SDP_SAT_TLE, SDP_SAT_SATS); return t;
     case SAT_ST_NOMEM:   return tr(STR_SAT_NOT_ENOUGH_MEMORY_CLOSE);
     case SAT_ST_NOTIME:  return tr(STR_SAT_NO_UTC_YET_PASSES);
     case SAT_ST_NOPLACE: return tr(STR_SAT_NO_GPS_FIX_AND);
@@ -286,9 +262,24 @@ static const char *state_text(int st)
     }
 }
 
+/* the task's note (SAT_NOTE_*), in @t if it needs a file's name */
+static const char *note_text(int note, char *t, int size)
+{
+    switch (note) {
+    case SAT_NOTE_AGE_OLD:      lv_snprintf(t, size, tr(STR_SAT_ELEMENTS_A_WEEK_OLD), SDP_SAT_TLE); return t;
+    case SAT_NOTE_AGE_STALE:    return tr(STR_SAT_ELEMENTS_30_DAYS_OLD);
+    case SAT_NOTE_AGE_FUTURE:   return tr(STR_SAT_ELEMENTS_AHEAD);
+    case SAT_NOTE_NO_POSITION:  return tr(STR_SAT_NO_POSITION);
+    case SAT_NOTE_NO_DOWNLINK:  lv_snprintf(t, size, tr(STR_SAT_TRACK_NO_DOWNLINK), SDP_SAT_SATS); return t;
+    case SAT_NOTE_WAITING:      return tr(STR_SAT_TRACK_WAITING);
+    case SAT_NOTE_OUT_OF_BAND:  return tr(STR_SAT_TRACK_OUT_OF_BAND);
+    default:                    return "";
+    }
+}
+
 void sat_ui_update(void)
 {
-    char t[64], f[16];
+    char t[64], f[16], w[96];
 
     if (!u.built)
         return;
@@ -361,7 +352,8 @@ void sat_ui_update(void)
                 lv_label_set_text(u.info[3], t);
             } else {
                 lv_label_set_text(u.info[2], "");
-                lv_label_set_text(u.info[3], "No downlink listed in SATS.TXT");
+                lv_snprintf(t, sizeof t, tr(STR_SAT_NO_DOWNLINK_LISTED), SDP_SAT_SATS);
+                lv_label_set_text(u.info[3], t);
             }
         } else {
             for (int i = 0; i < 4; i++)
@@ -370,7 +362,7 @@ void sat_ui_update(void)
     }
     /* why not, or a warning; a grid's place said */
     {
-        const char *n = s.state == SAT_ST_OK ? s.note : state_text(s.state);
+        const char *n = s.state == SAT_ST_OK ? note_text(s.note, w, sizeof w) : state_text(s.state, w, sizeof w);
 
         if (s.state == SAT_ST_OK && !n[0] && s.track && s.tuning && s.tuned_hz) {
             freq(f, sizeof f, s.tuned_hz);

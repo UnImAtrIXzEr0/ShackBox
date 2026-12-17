@@ -1273,6 +1273,18 @@ enum str_id {
     STR_SAT_TRACK_RECEIVER_SET_TO,
     STR_SAT_PLACE_FROM_THE_GRID,
     STR_SAT_SEARCHING_OF,
+    STR_SAT_READING,
+    STR_SAT_NO_FILE,
+    STR_SAT_TOO_LONG,
+    STR_SAT_NO_USABLE_SETS,
+    STR_SAT_NO_DOWNLINK_LISTED,
+    STR_SAT_ELEMENTS_A_WEEK_OLD,
+    STR_SAT_ELEMENTS_30_DAYS_OLD,
+    STR_SAT_ELEMENTS_AHEAD,
+    STR_SAT_NO_POSITION,
+    STR_SAT_TRACK_NO_DOWNLINK,
+    STR_SAT_TRACK_WAITING,
+    STR_SAT_TRACK_OUT_OF_BAND,
     STR_POTA_SPOT_GONE,
     STR_POTA_NO_UTC_NOT_LOGGED,
     STR_POTA_MODE_NOT_LOGGED,
@@ -2686,6 +2698,18 @@ enum str_id {
 #define STR_SAT_TRACK_RECEIVER_SET_TO_EN "TRACK: receiver set to %s"
 #define STR_SAT_PLACE_FROM_THE_GRID_EN "Place from the grid (no GPS fix): times approximate"
 #define STR_SAT_SEARCHING_OF_EN "Searching %d of %d"
+#define STR_SAT_READING_EN "Reading %s"
+#define STR_SAT_NO_FILE_EN "No %s on the card"
+#define STR_SAT_TOO_LONG_EN "%s or %s too long (48 kB / 8 kB) or not read"
+#define STR_SAT_NO_USABLE_SETS_EN "No usable element sets in %s (or none listed in %s)"
+#define STR_SAT_NO_DOWNLINK_LISTED_EN "No downlink listed in %s"
+#define STR_SAT_ELEMENTS_A_WEEK_OLD_EN "Elements over a week old: get a fresh %s"
+#define STR_SAT_ELEMENTS_30_DAYS_OLD_EN "Elements over 30 days old: passes unreliable"
+#define STR_SAT_ELEMENTS_AHEAD_EN "Elements dated ahead of the clock: check the time"
+#define STR_SAT_NO_POSITION_EN "This satellite's elements give no position (decayed?)"
+#define STR_SAT_TRACK_NO_DOWNLINK_EN "TRACK: no downlink for it in %s"
+#define STR_SAT_TRACK_WAITING_EN "TRACK: waiting for the pass"
+#define STR_SAT_TRACK_OUT_OF_BAND_EN "TRACK: the downlink is outside the receiver's bands"
 #define STR_POTA_SPOT_GONE_EN "The spot is gone from the list: touch it again"
 #define STR_POTA_NO_UTC_NOT_LOGGED_EN "No UTC time from the GPS yet: not logged"
 #define STR_POTA_MODE_NOT_LOGGED_EN "This mode is not logged here"
@@ -4099,6 +4123,18 @@ static const char *const lang_key_names[STR_N] = {
     "SAT_TRACK_RECEIVER_SET_TO",
     "SAT_PLACE_FROM_THE_GRID",
     "SAT_SEARCHING_OF",
+    "SAT_READING",
+    "SAT_NO_FILE",
+    "SAT_TOO_LONG",
+    "SAT_NO_USABLE_SETS",
+    "SAT_NO_DOWNLINK_LISTED",
+    "SAT_ELEMENTS_A_WEEK_OLD",
+    "SAT_ELEMENTS_30_DAYS_OLD",
+    "SAT_ELEMENTS_AHEAD",
+    "SAT_NO_POSITION",
+    "SAT_TRACK_NO_DOWNLINK",
+    "SAT_TRACK_WAITING",
+    "SAT_TRACK_OUT_OF_BAND",
     "POTA_SPOT_GONE",
     "POTA_NO_UTC_NOT_LOGGED",
     "POTA_MODE_NOT_LOGGED",

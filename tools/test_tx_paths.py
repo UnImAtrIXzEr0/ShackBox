@@ -36,6 +36,10 @@ the code that keys asks it, and that nothing else keys:
     is its own groups and lockouts (settings.h scan_*): settings_set()
     once, in scanner_ui.c keep(), on a settings_get() copy changed only
     by scanner.c scanner_saved_store(), which writes scan_* alone;
+  - MENU > DIGITAL > SAT (app/sat_*, docs/SAT.md) is receive only: its
+    sources name no transmit entry point, no uplink or split, and no
+    setting but settings_get(); TRACK tunes only by radio_request(), once,
+    in sat_trk.c chosen(), after radio_can_tune();
   - Open705's test FPGA (TXG_TEST_FPGA) refuses every keying after
     Transmit OFF, until allowed on the screen only: not at power-on, not
     kept over tx_guard_init or a new start on it, not while keyed, and
@@ -316,6 +320,48 @@ def main():
     acars_ui = strip_comments((root / "app/acars_ui.c").read_text()) if (root / "app/acars_ui.c").exists() else ""
     ok("radio_request(hz, RADIO_AM)" in body(acars_ui, "tune"), "acars_ui.c tune(): AM by radio_request() only")
     ok(not re.search(r"\bradio_(set|tune|restart)\s*\(", acars_ui), "acars_ui.c tunes by radio_request() only")
+
+    # -- MENU > DIGITAL > SAT (docs/SAT.md) is receive only: no uplink, no
+    # split, no PTT. Its sources name no transmit entry point (an
+    # identifier with a "tx..." or "ptt" word in it: the sat task's "ctx"
+    # and the files' "TXT" are not), no T/R line or RF DAC, no uplink or
+    # split, and change no setting (settings_get() alone, for the grid).
+    # TRACK's tuning is radio_request() once, in sat_trk.c chosen(), after
+    # radio_can_tune(); nothing else tunes. Its files must be there, so the
+    # check cannot pass by their being gone.
+    sat_names = tuple("app/sat_%s.%s" % (n, e) for n in ("list", "look", "math", "sgp4", "sky", "trk", "tune", "ui")
+                      for e in ("c", "h"))
+
+    def transmit_word(n):
+        words = n.lower().split("_")
+        return any(w in ("tx", "ptt") or w.startswith("ptt") or (w.startswith("tx") and w != "txt") for w in words)
+
+    for name in sat_names:
+        p = root / name
+        ok(p.exists(), "%s is there" % name)
+        if not p.exists():
+            continue
+        s = strip_comments(p.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it shows
+        idents = set(re.findall(r"\b[A-Za-z_]\w*\b", s))
+        bad = sorted(n for n in idents if transmit_word(n))
+        ok(not bad, "%s (receive only) names transmit: %s" % (name, ", ".join(bad)))
+        up = sorted(n for n in idents if re.search(r"uplink|split|up_hz", n, flags=re.I))
+        ok(not up, "%s (receive only) names an uplink or split: %s" % (name, ", ".join(up)))
+        ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|power_\w+|eeprom\w*|sub_\w+)\s*\(", s),
+           "%s keys or drives the transmitter" % name)
+        ok(not re.search(r"\bsettings_(?!get\b)\w+\s*\(", s), "%s changes a setting (settings_get() only)" % name)
+        ok(not re.search(r"\bradio_want_(hz|mode)\b|\bradio_(set|tune|restart)\s*\(", s),
+           "%s tunes behind radio_request()" % name)
+        tunes = len(re.findall(r"\bradio_request\s*\(", s))
+        if name == "app/sat_trk.c":
+            ok(tunes == 1, "sat_trk.c: radio_request() once (got %d)" % tunes)
+        else:
+            ok(tunes == 0, "%s tunes (only sat_trk.c chosen() may)" % name)
+    trk = strip_comments((root / "app/sat_trk.c").read_text()) if (root / "app/sat_trk.c").exists() else ""
+    chosen = body(trk, "chosen")
+    ok(re.search(r"radio_can_tune\(.*?radio_request\(hz,", chosen, flags=re.S) is not None,
+       "sat_trk.c chosen(): TRACK tunes by radio_request() only, after radio_can_tune()")
 
     # -- Open705's test FPGA: refused until the operator allows it on the screen
     ok(re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF\b.*?:\s*test_fpga\s*&&\s*!test_fpga_ok\s*\?\s*TXG_TEST_FPGA\b",

@@ -1388,6 +1388,18 @@ SAT_DOWN_DOPPLER_HZ=down %s  Doppler %+d Hz
 SAT_TRACK_RECEIVER_SET_TO=TRACK: receiver set to %s
 SAT_PLACE_FROM_THE_GRID=Place from the grid (no GPS fix): times approximate
 SAT_SEARCHING_OF=Searching %d of %d
+SAT_READING=Reading %s
+SAT_NO_FILE=No %s on the card
+SAT_TOO_LONG=%s or %s too long (48 kB / 8 kB) or not read
+SAT_NO_USABLE_SETS=No usable element sets in %s (or none listed in %s)
+SAT_NO_DOWNLINK_LISTED=No downlink listed in %s
+SAT_ELEMENTS_A_WEEK_OLD=Elements over a week old: get a fresh %s
+SAT_ELEMENTS_30_DAYS_OLD=Elements over 30 days old: passes unreliable
+SAT_ELEMENTS_AHEAD=Elements dated ahead of the clock: check the time
+SAT_NO_POSITION=This satellite's elements give no position (decayed?)
+SAT_TRACK_NO_DOWNLINK=TRACK: no downlink for it in %s
+SAT_TRACK_WAITING=TRACK: waiting for the pass
+SAT_TRACK_OUT_OF_BAND=TRACK: the downlink is outside the receiver's bands
 
 # src/app/pota_ui.c
 POTA_SPOT_GONE=The spot is gone from the list: touch it again
