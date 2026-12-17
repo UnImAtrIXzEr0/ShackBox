@@ -16,39 +16,60 @@ type LineCb = extern "C" fn(y: c_int, rgb: *const u8);
 type EndCb = extern "C" fn(lost: c_int);
 type PicCb = extern "C" fn(y: c_int, rgb: *mut u8);
 
-struct St {
+/// The receiver and its callbacks.
+struct Rx {
     dec: Decoder,
-    enc: Encoder,
     on_start: Option<StartCb>,
     on_line: Option<LineCb>,
     on_end: Option<EndCb>,
+}
+
+/// The transmitter and its picture source. Apart from the receiver, so a
+/// program that only receives does not link (and pay RAM for) it.
+struct Tx {
+    enc: Encoder,
     pic: Option<PicCb>,
 }
-// The state holds some non-zero starting values, which would put 13 kB in
-// flash (.data). It is built on first use instead, so the static is all zero.
-struct Global(UnsafeCell<MaybeUninit<St>>, UnsafeCell<bool>);
+
+// The states hold some non-zero starting values, which would put them in
+// flash (.data). They are built on first use instead, so the statics are
+// all zero.
+struct Global<T>(UnsafeCell<MaybeUninit<T>>, UnsafeCell<bool>);
 // One task only.
-unsafe impl Sync for Global {}
+unsafe impl<T> Sync for Global<T> {}
 
-static G: Global = Global(UnsafeCell::new(MaybeUninit::uninit()), UnsafeCell::new(false));
+static RX: Global<Rx> = Global(UnsafeCell::new(MaybeUninit::uninit()), UnsafeCell::new(false));
+static TX: Global<Tx> = Global(UnsafeCell::new(MaybeUninit::uninit()), UnsafeCell::new(false));
 
-fn st() -> &'static mut St {
+fn rx() -> &'static mut Rx {
     // SAFETY: single task, and the callbacks must not call back in.
     unsafe {
-        if !*G.1.get() {
+        if !*RX.1.get() {
             let mut dec = Decoder::new();
             dec.set_modes(MARTIN_ONLY);
-            (*G.0.get()).write(St {
+            (*RX.0.get()).write(Rx {
                 dec,
-                enc: Encoder::new(),
                 on_start: None,
                 on_line: None,
                 on_end: None,
+            });
+            *RX.1.get() = true;
+        }
+        (*RX.0.get()).assume_init_mut()
+    }
+}
+
+fn tx() -> &'static mut Tx {
+    // SAFETY: single task, and the callback must not call back in.
+    unsafe {
+        if !*TX.1.get() {
+            (*TX.0.get()).write(Tx {
+                enc: Encoder::new(),
                 pic: None,
             });
-            *G.1.get() = true;
+            *TX.1.get() = true;
         }
-        (*G.0.get()).assume_init_mut()
+        (*TX.0.get()).assume_init_mut()
     }
 }
 
@@ -66,7 +87,7 @@ fn mode_of(code: c_int) -> Option<Mode> {
 /// Returns the mask now in force (unknown bits dropped).
 #[no_mangle]
 pub extern "C" fn sbx_sstv_rx_modes(mask: u32) -> u32 {
-    let s = st();
+    let s = rx();
     s.dec.set_modes((mask & 0xffff) as u16);
     u32::from(s.dec.modes())
 }
@@ -86,7 +107,7 @@ pub extern "C" fn sbx_sstv_height(mode: c_int) -> u32 {
 /// Set the receive callbacks (any may be NULL). Does not reset a picture.
 #[no_mangle]
 pub extern "C" fn sbx_sstv_rx_set(start: Option<StartCb>, line: Option<LineCb>, end: Option<EndCb>) {
-    let s = st();
+    let s = rx();
     s.on_start = start;
     s.on_line = line;
     s.on_end = end;
@@ -95,13 +116,13 @@ pub extern "C" fn sbx_sstv_rx_set(start: Option<StartCb>, line: Option<LineCb>, 
 /// Give up any picture in progress and look for a new one.
 #[no_mangle]
 pub extern "C" fn sbx_sstv_rx_reset() {
-    st().dec.reset();
+    rx().dec.reset();
 }
 
 /// 1 while a picture is being received.
 #[no_mangle]
 pub extern "C" fn sbx_sstv_rx_busy() -> c_int {
-    c_int::from(st().dec.busy())
+    c_int::from(rx().dec.busy())
 }
 
 /// Feed `n` samples of 12 kHz audio.
@@ -115,7 +136,7 @@ pub unsafe extern "C" fn sbx_sstv_rx_push(x: *const i16, n: u32) {
     }
     // SAFETY: the caller promises n samples.
     let x = unsafe { core::slice::from_raw_parts(x, n as usize) };
-    let s = st();
+    let s = rx();
     let (a, b, c) = (s.on_start, s.on_line, s.on_end);
     s.dec.push(x, |e| match e {
         Event::Start(m) => {
@@ -160,7 +181,7 @@ pub extern "C" fn sbx_sstv_tx_start(mode: c_int, rate: u32, picture: Option<PicC
     let (Some(m), Some(p)) = (mode_of(mode), picture) else {
         return 0;
     };
-    let s = st();
+    let s = tx();
     s.pic = Some(p);
     c_int::from(s.enc.start(m, rate))
 }
@@ -177,7 +198,7 @@ pub unsafe extern "C" fn sbx_sstv_tx_read(out: *mut i16, n: u32) -> u32 {
     }
     // SAFETY: the caller promises n samples.
     let out = unsafe { core::slice::from_raw_parts_mut(out, n as usize) };
-    let s = st();
+    let s = tx();
     let mut img = Pic(s.pic);
     let mut k = 0;
     for o in out.iter_mut() {
