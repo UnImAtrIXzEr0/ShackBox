@@ -40,6 +40,10 @@ the code that keys asks it, and that nothing else keys:
     sources name no transmit entry point, no uplink or split, and no
     setting but settings_get(); TRACK tunes only by radio_request(), once,
     in sat_trk.c chosen(), after radio_can_tune();
+  - MENU > DIGITAL > CONTEST (app/contest*, docs/CONTEST.md) logs only:
+    its sources name no transmit entry point (no keyer, no CW or voice
+    memories), no setting but settings_get(), and never tune: the band
+    and mode are read from the radio, not set;
   - Open705's test FPGA (TXG_TEST_FPGA) refuses every keying after
     Transmit OFF, until allowed on the screen only: not at power-on, not
     kept over tx_guard_init or a new start on it, not while keyed, and
@@ -362,6 +366,28 @@ def main():
     chosen = body(trk, "chosen")
     ok(re.search(r"radio_can_tune\(.*?radio_request\(hz,", chosen, flags=re.S) is not None,
        "sat_trk.c chosen(): TRACK tunes by radio_request() only, after radio_can_tune()")
+
+    # -- MENU > DIGITAL > CONTEST (docs/CONTEST.md) logs, and only logs: no
+    # keyer, no CW or voice memories, no PTT. Its sources name no transmit
+    # entry point (transmit_word, as SAT's), no T/R line or RF DAC, change
+    # no setting (settings_get() alone, for the call), and never tune or
+    # change the mode (the band and mode are the radio's, read). Its files
+    # must be there, so the check cannot pass by their being gone.
+    for name in tuple("app/contest%s.%s" % (n, e) for n in ("", "_card", "_lib", "_ui") for e in ("c", "h")):
+        p = root / name
+        ok(p.exists(), "%s is there" % name)
+        if not p.exists():
+            continue
+        s = strip_comments(p.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it shows
+        idents = set(re.findall(r"\b[A-Za-z_]\w*\b", s))
+        bad = sorted(n for n in idents if transmit_word(n) or re.search(r"keyer|cw_send|morse_send", n, flags=re.I))
+        ok(not bad, "%s (logging only) names transmit: %s" % (name, ", ".join(bad)))
+        ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|power_\w+|eeprom\w*|sub_\w+)\s*\(", s),
+           "%s keys or drives the transmitter" % name)
+        ok(not re.search(r"\bsettings_(?!get\b)\w+\s*\(", s), "%s changes a setting (settings_get() only)" % name)
+        ok(not re.search(r"\bradio_want_\w+|\bradio_(set|tune|restart|request)\w*\s*\(", s),
+           "%s tunes or sets the mode (it only reads them)" % name)
 
     # -- Open705's test FPGA: refused until the operator allows it on the screen
     ok(re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF\b.*?:\s*test_fpga\s*&&\s*!test_fpga_ok\s*\?\s*TXG_TEST_FPGA\b",
