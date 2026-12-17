@@ -22,7 +22,7 @@
  * vocoders play through the same line); it keys nothing.
  *
  * Saving (replay_save): what a replay would play, as a RECORD recording
- * (rec.h REC_SAVE): \IC-705\REC\RECnnnnn.WAV, 16-bit PCM at 8 kHz, its
+ * (rec.h rec_save): RECnnnnn.WAV where recordings go, 16-bit PCM at 8 kHz, its
  * directory entry dated from the GPS's clock. The store keeps going.
  *
  * replay_sample and replay_poll run in the radio's task (main.c dsp_task),

@@ -15,8 +15,9 @@ just missed.
 - **Stop:** SPEECH again, or **EXIT** (EXIT stops a replay wherever it is
   pressed, before it does anything else).
 - **Save:** hold **SPEECH** for 1 s. What a replay would play is written as
-  the next RECORD recording, `\IC-705\REC\RECnnnnn.WAV` (16-bit PCM, mono,
-  8 kHz), dated from the GPS's clock; it shows in MENU > RECORD's list.
+  the next RECORD recording, `RECnnnnn.WAV` where recordings go
+  (`\SHACKBOX\RECORD`, or `\IC-705\REC` on a card without it:
+  `docs/SD_LAYOUT.md`; 16-bit PCM, mono, 8 kHz), dated from the GPS's clock; it shows in MENU > RECORD's list.
 - Each action shows a short note on the screen ("Replay: playing 30 s;
   EXIT stops", "Replay: saved REC00012.WAV, 30 s", or why not).
 - The console: `replay [play|stop|save]`, and its state.
