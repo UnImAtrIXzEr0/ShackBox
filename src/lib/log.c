@@ -2,21 +2,29 @@
  * the oldest overwritten. The ring and its header live outside every
  * program's own memory, so BOOT.BIN and APP.BIN share them and a restart
  * keeps them. Interrupts are off while a line goes in, so any task and any
- * interrupt may write. */
+ * interrupt may write.
+ *
+ * The header also keeps how far the lines have reached the card
+ * (log_card.c): a power-on that finds a sound ring from before (a restart
+ * by the chip's own reset, a hang and a quick power cycle) keeps it, and
+ * what of it never reached the card goes there first. */
 #include <stdarg.h>
 #include "board.h"
 #include "lib.h"
 #include "log.h"
 
-#define LOG_MAGIC 0x31474F4Cu           /* "LOG1" */
+#define LOG_MAGIC 0x32474F4Cu           /* "LOG2": with saved and urgent */
 
 struct log {
     uint32_t magic, check;              /* check: ~magic ^ base_lo, a sound header */
     uint32_t head;                      /* bytes ever written */
-    uint32_t base_lo, base_hi;          /* the clock when the log began */
+    uint32_t base_lo, base_hi;          /* the clock when this run began */
     uint32_t hi, last;                  /* the clock's wraps, its last count */
+    uint32_t saved;                     /* the bytes before this are on the card */
+    uint32_t urgent;                    /* the end of the last E or W line */
 };
 
+#ifdef __arm__
 #define LOG ((struct log *)RAM_LOG)
 #define RING ((char *)(RAM_LOG + 64))
 
@@ -32,6 +40,13 @@ static void irq_restore(uint32_t cpsr)
 {
     __asm__ volatile("msr cpsr_c, %0" :: "r"(cpsr) : "memory");
 }
+#else                                   /* the host tests: RAM of their own, kept as RAM_LOG is */
+static uint32_t host_log_ram[(64 + LOG_SIZE) / 4];
+#define LOG ((struct log *)host_log_ram)
+#define RING ((char *)host_log_ram + 64)
+static uint32_t irq_save(void) { return 0; }
+static void irq_restore(uint32_t cpsr) { (void)cpsr; }
+#endif
 
 /* the clock, 64 bits: the count with the wraps above it (interrupts off) */
 static uint64_t now(void)
@@ -44,21 +59,85 @@ static uint64_t now(void)
     return (uint64_t)LOG->hi << 32 | t;
 }
 
-void log_init(int fresh)
+/* the clock begins again: the times of lines from here on (interrupts off) */
+static void new_base(void)
+{
+    uint64_t t;
+
+    LOG->hi = 0;
+    LOG->last = ticks();
+    t = now();
+    LOG->base_lo = (uint32_t)t;
+    LOG->base_hi = (uint32_t)(t >> 32);
+    LOG->check = ~LOG_MAGIC ^ LOG->base_lo;
+}
+
+/* the first whole line kept (interrupts off) */
+static uint32_t oldest(void)
+{
+    uint32_t at;
+
+    if (LOG->head <= LOG_SIZE)
+        return 0;
+    at = LOG->head - LOG_SIZE;          /* likely in the middle of a line */
+    while (at != LOG->head && RING[at % LOG_SIZE] != '\n')
+        at++;
+    return at == LOG->head ? at : at + 1;
+}
+
+/* Lines, not what a power cut or another program left in RAM: no NUL (no
+ * line has one), and hardly a control character but the line's end */
+static int is_text(uint32_t from, uint32_t to)
+{
+    uint32_t bad = 0;
+
+    for (uint32_t at = from; at != to; at++) {
+        unsigned char c = (unsigned char)RING[at % LOG_SIZE];
+
+        if (!c)
+            return 0;
+        if ((c < ' ' && c != '\n' && c != '\t' && c != '\r') || c == 0x7F)
+            bad++;
+    }
+    return bad <= (to - from) / 64;
+}
+
+int log_ring_sound(void)
 {
     uint32_t cpsr = irq_save();
+    int ok = LOG->magic == LOG_MAGIC && LOG->check == (~LOG_MAGIC ^ LOG->base_lo) &&
+             LOG->saved <= LOG->head && is_text(oldest(), LOG->head);
 
-    if (fresh || LOG->magic != LOG_MAGIC || LOG->check != (~LOG_MAGIC ^ LOG->base_lo)) {
-        uint64_t t;
+    irq_restore(cpsr);
+    return ok;
+}
 
-        LOG->hi = 0;
-        LOG->last = ticks();
-        t = now();
-        LOG->head = 0;
-        LOG->base_lo = (uint32_t)t;
-        LOG->base_hi = (uint32_t)(t >> 32);
+static void put(const char *s, int n)  /* interrupts off */
+{
+    for (int i = 0; i < n; i++)
+        RING[LOG->head++ % LOG_SIZE] = s[i];
+}
+
+void log_init(int fresh)
+{
+    int sound = log_ring_sound();
+    uint32_t cpsr = irq_save();
+
+    if (!sound) {                       /* a new log */
+        LOG->head = LOG->saved = LOG->urgent = 0;
         LOG->magic = LOG_MAGIC;
-        LOG->check = ~LOG_MAGIC ^ LOG->base_lo;
+        new_base();
+    } else if (fresh) {
+        /* After power-on, a sound ring is from a run that ended without
+         * the power going (the chip's reset, a hang and a quick cycle): kept,
+         * the part not yet on the card to go there (log_card.c). Its last
+         * line ended if it was cut; the times begin again. */
+        if (LOG->head && RING[(LOG->head - 1) % LOG_SIZE] != '\n')
+            put("\n", 1);
+        static const char mark[] = "----- power-on: the lines above are from before -----\n";
+
+        put(mark, sizeof mark - 1);
+        new_base();
     }
     irq_restore(cpsr);
 }
@@ -74,7 +153,7 @@ void log_tick(void)
 void log_write(enum log_level level, const char *tag, const char *fmt, ...)
 {
     static const char letter[] = "EWID";
-    char s[448];                        /* 128 bytes in hex, with room */
+    char s[LOG_LINE_MAX];               /* 128 bytes in hex, with room */
     va_list ap;
     uint32_t cpsr, ms;
     int n;
@@ -97,22 +176,10 @@ void log_write(enum log_level level, const char *tag, const char *fmt, ...)
     s[n++] = '\n';
 
     cpsr = irq_save();
-    for (int i = 0; i < n; i++)
-        RING[LOG->head++ % LOG_SIZE] = s[i];
+    put(s, n);
+    if (level <= LOG_WARN)              /* to the card at once (log_card.c) */
+        LOG->urgent = LOG->head;
     irq_restore(cpsr);
-}
-
-/* the first whole line kept (interrupts off) */
-static uint32_t oldest(void)
-{
-    uint32_t at;
-
-    if (LOG->head <= LOG_SIZE)
-        return 0;
-    at = LOG->head - LOG_SIZE;          /* likely in the middle of a line */
-    while (at != LOG->head && RING[at % LOG_SIZE] != '\n')
-        at++;
-    return at == LOG->head ? at : at + 1;
 }
 
 uint32_t log_oldest(void)
@@ -146,6 +213,29 @@ int log_read_line(uint32_t *from, char *out, int max)
 uint32_t log_head(void)
 {
     return LOG->head;
+}
+
+uint32_t log_saved(void)
+{
+    return LOG->saved;
+}
+
+void log_set_saved(uint32_t at)
+{
+    uint32_t cpsr = irq_save();
+
+    if (at - LOG->saved <= LOG->head - LOG->saved)  /* forward, not past the head */
+        LOG->saved = at;
+    irq_restore(cpsr);
+}
+
+int log_urgent(void)
+{
+    uint32_t cpsr = irq_save();
+    int u = LOG->urgent - LOG->saved - 1 < LOG->head - LOG->saved;   /* saved < urgent <= head */
+
+    irq_restore(cpsr);
+    return u;
 }
 
 enum log_level log_line_level(const char *line)

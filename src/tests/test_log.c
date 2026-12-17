@@ -1,0 +1,139 @@
+/* log.c: the ring in RAM, as BOOT.BIN and APP.BIN share it, across
+ * restarts that keep RAM (watchdog, crash, the chip's reset) and power-ons
+ * that do not */
+#include <stdio.h>
+#include "host.h"
+#include "../lib/log.c"
+
+/* the ring's lines from the oldest, in @out: their count */
+static int lines(char *out, int room)
+{
+    uint32_t at = log_oldest();
+    int n = 0, k, count = 0;
+
+    out[0] = 0;
+    while (n < room - 1 && (k = log_read_line(&at, out + n, room - n)) > 0) {
+        n += k;
+        count++;
+    }
+    return count;
+}
+
+static int has(const char *text, const char *s)
+{
+    for (const char *p = text; *p; p++) {
+        int i = 0;
+
+        while (s[i] && p[i] == s[i])
+            i++;
+        if (!s[i])
+            return 1;
+    }
+    return 0;
+}
+
+static char text[LOG_SIZE + 1];
+
+int main(void)
+{
+    /* RAM as after the power was off: whatever is in it, not a log */
+    for (uint32_t i = 0; i < sizeof host_log_ram / 4; i++)
+        host_log_ram[i] = 0x5A5A0000u + i * 2654435761u;
+    CHECK(!log_ring_sound());
+    log_init(1);
+    CHECK(log_ring_sound());
+    CHECK_EQ(log_head(), 0);
+    CHECK_EQ(log_saved(), 0);
+    LOGI("BOOT.BIN after power-on");
+    LOGI("one");
+    CHECK_EQ(lines(text, sizeof text), 2);
+
+    /* a restart that keeps RAM (APP.BIN after BOOT.BIN, "boot", the
+     * watchdog): the log goes on */
+    log_init(0);
+    LOGI("APP.BIN");
+    CHECK_EQ(lines(text, sizeof text), 3);
+    CHECK(has(text, "one\n"));
+
+    /* E and W lines: to the card at once (log_urgent) until saved */
+    CHECK(!log_urgent());
+    LOGW("a warning");
+    CHECK(log_urgent());
+    log_set_saved(log_head());
+    CHECK_EQ(log_saved(), log_head());
+    CHECK(!log_urgent());
+    log_set_saved(log_head() - 5);      /* never back */
+    CHECK_EQ(log_saved(), log_head());
+    log_set_saved(log_head() + 5);      /* never past the head */
+    CHECK_EQ(log_saved(), log_head());
+    LOGI("not on the card yet");
+    LOGE("the last line before the hang");
+    {
+        uint32_t saved = log_saved();
+
+        /* power-on with the ring still sound (the chip's reset after a
+         * hang, BOOT.BIN cold): the lines kept, a mark, the part not on
+         * the card still to go there */
+        log_init(1);
+        CHECK(log_ring_sound());
+        CHECK_EQ(log_saved(), saved);
+        LOGI("BOOT.BIN after power-on");
+        CHECK_EQ(lines(text, sizeof text), 8);
+        CHECK(has(text, "the last line before the hang\n----- power-on"));
+        {
+            char l[LOG_LINE_MAX];
+            uint32_t at = saved;
+
+            log_read_line(&at, l, sizeof l);
+            CHECK(has(l, "not on the card yet"));
+        }
+        /* the times begin again at the power-on */
+        CHECK(has(text, "    0.0"));
+    }
+
+    /* a line cut by the reset (in RAM half written): ended, then the mark */
+    {
+        uint32_t cpsr = irq_save();
+
+        put("12.000 I app    half a li", 25);
+        irq_restore(cpsr);
+        log_init(1);
+        lines(text, sizeof text);
+        CHECK(has(text, "half a li\n----- power-on"));
+    }
+
+    /* another program (the stock firmware, held POWER) wrote over part of
+     * the ring: not text, a new log */
+    for (int i = 100; i < 300; i++)
+        RING[i] = 0;
+    CHECK(!log_ring_sound());
+    log_init(1);
+    CHECK_EQ(log_head(), 0);
+    CHECK_EQ(log_saved(), 0);
+    CHECK_EQ(lines(text, sizeof text), 0);
+
+    /* the header damaged: a new log, even on a restart that keeps RAM */
+    LOGI("x");
+    LOG->check ^= 1;
+    log_init(0);
+    CHECK_EQ(log_head(), 0);
+
+    /* saved past the head (a damaged header): not sound */
+    LOGI("y");
+    LOG->saved = LOG->head + 100;
+    CHECK(!log_ring_sound());
+
+    /* many lines: the oldest overwritten, the ring still sound, kept at
+     * power-on */
+    log_init(1);
+    for (int i = 0; i < 3000; i++)
+        LOGI("line %d of many, with some words to fill the ring", i);
+    CHECK(log_head() > LOG_SIZE);
+    CHECK(log_ring_sound());
+    log_init(1);
+    CHECK(log_head() > LOG_SIZE);
+    lines(text, sizeof text);
+    CHECK(has(text, "line 2999 of many"));
+    CHECK(!has(text, "line 1 of many"));
+    return check_done("test_log");
+}

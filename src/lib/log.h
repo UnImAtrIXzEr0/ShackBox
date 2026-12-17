@@ -14,8 +14,11 @@
  * The lines are kept in a ring in RAM at RAM_LOG that BOOT.BIN and
  * APP.BIN both use and neither clears, so APP.BIN's log goes on from
  * BOOT.BIN's, and after a crash BOOT.BIN still has what APP.BIN wrote.
- * Only a cold start of BOOT.BIN begins a new log. The console prints it
- * ("log"), and as it is written ("log on").
+ * A cold start of BOOT.BIN begins a new log, unless the ring in RAM is
+ * still sound (a run that ended without the power going): then it goes
+ * on after a "power-on" line, so that what led to the restart reaches the
+ * card. The console prints it ("log"), and as it is written ("log on");
+ * log_card.c writes it to the SD card.
  *
  * Safe from any task and from interrupts; no FreeRTOS. */
 #ifndef LOG_H
@@ -25,10 +28,15 @@
 
 enum log_level { LOG_ERROR, LOG_WARN, LOG_INFO, LOG_DEBUG };
 
-/* First in main(), before anything that may log. @fresh: begin a new log
- * (BOOT.BIN after power-on); else go on with the one in RAM, if there is
- * a sound one. */
+/* First in main(), before anything that may log. @fresh: BOOT.BIN after
+ * power-on: the times begin again, and a new log unless the one in RAM is
+ * sound (log_ring_sound); else go on with the one in RAM, if it is sound. */
 void log_init(int fresh);
+/* The ring in RAM holds a log: its header checks, and its lines are text
+ * (not what a power cut or another program left there) */
+int log_ring_sound(void);
+
+#define LOG_LINE_MAX 448                /* a line's bytes at most, with its end */
 
 void log_write(enum log_level level, const char *tag, const char *fmt, ...)
     __attribute__((format(printf, 3, 4)));
@@ -50,6 +58,13 @@ uint32_t log_head(void);                /* the position after the last byte */
 uint32_t log_oldest(void);              /* the first line still kept */
 /* the level of a line log_read_line() gave */
 enum log_level log_line_level(const char *line);
+
+/* How far the lines have reached the card (log_card.c): a position as
+ * log_head()'s; moved on only, never past the head */
+uint32_t log_saved(void);
+void log_set_saved(uint32_t at);
+/* 1 if an E or W line came after log_saved() */
+int log_urgent(void);
 
 /* The clock's count wraps every 12 minutes; something must look at it
  * more often than that to keep the time right (the remote poll does). */
