@@ -178,13 +178,14 @@ static void show_state(const struct home_status *s)
 /* the third line: what is wrong with HOME.CSV, else the last action */
 static void show_last(const struct home_status *s)
 {
-    char t[HOME_TEXT + 8];
+    char t[HOME_TEXT + 8], path[40];
     uint32_t colour = UI_AMBER;
 
+    sdp_file_path(SDF_HOME, path, sizeof path);
     if (s->card == HOME_CARD_WAIT)
-        format(t, sizeof t, "Reading " SDP_IN_OLD(HOME_FILE) " ...");
+        format(t, sizeof t, tr(STR_HOME_READING_FILE), path);
     else if (s->card == HOME_CARD_MISSING)
-        format(t, sizeof t, "No " SDP_IN_OLD(HOME_FILE) " on the card (docs/HOME_AUTOMATION.md)");
+        format(t, sizeof t, tr(STR_HOME_NO_FILE), path);
     else if (s->card == HOME_CARD_ERROR)
         format(t, sizeof t, "HOME.CSV not read: no card, or over %d bytes", HOME_FILE_MAX);
     else if (!s->have_pin)
