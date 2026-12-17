@@ -73,6 +73,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dstar-dr"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "emergency"
 version = "0.1.0"
 dependencies = [
@@ -205,6 +212,7 @@ dependencies = [
  "contest",
  "cw",
  "detect",
+ "dstar-dr",
  "emergency",
  "ft8",
  "fx25",
