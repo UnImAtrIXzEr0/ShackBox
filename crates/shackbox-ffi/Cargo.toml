@@ -25,6 +25,7 @@ rtty = { path = "../rtty" }
 psk = { path = "../psk" }
 navtex = { path = "../navtex" }
 acars = { path = "../acars" }
+fx25 = { path = "../fx25" }
 hell = { path = "../hell" }
 detect = { path = "../detect" }
 audio = { path = "../audio" }

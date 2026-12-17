@@ -161,6 +161,7 @@ dependencies = [
  "cw",
  "detect",
  "ft8",
+ "fx25",
  "hell",
  "libm",
  "logbook",
