@@ -22,9 +22,12 @@ finished and passing to GitHub now: the combined build beta2-next
 (open705-int6, 64540f4) and each finished branch, so nothing lives only in
 WSL. (2) Load card-beta2-int6 on the radio and run the full nightly UI test
 plus receive checks of the new pages (POTA, SCOUT, FOX, replay, CHIRP,
-CLOCK). Receive only: never key up. If APP.BIN is too big for `put` (the
-big-app-put fix is not in this build), say so in one line and ask Bruce to
-copy the card with a card reader. (3) Report in one line: loaded or not,
+CLOCK). Receive only: never key up. Bruce believes the big-app-put,
+sd-log and fpga-choice work was already in the beta.2 card he loaded this
+morning; check which branches beta2-next and int6 actually contain and say
+so in the report (the chat could not see the WSL branches). If APP.BIN is
+still too big for `put`, say so in one line and ask Bruce to copy the card
+with a card reader. (3) Report in one line: loaded or not,
 UI test passed/failed counts, anything broken (broken items go on the list
 as Fix: per the rule above). Then carry on with the DO TONIGHT list.
 
