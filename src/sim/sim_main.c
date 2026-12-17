@@ -6,7 +6,7 @@
  *   SCRIPT          lines as the radio's console takes them ("ui key MENU",
  *                   "ui touch X Y [MS]", "ui dial MAIN 3"), and "wait MS",
  *                   "shot NAME.png", "utc ...", "pos ...", "radio HZ [MODE]",
- *                   "scope KHZ [FIX|CENTER]" (sim_command)
+ *                   "scope KHZ [FIX|CENTER]", "fpga ours|stock" (sim_command)
  *   -o DIR          where shots go (default: sim/out in the repository)
  *   -c DIR          the SD card's files (default: sim/card)
  *   -w, --window    a window (with SDL2): the mouse touches, the keys are
@@ -68,6 +68,8 @@
 #include "sstv_rx.h"
 #include "navtex_rx.h"
 #include "tx_guard.h"
+#include "dsp_files.h"
+#include "fpga_choice.h"
 #include "ui_cmd.h"
 #include "world_feed.h"
 #include "world_file.h"
@@ -142,12 +144,36 @@ static void card_ready(void)
     tx_guard_set_tot(s.tx_tot_min);
     tx_guard_set_region(s.tx_region, 1);
     dvmode_ui_load(&s);
+    /* the FPGA's files as main.c reads them (SET > Function > FPGA): the
+     * simulator starts on stock's; script "fpga ours" as if on Open705's */
+    dsp_files_load(fpga_choice_try(fpga_choice_decode(s.fpga_choice), 1));
     splash_load();
     ui_cmd_started();
     call_log_load();
     memory_load();
     mpad_load();
     dtmf_load();
+}
+
+/* remote_task.h: the program again; the simulator only says so */
+void remote_task_restart(void)
+{
+    printf("restart asked\n");
+}
+
+/* script "fpga ours|stock": as if the start had ended on that FPGA
+ * (app/main.c dsp_task), with its note */
+static void fpga_started(int ours)
+{
+    struct settings s;
+    const char *note;
+
+    settings_get(&s);
+    radio_fpga_ours = ours;
+    tx_guard_test_fpga(ours);
+    fpga_choice_start(ours ? FPGA_OURS : fpga_choice_decode(s.fpga_choice), 1, ours, &note);
+    if (note)
+        radio_ui_toast(note);
 }
 
 /* app/main.c's card_poll(): the remote task's turn with the card */
@@ -430,6 +456,13 @@ int sim_command(char *line)
             sim_sub_region(0);
         else if (same_text(argv[1], "E") || same_text(argv[1], "J"))
             sim_sub_region(argv[1][0] & ~0x20);
+        else
+            goto usage;
+        return 0;
+    }
+    if (same_text(argv[0], "fpga") && argc == 2) {    /* fpga ours|stock: what the start ended on */
+        if (same_text(argv[1], "ours") || same_text(argv[1], "stock"))
+            fpga_started(same_text(argv[1], "ours"));
         else
             goto usage;
         return 0;
