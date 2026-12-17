@@ -9,10 +9,10 @@
 #define RECFILE_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
 #define REC_RATE    16000               /* the DSP's receive-audio feed */
 #define REC_HEADER  44
-#define REC_DIR     "REC"
 #define REC_MAX_NO  99999
 
 /* the WAV header for @data_bytes of samples at @rate into @h (REC_HEADER) */

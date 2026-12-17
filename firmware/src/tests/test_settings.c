@@ -4,7 +4,15 @@
 #include <stdlib.h>
 #include "host.h"
 #include "../fs/fat.c"
+#include "fat_fail.h"
 #include "../rtos/settings.c"
+#include "passband.h"
+#include "radio.h"
+#include "../drivers/passband.c"
+#include "../drivers/filpreset.c"
+#include "../drivers/tx_guard.c"
+#include "../app/tx_enable.c"
+#include "../app/fpga_choice.c"
 
 static uint8_t image[16 << 20];         /* mkfs.vfat writes it, 16 MB */
 static uint8_t file[512] __attribute__((aligned(4)));
@@ -145,6 +153,138 @@ static void test_damaged(void)
     CHECK_EQ(starts(), 9);
 }
 
+/* the fields in what was the named padding after ft8_bg (313..315): each
+ * one byte, 0 its default */
+static const struct {
+    const char *name;
+    size_t at;
+} late[] = {
+    { "tx_region", offsetof(struct settings, tx_region) },  /* 1: Japan's plan */
+    { "utc_auto", offsetof(struct settings, utc_auto) },    /* 1: Auto (GPS) */
+    { "scope_labels", offsetof(struct settings, scope_labels) },    /* 1: Mode Labels on Scope ON */
+};
+#define LATE (int)(sizeof late / sizeof late[0])
+
+static uint8_t late_get(const struct settings *s, int i)
+{
+    return ((const uint8_t *)s)[late[i].at];
+}
+
+/* a 316-byte file as saved before any of the late fields: every byte
+ * 0xFF (so the earlier fields read back as the file has them) but 313..315,
+ * the named padding, 0; utc_offset_q UTC-05:00 */
+static void put_before_late(uint32_t count)
+{
+    uint8_t old[316];
+
+    memset(old, 0xFF, sizeof old);
+    CHECK_EQ((int)offsetof(struct settings, utc_offset_q), 121);
+    old[121] = (uint8_t)-20;
+    old[313] = old[314] = old[315] = 0;
+    put_file("SETTINGS.BIN", count, old, sizeof old, 1);
+    put_file("SETTINGS.BAK", 0, "", 0, 0);
+}
+
+static void test_late_fields(void)
+{
+    /* every older layout the tests know (0 bytes, then before bt_af,
+     * scope3d_plain, tx_tot_min, My Station, splash_off, ft8_bg, and 316
+     * bytes with 313..315 the named padding) reads each late field as 0:
+     * the US plan, UTC Offset Mode Manual, Mode Labels on Scope OFF */
+    static const int sizes[] = { 0, 116, 272, 276, 280, 308, 312, 316 };
+
+    for (int k = 0; k < (int)(sizeof sizes / sizeof sizes[0]); k++) {
+        uint8_t old[316];
+        struct settings s;
+
+        memset(old, 0xFF, sizeof old);
+        old[313] = old[314] = old[315] = 0;
+        put_file("SETTINGS.BIN", 200 + k, old, sizes[k], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        for (int i = 0; i < LATE; i++) {
+            if (late_get(&s, i) != 0)
+                printf("%d-byte file: %s %d\n", sizes[k], late[i].name, late_get(&s, i));
+            CHECK_EQ(late_get(&s, i), 0);
+        }
+    }
+
+    /* the 316-byte layout before them: the fields before read from the
+     * file, the manual UTC offset kept */
+    {
+        struct settings s;
+
+        put_before_late(300);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(from, 0);
+        CHECK_EQ(s.ft8_bg, 0xFF);       /* ours, read from the file */
+        CHECK_EQ(s.utc_offset_q, -20);
+        for (int i = 0; i < LATE; i++)
+            CHECK_EQ(late_get(&s, i), 0);
+    }
+
+    /* each set alone, saved and read back: the others stay 0, the fields
+     * before as they were */
+    for (int i = 0; i < LATE; i++) {
+        struct settings s;
+
+        put_before_late(310 + 10 * i);
+        restart();
+        settings_load();
+        settings_get(&s);
+        ((uint8_t *)&s)[late[i].at] = 1;
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        for (int j = 0; j < LATE; j++) {
+            if (late_get(&s, j) != (j == i))
+                printf("%s set: %s %d\n", late[i].name, late[j].name, late_get(&s, j));
+            CHECK_EQ(late_get(&s, j), j == i);
+        }
+        CHECK_EQ(s.ft8_bg, 0xFF);
+        CHECK_EQ(s.utc_offset_q, -20);
+    }
+
+    /* set one after another, each saved: all kept; then each cleared alone */
+    {
+        struct settings s;
+
+        put_before_late(400);
+        restart();
+        settings_load();
+        for (int i = 0; i < LATE; i++) {
+            settings_get(&s);
+            ((uint8_t *)&s)[late[i].at] = 1;
+            settings_set(&s);
+            CHECK_EQ(settings_save(), 0);
+            restart();
+            settings_load();
+        }
+        settings_get(&s);
+        for (int i = 0; i < LATE; i++)
+            CHECK_EQ(late_get(&s, i), 1);
+        for (int i = 0; i < LATE; i++) {
+            settings_get(&s);
+            ((uint8_t *)&s)[late[i].at] = 0;
+            settings_set(&s);
+            CHECK_EQ(settings_save(), 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            for (int j = 0; j < LATE; j++)
+                CHECK_EQ(late_get(&s, j), j > i);
+        }
+        CHECK_EQ(s.ft8_bg, 0xFF);
+        CHECK_EQ(s.utc_offset_q, -20);
+    }
+}
+
 static void test_layouts(void)
 {
     /* a newer layout: one more field, whatever the size now */
@@ -219,8 +359,22 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, splash_off), 308);
     CHECK_EQ((int)offsetof(struct settings, pad309), 309);
     CHECK_EQ((int)offsetof(struct settings, ft8_bg), 312);
-    CHECK_EQ((int)offsetof(struct settings, pad313), 313);
-    CHECK_EQ((int)sizeof(struct settings), 316);
+    CHECK_EQ((int)offsetof(struct settings, tx_region), 313);
+    CHECK_EQ((int)offsetof(struct settings, utc_auto), 314);
+    CHECK_EQ((int)offsetof(struct settings, scope_labels), 315);
+    CHECK_EQ((int)offsetof(struct settings, rx_soft), 316);
+    CHECK_EQ((int)offsetof(struct settings, pad317), 317);
+    CHECK_EQ((int)offsetof(struct settings, fil_preset), 320);
+    CHECK_EQ((int)offsetof(struct settings, fil_preset[5][2]), 337);
+    CHECK_EQ((int)offsetof(struct settings, pbt), 338);
+    CHECK_EQ((int)offsetof(struct settings, tx_enable), 344);
+    CHECK_EQ((int)offsetof(struct settings, tx_max_pct), 345);
+    CHECK_EQ((int)offsetof(struct settings, pad346), 346);
+    CHECK_EQ((int)offsetof(struct settings, fpga_choice), 348);
+    CHECK_EQ((int)offsetof(struct settings, hw_wdt), 349);
+    CHECK_EQ((int)offsetof(struct settings, replay_len), 350);
+    CHECK_EQ((int)offsetof(struct settings, pad351), 351);
+    CHECK_EQ((int)sizeof(struct settings), 352);
     {
         uint8_t old[280];
         struct settings s;
@@ -284,7 +438,11 @@ static void test_layouts(void)
         settings_get(&s);
         CHECK_EQ(s.splash_off, 0xFF);   /* ours, read from the file */
         CHECK_EQ(s.ft8_bg, 0);
-        CHECK_EQ(s.pad313[0] | s.pad313[1] | s.pad313[2], 0);
+        CHECK_EQ(s.tx_region, 0);       /* the US plan, as before */
+        CHECK_EQ(s.utc_auto, 0);        /* Manual, as before */
+        CHECK_EQ(s.scope_labels, 0);    /* OFF, as before */
+        CHECK_EQ(s.hw_wdt, 0);          /* the chip's watchdog off: the safe default */
+        CHECK_EQ(s.fpga_choice | s.replay_len | s.pad351, 0);
     }
     /* ON saved and read back */
     {
@@ -301,6 +459,193 @@ static void test_layouts(void)
         settings_load();
         settings_get(&s);
         CHECK_EQ(s.ft8_bg, 1);
+    }
+    test_late_fields();
+    /* the layout before rx_soft: 316 bytes, scope_labels its last field
+     * (313..315 the late fields, 0 here); the filters stay SHARP, the
+     * default */
+    {
+        uint8_t old[316];
+        struct settings s;
+
+        memset(old, 0xFF, sizeof old);
+        old[313] = old[314] = old[315] = 0;
+        put_file("SETTINGS.BIN", 100, old, sizeof old, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);     /* not a newer one from the tests above */
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.ft8_bg, 0xFF);       /* ours, read from the file */
+        CHECK_EQ(s.rx_soft, 0);
+        CHECK_EQ(s.scope_labels, 0);
+        CHECK_EQ(s.pad317[0] | s.pad317[1] | s.pad317[2], 0);
+    }
+    /* every older size the tests know, the 316 included: rx_soft reads 0
+     * (SHARP), and so do the padding after it, the FIL presets and PBT
+     * (the 320 is below, with fil_preset) */
+    {
+        static const int sizes[] = { 0, 116, 272, 276, 280, 308, 312, 316 };
+
+        for (int k = 0; k < (int)(sizeof sizes / sizeof sizes[0]); k++) {
+            uint8_t old[316];
+            struct settings s;
+
+            memset(old, 0xFF, sizeof old);
+            old[313] = old[314] = old[315] = 0;
+            put_file("SETTINGS.BIN", 500 + k, old, sizes[k], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.rx_soft, 0);
+            CHECK_EQ(s.pad317[0] | s.pad317[1] | s.pad317[2], 0);
+            for (int m = 0; m < 6; m++)
+                for (int f = 0; f < 3; f++)
+                    CHECK_EQ(s.fil_preset[m][f], 0);
+            for (int i = 0; i < 6; i++)
+                CHECK_EQ(s.pbt[i], 0);
+        }
+    }
+    /* SOFT saved and read back */
+    {
+        struct settings s;
+
+        restart();
+        settings_load();
+        settings_get(&s);
+        s.rx_soft = PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW;
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.rx_soft, PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW);
+    }
+    /* the layout before fil_preset: 320 bytes, rx_soft its last field and
+     * 317..319 padding; every FIL slot reads 0, the stock filter */
+    {
+        uint8_t old[320];
+        struct settings s;
+
+        memset(old, 0xFF, sizeof old);
+        old[317] = old[318] = old[319] = 0;
+        put_file("SETTINGS.BIN", 1000, old, sizeof old, 1);   /* newer than the save above */
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.rx_soft, 0xFF);      /* ours, read from the file */
+        for (int m = 0; m < 6; m++)
+            for (int f = 0; f < 3; f++)
+                CHECK_EQ(s.fil_preset[m][f], 0);
+        for (int i = 0; i < 6; i++)
+            CHECK_EQ(s.pbt[i], 0);      /* no PBT shift */
+    }
+    /* FIL slots set, saved and read back */
+    {
+        struct settings s;
+
+        restart();
+        settings_load();
+        settings_get(&s);
+        s.fil_preset[RADIO_USB][0] = 7;         /* 4.5k */
+        s.fil_preset[RADIO_CW][2] = 1;          /* 50 Hz */
+        s.fil_preset[RADIO_AM][1] = 5;          /* +-6k */
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.fil_preset[RADIO_USB][0], 7);
+        CHECK_EQ(s.fil_preset[RADIO_CW][2], 1);
+        CHECK_EQ(s.fil_preset[RADIO_AM][1], 5);
+        CHECK_EQ(s.fil_preset[RADIO_LSB][0], 0);
+        CHECK_EQ(filp_width(RADIO_USB, s.fil_preset[RADIO_USB][0] - 1), 4500);
+        CHECK_EQ(filp_width(RADIO_CW, s.fil_preset[RADIO_CW][2] - 1), 50);
+        CHECK(filp_slot_ok(RADIO_AM, s.fil_preset[RADIO_AM][1]));
+    }
+    /* PBT kept per mode, in 50 Hz steps, both ways */
+    {
+        struct settings s;
+
+        restart();
+        settings_load();
+        settings_get(&s);
+        s.pbt[RADIO_USB] = 150 / PASSBAND_SHIFT_STEP;
+        s.pbt[RADIO_CW] = -PASSBAND_SHIFT_MAX / PASSBAND_SHIFT_STEP;
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.pbt[RADIO_USB] * PASSBAND_SHIFT_STEP, 150);
+        CHECK_EQ(s.pbt[RADIO_CW] * PASSBAND_SHIFT_STEP, -1200);
+        CHECK_EQ(s.pbt[RADIO_LSB], 0);
+        CHECK(passband_shift_ok(s.pbt[RADIO_CW] * PASSBAND_SHIFT_STEP));
+        /* a byte the dial cannot give reads as none (main.c) */
+        CHECK(!passband_shift_ok(100 * PASSBAND_SHIFT_STEP));
+        CHECK(!passband_shift_ok(-25 * PASSBAND_SHIFT_STEP));
+    }
+    /* SET > Function > FPGA (byte 348): every older size, the 344 of the
+     * filters and the 348 of the transmit switch included, reads Stock;
+     * 344..347 come back as the file has them */
+    {
+        static const int sizes[] = { 0, 116, 272, 276, 280, 308, 312, 316, 320, 344, 348 };
+
+        for (int k = 0; k < (int)(sizeof sizes / sizeof sizes[0]); k++) {
+            uint8_t old[348];
+            struct settings s;
+
+            memset(old, 0xFF, sizeof old);
+            old[313] = old[314] = old[315] = 0;
+            old[344] = 1;                       /* tx_enable ON */
+            old[345] = 25;                      /* ... and tx_max_pct */
+            old[346] = old[347] = 0;
+            put_file("SETTINGS.BIN", 2000 + k, old, sizes[k], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.fpga_choice, 0);
+            CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_STOCK);
+            CHECK_EQ(s.hw_wdt | s.replay_len | s.pad351, 0);
+            if (sizes[k] == 348) {
+                CHECK_EQ(s.tx_enable, 1);      /* kept, not ours to change */
+                CHECK_EQ(s.tx_max_pct, 25);
+            } else {
+                CHECK_EQ(s.tx_enable | s.tx_max_pct | s.pad346[0] | s.pad346[1], 0);
+            }
+        }
+    }
+    /* a 352-byte file with something not 1 at 348: Stock */
+    {
+        uint8_t full[352];
+        struct settings s;
+
+        memset(full, 0, sizeof full);
+        full[348] = 0xFF;
+        put_file("SETTINGS.BIN", 3000, full, sizeof full, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.fpga_choice, 0xFF);
+        CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_STOCK);
+    }
+    /* Open705 (test) saved and read back */
+    {
+        struct settings s;
+
+        restart();
+        settings_load();
+        settings_get(&s);
+        s.fpga_choice = fpga_choice_encode(FPGA_OURS);
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.fpga_choice, FPGA_CHOICE_OURS);
+        CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_OURS);
     }
 }
 
@@ -394,6 +739,239 @@ static void test_copy(void)
     CHECK_EQ(settings_held(), 0);
 }
 
+/* that error saving: the file is written, so it is a save like any
+ * other (the newest file, its count), with a W line in the log; the
+ * delayed save does not say "not saved"; the copy too */
+static void test_not_freed(void)
+{
+    struct settings s;
+
+    restart();
+    settings_load();
+    CHECK_EQ(settings_save(), 0);       /* SETTINGS.BIN 1 */
+    CHECK_EQ(settings_save(), 0);       /* SETTINGS.BAK 2 */
+    settings_get(&s);
+    s.af = 55;
+    settings_set(&s);
+    CHECK(fail_freeing(ic705_dir, names[0]));
+    host_text_clear();
+    CHECK_EQ(settings_save(), 0);       /* SETTINGS.BIN 3, over 1 */
+    CHECK(host_card_failed());
+    CHECK(host_text_has("old space not freed; run a disk check"));
+    CHECK_EQ(from, 0);
+    CHECK_EQ(counts[0], 3);
+    CHECK(host_same(info(), "settings: SETTINGS.BIN, saved 3 times, started 1 times\n"));
+    CHECK_EQ(settings_save(), 0);       /* the next: over the older, BAK */
+    CHECK_EQ(from, 1);
+    CHECK_EQ(counts[1], 4);
+
+    /* the delayed save (fat.c's dirty is settings.c's here, both included:
+     * dir_slot first, then the change) */
+    CHECK(fail_freeing(ic705_dir, names[0]));
+    s.af = 66;
+    settings_set(&s);
+    host_text_clear();
+    host_rtos_ticks += 2 * SETTINGS_SAVE_DELAY_MS;
+    settings_poll();
+    CHECK(host_card_failed());
+    CHECK(!host_text_has("not saved"));
+    CHECK_EQ(from, 0);
+    CHECK_EQ(counts[0], 5);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.af, 66);
+    CHECK_EQ(from, 0);
+    CHECK_EQ(counts[0], 5);
+
+    CHECK_EQ(settings_copy_save(), 0);  /* SETBAK.BIN, then over it */
+    s.af = 77;
+    settings_set(&s);
+    CHECK(fail_freeing(ic705_dir, SETTINGS_COPY));
+    CHECK_EQ(settings_copy_save(), 0);
+    CHECK(host_card_failed());
+    s.af = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_copy_load(), 0);
+    settings_get(&s);
+    CHECK_EQ(s.af, 77);
+    host_card_fail_after(0, 0);
+}
+
+/* SET > Function > Transmit and Max TX Power (bytes 344, 345): every
+ * file saved before them, of every size a layout has had (316, 320 and
+ * 344 the layouts before rx_soft, fil_preset and Transmit), even with 0xFF
+ * in every byte it holds, reads Transmit OFF and 1 %; so does no file at
+ * all (a reset) */
+static void test_transmit_off(void)
+{
+    static const int sizes[] = { 0, 4, 116, 272, 276, 280, 308, 312, 316, 320, 344 };
+    struct settings s;
+    uint8_t old[348];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        for (int fill = 0; fill < 2; fill++) {
+            memset(old, fill ? 0xFF : 0, sizeof old);
+            put_file("SETTINGS.BIN", 200 + 2 * i + fill, old, sizes[i], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.tx_enable, 0);
+            CHECK_EQ(s.tx_max_pct, 0);
+            tx_guard_init();
+            tx_guard_set_enabled(1);        /* whatever was on before */
+            tx_guard_set_max_power(100);
+            tx_enable_load(&s);
+            if (tx_guard_enabled() || tx_guard_max_power() != 1)
+                printf("  a %d-byte file read Transmit %d, %d%%\n", sizes[i], tx_guard_enabled(), tx_guard_max_power());
+            CHECK_EQ(tx_guard_enabled(), 0);
+            CHECK_EQ(tx_guard_max_power(), 1);
+        }
+    }
+    /* a reset: no settings files, the defaults */
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    tx_guard_set_enabled(1);
+    tx_enable_load(&s);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    CHECK_EQ(tx_guard_max_power(), 1);
+    /* ON and 25 % saved and read back; then a damaged byte: OFF, 1 % */
+    s.tx_enable = TXG_ENABLE_ON;
+    s.tx_max_pct = 25;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    tx_enable_load(&s);
+    CHECK_EQ(tx_guard_enabled(), 1);
+    CHECK_EQ(tx_guard_max_power(), 25);
+    memset(old, 0, sizeof old);
+    old[344] = 2;
+    old[345] = 101;
+    put_file("SETTINGS.BIN", 900, old, 348, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    tx_enable_load(&s);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    CHECK_EQ(tx_guard_max_power(), 1);
+}
+
+/* the chip's watchdog (byte 349): every file saved before it, of every
+ * size a layout has had, even with 0xFF in every byte it holds, reads it
+ * off; so does no file at all. Byte 313 (tx_region; sd-log's first place
+ * for it) set does not turn it on. Byte 349 set to 1 does, and ON is saved
+ * and read back; any other value there (a damaged byte) leaves it off. */
+static void test_hw_wdt_off(void)
+{
+    static const int sizes[] = { 0, 4, 116, 272, 276, 280, 308, 312, 316, 320, 344, 348 };
+    struct settings s;
+    uint8_t old[352];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        for (int fill = 0; fill < 2; fill++) {
+            memset(old, fill ? 0xFF : 0, sizeof old);
+            put_file("SETTINGS.BIN", 300 + 2 * i + fill, old, sizes[i], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            if (s.hw_wdt)
+                printf("  a %d-byte file read the chip's watchdog %d\n", sizes[i], s.hw_wdt);
+            CHECK_EQ(s.hw_wdt, 0);
+        }
+    }
+    /* a 316-byte file with byte 313 set: the band plan, not the watchdog */
+    memset(old, 0, sizeof old);
+    old[313] = 1;
+    put_file("SETTINGS.BIN", 400, old, 316, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.tx_region, 1);
+    CHECK_EQ(s.hw_wdt, 0);
+    /* byte 349 set in a 352-byte file: on, and nothing round it */
+    memset(old, 0, sizeof old);
+    old[349] = 1;
+    put_file("SETTINGS.BIN", 401, old, 352, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.hw_wdt, 1);
+    CHECK_EQ(s.tx_region, 0);
+    CHECK_EQ(s.fpga_choice | s.replay_len | s.pad351, 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+    CHECK_EQ(settings_hw_wdt_on(&s), 1);
+    /* byte 349 neither 0 nor 1 (a damaged byte): off, like Transmit */
+    {
+        static const uint8_t damaged[] = { 0x02, 0x80, 0xFF };
+
+        for (int i = 0; i < (int)sizeof damaged; i++) {
+            memset(old, 0, sizeof old);
+            old[349] = damaged[i];
+            put_file("SETTINGS.BIN", 402 + i, old, 352, 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            if (settings_hw_wdt_on(&s))
+                printf("  byte 349 = 0x%02X turned the chip's watchdog on\n", damaged[i]);
+            CHECK_EQ(settings_hw_wdt_on(&s), 0);
+        }
+    }
+    /* a reset: no settings files, off; then ON saved and read back */
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.hw_wdt, 0);
+    s.hw_wdt = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.hw_wdt, 1);
+    CHECK_EQ(settings_hw_wdt_on(&s), 1);
+}
+
+/* Instant Replay (byte 350, was named padding saved as 0): every older
+ * file reads it 0, OFF, even one full of 0xFF up to 350 bytes; 30 saved
+ * and read back; nothing round it moved */
+static void test_replay_len(void)
+{
+    static const int sizes[] = { 0, 4, 116, 316, 344, 348, 350 };
+    struct settings s;
+    uint8_t old[352];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 500 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.replay_len, 0);
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.replay_len, 0);
+    s.replay_len = 30;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.replay_len, 30);
+    CHECK_EQ(s.hw_wdt | s.fpga_choice | s.pad351, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -406,5 +984,13 @@ int main(void)
     test_delayed_save();
     make_card();
     test_copy();
+    make_card();
+    test_not_freed();
+    make_card();
+    test_transmit_off();
+    make_card();
+    test_hw_wdt_off();
+    make_card();
+    test_replay_len();
     return check_done("test_settings");
 }

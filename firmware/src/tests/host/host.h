@@ -26,6 +26,15 @@ int host_text_has(const char *s);
 
 /* The SD card: sd_read/sd_write on @size bytes at @image */
 void host_card(uint8_t *image, uint32_t size);
+/* A card write error, once: the next write after one to a sector in
+ * [@lo, @lo + @n) fails (after a directory entry is written: the file's
+ * old clusters being freed, E_NOTFREED); host_card_failed() is 1 once it
+ * has. @n 0, or host_card(): no error. */
+void host_card_fail_after(uint32_t lo, uint32_t n);
+/* A card write error, once: the @nth write (1: the next) that covers
+ * @sector fails, nothing written. @nth 0: no error. */
+void host_card_fail_write(uint32_t sector, uint32_t nth);
+int host_card_failed(void);
 /* The EEPROM: eeprom_read from @image (EEPROM_SIZE bytes), 0: no answer */
 void host_eeprom(const uint8_t *image);
 

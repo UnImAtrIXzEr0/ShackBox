@@ -12,6 +12,8 @@
 #include "radio.h"
 #include "remote.h"
 #include "usb.h"
+#include "wdt.h"
+#include "sd_paths.h"
 
 #define LINGER (100 * TICKS_PER_MS)
 #define TRAMP  ((uint32_t *)RAM_TRAMP)
@@ -33,13 +35,14 @@ static void boot_again(const char *why, uint32_t magic)
     int n = 0;
 
     radio_tx_force_off(0);              /* the next program starts receiving */
-    const struct header *h = load_file("BOOT.BIN", STAGE, STAGE_MAX, BOOT_MAX);
+    const struct header *h = load_file(SDP_BOOT, STAGE, STAGE_MAX, BOOT_MAX);
     void (*tramp)(const void *, void *, uint32_t, uint32_t) = (void *)TRAMP;
 
     if (!h)
         return;
     say("starting BOOT.BIN, %lu bytes at %08lx\n", h->size, h->load);
     remote_leave_usb();
+    wdt_stop();                         /* BOOT.BIN does not kick the chip's watchdog */
     __asm__ volatile("cpsid if");       /* whatever ran, it stops here */
     /* every DMA channel too: one may still be writing into RAM that the
      * next program is loaded over (the band scope, drivers/scope_rx.c) */

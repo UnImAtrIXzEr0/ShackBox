@@ -23,4 +23,26 @@ extern struct dstar_stats dstar_stats;
 #define DSTAR_TAP_END    'E'
 extern void (*dstar_tap)(int what, const uint8_t *p, int n);
 
+/* [ShackBox] The positions heard in the slow data (GPS-A / D-PRS and GPS
+ * mode NMEA, dprs.h), for the world map: a ring of the last DSTAR_POS_N,
+ * written by the task that runs the mode, read by any (a copy that was
+ * overwritten while it was read is refused). Shown on screen only: kept
+ * nowhere else. dstar_pos_seq() counts the positions put in (one the same
+ * as the newest, call and place, is not put in again);
+ * dstar_pos_get(i, out) entry i (seq - DSTAR_POS_N <= i < seq), 0, or -1
+ * when it is gone or not there yet. */
+#include "dprs.h"
+#define DSTAR_POS_N 8
+uint32_t dstar_pos_seq(void);
+int dstar_pos_get(uint32_t i, struct dprs_pos *out);
+/* The lines of @text (each ended by '\n' or the end) as if received as
+ * GPS slow data from @my_call (its header's MY call, "" none): through
+ * the same blocks, checks and ring (the screen simulator's "dprs"). The
+ * number of positions taken. */
+int dstar_pos_text(const char *my_call, const char *text);
+/* the ring emptied (the tests) */
+void dstar_pos_clear(void);
+/* the receiver's counters (lines, CRC and checksum failures, gaps) */
+const dprs_rx *dstar_dprs(void);
+
 #endif

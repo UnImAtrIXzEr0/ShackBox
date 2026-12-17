@@ -5,6 +5,7 @@
 #include "popup.h"
 #include "span_popup.h"
 #include "theme.h"
+#include "lang.h"
 
 /* The card covers the scope (the frequency stays in sight above it) */
 #define X 4
@@ -126,7 +127,7 @@ static void show(void)
     }
     width_text(b, sizeof b, view.khz);
     lv_label_set_text(width_v, b);
-    lv_label_set_text(width_mode, fine ? "WIDTH (MULTI)  FINE" : "WIDTH (MULTI)  1-2-5");
+    lv_label_set_text(width_mode, fine ? tr(STR_SPAN_WIDTH_MULTI_FINE) : tr(STR_SPAN_WIDTH_MULTI_1_2));
     {
         bool off = full_khz > view.max_khz, cur = view.khz == full_khz;
 
@@ -191,11 +192,11 @@ void ui_span_popup_open(const int *p, int full, const struct ui_span_view *v,
     full_khz = full;
     view = *v;
     cbs = *c;
-    card = ui_popup_open(X, Y, W, H, "SPAN", closed);
+    card = ui_popup_open(X, Y, W, H, tr(STR_SPAN_SPAN), closed);
     open_ = true;
 
-    centre_t = tile_at(card, W - 196, 4, 90, 24, "CENTER", on_mode, 0, 0);
-    fix_t = tile_at(card, W - 100, 4, 90, 24, "FIX", on_mode, 1, 0);
+    centre_t = tile_at(card, W - 196, 4, 90, 24, tr(STR_SPAN_CENTER), on_mode, 0, 0);
+    fix_t = tile_at(card, W - 100, 4, 90, 24, tr(STR_SPAN_FIX), on_mode, 1, 0);
     for (int i = 0; i < UI_SPAN_PRESETS; i++) {
         half_text(b, sizeof b, presets[i]);
         tile[i].tile = tile_at(card, 10 + i % COLS * PITCH, ROW_Y + i / COLS * (TILE_H + 4),
@@ -203,7 +204,7 @@ void ui_span_popup_open(const int *p, int full, const struct ui_span_view *v,
     }
     for (int k = 0; k < 2; k++) {       /* FIX: the edges, in the presets' place */
         edge_t[k] = tile_at(card, 10 + k * 228, ROW_Y, 220, 2 * TILE_H + 4, "", on_edge, k, &l);
-        lv_label_set_text(l, k ? "STOP" : "START");
+        lv_label_set_text(l, k ? tr(STR_SPAN_STOP) : tr(STR_SPAN_START));
         lv_obj_align(l, LV_ALIGN_TOP_LEFT, 8, 4);
         edge_v[k] = ui_text(edge_t[k], &ui_font_bold_16, UI_FG, "");
         lv_obj_align(edge_v[k], LV_ALIGN_BOTTOM_RIGHT, -8, -6);
@@ -217,7 +218,7 @@ void ui_span_popup_open(const int *p, int full, const struct ui_span_view *v,
     lv_obj_align(width_v, LV_ALIGN_BOTTOM_MID, 0, -8);
 
     ui_popup_place_return(W - 100, LOW_Y + LOW_H - 36, 90, 36);   /* under FIX */
-    full_t = tile_at(card, 218, LOW_Y, 148, LOW_H, "FULL", on_full, 0, &full_l);
+    full_t = tile_at(card, 218, LOW_Y, 148, LOW_H, tr(STR_SPAN_FULL), on_full, 0, &full_l);
     lv_obj_align(full_l, LV_ALIGN_CENTER, 0, 6);
     full_cap = ui_text(full_t, &ui_font_semi_12, UI_DIM, "0 - 32 MHz");
     lv_obj_align(full_cap, LV_ALIGN_TOP_MID, 0, 4);
@@ -323,15 +324,15 @@ static void keypad_open(int which)
 
     kp_which = which;
     kp_text[0] = 0;
-    card = ui_popup_push(KX, KY, KW, KH, which ? "STOP" : "START", kp_closed);
+    card = ui_popup_push(KX, KY, KW, KH, which ? tr(STR_SPAN_STOP) : tr(STR_SPAN_START), kp_closed);
     kp_value = ui_text(card, &ui_font_bold_18, UI_AMBER, "");
     lv_obj_align(kp_value, LV_ALIGN_TOP_RIGHT, -14, 6);
     for (int i = 0; i < 12; i++) {
         b[0] = keys[i];
-        tile_at(card, 12 + i % 3 * 80, 36 + i / 3 * 48, 74, 42, keys[i] == '<' ? "DEL" : b, on_kp,
+        tile_at(card, 12 + i % 3 * 80, 36 + i / 3 * 48, 74, 42, keys[i] == '<' ? tr(STR_SPAN_DEL) : b, on_kp,
                 keys[i], 0);
     }
-    tile_at(card, 252, 36, 90, 3 * 48 - 6, "ENT", on_kp, 'E', &l);
+    tile_at(card, 252, 36, 90, 3 * 48 - 6, tr(STR_SPAN_ENT), on_kp, 'E', &l);
     ui_popup_place_return(252, 36 + 3 * 48, 90, 42);       /* under ENT */
     kp_show();
 }

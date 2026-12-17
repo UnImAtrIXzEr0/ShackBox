@@ -149,7 +149,7 @@ static int audio_on;                    /* asked of the DSP */
  * started (none before), one connection at a time sending from it */
 struct bbs_web {
     struct bbs_snap snap;
-    o705_bbs_msg msg;
+    sbx_bbs_msg msg;
     char json[BBS_JSON_MAX];
 };
 static struct bbs_web *bbs_web;

@@ -26,6 +26,7 @@
 #include "lcd.h"
 #include "lib.h"
 #include "log.h"
+#include "log_card.h"
 #include "menu_ui.h"
 #include "lv_port.h"
 #include "power.h"
@@ -36,8 +37,10 @@
 #include "aprs_rx.h"
 #include "hell_rx.h"
 #include "wspr_rx.h"
+#include "autoid_rx.h"
 #include "gps.h"
 #include "refcal.h"
+#include "radio_region.h"
 #include "radio_ui.h"
 #include "remote.h"
 #include "remote_task.h"
@@ -48,16 +51,21 @@
 #include "call_rx.h"
 #include "ids.h"
 #include "call_log.h"
+#include "chirp_file.h"
 #include "memory.h"
 #include "mpad.h"
 #include "rpt_file.h"
 #include "dtmf.h"
 #include "sdcard.h"
 #include "splash.h"
+#include "lang_card.h"
 #include "audio_ui.h"
 #include "rec.h"
+#include "replay.h"
 #include "pic.h"
 #include "sstv_rx.h"
+#include "navtex_rx.h"
+#include "fox_card.h"
 #include "eebackup.h"
 #include "call_ui.h"
 #include "dsp_files.h"
@@ -66,12 +74,14 @@
 #include "dv_set_ui.h"
 #include "apo.h"
 #include "dvmode_ui.h"
+#include "filpreset.h"
 #include "passband.h"
 #include "settings.h"
 #include "sublink.h"
 #include "usb.h"
 #include "watchdog.h"
 #include "wifi.h"
+#include "wifi_ui.h"
 #include "hotspot.h"
 #include "netcon.h"
 #include "web.h"
@@ -80,9 +90,15 @@
 #include "home.h"
 #include "world_feed.h"
 #include "world_file.h"
+#include "sat_trk.h"
+#include "pota_card.h"
+#include "scout_run.h"
 #include "menu_ui.h"
 #include "tx_guard.h"
+#include "tx_enable.h"
+#include "fpga_choice.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
+#include "sd_paths.h"
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
@@ -119,6 +135,12 @@ static lv_obj_t *label(lv_obj_t *parent, int x, int y, const lv_font_t *font, ui
  * gui task); 1 asks power_task for the POWER key's power-off */
 static uint32_t apo_last;
 static volatile int apo_off;
+/* what the FPGA's start says to the operator (fpga_choice.h), for the gui
+ * task to show once; 0 none */
+static const char *volatile fpga_start_note;
+/* SET > Function > FPGA as it was when the files were read (card_ready):
+ * the start goes by it, whatever the menu does meanwhile */
+static volatile int fpga_choice_now;
 
 static uint32_t now_ms(void)
 {
@@ -142,7 +164,8 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
         radio_ui_input(&e);
         switch (e.type) {
         case INPUT_KEY:
-            log_write(LOG_DEBUG, "input", "key %s %s", input_name(&e), e.value ? "down" : "up");
+            if (!wifi_ui_typing_secret())   /* a password on the keyboard: not even which key */
+                log_write(LOG_DEBUG, "input", "key %s %s", input_name(&e), e.value ? "down" : "up");
             lv_label_set_text_fmt(key, "Key:  %s  %s", input_name(&e), e.value ? "down" : "up");
             break;
         case INPUT_DIAL:
@@ -150,7 +173,7 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
             turned_now = 1;
             break;
         case INPUT_TOUCH:
-            if (e.id != TOUCH_MOVE)
+            if (e.id != TOUCH_MOVE && !wifi_ui_typing_secret())    /* nor where */
                 log_write(LOG_DEBUG, "input", "%s %u, %u", input_name(&e), e.x, e.y);
             lv_label_set_text_fmt(key, "Key:  %s  %u, %u", input_name(&e), e.x, e.y);
             lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
@@ -191,7 +214,7 @@ static void gui_task(void *arg)
     lv_obj_set_style_border_width(rule, 0, 0);
     lv_obj_set_style_radius(rule, 0, 0);
     label(scr, 24, 54, &lv_font_montserrat_14, C_GREY,
-          "Running from \\IC-705\\APP.BIN on FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2");
+          "Running from " SDP_IN_OLD(SDP_APP) " on FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2");
     link = label(scr, 24, 72, &lv_font_montserrat_14, C_GREY, "");
     dials = label(scr, 24, 90, &lv_font_montserrat_14, C_WHITE,
                   "Dials:  MAIN +0   PBT +0   AF +0   MULTI +0");
@@ -214,6 +237,12 @@ static void gui_task(void *arg)
     lcd_on((const void *)FB);
     lv_label_set_text_fmt(link, "Sub-CPU link: %u/%u frames acknowledged",
                           sublink_stats()->acked, sublink_stats()->sent);
+    if (!sublink_stats()->acked) {      /* reset and started, and still silent */
+        LOGE("the sub-CPU does not answer (0/%u frames): no keys, no backlight control",
+             sublink_stats()->sent);
+        lv_obj_set_style_text_color(link, lv_color_hex(C_RED), 0);
+        ui_request = UI_REQ_DEBUG;      /* the screen that says so, not a dead radio */
+    }
 
     for (;;) {
         uint32_t t = ticks(), ms;
@@ -229,6 +258,7 @@ static void gui_task(void *arg)
         if (xTaskGetTickCount() - last >= pdMS_TO_TICKS(100)) {
             last += pdMS_TO_TICKS(100);
             display_ui_tick();          /* the backlight, as SET > Display says */
+            scout_run_poll();           /* Scout's hops and decodes, its page open or not (scout_run.h) */
             splash_poll();              /* the start screen, read from the card: shown, then gone */
             if (radio_tx.on || !apo_min)    /* never while transmitting; counted from when set */
                 apo_last = now_ms();
@@ -268,6 +298,7 @@ static void gui_task(void *arg)
                 }
             }
             radio_sub_apply();          /* the sub-CPU's part of tuning */
+            radio_region_poll(now_ms());    /* E or J, once the sub-CPU has reported (radio_region.h) */
             switch (ui_request) {
             case UI_REQ_MAIN:   radio_ui_show(); break;
             case UI_REQ_DEBUG:  lv_screen_load(debug_scr); break;
@@ -289,6 +320,10 @@ static void gui_task(void *arg)
 
                 if (tx_guard_note(t, sizeof t))
                     menu_ui_note(t);
+            }
+            if (fpga_start_note && radio_ui_shown()) {  /* the FPGA's start, once (fpga_choice.h) */
+                radio_ui_toast(fpga_start_note);
+                fpga_start_note = 0;
             }
             if (radio.hz != fm_hz || radio.volume != fm_volume) {
                 fm_hz = radio.hz;
@@ -320,6 +355,8 @@ static void audio_sample(int16_t s)
     sstv_rx_sample(s);                  /* MENU > DIGITAL > SSTV */
     home_sample(s);                     /* MENU > DIGITAL > HOME: DTMF (nothing until opened) */
     wspr_rx_sample(s);
+    autoid_rx_sample(s);                /* the scope's mode labels (SET > Function) */
+    replay_sample(s);                   /* instant replay's store (SET > Function), while ON */
 }
 
 static void info(void)
@@ -327,6 +364,7 @@ static void info(void)
     say("LVGL: the whole screen in %lu us; %lu rounds, the slowest %lu ms, %lu ms copying to the LCD\n",
         stats.first_us, stats.frames, stats.worst_ms, stats.flush_ms);
     eebackup_info();                    /* the EEPROM backup this boot (eebackup.h) */
+    log_card_info();                    /* the log on the card (log_card.h) */
 }
 
 /* --------------------------------------------------------------- power */
@@ -348,6 +386,8 @@ void app_switch_off(void)
         dtmf_flush();                   /* ... or a DTMF channel */
         rec_flush();                    /* a recording: ended and kept */
         pic_flush();                    /* a D-STAR capture: the same */
+        log_write(LOG_INFO, "power", "switching off");
+        log_card_save_all(2000);        /* the log's last lines (log_card.h) */
     }
     for (int i = 0; i < LCD_W * LCD_H; i++)
         FB[i] = 0;
@@ -368,6 +408,7 @@ void app_leaving(void)
     dtmf_flush();
     rec_flush();
     pic_flush();
+    log_card_save_all(2000);            /* the log's last lines (log_card.h) */
 }
 
 static void power_task(void *arg)
@@ -417,29 +458,48 @@ static void dsp_task(void *arg)
 
     }
     radio_tx_check = menu_ui_tx_missing;        /* who we are (SET > DV My Station) */
-    /* Our FPGA (FPGATEST.BIN on the card) if it is there, else stock's;
-     * and stock's if ours does not start: the radio always comes up
-     * (with FPGATEST.BIN, fpga is 0: stock's from the image flash) */
+    /* Open705's FPGA (FPGATEST.BIN) when SET > Function > FPGA says so and
+     * it is on the card, else stock's; and stock's if ours does not start:
+     * the radio always comes up (with FPGATEST.BIN read, fpga is 0:
+     * stock's from the image flash). Transmit is refused on ours until the
+     * operator allows it (tx_guard.h TXG_TEST_FPGA), set before the radio
+     * runs. */
     {
         const struct dsp_image *ours = dsp_files_ours();
+        const char *note;
+        int choice = fpga_choice_now, file = dsp_files_ours_present(), ok = 0;
         int e = -1;                     /* not started yet */
 
-        if (ours) {
+        if (fpga_choice_try(choice, file)) {
             radio_fpga_ours = 1;
-            e = dsp_start(ours, prog);
-            if (e != DSP_OK) {
-                LOGW("our FPGA (FPGATEST.BIN) did not start: %s; stock's", dsp_error(e));
+            tx_guard_test_fpga(1);
+            if (ours)                   /* read (not too big, no card error) */
+                e = dsp_start(ours, prog);
+            ok = e == DSP_OK;
+            if (!ok) {
+                LOGW("Open705's FPGA (FPGATEST.BIN) did not start: %s; stock's",
+                     ours ? dsp_error(e) : "not read");
                 radio_fpga_ours = 0;
+                tx_guard_test_fpga(0);
             } else {
-                LOGI("started on our FPGA (FPGATEST.BIN)");
+                LOGI("started on Open705's FPGA (FPGATEST.BIN); transmit refused until allowed");
             }
+        } else if (file) {
+            LOGI("FPGATEST.BIN on the card, not used: SET > Function > FPGA is Stock");
         }
-        if (e != DSP_OK)
+        if (fpga_choice_start(choice, file, ok, &note) == FPGA_STOCK && e != DSP_OK)
             e = dsp_start(fpga, prog);
+        if (note) {
+            LOGW("%s", note);
+            fpga_start_note = note;     /* the gui task shows it */
+        }
         started = e == DSP_OK;
     }
-    if (!started)
+    if (!started) {
         eebackup_hold = 0;              /* no radio: the EEPROM backup may start */
+        LOGE("the DSP did not start: the debugging screen shows why");
+        ui_request = UI_REQ_DEBUG;      /* its red lines, not a radio screen that looks frozen */
+    }
     if (started) {
         struct settings s;
 
@@ -470,6 +530,7 @@ static void dsp_task(void *arg)
             /* what the dials did, into the settings: saved a few seconds
              * after the last change (settings_poll) */
             settings_get(&s);
+            replay_poll(s.replay_len);  /* instant replay: its store as set, its playback fed */
             if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
                              s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||
@@ -505,13 +566,26 @@ static void card_ready(void)
     display_load(s.lcd_light, s.saver_min);     /* SET > Display (display_ui.c) */
     radio_ssb_hpf = passband_hpf_hz(s.ssb_hpf);     /* SET > Tone Control/TBW (tone_ui.c) */
     radio_ssb_lpf = passband_lpf_hz(s.ssb_lpf);
+    radio_rx_soft = s.rx_soft & (PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW);    /* SET > Function */
+    for (int m = 0; m < FILP_MODES; m++)        /* the FILTER popup's presets: not valid, stock */
+        for (int f = 0; f < 3; f++)
+            radio_fil_preset[m][f] = filp_slot_ok(m, s.fil_preset[m][f]) ? s.fil_preset[m][f] : 0;
+    for (int m = 0; m < FILP_MODES; m++)        /* PBT, as left; not valid: none */
+        radio_pbt[m] = radio_pbt_ok(m) && passband_shift_ok(s.pbt[m] * PASSBAND_SHIFT_STEP)
+                           ? s.pbt[m] * PASSBAND_SHIFT_STEP : 0;
     radio_want_passband = 1;
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer (tx_guard.h) */                /* SET > Function > Auto Power OFF (apo.h) */
+    tx_guard_set_region(s.tx_region, 1);    /* "tx region": whose band plan (tx_guard.h) */
+    tx_enable_load(&s);                 /* SET > Function > Transmit, Max TX Power: OFF, 1 % unless saved */
     dvmode_ui_load(&s);                 /* SET > DV Modes: the receive filters (dvmode_ui.h) */
-    dsp_files_load();                   /* first: the dsp task waits for it */
+    /* first: the dsp task waits for it. FPGATEST.BIN only when SET >
+     * Function > FPGA says so (settings_load ran before this: remote_task.c) */
+    fpga_choice_now = fpga_choice_decode(s.fpga_choice);
+    dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
+    sdp_start();                        /* \SHACKBOX and its folders, where missing (sd_paths.h) */
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
-    ui_cmd_started();
+    ui_cmd_started(lang_card_load());   /* LANG.TXT, then LAYOUT.JSN (lang_card.h) */
     call_log_load();
     wifi_file_load();
     memory_load();
@@ -522,10 +596,12 @@ static void card_ready(void)
 /* the remote task's turn, as the card's owner: ID lookups, the RX HISTORY */
 static void card_poll(void)
 {
+    log_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* the log to the card (log_card.h) */
     ids_poll();
     call_log_poll();
     wifi_file_poll();
     memory_poll();
+    chirp_file_poll();                  /* MENU > MEMORY: CHIRP.CSV IMPORT and EXPORT, when asked */
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */
     dtmf_poll();
@@ -534,9 +610,13 @@ static void card_poll(void)
     pic_poll();                         /* MENU > PICTURE: D-STAR calls with data to the card */
     bbs_card_poll();                    /* MENU > DIGITAL > BBS: its mail (nothing until opened) */
     sstv_rx_poll();                     /* MENU > DIGITAL > SSTV: pictures to and from the card */
+    navtex_rx_poll();                   /* MENU > DIGITAL > NAVTEX: messages to the card */
+    fox_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* MENU > DIGITAL > FOX: the track (nothing until opened) */
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
     dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */
     world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */
+    sat_file_poll();                    /* MENU > DIGITAL > SAT: TLE.TXT, SATS.TXT as it opens */
+    pota_card_poll();                   /* MENU > DIGITAL > POTA: contacts, spots, the queue */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
 }
 
@@ -550,6 +630,7 @@ int main(void)
     power_led(1);
     irq_init();
 
+    radio_region_begin();               /* first: no keying until the region is known (radio_region.h) */
     input_start();                      /* before the tasks: it reads the EEPROM */
     eebackup_hold = 1;                  /* no EEPROM backup until the radio has started */
     xTaskCreate(gui_task, "gui", 8192, 0, 2, 0);

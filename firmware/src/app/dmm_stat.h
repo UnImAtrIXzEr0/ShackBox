@@ -11,6 +11,7 @@
 
 #include <stdint.h>
 #include "dmm_line.h"
+#include "sd_paths.h"
 
 #define DMM_POLL_MS   500               /* a question to the bridge */
 #define DMM_STALE_MS  3000              /* no good answer that long: stale */
@@ -57,7 +58,6 @@ int64_t dmm_step(int64_t ref);
 
 /* the log: \IC-705\DMM\yyyymmdd.CSV (8.3 names: the date alone), UTC
  * date from the GPS; NOTIME.CSV while it has none */
-#define DMM_DIR      "DMM"
 #define DMM_CSV_HEAD "utc,uptime_s,value,unit,fn,flags,meter\r\n"
 void dmm_csv_name(char *out, int year, int month, int day);   /* 13 bytes; year 0: no time */
 /* "2026-12-16T12:34:56Z,812,12.345,V,VDC,AUTO;HOLD,OW18E\r\n" (@utc

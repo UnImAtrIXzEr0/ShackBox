@@ -561,6 +561,14 @@ static int cmd_link(int argc, char **argv)
         (unsigned long)dstar_stats.headers_bad, (unsigned long)dstar_stats.syncs_missed,
         (unsigned long)dstar_stats.voice, (unsigned long)dstar_stats.calls, (unsigned long)dstar_stats.tx_starts,
         (unsigned long)dstar_stats.tx_frames, (unsigned long)dstar_stats.underruns, dstar_stats.tx_peak);
+    {
+        const dprs_rx *g = dstar_dprs();
+
+        say("D-STAR GPS data: lines %lu, CRC bad %lu, NMEA sum bad %lu, no position %lu, gaps %lu, "
+            "positions %lu\n",
+            (unsigned long)g->lines, (unsigned long)g->crc_bad, (unsigned long)g->sum_bad,
+            (unsigned long)g->no_pos, (unsigned long)g->gaps, (unsigned long)dstar_pos_seq());
+    }
     m17_stats.tx_peak = 0;
     dmr_stats.tx_peak = 0;
     p25_stats.tx_peak = 0;

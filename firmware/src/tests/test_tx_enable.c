@@ -1,0 +1,354 @@
+/* SET > Function > Transmit and Max TX Power (Bruce, 2026-12-16): the
+ * master switch and the power ceiling in tx_guard.c, and the settings'
+ * bytes through app/tx_enable.c. Every keying source is refused while
+ * Transmit is OFF, with the reason on the screen; each is allowed when
+ * it is ON and still held by the other safeguards; no RF POWER, by-hand
+ * drive or table goes above the ceiling. tools/test_tx_paths.py checks
+ * that radio.c and the console go through these. */
+#include <stddef.h>
+#include <stdio.h>
+#include "host.h"
+#include "lib.h"
+#include "../drivers/tx_guard.c"
+#include "../app/tx_enable.c"
+
+#define MHZ(x) ((uint32_t)((x) * 1000000.0 + 0.5))
+
+/* every source there is, and two numbers that are none */
+static const int sources[] = {
+    TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_ASKED, TXG_SRC_AUTO, TXG_SRC_FT8, TXG_SRC_WSPR,
+    TXG_SRC_BEACON, TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_CW, TXG_SRC_N, -1,
+};
+#define N_SOURCES (int)(sizeof sources / sizeof sources[0])
+static const char *const source_names[] = {
+    "mic PTT", "BT PTT", "console tx on", "automatic", "FT8", "WSPR",
+    "APRS beacon", "digipeater", "BBS", "CW", "unknown", "negative",
+};
+
+/* power-on (the firmware calls no tx_guard_init: the statics' values) */
+static void power_on(void)
+{
+    CHECK_EQ(tx_guard_enabled(), 0);
+    CHECK_EQ(tx_guard_max_power(), 1);
+    CHECK_EQ(tx_guard_ceiling(), 1);
+    CHECK_EQ(tx_guard_raw_ok(1), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_TX_OFF);
+}
+
+/* a fresh start with the PTT lock off, nothing else in the way */
+static void fresh(int on)
+{
+    char t[64];
+
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    if (on)
+        tx_guard_set_enabled(1);
+    while (tx_guard_note(t, sizeof t))
+        ;
+}
+
+static void refused_while_off(void)
+{
+    char t[64];
+
+    for (int i = 0; i < N_SOURCES; i++) {
+        fresh(0);
+        if (tx_guard_may_key(sources[i], MHZ(146.52), RADIO_FM, 0) != TXG_TX_OFF)
+            printf("  %s keyed with Transmit OFF\n", source_names[i]);
+        CHECK_EQ(tx_guard_may_key(sources[i], MHZ(146.52), RADIO_FM, 0), TXG_TX_OFF);
+        CHECK(tx_guard_note(t, sizeof t));
+        CHECK_STR(t, "TX refused:\ntransmit is off (SET > Function)");
+        /* HF, digital (FT8's way), CW, every mode: the same */
+        CHECK_EQ(tx_guard_may_key(sources[i], MHZ(14.074), RADIO_USB, 1), TXG_TX_OFF);
+        CHECK_EQ(tx_guard_may_key(sources[i], MHZ(7.030), RADIO_CW, 0), TXG_TX_OFF);
+        CHECK_EQ(tx_guard_may_key(sources[i], MHZ(144.39), RADIO_FM, 1), TXG_TX_OFF);
+        /* out of band too: OFF is the answer, before the band plan */
+        CHECK_EQ(tx_guard_may_key(sources[i], MHZ(100.0), RADIO_FM, 0), TXG_TX_OFF);
+    }
+    /* OFF is said before every other refusal: the hold, the PTT lock, a latch */
+    fresh(0);
+    tx_guard_hold(TXG_HOLD_WAIT);
+    tx_guard_set_ptt_lock(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_TX_OFF);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(14.074), RADIO_USB, 1), TXG_TX_OFF);
+    /* a refusal counts nothing: no key-up granted (the automatic budget untouched) */
+    fresh(0);
+    for (int k = 0; k < 100; k++)
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(14.074), RADIO_USB, 1), TXG_TX_OFF);
+    CHECK_EQ(au.hour_n[TXG_SRC_FT8], 0);
+    CHECK_STR(tx_guard_why_text(TXG_TX_OFF), "transmit is off (SET > Function)");
+}
+
+static void allowed_when_on(void)
+{
+    for (int i = 0; i < N_SOURCES; i++) {
+        fresh(1);
+        if (tx_guard_may_key(sources[i], MHZ(146.52), RADIO_FM, 0) != TXG_OK)
+            printf("  %s refused with Transmit ON\n", source_names[i]);
+        fresh(1);
+        CHECK_EQ(tx_guard_may_key(sources[i], MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    }
+    /* still held by everything else: */
+    fresh(1);                                   /* the band plan */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(100.0), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    fresh(1);                                   /* the region hold */
+    tx_guard_hold(TXG_HOLD_WAIT);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_REGION);
+    fresh(1);                                   /* the PTT lock, for the PTTs */
+    tx_guard_set_ptt_lock(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_PTT_LOCK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BT, MHZ(146.52), RADIO_FM, 0), TXG_PTT_LOCK);
+    fresh(1);                                   /* the SWR trip, latched */
+    tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0);
+    tx_guard_keyed(1);
+    for (int k = 0; k < TX_GUARD_TRIP_PASSES; k++)
+        tx_guard_swr(tx_guard_gamma_of(80), 500);
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_HIGH_SWR);
+    fresh(1);                                   /* the SWR trip outside the tasks */
+    tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0);
+    tx_guard_keyed(1);
+    for (int k = 0; k < TX_GUARD_FAST_SAMPLES; k++)
+        tx_guard_swr_fast(tx_guard_gamma_of(80), 500);
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_HIGH_SWR);
+    fresh(1);                                   /* the heartbeat's watchdog */
+    tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0);
+    tx_guard_keyed(1);
+    for (int k = 0; k < TX_GUARD_WATCH_TICKS + 1; k++)
+        tx_guard_watch();
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_FAULT);
+    fresh(1);                                   /* the time-out timer */
+    tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0);
+    tx_guard_keyed(1);
+    tx_guard_ptt(1);
+    CHECK_EQ(tx_guard_elapse((uint32_t)tx_guard_tot_min() * 60000u), TXG_TIME_OUT);
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_TIME_OUT);
+    fresh(1);                                   /* the automatic watchdog */
+    tx_guard_clock((uint32_t)tx_guard_auto_min() * 60000u);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(14.074), RADIO_USB, 1), TXG_NO_OPERATOR);
+    /* the latches' clear does not turn Transmit on, nor off */
+    fresh(0);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    fresh(1);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK_EQ(tx_guard_enabled(), 1);
+}
+
+static void switched_off_while_keyed(void)
+{
+    char t[64];
+
+    fresh(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    tx_guard_keyed(1);
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_enabled(), 0);            /* radio.c tx_poll cuts on this */
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX off:\ntransmit is off (SET > Function)");
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_TX_OFF);
+    /* off while not keyed: no note */
+    fresh(1);
+    tx_guard_set_enabled(0);
+    CHECK(!tx_guard_note(t, sizeof t));
+}
+
+static void switch_values(void)
+{
+    /* only exactly 1 turns it on: from a byte, and from the call */
+    CHECK_EQ(tx_guard_enabled_of(0), 0);
+    CHECK_EQ(tx_guard_enabled_of(1), 1);
+    for (int b = 2; b < 256; b++)
+        if (tx_guard_enabled_of(b))
+            CHECK(!"a byte other than 1 read as ON");
+    CHECK_EQ(tx_guard_enabled_of(-1), 0);
+    fresh(0);
+    tx_guard_set_enabled(2);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    tx_guard_set_enabled(-1);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    tx_guard_set_enabled(1);
+    CHECK_EQ(tx_guard_enabled(), 1);
+    /* a fresh start (power-on, a reinstall): OFF and 1 % again */
+    tx_guard_set_max_power(100);
+    tx_guard_init();
+    CHECK_EQ(tx_guard_enabled(), 0);
+    CHECK_EQ(tx_guard_max_power(), 1);
+    /* the raw writes: USB and ON both */
+    fresh(0);
+    CHECK_EQ(tx_guard_raw_ok(1), 0);
+    CHECK_EQ(tx_guard_raw_ok(0), 0);
+    fresh(1);
+    CHECK_EQ(tx_guard_raw_ok(1), 1);
+    CHECK_EQ(tx_guard_raw_ok(0), 0);
+}
+
+static void ceiling_values(void)
+{
+    fresh(1);
+    CHECK_EQ(tx_guard_max_power(), TX_GUARD_MAX_POWER_DEFAULT);
+    CHECK_EQ(TX_GUARD_MAX_POWER_DEFAULT, 1);
+    /* 1..100 taken; anything else refused, nothing changed */
+    CHECK_EQ(tx_guard_set_max_power(0), -1);
+    CHECK_EQ(tx_guard_set_max_power(-5), -1);
+    CHECK_EQ(tx_guard_set_max_power(101), -1);
+    CHECK_EQ(tx_guard_set_max_power(255), -1);
+    CHECK_EQ(tx_guard_max_power(), 1);
+    CHECK_EQ(tx_guard_set_max_power(1), 0);
+    CHECK_EQ(tx_guard_set_max_power(100), 0);
+    CHECK_EQ(tx_guard_max_power(), 100);
+    CHECK_EQ(tx_guard_set_max_power(5), 0);
+    CHECK_EQ(tx_guard_max_power(), 5);
+    /* the saved byte: 1..100 as it is, 0 and the rest 1 % */
+    CHECK_EQ(tx_guard_max_power_of(0), 1);
+    for (int b = 1; b <= 100; b++)
+        CHECK_EQ(tx_guard_max_power_of(b), b);
+    for (int b = 101; b < 256; b++)
+        if (tx_guard_max_power_of(b) != 1)
+            CHECK(!"a byte over 100 read as other than 1 %");
+    /* in force: the lower of it and the build's */
+    for (int m = 1; m <= 100; m++) {
+        tx_guard_set_max_power(m);
+        CHECK_EQ(tx_guard_ceiling(), m < TX_GUARD_POWER_MAX_PCT ? m : TX_GUARD_POWER_MAX_PCT);
+    }
+}
+
+/* two made-up power tables (MIN 1 5 10 25 50 100 TUNE), one rising, one not */
+static const uint8_t table_up[8] = { 0x20, 0x30, 0x48, 0x58, 0x80, 0xA8, 0xE0, 0x60 };
+static const uint8_t table_odd[8] = { 0x50, 0x40, 0x90, 0x30, 0xF0, 0x10, 0xFF, 0x60 };
+
+static void power_never_above(void)
+{
+    const uint8_t *tables[2] = { table_up, table_odd };
+
+    for (int m = 1; m <= 100; m++) {
+        fresh(1);
+        tx_guard_set_max_power(m);
+        for (int pct = -10; pct <= 300; pct++) {
+            if (tx_guard_power(pct) > tx_guard_ceiling() || tx_guard_power(pct) > m)
+                CHECK(!"RF POWER above the ceiling");
+        }
+        for (int k = 0; k < 2; k++) {
+            uint8_t cap = tx_guard_drive_of(tables[k], tx_guard_ceiling());
+
+            for (int pct = -10; pct <= 300; pct++)
+                if (tx_guard_drive_target(tables[k], pct, -1) > cap)
+                    CHECK(!"the drive from RF POWER above the ceiling's");
+            for (int hand = 0; hand <= 0x1FF; hand++)   /* "tx drive", expert */
+                if (tx_guard_drive_target(tables[k], 50, hand) > cap)
+                    CHECK(!"the drive by hand above the ceiling's");
+        }
+    }
+    /* the default: RF POWER 100 % (stock's when none is saved) gives the 1 % point */
+    fresh(1);
+    CHECK_EQ(tx_guard_power(100), 1);
+    CHECK_EQ(tx_guard_drive_target(table_up, 100, -1), table_up[1]);
+    CHECK_EQ(tx_guard_drive_target(table_up, 100, 0xFF), table_up[1]);
+    /* raised RF POWER, clamped: 1 % whatever is asked */
+    for (int pct = 1; pct <= 100; pct++)
+        CHECK_EQ(tx_guard_power(pct), 1);
+    /* and the slew never climbs past it */
+    {
+        uint8_t d = table_up[0], to = tx_guard_drive_target(table_up, 100, -1);
+
+        for (int k = 0; k < 300; k++)
+            d = tx_guard_slew(d, to);
+        CHECK_EQ(d, table_up[1]);
+    }
+    /* the ceiling lowered under a drive: the next step is down at once */
+    fresh(1);
+    tx_guard_set_max_power(10);
+    {
+        uint8_t hi = tx_guard_drive_target(table_up, 100, -1);
+
+        tx_guard_set_max_power(1);
+        CHECK_EQ(tx_guard_slew(hi, tx_guard_drive_target(table_up, 100, -1)), table_up[1]);
+    }
+}
+
+/* the settings' bytes, as tx_enable_load reads them */
+static void load_bytes(void)
+{
+    struct settings s;
+
+    memset(&s, 0, sizeof s);                    /* a reset: no file, the defaults */
+    fresh(1);
+    tx_guard_set_max_power(50);
+    tx_enable_load(&s);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    CHECK_EQ(tx_guard_max_power(), 1);
+    s.tx_enable = TXG_ENABLE_ON;
+    s.tx_max_pct = 25;
+    tx_enable_load(&s);
+    CHECK_EQ(tx_guard_enabled(), 1);
+    CHECK_EQ(tx_guard_max_power(), 25);
+    s.tx_enable = 0xFF;                         /* damaged: OFF */
+    s.tx_max_pct = 0xFF;                        /* damaged: 1 % */
+    tx_enable_load(&s);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    CHECK_EQ(tx_guard_max_power(), 1);
+    CHECK_EQ((int)offsetof(struct settings, tx_enable), 344);
+    CHECK_EQ((int)offsetof(struct settings, tx_max_pct), 345);
+}
+
+/* the menu rows: only the settings change, nothing keys */
+static void menu_rows(void)
+{
+    struct settings s;
+    char t[32];
+
+    memset(&s, 0, sizeof s);
+    fresh(0);
+    tx_enable_text(t, sizeof t);
+    CHECK_STR(t, "OFF");
+    tx_enable_max_text(t, sizeof t);
+    CHECK_STR(t, "1%");
+    tx_enable_toggle(&s);
+    CHECK_EQ(s.tx_enable, TXG_ENABLE_ON);
+    CHECK_EQ(tx_guard_enabled(), 1);
+    CHECK_EQ(tx_guard_keyed_now(), 0);          /* turned on: nothing keyed */
+    CHECK_EQ(au.hour_n[TXG_SRC_ASKED] + au.hour_n[TXG_SRC_AUTO], 0);
+    tx_enable_text(t, sizeof t);
+    CHECK_STR(t, "ON");
+    tx_enable_toggle(&s);
+    CHECK_EQ(s.tx_enable, 0);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    /* Max TX Power: 1 2 5 10 25 50 100, round */
+    {
+        static const int want[] = { 2, 5, 10, 25, 50, 100, 1, 2 };
+
+        for (int i = 0; i < (int)(sizeof want / sizeof want[0]); i++) {
+            tx_enable_next_max(&s);
+            CHECK_EQ(s.tx_max_pct, want[i]);
+            CHECK_EQ(tx_guard_max_power(), want[i]);
+        }
+    }
+    tx_guard_set_max_power(50);
+    tx_enable_max_text(t, sizeof t);
+    if (TX_GUARD_POWER_MAX_PCT < 50) {
+        char w[32];
+
+        format(w, sizeof w, "50%% (%d%% max)", TX_GUARD_POWER_MAX_PCT);
+        CHECK_STR(t, w);
+    }
+    CHECK_EQ(tx_guard_keyed_now(), 0);
+}
+
+int main(void)
+{
+    power_on();
+    refused_while_off();
+    allowed_when_on();
+    switched_off_while_keyed();
+    switch_values();
+    ceiling_values();
+    power_never_above();
+    load_bytes();
+    menu_rows();
+    return check_done("test_tx_enable");
+}

@@ -17,6 +17,9 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_NO_REPLY] = "no reply: tries used",
     [TXG_BUDGET] = "hourly transmit budget used",
     [TXG_TOO_SOON] = "too soon after the last",
+    [TXG_REGION] = "radio region not known",
+    [TXG_TX_OFF] = "transmit is off (SET > Function)",
+    [TXG_TEST_FPGA] = "test FPGA, not allowed yet",
 };
 
 const char *tx_guard_why_text(int why)
@@ -57,6 +60,162 @@ const struct tx_guard_band tx_guard_bands[] = {
 #endif
 };
 const int tx_guard_n_bands = (int)(sizeof tx_guard_bands / sizeof tx_guard_bands[0]);
+
+/* Japan's amateur allocations the IC-705 transmits on (1.9 MHz .. 430 MHz),
+ * from the MIC's 「アマチュア業務に使用する電波の型式及び周波数の使用区別」
+ * (令和5年3月22日 総務省告示第80号, in force 2023-09-25; last amended by
+ * 令和7年7月17日 総務省告示第259号, which changed only 2.4 GHz and up), as
+ * drawn in the MIC's chart of it (soumu.go.jp main_content/001040318.pdf),
+ * checked edge by edge against the JARL band plan in force from
+ * 2025-07-17 (jarl.org .../A-3_Band_Plan/bandplan20250717.pdf); read
+ * 2026-12-16. A programmer's reading, not legal advice. Each band's
+ * segments by emission are not modelled (as with the US plan): the
+ * whole emission is only kept inside a segment. Notes:
+ *   - 1.9 MHz is two pieces: 1800-1875 kHz and 1907.5-1912.5 kHz, the
+ *     latter for emissions of 500 Hz or less (no SSB or AM phone).
+ *   - 3.5 MHz and 3.8 MHz are six pieces, with gaps between them.
+ *   - 10 MHz: 10.12-10.15 for 2 kHz or less; HF in general for 3 kHz or
+ *     less (A3E 6 kHz): narrower than FM's width here, see below.
+ *   - 4630 kHz: the emergency frequency (非常通信) is not an amateur
+ *     allocation in the use classification: refused, as in the US plan.
+ *   - 135 kHz, 475 kHz: below the radio's transmit range. 4 m, 60 m:
+ *     none in Japan. 1200 MHz and up: not this radio. */
+const struct tx_guard_band tx_guard_bands_jp[] = {
+    {   1800000,   1875000, "1.9 MHz" },
+    {   1907500,   1912500, "1.9 MHz" },
+    {   3500000,   3580000, "3.5 MHz" },
+    {   3599000,   3612000, "3.5 MHz" },
+    {   3662000,   3687000, "3.5 MHz" },
+    {   3702000,   3716000, "3.8 MHz" },
+    {   3745000,   3770000, "3.8 MHz" },
+    {   3791000,   3805000, "3.8 MHz" },
+    {   7000000,   7200000, "7 MHz" },
+    {  10100000,  10150000, "10 MHz" },
+    {  14000000,  14350000, "14 MHz" },
+    {  18068000,  18168000, "18 MHz" },
+    {  21000000,  21450000, "21 MHz" },
+    {  24890000,  24990000, "24 MHz" },
+    {  28000000,  29700000, "28 MHz" },
+    {  50000000,  54000000, "50 MHz" },
+    { 144000000, 146000000, "144 MHz" },
+    { 430000000, 440000000, "430 MHz" },
+};
+const int tx_guard_n_bands_jp = (int)(sizeof tx_guard_bands_jp / sizeof tx_guard_bands_jp[0]);
+
+/* the region: the radio task reads, any task writes (one word each) */
+static volatile int radio_jp = TX_GUARD_RADIO_JP;
+static volatile int region = TX_GUARD_RADIO_JP ? TXG_REGION_JP : TXG_REGION_US;
+
+int tx_guard_region(void)
+{
+    return region;
+}
+
+const char *tx_guard_region_name(int r)
+{
+    return r == TXG_REGION_US ? "us" : r == TXG_REGION_JP ? "jp" : "?";
+}
+
+int tx_guard_region_may(int r, int local)
+{
+    if (r < 0 || r >= TXG_REGION_N)
+        return -1;
+    if (radio_jp && r != TXG_REGION_JP)
+        return -1;
+    if (region == TXG_REGION_JP && r != TXG_REGION_JP && !local)
+        return -1;                      /* widening: USB only */
+    return 0;
+}
+
+int tx_guard_set_region(int r, int local)
+{
+    if (tx_guard_region_may(r, local))
+        return -1;
+    region = r;
+    return 0;
+}
+
+void tx_guard_set_radio_jp(void)
+{
+    radio_jp = 1;
+    region = TXG_REGION_JP;
+}
+
+int tx_guard_radio_jp(void)
+{
+    return radio_jp;
+}
+
+/* --------------------------------------------- the master switch, ceiling */
+
+static volatile int tx_enabled;         /* SET > Function > Transmit: OFF at power-on */
+static volatile int max_pct = TX_GUARD_MAX_POWER_DEFAULT;      /* ... > Max TX Power */
+static void note_set(const char *head, const char *why);
+
+int tx_guard_enabled(void)
+{
+    return tx_enabled;
+}
+
+void tx_guard_set_enabled(int on)
+{
+    int was = tx_enabled;
+
+    tx_enabled = on == 1;
+    if (was && !tx_enabled && tx_guard_keyed_now())
+        note_set("TX off:", why_text[TXG_TX_OFF]);  /* the radio task cuts it */
+}
+
+int tx_guard_enabled_of(int saved)
+{
+    return saved == TXG_ENABLE_ON;
+}
+
+int tx_guard_raw_ok(int local)
+{
+    return local && tx_enabled;
+}
+
+int tx_guard_max_power(void)
+{
+    return max_pct;
+}
+
+int tx_guard_set_max_power(int pct)
+{
+    if (pct < 1 || pct > 100)
+        return -1;
+    max_pct = pct;
+    return 0;
+}
+
+int tx_guard_max_power_of(int saved)
+{
+    return saved >= 1 && saved <= 100 ? saved : TX_GUARD_MAX_POWER_DEFAULT;
+}
+
+int tx_guard_ceiling(void)
+{
+    int m = max_pct;
+
+    if (m < 1 || m > 100)
+        m = TX_GUARD_MAX_POWER_DEFAULT;     /* never wider for a bad word */
+    return m < TX_GUARD_POWER_MAX_PCT ? m : TX_GUARD_POWER_MAX_PCT;
+}
+
+static volatile int hold;               /* TXG_HOLD_*: none at power-on */
+
+void tx_guard_hold(int how)
+{
+    if (hold == TXG_HOLD_STUCK)
+        return;                         /* until power-off */
+    hold = how == TXG_HOLD_NONE || how == TXG_HOLD_WAIT ? how : TXG_HOLD_STUCK;
+}
+
+int tx_guard_held(void)
+{
+    return hold;
+}
 
 /* Each mode's emission around the frequency shown, Hz. Wider than the
  * signal (dsp/tx.c) so a small error stays inside:
@@ -115,10 +274,14 @@ int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *
 
 int tx_guard_band_of(uint32_t lo, uint32_t hi)
 {
+    int jp = region == TXG_REGION_JP || radio_jp;
+    const struct tx_guard_band *b = jp ? tx_guard_bands_jp : tx_guard_bands;
+    int n = jp ? tx_guard_n_bands_jp : tx_guard_n_bands;
+
     if (lo > hi)
         return -1;
-    for (int i = 0; i < tx_guard_n_bands; i++)
-        if (lo >= tx_guard_bands[i].lo && hi <= tx_guard_bands[i].hi)
+    for (int i = 0; i < n; i++)
+        if (lo >= b[i].lo && hi <= b[i].hi)
             return i;
     return -1;
 }
@@ -338,6 +501,33 @@ void tx_guard_set_ptt_lock(int on)
     ptt_lock = on != 0;
 }
 
+/* the Open705 test FPGA: both 0 at power-on (.bss) and tx_guard_init */
+static volatile uint8_t test_fpga;      /* the radio runs on it */
+static volatile uint8_t test_fpga_ok;   /* the operator allowed transmit on it, this start */
+
+void tx_guard_test_fpga(int running)
+{
+    test_fpga_ok = 0;                   /* asked again every time */
+    test_fpga = running != 0;
+}
+
+int tx_guard_test_fpga_state(void)
+{
+    return !test_fpga ? TXG_FPGA_STOCK : test_fpga_ok ? TXG_FPGA_ALLOWED : TXG_FPGA_REFUSED;
+}
+
+int tx_guard_test_fpga_allow(int yes)
+{
+    if (!yes) {
+        test_fpga_ok = 0;
+        return 0;
+    }
+    if (!test_fpga || st.keyed || st.ptt)
+        return -1;
+    test_fpga_ok = 1;
+    return 0;
+}
+
 int tx_guard_tot_min(void)
 {
     return tot_min;
@@ -391,7 +581,10 @@ int tx_guard_watch(void)
 
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
 {
-    int why = (src == TXG_SRC_MIC || src == TXG_SRC_BT) && ptt_lock ? TXG_PTT_LOCK : tx_guard_latched();
+    int why = !tx_enabled ? TXG_TX_OFF          /* the master switch first, for every source */
+              : hold != TXG_HOLD_NONE ? TXG_REGION
+              : test_fpga && !test_fpga_ok ? TXG_TEST_FPGA
+              : (src == TXG_SRC_MIC || src == TXG_SRC_BT) && ptt_lock ? TXG_PTT_LOCK : tx_guard_latched();
 
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src))
         why = auto_check(src);
@@ -553,7 +746,9 @@ static volatile int expert;             /* RAM only: off at every start */
 
 int tx_guard_power(int pct)
 {
-    return pct < 0 ? 0 : pct > TX_GUARD_POWER_MAX_PCT ? TX_GUARD_POWER_MAX_PCT : pct;
+    int c = tx_guard_ceiling();
+
+    return pct < 0 ? 0 : pct > c ? c : pct;
 }
 
 uint8_t tx_guard_drive_of(const uint8_t *t, int pct)
@@ -578,7 +773,7 @@ uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand)
 
     if (!t)
         return 0;
-    cap = tx_guard_drive_of(t, TX_GUARD_POWER_MAX_PCT);
+    cap = tx_guard_drive_of(t, tx_guard_ceiling());   /* Max TX Power, under the build cap */
     if (st.folded || st.temp_down)
         d = t[0];                       /* MIN */
     else if (by_hand >= 0)
@@ -667,6 +862,12 @@ void tx_guard_init(void)
         au.hour_ms[k] = 0;
     }
     auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
+    radio_jp = TX_GUARD_RADIO_JP;
+    region = TX_GUARD_RADIO_JP ? TXG_REGION_JP : TXG_REGION_US;
+    hold = TXG_HOLD_NONE;
+    tx_enabled = 0;                     /* Transmit OFF, 1 % until the settings say otherwise */
+    max_pct = TX_GUARD_MAX_POWER_DEFAULT;
+    test_fpga = test_fpga_ok = 0;
     note.seq = note.shown = 0;
     note.text[0] = 0;
 }

@@ -92,9 +92,12 @@ goes over USB with `--run`, without touching the radio.
 - **Hangs:** the watchdog is OSTM1, interrupting every 0.1 s at a GIC
   priority FreeRTOS never masks. The remote task feeds it; 5 s without
   (`WATCHDOG_SECONDS`) and the program is taken as hung. The chip's own
-  watchdog is not used: it resets the chip, and after a reset the hook
-  starts the stock firmware (it starts the card only after a press of
-  POWER).
+  watchdog (`src/drivers/wdt.h`) is off unless `wdt on` asks for it: it
+  resets the chip, and after a reset the hook starts the stock firmware
+  (it starts the card only after a press of POWER). When on, the
+  watchdog's interrupt kicks it every 2 ms, so it catches what this one
+  can not: a hang with interrupts off (`hang irq` tries it), or a recovery
+  that hangs. It is stopped before every hand-over.
 - **The way back:** `rtos_recover(why)` switches to a fresh stack,
   interrupts off, stops the timers and the GIC, reads `BOOT.BIN` from the
   card and starts it as `boot` does, with `why` at `0x209C0104`. If the card
@@ -221,10 +224,14 @@ python3 tools/ic705_update.py --cmd "md fcff770c 1" --cmd info   # any command
 ```
 
 A file reaches the card only if its CRC-32 is right, and `BOOT.BIN` and
-`APP.BIN` only with a valid header. On the radio an 8 KB file takes 0.2 s,
-the screen 0.7 s, and the port is back 4 s after `boot`. With
-`--port socket://127.0.0.1:4520` the tool talks to the emulator
-(`ic705_emu.py --usb 4520`).
+`APP.BIN` only with a valid header. The tool checks every file before it
+sends any (the name; `BOOT.BIN` and `APP.BIN` their header and CRC, and
+their size against what the radio takes: a `BOOT.BIN` or `APP.BIN` built
+before 2026-12-17 takes at most 1.5 MB of either, so the first update past
+that goes by card reader), so that a refusal leaves the card as it was.
+On the radio an 8 KB file takes 0.2 s, the screen 0.7 s, and the port is
+back 4 s after `boot`. With `--port socket://127.0.0.1:4520` the tool
+talks to the emulator (`ic705_emu.py --usb 4520`).
 
 ## Commands
 
@@ -233,11 +240,11 @@ Any terminal program works too; `help` lists them:
 | Command | |
 |---|---|
 | `help` | this list |
-| `info` | version, USB counters, when the host came, the card |
+| `info` | version, USB counters, when the host came, the card, `put: big BOOT.BIN, APP.BIN streamed` (what `ic705_update.py` asks) |
 | `echo TEXT` | print `TEXT` |
 | `ls` | the files in `\IC-705` |
-| `put NAME SIZE CRC [DATE TIME]` | `SIZE` bytes after `ready` to `\IC-705\NAME`, CRC-32 in hex; over 1.5 MB (the staging area) the file goes to the card a megabyte at a time as it arrives, to clusters that become the file only if the CRC is right (`fat_stream_*`) |
-| `rm NAME` | delete `\IC-705\NAME` (`fat_delete`) |
+| `put NAME SIZE CRC [DATE TIME]` | `SIZE` bytes after `ready` to `\IC-705\NAME`, CRC-32 in hex; over 1.5 MB (the staging area) the file goes to the card a megabyte at a time as it arrives, to clusters that become the file only if the CRC is right (`fat_stream_*`); a big `BOOT.BIN` or `APP.BIN` is checked as it arrives (its header in the first megabyte, its image CRC piece by piece) and replaces the old one, in one directory-sector write, only if all is right; a card error freeing the old file after that is `ok` plus a `warning:` line (the new file is whole; the old clusters are lost until a disk check) |
+| `rm NAME` | delete `\IC-705\NAME` (`fat_delete`); a card error freeing its clusters, `ok` plus the same `warning:` |
 | `run` | hand the radio over to `APP.BIN` (`BOOT.BIN` only) |
 | `boot` | start `BOOT.BIN` again from the card; it stays in remote mode |
 | `off` | switch off (so does POWER held for 1 s) |
@@ -312,6 +319,12 @@ remote link: `info` shows `settings: SETTINGS.BIN, started N times, saved M`.
 
 ### APP.BIN's other files
 
+These are in `\IC-705`. Since the `\SHACKBOX` folder came in, the files the
+radio makes as it runs (SSTV pictures, recordings, D-STAR pictures, NAVTEX
+messages, BBS mail) go to `\SHACKBOX\...`, and the world map and start
+screen may be put in `\SHACKBOX\MAPS` and `\SHACKBOX\SPLASH`; the older
+places are still read. [SD_LAYOUT.md](SD_LAYOUT.md) has the tree.
+
 | File | |
 |---|---|
 | `LAYOUT.JSN` | the main screen's layout, in place of the built-in one (`src/ui/layout/README.md`) |
@@ -319,6 +332,7 @@ remote link: `info` shows `settings: SETTINGS.BIN, started N times, saved M`.
 | `IDS.BIN` | the DMR ID database: OpenDMR's ODID format, made with [OpenDMR](https://github.com/va3bpf/OpenDMR)'s `tools/ids/id_db.py build -o IDS.BIN` (RadioID's user list, about 3.2 MB). Read a few sectors at a time, never loaded whole (`src/app/ids.c`). DMR and P25 calls show the caller's callsign, name and place from it; `ids [ID]` on the console looks one up |
 | `CALLLOG.BIN` | the RX HISTORY, the last 100 digital voice calls (`src/app/call_log.c`): `"IC705LOG"`, u16 version, u16 entries, u32 CRC-32, then the entries newest first. Written 10 s after a change |
 | `RPT.CSV` | the repeater list of MENU > DV MEMORY (`src/app/rpt.h`), written by you on a PC; Open705 only reads it, when the page opens, and none comes with it. A text file, one repeater a line: `NAME,CALL,GATEWAY,FREQUENCY,DUPLEX,OFFSET,MODE,GROUP,LAT,LON`, e.g. `Example,N0CALL B,N0CALL G,145.500000,-,0.600000,DV,Club,45.0,-75.0`. CALL is R1 with its module letter (`N0CALL B`), GATEWAY R2 (empty: CALL's call with G), FREQUENCY the repeater's output in MHz, DUPLEX `-`, `+` or empty, OFFSET MHz, MODE `DV` or `FM`, GROUP up to 12 characters, LAT and LON decimal degrees (optional, both or neither: for NEAR). `#` lines, blank lines and the header line are skipped; no quotes, no commas inside a field; up to 100 repeaters and 16 KB. USE sets R1/R2 (and UR CQCQCQ) and tunes the receiver: nothing transmits |
+| `LOG.TXT`, `LOG1.TXT` .. `LOG3.TXT` | the log (`src/lib/log_card.h`), the lines the console's `log` shows, written as the radio runs: in batches every 10 s, an E or W line at once, and by BOOT.BIN at its start what the run before (a hang, the watchdog, a crash) left only in RAM. Past 256 KiB `LOG.TXT` becomes `LOG1.TXT` (the oldest, `LOG3.TXT`, goes): 1 MiB at most. A card error or a slow write stops it for the run (`info` says so); the radio goes on. Never holds the Wi-Fi or console password. Private: never packed or overwritten by the tools |
 | `WIFI.TXT` | the Wi-Fi switch and network (`src/wifi/wifi.c`): text lines `WLAN=ON` or `OFF`, `SSID=`, `PASSWORD=` (WPA/WPA2; empty for an open network), `CONSOLE=ON` or `OFF` (the command line on TCP port 7050, `src/wifi/netcon.c`, and the web page on port 80, `src/wifi/web.c`: the console, the screen as it changes, touch, keys and dials; ON if missing), `CONSOLE_PASSWORD=` (asked for first; empty: none), `NAME=` (the radio's name on the network, found as NAME.local by mDNS; IC705 if missing), `POWER_SAVE=ON` or `OFF` (802.11 power save: less current, but slower and NAME.local is not found; OFF if missing); `#` lines are comments. Edit it on a PC, or on the radio (MENU > SET > WLAN Set), which writes it again after a change. The password is stored in plain text. Nothing is written to the Wi-Fi module's own flash |
 | `EEPR705.BIN`, `EEPR706.BIN`, `EEPROM.TXT`, `EECHECK.TXT`, `A`/`B<YYMMDD>.BIN` | the backup of the radio's two EEPROMs, made by `APP.BIN` and never written back (below, *The EEPROM backup*). Private: keep them off the internet |
 

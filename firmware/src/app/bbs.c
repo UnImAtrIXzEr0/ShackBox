@@ -12,10 +12,11 @@
 #include "heap_room.h"
 #include "lib.h"
 #include "log.h"
-#include "open705_bbs.h"
+#include "shackbox_bbs.h"
 #include "radio.h"
 #include "remote.h"
 #include "settings.h"
+#include "sd_paths.h"
 
 #if !BBS_TX_LOCKED
 #error "the BBS transmits only after the bench check: nothing here can switch it on yet"
@@ -36,7 +37,7 @@ struct live {
     uint16_t bad_files;
     /* the remote task's own: a file, a message, when to try again */
     uint32_t file[BBS_FILE_MAX / 4];
-    o705_bbs_msg msg;
+    sbx_bbs_msg msg;
     TickType_t retry_at;
 };
 
@@ -64,7 +65,7 @@ static uint32_t now_s(void)
 /* ------------------------------------------------------------ the library's store */
 
 /* The library's message store, the mailbox in RAM (the card behind it),
- * for o705_bbs_set_store() when the BBS is switched on one day: called
+ * for sbx_bbs_set_store() when the BBS is switched on one day: called
  * in the aprs task, by the library. Not given to it yet: the BBS is never
  * on (BBS_TX_LOCKED), and linking the library's BBS does not fit in RAM
  * now (bbs_mon.h, bbs_band_allowed). Indexes are oldest first. */
@@ -78,7 +79,7 @@ static int st_count(void *ctx)
     return n;
 }
 
-static int st_load(void *ctx, int i, o705_bbs_msg *out)
+static int st_load(void *ctx, int i, sbx_bbs_msg *out)
 {
     int r = -1;
 
@@ -91,7 +92,7 @@ static int st_load(void *ctx, int i, o705_bbs_msg *out)
     return r;
 }
 
-static int st_add(void *ctx, o705_bbs_msg *m)
+static int st_add(void *ctx, sbx_bbs_msg *m)
 {
     int r;
 
@@ -121,9 +122,9 @@ static int st_set_read(void *ctx, int i)
     return r;
 }
 
-static const o705_bbs_store_ops store = { 0, st_count, st_load, st_add, st_remove, st_set_read };
+static const sbx_bbs_store_ops store = { 0, st_count, st_load, st_add, st_remove, st_set_read };
 
-const o705_bbs_store_ops *bbs_store(void)
+const sbx_bbs_store_ops *bbs_store(void)
 {
     return L ? &store : 0;
 }
@@ -142,7 +143,7 @@ static void on_frame(const char *tnc2, int len)
 }
 
 /* every 100 ms: who we are, the band lock (the library's BBS, when it is
- * linked, is told and asked here: o705_bbs_set_frequency, o705_bbs_allowed) */
+ * linked, is told and asked here: sbx_bbs_set_frequency, sbx_bbs_allowed) */
 static void on_poll(void)
 {
     static int ticks;
@@ -260,7 +261,7 @@ void bbs_snap(struct bbs_snap *out)
     out->dropped = L->box.dropped;
     out->n_msgs = L->box.n;
     for (int i = 0; i < L->box.n && i < BBS_MSGS; i++) {
-        const o705_bbs_msg *m = &L->box.msg[i];
+        const sbx_bbs_msg *m = &L->box.msg[i];
         struct bbs_head *h = &out->head[i];
 
         h->number = m->number;
@@ -273,7 +274,7 @@ void bbs_snap(struct bbs_snap *out)
     give(0);
 }
 
-int bbs_get(uint16_t number, o705_bbs_msg *out)
+int bbs_get(uint16_t number, sbx_bbs_msg *out)
 {
     int i;
 
@@ -321,7 +322,7 @@ int bbs_mark_read(uint16_t number)
  * is said in the log and left (the file comes back at the next start). */
 #define RETRY_MS 5000
 
-static void put_loaded(const o705_bbs_msg *m, void *ctx)
+static void put_loaded(const sbx_bbs_msg *m, void *ctx)
 {
     (void)ctx;
     take();
@@ -340,11 +341,16 @@ static void card_load(void)
     L->bad_files = (uint16_t)bad;
     L->box.ready = 1;                   /* adding allowed: to RAM only without a card */
     give(1);
-    if (r < 0)
-        LOGW("\\IC-705\\%s: %s: the mail is kept in RAM only", BBS_DIR, error_name(r));
-    else
-        LOGI("\\IC-705\\%s: %d messages read, %d files skipped, %u not kept", BBS_DIR, r, bad,
-             (unsigned)L->box.dropped);
+    {
+        char where[24];
+
+        sdp_path(SDP_BBS, SDP_AT_WRITE, where, sizeof where);
+        if (r < 0)
+            LOGW("%s: %s: the mail is kept in RAM only", where, error_name(r));
+        else
+            LOGI("%s: %d messages read, %d files skipped, %u not kept", where, r, bad,
+                 (unsigned)L->box.dropped);
+    }
 }
 
 void bbs_card_poll(void)

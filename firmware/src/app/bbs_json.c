@@ -174,7 +174,7 @@ int bbs_json_snap(const struct bbs_snap *s, char *out, int size)
     return bbs_jw_end(&w);
 }
 
-int bbs_json_msg(const o705_bbs_msg *m, char *out, int size)
+int bbs_json_msg(const sbx_bbs_msg *m, char *out, int size)
 {
     struct bbs_jw w;
 

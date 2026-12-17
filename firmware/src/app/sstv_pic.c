@@ -99,6 +99,15 @@ void sstv_bmp_blank(uint8_t *file)
     memset(file + SSTV_BMP_OFF, 0, SSTV_BMP_BYTES - SSTV_BMP_OFF);
 }
 
+void sstv_fit_box(int w, int h, int box_w, int box_h, struct sstv_fit *out)
+{
+    int sx = box_w * 256 / w, sy = box_h * 256 / h;
+
+    out->scale = sx < sy ? sx : sy;
+    out->w = w * out->scale / 256;
+    out->h = h * out->scale / 256;
+}
+
 int sstv_rows(int sy, int src_h, int dst_h, int *d0)
 {
     /* d shows sy when sy * dst_h <= d * src_h < (sy + 1) * dst_h */

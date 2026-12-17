@@ -10,11 +10,13 @@
 #include "gps.h"
 #include "maiden.h"
 #include "menu_ui.h"
+#include "page_mem.h"
 #include "popup.h"
 #include "radio.h"
 #include "radio_ui.h"
 #include "settings.h"
 #include "theme.h"
+#include "lang.h"
 
 #define ROWS    8                       /* the most rows: the waterfall hidden */
 #define ROWS_WF 7                       /* with it */
@@ -50,9 +52,13 @@
 #define SB_DECODE  0x8A94A4             /* the bar while decoding: grey */
 #define RGB565(r, g, b) (uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
 
-static uint16_t wf_px[WF_H * WF_W];
+#define WF_BYTES (WF_H * WF_W * sizeof(uint16_t))
+
+/* the waterfall's pixels, from the heap while the page is open (page_mem.h);
+ * 0 closed, or refused (the page goes on without them: a note in their place) */
+static uint16_t *wf_px;
 static uint16_t palette[256];
-static int wf_hidden;                  /* a tap on the waterfall hides it, more rows; kept */
+static int wf_hidden;                 /* a tap on the waterfall hides it, more rows; kept */
 
 static struct {
     lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *call[ROWS], *msg[ROWS], *km[ROWS];
@@ -114,11 +120,11 @@ static void on_tune(lv_event_t *e)
             if (tab[i] >= lo && tab[i] <= hi)
                 hz = tab[i];
     if (!radio_can_tune(hz) || !radio_mode_ok(RADIO_USB, hz)) {
-        menu_ui_note(ft4 ? "FT4: can't tune there" : "FT8: can't tune there");
+        menu_ui_note(ft4 ? tr(STR_FT8_FT4_CAN_T_TUNE) : tr(STR_FT8_FT8_CAN_T_TUNE));
         return;
     }
     radio_request(hz, RADIO_USB);
-    lv_snprintf(t, sizeof t, "%s: %lu.%04lu MHz USB", ft4 ? "FT4" : "FT8", (unsigned long)(hz / 1000000),
+    lv_snprintf(t, sizeof t, tr(STR_FT8_MHZ_USB), ft4 ? tr(STR_FT8_FT4) : tr(STR_FT8_FT8), (unsigned long)(hz / 1000000),
                 (unsigned long)(hz / 100 % 10000));
     menu_ui_note(t);
 }
@@ -128,7 +134,7 @@ static int ft4_refused(void)
 {
     if (!ft8_rx_ft4())
         return 0;
-    menu_ui_note("FT4: receive only");
+    menu_ui_note(tr(STR_FT8_FT4_RECEIVE_ONLY));
     return 1;
 }
 
@@ -139,7 +145,7 @@ static void on_mode(lv_event_t *e)
     if (!ft8_rx_ft4())
         ft8_tx_stop();                  /* no FT8 contact left running under FT4 */
     ft8_rx_set_ft4(!ft8_rx_ft4());
-    menu_ui_note(ft8_rx_ft4() ? "FT4: 7.5 s cycles, receive only" : "FT8");
+    menu_ui_note(ft8_rx_ft4() ? tr(STR_FT8_FT4_7_5_S) : tr(STR_FT8_FT8));
 }
 
 static void on_cq(lv_event_t *e)
@@ -156,7 +162,7 @@ static void reply(void)
     if (ft4_refused())
         return;
     if (!f.sel || ft8_rx_line(f.sel - 1, &l)) {
-        menu_ui_note("FT8: pick a call first (MULTI)");
+        menu_ui_note(tr(STR_FT8_FT8_PICK_A_CALL));
         return;
     }
     ft8_tx_answer(&l);
@@ -253,7 +259,7 @@ static void on_wf_pick(lv_event_t *e)
         } else {
             char t[40];
 
-            lv_snprintf(t, sizeof t, "FT8: %s is off the list", lab.call[k]);
+            lv_snprintf(t, sizeof t, tr(STR_FT8_FT8_IS_OFF_THE), lab.call[k]);
             menu_ui_note(t);
         }
         return;
@@ -275,7 +281,7 @@ static void on_wf_pick(lv_event_t *e)
     if (pick)
         f.sel = pick;
     else
-        menu_ui_note("FT8: no decode there");
+        menu_ui_note(tr(STR_FT8_FT8_NO_DECODE_THERE));
 }
 
 /* a tap on the waterfall's scale: the TX offset there */
@@ -285,7 +291,7 @@ static void on_scale(lv_event_t *e)
 
     (void)e;
     ft8_tx_set_offset(touched_hz(lv_event_get_target_obj(e)));
-    lv_snprintf(t, sizeof t, "FT8 TX at %d Hz", ft8_tx_offset());
+    lv_snprintf(t, sizeof t, tr(STR_FT8_FT8_TX_AT_HZ), ft8_tx_offset());
     menu_ui_note(t);
 }
 
@@ -433,7 +439,9 @@ static void waterfall_row(void)
         sum += db[k];
     sum /= BINS - 2;                    /* this row's mean: the floor follows it slowly */
     f.floor10 = f.floor10 ? f.floor10 + (sum - f.floor10) / 8 : sum;
-    memmove(wf_px + WF_W, wf_px, sizeof wf_px - WF_W * sizeof wf_px[0]);
+    if (!wf_px)
+        return;
+    memmove(wf_px + WF_W, wf_px, WF_BYTES - WF_W * sizeof wf_px[0]);
     for (int k = 0; k < BINS; k++) {
         int v = (db[k] - f.floor10 + 30) * 255 / 300;  /* 3 dB under the floor to 27 over */
         uint16_t c = palette[v < 0 ? 0 : v > 255 ? 255 : v];
@@ -500,14 +508,21 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     f.colour_shown = -1;
     if (!palette[255])
         make_palette();
-    memset(wf_px, 0, sizeof wf_px);
+    if (!wf_px)
+        wf_px = page_mem_take(WF_BYTES, "FT8 waterfall");
     /* the frequency on the title's line, left of "FT8" */
     f.freq = ui_text(root, &ui_font_bold_16, UI_FG, "");
     lv_obj_set_pos(f.freq, 8, 2);
     f.mode = ui_text(root, &ui_font_bold_16, UI_GREEN, "");
     lv_obj_set_pos(f.mode, 92, 2);
-    f.wf = lv_canvas_create(root);
-    lv_canvas_set_buffer(f.wf, wf_px, WF_W, WF_H, LV_COLOR_FORMAT_RGB565);
+    if (wf_px) {
+        memset(wf_px, 0, WF_BYTES);
+        f.wf = lv_canvas_create(root);
+        lv_canvas_set_buffer(f.wf, wf_px, WF_W, WF_H, LV_COLOR_FORMAT_RGB565);
+    } else {                            /* the place kept: its taps, the calls over it */
+        f.wf = ui_box(root, 0, 0, WF_W, WF_H);
+        lv_obj_center(ui_text(f.wf, &ui_font_semi_12, UI_RED, tr(STR_FT8_NOT_ENOUGH_MEMORY_FOR)));
+    }
     lv_obj_set_pos(f.wf, WF_X, top + 2);
     lv_obj_add_flag(f.wf, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(f.wf, on_wf_pick, LV_EVENT_SHORT_CLICKED, 0);     /* a tap: who is there */
@@ -519,7 +534,7 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_add_flag(f.bar, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(f.bar, on_wf_toggle, LV_EVENT_CLICKED, 0);
     lv_obj_set_ext_click_area(f.bar, 6);
-    lv_obj_center(ui_text(f.bar, &ui_font_semi_12, UI_DIM, "waterfall"));
+    lv_obj_center(ui_text(f.bar, &ui_font_semi_12, UI_DIM, tr(STR_FT8_WATERFALL)));
     for (int i = 0; i < 4; i++) {       /* under it, each at its place: 0, 1, 2, 3 kHz */
         int x = WF_X + i * WF_W / 3, lw = lv_text_get_width(scale[i], strlen(scale[i]), &ui_font_semi_12, 0);
 
@@ -584,16 +599,16 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_style_radius(f.sb_fill, 2, 0);
     f.sb_info = ui_text(root, &ui_font_semi_12, UI_DIM, "");
     lv_obj_set_x(f.sb_info, SB_INFO_X);
-    f.sb_sync = ui_text(root, &ui_font_semi_12, UI_GREEN, "GPS");   /* the slots timed by the GPS */
+    f.sb_sync = ui_text(root, &ui_font_semi_12, UI_GREEN, tr(STR_FT8_GPS));   /* the slots timed by the GPS */
     lv_obj_set_x(f.sb_sync, SB_SYNC_X);
     f.tx_status = ui_text(root, &ui_font_semi_12, UI_AMBER, "");
     lv_obj_align(f.tx_status, LV_ALIGN_TOP_RIGHT, -(LV_HOR_RES - w), top + strip + ROWS_WF * rh + 2);
     f.top = top;
     layout();
-    key(top + 2, 36, on_cq, "CQ", UI_FG);
-    key(top + 42, 36, on_reply, "REPLY", UI_FG);
-    key(top + 82, 36, on_stop, "STOP", UI_RED);
-    key(top + 122, 36, on_tune, "TUNE", UI_FG);
+    key(top + 2, 36, on_cq, tr(STR_FT8_CQ), UI_FG);
+    key(top + 42, 36, on_reply, tr(STR_FT8_REPLY), UI_FG);
+    key(top + 82, 36, on_stop, tr(STR_FT8_STOP), UI_RED);
+    key(top + 122, 36, on_tune, tr(STR_FT8_TUNE), UI_FG);
     ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0, 0));
     f.mode_key = ui_text(key(top + 212, 36, on_mode, 0, 0), &ui_font_bold_16, UI_CYAN, "");    /* FT8 / FT4 */
     lv_obj_center(f.mode_key);
@@ -612,13 +627,13 @@ static void set_if(lv_obj_t *o, char *shown, const char *t)
 static int problem_text(char *t, int size, int32_t utc, int rx_state)
 {
     if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
-        lv_snprintf(t, size, "%s is USB: press TUNE", ft8_rx_ft4() ? "FT4" : "FT8");
+        lv_snprintf(t, size, tr(STR_FT8_IS_USB_PRESS_TUNE), ft8_rx_ft4() ? tr(STR_FT8_FT4) : tr(STR_FT8_FT8));
     else if (!radio.squelch_open && !ft8_tx_on_air())
-        lv_snprintf(t, size, "The squelch is closed: SQL to 0");
+        lv_snprintf(t, size, tr(STR_FT8_THE_SQUELCH_IS_CLOSED));
     else if (rx_state == FT8_RX_BUSY)
-        lv_snprintf(t, size, "WSPR is running: close it first");
+        lv_snprintf(t, size, tr(STR_FT8_WSPR_IS_RUNNING_CLOSE));
     else if (utc < 0)
-        lv_snprintf(t, size, "No UTC time: the GPS on");
+        lv_snprintf(t, size, tr(STR_FT8_NO_UTC_TIME_THE));
     else
         return 0;
     return 1;
@@ -670,9 +685,9 @@ static void slot_bar(void)
         lv_obj_set_style_bg_color(f.sb_fill, ui_c(colour[b.colour]), 0);
     }
     if (s.last_n >= 0)
-        lv_snprintf(t, sizeof t, "%ds  dec %d", b.left_s, s.last_n);
+        lv_snprintf(t, sizeof t, tr(STR_FT8_S_DEC), b.left_s, s.last_n);
     else
-        lv_snprintf(t, sizeof t, "%ds  dec -", b.left_s);
+        lv_snprintf(t, sizeof t, tr(STR_FT8_S_DEC_2), b.left_s);
     set_if(f.sb_info, f.info_shown, t);
 }
 
@@ -698,8 +713,8 @@ void ft8_ui_update(void)
         f.ft4_shown = ft8_rx_ft4();
         lv_label_set_text(f.mode, radio.mode == RADIO_USB ? (f.ft4_shown ? "USB  FT4" : "USB")
                                   : radio.mode == RADIO_LSB ? (f.ft4_shown ? "LSB  FT4" : "LSB")
-                                  : (f.ft4_shown ? "FT4" : ""));
-        lv_label_set_text(f.mode_key, f.ft4_shown ? "FT4" : "FT8");
+                                  : (f.ft4_shown ? tr(STR_FT8_FT4) : ""));
+        lv_label_set_text(f.mode_key, f.ft4_shown ? tr(STR_FT8_FT4) : tr(STR_FT8_FT8));
     }
     if (xTaskGetTickCount() - f.wf_at >= pdMS_TO_TICKS(WF_MS)) {
         f.wf_at = xTaskGetTickCount();
@@ -817,4 +832,6 @@ void ft8_ui_closed(void)
     f.root = 0;
     ft8_tx_stop();                      /* no transmitting with the page gone */
     ft8_rx_on(0);
+    vPortFree(wf_px);                   /* the canvas, gone with the root, no longer draws it */
+    wf_px = 0;
 }

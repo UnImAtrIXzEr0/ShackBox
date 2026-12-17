@@ -6,6 +6,8 @@
 #include "popup.h"
 #include "sd_text.h"
 #include "theme.h"
+#include "sd_paths.h"
+#include "lang.h"
 
 #define KEYS_X   (LV_HOR_RES - 70)
 #define ROWS     6
@@ -62,7 +64,7 @@ static void open_viewer(void)
 
     close_viewer();
     if (pic_list(p.sel, &f)) {
-        menu_ui_note("PICTURE: nothing to view");
+        menu_ui_note(tr(STR_PIC_PICTURE_NOTHING_TO_VIEW));
         return;
     }
     p.viewer = ui_box(p.root, 0, ROW_Y - 60, LIST_W, LV_VER_RES - 23 - (ROW_Y - 60));
@@ -97,7 +99,7 @@ static void viewer_update(void)
         p.image = lv_image_create(p.viewer);
         lv_image_set_src(p.image, &p.dsc);
         lv_obj_align(p.image, LV_ALIGN_CENTER, 0, 0);
-        lv_label_set_text_fmt(p.shown, "%s %d x %d", p.s.view_name, p.s.pic_w, p.s.pic_h);
+        lv_label_set_text_fmt(p.shown, tr(STR_PIC_X), p.s.view_name, p.s.pic_w, p.s.pic_h);
         lv_obj_move_foreground(p.shown);
     } else {
         lv_label_set_text(p.shown, pic_view_text());
@@ -178,7 +180,7 @@ void pic_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_width(p.state, LIST_W - 8);
     lv_label_set_long_mode(p.state, LV_LABEL_LONG_CLIP);
     p.what = ui_text(root, &ui_font_semi_12, UI_AMBER,
-                     "Icom's picture format is not documented: data kept raw");
+                     tr(STR_PIC_ICOM_S_PICTURE_FORMAT));
     lv_obj_set_pos(p.what, 8, 46);
     p.note = ui_text(root, &ui_font_semi_12, UI_DIM, "");
     lv_obj_set_pos(p.note, 8, 62);
@@ -202,10 +204,10 @@ void pic_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_align(p.row_size[i], LV_ALIGN_RIGHT_MID, -8, 0);
     }
     k = key(24, 36, on_view);
-    p.view_text = ui_text(k, &ui_font_bold_16, UI_FG, "VIEW");
+    p.view_text = ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_PIC_VIEW));
     lv_obj_center(p.view_text);
     k = key(64, 36, on_capture);
-    l = ui_text(k, &ui_font_semi_12, UI_DIM, "CAPTURE");
+    l = ui_text(k, &ui_font_semi_12, UI_DIM, tr(STR_PIC_CAPTURE));
     lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 1);
     p.cap_text = ui_text(k, &ui_font_bold_16, UI_FG, "");
     lv_obj_align(p.cap_text, LV_ALIGN_BOTTOM_MID, 0, -1);
@@ -214,7 +216,7 @@ void pic_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     k = key(140, 32, on_down);
     lv_obj_center(ui_text(k, &ui_font_bold_28, UI_FG, "\xE2\x96\xBC"));
     k = key(176, 28, 0);                /* no sending: greyed, not a key */
-    l = ui_text(k, &ui_font_semi_12, UI_FAINT, "TX locked");
+    l = ui_text(k, &ui_font_semi_12, UI_FAINT, tr(STR_PIC_TX_LOCKED));
     lv_obj_center(l);
     ui_return_icon(key(208, UI_POPUP_RETURN_H, on_return));
     pic_ask(PIC_LOOK, 0);
@@ -229,7 +231,7 @@ static void rows(void)
         int at = p.top + i;
 
         if (pic_list(at, &f)) {
-            set_text(p.row_name[i], at == 0 && i == 0 && p.s.looked ? "Nothing received yet" : "");
+            set_text(p.row_name[i], at == 0 && i == 0 && p.s.looked ? tr(STR_PIC_NOTHING_RECEIVED_YET) : "");
             lv_obj_set_style_text_color(p.row_name[i], ui_c(UI_DIM), 0);
             set_text(p.row_kind[i], "");
             set_text(p.row_size[i], "");
@@ -238,7 +240,7 @@ static void rows(void)
         }
         set_text(p.row_name[i], f.name);
         lv_obj_set_style_text_color(p.row_name[i], ui_c(UI_FG), 0);
-        set_text(p.row_kind[i], f.jpg ? "JPEG" : p.s.capturing && !strcmp(f.name, p.s.name) ? "keeping" : "raw");
+        set_text(p.row_kind[i], f.jpg ? tr(STR_PIC_JPEG) : p.s.capturing && !strcmp(f.name, p.s.name) ? tr(STR_PIC_KEEPING) : tr(STR_PIC_RAW));
         sd_text_bytes(t, sizeof t, f.bytes);
         set_text(p.row_size[i], t);
         lv_obj_set_style_bg_opa(p.row[i], at == p.sel ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
@@ -247,7 +249,7 @@ static void rows(void)
 
 void pic_ui_update(void)
 {
-    static const char *const cap[] = { "OFF", "FAST", "ANY" };
+    static const uint16_t cap[] = { STR_PIC_OFF, STR_PIC_FAST, STR_PIC_ANY };
     char t[80], u[16];
     uint32_t bytes;
 
@@ -261,26 +263,30 @@ void pic_ui_update(void)
     bytes = p.s.fast_bytes + p.s.simple_bytes;
     sd_text_bytes(u, sizeof u, bytes);
     if (!p.s.open)
-        lv_snprintf(t, sizeof t, "NO CARD: nothing can be kept");
+        lv_snprintf(t, sizeof t, tr(STR_PIC_NO_CARD_NOTHING_CAN));
     else if (p.s.capture == PIC_CAP_OFF)
-        lv_snprintf(t, sizeof t, "Capture off");
+        lv_snprintf(t, sizeof t, tr(STR_PIC_CAPTURE_OFF));
     else if (p.s.in_call && p.s.capturing)
-        lv_snprintf(t, sizeof t, "RX %s: %s data, kept", p.s.from[0] ? p.s.from : "?", u);
+        lv_snprintf(t, sizeof t, tr(STR_PIC_RX_DATA_KEPT), p.s.from[0] ? p.s.from : "?", u);
     else if (p.s.in_call)
-        lv_snprintf(t, sizeof t, "RX %s: %s data", p.s.from[0] ? p.s.from : "?", u);
+        lv_snprintf(t, sizeof t, tr(STR_PIC_RX_DATA), p.s.from[0] ? p.s.from : "?", u);
     else
-        lv_snprintf(t, sizeof t, "Listening for D-STAR data");
+        lv_snprintf(t, sizeof t, tr(STR_PIC_LISTENING_FOR_D_STAR));
     set_text(p.state, t);
     lv_obj_set_style_text_color(p.state, ui_c(p.s.capturing ? UI_GREEN : p.s.in_call ? UI_FG : UI_DIM), 0);
     if (p.s.note[0])
         lv_snprintf(t, sizeof t, "%s", p.s.note);
-    else
-        lv_snprintf(t, sizeof t, "Calls with data go to \\IC-705\\PICTURE (D-STAR mode)");
+    else {
+        char where[24];
+
+        sdp_path(SDP_PICTURE, SDP_AT_WRITE, where, sizeof where);
+        lv_snprintf(t, sizeof t, tr(STR_PIC_CALLS_WITH_DATA_GO), where);
+    }
     set_text(p.note, t);
     lv_obj_set_style_text_color(p.note, ui_c(p.s.error ? UI_RED : UI_DIM), 0);
-    set_text(p.cap_text, cap[p.s.capture >= 0 && p.s.capture <= 2 ? p.s.capture : 0]);
+    set_text(p.cap_text, tr_id(cap[p.s.capture >= 0 && p.s.capture <= 2 ? p.s.capture : 0]));
     lv_obj_set_style_text_color(p.cap_text, ui_c(p.s.capture == PIC_CAP_OFF ? UI_FAINT : UI_CYAN), 0);
-    set_text(p.view_text, p.viewer ? "CLOSE" : "VIEW");
+    set_text(p.view_text, p.viewer ? tr(STR_PIC_CLOSE) : tr(STR_PIC_VIEW));
     lv_obj_set_style_text_color(p.view_text, ui_c(p.viewer || p.s.n ? UI_FG : UI_FAINT), 0);
     viewer_update();
     rows();

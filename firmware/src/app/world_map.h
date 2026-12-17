@@ -28,11 +28,11 @@
 
 #include <stdint.h>
 #include "sun.h"
+#include "sd_paths.h"
 
 #define WMAP_W      360
 #define WMAP_H      180
 #define WMAP_BYTES  (WMAP_W * WMAP_H / 2)       /* the pixels, two to a byte */
-#define WMAP_FILE   "WORLD.MAP"
 #define WMAP_MAGIC  "SBWMAP1\n"
 #define WMAP_HEAD   16
 #define WMAP_MAX    (64 * 1024)                 /* a longer file is refused unread */

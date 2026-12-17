@@ -8,12 +8,14 @@
 #include "heap_room.h"
 #include "lib.h"
 #include "log.h"
-#include "open705_sstv.h"
+#include "shackbox_sstv.h"
 #include "radio.h"
 #include "recfile.h"
 #include "remote.h"
 #include "sd.h"
+#include "sstv_pd.h"
 #include "sstv_rx.h"
+#include "sd_paths.h"
 
 #undef LOG_TAG
 #define LOG_TAG "sstv"
@@ -24,7 +26,7 @@
 #define LEVEL_N 1200                    /* the level over 0.1 s */
 #define POLL_MS 20
 /* words: 8 kB. The deepest call, from the disassembly: sstv_task 128 bytes,
- * o705_sstv_rx_push 160 (d8-d15 saved), then Decoder::demod 80, sinf 40
+ * sbx_sstv_rx_push 160 (d8-d15 saved), then Decoder::demod 80, sinf 40
  * and libm's rem_pio2_large 648 (768), or a callback's LOGI (on_end 32,
  * log_write 504, vformat 96): about 1.1 kB, 1.4 kB with the VFP's context.
  * The library's state is static (no big frame seen: its largest is 648
@@ -44,6 +46,11 @@ static uint8_t *pic;                    /* the task's (made, given back); the ca
 static int clear_pending;               /* the task's: the picture to blank when the lock is free */
 static volatile int auto_save = 1;
 static int seconds[3];                  /* a picture of each mode (1, 2) takes: asked outside the callbacks */
+/* our modes' receiver (sstv_pd.h: PD, Scottie, Robot), the task's, from the heap with the
+ * picture; it and shackbox-modes' Martin decoder hear the audio in turn:
+ * while one has a picture coming the other is not fed */
+static struct sstv_pd *pd;
+static int martin_rx;                   /* the Martin decoder has a picture coming */
 
 static struct {
     int on;
@@ -58,7 +65,6 @@ static int asked;
 static char asked_name[13];
 
 /* the remote task's own */
-static uint32_t sstv_dir;               /* \IC-705\SSTV's cluster, 0 none */
 static int max_no;
 static uint32_t lba[LBA_N];
 static uint8_t sector[512] __attribute__((aligned(4)));
@@ -92,13 +98,24 @@ static uint32_t stack_free(void)
     return (uint32_t)uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t);
 }
 
-/* the decoder's events (from o705_sstv_rx_push, in the task) */
+/* the mode's name: "Martin M1", "PD120"; "" none */
+const char *sstv_rx_mode_name(int mode)
+{
+    const struct sstv_pd_mode *m = sstv_pd_mode(mode);
+
+    return mode == 1 ? "Martin M1" : mode == 2 ? "Martin M2" : m ? m->name : "";
+}
+
+/* the decoders' events (from sbx_sstv_rx_push and sstv_pd_push, in the task) */
 static void on_start(int mode)
 {
+    int pd_mode = sstv_pd_mode(mode) != 0;
+
     taskENTER_CRITICAL();
     st.state = SSTV_S_RX;
     st.mode = mode;
-    st.seconds = mode == 1 || mode == 2 ? seconds[mode] : 0;
+    st.seconds = mode == 1 || mode == 2 ? seconds[mode] : (sstv_pd_tenths(mode) + 5) / 10;
+    st.rows = pd_mode ? sstv_pd_rows(mode) : SSTV_H;
     st.line = st.lines = st.missed = 0;
     st.has = st.saved = 0;
     st.name[0] = 0;
@@ -106,7 +123,22 @@ static void on_start(int mode)
     taskEXIT_CRITICAL();
     clear_pending = 1;
     try_clear();
-    LOGI("Martin M%d: a picture begins", mode);
+    LOGI("%s: a picture begins", sstv_rx_mode_name(mode));
+}
+
+static void on_martin_start(int mode)
+{
+    martin_rx = 1;
+    if (pd)
+        sstv_pd_reset(pd);
+    on_start(mode);
+}
+
+static void on_pd_start(int vis)
+{
+    martin_rx = 0;
+    sbx_sstv_rx_reset();
+    on_start(vis);
 }
 
 static void on_line(int y, const uint8_t *rgb)
@@ -152,18 +184,51 @@ static void on_end(int lost)
     missed = st.missed;
     st.stack_free = stack_free();
     taskEXIT_CRITICAL();
-    LOGI("Martin M%d: %s, %d lines (%d not kept); %lu bytes of stack never used", st.mode,
+    LOGI("%s: %s, %d lines (%d not kept); %lu bytes of stack never used", sstv_rx_mode_name(st.mode),
          lost ? "sync lost" : "done", lines, missed, (unsigned long)st.stack_free);
     ask_save_if(lines);
 }
 
-/* the picture's buffer from the heap, once each time the page opens */
+/* a picture's end: the other decoder starts afresh (it was not fed) */
+static void on_martin_end(int lost)
+{
+    martin_rx = 0;
+    if (pd)
+        sstv_pd_reset(pd);
+    on_end(lost);
+}
+
+static void on_pd_end(int lost)
+{
+    sbx_sstv_rx_reset();
+    on_end(lost);
+}
+
+static const struct sstv_pd_cb pd_cb = { on_pd_start, on_line, on_pd_end };
+
+/* both decoders looking for a VIS anew */
+static void decoders_reset(void)
+{
+    sbx_sstv_rx_reset();
+    martin_rx = 0;
+    if (pd)
+        sstv_pd_reset(pd);
+}
+
+/* the picture's buffer and the PD receiver from the heap, once each time
+ * the page opens (both, or neither) */
 static void take_memory(void)
 {
-    if (!pic && heap_room(SSTV_BMP_BYTES) && (pic = pvPortMalloc(SSTV_BMP_BYTES)) != 0) {
-        sstv_bmp_blank(pic);
-        LOGI("%u bytes of heap for the picture, %u left", (unsigned)SSTV_BMP_BYTES,
-             (unsigned)xPortGetFreeHeapSize());
+    if (!pic && heap_room(SSTV_BMP_BYTES + sizeof *pd) && (pic = pvPortMalloc(SSTV_BMP_BYTES)) != 0) {
+        if (!(pd = pvPortMalloc(sizeof *pd))) {
+            vPortFree(pic);
+            pic = 0;
+        } else {
+            sstv_pd_init(pd, &pd_cb);
+            sstv_bmp_blank(pic);
+            LOGI("%u bytes of heap for the picture and %u for the PD receiver, %u left",
+                 (unsigned)SSTV_BMP_BYTES, (unsigned)sizeof *pd, (unsigned)xPortGetFreeHeapSize());
+        }
     }
     taskENTER_CRITICAL();
     shown = pic;
@@ -172,8 +237,8 @@ static void take_memory(void)
     st.name[0] = 0;
     taskEXIT_CRITICAL();
     if (!pic)
-        LOGW("no heap for the picture (%u bytes; %u free)", (unsigned)SSTV_BMP_BYTES,
-             (unsigned)xPortGetFreeHeapSize());
+        LOGW("no heap for the picture and the PD receiver (%u bytes; %u free)",
+             (unsigned)(SSTV_BMP_BYTES + sizeof *pd), (unsigned)xPortGetFreeHeapSize());
 }
 
 /* the page closed: the buffer back once no save waits for it */
@@ -194,7 +259,9 @@ static void give_memory(void)
     vPortFree(pic);
     pic = 0;
     xSemaphoreGive(lock);
-    LOGI("the picture's heap given back");
+    vPortFree(pd);                      /* the task's own: not decoding now */
+    pd = 0;
+    LOGI("the picture's and the PD receiver's heap given back");
 }
 
 static void start_decoding(void)
@@ -202,7 +269,7 @@ static void start_decoding(void)
     take_memory();
     radio_audio_use(RADIO_AUDIO_SSTV, 1);
     sstv_rs_reset(&rs);
-    o705_sstv_rx_reset();
+    decoders_reset();
     taskENTER_CRITICAL();
     st.on = 1;
     st.state = SSTV_S_WAIT;
@@ -225,7 +292,7 @@ static void stop_decoding(void)
         st.state = SSTV_S_LOST;
     st.stack_free = stack_free();
     taskEXIT_CRITICAL();
-    o705_sstv_rx_reset();
+    decoders_reset();
     if (rx)
         ask_save_if(lines);             /* cut short by the page closing */
     LOGI("stopped, %lu bytes of stack never used", (unsigned long)st.stack_free);
@@ -247,6 +314,18 @@ static int leave(void)
     return bye;
 }
 
+/* 12 kHz audio to the decoders: both while neither has a picture coming,
+ * else the one that has (no picture, no pd: the page has no memory) */
+static void push(const int16_t *x, int n)
+{
+    if (!pd)
+        return;
+    if (!sstv_pd_busy(pd))
+        sbx_sstv_rx_push(x, (uint32_t)n);
+    if (!martin_rx)
+        sstv_pd_push(pd, x, (uint32_t)n);
+}
+
 static void sstv_task(void *arg)
 {
     uint32_t gen = 0, cleared = 0, r = 0;
@@ -255,9 +334,9 @@ static void sstv_task(void *arg)
 
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* the decoder is built hard-float */
-    o705_sstv_rx_set(on_start, on_line, on_end);
-    seconds[1] = (int)o705_sstv_seconds(1);
-    seconds[2] = (int)o705_sstv_seconds(2);
+    sbx_sstv_rx_set(on_martin_start, on_line, on_martin_end);
+    seconds[1] = (int)sbx_sstv_seconds(1);
+    seconds[2] = (int)sbx_sstv_seconds(2);
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         if (want.gen != gen) {
@@ -279,7 +358,7 @@ static void sstv_task(void *arg)
             }
             on = w;
             if (c && on) {
-                o705_sstv_rx_reset();
+                decoders_reset();
                 taskENTER_CRITICAL();
                 st.state = SSTV_S_WAIT;
                 st.mode = st.line = st.lines = st.missed = 0;
@@ -320,12 +399,12 @@ static void sstv_task(void *arg)
                 }
                 blk[n++] = y;
                 if (n == BLK) {
-                    o705_sstv_rx_push(blk, (uint32_t)n);
+                    push(blk, n);
                     n = 0;
                 }
             }
             if (n)
-                o705_sstv_rx_push(blk, (uint32_t)n);
+                push(blk, n);
             if (lost) {
                 taskENTER_CRITICAL();
                 st.lost += lost;
@@ -356,7 +435,7 @@ void sstv_rx_on(int on)
     want.gen++;
     make = on && !task;
     taskEXIT_CRITICAL();
-    if (make && (!heap_room(HEAP_TASK(STACK) + SSTV_BMP_BYTES) ||
+    if (make && (!heap_room(HEAP_TASK(STACK) + SSTV_BMP_BYTES + sizeof(struct sstv_pd)) ||
                  xTaskCreate(sstv_task, "sstv", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS)) {
         task = 0;                       /* as dig and aprs: time-sliced with ft8 */
         LOGE("no room for the decoder and its picture (%u bytes free)", (unsigned)xPortGetFreeHeapSize());
@@ -487,14 +566,10 @@ static void each(const char *name, uint32_t size, int is_dir, void *ctx)
 static void look(void)
 {
     static struct names x;
-    uint32_t size;
 
     x.n = 0;
     max_no = 0;
-    if (fat_find_in(ic705_dir, SSTV_DIR, 1, &sstv_dir, &size))
-        sstv_dir = 0;                   /* none yet: made at the first save */
-    else
-        fat_dir(sstv_dir, each, &x);
+    sdp_each(SDP_SSTV, each, &x);       /* \SHACKBOX\SSTV, \IC-705\SSTV: none yet is made at the first save */
     taskENTER_CRITICAL();
     memcpy(list, x.f, sizeof list);
     st.n = x.n;
@@ -506,7 +581,7 @@ static void look(void)
 static void save(void)
 {
     uint16_t date, time;
-    uint32_t pictures;
+    uint32_t pictures, dir;
     char name[13];
     int r, has, saved;
 
@@ -524,10 +599,12 @@ static void save(void)
         return;
     }
     stamp(&date, &time);
-    look();                             /* the folder, and the highest number, as they are now */
-    if (!sstv_dir && (r = fat_mkdir(ic705_dir, SSTV_DIR, date, time, &sstv_dir))) {
-        sstv_dir = 0;
-        note(r, "\\IC-705\\SSTV not made");
+    look();                             /* the highest number in either folder, as it is now */
+    if ((r = sdp_write_dir(SDP_SSTV, date, time, &dir))) {
+        char where[24];
+
+        sdp_path(SDP_SSTV, SDP_AT_WRITE, where, sizeof where);
+        note(r, "%s not made", where);
         return;
     }
     if (max_no >= SSTV_MAX_NO) {
@@ -544,7 +621,7 @@ static void save(void)
     taskENTER_CRITICAL();
     pictures = st.pictures;
     taskEXIT_CRITICAL();
-    r = fat_write(sstv_dir, name, pic, SSTV_BMP_BYTES, date, time);
+    r = fat_done(fat_write(dir, name, pic, SSTV_BMP_BYTES, date, time));
     xSemaphoreGive(lock);
     if (r) {
         note(r, r == E_DIRFULL ? "The SSTV folder is full" : "%s not written", name);
@@ -561,7 +638,7 @@ static void save(void)
 
 static void view(const char *name)
 {
-    uint32_t cluster, size, spc, pictures;
+    uint32_t dir, cluster, size, spc, pictures;
     int k, r = 0, got = SSTV_RD_MORE;
 
     taskENTER_CRITICAL();
@@ -572,7 +649,7 @@ static void view(const char *name)
         note(0, "A picture is coming in: VIEW after it");
         return;
     }
-    if (sstv_number(name) < 0 || !sstv_dir || fat_find_in(sstv_dir, name, 0, &cluster, &size)) {
+    if (sstv_number(name) < 0 || sdp_find(SDP_SSTV, name, &dir, &cluster, &size)) {
         note(E_NOFILE, "%s not found", name);
         return;
     }

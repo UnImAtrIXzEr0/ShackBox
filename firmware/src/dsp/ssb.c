@@ -17,8 +17,9 @@
                Re(y e^(-j 2 pi fa n / FS))       lower sideband
 
    (the real part of a complex tone is half of it: times 2). The low-pass
-   is filt.c's, at least 80 dB down from 1.35 times its cut-off, so
-   about 1.2 kHz into the other sideband for a 2.4 kHz filter: the
+   is filt.c's, in the set-up's shape (the 70 word): SHARP at least 80 dB
+   down from 1.35 times its cut-off, SOFT from 1.55 times, so about 1.2
+   (SOFT 1.8) kHz into the other sideband for a 2.4 kHz filter: the
    other sideband's audio is 80 dB down from there. */
 
 #include "rx.h"
@@ -40,7 +41,7 @@ static void ssb_reset(const struct rx_setup *s)
      [HW, 2026-12-10]. */
   upper = s->mode == RX_USB || s->mode == RX_CW || s->mode == RX_RTTYR;
   fb = upper ? fa - s->bfo : s->bfo - fa;
-  lp_design(&lp_i, 0.5f * (s->hi - s->lo));
+  lp_design_shape(&lp_i, 0.5f * (s->hi - s->lo), s->shape);
   lp_copy(&lp_q, &lp_i);
   nco_set(&down, -fb);
   nco_set(&up, fa);

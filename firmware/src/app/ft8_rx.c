@@ -7,10 +7,10 @@
 #include "ft8_tx.h"
 #include "gps.h"
 #include "log.h"
-#include "open705_audio.h"
-#include "open705_ft4.h"
-#include "open705_ft8.h"
-#include "open705_rxmode.h"
+#include "shackbox_audio.h"
+#include "shackbox_ft4.h"
+#include "shackbox_ft8.h"
+#include "shackbox_rxmode.h"
 #include "radio.h"
 #include "settings.h"
 #include "wspr_rx.h"
@@ -30,12 +30,14 @@
 static int16_t ring[RING_N];
 static volatile uint32_t ring_w;        /* samples written */
 static volatile int want, want_ft4;
+static volatile int want_scout;         /* Scout (scout_run.h) asks for FT8 */
 static int ft4;                         /* the mode the task runs: FT4, else FT8 (the task's) */
 static struct ft8_lines lines;
 static struct ft8_rx_status st = { .state = FT8_RX_OFF, .last_n = -1 };
 static TaskHandle_t task;
 static uint32_t slot_dial;              /* the dial (USB) at the slot's start, 0 not USB */
 static int for_page;                    /* the task's: 1 run for the page, 0 FT8 in background */
+static int for_scout;                   /* the task's: 1 run for Scout (for_page 0) */
 static volatile int bg_on;              /* FT8 in background running (ft8_rx_background) */
 
 /* the dial now in USB (the one asked for, else the radio's), 0 in any other mode */
@@ -58,6 +60,11 @@ void ft8_rx_on(int on)
     want = on;
 }
 
+void ft8_rx_scout(int on)
+{
+    want_scout = !!on;
+}
+
 void ft8_rx_set_ft4(int on)
 {
     want_ft4 = !!on;
@@ -71,9 +78,9 @@ int ft8_rx_ft4(void)
 static void push12k(const int16_t *x, int n)
 {
     if (ft4)
-        o705_ft4_push(x, (uint32_t)n);
+        sbx_ft4_push(x, (uint32_t)n);
     else
-        o705_ft8_push(x, (uint32_t)n);
+        sbx_ft8_push(x, (uint32_t)n);
 }
 
 static uint32_t now_ms(void)
@@ -96,25 +103,26 @@ int32_t ft8_rx_utc_ms(void)
 }
 
 /* what the task runs now: 1 on, the mode into *@run_ft4 (1 FT4); off 0.
- * For the page while it is open (ft8_rx_on), else FT8 in background's
- * (ft8_bg.h), which for_page says. */
+ * For the page while it is open (ft8_rx_on), else Scout (ft8_rx_scout),
+ * else FT8 in background's (ft8_bg.h), which for_page and for_scout say. */
 static int want_now(int *run_ft4)
 {
     static struct ft8_bg_sql sql;
     struct ft8_bg_in in;
     struct settings s;
-    int page = want;
+    int page = want, scout = want_scout;
 
     settings_get(&s);
     in.setting = s.ft8_bg;
-    in.page = page;
+    in.page = page || scout;                /* Scout has the receiver: no background */
     in.usb = radio.mode == RADIO_USB;
     in.dial_hz = usb_dial();
     in.sql_shut = ft8_bg_sql(&sql, radio.squelch_open, now_ms());
     in.other_on = wspr_rx_wanted();
-    in.owner = o705_rxmode_owner();
+    in.owner = sbx_rxmode_owner();
     for_page = page;
-    return ft8_bg_want(page, want_ft4, ft8_bg_mode(&in), run_ft4);
+    for_scout = !page && scout;
+    return ft8_bg_want_scout(page, want_ft4, scout, ft8_bg_mode(&in), run_ft4);
 }
 
 static void set_state(enum ft8_rx_state s)
@@ -130,10 +138,10 @@ static void publish(int n, uint32_t slot_s)
     uint32_t dial = usb_dial() == slot_dial ? slot_dial : 0;    /* moved during the slot: not known */
 
     for (int i = 0; i < n; i++) {
-        struct o705_ft8_spot sp;
+        struct sbx_ft8_spot sp;
         struct ft8_line l;
 
-        if (ft4 ? o705_ft4_spot(i, &sp) : o705_ft8_spot(i, &sp))
+        if (ft4 ? sbx_ft4_spot(i, &sp) : sbx_ft8_spot(i, &sp))
             continue;
         memcpy(l.text, sp.text, FT8_TEXT);
         l.text[FT8_TEXT - 1] = 0;
@@ -174,9 +182,9 @@ static void slot_begin(uint32_t first, uint32_t slot_t, int *ours, uint32_t *end
      * one round, so the answer is ready for the next slot's start */
     *end = first + (!ft4 && for_page && ft8_tx_hurry() ? HURRY_N : slot_n());
     if (ft4)
-        o705_ft4_start();
+        sbx_ft4_start();
     else
-        o705_ft8_start();
+        sbx_ft8_start();
     taskENTER_CRITICAL();
     st.state = FT8_RX_LISTENING;
     st.slot_s = slot_s;
@@ -190,8 +198,8 @@ static void ft8_task(void *arg)
 
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* the decoder is built hard-float (VFP, NEON) */
-    o705_audio_set_rate(RATE);
-    if (o705_audio_add(12000, push12k) < 0)
+    sbx_audio_set_rate(RATE);
+    if (sbx_audio_add(12000, push12k) < 0)
         LOGE("no 16 to 12 kHz conversion");
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
@@ -205,18 +213,18 @@ static void ft8_task(void *arg)
                 radio_audio_use(RADIO_AUDIO_FT8, on);
                 set_state(on ? FT8_RX_WAITING : FT8_RX_OFF);
                 if (held) {             /* off, or the other mode: the decoder's memory let go */
-                    o705_rxmode_release(ft4 ? O705_RXMODE_FT4 : O705_RXMODE_FT8);
+                    sbx_rxmode_release(ft4 ? SBX_RXMODE_FT4 : SBX_RXMODE_FT8);
                     held = 0;
                 }
             }
-            bg_on = w && !for_page;     /* after letting go: WSPR's page says why it waits */
+            bg_on = w && !for_page && !for_scout;     /* after letting go: WSPR's page says why it waits */
         }
         if (!on)
             continue;
         if (!held) {                    /* the decoder's memory: WSPR may still hold it */
             int mode = run_ft4;
 
-            if (o705_rxmode_claim(mode ? O705_RXMODE_FT4 : O705_RXMODE_FT8)) {
+            if (sbx_rxmode_claim(mode ? SBX_RXMODE_FT4 : SBX_RXMODE_FT8)) {
                 set_state(FT8_RX_BUSY);
                 continue;
             }
@@ -267,7 +275,7 @@ static void ft8_task(void *arg)
             }
             to = (int32_t)(w - end) >= 0 ? end : w;
             while (r != to)
-                o705_audio_feed(ring[r++ % RING_N]);
+                sbx_audio_feed(ring[r++ % RING_N]);
             if (r != end)
                 continue;
         }
@@ -281,11 +289,11 @@ static void ft8_task(void *arg)
             /* All rounds took 14 s a slot on the radio at the idle task's
              * priority, 7.3 s one level up [HW, 2026-12-15]: one round when
              * the last was slow, or a contact waits. FT4's round cost
-             * 0.4-0.5 of FT8's on a PC (open705-modes); not measured here. */
+             * 0.4-0.5 of FT8's on a PC (shackbox-modes); not measured here. */
             if (ft4)
-                n = fast ? o705_ft4_finish_fast() : o705_ft4_finish();
+                n = fast ? sbx_ft4_finish_fast() : sbx_ft4_finish();
             else
-                n = fast ? o705_ft8_finish_fast() : o705_ft8_finish();
+                n = fast ? sbx_ft8_finish_fast() : sbx_ft8_finish();
             took = now_ms() - t0;
             publish(n, slot_s);
             taskENTER_CRITICAL();
@@ -295,7 +303,7 @@ static void ft8_task(void *arg)
             st.stack_free = (uint32_t)uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t);
             taskEXIT_CRITICAL();
             LOGI("%s%s %02lu:%02lu:%02lu %d decoded in %lu ms (%s), %lu bytes of stack never used",
-                 ft4 ? "FT4" : "FT8", for_page ? "" : " (background)", (unsigned long)(slot_s / 3600),
+                 ft4 ? "FT4" : "FT8", for_page ? "" : for_scout ? " (scout)" : " (background)", (unsigned long)(slot_s / 3600),
                  (unsigned long)(slot_s / 60 % 60), (unsigned long)(slot_s % 60), n, (unsigned long)took, fast ? "one round" : "all rounds",
                  (unsigned long)st.stack_free);
             ft8_tx_work();

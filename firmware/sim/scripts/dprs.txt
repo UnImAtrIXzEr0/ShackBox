@@ -1,0 +1,37 @@
+# D-STAR position reports on the CLOCK page (docs/SIMULATOR.md: dprs,
+# dvheard). Solid dots: D-STAR callers' own positions (GPS-A / D-PRS lines
+# through modes/dprs.c, their CRCs checked); hollow: callers placed by their
+# callsign's prefix. The calls are made up.
+#
+#   src/build/sim/shackbox-sim sim/scripts/dprs.txt
+
+utc 2026-12-16 16:49:00
+wait 1000
+
+# three stations' positions, as their slow data would bring them: the first
+# and third with no header read (named by the report's call, its SSID cut)
+dprs - $$CRC54DD,W5XYZ-7>API705,DSTAR*:!3302.39N/09644.66W>
+dprs VK2XYZ $$CRCF0FE,VK2XYZ-A>API705,DSTAR*:=3351.30S\15112.50E-
+dprs - $$CRC4EF1,JA1XYZ>API705,DSTAR*:/010710z3541.00N/13946.00E[
+# their calls end (W5XYZ stays where it is, solid); two more callers
+# without a position (placed by prefix, hollow)
+dvheard W5XYZ
+wait 1100
+dvheard K1ABC
+wait 1100
+dvheard G4XYZ
+wait 1100
+
+# MENU, its second page, DIGITAL, CLOCK (its 11th row, after PSK came in
+# at the 4th; four MAIN clicks a row)
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+ui dial MAIN 40
+wait 300
+ui key MULTI_push
+wait 2000
+shot dprs_clock.png

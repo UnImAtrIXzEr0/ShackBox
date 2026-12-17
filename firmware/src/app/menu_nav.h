@@ -10,14 +10,16 @@
 #ifndef MENU_NAV_H
 #define MENU_NAV_H
 
+#include <stdint.h>
+
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
             P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY,
             P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC, P_DVM, P_DVMODE, P_CS,
             P_DVMEM, P_DVSET, P_DVRPT, P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_BBS, P_HELL, P_SSTV, P_HOME,
-            P_WSPR, P_MYST, P_WORLD, P_DMM, P_N };
+            P_WSPR, P_MYST, P_WORLD, P_DMM, P_PSK, P_NAVTEX, P_SAT, P_POTA, P_SCOUT, P_FOX, P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */
-extern const char *const menu_set_groups[];
+extern const uint16_t menu_set_groups[];     /* string ids: tr_id() (lang.h) */
 #define MENU_SET_N 16
 #define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
 #define SET_FUNC 1                      /* "Function": its list (P_FUNC) */
@@ -38,11 +40,11 @@ extern const char *const menu_set_groups[];
 
 /* MENU > DIGITAL: the digital modes, each its page (P_NONE: not here yet) */
 struct menu_digi {
-    const char *name, *what;
+    uint16_t name, what;                /* string ids: tr_id() (lang.h) */
     enum page page;
 };
 extern const struct menu_digi menu_digi_modes[];
-#define MENU_DIGI_N 11
+#define MENU_DIGI_N 17
 
 /* SET's group @group: the page or list it opens, P_NONE: none yet */
 enum page menu_nav_set_page(int group);
@@ -54,5 +56,26 @@ enum page menu_nav_back(enum page p);
 int menu_nav_back_row(enum page p);
 /* the page's name, as its title bar says ("SET", "CLOCK"); "none": P_NONE */
 const char *menu_nav_name(enum page p);
+/* 1: an input (@type an enum input_type, @id its enum dial or enum key)
+ * that is the radio screen's on every page, so menu_ui_input passes it
+ * on: the AF/RF-SQL knob, turned (volume, or RF GAIN / SQL, with the level
+ * bar over the page) or pushed (AF <-> RF GAIN / SQL), as on the main
+ * screen. No page uses that knob itself. */
+int menu_nav_radios(int type, int id);
+
+/* SET > Function > TX Band Plan, the transmit band plan's region
+ * (drivers/tx_guard.h), decided here with no LVGL so the host test can
+ * check it. The screen may narrow to Japan's plan; it widens back to the
+ * US plan only when tx_guard says it may from there (@may_us:
+ * tx_guard_region_may(TXG_REGION_US, 0)), which today it never does: that
+ * is the USB console's "tx region us". A J radio is held to Japan's.
+ *   @jp       Japan's plan now
+ *   @j_radio  a J radio (tx_guard_radio_jp)
+ * The row's value into *@value; what a touch does into *@touch: set the
+ * region and save it (MENU_REGION_TO_JP, _TO_US), or only show *@note
+ * (MENU_REGION_NOTE; 0 otherwise). Returns 1 when the row is greyed
+ * (locked). */
+enum { MENU_REGION_NOTE, MENU_REGION_TO_US, MENU_REGION_TO_JP };
+int menu_nav_region(int jp, int j_radio, int may_us, const char **value, int *touch, const char **note);
 
 #endif

@@ -4,6 +4,7 @@
 #define SETTINGS_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
 /* A new field goes at the end, with its default in settings.c */
 struct settings {
@@ -145,10 +146,79 @@ struct settings {
      * FT8 page closed (app/ft8_bg.h); 0 OFF, the default, as files before
      * it (312 bytes) read */
     uint8_t ft8_bg;
-    /* bytes 313..315: padding, named so files saved from now hold 0 there;
+    /* the transmit band plan's region (drivers/tx_guard.h TXG_REGION_*):
+     * 0 the US plan, the default; 1 Japan's ("tx region"). Byte 313 was
+     * named padding, 0 in every file that has it, and files before it
+     * (312 bytes) read 0: the US plan, as before. A J radio is held to
+     * Japan's plan whatever this says. */
+    uint8_t tx_region;
+    /* SET > Time Set > UTC Offset Mode: 1 Auto (GPS), the time zone and its
+     * DST from the GPS position (app/tz_clock.h); anything else Manual,
+     * utc_offset_q, the default. Byte 314 was named padding, 0 in every
+     * file that has it, and files before it (312 bytes) read 0: Manual, as
+     * before. Only the choice is kept: no position or zone. */
+    uint8_t utc_auto;
+    /* SET > Function > Mode Labels on Scope: 1 ON, the mode detector's
+     * guesses labelled on the band scope (app/autoid.h); 0 OFF, the
+     * default. Byte 315 was named padding, 0 in every file that has it,
+     * and files before it (312 bytes) read 0: OFF. The last free byte of
+     * the 316: fields added later go after it (the file grows, and older,
+     * shorter files read them as 0). */
+    uint8_t scope_labels;
+    /* SET > Function > SSB / CW Filter Shape: drivers/passband.h's
+     * PASSBAND_SOFT_SSB, PASSBAND_SOFT_CW bits set for SOFT; 0, the
+     * default, SHARP, as files before it (316 bytes) read and as the
+     * receive filter always was */
+    uint8_t rx_soft;
+    /* bytes 317..319: padding, named so files saved from now hold 0 there;
      * a field added later may use them */
-    uint8_t pad313[3];
+    uint8_t pad317[3];
+    /* the FILTER popup: the width each of FIL1..3 is set to, in LSB, USB,
+     * CW, CW-R, RTTY and AM (RADIO_LSB .. RADIO_AM, bytes 320..337): a
+     * drivers/filpreset.h preset's index + 1; 0, the default, the stock
+     * filter, as files before it (320 bytes) read. Not valid: 0. */
+    uint8_t fil_preset[6][3];
+    /* PBT: each mode's passband shift in LSB, USB, CW, CW-R, RTTY
+     * (RADIO_LSB .. RADIO_RTTY, bytes 338..342), in drivers/passband.h's
+     * PASSBAND_SHIFT_STEP (50 Hz), within +-PASSBAND_SHIFT_MAX; 0, the
+     * default, none, as files before it (320 bytes) read. Byte 343 (AM,
+     * which has no PBT) stays 0. Not valid: 0. */
+    int8_t pbt[6];
+    /* SET > Function > Transmit (drivers/tx_guard.h, app/tx_enable.h):
+     * TXG_ENABLE_ON (1) ON; anything else OFF, the default. Every file
+     * saved before it is shorter than 345 bytes, so the byte is not there
+     * and reads 0: OFF; so does a reset (no file, the defaults) */
+    uint8_t tx_enable;
+    /* SET > Function > Max TX Power, percent 1..100; 0 (files before it,
+     * a reset) or out of range: 1 %, TX_GUARD_MAX_POWER_DEFAULT */
+    uint8_t tx_max_pct;
+    /* bytes 346..347: padding, named so files saved from now hold 0 there */
+    uint8_t pad346[2];
+    /* SET > Function > FPGA, used at the next start (app/fpga_choice.h):
+     * FPGA_CHOICE_OURS (1) Open705's test design, FPGATEST.BIN; anything
+     * else Stock, the default, as every older file (344, 348 bytes) reads */
+    uint8_t fpga_choice;
+    /* the chip's own watchdog (drivers/wdt.h): 1 on, kicked by the
+     * program's watchdog interrupt; 0 off, the default. Every file saved
+     * before it is shorter than 350 bytes, so the byte is not there and
+     * reads 0: off; so does a reset. The console's "wdt" */
+    uint8_t hw_wdt;
+    /* SET > Function > Instant Replay (app/replay.h): the seconds of
+     * receive audio kept, 10, 20, 30 or 60; anything else OFF, the default.
+     * Byte 350 was named padding, saved as 0; files before it (350 bytes)
+     * do not have it: OFF */
+    uint8_t replay_len;
+    /* byte 351: padding, named so files saved from now hold 0 there */
+    uint8_t pad351;
 };
+
+/* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte
+ * 344); any other value (a damaged byte) leaves it off, so it cannot
+ * reset the radio into the stock firmware */
+static inline int settings_hw_wdt_on(const struct settings *s)
+{
+    return s->hw_wdt == 1;
+}
 
 /* the remote task, once the card is open: the newer good file, or the
  * defaults; counts this start */
@@ -173,7 +243,6 @@ void settings_info(void);               /* a line for "info" */
  * copy becomes the settings and is saved; from then on, until the program
  * starts again, changes are not taken (the running radio's would go over
  * it). 0 or an E_ code (E_NOFILE: no copy). */
-#define SETTINGS_COPY "SETBAK.BIN"
 int settings_copy_save(void);
 int settings_copy_load(void);
 int settings_held(void);                /* 1: the copy was loaded, used at the next start */

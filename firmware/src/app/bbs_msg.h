@@ -29,9 +29,9 @@
 #define BBS_MSG_H
 
 #include <stdint.h>
-#include "open705_bbs.h"
+#include "shackbox_bbs.h"
+#include "sd_paths.h"
 
-#define BBS_DIR       "BBS"             /* in \IC-705 */
 #define BBS_NAME_LEN  13                /* "MSG00042.TXT" and its NUL */
 #define BBS_FILE_MAX  2048              /* the longest file read or written */
 #define BBS_MSGS      24                /* messages kept in RAM (the newest) */
@@ -45,11 +45,11 @@ int bbs_msg_number(const char *name);
 
 /* @m as the file's text into @out (@size bytes): its length, or -1 if it
  * does not fit (nothing usable then) */
-int bbs_msg_format(char *out, int size, const o705_bbs_msg *m);
+int bbs_msg_format(char *out, int size, const sbx_bbs_msg *m);
 /* @n bytes of a file into @m (number 0: the caller sets it from the
  * name): 0, or -1 if it is not a message (no empty line after the header,
  * From or To missing) */
-int bbs_msg_parse(const char *in, int n, o705_bbs_msg *m);
+int bbs_msg_parse(const char *in, int n, sbx_bbs_msg *m);
 /* @src, NUL-ended or @max bytes, cleaned into @dst (@size bytes, NUL-ended):
  * printable ASCII kept, a tab a space, the rest dropped; @keep_cr keeps
  * CR (a line's end). Its length. */
@@ -57,10 +57,10 @@ int bbs_clean(char *dst, int size, const char *src, int max, int keep_cr);
 
 /* ------------------------------------------------------------ the mailbox */
 
-/* oldest first, as the library's store has them (o705_bbs_store_ops) */
+/* oldest first, as the library's store has them (sbx_bbs_store_ops) */
 struct bbs_box {
     int n;
-    o705_bbs_msg msg[BBS_MSGS];
+    sbx_bbs_msg msg[BBS_MSGS];
     uint8_t dirty[BBS_MSGS];            /* to be written to the card */
     uint16_t next;                      /* the number the next one added gets */
     int n_del;
@@ -73,10 +73,10 @@ void bbs_box_init(struct bbs_box *b);
 /* a message read from the card (its number set): in its place by number;
  * the box full, the oldest goes (or this one, if it is older). 0, or -1
  * (number 0, or the same number already in) */
-int bbs_box_put(struct bbs_box *b, const o705_bbs_msg *m);
+int bbs_box_put(struct bbs_box *b, const sbx_bbs_msg *m);
 /* a new message (the library's add, while ready): numbered, to be
  * written; its index, or -1 (not ready, full, numbers used up) */
-int bbs_box_add(struct bbs_box *b, o705_bbs_msg *m);
+int bbs_box_add(struct bbs_box *b, sbx_bbs_msg *m);
 /* message @i out (its file to go): 0, or -1 (bad index, or the deletions'
  * queue full: try again once the card has caught up) */
 int bbs_box_remove(struct bbs_box *b, int i);
@@ -85,7 +85,7 @@ int bbs_box_set_read(struct bbs_box *b, int i);
 int bbs_box_find(const struct bbs_box *b, uint16_t number);    /* its index, or -1 */
 /* the card's work: a message to write (copied, its mark cleared) or a
  * number to delete; 1 if there was one */
-int bbs_box_take_write(struct bbs_box *b, o705_bbs_msg *out);
+int bbs_box_take_write(struct bbs_box *b, sbx_bbs_msg *out);
 int bbs_box_take_delete(struct bbs_box *b, uint16_t *number);
 /* a write that failed: the message (if still there) marked again */
 void bbs_box_retry(struct bbs_box *b, uint16_t number);

@@ -565,6 +565,11 @@ the ARM tells the SHARC (`1A`). If ours does not configure or the SHARC
 does not start on it, stock's FPGA.BIN is tried at once: the radio always
 comes up. `fpga stock` still goes back to stock's while running; without
 FPGATEST.BIN on the card the radio starts on stock's as before.
+(2026-12-16, ShackBox: FPGATEST.BIN is now used only when SET > Function >
+FPGA says Open705 (test), at the next start; Stock is the default. On it,
+transmit is refused until the operator allows it on the screen, asked
+again at every start, until the harmonics and spurs checks of steps
+10-13 are done: `src/app/fpga_choice.h`, `drivers/tx_guard.h`.)
 
 ## 4. Afterwards: what we gain
 

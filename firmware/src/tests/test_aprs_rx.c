@@ -15,19 +15,19 @@ void radio_audio_use(int who, int on)
     audio_users = on ? audio_users | who : audio_users & ~who;
 }
 
-void o705_aprs_rx_start(void) {}
-void o705_aprs_rx_samples(const int16_t *x, int n) {}
-void o705_aprs_on_frame(o705_aprs_frame_cb cb) {}
-int o705_aprs_station_count(void) { return 0; }
-int o705_aprs_station_get(int i, o705_aprs_station *out) { return -1; }
-int o705_aprs_station_comment(int i, char *out, uint32_t cap) { return 0; }
-uint32_t o705_aprs_seconds(void) { return 0; }
-uint32_t o705_aprs_frames_ok(void) { return 0; }
-int o705_radar_set(int32_t own_lat_e6, int32_t own_lon_e6, uint32_t m_per_px, uint16_t w, uint16_t h,
+void sbx_aprs_rx_start(void) {}
+void sbx_aprs_rx_samples(const int16_t *x, int n) {}
+void sbx_aprs_on_frame(sbx_aprs_frame_cb cb) {}
+int sbx_aprs_station_count(void) { return 0; }
+int sbx_aprs_station_get(int i, sbx_aprs_station *out) { return -1; }
+int sbx_aprs_station_comment(int i, char *out, uint32_t cap) { return 0; }
+uint32_t sbx_aprs_seconds(void) { return 0; }
+uint32_t sbx_aprs_frames_ok(void) { return 0; }
+int sbx_radar_set(int32_t own_lat_e6, int32_t own_lon_e6, uint32_t m_per_px, uint16_t w, uint16_t h,
                    uint32_t fade_s, uint32_t expire_s) { return -1; }
-int o705_radar_items(uint32_t now, uint16_t min_dist, struct o705_radar_item *out, uint32_t cap) { return 0; }
-int o705_radar_rings(uint16_t min_gap_px, struct o705_radar_ring *out, uint32_t cap) { return 0; }
-int o705_radar_format_distance(uint32_t metres, char *out, uint32_t cap) { return 0; }
+int sbx_radar_items(uint32_t now, uint16_t min_dist, struct sbx_radar_item *out, uint32_t cap) { return 0; }
+int sbx_radar_rings(uint16_t min_gap_px, struct sbx_radar_ring *out, uint32_t cap) { return 0; }
+int sbx_radar_format_distance(uint32_t metres, char *out, uint32_t cap) { return 0; }
 
 static void bbs_poll(void)
 {

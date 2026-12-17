@@ -5,6 +5,18 @@
 #include "lib.h"
 #include "../drivers/tx_guard.c"
 
+/* The tests here were written for transmit allowed: each fresh start
+ * also turns SET > Function > Transmit ON and Max TX Power to 100 %, so
+ * the build's ceiling (TX_GUARD_POWER_MAX_PCT) is the one in force.
+ * test_tx_enable.c checks the switch OFF and the 1 % default themselves. */
+static void init_transmit_on(void)
+{
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    tx_guard_set_max_power(100);
+}
+#define tx_guard_init init_transmit_on
+
 #define MHZ(x) ((uint32_t)((x) * 1000000.0 + 0.5))
 
 static int ok(uint32_t hz, int mode)
@@ -1119,10 +1131,342 @@ static void console_words(void)
     CHECK(tx_guard_console_ok(0, 0));
 }
 
+/* Japan's amateur allocations the IC-705 covers, edge to edge, written out
+ * from the MIC's use classification (令和5年総務省告示第80号, last amended
+ * 令和7年7月17日 告示第259号; MIC chart main_content/001040318.pdf) and
+ * the JARL band plan in force from 2025-07-17 (bandplan20250717.pdf), not
+ * from the table under test. The two agree on every edge here. */
+static const struct { uint32_t lo, hi; } law_jp[] = {
+    { 1800000, 1875000 }, { 1907500, 1912500 },                         /* 1.9 MHz */
+    { 3500000, 3580000 }, { 3599000, 3612000 }, { 3662000, 3687000 },   /* 3.5 MHz */
+    { 3702000, 3716000 }, { 3745000, 3770000 }, { 3791000, 3805000 },   /* 3.8 MHz */
+    { 7000000, 7200000 }, { 10100000, 10150000 }, { 14000000, 14350000 },
+    { 18068000, 18168000 }, { 21000000, 21450000 }, { 24890000, 24990000 },
+    { 28000000, 29700000 }, { 50000000, 54000000 }, { 144000000, 146000000 },
+    { 430000000, 440000000 },
+};
+#define N_JP ((int)(sizeof law_jp / sizeof law_jp[0]))
+
+/* Japan's plan chosen: its edges, its gaps, and what only the US has */
+static void jp_edges(void)
+{
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_JP, 0), 0);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    CHECK_EQ(tx_guard_n_bands_jp, N_JP);
+    for (int i = 0; i < N_JP; i++) {
+        /* a keyed carrier (CW, +-1000 Hz): inside by its width, not 1 Hz more */
+        CHECK(ok(law_jp[i].lo + 1000, RADIO_CW));
+        CHECK(!ok(law_jp[i].lo + 999, RADIO_CW));
+        CHECK(ok(law_jp[i].hi - 1000, RADIO_CW));
+        CHECK(!ok(law_jp[i].hi - 999, RADIO_CW));
+        /* the allocation itself, and 1 Hz past each edge */
+        CHECK(tx_guard_band_of(law_jp[i].lo, law_jp[i].hi) >= 0);
+        CHECK_EQ(tx_guard_band_of(law_jp[i].lo - 1, law_jp[i].lo + 10), -1);
+        CHECK_EQ(tx_guard_band_of(law_jp[i].hi - 10, law_jp[i].hi + 1), -1);
+        /* the middle, in each transmitting mode whose emission fits */
+        for (int m = RADIO_LSB; m < RADIO_MODES; m++) {
+            int32_t lo, hi;
+            uint32_t mid = law_jp[i].lo / 2 + law_jp[i].hi / 2;
+
+            if (tx_guard_emission(m, 0, mid, &lo, &hi))
+                continue;
+            CHECK_EQ(ok(mid, m), mid - law_jp[i].lo >= (uint32_t)-lo && law_jp[i].hi - mid >= (uint32_t)hi);
+        }
+        /* a gap to the next segment is not inside anything */
+        if (i + 1 < N_JP && law_jp[i + 1].lo > law_jp[i].hi + 2000)
+            CHECK(!ok(law_jp[i].hi / 2 + law_jp[i + 1].lo / 2, RADIO_CW));
+    }
+    /* 1.9 MHz's 1907.5-1912.5 segment (5 kHz): CW, not SSB while the HF
+     * sideband is unchecked (both sides: 6 kHz) */
+    CHECK(ok(1910000, RADIO_CW));
+    CHECK(!ok(1910000, RADIO_USB));
+    CHECK_EQ(tx_guard_freq(1910000, RADIO_USB, 1), TXG_OUT_OF_BAND);
+    /* what the US plan has and Japan's does not */
+    CHECK(!ok(1950000, RADIO_CW));                  /* 160 m above 1875 kHz */
+    CHECK(!ok(1890000, RADIO_CW));                  /* between Japan's two 1.9 MHz parts */
+    CHECK(!ok(3590000, RADIO_CW));
+    CHECK(!ok(3640000, RADIO_CW));
+    CHECK(!ok(3695000, RADIO_CW));
+    CHECK(!ok(3730000, RADIO_CW));
+    CHECK(!ok(3780000, RADIO_CW));
+    CHECK(!ok(3900000, RADIO_USB));                 /* US 75 m phone */
+    CHECK(!ok(7250000, RADIO_LSB));                 /* US 40 m above 7.2 */
+    CHECK(!ok(MHZ(146.520), RADIO_FM));             /* US 2 m simplex */
+    CHECK(!ok(MHZ(147.000), RADIO_FM));
+    CHECK(!ok(MHZ(146.001), RADIO_CW));
+    CHECK(!ok(MHZ(445.000), RADIO_FM));             /* US 70 cm above 440 */
+    CHECK(!ok(MHZ(440.0005), RADIO_CW));
+    /* 4630 kHz: the emergency frequency, not an amateur allocation in
+     * the use classification: refused, as in the US plan */
+    CHECK_EQ(tx_guard_freq(4630000, RADIO_CW, 0), TXG_OUT_OF_BAND);
+    /* Japan's usual ones pass: calling and FT8 frequencies */
+    CHECK(ok(MHZ(145.000), RADIO_FM));
+    CHECK(ok(MHZ(433.000), RADIO_FM));
+    CHECK(ok(MHZ(438.500), RADIO_DV));
+    CHECK(ok(MHZ(51.000), RADIO_FM));
+    CHECK_EQ(tx_guard_freq(MHZ(7.041), RADIO_USB, 1), TXG_OK);
+    CHECK_EQ(tx_guard_freq(MHZ(50.313), RADIO_USB, 1), TXG_OK);
+    CHECK(ok(MHZ(145.995), RADIO_LSB));             /* V/UHF: LSB below the carrier */
+    CHECK(!ok(MHZ(145.998), RADIO_USB));
+    /* the same in tx_guard_may_key, the radio task's question */
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_JP, 0), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.520), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(145.000), RADIO_FM, 0), TXG_OK);
+    tx_guard_init();
+}
+
+static void regions(void)
+{
+    tx_guard_init();
+    /* power-on: the US plan, as before regions; an E radio unchanged */
+    CHECK_EQ(tx_guard_region(), TXG_REGION_US);
+    CHECK(!tx_guard_radio_jp());
+    CHECK(ok(MHZ(146.520), RADIO_FM));
+    CHECK(!strcmp(tx_guard_region_name(TXG_REGION_US), "us"));
+    CHECK(!strcmp(tx_guard_region_name(TXG_REGION_JP), "jp"));
+    CHECK(!strcmp(tx_guard_region_name(TXG_REGION_N), "?"));
+    CHECK(!strcmp(tx_guard_region_name(-1), "?"));
+    /* asking changes nothing; the answer is what setting would get */
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_JP, 0), 0);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 0), 0);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_US);
+    /* narrowing to Japan's plan: from any link */
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_JP, 0), 0);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    CHECK(!ok(MHZ(146.520), RADIO_FM));
+    /* widening back: the USB console only, as anything that unlocks */
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 0), -1);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 1), 0);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_JP, 0), 0);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 0), -1);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), 0);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_US);
+    CHECK(ok(MHZ(146.520), RADIO_FM));
+    /* no such region: refused, the plan as it was */
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_N, 1), -1);
+    CHECK_EQ(tx_guard_set_region(-1, 1), -1);
+    CHECK_EQ(tx_guard_set_region(99, 1), -1);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_N, 1), -1);
+    CHECK_EQ(tx_guard_region_may(-1, 1), -1);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_US);
+    /* the US plan's edges, every one, after a trip to Japan's and back */
+    tx_guard_set_region(TXG_REGION_JP, 1);
+    tx_guard_set_region(TXG_REGION_US, 1);
+    edges();
+    /* the console's "region" word: any link (the widening is held here) */
+    CHECK(tx_guard_console_ok("region", 0));
+    /* A Japanese (J) radio: JP and nothing else until power-off, whoever
+     * asks; for the radio's own detection (none yet) to call at start */
+    tx_guard_set_radio_jp();
+    CHECK(tx_guard_radio_jp());
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), -1);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 1), -1);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 0), -1);
+    CHECK_EQ(tx_guard_region_may(TXG_REGION_JP, 0), 0);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_JP, 1), 0);
+    CHECK(!ok(MHZ(146.520), RADIO_FM));
+    CHECK(!ok(MHZ(7.250), RADIO_CW));
+    /* the tests' fresh start is power-on: TX_GUARD_RADIO_JP 0 here */
+    CHECK(!TX_GUARD_RADIO_JP);
+    tx_guard_init();
+    CHECK(!tx_guard_radio_jp());
+    CHECK_EQ(tx_guard_region(), TXG_REGION_US);
+}
+
+/* every source on a frequency each plan allows, in a mode that transmits:
+ * how many were refused for the region hold */
+static int held_everywhere(void)
+{
+    static const struct { uint32_t hz; int mode; } where[] = {
+        { 7100000, RADIO_CW }, { 14074000, RADIO_USB }, { 50300000, RADIO_USB },
+        { 145000000, RADIO_FM }, { 435000000, RADIO_FM },
+    };
+    int n = 0;
+
+    for (int s = -1; s <= TXG_SRC_N; s++)       /* an unknown source each side too */
+        for (int i = 0; i < (int)(sizeof where / sizeof where[0]); i++) {
+            n += tx_guard_may_key(s, where[i].hz, where[i].mode, 0) == TXG_REGION;
+            n += tx_guard_may_key(s, where[i].hz, where[i].mode, 1) == TXG_REGION;
+        }
+    return n;
+}
+
+#define HELD_ALL ((TXG_SRC_N + 2) * 5 * 2)
+
+/* the region hold (app/radio_region.c sets it): every keying refused */
+static void region_hold(void)
+{
+    char t[64];
+
+    tx_guard_init();
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_NONE);   /* power-on: none (the app sets it) */
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(held_everywhere(), 0);
+    /* waiting for the region: everything refused, the note says why */
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_hold(TXG_HOLD_WAIT);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_WAIT);
+    while (tx_guard_note(t, sizeof t))
+        ;
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_REGION);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\nradio region not known");
+    CHECK_EQ(held_everywhere(), HELD_ALL);
+    /* the PTT lock on as well: still the hold's answer, the stronger */
+    tx_guard_set_ptt_lock(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_REGION);
+    tx_guard_set_ptt_lock(0);
+    /* known: released, transmit as before */
+    tx_guard_hold(TXG_HOLD_NONE);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_NONE);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    /* not told: stuck until power-off, whatever asks */
+    tx_guard_hold(TXG_HOLD_WAIT);
+    tx_guard_hold(TXG_HOLD_STUCK);
+    tx_guard_hold(TXG_HOLD_NONE);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_STUCK);
+    tx_guard_hold(TXG_HOLD_WAIT);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_STUCK);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_STUCK);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), 0);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_JP, 1), 0);
+    CHECK_EQ(held_everywhere(), HELD_ALL);
+    CHECK(tx_guard_latched() == TXG_OK);        /* not a latch: "tx clear" has nothing to do */
+    /* a hold not known: the stuck one */
+    tx_guard_init();
+    tx_guard_hold(7);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_STUCK);
+    tx_guard_hold(TXG_HOLD_NONE);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_STUCK);
+    tx_guard_init();
+    tx_guard_hold(-1);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_STUCK);
+    /* the next power-on: none */
+    tx_guard_init();
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_NONE);
+    CHECK_STR(tx_guard_why_text(TXG_REGION), "radio region not known");
+}
+
+/* every source, as held_everywhere: how many were refused for @why */
+static int refused_everywhere(int why)
+{
+    static const struct { uint32_t hz; int mode; } where[] = {
+        { 7100000, RADIO_CW }, { 14074000, RADIO_USB }, { 50300000, RADIO_USB },
+        { 145000000, RADIO_FM }, { 435000000, RADIO_FM },
+    };
+    int n = 0;
+
+    for (int s = -1; s <= TXG_SRC_N; s++)
+        for (int i = 0; i < (int)(sizeof where / sizeof where[0]); i++) {
+            n += tx_guard_may_key(s, where[i].hz, where[i].mode, 0) == why;
+            n += tx_guard_may_key(s, where[i].hz, where[i].mode, 1) == why;
+        }
+    return n;
+}
+
+/* Open705's test FPGA (app/fpga_choice.h): every keying refused while the
+ * radio runs on it, until the operator allows it; asked again at every
+ * start and every time the radio goes onto it */
+static void test_fpga_hold(void)
+{
+    char t[64];
+
+    /* power-on: stock's, nothing refused for it */
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_STOCK);
+    CHECK_EQ(refused_everywhere(TXG_TEST_FPGA), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    /* nothing to allow on stock's */
+    CHECK_EQ(tx_guard_test_fpga_allow(1), -1);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_STOCK);
+    tx_guard_test_fpga(0);              /* main.c: started on stock's */
+    CHECK_EQ(refused_everywhere(TXG_TEST_FPGA), 0);
+
+    /* started on ours: everything refused, the note says why */
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    while (tx_guard_note(t, sizeof t))
+        ;
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_TEST_FPGA);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\ntest FPGA, not allowed yet");
+    CHECK_EQ(refused_everywhere(TXG_TEST_FPGA), HELD_ALL);
+    /* not a latch: "tx clear" and TX Protection leave it */
+    CHECK(tx_guard_latched() == TXG_OK);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    CHECK_EQ(refused_everywhere(TXG_TEST_FPGA), HELD_ALL);
+    /* the PTT lock on too: still refused (either way nothing keys) */
+    tx_guard_set_ptt_lock(1);
+    CHECK(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0) != TXG_OK);
+    tx_guard_set_ptt_lock(0);
+    /* the region hold is still the stronger answer */
+    tx_guard_hold(TXG_HOLD_WAIT);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_REGION);
+    tx_guard_hold(TXG_HOLD_NONE);
+    /* not with the PTT held */
+    tx_guard_ptt(1);
+    CHECK_EQ(tx_guard_test_fpga_allow(1), -1);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    tx_guard_ptt(0);
+
+    /* the operator allows it: the other safeguards still hold */
+    CHECK_EQ(tx_guard_test_fpga_allow(1), 0);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_ALLOWED);
+    CHECK_EQ(refused_everywhere(TXG_TEST_FPGA), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(152.0), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    tx_guard_set_ptt_lock(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_PTT_LOCK);
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_power(100), TX_GUARD_POWER_MAX_PCT);     /* the ceiling as before */
+    /* and refuses again */
+    CHECK_EQ(tx_guard_test_fpga_allow(0), 0);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_TEST_FPGA);
+
+    /* allowed, then onto it again ("fpga sharc"): asked again */
+    CHECK_EQ(tx_guard_test_fpga_allow(1), 0);
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    /* allowed, back to stock's ("fpga stock") and onto ours: asked again */
+    CHECK_EQ(tx_guard_test_fpga_allow(1), 0);
+    tx_guard_test_fpga(0);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_STOCK);
+    CHECK_EQ(refused_everywhere(TXG_TEST_FPGA), 0);
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+
+    /* allowed, then the next start (tx_guard_init is power-on; main.c
+     * says ours again): refused */
+    CHECK_EQ(tx_guard_test_fpga_allow(1), 0);
+    tx_guard_init();
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_STOCK);
+    tx_guard_set_ptt_lock(0);
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+    CHECK_EQ(refused_everywhere(TXG_TEST_FPGA), HELD_ALL);
+    CHECK_STR(tx_guard_why_text(TXG_TEST_FPGA), "test FPGA, not allowed yet");
+    tx_guard_init();
+}
+
 int main(void)
 {
     console_words();
+    region_hold();
+    test_fpga_hold();
     edges();
+    jp_edges();
+    regions();
     sidebands();
     modes();
     not_amateur();

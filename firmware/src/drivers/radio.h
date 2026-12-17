@@ -125,7 +125,17 @@ extern volatile int radio_want_audio;
 #define RADIO_AUDIO_HELL 256            /* Hellschreiber receive (app/hell_rx.c) */
 #define RADIO_AUDIO_HOME 512            /* MENU > DIGITAL > HOME, DTMF heard (app/home.c) */
 #define RADIO_AUDIO_WSPR 1024           /* WSPR receive (app/wspr_rx.c) */
+#define RADIO_AUDIO_AUTOID 2048         /* the scope's mode labels (app/autoid_rx.c) */
+#define RADIO_AUDIO_PSK 4096            /* PSK31/PSK63 receive (app/dig_rx.c) */
+#define RADIO_AUDIO_NAVTEX 8192         /* NAVTEX receive (app/dig_rx.c) */
+#define RADIO_AUDIO_REPLAY 16384        /* instant replay's store, while ON (app/replay.c) */
 void radio_audio_use(int who, int on);
+/* Instant replay (app/replay.h): 1 has the DSP play the ARM's sound
+ * (drivers/play_tx.h) in place of the receive audio, on the speaker or
+ * the headset at the AF gain; 0 the receive audio again (as at the start).
+ * Never while transmitting (the DSP checks too). The 6F word
+ * (src/dsp/replay.h). The radio task (radio_poll's). */
+void radio_replay_audio(int on);
 /* every 10 ms or so: the requests above, the DSP's status words (the
  * S-meter), the squelch */
 void radio_poll(void);
@@ -283,12 +293,34 @@ extern volatile int radio_tx_swr;
  * the passband again. radio_passband: the 20/21 word last sent (0 none),
  * for reading back what the DSP has. */
 extern volatile int radio_ssb_hpf, radio_ssb_lpf;
+/* PBT: each mode's passband shift, Hz (passband.h passband_shift_word; 0
+ * none; not kept over a restart), used in SSB, CW and RTTY. The filter
+ * shape (passband.h PASSBAND_SOFT_SSB, _CW bits: SOFT), sent to our SHARC
+ * program only (word 70; stock's has none). Set either, then
+ * radio_want_passband = 1. */
+extern volatile int radio_pbt[RADIO_MODES];
+extern volatile int radio_rx_soft;
+/* the shift and shape @mode takes: 0 / PASSBAND_SHARP where it has none */
+int radio_pbt_ok(int mode);
+int radio_shape_of(int mode);
+/* The FILTER popup's presets: each FIL1..3's width in LSB .. AM
+ * (filpreset.h FILP_MODES), the preset's index + 1, 0 the stock filter
+ * (settings.h fil_preset). Set, then radio_want_filter to the filter. */
+extern volatile uint8_t radio_fil_preset[6][3];
+/* @mode's filter @f's word (20 / 21) before the HPF / LPF and PBT: the
+ * preset it is set to, or stock's; 0 none */
+uint32_t radio_filter_word(int mode, int f);
 extern volatile int radio_want_passband;
 extern uint32_t radio_passband;
 /* the passband radio_passband gives, in radio frequency: Hz from the
  * station's displayed frequency, *@lo < *@hi (passband_rf), for the
  * scope; 0 when there is none (not receiving, WFM) */
 int radio_rx_passband(int *lo, int *hi);
+/* how the receiver turns RF into audio now, as radio_rx_passband has it
+ * (passband_rf): *@carrier AM / FM (the audio demodulated, not an
+ * offset), *@lower the lower side (LSB, RTTY), *@bfo the carrier's offset
+ * from the display, Hz (CW 600, RTTY 2125). 1; 0 when not receiving */
+int radio_rx_side(int *carrier, int *lower, int *bfo);
 /* SSB's TX bandwidth, passband.h's PASSBAND_TBW_WIDE / MID / NAR (default
  * MID), sent in the 22 word with the mode; set it, then
  * radio_want_passband = 1 to send it now (in USB / LSB). Our SHARC

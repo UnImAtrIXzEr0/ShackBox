@@ -36,6 +36,8 @@
        txsrc.c  the transmit source 4: the ARM's sound, faded
        fcal.c   the carrier's IQ for the ARM's reference calibration
        rds.c    WFM's RDS subcarrier to baseband for the ARM (src/modes/rds.c)
+       replay.c instant replay: the ARM's sound in place of the receive
+                audio (the 6F word)
 
    g21k's C: int and float are 32 bits, C89 (declarations first). */
 
@@ -50,6 +52,8 @@
 #include "fcal.h"
 #include "txsrc.h"
 #include "rds.h"
+#include "filt.h"
+#include "replay.h"
 
 /* Read by tools/sharc/test_dsp_boot.py through the build's symbol dump:
    keep their names. */
@@ -68,7 +72,7 @@ volatile int frame_max;         /* the most cycles a machine took a frame */
 volatile int resyncs;           /* times the loop jumped to the newest input */
 
 static const struct rx_machine *rx = &rx_wfm;   /* the machine running */
-static struct rx_setup setup = { RX_WFM, 0.0f, 0.0f, 0.0f, 0.0f };
+static struct rx_setup setup = { RX_WFM, 0.0f, 0.0f, 0.0f, 0.0f, LP_SHARP };
 static int setup_changed = 1;   /* the machine to pick and reset */
 static int squelch_open = 1;    /* the 01 word's bit 11 */
 static float speaker_gain;      /* 0 (off) until the ARM's AF word */
@@ -154,7 +158,9 @@ static void set(float *field, float v)
      21 0c cc ww   a narrow one: centre ccc in 0.625 Hz, width ww in
                    50 Hz; with ccc = 0 FM's, (ww - 9) in 500 Hz wide
      11 00 bb bb   the BFO: CW pitch, RTTY mark, Hz
-     23 00 RR AA   AA the AGC (agc_seconds); RR the RF gain (rf.c) */
+     23 00 RR AA   AA the AGC (agc_seconds); RR the RF gain (rf.c)
+     70 00 00 0s   ours: the low-pass's shape, s filt.h's LP_SHARP (0, as
+                   at the start) or LP_SOFT (1), in SSB, CW, RTTY and AM */
 static void receiver_word(int w)
 {
   int top = (w >> 24) & 0xFF;
@@ -181,6 +187,15 @@ static void receiver_word(int w)
     set(&setup.hi, centre + 0.5f * width);
   } else if (top == 0x11) {
     set(&setup.bfo, (float)(w & 0xFFFF));
+  } else if (top == 0x70) {
+    int shape = w & 0xFF;
+
+    if (shape >= LP_SHAPES)
+      shape = LP_SHARP;
+    if (shape != setup.shape) {
+      setup.shape = shape;
+      setup_changed = 1;
+    }
   } else if (top == 0x23) {
     int a = w & 0xFF;
 
@@ -349,6 +364,8 @@ static void command(int w)
     rf_dac3(w);                 /* ours, debugging: three bytes to the DAC (rf.h) */
   else if (top == 0x6B)
     rf_read(w);                 /* ours, debugging: a register read back (rf.h) */
+  else if (top == 0x6F)
+    replay_word(w);             /* ours: instant replay (replay.h) */
   else if (top == 0x00) {
     transmitting = (w >> 23) & 1;
     rf_txrx(w);
@@ -550,6 +567,9 @@ int main(void)
     if (!squelch_open)
       a = 0.0f;
     link_audio(a);              /* the web page's (armlink.h) */
+    /* instant replay: the ARM's sound to the speaker instead (replay.h);
+       after link_audio, so the receive audio is still kept meanwhile */
+    a = replay_out(a, transmitting, play_dbg[1]);
 
     /* both slots the same (mono): the USB codec plays the right one, the
        speaker codec the left */

@@ -30,14 +30,16 @@
 #include "voc_cmd.h"
 #include "hotspot.h"
 #include "radio.h"
+#include "radio_region.h"
 #include "radio_ui.h"
 #include "refcal.h"
 #include "watchdog.h"
 #include "ft8_tx.h"
+#include "autoid_rx.h"
 #include "wifi.h"
+#include "replay.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
-
-#define LAYOUT_FILE "LAYOUT.JSN"
+#include "sd_paths.h"
 
 volatile int ui_request;
 volatile int ui_layout_state;
@@ -336,8 +338,97 @@ static int cmd_smeter(int argc, char **argv)
     return CMD_OK;
 }
 
+/* "autoid": the mode detector behind the scope's mode labels (autoid_rx.h) */
+static int cmd_autoid(int argc, char **argv)
+{
+    static const char *const run[] = { "run", "off", "hidden (a page over the scope)", "not in this mode",
+                                       "paused (FT8, FT4 or WSPR has the work area)" };
+    struct autoid_rx_status s;
+
+    (void)argv;
+    if (argc)
+        return CMD_USAGE;
+    autoid_rx_status(&s);
+    say("task %s%s, told %s, %s the work area\n", s.task ? "on" : "off", s.no_mem ? " (no heap for it)" : "",
+        s.run >= 0 && s.run < (int)(sizeof run / sizeof run[0]) ? run[s.run] : "?", s.held ? "holds" : "does not hold");
+    say("%lu answers; the last: code %d, confidence %d, %d Hz, shift %d, on %lu Hz in mode %d\n",
+        (unsigned long)s.windows, s.code, s.confidence, s.freq_hz, s.shift_hz, (unsigned long)s.dial_hz, s.mode);
+    say("analysis of six seconds: last %lu us, slowest %lu us; %lu samples lost; %lu bytes of stack never used\n",
+        (unsigned long)s.last_us, (unsigned long)s.worst_us, (unsigned long)s.lost, (unsigned long)s.stack_free);
+    return CMD_OK;
+}
+
+/* "region": E or J, what it was told from, and tx_guard's state (radio_region.h).
+ * Reads only; nothing private (the serial number is never read). */
+static int cmd_region(int argc, char **argv)
+{
+    char t[400];
+
+    (void)argv;
+    if (argc)
+        return CMD_USAGE;
+    radio_region_report(t, sizeof t);
+    for (char *p = t, *e; *p; p = e) {        /* a line at a time: say() takes 160 */
+        char c;
+
+        e = strchr(p, '\n');
+        e = e ? e + 1 : p + strlen(p);
+        c = *e;
+        *e = 0;
+        say("%s", p);
+        *e = c;
+    }
+    return CMD_OK;
+}
+
+/* "filter": the receive filter, its presets, shape and PBT (radio_ui.h) */
+static int cmd_filter(int argc, char **argv)
+{
+    char t[96];
+
+    (void)argv;
+    if (argc)
+        return CMD_USAGE;
+    radio_ui_filter_text(t, sizeof t);
+    say("%s\n", t);
+    return CMD_OK;
+}
+
 /* "rds [clear]": WFM's RDS (modes/rds.c), what the station sends and how
  * the decoder does */
+/* instant replay (replay.h): play, stop, save as the SPEECH key does; its state */
+static int cmd_replay(int argc, char **argv)
+{
+    struct replay_status s;
+
+    if (argc > 1)
+        return CMD_USAGE;
+    if (argc == 1) {
+        if (same_text(argv[0], "play"))
+            replay_play();
+        else if (same_text(argv[0], "stop"))
+            replay_stop();
+        else if (same_text(argv[0], "save"))
+            replay_save();
+        else
+            return CMD_USAGE;
+    }
+    replay_status(&s);
+    if (s.seconds)
+        say("ON, %d s kept: %lu bytes of the heap; %lu ms heard\n", s.seconds, (unsigned long)s.bytes,
+            (unsigned long)s.heard_ms);
+    else if (s.refused)
+        say("refused: no room for %d s\n", s.refused);
+    else
+        say("OFF\n");
+    if (s.state == REPLAY_PLAYING)
+        say("playing: %lu of %lu ms\n", (unsigned long)s.play_ms, (unsigned long)s.play_total_ms);
+    if (s.saving)
+        say("saving\n");
+    say("%s\n", s.note[0] ? s.note : "-");
+    return CMD_OK;
+}
+
 static int cmd_rds(int argc, char **argv)
 {
     if (argc == 1 && same_text(argv[0], "clear")) {
@@ -428,21 +519,30 @@ const struct remote_command ui_commands[] = {
       "the screen; made-up scope data; the layout file; the MENU page open; inputs as if from the panel", cmd_ui },
     { "call", "[show OFF|LINE|CARD]", 0, "the digital voice call now, or the last (drivers/call_rx.c); how it shows", cmd_call },
     { "refcal", "[start|stop|meas]", 0, "the reference's calibration; meas: a carrier near here, measured (refcal.c)", cmd_refcal },
+    { "region", "", 0, "E (export) or J (Japan) radio: the sub-CPU's version, the EEPROM tag, the destination code, the transmit lock (radio_region.c)", cmd_region },
     { "smeter", "", 0, "the S-meter: the DSP's field, stock's S value, dB over S9 (radio.c)", cmd_smeter },
+    { "autoid", "", 0, "the mode detector behind the scope's mode labels: its state, last answer, time and stack (autoid_rx.c)", cmd_autoid },
+    { "filter", "", 0, "the receive filter: FIL1..3's widths (* a FILTER popup preset), the shape, PBT, what the settings keep (radio_ui.c)", cmd_filter },
     { "rds", "[clear]", 0, "WFM's RDS: the station's PI, PTY, PS name, radio text, time; the decoder's state (modes/rds.c)", cmd_rds },
     { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save (wifi/wifi.c)", cmd_wifi },
     { "ids", "[ID]", 0, "the ID database, " IDS_FILE ", or an ID in it (ids.c)", cmd_ids },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
+    { "replay", "[play|stop|save]", 0, "instant replay (SET > Function, the SPEECH key): play, stop or save the last seconds heard; its state (replay.c)", cmd_replay },
     { "hotspot", "", 0, "the receive-only D-STAR hotspot (MENU > DV GW): the link, the calls, its stack and the heap (hotspot.c)", cmd_hotspot },
     { "voc", "bench [N]|rx [clear]|frames [FIRST [N]]|play on|off|test|link [clear]", 1, "the vocoders on the ARM (all of them): bench, the frames received, the sound to the DSP, self-tests; the modes on the ARM (link) (voc_cmd.c)", cmd_voc },
 };
 const int ui_n_commands = sizeof ui_commands / sizeof ui_commands[0];
 
-void ui_cmd_started(void)
+void ui_cmd_started(int rebuild)
 {
     int r = ask_file(LAYOUT_FILE);
 
     if (r && r != E_NOFILE)
         LOGW("layout: %s: %s", LAYOUT_FILE, error_name(r));
+    if (r && rebuild) {                 /* the built-in layout, built again */
+        ui_layout_text[0] = 0;
+        __asm__ volatile("" ::: "memory");
+        ui_layout_state = UI_LAYOUT_WANTED;
+    }
 }

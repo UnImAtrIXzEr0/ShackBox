@@ -87,15 +87,18 @@ ICOM_SHA256 = {
 
 # the user's own files on a card: never packed, whatever folder they come from.
 # EEPROM backups (c/open705/eebackup.c: EEPR705/706.BIN, EEPROM.TXT,
-# EECHECK.TXT, dated A/B<YYMMDD>.BIN), settings, Wi-Fi password, logs,
-# contacts, recordings and pictures (README, "How it starts"). Matched on
+# EECHECK.TXT, dated A/B<YYMMDD>.BIN), settings, Wi-Fi password, logs (the
+# card log LOG.TXT, LOG1-3.TXT, src/lib/log_card.h),
+# contacts, recordings, pictures and NAVTEX messages (README, "How it starts"). Matched on
 # the upper-case path.
 PRIVATE_NAMES = [
     r"EEPR70[56]\.BIN", r"EEPROM\.TXT", r"EECHECK\.TXT", r"[AB]\d{6}\.BIN", r"SETTINGS\.(BIN|BAK)",
-    r"SETBAK\.BIN", r"WIFI\.TXT", r".*\.LOG", r".*\.ADIF?", r"CALLLOG\.BIN",
-    r"(MEMORY|MPAD|DTMF|RPT|HOME)\.CSV",
+    r"SETBAK\.BIN", r"WIFI\.TXT", r".*\.LOG", r"LOG\d?\.TXT", r".*\.ADIF?", r"CALLLOG\.BIN",
+    r"(MEMORY|MPAD|DTMF|RPT|HOME|CHIRP)\.CSV",
 ]
-PRIVATE_DIRS = {"DMM", "REC", "BBS", "SSTV", "PICTURE", "LOG", "LOGS"}
+# SAT: the satellites the operator follows (TLE.TXT, SATS.TXT); RECORD: \SHACKBOX\RECORD,
+# where recordings go now (docs/SD_LAYOUT.md); the other new folders have the old names
+PRIVATE_DIRS = {"DMM", "REC", "RECORD", "BBS", "SSTV", "NAVTEX", "POTA", "FOX", "PICTURE", "LOG", "LOGS", "SAT"}
 
 VERSION = re.compile(r"\d+\.\d+\.\d+([-+.][0-9A-Za-z.]+)?")
 ZIP_TIME = (2026, 1, 1, 0, 0, 0)        # fixed, so the same inputs make the same archive

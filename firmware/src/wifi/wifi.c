@@ -280,14 +280,18 @@ static void start(void)
     set_state(WIFI_STARTING);
     for (int tries = 0;; tries++) {
         nwp_power(1);
-        role = sl_Start(0, 0, 0);
+        role = nwp_start(NWP_START_MS); /* bounded: a silent module is an error, not a hang */
         if (role >= 0)
             break;
         sl_Stop(0);                     /* the driver's state too: else "already started" */
         nwp_power(0);
         if (tries == 2) {
             set_state(WIFI_FAILED);
-            say_msg("the module did not start (%d)", role);
+            if (role == NWP_START_TIMEOUT)
+                say_msg("the module does not answer: Wi-Fi off (wifi on: try again)");
+            else
+                say_msg("the module did not start (%d)", role);
+            LOGE("Wi-Fi: the module did not start (%d); off", role);
             return;
         }
         /* off too short a time before (see stop): off a while, again. A
@@ -571,6 +575,7 @@ void wifi_set_network(const char *ssid, const char *pass)
     taskENTER_CRITICAL();
     format(cfg.ssid, sizeof cfg.ssid, "%s", ssid ? ssid : "");
     format(cfg.pass, sizeof cfg.pass, "%s", pass ? pass : "");
+    log_secret(0, cfg.pass);            /* never into the log (log.h) */
     file_dirty = 1;
     connect_asked = 1;
     changed();
@@ -601,6 +606,7 @@ void wifi_set_console(int on, const char *pass)
     cfg.console = !!on;
     if (pass)
         format(cfg.console_pass, sizeof cfg.console_pass, "%s", pass);
+    log_secret(1, cfg.console_pass);    /* never into the log (log.h) */
     file_dirty = 1;
     changed();
     taskEXIT_CRITICAL();
@@ -710,6 +716,8 @@ void wifi_file_load(void)
     memcpy(cfg.pass, pass, sizeof pass);
     cfg.console = console;
     memcpy(cfg.console_pass, cpass, sizeof cpass);
+    log_secret(0, cfg.pass);            /* never into the log (log.h) */
+    log_secret(1, cfg.console_pass);
     memcpy(cfg.name, name, sizeof name);
     cfg.power_save = power_save;
     st.have_pass = pass[0] != 0;
@@ -740,7 +748,7 @@ void wifi_file_poll(void)
                cfg.console ? "ON" : "OFF", cfg.console_pass, cfg.name,
                cfg.power_save ? "ON" : "OFF");
     taskEXIT_CRITICAL();
-    if ((r = fat_write(ic705_dir, WIFI_FILE, text, n, FILE_DATE, 0)))
+    if ((r = fat_done(fat_write(ic705_dir, WIFI_FILE, text, n, FILE_DATE, 0))))
         LOGW("%s not saved: %s", WIFI_FILE, error_name(r));
 }
 

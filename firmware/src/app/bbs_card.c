@@ -3,6 +3,7 @@
 #include "errors.h"
 #include "lib.h"
 #include "fat.h"
+#include "sd_paths.h"
 
 #define DATE 0x5B87                     /* 2025-12-07: no clock (as memory.c, mpad.c) */
 
@@ -19,6 +20,9 @@ static void each(const char *name, uint32_t size, int is_dir, void *ctx)
 
     if (v < 0)
         return;
+    for (int i = 0; i < s->n; i++)
+        if (s->num[i] == v)
+            return;                     /* in both folders: once */
     if (s->n < BBS_SCAN) {
         s->num[s->n++] = (uint16_t)v;
         return;
@@ -30,8 +34,8 @@ static void each(const char *name, uint32_t size, int is_dir, void *ctx)
         s->num[low] = (uint16_t)v;
 }
 
-int bbs_card_load(uint32_t ic705, uint8_t *buf, o705_bbs_msg *tmp,
-                  void (*put)(const o705_bbs_msg *m, void *ctx), void *ctx, int *bad)
+int bbs_card_load(uint32_t ic705, uint8_t *buf, sbx_bbs_msg *tmp,
+                  void (*put)(const sbx_bbs_msg *m, void *ctx), void *ctx, int *bad)
 {
     struct scan s;
     uint32_t dir, cluster, size;
@@ -41,11 +45,9 @@ int bbs_card_load(uint32_t ic705, uint8_t *buf, o705_bbs_msg *tmp,
         *bad = 0;
     if (!ic705)
         return E_NOCARD;
-    if (fat_find_in(ic705, BBS_DIR, 1, &dir, &size))
-        return 0;                       /* no folder yet: no mail */
     s.n = 0;
-    if ((r = fat_dir(dir, each, &s)))
-        return r;
+    if ((r = sdp_each(SDP_BBS, each, &s)))  /* \SHACKBOX\BBS, then \IC-705\BBS */
+        return r == E_NOFILE ? 0 : r;   /* no folder yet: no mail */
     for (int i = 1; i < s.n; i++)       /* lowest first */
         for (int j = i; j > 0 && s.num[j - 1] > s.num[j]; j--) {
             uint16_t t = s.num[j];
@@ -57,7 +59,7 @@ int bbs_card_load(uint32_t ic705, uint8_t *buf, o705_bbs_msg *tmp,
         char name[BBS_NAME_LEN];
 
         bbs_msg_name(s.num[i], name);
-        if (fat_find_in(dir, name, 0, &cluster, &size) || !size || size > BBS_FILE_MAX ||
+        if (sdp_find(SDP_BBS, name, &dir, &cluster, &size) || !size || size > BBS_FILE_MAX ||
             fat_load(cluster, size, buf, BBS_FILE_MAX) ||
             bbs_msg_parse((const char *)buf, (int)size, tmp)) {
             skipped++;
@@ -72,10 +74,10 @@ int bbs_card_load(uint32_t ic705, uint8_t *buf, o705_bbs_msg *tmp,
     return read;
 }
 
-int bbs_card_write(uint32_t ic705, const o705_bbs_msg *m, uint8_t *buf)
+int bbs_card_write(uint32_t ic705, const sbx_bbs_msg *m, uint8_t *buf)
 {
     char name[BBS_NAME_LEN];
-    uint32_t dir;
+    uint32_t dir, cluster, size;
     int n, r;
 
     if (!ic705)
@@ -85,21 +87,28 @@ int bbs_card_write(uint32_t ic705, const o705_bbs_msg *m, uint8_t *buf)
     n = bbs_msg_format((char *)buf, BBS_FILE_MAX, m);
     if (n < 0)
         return E_TOOBIG;
-    if ((r = fat_mkdir(ic705, BBS_DIR, DATE, 0, &dir)))
+    if (sdp_find(SDP_BBS, name, &dir, &cluster, &size) &&    /* where it is, else where new ones go */
+        (r = sdp_write_dir(SDP_BBS, DATE, 0, &dir)))
         return r;
-    return fat_write(dir, name, buf, (uint32_t)n, DATE, 0);
+    return fat_done(fat_write(dir, name, buf, (uint32_t)n, DATE, 0));
 }
 
 int bbs_card_delete(uint32_t ic705, uint16_t number)
 {
     char name[BBS_NAME_LEN];
-    uint32_t dir, size;
+    uint32_t dir, cluster, size;
     int r;
 
     if (!ic705)
         return E_NOCARD;
-    if (bbs_msg_name(number, name) || fat_find_in(ic705, BBS_DIR, 1, &dir, &size))
-        return 0;                       /* no folder: no file */
-    r = fat_delete(dir, name);
-    return r == E_NOFILE ? 0 : r;
+    if (bbs_msg_name(number, name))
+        return 0;
+    for (int k = 0; k < 2; k++) {       /* the new folder's, then an old one left */
+        if (sdp_find(SDP_BBS, name, &dir, &cluster, &size))
+            return 0;                   /* none (left): done */
+        r = fat_done(fat_delete(dir, name));
+        if (r)
+            return r == E_NOFILE ? 0 : r;
+    }
+    return 0;
 }

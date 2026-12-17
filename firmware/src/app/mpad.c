@@ -237,7 +237,8 @@ static void mpad_save(void)
         LOGW("%s: does not fit", MPAD_FILE);
         return;
     }
-    if ((r = fat_write(ic705_dir, MPAD_FILE, (const uint8_t *)mpad_text, (uint32_t)n, MPAD_DATE, 0))) {
+    if ((r = fat_done(fat_write(ic705_dir, MPAD_FILE, (const uint8_t *)mpad_text, (uint32_t)n,
+                                MPAD_DATE, 0)))) {
         LOGW("%s: %s", MPAD_FILE, error_name(r));
         taskENTER_CRITICAL();
         mpad_unsaved = 1;               /* again in a while */

@@ -34,6 +34,11 @@ struct dig_page {
  * (0, a third, two thirds, all); the noise floor taken from @floor_hz up */
 void dig_page_build(struct dig_page *p, lv_obj_t *root, int top, void (*exit)(void), int span_hz,
                     const char *const scale[4], int floor_hz);
+/* the page closed (its root deleted): the waterfall's pixels, taken from
+ * the heap by dig_page_build (page_mem.h), given back. Refused there, the
+ * page goes on without its waterfall (a note in its place): the decoder,
+ * the text and a touch to tune still work. */
+void dig_page_closed(struct dig_page *p);
 /* often: the title line, the text, the waterfall; 1 when a new row was
  * drawn (p->db and p->floor10 fresh) */
 int dig_page_update(struct dig_page *p);
@@ -47,7 +52,10 @@ lv_obj_t *dig_page_line(struct dig_page *p, uint32_t colour);   /* a marker down
 void dig_page_line_at(const struct dig_page *p, lv_obj_t *line, int hz);
 void dig_page_set(lv_obj_t *o, char *shown, const char *t);     /* a label, if it changed */
 /* the status line's first word: the radio in a mode the page cannot use,
- * or the squelch closed; 0 neither */
-const char *dig_page_radio_problem(int rtty);
+ * or the squelch closed; 0 neither. @page: DIG_PAGE_* */
+#define DIG_PAGE_CW   0
+#define DIG_PAGE_RTTY 1
+#define DIG_PAGE_PSK  2
+const char *dig_page_radio_problem(int page);
 
 #endif

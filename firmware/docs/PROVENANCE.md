@@ -51,3 +51,350 @@ no position: a call's prefix to a point in its country (or call district).
 - **Approximate:** a country's label point, or a district's; a call kept
   after its holder moved is placed where it was issued. The map draws these
   dots hollow.
+
+## Japan's band plan (`src/drivers/tx_guard.c`, `tx_guard_bands_jp`)
+
+The transmit guard's Japanese plan (`tx region jp`): the edges of Japan's
+amateur allocations from 1.9 MHz to 430 MHz.
+
+- **Source:** the Ministry of Internal Affairs and Communications' use
+  classification for the amateur service, 「アマチュア業務に使用する電波の
+  型式及び周波数の使用区別」, 令和5年3月22日 総務省告示第80号 (in force
+  2023-09-25), last amended by 令和7年7月17日 総務省告示第259号 (which
+  changed only the 2.4, 5.7 and 10 GHz repeater segments), as drawn in the
+  MIC's own chart of it
+  (`https://www.soumu.go.jp/main_content/001040318.pdf`, "最終改正 令和７年
+  ７月17日総務省告示第259号").
+- **Checked against:** the JARL band plan in force from 2025-07-17
+  (`https://www.jarl.org/Japanese/A_Shiryo/A-3_Band_Plan/bandplan20250717.pdf`);
+  every edge the IC-705 covers agrees. Both read 2026-12-16.
+- **Licence:** facts (frequency edges from a government notice), typed in
+  by hand; no text or table copied.
+- **Not legal advice:** a programmer's reading, not checked by anyone
+  licensed in Japan. The segments by emission within each band, the
+  500 Hz limit in 1907.5-1912.5 kHz, the 2 kHz limit in 10.12-10.15 MHz
+  and the J model's power limits are not modelled.
+
+## SHARC C runtime constants (`src/dsp/rt`)
+
+Not a data file, but the only outside constants in DSPPROG.BIN's runtime:
+the MODE1 bit masks in `crt0.s` (RND32 bit 16 set; bits 0-7, 10, 13-15,
+21-24 cleared), the fixed register values (M5 = M13 = 0, M6 = M14 = 1,
+M7 = M15 = -1, L registers 0), the stack layout (I7 the stack pointer at
+the top word, I6 the frame pointer) and the call sequence.
+
+- **Source:** Analog Devices, *SHARC Processor Programming Reference*,
+  rev 2.4 (82-000500-01), Table A-1 and the Register Listing; *ADSP-21000
+  Family C Tools Manual*, 3rd ed. (1995), sections 3.2.7, 4.2.1 and 4.2.3.
+  Facts about the hardware and the compiler's interface, taken from the
+  documents, not code; the full list is in `src/dsp/rt/README.md`.
+- **Not used:** the sharc-toolchain's own runtime sources (no licence);
+  only their symbol names and section names and sizes were looked at.
+
+## SSTV PD, Scottie and Robot modes (`src/app/sstv_pd.c`, `src/tests/test_sstv_pd.c`, `src/tests/test_sstv_modes.c`)
+
+The receiver's timings, VIS codes, picture sizes, frequencies and colour
+conversion for the PD, Scottie (S1, S2, DX) and Robot (36, 72) modes, and
+the test-only encoders that check it.
+
+- **Source:** JL Barber (N7CXI), Silicon Pixels, "Proposal for SSTV Mode
+  Specifications", presented at the Dayton SSTV forum, 20 May 2000 (the
+  PD modes' data credited there to their author, Don Rotier; the modes by
+  Don Rotier and Paul Turner; the Scottie and Robot data taken by the
+  paper from the Robot 1200C's firmware). Read from the copy at
+  `https://www.darc.de/fileadmin/filemounts/distrikte/q/ortsverbaende/01/images/SSTV/Dayton_Paper.pdf`
+  (14 pages, SHA-256
+  `b3747964d8b3599c7f2236717f3e6519b57a5dd86942b7f509478efcbf616d49`),
+  read 2026-12-16. Used from it: the calibration header and VIS (1900 Hz
+  300 ms, 1200 Hz 10 ms, 1900 Hz 300 ms; start bit 1200 Hz, seven bits LSB
+  first, 1100 Hz a one and 1300 Hz a zero, even parity, stop bit 1200 Hz,
+  each 30 ms; the picture right after the stop bit); the PD VIS codes
+  (PD50 93, PD90 99, PD120 95, PD160 98, PD180 96, PD240 97, PD290 94),
+  sizes (320x256, 320x256, 640x496, 512x400, 640x496, 640x496, 800x616),
+  scan times (91.520, 170.240, 121.600, 195.584, 183.040, 244.480,
+  228.800 ms) and transmission times (49.7, 90.0, 126.1, 160.9, 187.1,
+  248.0, 288.7 s: the test checks the table gives these); the timing
+  sequence (sync 20.000 ms at 1200 Hz, porch 2.080 ms at 1500 Hz, Y of
+  the first line, R-Y and B-Y averaged over the two lines, Y of the second
+  line); 1500..2300 Hz for 0..255 (3.1372549 Hz a step); Appendix B's Y,
+  R-Y, B-Y to RGB and back (ITU-R BT.601 scaling).
+  Added 2026-12-16 from the same copy: the Scottie modes' VIS codes
+  (Scottie 1 60, Scottie 2 56, Scottie DX 76), RGB scanned green, blue,
+  red, 256 lines of 320, colour scan times (138.240, 88.064, 345.6 ms) and
+  transmission times (109.6, 71.1, 268.9 s, checked by the test), and the
+  timing sequence: a 9.0 ms 1200 Hz "starting" sync on the first line
+  only, then each line separator 1.5 ms 1500 Hz, green, separator 1.5 ms
+  1500 Hz, blue, sync 9.0 ms 1200 Hz, porch 1.5 ms 1500 Hz, red (the sync
+  between blue and red). Robot 36: VIS 8, Y, R-Y, B-Y, 240 lines, 36 s;
+  each line sync 9.0 ms 1200 Hz, porch 3.0 ms 1500 Hz, Y 88.0 ms,
+  separator 4.5 ms (1500 Hz on even lines, 2300 Hz on odd), porch 1.5 ms
+  1900 Hz, then 44 ms of R-Y (even lines) or B-Y (odd), each averaged over
+  the two lines. Robot 72: VIS 12, 240 lines, 72 s; sync 9.0 ms 1200 Hz,
+  porch 3.0 ms 1500 Hz, Y 138 ms, separator 4.5 ms 1500 Hz, porch 1.5 ms
+  1900 Hz, R-Y 69 ms, separator 4.5 ms 2300 Hz, porch 1.5 ms 1500 Hz, B-Y
+  69 ms. The paper gives no width for the Robot modes; 320 pixels a line is
+  our choice. Not from it, our own: Robot 36's lines counted even from the
+  first after the VIS; the separators' tones are sent by the test encoder
+  but not used by the receiver (it goes by the line's count).
+- **Licence / terms:** the paper says it presents the specifications "for
+  use or publication by anyone who finds them useful". Facts and numbers
+  only are used; no text or code from it, or from any SSTV program, was
+  copied. No GPL/LGPL SSTV source (QSSTV, slowrx, MMSSTV-derived code) was
+  read.
+- **Tables made here:** the mixer's cosine at 1700 Hz, the 31-tap
+  Hamming-windowed low-pass (1300 Hz at 12 kHz) and the arctangent table in
+  `sstv_pd.c` were computed by a short script from their formulas (given
+  in the comments); nothing else is external.
+- **Checked against:** only our own encoders in the tests, written from the
+  same paper. Not against another SSTV program, a recording, or a station
+  on the air.
+
+## Time zones (`src/app/tz_tab.c`, `src/app/tz.c`)
+
+The automatic UTC offset (SET > Time Set > UTC Offset Mode: Auto (GPS)):
+which time zone a GPS position is in, and that zone's daylight saving.
+
+- **Zones, offsets and DST rules:** the IANA tz database (public domain:
+  "This database is in the public domain"; www.iana.org/time-zones), as it
+  stands from 2026-12 (tzdata 2026f). The zone names (`America/New_York`),
+  standard offsets and the rules in `tz.c` (`tz_rules[]`, the database's
+  `Rule` lines written as month, "Sun>=8"/"lastSun", time and wall /
+  standard / UTC) were typed in from it. Changes before December 2026 are
+  not kept (for example British Columbia, Alberta, Manitoba and Morocco
+  ending DST in 2026): the radio only needs the rules from its own date on.
+- **Where each zone is:** rectangles typed in by hand in `tools/mktz.py`
+  from geographic facts (the latitude or longitude of a state, province or
+  country border, a river, a city), not traced or copied from any map or
+  boundary dataset. In particular no data from timezone-boundary-builder
+  (ODbL, share-alike) or OpenStreetMap is used. The first rectangle that
+  holds the position wins, so exceptions come first (Arizona before the
+  Mountain band, Saskatchewan, the Indiana and Kentucky counties, Michigan's
+  western Upper Peninsula and so on).
+- **Checked:** `tools/mktz_vectors.py` writes `src/tests/tz_vectors.h`
+  from the PC's own copy of the database (Python's `zoneinfo`): each zone's
+  offset on 15 December 2026, 15 January and 15 July 2027-2030, and the
+  minute before and the minute of every change to the end of 2030 (2,892
+  values, 206 zones). `test_tz` checks `tz.c` against all of them, plus the
+  US, EU, Australian and New Zealand changes at their exact minutes and
+  about 170 places by their well-known coordinates.
+- **Made by:** `python3 tools/mktz.py` (writes `src/app/tz_tab.c`,
+  committed; `make test` fails if it is out of date). After a tzdata
+  release that changes a rule: edit `tools/mktz.py` or `tz_rules[]`, run
+  both tools, and the tests show what moved.
+- **Approximate:**
+  - Borders are coarse: within roughly 10-50 km of a zone border (and
+    more in places: the Navajo Nation, which keeps DST inside Arizona;
+    Lloydminster; NW Ontario along the Rainy River; the Aegean islands
+    by Turkey; Kashmir; Indochina's borders with China) the neighbour's
+    zone may be picked. Where neighbours share a rule and offset only the
+    name shown is wrong (a Dutch border town may show `Europe/Berlin`).
+  - Where no rectangle holds the position (the open sea, and the few
+    places not listed: Antarctica, some small islands) the nautical
+    offset, round(longitude / 15) hours, is used and shown as
+    "Sea UTC-3 (approx.)".
+  - Not followed: Lord Howe Island's half-hour DST, the Palestinian
+    territories' own rules (they get Israel's), and any rule the database
+    adds after tzdata 2026f.
+  - The radio shows the zone it picked (SET > Time Set > Time Zone, and a
+    line on the CLOCK page); UTC Offset Mode: Manual overrides it.
+- **Privacy:** the position is used only for the lookup, kept in RAM (the
+  last place looked up, to see a move), never written to the card, logged
+  or sent. The only thing saved is the choice, Manual or Auto (one byte in
+  `SETTINGS.BIN`).
+- **Size:** 206 zones and 464 rectangles: 9,540 bytes of constant data in
+  `APP.BIN` (the rectangles 10 bytes each, the zones 8 and their names);
+  the code (`tz.c`, `tz_clock.c`) about 2.9 KB more, and 32 bytes of RAM.
+
+## PSK31 Varicode (`src/app/psk_dec.c`)
+
+The PSK receive page's character table (128 codes, ASCII 0 to 127).
+
+- **Source:** G3PLX's Varicode, published with PSK31 (Peter Martinez, G3PLX,
+  "PSK31: A New Radio-Teletype Mode", Radio Communication, December 1998
+  and January 1999), as printed in the ARRL's "PSK31 Spec" (prepared by
+  Steven L. Karty, N5SK; arrl.org/psk31-spec, read 2026-12-16) and checked
+  code by code against the table in Wikipedia's "Varicode" article (read
+  the same day). The ARRL page's flattened layout gives `Z` the code of
+  `Y`, shifts `Z` to `` ` `` one place, and prints `p` as `1111111` (the
+  code of `I`); Wikipedia's table, with every code different, is the one
+  used. Typed as data from the published table; no program's source (fldigi
+  and the other GPL PSK31 programs included) was read.
+- **The same table** as ShackBox's library (shackbox-modes,
+  `crates/psk/src/varicode.rs`, branch `psk31-rx`), compared there entry by
+  entry with Wikipedia's.
+- **Licence:** a published standard's code table; facts.
+
+The receiver itself (`src/app/psk_dec.c`) is our own, a C port of the
+library's `crates/psk/src/rx.rs`, written from the published descriptions
+above (and Steve Ford, WB8IMY, "PSK31 - Has RTTY's Replacement Arrived?",
+QST, May 1999). The test signal (`src/tests/host/psk_gen.c`) is written from
+the same descriptions.
+
+## D-STAR position reports (`src/modes/dprs.c`)
+
+How D-STAR callers' positions are read from the slow data, for the CLOCK
+page's map (receive only; the positions are shown on screen and kept
+nowhere else). Formats only: no code was taken from any program, and no
+GPL D-STAR software was read.
+
+- **JARL, D-STAR standard STD 7.0**
+  (`https://www.jarl.com/d-star/STD7_0.pdf`, read 2026-12-16): 6.1.3, the
+  slow data's mini headers (0x3X "simple data", 1 to 5 characters a block;
+  D-PRS is carried as simple data); 6.2 and 6.6, the frame a gateway sends
+  for a lost packet (data E7 84 76 with the silence voice frame
+  9E 8D 32 88 26 1A 3F 61 E8), taken as frames lost; 6.7, the GPS mode's
+  lines (1 to 3 NMEA sentences, an 8-character call, a 20-character
+  message); 6.8, D-PRS ("$$CRC" and four characters, the call with its
+  SSID, APRS fields, "_" for a time not known).
+- **Pete Loveall AE5PL, "APRS and D-STAR = D-PRS"** (2007,
+  `https://www.aprs-is.net/images/D-PRS.pdf`): the GPS-A CRC (the CCITT CRC
+  of the radio header, reflected 0x1021 from 0xFFFF, inverted) over the line
+  from the call's first character to the carriage return, which is included;
+  the identification line "MYCALL I,GPS MESSAGE" with its comma ninth; a
+  GPS sentence not in lock not shown. Its example line
+  `$$CRCCE3E,AE5PL-T>API282,DSTAR*:!3302.39N/09644.66W>/` is a test fixture
+  (`src/tests/test_dprs.c`, `src/tests/test_dstar_pos.c`); its CRC was also
+  checked by an independent script.
+- **TAPR, APRS Protocol Reference 1.0.1**: position reports (chapter 8)
+  and compressed positions (chapter 9; its example `/5L!!<*e7>` for 49 deg
+  30 min N, 72 deg 45 min W is a test fixture).
+- **NMEA 0183 GGA, RMC, GLL**: the widely published example sentences
+  (`$GPGGA,123519,4807.038,N,...*47`, `$GPRMC,123519,A,...*6A`,
+  `$GPGLL,4916.45,N,12311.12,W,225444,A*31`) are test fixtures; their
+  checksums were checked by an independent script.
+- The calls in the simulator script `sim/scripts/dprs.txt` are made up.
+
+## Receive filter prototypes (`src/dsp/filt_proto.h`)
+
+The analog low-pass prototypes the SHARC's receive filters are designed
+from at run time (SHARP and SOFT shapes).
+
+- **Source:** computed, not copied: `python3 tools/filters/design.py
+  --header src/dsp/filt_proto.h` (MIT, ours) from textbook approximations
+  through SciPy (`scipy.signal.ellip`, `scipy.signal.cheby2`; BSD-3): the
+  elliptic low-pass of order 8 (0.5 dB, 80 dB) and the inverse Chebyshev of
+  order 10 (80 dB), as in T. W. Parks and C. S. Burrus, *Digital Filter
+  Design* (Wiley, 1987), chapter 7. SHARP's rows are the ones `filt.c` had
+  before; `design.py --check` holds the tool to them.
+- **Not used:** any other receiver's filter tables or code (UHSDR/mcHF, GPL,
+  was surveyed from its user documentation only, for the list of features).
+
+## Satellites (`src/app/sat_*.c`, `docs/sat/SATS.TXT`, `sim/card/IC-705/SAT/`)
+
+- **SGP4/SDP4** (`sat_sgp4.c`): a C port of ShackBox's own Rust crate
+  `crates/sat` (MIT), which was written from the published equations:
+  F. R. Hoots and R. L. Roehrich, *Models for Propagation of NORAD Element
+  Sets*, Spacetrack Report No. 3 (1980, US government work), and D. A.
+  Vallado, P. Crawford, R. Hujsak and T. S. Kelso, *Revisiting Spacetrack
+  Report #3*, AIAA 2006-6753. Vallado's own code was not read. Constants:
+  WGS-72 (the model's own), WGS-84 for the observer (NIMA TR8350.2), the
+  IAU 1982 sidereal time, c = 299792.458 km/s.
+- **Double maths** (`sat_math.c`): our own. The argument reduction's
+  split of pi/2 into three parts (PIO2_1, PIO2_2, PIO2_2T) uses the values
+  published in fdlibm's `e_rem_pio2.c` (Sun Microsystems, freely
+  redistributable with its notice; the numbers only, not its code), and the
+  cube root's first guess the well-known exponent-third bit trick.
+- **Test vectors** (`src/tests/data/sat/SGP4-VER.TLE`, `tcppver.out`):
+  the verification element sets and reference states published with Vallado
+  et al. 2006 (CelesTrak), as copied inside the MIT-licensed python-sgp4
+  2.27 package (the two data files only; none of its code used). Test data,
+  not shipped.
+- **Reference passes** (`src/tests/data/sat/passes_ref.txt`): computed by
+  ShackBox's library (`crates/sat/tests/ref_passes.py`, NumPy, its own
+  frame and a one-second scan); not shipped.
+- **Example downlinks** (`docs/sat/SATS.TXT`, also the simulator's card):
+  facts from AMSAT's FM Satellite Frequency Summary (updated 2026-11-15)
+  and Linear Satellite Frequency Summary (updated 2026-10-31), amsat.org,
+  read 2026-12-16; ISS 145.800 FM (ARISS) from the same FM page. Marked in
+  the file as examples, to be checked before use.
+- **Element sets for the simulator** (`sim/card/IC-705/SAT/TLE.TXT`):
+  eight satellites from CelesTrak's "Amateur Radio" group, fetched
+  2026-12-16 (orbital elements from the US Space Force's public catalogue,
+  redistributed by CelesTrak); the NORAD numbers in SATS.TXT were checked
+  against it. Stale within weeks: for the simulator's screenshots only.
+  The release does not ship it (`SAT` is a private folder in
+  `tools/release.py`).
+
+## POTA / SOTA (`src/app/pota*.c`, `sim/card/IC-705/POTA/`)
+
+- **ADIF field names and formats** (`src/app/pota.c`): the ADIF
+  specification, version 3.1.6 (`https://adif.org/316/ADIF_316.htm`, read
+  2026-12-17): CALL, QSO_DATE, TIME_ON, BAND, FREQ, MODE, SUBMODE,
+  RST_SENT, RST_RCVD, STATION_CALLSIGN, MY_SIG, MY_SIG_INFO, SIG, SIG_INFO,
+  MY_POTA_REF and POTA_REF (added in 3.1.4), MY_SOTA_REF, SOTA_REF; the
+  DIGITALVOICE submodes; the record and header syntax. Facts of a public
+  interchange format, written from the specification (no code or tables
+  copied). POTA's own use of MY_SIG/MY_SIG_INFO and SIG/SIG_INFO: its ADIF
+  guide, `https://docs.pota.app/docs/activator_reference/ADIF_for_POTA_reference.html`.
+- **Band edges** (`pota_band`): the ADIF band table, as already used by
+  the logbook crate of shackbox-modes (`crates/logbook/src/band.rs`, MIT).
+- **Activation rules** (10 POTA contacts in a UTC day and its dupe fields;
+  4 SOTA stations): `https://docs.pota.app/docs/rules.html`; SOTA's General
+  Rules through secondary summaries (the official page could not be read):
+  facts, no text copied.
+- **Reference forms** (POTA `PREFIX-NNNN`, the 2024-03-20 move from K- to
+  US-: `https://docs.pota.app/docs/changes.html`; SOTA `ASSOC/RR-NNN`).
+- **Spot list formats** (`src/app/pota_spot.c`): the field names of the
+  JSON that `https://api.pota.app/spot/activator` and
+  `https://api-db2.sota.org.uk/api/spots/...` served on 2026-12-17 (field
+  names and types only; no spot data kept). SOTA's API terms:
+  `https://api2.sota.org.uk/docs/` (docs/POTA_SOTA.md says what they ask).
+- **Fixtures** `sim/card/IC-705/POTA/POTASPOT.JSN` and `SOTASPOT.JSN`,
+  also read by `src/tests/test_pota_spot.c`: written by hand for ShackBox
+  (MIT, as the rest of the tree) in those formats. Every call is an
+  N0CALL-style placeholder (N0CALL ... N8CALL), every reference is made up
+  with the unassigned prefixes XX and XY (XX-0001, XX/AA-001), every name
+  is "Example ...", and the times are 2026-12-16 near the simulator's
+  clock. No real station, park, summit or person is in them.
+
+## Instant replay's coder and filters (`src/app/replay_buf.c`)
+
+The store of the last seconds of receive audio (docs/REPLAY.md): IMA ADPCM
+in WAVE IMA ADPCM blocks, and two FIR filters.
+
+- **IMA ADPCM** (the 89-entry step-size table, the 8-entry index table, the
+  encoder and decoder): the public algorithm of the Interactive Multimedia
+  Association's Digital Audio Focus and Technical Working Group,
+  "Recommended Practices for Enhancing Digital Audio Compatibility in
+  Multimedia Systems", revision 3.00 (1992). The block layout (a 4-byte
+  header: the first sample, the step index, a zero byte; then two samples a
+  byte, the earlier in the low nibble; 505 samples in 256 bytes, mono) is
+  Microsoft's WAVE_FORMAT_IMA_ADPCM (0x0011), "Multimedia Standards Update",
+  revision 3.0 (1994). The tables were typed as data from the published
+  algorithm (from memory of it: no document or program was opened for them
+  in this session, which had no web access); `src/tests/test_replay.c`
+  holds them to the table's own rules (89 steps from 7 to 32767, each about
+  1.1 times the last; the index's -1 for the small codes, +2, +4, +6, +8 for
+  the large) and checks the coder on sines. No ADPCM program's source (of
+  any licence) was read; the code is ours.
+- **The filters' taps** (16 kHz to 8 kHz: a 48-tap windowed sinc at 3.4 kHz,
+  Blackman window; 8 kHz to 48 kHz: the 6 x 12 polyphase design of
+  `src/vocoder/voc_up6.c`, ours, in Q15): computed, not copied, from those
+  textbook designs; each sums to exactly 32768, the rounding put in the
+  middle taps. `test_replay.c` computes them again from the formulas and
+  compares them tap by tap.
+- **Licence:** a published algorithm and its tables; facts. Ours, MIT.
+
+## CHIRP CSV (`src/app/chirp_csv.c`, `src/tests/data/chirp/`, `sim/card/IC-705/CHIRP.CSV`)
+
+- **The format**: CHIRP's public user documentation only: the CSV HowTo
+  (chirpmyradio.com/projects/chirp/wiki/CSV_HowTo: header kept, Location
+  first, other columns by name, omitted columns defaulted, quotes) and
+  "Understanding CHIRP's columns"
+  (chirpmyradio.com/projects/chirp/wiki/MemoryEditorColumns: Duplex, Tone,
+  CrossMode, DtcsPolarity, Skip and Mode spellings), read 2026-12-17; the
+  21-column header as seen in search results of third-party files. CHIRP is
+  GPL: its source code was not read and nothing of it is copied. The
+  export's filler values (88.5 Hz, DCS 023, NN, Tone->Tone, 5.00 kHz) are
+  standard CTCSS/DCS values in CHIRP's documented spellings; that CHIRP
+  accepts the file is not checked yet. Details: docs/CHIRP.md.
+- **Fixtures** (`src/tests/data/chirp/full.csv`, `reordered.csv`,
+  `bad.csv`, and the simulator's `sim/card/IC-705/CHIRP.CSV`, which is
+  `full.csv` with two bad rows): written by hand for these tests
+  (generated by a short script from rows typed out), with made-up channels
+  and N0CALL-style names; no file exported from CHIRP or another program.
+  Licence: as the repository (MIT).
+- **Receive coverage in the test** (`src/tests/test_chirp_csv.c`):
+  30 kHz-199.999999 MHz and 400-470 MHz, the IC-705's published receive
+  range (Icom's specification), as a stand-in for the firmware's
+  `radio_can_tune`.

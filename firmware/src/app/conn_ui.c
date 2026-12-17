@@ -7,17 +7,18 @@
 #include "radio.h"
 #include "theme.h"
 #include "usb.h"
+#include "lang.h"
 
 #define LBL_X   14
 #define VAL_X   150
 #define ROW_H   24
 
 /* stock's other settings, and why they are not here */
-static const char *const not_yet[][2] = {
-    { "CI-V", "not yet: no CI-V in Open705" },
-    { "USB Audio/MOD", "not yet: no USB audio" },
-    { "Phones Level", "not yet" },
-    { "External Keypad", "not yet" },
+static const uint16_t not_yet[][2] = {
+    { STR_CONN_CI_V, STR_CONN_NOT_YET_NO_CI },
+    { STR_CONN_USB_AUDIO_MOD, STR_CONN_NOT_YET_NO_USB },
+    { STR_CONN_PHONES_LEVEL, STR_CONN_NOT_YET },
+    { STR_CONN_EXTERNAL_KEYPAD, STR_CONN_NOT_YET },
 };
 
 static struct {
@@ -55,18 +56,18 @@ void conn_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     c.state_shown = c.route_shown = c.out_shown = -2;
     c.rx_shown = c.tx_shown = 0xFFFFFFFFu;
 
-    row(y, "USB Port", UI_DIM, "Serial console (CDC-ACM)");
+    row(y, tr(STR_CONN_USB_PORT), UI_DIM, tr(STR_CONN_SERIAL_CONSOLE_CDC_ACM));
     y += ROW_H;
-    c.status = row(y, "USB Status", UI_DIM, "");
+    c.status = row(y, tr(STR_CONN_USB_STATUS), UI_DIM, "");
     y += ROW_H;
-    c.traffic = row(y, "USB Traffic", UI_DIM, "");
+    c.traffic = row(y, tr(STR_CONN_USB_TRAFFIC), UI_DIM, "");
     y += ROW_H;
-    c.af = row(y, "AF Output", UI_DIM, "");
+    c.af = row(y, tr(STR_CONN_AF_OUTPUT), UI_DIM, "");
     y += 18;
-    lv_obj_set_pos(ui_text(root, &ui_font_semi_12, UI_DIM, "choose it in SET > Bluetooth Set"), VAL_X, y + 6);
+    lv_obj_set_pos(ui_text(root, &ui_font_semi_12, UI_DIM, tr(STR_CONN_CHOOSE_IT_IN_SET)), VAL_X, y + 6);
     y += 26;
     for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += ROW_H)
-        row(y, not_yet[i][0], UI_FAINT, not_yet[i][1]);
+        row(y, tr_id(not_yet[i][0]), UI_FAINT, tr_id(not_yet[i][1]));
 
     k = ui_box(root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
                UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);

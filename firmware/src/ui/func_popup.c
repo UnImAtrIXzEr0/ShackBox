@@ -4,6 +4,7 @@
 #include "func_popup.h"
 #include "popup.h"
 #include "theme.h"
+#include "lang.h"
 
 /* The card sits at the bottom of the screen, over the scope; the tiles
  * keep clear of the return key at its bottom right (popup.h). */
@@ -55,7 +56,7 @@ void ui_func_popup_set(int i, const struct ui_func_item *it)
 void ui_func_popup_open(const struct ui_func_item *items, int n, const char *where,
                         void (*tapped)(int i))
 {
-    lv_obj_t *card = ui_popup_open(X, Y, W, H, "FUNCTION", closed);
+    lv_obj_t *card = ui_popup_open(X, Y, W, H, tr(STR_FUNCPOP_FUNCTION), closed);
     lv_obj_t *l;
 
     tapped_cb = tapped;

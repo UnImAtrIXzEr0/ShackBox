@@ -48,6 +48,7 @@
 #define LOG_TAG "card"
 #include "log.h"
 #include "remote.h"
+#include "sd_paths.h"
 
 #define CHIP_SIZE (EEPROM_SIZE / 2)
 #define STRIPE    64
@@ -59,8 +60,8 @@ enum { UNKNOWN, KEPT, SAVED, UNCHANGED, FAILED, JUST_SAVED };
 
 volatile int eebackup_hold;
 
-static const char *const names[2] = { "EEPR705.BIN", "EEPR706.BIN" };
-static const char checked_name[] = "EECHECK.TXT";
+static const char *const names[2] = { SDP_EEPR705, SDP_EEPR706 };
+static const char checked_name[] = SDP_EECHECK;
 static int checked_written;             /* EECHECK.TXT written this boot */
 static int not_due;                     /* the weekly check skipped: EECHECK.TXT's date ... */
 static int last_y, last_m, last_d;      /* ... this, less than a week ago */
@@ -166,7 +167,7 @@ static void write_checked(void)
     char text[64] __attribute__((aligned(4)));
     int n = format(text, sizeof text, "%02d%02d%02d\r\nIC-705 EEPROM backup last checked (ShackBox)\r\n",
                    wk_y, wk_m, wk_d);
-    int r = fat_write(ic705_dir, checked_name, (const uint8_t *)text, (uint32_t)n, wk_date(), 0);
+    int r = fat_done(fat_write(ic705_dir, checked_name, (const uint8_t *)text, (uint32_t)n, wk_date(), 0));
 
     if (r)
         LOGW("eebackup: %s not written (%d)", checked_name, r);
@@ -217,7 +218,7 @@ static void write_note(void)
                    (unsigned long)CHIP_SIZE, (unsigned long)first_crc[0],
                    (unsigned long)CHIP_SIZE, (unsigned long)first_crc[1]);
 
-    fat_write(ic705_dir, "EEPROM.TXT", (const uint8_t *)text, (uint32_t)n, DATE, 0);
+    fat_done(fat_write(ic705_dir, SDP_EEPROM_TXT, (const uint8_t *)text, (uint32_t)n, DATE, 0));
 }
 
 /* the next job of todo under way: 1; 0 if none is left (those not needed
@@ -327,7 +328,7 @@ static int pass_done(void)
         return E_NOFILE;
     }
     if (job.kind == FIRST) {
-        if ((r = fat_write(ic705_dir, names[job.chip], chip_buf, CHIP_SIZE, DATE, 0))) {
+        if ((r = fat_done(fat_write(ic705_dir, names[job.chip], chip_buf, CHIP_SIZE, DATE, 0)))) {
             LOGW("eebackup: %s not written (%d)", names[job.chip], r);
             state[job.chip] = FAILED;
             todo &= ~3u, note = 0;
@@ -347,7 +348,7 @@ static int pass_done(void)
     }
     format(name, sizeof name, "%c%02d%02d%02d.BIN", 'A' + job.chip, wk_y % 100, wk_m, wk_d);
     fdate = wk_date();
-    if ((r = fat_write(ic705_dir, name, chip_buf, CHIP_SIZE, fdate, 0))) {
+    if ((r = fat_done(fat_write(ic705_dir, name, chip_buf, CHIP_SIZE, fdate, 0)))) {
         LOGW("eebackup: %s not written (%d)", name, r);
         weekly_state[job.chip] = FAILED;
         todo &= ~12u;

@@ -9,23 +9,26 @@
 #include "fat.h"
 #include "log.h"
 #include "remote.h"
+#include "sd_paths.h"
 
-#define FPGA_FILE  "FPGA.BIN"
-#define PROG_FILE  "DSPPROG.BIN"
-#define OURS_FILE  "FPGATEST.BIN"       /* our FPGA design: started with if there */
+#define FPGA_FILE  SDP_FPGA
+#define PROG_FILE  SDP_DSPPROG
+#define OURS_FILE  SDP_FPGATEST        /* Open705's FPGA design: started with if chosen */
 #define FPGA_ROOM  (512 * 1024)         /* the flash keeps 0x80000 for it */
 #define PROG_ROOM  (256 * 1024)         /* and 0x40000 for the program */
 
 /* read from the card before they are used, so in the RAM under the program
  * (app.ld .lowram, not cleared at start), out of the 6 MB it has. One FPGA
  * buffer for FPGA.BIN and our FPGATEST.BIN both: there is no room for a
- * second 512 KiB, in the 6 MB or under it. With FPGATEST.BIN on the card
- * FPGA.BIN is not read; should ours not start, stock's FPGA comes from the
+ * second 512 KiB, in the 6 MB or under it. With FPGATEST.BIN read (SET >
+ * Function > FPGA: Open705 (test), and the file on the card) FPGA.BIN is
+ * not read; should ours not start, stock's FPGA comes from the
  * image flash (dsp_start with no image), as when FPGA.BIN is not there. */
 static uint8_t fpga_data[FPGA_ROOM] __attribute__((section(".lowram"), aligned(4)));
 static uint8_t prog_data[PROG_ROOM] __attribute__((section(".lowram"), aligned(4)));
 static struct dsp_image fpga = { fpga_data, 0 }, prog = { prog_data, 0 };
 static int fpga_ours;                   /* fpga holds FPGATEST.BIN, not FPGA.BIN */
+static int ours_there;                  /* FPGATEST.BIN on the card at start */
 static volatile int done;               /* dsp_files_load() has run */
 
 /* \IC-705\@name into @img's buffer (@room bytes); its size, 0 if none */
@@ -53,10 +56,16 @@ static void load(const char *name, struct dsp_image *img, uint32_t room)
     LOGI("%s on the card, %lu bytes", name, (unsigned long)size);
 }
 
-void dsp_files_load(void)
+void dsp_files_load(int want_ours)
 {
     if (ic705_dir || !card_open()) {
-        load(OURS_FILE, &fpga, FPGA_ROOM);
+        uint32_t cluster, size;
+
+        ours_there = fat_find_in(ic705_dir, OURS_FILE, 0, &cluster, &size) == 0;
+        if (want_ours && ours_there)    /* SET > Function > FPGA: Open705 (test) */
+            load(OURS_FILE, &fpga, FPGA_ROOM);
+        else
+            fpga.size = 0;
         fpga_ours = fpga.size != 0;
         if (!fpga_ours)
             load(FPGA_FILE, &fpga, FPGA_ROOM);
@@ -77,6 +86,11 @@ void dsp_files_wait(uint32_t ms, const struct dsp_image **f, const struct dsp_im
 const struct dsp_image *dsp_files_ours(void)
 {
     return done && fpga_ours && fpga.size ? &fpga : 0;
+}
+
+int dsp_files_ours_present(void)
+{
+    return done && ours_there;
 }
 
 const struct dsp_image *dsp_files_fpga(const char *name)

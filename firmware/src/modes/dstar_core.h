@@ -70,6 +70,9 @@ typedef struct {
     bool sync_ok;           // voice_n 0: its slow data was the data sync
     // the slow data: 6-byte blocks of two frames (1+2, 3+4, ... 19+20), the first byte the mini header
     uint8_t block[6];
+    bool block_new;         // [ShackBox] this frame completed block (any mini header: dprs.c takes 0x3X)
+    uint32_t gaps;          // [ShackBox] times voice frames were lost (a data sync early or missed, late
+                            // entry, a gateway's packet-loss frame, STD 7.0 6.6): the slow data has a hole
     uint8_t msg_buf[DSTAR_MSG_LEN];
     uint8_t msg_have;       // the message's 4 parts received (bits)
     char msg[DSTAR_MSG_LEN + 1]; // the last message complete, NUL terminated

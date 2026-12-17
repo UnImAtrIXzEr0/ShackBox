@@ -29,15 +29,19 @@
 #include "fat.h"
 #include "lcd.h"
 #include "log.h"
+#include "log_card.h"
 #include "power.h"
 #include "remote.h"
 #include "sd.h"
 #include "usb.h"
+#include "wdt.h"
+#include "sd_paths.h"
 
 #define WAIT_CONFIGURED (5 * TICKS_PER_SEC)
 #define WAIT_OPEN       (2 * TICKS_PER_SEC)
 #define CABLE_SETTLE    (10 * TICKS_PER_MS)
 #define AUTO_RUN        (500 * TICKS_PER_MS)  /* ic705_update.py sends at once */
+#define LOG_SAVE_MS     3000            /* the card log at the start, at most (log_card.h) */
 
 static struct {                         /* ms from power-on, 0: not yet */
     uint32_t configured, opened;
@@ -68,7 +72,7 @@ static void start_app(void)
         fail("card: %s", card_info);
         return;
     }
-    if (fat_find_in(ic705_dir, "APP.BIN", 0, &cluster, &size)) {
+    if (fat_find_in(ic705_dir, SDP_APP, 0, &cluster, &size)) {
         fail("no APP.BIN");
         return;
     }
@@ -81,7 +85,7 @@ static void start_app(void)
         fail("APP.BIN loads at %08lx, outside %08lx..%08lx", load, APP_MIN + 512, APP_MAX - 1);
         return;
     }
-    if (!(h = load_file("APP.BIN", (uint8_t *)(load - 512), APP_MAX - (load - 512), APP_MAX)))
+    if (!(h = load_file(SDP_APP, (uint8_t *)(load - 512), APP_MAX - (load - 512), APP_MAX)))
         return;
     say("starting APP.BIN, %lu bytes at %08lx\n", h->size, h->load);
     remote_leave_usb();
@@ -237,12 +241,21 @@ int main(void)
     log_init(!stay && !run);
     LOGI("BOOT.BIN %s", stay ? "started again" : run ? "started again, for APP.BIN" :
          "after power-on");
+    if (app_stopped[0])                 /* the watchdog's or a fault's reason, into the log */
+        LOGE("APP.BIN stopped: %s", app_stopped);
+    if (wdt_was_reset())                /* WRCSR.WOVF, if the stock firmware left it */
+        LOGW("the last reset was the chip's watchdog's (wdt.h)");
     power_on = ticks();
     power_init();
     usb_init();
     remote_init(&remote);
     sd_adopt();                         /* SDHI0 as the hook left it */
     card_open();
+    /* the lines of the run before that never reached the card (a hang,
+     * the watchdog, a crash, the chip's reset): there now, before a
+     * battery pull can take them; bounded, and a card error only stops
+     * the card log (log_card.h) */
+    log_card_save_all(LOG_SAVE_MS);
 
     for (uint32_t t = ticks(); ticks() - t < CABLE_SETTLE;)
         usb_poll();                     /* the cable, its VBUS input settled */

@@ -1,7 +1,7 @@
 /* Transmit safeguards (tx_guard.c): the decisions only, no hardware, so
  * they run under the host tests (tests/test_tx_guard.c). radio.c asks
  * before it keys and while it transmits, and does what the answer says.
- * docs/TX_SAFETY.md (open705-modes) is the audit this follows.
+ * docs/TX_SAFETY.md (shackbox-modes) is the audit this follows.
  *
  * Who calls what:
  *   the radio task (radio.c tx_poll)    tx_guard_may_key, before keying;
@@ -10,14 +10,17 @@
  *   the gui task                         tx_guard_note, for the screen;
  *                                        tx_guard_operator, at each touch
  *   a mode's task (FT8 ...)              tx_guard_auto_reply
+ *   the gui task (SET > Function), and   tx_guard_set_enabled,
+ *   the settings at start                tx_guard_set_max_power
  * docs/TX_WATCHDOG.md (this tree) is the automatic-transmit audit.
  *
  * The band plan is a programmer's reading of 47 CFR 97.301 and 97.303
- * (eCFR, 2026-12-01; open705-modes docs/PART97.md), NOT legal advice and
+ * (eCFR, 2026-12-01; shackbox-modes docs/PART97.md), NOT legal advice and
  * not checked by anyone licensed to give it. It knows nothing of the
  * operator's licence class or of the band segments by emission
  * (97.305): it only keeps the whole emission inside a US amateur
- * allocation the IC-705 can transmit on. */
+ * allocation the IC-705 can transmit on. Japan's plan, chosen by
+ * tx_guard_set_region, does the same with Japan's allocations (below). */
 #ifndef TX_GUARD_H
 #define TX_GUARD_H
 
@@ -38,6 +41,9 @@ enum tx_guard_why {
     TXG_NO_REPLY,                       /* automatic: its tries used with no reply; until one, or a touch */
     TXG_BUDGET,                         /* automatic: its key-ups for this hour used */
     TXG_TOO_SOON,                       /* automatic: nearer its last key-up than its gap */
+    TXG_REGION,                         /* the radio's region (E or J) not known: tx_guard_hold */
+    TXG_TX_OFF,                         /* SET > Function > Transmit is OFF: tx_guard_set_enabled */
+    TXG_TEST_FPGA,                      /* on Open705's test FPGA, not allowed: tx_guard_test_fpga */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -48,8 +54,90 @@ struct tx_guard_band {
     uint32_t lo, hi;                    /* Hz, both inside */
     const char *name;
 };
+/* the US plan (TXG_REGION_US) */
 extern const struct tx_guard_band tx_guard_bands[];
 extern const int tx_guard_n_bands;
+/* Japan's (TXG_REGION_JP): the MIC's use classification for the amateur
+ * service (令和5年総務省告示第80号, last amended by 令和7年 告示第259号,
+ * 2025-07-17) and the JARL band plan in force from 2025-07-17; see
+ * tx_guard.c. A programmer's reading, not legal advice. */
+extern const struct tx_guard_band tx_guard_bands_jp[];
+extern const int tx_guard_n_bands_jp;
+
+/* -- the region: whose plan tx_guard_band_of and tx_guard_freq hold to.
+ * The US plan at power-on, as before regions existed (an E radio is
+ * unchanged). Every segment of Japan's plan lies inside the US plan, so
+ * choosing it only ever narrows where transmit may be allowed. */
+enum tx_guard_region {
+    TXG_REGION_US,
+    TXG_REGION_JP,
+    TXG_REGION_N
+};
+int tx_guard_region(void);
+/* "us", "jp"; "?" for anything else */
+const char *tx_guard_region_name(int region);
+/* Choose @region's plan. 0 done, -1 refused (nothing changed):
+ *   - no such region;
+ *   - a J radio (tx_guard_set_radio_jp): Japan's plan only;
+ *   - out of Japan's plan, the wider US one, except from the USB console
+ *     (@local 1) or the saved setting at start: as anything that unlocks
+ *     transmit (tx_guard_console_ok). Into Japan's plan: from anywhere.
+ * Any task (one word). */
+int tx_guard_set_region(int region, int local);
+/* Would tx_guard_set_region(@region, @local) be taken now? 0 yes, -1 no;
+ * nothing changes. For the screen (SET > Function > TX Band Plan), which
+ * offers only what the rules above allow from it (@local 0). */
+int tx_guard_region_may(int region, int local);
+/* The radio is a Japanese (J) model: Japan's plan from now on, and
+ * tx_guard_set_region takes nothing else, until power-off. How an IC-705
+ * records E or J is not known yet (Icom's Japanese firmware package is
+ * 705J140.dat; where the radio keeps its version is unfound): once it is,
+ * the code that reads it calls this at start. Until then a J build sets
+ * TX_GUARD_RADIO_JP 1, which makes power-on (and tx_guard_init) a J radio's. */
+void tx_guard_set_radio_jp(void);
+int tx_guard_radio_jp(void);
+
+/* The region hold: every keying refused (TXG_REGION), whoever keys and
+ * wherever, while the radio's region is not known (app/radio_region.c).
+ *   TXG_HOLD_NONE   no hold (power-on; tx_guard_init)
+ *   TXG_HOLD_WAIT   until the region is known: the app sets it at start,
+ *                   and TXG_HOLD_NONE releases it
+ *   TXG_HOLD_STUCK  the region could not be told (no answer, or the
+ *                   radio's records disagree): until power-off; nothing
+ *                   releases it, tx_guard_clear included
+ * Anything else asked for is taken as TXG_HOLD_STUCK. Any task (one word). */
+enum { TXG_HOLD_NONE, TXG_HOLD_WAIT, TXG_HOLD_STUCK };
+void tx_guard_hold(int how);
+int tx_guard_held(void);                /* TXG_HOLD_* now */
+#ifndef TX_GUARD_RADIO_JP
+#define TX_GUARD_RADIO_JP 0
+#endif
+
+/* -- the master switch, SET > Function > Transmit (Bruce, 2026-12-16).
+ * OFF at power-on (and tx_guard_init), and OFF for every saved byte that
+ * is not exactly TXG_ENABLE_ON: a settings file from before it (the byte
+ * not there reads 0), a reset (no file: the defaults, 0), a damaged one.
+ * While it is OFF every keying is refused, TXG_TX_OFF, whoever keys and
+ * wherever (the PTTs, the console, FT8 and every automatic source),
+ * before any other check, with the screen's note saying so; turned OFF
+ * during a transmission, the radio task cuts it (radio.c tx_poll), and
+ * the console's raw writes to the hardware are refused
+ * (tx_guard_raw_ok). The menu only sets it: tx_guard_may_key and the
+ * radio task check it, so no feature can go round it. ON, every other
+ * safeguard here still holds (the SWR trip, the heartbeat, the band
+ * plan, the region hold, the time-out timer, the automatic watchdog).
+ * Any task (one word). */
+#define TXG_ENABLE_ON 1
+int tx_guard_enabled(void);
+void tx_guard_set_enabled(int on);
+/* the saved byte as the switch: 1 only for TXG_ENABLE_ON, else 0 */
+int tx_guard_enabled_of(int saved);
+/* May the console write raw values to the transmit hardware ("mw", "dsp
+ * dac", "dsp f40", "dsp f24", "dsp w", "tx sub", "tx subcmd")? Only from
+ * the USB console (@local 1), and only while Transmit is ON: a raw
+ * register or DAC write could key the transmitter round every check
+ * here. 1 = yes. */
+int tx_guard_raw_ok(int local);
 
 /* 70 cm from 420 MHz: 97.303(m)(1) takes 420-430 MHz away north of Line A
  * (near the Canadian border), so the plan starts at 430 unless this is 1
@@ -70,8 +158,8 @@ extern const int tx_guard_n_bands;
  * *lo <= 0 <= *hi. @digital: the digital modes' modulator in a non-DV
  * mode (radio_tx_digital: FT8). 0, or -1 for a mode with no transmit. */
 int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *hi);
-/* the allocation holding all of @lo..@hi Hz: its index in tx_guard_bands,
- * -1 none */
+/* the allocation holding all of @lo..@hi Hz in the region's plan: its
+ * index there (tx_guard_bands or tx_guard_bands_jp), -1 none */
 int tx_guard_band_of(uint32_t lo, uint32_t hi);
 /* TXG_OK if @mode at @hz may transmit as far as the band plan goes, else
  * TXG_OUT_OF_BAND or TXG_NO_MODE */
@@ -144,6 +232,29 @@ int tx_guard_latched(void);
 int tx_guard_ptt_lock(void);
 void tx_guard_set_ptt_lock(int on);
 
+/* Open705's test FPGA (app/fpga_choice.h): its transmit path is not
+ * checked yet for harmonics and spurs against stock's (Open705's
+ * docs/fpga/PLAN.md steps 10-13), so while the radio runs on it every
+ * keying is refused, TXG_TEST_FPGA, whoever keys, until the operator
+ * allows it on the radio itself (SET > Function > TX on Test FPGA, with a
+ * confirm). Not saved: refused again at every start, and every time the
+ * radio goes onto it. Not a latch: tx_guard_clear leaves it, and no
+ * console or network command allows it. Everything else still holds when
+ * allowed (the band plan, PTT Lock, the SWR trip, the power ceiling).
+ *   tx_guard_test_fpga        the radio runs on it (1) or on stock's (0):
+ *                             app/main.c at start, before the radio runs;
+ *                             the console's "fpga sharc" / "fpga stock".
+ *                             Either way, not allowed (again).
+ *   tx_guard_test_fpga_allow  the operator's answer on the screen: 1
+ *                             allows (0 done; -1 not on the test FPGA, or
+ *                             with the transmitter keyed or the PTT held),
+ *                             0 refuses again (0)
+ * Any task (bytes). */
+enum { TXG_FPGA_STOCK, TXG_FPGA_REFUSED, TXG_FPGA_ALLOWED };
+void tx_guard_test_fpga(int running);
+int tx_guard_test_fpga_allow(int yes);
+int tx_guard_test_fpga_state(void);     /* TXG_FPGA_* */
+
 /* The transmit owner's heartbeat. The radio task beats at every poll
  * (radio.c tx_poll, about every 10 ms, and inside tx_on); the watchdog's
  * interrupt (rtos/watchdog.c, every 0.1 s, never masked) calls
@@ -209,15 +320,29 @@ uint32_t tx_guard_idle_ms(void);
 #ifndef TX_GUARD_POWER_MAX_PCT
 #define TX_GUARD_POWER_MAX_PCT 10
 #endif
+/* The operator's own ceiling, SET > Function > Max TX Power (Bruce,
+ * 2026-12-16): percent of RF POWER, 1..100, TX_GUARD_MAX_POWER_DEFAULT
+ * (1 %) at power-on and for a saved byte of 0 (a file from before it, a
+ * reset) or out of range. The ceiling every drive is held to is the
+ * lower of it and the build's TX_GUARD_POWER_MAX_PCT (tx_guard_ceiling):
+ * no knob, console word or feature goes above either. */
+#define TX_GUARD_MAX_POWER_DEFAULT 1
+int tx_guard_max_power(void);
+/* @pct 1..100: 0 done; anything else -1, nothing changed */
+int tx_guard_set_max_power(int pct);
+/* the saved byte as the setting: 1..100 as it is, anything else 1 % */
+int tx_guard_max_power_of(int saved);
+/* the ceiling in force, percent: the lower of the two above */
+int tx_guard_ceiling(void);
 /* by hand ("tx bias", expert): at most this above the radio's own bias */
 #define TX_GUARD_BIAS_MARGIN 0x10
-/* RF POWER @pct held to 0..TX_GUARD_POWER_MAX_PCT */
+/* RF POWER @pct held to 0..tx_guard_ceiling() */
 int tx_guard_power(int pct);
 /* the drive for @pct % on a group's table @t (8 points: MIN 1 5 10 25 50
  * 100 TUNE), straight lines between the points, MIN for 0 % (no ceiling) */
 uint8_t tx_guard_drive_of(const uint8_t *t, int pct);
 /* the drive to aim at: @by_hand (0..FF; -1 none) or @pct through @t,
- * never above the ceiling's drive on @t; MIN while folded back (SWR);
+ * never above the ceiling's (tx_guard_ceiling) drive on @t; MIN while folded back (SWR);
  * 0 with no table (@t 0) */
 uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand);
 /* the drive DAC one step from @now toward @target, as stock's (one step a

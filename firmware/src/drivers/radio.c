@@ -22,6 +22,7 @@
 #include "lib.h"
 #include "log.h"
 #include "pins.h"
+#include "filpreset.h"
 #include "passband.h"
 #include "play_tx.h"
 #include "radio.h"
@@ -264,6 +265,11 @@ int radio_tx_audio_feed(const int16_t *s, int n)
     (void)n;
     return -1;
 #endif
+}
+
+void radio_replay_audio(int on)
+{
+    cmd(0x6F000000u | (on ? 1u : 0u));
 }
 
 static void bt_audio_words(void)
@@ -894,6 +900,10 @@ static uint32_t func_word(int mode)
 
 /* SET > Tone Control/TBW's SSB RX HPF / LPF, Hz (0 OFF; passband.h) */
 volatile int radio_ssb_hpf, radio_ssb_lpf;
+volatile int radio_pbt[RADIO_MODES];
+volatile int radio_rx_soft;
+volatile uint8_t radio_fil_preset[FILP_MODES][3];
+_Static_assert(FILP_MODES == RADIO_AM + 1, "presets for LSB .. AM");
 volatile int radio_want_passband;
 uint32_t radio_passband;
 /* SSB's TX bandwidth (passband.h PASSBAND_TBW_...), in the 22 word's low
@@ -901,30 +911,77 @@ uint32_t radio_passband;
  * sets it (none does yet) */
 volatile int radio_ssb_tbw = PASSBAND_TBW_MID;
 
-/* the filter's 20/21 word (in SSB with the HPF / LPF), then 22 (FM-N for
- * FM's FIL2 and FIL3; in SSB with the TBW) */
+int radio_pbt_ok(int mode)
+{
+    return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_CW || mode == RADIO_CWR ||
+           mode == RADIO_RTTY;
+}
+
+int radio_shape_of(int mode)
+{
+    int soft = radio_rx_soft;
+
+    if (mode == RADIO_LSB || mode == RADIO_USB)
+        return soft & PASSBAND_SOFT_SSB ? PASSBAND_SOFT : PASSBAND_SHARP;
+    if (mode == RADIO_CW || mode == RADIO_CWR)
+        return soft & PASSBAND_SOFT_CW ? PASSBAND_SOFT : PASSBAND_SHARP;
+    return PASSBAND_SHARP;
+}
+
+/* with our SHARC program, the filter's shape (70); the filter's 20/21
+ * word (the slot's preset or stock's; in SSB with the HPF / LPF; moved by PBT), then 22 (FM-N for FM's
+ * FIL2 and FIL3; in SSB with the TBW) */
+uint32_t radio_filter_word(int mode, int f)
+{
+    int p;
+    uint32_t w;
+
+    if (mode < 0 || mode >= RADIO_MODES || f < 0 || f > 2)
+        return 0;
+    if (mode < FILP_MODES && (p = radio_fil_preset[mode][f]) && filp_slot_ok(mode, p) &&
+        (w = filp_word(mode, p - 1, modes[mode].filter)))
+        return w;
+    return modes[mode].filter[f];
+}
+
 static void filter_words(int mode, int f)
 {
-    uint32_t w = modes[mode].filter[f];
+    uint32_t w = radio_filter_word(mode, f);
     uint32_t code = f && modes[mode].code_narrow ? modes[mode].code_narrow : modes[mode].code;
 
     if (mode == RADIO_LSB || mode == RADIO_USB) {
         w = passband_word(w, radio_ssb_hpf, radio_ssb_lpf);
         code = passband_tbw_word(code, radio_ssb_tbw);
     }
+    if (radio_pbt_ok(mode))
+        w = passband_shift_word(w, radio_pbt[mode]);
+    if (dsp_from_sd)
+        cmd(passband_shape_word(radio_shape_of(mode)));
     cmd(w);
     radio_passband = w;
     cmd(code);
 }
 
+int radio_rx_side(int *carrier, int *lower, int *bfo)
+{
+    int mode = radio.mode;
+
+    if (!radio.rx || mode < 0 || mode >= RADIO_MODES)
+        return 0;
+    *carrier = mode == RADIO_AM || mode == RADIO_FM;
+    *lower = mode == RADIO_LSB || mode == RADIO_RTTY;
+    /* the 11 word's low half: the carrier's offset, Hz (CW 600, RTTY's mark 2125) */
+    *bfo = (int)(modes[mode].bfo & 0xFFFF);
+    return 1;
+}
+
 int radio_rx_passband(int *lo, int *hi)
 {
-    int mode = radio.mode, a, b;
+    int a, b, carrier, lower, bfo;
 
-    if (!radio.rx || mode < 0 || mode >= RADIO_MODES || !passband_edges(radio_passband, &a, &b))
+    if (!radio_rx_side(&carrier, &lower, &bfo) || !passband_edges(radio_passband, &a, &b))
         return 0;
-    /* the 11 word's low half: the carrier's offset, Hz (CW 600, RTTY's mark 2125) */
-    passband_rf(a, b, mode == RADIO_LSB || mode == RADIO_RTTY, (int)(modes[mode].bfo & 0xFFFF), lo, hi);
+    passband_rf(a, b, lower, bfo, lo, hi);
     return *lo < *hi;
 }
 
@@ -2062,8 +2119,8 @@ static void tx_on(void)
     }
     delay_ms(5);
     tx_guard_beat();
-    if (tx_guard_latched() != TXG_OK)
-        return;                         /* forced off meanwhile: no bias (tx_poll ends it) */
+    if (tx_guard_latched() != TXG_OK || !tx_guard_enabled())
+        return;                         /* forced or switched off meanwhile: no bias (tx_poll ends it) */
     rf_dac(RF_DAC1, 1, tx_bias(band));
     tx_bias_of(band, &radio_tx.fidv, &radio_tx.didv);
     rf_dac(RF_DAC2, 0, radio_tx.fidv);  /* the PA's bias, last */
@@ -2373,7 +2430,15 @@ static int tx_poll(void)
         /* every keying path comes here. Both sets of checks hold, each
            can only refuse: the transmit path and SET > DV My Station
            (upstream's), then the band plan and the latches (tx_guard.h) */
-        if (want > 0 && !radio_tx.on && !tx_path_at(radio.hz)) {
+        if (want > 0 && !radio_tx.on && !tx_guard_enabled()) {
+            /* SET > Function > Transmit OFF: tx_guard says so first, for
+               every source, whatever else would refuse (its note is the
+               screen's "transmit is off") */
+            why = tx_guard_may_key(!by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
+                                   radio.hz, radio.mode, radio_tx_digital);
+            LOGW("TX refused: %s (%s %d)", tx_guard_why_text(why),
+                 !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
+        } else if (want > 0 && !radio_tx.on && !tx_path_at(radio.hz)) {
             radio_tx_refused = "200-400 MHz: receive only";
             radio_tx_refused_band = 1;
             radio_tx_refusals++;
@@ -2446,6 +2511,10 @@ static int tx_poll(void)
     }
     if (tx_open && !tx_cut)             /* by PTT: on while held */
         radio_tx.until = now + 1000u * TICKS_PER_MS;
+    if (!tx_guard_enabled() && !tx_cut) {  /* SET > Function > Transmit turned OFF meanwhile */
+        LOGW("TX cut: %s", tx_guard_why_text(TXG_TX_OFF));
+        tx_cut = 1;
+    }
     if (tx_guard_latched() == TXG_FAULT && !tx_cut) {
         LOGW("TX cut: forced off by the watchdog (no radio task heartbeat); latched: \"tx clear\"");
         tx_cut = 1;
@@ -2605,12 +2674,12 @@ void radio_poll(void)
         radio_want_rit = RADIO_RIT_NONE;
         radio_rit(on, hz != RADIO_RIT_NONE ? hz : radio.rit);
     }
-    /* SSB RX HPF / LPF changed: SSB's passband again */
+    /* SSB RX HPF / LPF, PBT or the shape changed: the passband again */
     if (radio_want_passband) {
         int mode = radio.mode, f = filter_of(mode);
 
         radio_want_passband = 0;
-        if (radio.rx && (mode == RADIO_LSB || mode == RADIO_USB) && f >= 0) {
+        if (radio.rx && (radio_pbt_ok(mode) || mode == RADIO_AM) && f >= 0) {
             cmd(0x01845E51);            /* muted while the DSP changes, as radio_filter() */
             filter_words(mode, f);
             cmd(audio_word(radio.squelch_open));

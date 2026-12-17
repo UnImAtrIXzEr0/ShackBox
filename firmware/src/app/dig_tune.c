@@ -76,7 +76,7 @@ int dig_space_hz(int mark, int shift, int reverse)
 int dig_rtty_mark(int mark, int shift, int reverse)
 {
     int lo = reverse ? DIG_RTTY_LO + shift : DIG_RTTY_LO;
-    /* o705_rtty_rx_init takes mark + shift to 200 Hz under Nyquist, either way */
+    /* sbx_rtty_rx_init takes mark + shift to 200 Hz under Nyquist, either way */
     int hi = reverse ? DIG_RATE / 2 - 200 - shift : DIG_RTTY_HI - shift;
 
     if (hi > DIG_RTTY_HI)

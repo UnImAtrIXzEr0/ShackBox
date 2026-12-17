@@ -17,7 +17,9 @@ table and checks:
 On the radio, the console's `ui page` reports which page is open (and
 whether a popup is over it). The nightly UI test uses this.
 
-**Before EXIT goes back a page, it first closes whatever is on top of it:**
+**Before EXIT goes back a page, it first stops an instant replay that is
+playing (the SPEECH key, docs/REPLAY.md), then closes whatever is on top of
+it:**
 - a popup over the page: the FUNCTION key's popup, or DV My Station's entry;
 - the TIME SET offset being edited;
 - a page's own keyboard, list or viewer: MY STATION, CS, DTMF's keypad, WLAN,
@@ -34,17 +36,83 @@ Keys marked "not yet" or "locked" give a short note when touched. As of
 | SET | MENU > SET (either page); MENU key on QUICK | right column, bottom | MENU 1 | none: every group opens something |
 | QUICK MENU | QUICK key (again: closed) | right column | radio | in non-DV modes: one row, "not yet in this mode" |
 | FUNCTION | SET > Function | right column | SET (Function row) | Beep Level, Screen Capture (greyed, "not yet") |
-| TIME SET | SET > Time Set | right column | SET (Time Set row); while editing: stops editing | NTP ("not yet"); clock rows are read-only (note) |
+| TIME SET | SET > Time Set | right column | SET (Time Set row); while editing: stops editing | NTP ("not yet"); UTC Offset Mode switches Manual / Auto (GPS) in place; UTC Offset is set with the MAIN dial in Manual only (a note in Auto); Time Zone and the clock rows are read-only (note) |
 | DV MODES | SET > DV Modes | right column | SET (DV Modes row) | |
 | DV MY STATION | SET > DV My Station | right column | SET (its row); entry open: closes it | |
 | DIGITAL | MENU 2 > DIGITAL | right column | MENU 2 | |
 | Popups on the radio's screen (MODE, FILTER, SPAN, TS, BAND, FUNCTION, MULTI, SCOPE VIEW) | their keys or touches | card bottom right | closes it | |
+
+FUNCTION's rows, top to bottom: REF Adjust, MAIN Dial Auto TS, Auto Power
+OFF, Beep Level, Screen Capture, **Transmit**, **Max TX Power**, PTT Lock,
+Time-Out Timer, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
+Labels on Scope, SSB Filter Shape, CW Filter Shape, **Instant Replay**,
+**FPGA**, **FPGA Running**, **TX on Test FPGA**.
+
+FUNCTION's **Instant Replay** row keeps the last seconds of receive audio
+for the SPEECH key to play again or save (docs/REPLAY.md). A touch steps
+OFF (the default), 10 s, 20 s, 30 s, 60 s and round; saved in the settings
+(byte 350). The store comes from the heap while it is on (30 s: about
+122 KB) and goes back when it is OFF; if the heap has not the room, the
+row says "30 s: no room" and a note says so, and nothing is kept until the
+row is touched again.
+
+FUNCTION's **FPGA** row chooses the FPGA design the radio starts on:
+Stock (the default, and what every older settings file reads) or Open705
+(test), `\IC-705\FPGATEST.BIN`. A touch switches it; it is saved in the
+settings (byte 348) and used at the next start, and the screen asks
+whether to restart now. **FPGA Running** shows which one runs and whether
+a restart would change it (a touch offers the restart); stock's runs
+whenever FPGATEST.BIN is missing or does not start. While the radio runs
+on the test FPGA the status bar shows "TEST FPGA" and every keying is
+refused ("test FPGA, not allowed yet", tx_guard's TXG_TEST_FPGA) until
+**TX on Test FPGA** is touched and confirmed on the radio itself; that is
+not saved and is asked again at every start. It applies alongside the
+Transmit row: Transmit OFF is checked first, and with Transmit ON the
+test FPGA still refuses until allowed (drivers/tx_guard.h,
+app/fpga_choice.h). The decisions are host-tested in
+tests/test_fpga_choice.c and tests/test_tx_guard.c, and the transmit path
+in tools/test_tx_paths.py.
+
+FUNCTION's **Transmit** row is the master transmit switch: OFF after a
+fresh install or a settings reset, and OFF unless the operator turns it
+ON here (a touch switches it; saved in the settings). The row only sets
+the value: tx_guard refuses every transmit request while it is OFF, the
+note "transmit is off (SET > Function)" shows instead of keying, and a
+transmission in progress is cut when it goes OFF (drivers/tx_guard.h,
+app/tx_enable.h). **Max TX Power** is the ceiling, in percent, that no
+feature or the RF POWER knob goes above: 1 % unless raised; a touch steps
+it 1, 2, 5, 10, 25, 50, 100 % and round again. The build's own 10 % limit
+still applies (the row shows what is in force). Both are host-tested in
+tests/test_tx_enable.c and tools/test_tx_paths.py; see docs/install.md.
+
+FUNCTION's **TX Band Plan** row is the transmit band plan's region, as the
+console's `tx region` (drivers/tx_guard.h), and is saved in the settings
+the same way. On the US plan a touch moves to Japan's (narrower: allowed
+from anywhere). On Japan's, a touch moves back to the US plan only when
+tx_guard allows it from the screen, which today it never does: widening is
+for the USB console only, so the touch shows "US: from the USB console
+only: tx region us". On a J radio the row is greyed, "Japan (locked)".
+The row's decisions are `menu_nav_region` (menu_nav.c), host-tested in
+tests/test_menu_nav.c.
+
+FUNCTION's **Mode Labels on Scope** row (OFF by default; a touch switches
+ON / OFF, saved in the settings) labels signals on the band scope with the
+mode detector's guesses (app/autoid.h), in all four views. A touch on a
+label opens that mode's receive page set to the signal: CW, RTTY, PSK
+(PSK31 or PSK63, by `psk_ui_open_tuned`), HELL (by `hell_ui_preset`), FT8
+(in FT4 on FT4's dials), WSPR, SSTV, APRS (FM on 2 m) or BBS; EXIT goes
+back as from MENU. The dial moves only when the signal is outside the
+page's tone range, and a note says so. While FT8, FT4 or WSPR have the
+receivers' work area (FT8 in Background, say) the labels pause and the
+scope says so. The choices are `autoid_open` (autoid.c), host-tested in
+tests/test_autoid.c.
 
 ## Pages from MENU
 
 | Page | How it opens | Return key | EXIT | Rows/keys not there yet |
 |---|---|---|---|---|
 | MEMORY | MENU 1 > MEMORY | right column | MENU 1 | tone/offset (not built) |
+| MEMORY > CHIRP | MEMORY's CHIRP key: a panel over the page (IMPORT / EXPORT / BACK; IMPORT confirms before it writes, EXPORT asks before it replaces `\IC-705\CHIRP.CSV`; docs/CHIRP.md) | BACK, CANCEL or OK on the panel | MENU 1 (a staged import is let go) | stock IC-705 memory CSV (columns unknown) |
 | SCAN | MENU 1 > SCAN; SCAN key | right column | MENU 1 (a scan runs on the radio's screen; any key stops it) | |
 | MPAD | MENU 1 > MPAD; MPAD key | right column | MENU 1 | |
 | METER | MENU 1 > METER | right column | MENU 1 | |
@@ -56,7 +124,7 @@ Keys marked "not yet" or "locked" give a short note when touched. As of
 | CS | MENU 2 > CS | right column | MENU 2; keyboard or RX>CS list first | |
 | CD (RX HISTORY) | MENU 2 > CD; QUICK > RX History | its own | radio | |
 | DV AUTO REPLY | MENU 2 > DV A-RPLY | bottom right | MENU 2 | TX-locked text |
-| HOTSPOT | MENU 2 > DV GW | right | MENU 2; keyboard first | TX-locked text |
+| HOTSPOT | MENU 2 > DV GW | right | MENU 2; keyboard first | TX-locked text; LINK refused while SCOUT runs (note) |
 | PICTURE | MENU 2 > PICTURE | right column | MENU 2; viewer first | "TX locked" tile |
 | GPS | MENU 2 > GPS | bottom left | MENU 2 | |
 | DTMF | MENU 2 > DTMF | bottom right | MENU 2; keypad first | SEND TX-locked (note). The return key stays visible with the keypad open and leaves without keeping the edit |
@@ -91,23 +159,30 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | FT8 | 0 | right column | DIGITAL | CQ / REPLY TX-locked (note) |
 | CW | 1 | right column | DIGITAL | |
 | RTTY | 2 | right column | DIGITAL | |
-| WSPR | 3 | right column | DIGITAL | |
-| APRS | 4 | right column | DIGITAL | |
-| BBS | 5 | right column | DIGITAL | "BBS OFF" TX-locked |
-| HELL | 6 | right column | DIGITAL | TX-locked text |
-| SSTV | 7 | right column | DIGITAL; saved pictures first | "TX locked" tile |
-| HOME | 8 | bottom right | DIGITAL | |
-| CLOCK | 9 | bottom right | the radio (straight back, by design) | |
-| DMM | 10 | bottom right | DIGITAL; a picked alarm limit let go first | |
+| PSK | 3 | right column | DIGITAL (also opened tuned by `psk_ui_open_tuned`) | |
+| WSPR | 4 | right column | DIGITAL | |
+| APRS | 5 | right column | DIGITAL | |
+| BBS | 6 | right column | DIGITAL | "BBS OFF" TX-locked |
+| HELL | 7 | right column | DIGITAL | TX-locked text |
+| SSTV | 8 | right column | DIGITAL; saved pictures first | "TX locked" tile |
+| HOME | 9 | bottom right | DIGITAL | |
+| CLOCK | 10 | bottom right | the radio (straight back, by design) | |
+| DMM | 11 | bottom right | DIGITAL; a picked alarm limit let go first | |
+| NAVTEX | 12 | bottom right | DIGITAL | receive only |
+| SAT | 13 | bottom right | DIGITAL; TRACK goes off with the page | receive only: no uplink, no transmit (docs/SAT.md) |
+| POTA | 14 | bottom right | DIGITAL; a call or reference being typed first | receive and logging only: SPOT only queues on the card, spot lists from the card (Wi-Fi is phase 2, docs/POTA_SOTA.md) |
+| SCOUT | 15 | bottom right | DIGITAL (Scout runs on with the page closed); MAP opens CLOCK | receive only: FT8 band watch, the scan on the CLOCK map (docs/SCOUT.md) |
+| FOX | 16 | bottom right | DIGITAL; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
 
 ## Keys on the radio's screen
 
 | Key | What it does |
 |---|---|
-| MENU / QUICK / FUNCTION / M.SCOPE / EXIT | MENU, QUICK MENU, the FUNCTION popup, the scope on or off; EXIT closes a popup, otherwise hides the scope |
+| MENU / QUICK / FUNCTION / M.SCOPE / EXIT | MENU, QUICK MENU, the FUNCTION popup, the scope on or off; EXIT closes a popup, otherwise hides the scope. While an instant replay plays, EXIT stops it first, on any page, and does nothing else |
 | SCAN, MPAD | open the SCAN and MPAD pages |
 | RIT, MULTI push, AF push, MIC UP/DN | RIT, the MULTI popup, RF/SQL, a tuning step |
-| SPEECH, CALL, TWIN PBT push, MIC V/M, MIC 4th key | "not yet" note |
+| SPEECH | instant replay (docs/REPLAY.md): let go within 1 s, plays the last seconds heard, or stops them; held 1 s, saves them to the card as a RECORD recording. A note says what came of it (OFF, nothing heard, transmitting, a digital voice mode) |
+| CALL, TWIN PBT push, MIC V/M, MIC 4th key | "not yet" note |
 | AUTO TUNE, XFC, VOX | transmit features: refused, locked |
 
 ## Bluetooth Set's loose ends (2026-12-16)

@@ -5,6 +5,7 @@
 #include "lib.h"
 #include "remote.h"
 #include "sd.h"
+#include "sd_paths.h"
 
 uint32_t ic705_dir;
 char card_info[40] = "not read";
@@ -17,7 +18,7 @@ int card_open(void)
 
     ic705_dir = 0;
     if ((r = sd_init()) || (r = fat_mount()) ||
-        (r = fat_find_in(0, "IC-705", 1, &ic705_dir, &size))) {
+        (r = fat_find_in(0, SDP_OLD_HOME, 1, &ic705_dir, &size))) {
         ic705_dir = 0;
         card_result = r;
         format(card_info, sizeof card_info, "%s", error_name(r));
@@ -28,7 +29,7 @@ int card_open(void)
     return 0;
 }
 
-const char *check_header(const uint8_t *file, uint32_t size, uint32_t limit)
+const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit)
 {
     const struct header *h = (const struct header *)file;
 
@@ -44,9 +45,16 @@ const char *check_header(const uint8_t *file, uint32_t size, uint32_t limit)
     if (h->load & 511 || h->load < APP_MIN || h->load > limit || h->size > limit - h->load ||
         h->entry < h->load || h->entry >= h->load + h->size || h->entry & 3)
         return "load address out of range";
-    if (crc32(file + 512, h->size) != h->image_crc)
-        return "image CRC wrong";
     return 0;
+}
+
+const char *check_header(const uint8_t *file, uint32_t size, uint32_t limit)
+{
+    const char *why = check_head(file, size, limit);
+
+    if (!why && crc32(file + 512, size - 512) != ((const struct header *)file)->image_crc)
+        why = "image CRC wrong";
+    return why;
 }
 
 const struct header *load_file(const char *name, uint8_t *dest, uint32_t room, uint32_t limit)

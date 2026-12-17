@@ -2,7 +2,9 @@
  * dstar.c gives them, the ones with data kept as RAWnnnnn.BIN record by
  * record with their sidecars, the others not; the list; the viewer, with
  * a stand-in for TJpgDec that reads the file through pic.c's input and
- * hands back blocks of a known picture. */
+ * hands back blocks of a known picture. Once \SHACKBOX\PICTURE is there:
+ * captures go to it, numbered after the old folder's; both listed; an old
+ * capture's sidecar shown from beside it. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -41,6 +43,8 @@ static void vPortGetHeapStats(HeapStats_t *s)
 void watchdog_feed(void) {}
 
 #include "../fs/fat.c"
+#include "../fs/sd_paths.c"
+#include "fat_fail.h"
 #include "../app/recfile.c"
 #include "../app/picfile.c"
 #include "../app/pic.c"
@@ -48,7 +52,8 @@ void watchdog_feed(void) {}
 struct gps_state gps;
 void (*dstar_tap)(int what, const uint8_t *p, int n);
 
-static uint8_t image[16 << 20];
+static uint8_t image[66000 << 10];      /* FAT32's; FAT16's is 16 MB */
+static long image_size = 16 << 20;
 static uint8_t file[1 << 20] __attribute__((aligned(4)));
 
 #define DATE 0x5B87
@@ -312,28 +317,36 @@ static int has(const char *in, const char *s)
     return 0;
 }
 
-static void make_card(void)
+static void make_card32(int fat32)
 {
     FILE *fp;
 
-    if (system("rm -f pic.img; mkfs.vfat -C -F 16 pic.img 16384 >/dev/null") || !(fp = fopen("pic.img", "rb"))) {
+    image_size = fat32 ? 66000 << 10 : 16 << 20;
+    if (system(fat32 ? "rm -f pic.img; mkfs.vfat -C -F 32 -s 1 pic.img 66000 >/dev/null" :
+                       "rm -f pic.img; mkfs.vfat -C -F 16 pic.img 16384 >/dev/null") ||
+        !(fp = fopen("pic.img", "rb"))) {
         CHECK(!"mkfs.vfat made an image");
         exit(1);
     }
-    CHECK_EQ(fread(image, 1, sizeof image, fp), sizeof image);
+    CHECK_EQ(fread(image, 1, image_size, fp), image_size);
     fclose(fp);
-    host_card(image, sizeof image);
+    host_card(image, image_size);
     CHECK_EQ(fat_mount(), 0);
     CHECK_EQ(fat_mkdir(0, "IC-705", DATE, 0, &ic705_dir), 0);
+}
+
+static void make_card(void)
+{
+    make_card32(0);
 }
 
 static int fsck(void)
 {
     FILE *fp = fopen("pic.img", "wb");
 
-    fwrite(image, 1, sizeof image, fp);
+    fwrite(image, 1, image_size, fp);
     fclose(fp);
-    return system("fsck.fat -n pic.img >fsck.out 2>&1 || cat fsck.out") == 0;
+    return system("fsck.fat -n pic.img >fsck.out 2>&1 || { cat fsck.out; exit 1; }") == 0;
 }
 
 /* ------------------------------------------------------------ the tests */
@@ -578,9 +591,91 @@ static void test_view(void)
     CHECK(fsck());
 }
 
+/* FAT32: a card error after RAWnnnnn.BIN's entry is written at the
+ * call's end (the FSInfo sector's: the empty file named first had no
+ * clusters to give back): it is named, so kept with its sidecar, not
+ * deleted as if it was not */
+static void test_not_freed(void)
+{
+    struct pic_status s;
+    uint32_t size, dir;
+    int n, lost;
+
+    make_card32(1);
+    CHECK(v.fat32);
+    pic_ask(PIC_LOOK, 0);
+    pic_poll();
+    dstar_tap('B', 0, 0);
+    tap_header("N0CALL");
+    tap_frames(FAST, 1, 1);
+    pic_status(&s);
+    CHECK(s.capturing);
+    CHECK_STR(s.name, "RAW00001.BIN");
+    CHECK_EQ(fat_find_in(ic705_dir, "PICTURE", 1, &dir, &size), 0);
+    CHECK(fail_freeing(dir, "RAW00001.BIN"));
+    host_text_clear();
+    tap_frames(FAST, 1, 1);
+    dstar_tap('E', 0, 0);
+    pic_poll();
+    CHECK(host_card_failed());
+    pic_status(&s);
+    CHECK(!s.capturing);
+    CHECK_EQ(s.error, 0);
+    CHECK(has(s.note, "RAW00001.BIN kept"));
+    CHECK(host_text_has("old space not freed; run a disk check"));
+    CHECK_EQ(load("RAW00001.BIN", &size), 0);
+    CHECK(records_ok(size, &n, &lost));
+    CHECK_EQ(n, 2 * 21);
+    CHECK_EQ(load("RAW00001.TXT", &size), 0);
+    host_card_fail_after(0, 0);
+}
+
+static void test_folders(void)
+{
+    struct pic_status s;
+    struct pic_file f;
+    uint32_t old, nw, cluster, size;
+
+    make_card();
+    /* an older card's capture and its sidecar; then the start makes \SHACKBOX */
+    CHECK_EQ(fat_mkdir(ic705_dir, PIC_DIR, DATE, 0, &old), 0);
+    memset(file, 0, 64);
+    memcpy(file, "From: OLD1 /705\r\n", 17);
+    CHECK_EQ(fat_write(old, "RAW00007.BIN", file, 4, DATE, 0), 0);
+    CHECK_EQ(fat_write(old, "RAW00007.TXT", file, 17, DATE, 0), 0);
+    CHECK_EQ(sdp_start(), 0);
+    CHECK_EQ(sdp_new_dir(SDP_PICTURE, &nw), 0);
+    pic_ask(PIC_LOOK, 0);
+    pic_poll();
+    pic_status(&s);
+    CHECK_EQ(s.n, 1);                   /* the RAW files: their sidecars not listed */
+    call(1, 3, FAST);
+    pic_status(&s);
+    CHECK_STR(s.name, "RAW00008.BIN"); /* after the old folder's */
+    CHECK_EQ(fat_find_in(nw, "RAW00008.BIN", 0, &cluster, &size), 0);
+    CHECK(size > 0);
+    CHECK_EQ(fat_find_in(nw, "RAW00008.TXT", 0, &cluster, &size), 0);
+    CHECK_EQ(fat_find_in(old, "RAW00008.BIN", 0, &cluster, &size), E_NOFILE);
+    pic_status(&s);
+    CHECK_EQ(s.n, 2);                   /* both folders */
+    CHECK(!pic_list(0, &f));
+    CHECK_STR(f.name, "RAW00008.BIN");
+    /* the old one's sidecar, read from beside it */
+    pic_ask(PIC_VIEW, "RAW00007.BIN");
+    pic_poll();
+    pic_status(&s);
+    CHECK_EQ(s.view, PIC_V_TEXT);
+    CHECK(has(pic_view_text(), "From: OLD1 /705"));
+    pic_ask(PIC_UNVIEW, 0);
+    pic_poll();
+    CHECK(fsck());
+}
+
 int main(void)
 {
     test_capture();
     test_view();
+    test_not_freed();
+    test_folders();
     return check_done("test_pic");
 }

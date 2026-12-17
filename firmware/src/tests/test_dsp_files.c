@@ -81,19 +81,38 @@ int main(void)
     /* FPGA.BIN and DSPPROG.BIN: stock's FPGA image, no ours */
     put("FPGA.BIN", stock, sizeof stock);
     put("DSPPROG.BIN", dsp_prog, sizeof dsp_prog);
-    dsp_files_load();
+    dsp_files_load(0);
     dsp_files_wait(0, &f, &p);
     CHECK(holds(f, stock, sizeof stock));
     CHECK(holds(p, dsp_prog, sizeof dsp_prog));
     CHECK(!dsp_files_ours());
+    CHECK(!dsp_files_ours_present());
+    /* ours asked for (SET > Function > FPGA), no FPGATEST.BIN: stock's */
+    done = 0;
+    dsp_files_load(1);
+    dsp_files_wait(0, &f, &p);
+    CHECK(holds(f, stock, sizeof stock));
+    CHECK(!dsp_files_ours());
+    CHECK(!dsp_files_ours_present());
 
-    /* FPGATEST.BIN too: ours, in the one buffer; no FPGA.BIN image then
-     * (stock's from the flash), never ours given as FPGA.BIN */
+    /* FPGATEST.BIN too, the setting Stock: not read, FPGA.BIN is; only
+     * seen there */
     put("FPGATEST.BIN", ours_img, sizeof ours_img);
     done = 0;
-    dsp_files_load();
+    dsp_files_load(0);
+    dsp_files_wait(0, &f, &p);
+    CHECK(holds(f, stock, sizeof stock));
+    CHECK(!dsp_files_ours());
+    CHECK(dsp_files_ours_present());
+    CHECK(holds(p, dsp_prog, sizeof dsp_prog));
+
+    /* the setting Open705 (test): ours, in the one buffer; no FPGA.BIN
+     * image then (stock's from the flash), never ours given as FPGA.BIN */
+    done = 0;
+    dsp_files_load(1);
     dsp_files_wait(0, &f, &p);
     CHECK(holds(dsp_files_ours(), ours_img, sizeof ours_img));
+    CHECK(dsp_files_ours_present());
     CHECK(!f);
     CHECK(holds(p, dsp_prog, sizeof dsp_prog));
 

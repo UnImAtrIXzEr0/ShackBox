@@ -1,6 +1,6 @@
 /* FT8 transmit (ft8_tx.c): calling CQ and answering, one contact at a
- * time, with open705-modes' contact sequencer (include/open705_ft8q.h)
- * and its transmitter (open705_ft8.h, as the digital mode dv_ft8 in the
+ * time, with shackbox-modes' contact sequencer (include/shackbox_ft8q.h)
+ * and its transmitter (shackbox_ft8.h, as the digital mode dv_ft8 in the
  * voc task: app/voc_cmd.c).
  *
  * NOT BENCH-TESTED. Locked at every start: nothing is sent until the

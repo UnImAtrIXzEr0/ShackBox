@@ -93,10 +93,12 @@ HOOK_DAT = {False: ("hook.bin", "705SDB40.dat"), True: ("hook_diag.bin", "705SDB
 # shackbox-setup never writes, replaces or deletes them
 PRIVATE_NAMES = [
     r"EEPR70[56]\.BIN", r"EEPROM\.TXT", r"EECHECK\.TXT", r"[AB]\d{6}\.BIN", r"SETTINGS\.(BIN|BAK)",
-    r"SETBAK\.BIN", r"WIFI\.TXT", r".*\.LOG", r".*\.ADIF?", r"CALLLOG\.BIN",
-    r"(MEMORY|MPAD|DTMF|RPT|HOME)\.CSV",
+    r"SETBAK\.BIN", r"WIFI\.TXT", r".*\.LOG", r"LOG\d?\.TXT", r".*\.ADIF?", r"CALLLOG\.BIN",
+    r"(MEMORY|MPAD|DTMF|RPT|HOME|CHIRP)\.CSV",
 ]
-PRIVATE_DIRS = {"DMM", "REC", "BBS", "SSTV", "PICTURE", "LOG", "LOGS"}
+# SAT: the satellites the operator follows (TLE.TXT, SATS.TXT); RECORD: \SHACKBOX\RECORD,
+# where recordings go now (docs/SD_LAYOUT.md); the other new folders have the old names
+PRIVATE_DIRS = {"DMM", "REC", "RECORD", "BBS", "SSTV", "NAVTEX", "POTA", "FOX", "PICTURE", "LOG", "LOGS", "SAT"}
 
 
 def is_private(rel):

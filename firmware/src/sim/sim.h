@@ -11,6 +11,12 @@ void sim_tasks_run(void);               /* each task whose time has come, to its
 void sim_radio_start(void);             /* the dsp task's start: where the radio was left */
 void sim_radio_poll(void);              /* every 10 ms, as the dsp task's loop */
 int sim_audio_on(void);                 /* some page wants the receive audio */
+/* what the made-up mode detector answers each six seconds it runs
+ * (fake_modes.c): SBX_DET_* (-1 none), the signal's Hz, RTTY's shift */
+void sim_detect(int code, int hz, int shift);
+/* a hidden transmitter where the radio is tuned now, at @lat, @lon
+ * (degrees), for MENU > DIGITAL > FOX; @on 0: gone */
+void sim_fox(int on, double lat, double lon);
 
 /* the fake hardware (fake_hw.c) */
 extern int sim_verbose;                 /* say(), fail(), the log onto stderr */
@@ -18,6 +24,7 @@ void sim_card_present(int in);
 void sim_set_utc(int64_t unix_s);       /* the UTC time now, seconds since 1970 */
 void sim_set_position(int32_t lat_e6, int32_t lon_e6);
 void sim_hw_poll(void);                 /* every 100 ms: the GPS's second */
+void sim_sub_region(int letter);        /* the sub-CPU's region letter, 0: it never reports */
 
 /* the canned decodes (fake_modes.c): a sample of the 16 kHz receive audio,
  * @utc_ms the UTC ms of the day (-1 unknown) */

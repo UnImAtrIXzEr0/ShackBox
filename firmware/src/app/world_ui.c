@@ -5,14 +5,18 @@
 #include "hotspot.h"
 #include "maiden.h"
 #include "popup.h"
+#include "scout_run.h"
+#include "scout_ui.h"
 #include "settings.h"
 #include "sun.h"
 #include "theme.h"
 #include "timeset.h"
+#include "tz_clock.h"
 #include "world_feed.h"
 #include "world_file.h"
 #include "world_map.h"
 #include "world_ui.h"
+#include "lang.h"
 
 #define MAP_X   0
 #define PANEL_X (WMAP_W + 6)
@@ -25,7 +29,7 @@
 /* the map's colours with no map file: the sea */
 static const uint8_t plain_sea[3] = { 16, 44, 84 };
 static const uint32_t src_colour[WST_SRC_N] = { 0x60DC8C, 0x40CEEC, 0xB48CFF, 0xFFB840, 0xFF5A6E };
-static const char *const src_name[WST_SRC_N] = { "FT8", "FT4", "WSPR", "APRS", "DV" };
+static const uint16_t src_name[WST_SRC_N] = { STR_WORLD_FT8, STR_WORLD_FT4, STR_WORLD_WSPR, STR_WORLD_APRS, STR_WORLD_DV };
 
 /* The map is drawn by its object's draw event, BAND_H rows at a time
  * from this buffer: with LVGL 9.2's software renderer and no OS
@@ -40,8 +44,9 @@ static uint16_t pal[4][WMAP_COLOURS], pal_grid[4][WMAP_COLOURS];    /* by SUN_DA
 
 static struct {
     lv_obj_t *root, *map, *note;
-    lv_obj_t *utc, *date, *local, *grid, *sun_l, *hs, *hs_ref, *dx, *dx_call;
+    lv_obj_t *utc, *date, *local, *zone, *grid, *sun_l, *hs, *hs_ref, *dx, *dx_call;
     lv_obj_t *count[WST_SRC_N], *dv;
+    lv_obj_t *sc_title, *sc_band[SCOUT_BANDS];     /* Scout's scan: its time, its bands' colours */
     void (*exit)(void);
     int top;
     int have_sun;                       /* the time is known: shade and the sun's place */
@@ -51,6 +56,7 @@ static struct {
     int pal_from;                       /* the palette made from: 0 none yet, 1 plain, 2 the file */
     int32_t minute;                     /* the shading's minute (UTC day), -1 none */
     uint32_t list_seq;
+    uint32_t scout_seq;
     uint32_t second;
     int state;
     const char *note_shown;
@@ -138,6 +144,22 @@ static void dot(lv_layer_t *layer, const lv_area_t *clip, int cx, int cy, int r,
     lv_draw_rect(layer, &d, &a);
 }
 
+static void square(lv_layer_t *layer, const lv_area_t *clip, int cx, int cy, int r, uint32_t colour)
+{
+    lv_draw_rect_dsc_t d;
+    lv_area_t a = { cx - r, cy - r, cx + r, cy + r }, in;
+
+    if (!overlap(&in, &a, clip))
+        return;
+    lv_draw_rect_dsc_init(&d);
+    d.radius = 0;
+    d.bg_color = ui_c(colour);
+    d.border_width = 1;
+    d.border_color = lv_color_black();
+    d.border_opa = LV_OPA_50;
+    lv_draw_rect(layer, &d, &a);
+}
+
 static void cross(lv_layer_t *layer, int cx, int cy, int r, uint32_t colour)
 {
     lv_draw_line_dsc_t d;
@@ -200,6 +222,22 @@ static void on_map_draw(lv_event_t *e)
             wmap_xy(s->lat_e6, s->lon_e6, WMAP_W, WMAP_H, &x, &y);
             dot(layer, &clip, a.x1 + x, a.y1 + y, s->approx ? 3 : 2, src_colour[s->src], opa, s->approx);
         }
+    /* Scout's scan, running or the last: a square a locator and band, in
+     * the band's colour, over the dots; the bands of one square set a
+     * little apart so each shows */
+    {
+        const struct scout *sc = scout_run_get();
+
+        for (int i = 0; sc->have_scan && i < sc->n_spots; i++) {
+            const struct scout_spot *p = &sc->spot[i];
+
+            if (scout_spot_xy(p, WMAP_W, WMAP_H, &x, &y))
+                continue;
+            x += (p->band % 3 - 1) * 2;
+            y += (p->band / 3 % 3 - 1) * 2;
+            square(layer, &clip, a.x1 + x, a.y1 + y, 2, scout_ui_colour(p->band));
+        }
+    }
     /* the sun, and us */
     if (w.have_sun) {
         wmap_xy(w.sun.lat_e6, w.sun.lon_e6, WMAP_W, WMAP_H, &x, &y);
@@ -244,15 +282,16 @@ void world_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_pos(w.note, MAP_X + 10, top + WMAP_H / 2 - 10);
 
     /* the panel beside the map */
-    lv_label_set_text(line(y, &ui_font_semi_12, UI_DIM), "UTC");
+    lv_label_set_text(line(y, &ui_font_semi_12, UI_DIM), tr(STR_WORLD_UTC));
     w.utc = line(y + 12, &ui_font_bold_18, UI_FG);
     w.date = line(y + 34, &ui_font_semi_12, UI_DIM);
-    w.local = line(y + 50, &ui_font_semi_12, UI_FG);
-    w.grid = line(y + 66, &ui_font_semi_12, UI_FG);
-    w.sun_l = line(y + 82, &ui_font_semi_12, UI_FG);
-    lv_label_set_text(line(y + 102, &ui_font_semi_12, UI_DIM), "HOTSPOT");
-    w.hs = line(y + 116, &ui_font_semi_12, UI_FG);
-    w.hs_ref = line(y + 130, &ui_font_semi_12, UI_DIM);
+    w.local = line(y + 48, &ui_font_semi_12, UI_FG);
+    w.zone = line(y + 62, &ui_font_semi_12, UI_DIM);     /* where the offset comes from (tz_clock.h) */
+    w.grid = line(y + 76, &ui_font_semi_12, UI_FG);
+    w.sun_l = line(y + 90, &ui_font_semi_12, UI_FG);
+    lv_label_set_text(line(y + 106, &ui_font_semi_12, UI_DIM), tr(STR_WORLD_HOTSPOT));
+    w.hs = line(y + 120, &ui_font_semi_12, UI_FG);
+    w.hs_ref = line(y + 134, &ui_font_semi_12, UI_DIM);
     w.dx = line(y + 150, &ui_font_semi_12, UI_FG);        /* clear of the return key */
     w.dx_call = line(y + 164, &ui_font_semi_12, UI_DIM);
 
@@ -265,6 +304,16 @@ void world_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_pos(w.dv, MAP_X + 4, top + WMAP_H + 22);
     lv_obj_set_width(w.dv, WMAP_W - 8);
     lv_label_set_long_mode(w.dv, LV_LABEL_LONG_CLIP);
+    /* Scout's scan (scout_run.h): its time, then each band it listened to
+     * in its colour (dim: nothing decoded there), in the DV line's place
+     * while there is a scan (the calls stay in the RX HISTORY) */
+    w.sc_title = ui_text(root, &ui_font_semi_12, UI_DIM, "");
+    lv_obj_set_pos(w.sc_title, MAP_X + 4, top + WMAP_H + 22);
+    for (int i = 0; i < SCOUT_BANDS; i++) {
+        w.sc_band[i] = ui_text(root, &ui_font_semi_12, scout_ui_colour(i), "");
+        lv_obj_set_pos(w.sc_band[i], MAP_X + 4, top + WMAP_H + 22);
+    }
+    w.scout_seq = 0xFFFFFFFFu;
 
     /* the return key: the radio's screen */
     k = ui_box(root, LV_HOR_RES - 6 - UI_POPUP_RETURN_W + 30, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
@@ -289,7 +338,7 @@ void world_ui_closed(void)
 static void age_text(char *t, int size, uint32_t s)
 {
     if (s < 60)
-        lv_snprintf(t, size, "now");
+        lv_snprintf(t, size, tr(STR_WORLD_NOW));
     else if (s < 3600)
         lv_snprintf(t, size, "%lum", (unsigned long)(s / 60));
     else
@@ -299,15 +348,15 @@ static void age_text(char *t, int size, uint32_t s)
 static const char *link_text(enum hs_link l)
 {
     switch (l) {
-    case HS_OFF:        return "off";
-    case HS_NO_CALL:    return "no call sign";
-    case HS_NO_REF:     return "no reflector";
-    case HS_NO_WIFI:    return "no Wi-Fi";
+    case HS_OFF:        return tr(STR_WORLD_OFF);
+    case HS_NO_CALL:    return tr(STR_WORLD_NO_CALL_SIGN);
+    case HS_NO_REF:     return tr(STR_WORLD_NO_REFLECTOR);
+    case HS_NO_WIFI:    return tr(STR_WORLD_NO_WI_FI);
     case HS_RESOLVING:
-    case HS_LINKING:    return "linking";
-    case HS_NO_ADDRESS: return "not found";
-    case HS_LINKED:     return "linked";
-    case HS_WAITING:    return "waiting";
+    case HS_LINKING:    return tr(STR_WORLD_LINKING);
+    case HS_NO_ADDRESS: return tr(STR_WORLD_NOT_FOUND);
+    case HS_LINKED:     return tr(STR_WORLD_LINKED);
+    case HS_WAITING:    return tr(STR_WORLD_WAITING);
     default:            return "-";
     }
 }
@@ -327,31 +376,33 @@ static void texts(uint32_t now_ms)
     lv_label_set_text(w.utc, t);
     timeset_date(t, sizeof t, &gps, now_ms);
     lv_label_set_text(w.date, t);
-    timeset_local(u, sizeof u, &gps, now_ms, set.utc_offset_q);
-    lv_snprintf(t, sizeof t, "Local %s", u);
+    timeset_local(u, sizeof u, &gps, now_ms, tz_clock_offset_q());
+    lv_snprintf(t, sizeof t, tr(STR_WORLD_LOCAL), u);
     lv_label_set_text(w.local, t);
+    tz_clock_short(t, sizeof t);
+    lv_label_set_text(w.zone, t);
     if (gps.on && gps.fix) {
         gps_grid(u);
-        lv_snprintf(t, sizeof t, "%s GPS", u);
+        lv_snprintf(t, sizeof t, tr(STR_WORLD_GPS), u);
     } else if (set.ft8_grid[0]) {
-        lv_snprintf(t, sizeof t, "%.4s set", set.ft8_grid);
+        lv_snprintf(t, sizeof t, tr(STR_WORLD_SET), set.ft8_grid);
     } else {
-        lv_snprintf(t, sizeof t, "no grid");
+        lv_snprintf(t, sizeof t, tr(STR_WORLD_NO_GRID));
     }
     lv_label_set_text(w.grid, t);
     if (w.have_sun && w.have_me) {
         static const char *const level[] = { "day", "gray line", "twilight", "night" };
         int cd = sun_elev_cd(&w.sun, w.me_lat, w.me_lon);
 
-        lv_snprintf(t, sizeof t, "Sun %+d\xC2\xB0 %s", (cd + (cd < 0 ? -50 : 50)) / 100,
+        lv_snprintf(t, sizeof t, tr(STR_WORLD_SUN), (cd + (cd < 0 ? -50 : 50)) / 100,
                     level[sun_level(sun_sin_elev(&w.sun, w.me_lat, w.me_lon))]);
     } else {
-        lv_snprintf(t, sizeof t, "Sun: %s", w.have_sun ? "no grid" : "no time");
+        lv_snprintf(t, sizeof t, tr(STR_WORLD_SUN_2), w.have_sun ? tr(STR_WORLD_NO_GRID) : tr(STR_WORLD_NO_TIME));
     }
     lv_label_set_text(w.sun_l, t);
 
     hotspot_status(&hs);
-    lv_label_set_text(w.hs, hs.started ? link_text(hs.link) : "off");
+    lv_label_set_text(w.hs, hs.started ? link_text(hs.link) : tr(STR_WORLD_OFF));
     lv_obj_set_style_text_color(w.hs, ui_c(hs.started && hs.link == HS_LINKED ? UI_GREEN : UI_FG), 0);
     if (hs.started && hs.ref[0])
         lv_snprintf(t, sizeof t, "%s %c", hs.ref, hs.mod ? hs.mod : ' ');
@@ -377,34 +428,72 @@ static void texts(uint32_t now_ms)
             }
         }
         if (far) {
-            lv_snprintf(t, sizeof t, "DX 1h %lu km", (unsigned long)best);
+            lv_snprintf(t, sizeof t, tr(STR_WORLD_DX_1H_KM), (unsigned long)best);
             lv_label_set_text(w.dx, t);
-            lv_snprintf(t, sizeof t, "%s %s", far->call, src_name[far->src]);
+            lv_snprintf(t, sizeof t, "%s %s", far->call, tr_id(src_name[far->src]));
             lv_label_set_text(w.dx_call, t);
         } else {
-            lv_label_set_text(w.dx, w.have_me ? "DX 1h -" : "DX 1h: no grid");
+            lv_label_set_text(w.dx, w.have_me ? tr(STR_WORLD_DX_1H) : tr(STR_WORLD_DX_1H_NO_GRID));
             lv_label_set_text(w.dx_call, "");
         }
     }
 
     wst_counts(list, now, count);
     for (int i = 0; i < WST_SRC_N; i++) {
-        lv_snprintf(t, sizeof t, "%s %d", src_name[i], count[i]);
+        lv_snprintf(t, sizeof t, "%s %d", tr_id(src_name[i]), count[i]);
         lv_label_set_text(w.count[i], t);
     }
     {
         int n = 0;
         struct world_dv d;
 
-        n = lv_snprintf(t, sizeof t, "DV:");
+        n = lv_snprintf(t, sizeof t, tr(STR_WORLD_DV_2));
         for (int i = 0; !world_feed_dv(i, &d) && n < (int)sizeof t - 1; i++) {
             age_text(u, sizeof u, now - d.at_s);
             n += lv_snprintf(t + n, sizeof t - (size_t)n, " %s%s %s %s", i ? "| " : "", d.call,
                              world_feed_mode_name(d.mode), u);
         }
         if (n == 3)
-            lv_snprintf(t, sizeof t, "DV: none heard  (hollow dots: placed by prefix)");
+            lv_snprintf(t, sizeof t, tr(STR_WORLD_DV_NONE_HEARD_HOLLOW));
         lv_label_set_text(w.dv, t);
+    }
+}
+
+/* under the map: "SCOUT 14:02-14:31" and the bands listened to, coloured */
+static void scout_legend(void)
+{
+    const struct scout *sc = scout_run_get();
+    char t[40];
+    int x = MAP_X + 4;
+
+    if (sc->have_scan)
+        lv_obj_add_flag(w.dv, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_clear_flag(w.dv, LV_OBJ_FLAG_HIDDEN);
+    if (!sc->have_scan) {
+        lv_label_set_text(w.sc_title, "");
+    } else {
+        int32_t a = sc->start_s, b = sc->last_s;
+
+        if (a < 0)
+            lv_snprintf(t, sizeof t, tr(STR_WORLD_SCOUT), sc->running ? tr(STR_WORLD_SCOUT_NO_UTC) : "");
+        else
+            lv_snprintf(t, sizeof t, tr(STR_WORLD_SCOUT_TIMES), (int)(a / 3600 % 24), (int)(a / 60 % 60),
+                        (int)(b / 3600 % 24), (int)(b / 60 % 60), sc->running ? tr(STR_WORLD_SCOUT_NOW) : "");
+        lv_label_set_text(w.sc_title, t);
+        lv_obj_update_layout(w.sc_title);
+        x += lv_obj_get_width(w.sc_title) + 6;
+    }
+    for (int i = 0; i < SCOUT_BANDS; i++) {
+        if (!sc->have_scan || i >= scout_n_bands() || !sc->b[i].slots) {
+            lv_label_set_text(w.sc_band[i], "");
+            continue;
+        }
+        lv_label_set_text(w.sc_band[i], scout_band_name(i));
+        lv_obj_set_style_text_color(w.sc_band[i], ui_c(sc->b[i].decodes ? scout_ui_colour(i) : UI_DIM), 0);
+        lv_obj_set_x(w.sc_band[i], x);
+        lv_obj_update_layout(w.sc_band[i]);
+        x += lv_obj_get_width(w.sc_band[i]) + 6;
     }
 }
 
@@ -459,6 +548,11 @@ void world_ui_update(void)
         w.list_seq = world_feed_list()->seq;
         redraw = 1;
     }
+    if (scout_run_get()->seq != w.scout_seq) {
+        w.scout_seq = scout_run_get()->seq;
+        scout_legend();
+        redraw = 1;
+    }
     if (state != w.state) {
         w.state = state;
         redraw = 1;
@@ -467,7 +561,7 @@ void world_ui_update(void)
         const char *note = world_file_note();
 
         if (!note[0] && !w.have_sun)
-            note = "No UTC yet: day and night need the GPS's time";
+            note = tr(STR_WORLD_NO_UTC_YET_DAY);
         if (note != w.note_shown) {
             w.note_shown = note;
             lv_label_set_text(w.note, note);

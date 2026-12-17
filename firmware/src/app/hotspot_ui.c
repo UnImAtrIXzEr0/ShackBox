@@ -5,11 +5,13 @@
 #include "task.h"
 #include "hotspot.h"
 #include "hotspot_ui.h"
+#include "scout_run.h"
 #include "lib.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "settings.h"
 #include "theme.h"
+#include "lang.h"
 
 #define LBL_X   10
 #define VAL_X   66
@@ -71,6 +73,10 @@ static void on_link(lv_event_t *e)
 
     (void)e;
     hotspot_status(&s);
+    if (!s.link_on && scout_run_running()) {
+        menu_ui_note(tr(STR_HOTSPOT_SCOUT_IS_RUNNING));
+        return;
+    }
     hotspot_link(!s.link_on);
     p.shown = 0;
 }
@@ -122,8 +128,8 @@ static void open_keyboard(enum kbd_for what)
     ui_panel_style(p.kbd_panel, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
     lv_obj_add_flag(p.kbd_panel, LV_OBJ_FLAG_CLICKABLE);        /* touches stop here */
     t = ui_text(p.kbd_panel, &ui_font_semi_14, UI_DIM,
-                what == KBD_REF ? "Reflector: XRF and three digits (XRF012)"
-                                : "Host: a name or IPv4; empty: XRFnnn.xreflector.net");
+                what == KBD_REF ? tr(STR_HOTSPOT_REFLECTOR_XRF_AND_THREE)
+                                : tr(STR_HOTSPOT_HOST_A_NAME_OR));
     lv_obj_set_pos(t, 10, 4);
     p.kbd_ta = lv_textarea_create(p.kbd_panel);
     lv_textarea_set_one_line(p.kbd_ta, true);
@@ -191,25 +197,25 @@ void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     p.root = root;
     p.top = top;
     p.exit = exit;
-    text(LBL_X, top + 6, &ui_font_semi_14, UI_DIM, "LINK");
+    text(LBL_X, top + 6, &ui_font_semi_14, UI_DIM, tr(STR_HOTSPOT_LINK));
     p.link_val = text(VAL_X, top + 4, &ui_font_bold_16, UI_FG, "");
     p.link_more = text(VAL_X, top + 24, &ui_font_semi_12, UI_DIM, "");
-    text(LBL_X, top + 44, &ui_font_semi_14, UI_DIM, "HEARD");
+    text(LBL_X, top + 44, &ui_font_semi_14, UI_DIM, tr(STR_HOTSPOT_HEARD));
     p.heard = text(VAL_X, top + 42, &ui_font_bold_16, UI_FG, "");
     p.ur = text(VAL_X + 160, top + 44, &ui_font_semi_14, UI_FG, "");
     p.rpts = text(VAL_X, top + 62, &ui_font_semi_14, UI_FG, "");
     p.msg = text(VAL_X, top + 80, &ui_font_semi_14, UI_CYAN, "");
-    text(LBL_X, top + 100, &ui_font_semi_14, UI_DIM, "RECENT");
+    text(LBL_X, top + 100, &ui_font_semi_14, UI_DIM, tr(STR_HOTSPOT_RECENT));
     for (int i = 0; i < HOTSPOT_RECENT; i++)
         p.recent[i] = text(VAL_X, top + 100 + i * 16, &ui_font_semi_14, UI_FG, "");
     p.web = text(LBL_X, top + 150, &ui_font_semi_12, UI_DIM, "");
-    text(LBL_X, top + 166, &ui_font_bold_16, UI_AMBER, "TX locked (bench check first)");
-    text(LBL_X, top + 186, &ui_font_semi_12, UI_DIM, "Receive only: nothing is sent but the link and");
-    text(LBL_X, top + 200, &ui_font_semi_12, UI_DIM, "keep-alive packets. No voice, no header, no RF.");
+    text(LBL_X, top + 166, &ui_font_bold_16, UI_AMBER, tr(STR_HOTSPOT_TX_LOCKED_BENCH_CHECK));
+    text(LBL_X, top + 186, &ui_font_semi_12, UI_DIM, tr(STR_HOTSPOT_RECEIVE_ONLY_NOTHING_IS));
+    text(LBL_X, top + 200, &ui_font_semi_12, UI_DIM, tr(STR_HOTSPOT_KEEP_ALIVE_PACKETS_NO));
     p.k_link_t = key(0, on_link, 0, &p.k_link);
     p.k_ref_t = key(1, on_edit, KBD_REF, 0);
     p.k_mod_t = key(2, on_mod, 0, 0);
-    lv_label_set_text(key(3, on_edit, KBD_HOST, 0), "HOST");
+    lv_label_set_text(key(3, on_edit, KBD_HOST, 0), tr(STR_HOTSPOT_HOST));
     k = ui_box(root, KEY_X, p.h - UI_POPUP_RETURN_H - 4, UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
     ui_tile_style(k, UI_TILE_NORMAL);
     lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
@@ -222,15 +228,15 @@ void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 static const char *link_word(const struct hs_status *s)
 {
     switch (s->link) {
-    case HS_OFF:        return "not linked";
-    case HS_NO_CALL:    return "Set My Call first (SET > My Station)";
-    case HS_NO_REF:     return "choose a reflector";
-    case HS_NO_WIFI:    return s->wifi_on ? "Wi-Fi not connected" : "Wi-Fi is off";
-    case HS_RESOLVING:  return "finding the reflector...";
-    case HS_NO_ADDRESS: return "reflector name not found";
-    case HS_LINKING:    return "linking...";
-    case HS_LINKED:     return "LINKED";
-    case HS_WAITING:    return "not linked";
+    case HS_OFF:        return tr(STR_HOTSPOT_NOT_LINKED);
+    case HS_NO_CALL:    return tr(STR_HOTSPOT_SET_MY_CALL_FIRST);
+    case HS_NO_REF:     return tr(STR_HOTSPOT_CHOOSE_A_REFLECTOR);
+    case HS_NO_WIFI:    return s->wifi_on ? tr(STR_HOTSPOT_WI_FI_NOT_CONNECTED) : tr(STR_HOTSPOT_WI_FI_IS_OFF);
+    case HS_RESOLVING:  return tr(STR_HOTSPOT_FINDING_THE_REFLECTOR);
+    case HS_NO_ADDRESS: return tr(STR_HOTSPOT_REFLECTOR_NAME_NOT_FOUND);
+    case HS_LINKING:    return tr(STR_HOTSPOT_LINKING);
+    case HS_LINKED:     return tr(STR_HOTSPOT_LINKED);
+    case HS_WAITING:    return tr(STR_HOTSPOT_NOT_LINKED);
     }
     return "";
 }
@@ -240,7 +246,7 @@ static void call_line(char *t, int size, const struct hs_call *c)
     if (c->sfx[0])
         lv_snprintf(t, size, "%s /%s", c->my[0] ? c->my : "?", c->sfx);
     else
-        lv_snprintf(t, size, "%s", c->my[0] ? c->my : "(no header yet)");
+        lv_snprintf(t, size, "%s", c->my[0] ? c->my : tr(STR_HOTSPOT_NO_HEADER_YET));
 }
 
 void hotspot_ui_update(void)
@@ -268,9 +274,9 @@ void hotspot_ui_update(void)
     lv_obj_set_style_text_color(p.link_val, ui_c(s.link == HS_LINKED ? UI_GREEN :
                                                  s.link == HS_NO_CALL || s.link == HS_NO_ADDRESS ? UI_AMBER : UI_FG), 0);
     if (!s.started)
-        lv_snprintf(t, sizeof t, "could not start: no memory (see the log)");
+        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_COULD_NOT_START_NO));
     else if (s.link == HS_WAITING || (s.link == HS_NO_ADDRESS && s.retry_s))
-        lv_snprintf(t, sizeof t, "%s; again in %lu s", s.why[0] ? s.why : "failed", (unsigned long)s.retry_s);
+        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_AGAIN_IN_S), s.why[0] ? s.why : tr(STR_HOTSPOT_FAILED), (unsigned long)s.retry_s);
     else if (s.ip)
         lv_snprintf(t, sizeof t, "%s  %lu.%lu.%lu.%lu", s.host, (unsigned long)(s.ip >> 24),
                     (unsigned long)(s.ip >> 16 & 255), (unsigned long)(s.ip >> 8 & 255),
@@ -279,10 +285,10 @@ void hotspot_ui_update(void)
         lv_snprintf(t, sizeof t, "%s", s.host[0] ? s.host : "");
     lv_label_set_text(p.link_more, t);
     /* the keys: LINK as it is, the reflector, the module */
-    lv_label_set_text(p.k_link_t, s.link_on ? "LINK ON" : "LINK OFF");
+    lv_label_set_text(p.k_link_t, s.link_on ? tr(STR_HOTSPOT_LINK_ON) : tr(STR_HOTSPOT_LINK_OFF));
     ui_tile_style(p.k_link, s.link_on ? UI_TILE_CYAN : UI_TILE_NORMAL);
-    lv_label_set_text(p.k_ref_t, s.ref[0] ? s.ref : "REFL");
-    lv_snprintf(c, sizeof c, "MOD %c", s.mod);
+    lv_label_set_text(p.k_ref_t, s.ref[0] ? s.ref : tr(STR_HOTSPOT_REFL));
+    lv_snprintf(c, sizeof c, tr(STR_HOTSPOT_MOD), s.mod);
     lv_label_set_text(p.k_mod_t, c);
     /* the last call */
     if (s.have_last) {
@@ -295,9 +301,9 @@ void hotspot_ui_update(void)
         }
         lv_label_set_text(p.heard, t);
         lv_obj_set_style_text_color(p.heard, ui_c(l->active ? UI_GREEN : UI_FG), 0);
-        lv_snprintf(t, sizeof t, "UR %s", l->ur);
+        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_UR), l->ur);
         lv_label_set_text(p.ur, t);
-        lv_snprintf(t, sizeof t, "RPT1 %s   RPT2 %s", l->rpt1, l->rpt2);
+        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_RPT1_RPT2), l->rpt1, l->rpt2);
         lv_label_set_text(p.rpts, t);
         lv_snprintf(t, sizeof t, "%s", l->msg[0] ? l->msg : "");
         lv_label_set_text(p.msg, t);
@@ -321,13 +327,13 @@ void hotspot_ui_update(void)
     }
     /* the web page: only with Wi-Fi on, connected and the server up */
     if (!s.wifi_on)
-        lv_snprintf(t, sizeof t, "Wi-Fi is off");
+        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_WI_FI_IS_OFF));
     else if (!s.my_ip)
-        lv_snprintf(t, sizeof t, "Wi-Fi not connected");
+        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_WI_FI_NOT_CONNECTED));
     else if (!s.web)
         lv_snprintf(t, sizeof t, "Web page: needs CONSOLE on (WIFI.TXT)");
     else
-        lv_snprintf(t, sizeof t, "Web: http://%lu.%lu.%lu.%lu/hotspot", (unsigned long)(s.my_ip >> 24),
+        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_WEB_HTTP_HOTSPOT), (unsigned long)(s.my_ip >> 24),
                     (unsigned long)(s.my_ip >> 16 & 255), (unsigned long)(s.my_ip >> 8 & 255),
                     (unsigned long)(s.my_ip & 255));
     lv_label_set_text(p.web, t);

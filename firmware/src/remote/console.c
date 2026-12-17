@@ -21,6 +21,7 @@
 #include "log.h"
 #include "remote.h"
 #include "usb.h"
+#include "sd_paths.h"
 
 /* the FreeRTOS programs' (rtos/watchdog.c), fed by say() while the host
  * takes what it says: a long answer to a slow link (the network console)
@@ -41,9 +42,9 @@ static const struct remote_command common[] = {
     { "help", "",                          0, "this list",                         cmd_help },
     { "info", "",                          0, "version, USB, the card",            cmd_info },
     { "echo", "TEXT",                      0, "print TEXT",                        cmd_echo },
-    { "ls",   "",                          0, "the files in \\IC-705",             cmd_ls },
-    { "put",  "NAME SIZE CRC [DATE TIME]", 3, "a file to \\IC-705: SIZE bytes after \"ready\"", cmd_put },
-    { "rm",   "NAME",                      1, "delete a file from \\IC-705",       cmd_rm },
+    { "ls",   "",                          0, "the files in " SDP_OLD_PATH,        cmd_ls },
+    { "put",  "NAME SIZE CRC [DATE TIME]", 3, "a file to " SDP_OLD_PATH ": SIZE bytes after \"ready\"", cmd_put },
+    { "rm",   "NAME",                      1, "delete a file from " SDP_OLD_PATH,  cmd_rm },
     { "boot", "",                          0, "start BOOT.BIN, in remote mode",    cmd_boot },
     { "shot", "",                          0, "the screen: \"shot 480 272 RGB565 N\", N bytes", cmd_shot },
     { "load", "ADDR SIZE CRC",             3, "into RAM: SIZE bytes after \"ready\"", cmd_load },
@@ -51,9 +52,9 @@ static const struct remote_command common[] = {
     { "md",   "ADDR [COUNT] [8|16|32]",    1, "show memory or registers",          cmd_md },
     { "mw",   "ADDR VALUE [8|16|32]",      2, "write memory or a register",        cmd_mw },
     { "dsp",  "pins|fpga|boot|ver|st|up|id|rd A|fl N B..|bb N B..|w W..|img [OFF [N]]|tr", 1, "the main DSP by hand (remote/dsp_cmd.c)", cmd_dsp },
-    { "fpga", "try [NAME]|read [MS]|frm [MS]|sharc|check [S]|snap|stock", 1, "our FPGA design on trial: configure \\IC-705\\NAME (FPGATEST.BIN), read what it counts, FRM's rate, boot the SHARC through it, check its test words, ADC samples, back to stock's (drivers/fpga_test.c)", cmd_fpga },
+    { "fpga", "try [NAME]|read [MS]|frm [MS]|sharc|check [S]|snap|stock", 1, "our FPGA design on trial: configure " SDP_IN_OLD("NAME") " (" SDP_FPGATEST "), read what it counts, FRM's rate, boot the SHARC through it, check its test words, ADC samples, back to stock's (drivers/fpga_test.c)", cmd_fpga },
     { "fm",   "[MHZ] [VOL|MODE]|status on|off|sql N", 0, "receive: tune, mode (lsb usb cw rtty am fm wfm dmr), AF gain; the DSP's status words (drivers/radio.c)", cmd_fm },
-    { "tx",   "on [S]|off|power PCT|drive HEX|ref HEX|bias F D|cal|level HEX|sub REG HEX|subcmd HEX|flash|st|expert on|off|guard|clear|lock [on]|tot [MIN]", 0, "transmit S seconds (2, at most 30) where it receives; the drive DAC; the reference trim; stock's SHARC from the flash (drivers/radio.c)", cmd_tx },
+    { "tx",   "on [S]|off|power PCT|drive HEX|ref HEX|bias F D|cal|level HEX|sub REG HEX|subcmd HEX|flash|st|expert on|off|guard|clear|lock [on]|tot [MIN]|region [us|jp]", 0, "transmit S seconds (2, at most 30) where it receives; the drive DAC; the reference trim; stock's SHARC from the flash (drivers/radio.c)", cmd_tx },
     { "bt",   "on|off|st|log on|off|link on|off|out auto|spk|bt|both|send HEX..", 1, "the Bluetooth module: on (again: reconnects), off, its state, its frames in the log (off by default), a frame FE F1 HEX.. FD (drivers/bt.c)", cmd_bt },
     { "gps",  "[on|off|raw on|off|send CMD..|cold]", 0, "the GNSS receiver: its state; on or off; its NMEA to the log; \"@CMD\" to it; a cold start (drivers/gps.c)", cmd_gps },
     { "scope", "[raw N]|cap|ssif 3|5|dv N|play on|off|st|lag",   0, "the band scope's data from the SHARC (drivers/scope_rx.c); dv N: the DSP's probe (its 7C word, src/dsp/main.c)", cmd_scope },
@@ -277,6 +278,7 @@ static int cmd_info(int argc, char **argv)
     say("USB address %u, %lu requests, %lu bus resets, %lu bytes in, %lu out\n",
         st->address, st->setups, st->resets, st->rx, st->tx);
     say("card: %s\n", card_info);
+    say("put: big BOOT.BIN, APP.BIN streamed (checked as they arrive)\n");  /* for ic705_update.py */
     if (cfg && cfg->info)
         cfg->info();
     return CMD_OK;
@@ -331,6 +333,7 @@ static int cmd_log(int argc, char **argv)
     static uint32_t shown;              /* where the last "log" stopped */
     static const char letters[] = "ewid";
     char s[256];
+    uint32_t end;
 
     if (argc && (same_text(argv[0], "on") || same_text(argv[0], "off"))) {
         cur->follow = same_text(argv[0], "on");
@@ -349,8 +352,17 @@ static int cmd_log(int argc, char **argv)
         shown = log_oldest();
     else if (argc)
         return CMD_USAGE;
-    while (log_read_line(&shown, s, sizeof s) > 0)
+    /* The log up to now: lines written while it goes out wait for the
+     * next "log". Else, on a link slower than the lines come, it never
+     * ends. */
+    end = log_head();
+    while (shown != end) {
+        if (log_head() - shown > LOG_SIZE)  /* overwritten meanwhile */
+            shown = log_oldest();
+        if ((int32_t)(end - shown) <= 0 || log_read_line(&shown, s, sizeof s) <= 0)
+            break;
         show_line(s);
+    }
     return CMD_OK;
 }
 

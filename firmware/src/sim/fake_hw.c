@@ -11,6 +11,7 @@
 #include "bt.h"
 #include "charger.h"
 #include "gps.h"
+#include "host.h"
 #include "lcd.h"
 #include "log.h"
 #include "remote.h"
@@ -174,11 +175,15 @@ static void civil(int64_t z, int *y, int *m, int *d)
 }
 
 /* every 100 ms: a new second, as the receiver's RMC sentence brings it */
+static void sub_poll(void);
+
 void sim_hw_poll(void)
 {
     static int64_t shown = -1;
     int64_t t = utc0 + sim_ms / 1000, s = t % 86400;
     int y, m, d;
+
+    sub_poll();                         /* the sub-CPU, once */
 
     if (!gps_on) {
         gps.on = gps.fix = gps.time_ok = 0;
@@ -307,11 +312,46 @@ unsigned adc_read(int ch)
     return 1023;                        /* the microphone's keys: none pressed */
 }
 
+/* The sub-CPU: its whole block once, 1 s after the start, with its
+ * version "120x00101x00" carrying the region letter (app/radio_region.h);
+ * the destination code made up (00 00 00). The script's "sub E|J|none"
+ * (before then) picks the letter, none: it never reports. The EEPROM's
+ * tag says the same letter; the rest of the EEPROM is blank (0xFF). */
+static int sub_letter = 'E';
+static uint8_t sub_regs[SUBLINK_REGS];
+static struct sublink_stats sub_stats;
+static uint8_t eeprom[0x40000];
+
+void sim_sub_region(int letter)
+{
+    sub_letter = letter;
+}
+
+/* every 100 ms (sim_hw_poll) */
+static void sub_poll(void)
+{
+    char v[13];
+
+    if (sub_stats.blocks || !sub_letter || sim_ms < 1000)
+        return;
+    format(v, sizeof v, "120%c00101%c00", sub_letter, sub_letter);
+    memcpy(sub_regs + 3, v, 12);
+    memset(eeprom, 0xFF, sizeof eeprom);
+    format((char *)eeprom + 0x3FCC0, 17, "SX4075 V4.51-%c00", sub_letter);
+    memset(eeprom + 0x3FC81, 0, 4);
+    host_eeprom(eeprom);
+    sub_stats.blocks = 1;
+    sub_stats.received = 1;
+}
+
 const uint8_t *sublink_regs(void)
 {
-    static uint8_t regs[SUBLINK_REGS];
+    return sub_regs;
+}
 
-    return regs;
+const struct sublink_stats *sublink_stats(void)
+{
+    return &sub_stats;
 }
 
 enum usb_state usb_state(void)

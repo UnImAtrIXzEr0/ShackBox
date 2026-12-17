@@ -5,13 +5,17 @@
  * floor and some stations at fixed frequencies (STATIONS below), so it
  * moves with the dial; the S-meter reads the one the receiver is on.
  * Nothing is sent and nothing transmits. */
+#include <math.h>
 #include <stdlib.h>
 #include "FreeRTOS.h"
 #include "call_rx.h"
 #include "dsp.h"
+#include "filpreset.h"
+#include "gps.h"
 #include "passband.h"
 #include "play_tx.h"
 #include "radio.h"
+#include "tx_guard.h"
 #include "radio_ui.h"
 #include "scope_rx.h"
 #include "settings.h"
@@ -44,6 +48,9 @@ volatile int radio_tx_digital;
 volatile int radio_audio_out;
 volatile int radio_sub_readings = 1;
 volatile int radio_ssb_hpf, radio_ssb_lpf;
+volatile int radio_pbt[RADIO_MODES];
+volatile int radio_rx_soft;
+volatile uint8_t radio_fil_preset[FILP_MODES][3];
 volatile int radio_want_passband;
 volatile int radio_ssb_tbw = PASSBAND_TBW_MID;
 uint32_t radio_passband;
@@ -148,6 +155,21 @@ int radio_func_ok(int func, int mode)
     case RADIO_FUNC_FILTER: return mode != RADIO_WFM;
     default:                return 0;
     }
+}
+
+int radio_pbt_ok(int mode)
+{
+    return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_CW || mode == RADIO_CWR ||
+           mode == RADIO_RTTY;
+}
+
+int radio_shape_of(int mode)
+{
+    if (mode == RADIO_LSB || mode == RADIO_USB)
+        return radio_rx_soft & PASSBAND_SOFT_SSB ? PASSBAND_SOFT : PASSBAND_SHARP;
+    if (mode == RADIO_CW || mode == RADIO_CWR)
+        return radio_rx_soft & PASSBAND_SOFT_CW ? PASSBAND_SOFT : PASSBAND_SHARP;
+    return PASSBAND_SHARP;
 }
 
 uint32_t radio_rx_hz(uint32_t hz)
@@ -273,10 +295,14 @@ void radio_init(void)
 {
 }
 
-/* the request kept as the bare write was; no transmitter here */
+/* the request kept as the bare write was; no transmitter here. Asked to
+ * transmit, tx_guard answers as in radio.c tx_poll (its note goes on the
+ * screen: "transmit is off" while SET > Function > Transmit is OFF) */
 void radio_tx_ask(int seconds, int src)
 {
     radio_want_tx = seconds;
+    if (seconds > 0)
+        tx_guard_may_key(src, radio.hz, radio.mode, radio_tx_digital);
 }
 
 /* The simulator's script console stands in for the USB console: local. */
@@ -366,6 +392,17 @@ int radio_smeter_db(int m)
     return s > 60 ? 60 : s;
 }
 
+/* how RF becomes audio, as radio.c's (its modes' 11 words: CW 600, RTTY 2125) */
+int radio_rx_side(int *carrier, int *lower, int *bfo)
+{
+    if (!radio.rx)
+        return 0;
+    *carrier = radio.mode == RADIO_AM || radio.mode == RADIO_FM;
+    *lower = radio.mode == RADIO_LSB || radio.mode == RADIO_RTTY;
+    *bfo = radio.mode == RADIO_CW || radio.mode == RADIO_CWR ? 600 : radio.mode == RADIO_RTTY ? 2125 : 0;
+    return 1;
+}
+
 /* the receive passband about the shown frequency, Hz: by the mode and its
  * filter, as SSB's FIL1..3 3.0 / 2.4 / 1.8 kHz and the like */
 int radio_rx_passband(int *lo, int *hi)
@@ -374,17 +411,27 @@ int radio_rx_passband(int *lo, int *hi)
                      am[3] = { 9000, 6000, 3000 }, fm[3] = { 15000, 10000, 7000 };
     int f = radio.filter < 0 || radio.filter > 2 ? 1 : radio.filter, w;
 
+    int p = 0;
+
     if (!radio.rx || radio.mode == RADIO_WFM)
         return 0;
+    if (radio.mode < FILP_MODES && filp_slot_ok(radio.mode, radio_fil_preset[radio.mode][f]))
+        p = filp_width(radio.mode, radio_fil_preset[radio.mode][f] - 1);   /* the slot's preset */
     switch (radio.mode) {
-    case RADIO_USB: *lo = 300; *hi = 300 + ssb[f]; break;
-    case RADIO_LSB: *lo = -300 - ssb[f]; *hi = -300; break;
+    case RADIO_USB: *lo = 300; *hi = 300 + (p ? p : ssb[f]); break;
+    case RADIO_LSB: *lo = -300 - (p ? p : ssb[f]); *hi = -300; break;
     case RADIO_CW: case RADIO_CWR: case RADIO_RTTY:
-        w = cw[f];
+        w = p ? p : cw[f];
         *lo = -w / 2, *hi = w / 2;
         break;
-    case RADIO_AM: *lo = -am[f] / 2, *hi = am[f] / 2; break;
+    case RADIO_AM: w = p ? p : am[f]; *lo = -w / 2, *hi = w / 2; break;
     default:       *lo = -fm[f] / 2, *hi = fm[f] / 2; break;
+    }
+    if (radio_pbt_ok(radio.mode)) {     /* PBT: the lane moves (the lower side the other way) */
+        int s = radio.mode == RADIO_LSB || radio.mode == RADIO_RTTY ? -radio_pbt[radio.mode]
+                                                                    : radio_pbt[radio.mode];
+        *lo += s;
+        *hi += s;
     }
     return 1;
 }
@@ -453,6 +500,38 @@ static int noise(int n)
     return (int)(rng >> 16) % n;
 }
 
+/* a hidden transmitter for MENU > DIGITAL > FOX (the script's "fox"):
+ * heard within 5 kHz of where the radio was tuned when it was put, its
+ * strength by the GPS's distance from it (the inverse square: S9+40 at
+ * 10 m, 20 dB less a decade), less 20 dB with ATT and the RF gain's cut,
+ * +-3 dB of noise */
+static struct { int on; uint32_t hz; double lat, lon; } fox;
+
+void sim_fox(int on, double lat, double lon)
+{
+    fox.on = on;
+    fox.hz = radio_rx_hz(radio.hz);
+    fox.lat = lat;
+    fox.lon = lon;
+}
+
+/* the fox's dB over S9 here, for a receiver at @hz; -99 not heard */
+static int fox_db(uint32_t hz)
+{
+    double dn, de, d, db;
+
+    if (!fox.on || hz + 5000 < fox.hz || hz > fox.hz + 5000)
+        return -99;
+    dn = (gps.lat_e6 / 1e6 - fox.lat) * 111195.0;
+    de = (gps.lon_e6 / 1e6 - fox.lon) * 111195.0 * cos(fox.lat * M_PI / 180);
+    d = sqrt(dn * dn + de * de);
+    db = 40 - 20 * log10((d < 10 ? 10 : d) / 10) + (noise(7) - 3);
+    if (radio.preamp == RADIO_ATT && radio_func_ok(RADIO_FUNC_PREAMP, radio.mode))
+        db -= 20;
+    db -= 20 * log10(255.0 / (radio.rf_gain > 0 ? radio.rf_gain : 1));
+    return db < -54 ? -54 : db > 60 ? 60 : (int)db;
+}
+
 static void sweep(void)
 {
     uint32_t span = (uint32_t)(radio.scope_khz > 0 ? radio.scope_khz : 100) * 1000;
@@ -460,7 +539,10 @@ static void sweep(void)
     uint32_t bin = span / SCOPE_BINS, lo = centre - span / 2;
 
     for (int i = 0; i < SCOPE_BINS; i++) {
-        int v = 28 + noise(14) + level_at(lo + (uint32_t)i * bin, bin);
+        int v = 28 + noise(14) + level_at(lo + (uint32_t)i * bin, bin), f = fox_db(lo + (uint32_t)i * bin);
+
+        if (f > -54 && 28 + (f + 54) * 2 > v)
+            v = 28 + (f + 54) * 2;
 
         line[i] = (uint8_t)(v > 255 ? 255 : v);
     }
@@ -627,6 +709,13 @@ void sim_radio_poll(void)
         sweep();
     sig = level_at(radio_rx_hz(radio.hz), 500);
     radio.smeter = 0x40 + sig * 2 + noise(8);
+    {
+        int f = fox_db(radio_rx_hz(radio.hz));
+        int m = f <= 0 ? (f + 54) * 0x100 / 54 : 0x100 + f * 0x100 / 60;
+
+        if (f > -99 && m > radio.smeter)
+            radio.smeter = m;
+    }
     settings_get(&s);
     if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
                      s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
@@ -680,8 +769,15 @@ void play_audio_start(void)
 {
 }
 
+/* the sound sent to the DSP: played out by then (the clock, ms), so
+ * play_ahead_ms() moves as the radio's does and a replay takes its time */
+static uint32_t play_until;
+
 int play_audio_put(const int16_t *s, int n)
 {
+    if ((int32_t)(play_until - sim_ms) < 0)
+        play_until = sim_ms;
+    play_until += (uint32_t)n / 48;     /* 48 kHz */
     return n;
 }
 
@@ -692,7 +788,14 @@ int play_tx_put(const int16_t *s, int n, int step)
 
 int play_ahead_ms(void)
 {
-    return 0;
+    return (int32_t)(play_until - sim_ms) > 0 ? (int)(play_until - sim_ms) : 0;
+}
+
+int sim_replay_audio;                   /* the 6F word: the DSP plays the ARM's sound */
+
+void radio_replay_audio(int on)
+{
+    sim_replay_audio = on;
 }
 
 uint32_t dsp_word(uint32_t w)

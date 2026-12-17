@@ -25,8 +25,8 @@
 #define WIFI_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
-#define WIFI_FILE       "WIFI.TXT"
 #define WIFI_SSID_MAX   32
 #define WIFI_PASS_MAX   63
 #define WIFI_NAME_MAX   32

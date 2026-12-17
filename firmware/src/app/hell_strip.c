@@ -2,13 +2,12 @@
 #include <string.h>
 #include "hell_strip.h"
 
-void hell_strip_init(struct hell_strip *s, uint8_t *px, int w, int lines, int rows)
+void hell_strip_init(struct hell_strip *s, uint8_t *px, int w, int lines)
 {
     s->px = px;
     s->w = w;
     s->lines = lines;
     s->h = lines * HELL_LINE_H;
-    s->rows = rows == HELL_ROWS_MAX ? HELL_ROWS_MAX : 7;
     hell_strip_clear(s);
 }
 
@@ -18,18 +17,9 @@ void hell_strip_clear(struct hell_strip *s)
     s->x = 0;
 }
 
-void hell_strip_rows(struct hell_strip *s, int rows)
-{
-    rows = rows == HELL_ROWS_MAX ? HELL_ROWS_MAX : 7;
-    if (rows != s->rows) {
-        s->rows = rows;
-        hell_strip_clear(s);
-    }
-}
-
 int hell_strip_put(struct hell_strip *s, const uint8_t *col, int contrast)
 {
-    int moved = 0, per = HELL_COPY_H / s->rows, y0;
+    int moved = 0, y0;
 
     if (s->x + HELL_COL_W > s->w) {     /* the bottom line full: all up one */
         size_t line = (size_t)s->w * HELL_LINE_H;
@@ -40,12 +30,12 @@ int hell_strip_put(struct hell_strip *s, const uint8_t *col, int contrast)
         moved = 1;
     }
     y0 = (s->lines - 1) * HELL_LINE_H;
-    for (int r = 0; r < s->rows; r++) {
+    for (int r = 0; r < HELL_ROWS; r++) {
         uint8_t g = hell_grey(col[r], contrast);
 
-        for (int k = 0; k < per; k++)
+        for (int k = 0; k < HELL_SLOT_H; k++)
             for (int copy = 0; copy < 2; copy++) {
-                uint8_t *p = s->px + (size_t)(y0 + copy * HELL_COPY_H + r * per + k) * (size_t)s->w
+                uint8_t *p = s->px + (size_t)(y0 + copy * HELL_COPY_H + r * HELL_SLOT_H + k) * (size_t)s->w
                              + (size_t)s->x;
 
                 for (int i = 0; i < HELL_COL_W; i++)
@@ -94,4 +84,12 @@ int hell_x_tone(int x, int w, int span_hz)
 {
     x = x < 0 ? 0 : x >= w ? w - 1 : x;
     return hell_tone((x * span_hz + w / 2) / w);
+}
+
+int hell_pair_low(const int16_t *db, int bins, int bin, int shift_bins)
+{
+    int up = bin + shift_bins < bins ? db[bin + shift_bins] : -32768;
+    int down = bin - shift_bins >= 0 ? db[bin - shift_bins] : -32768;
+
+    return up >= down ? bin : bin - shift_bins;
 }

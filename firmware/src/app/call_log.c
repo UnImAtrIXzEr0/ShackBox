@@ -172,7 +172,7 @@ void call_log_poll(void)
     put_le(file + 8, VERSION, 2);
     put_le(file + 10, k, 2);
     put_le(file + 12, crc32(file + HEADER, k * sizeof list[0]), 4);
-    if ((r = fat_write(ic705_dir, CALL_LOG_FILE, file, HEADER + k * sizeof list[0], DATE, 0))) {
+    if ((r = fat_done(fat_write(ic705_dir, CALL_LOG_FILE, file, HEADER + k * sizeof list[0], DATE, 0)))) {
         LOGW("%s: %s", CALL_LOG_FILE, error_name(r));
         taskENTER_CRITICAL();
         touched();                      /* again in a while */

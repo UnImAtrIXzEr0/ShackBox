@@ -19,7 +19,7 @@ licences, not legal advice.
 |---|---|---|
 | `BOOT.BIN` | `src/boot`, `src/lib`, `src/drivers`, `src/fs`, `src/remote` | DejaVu Sans Mono Bold glyphs (`src/lib/font.h`); libgcc |
 | `APP.BIN` | `src/app`, `src/rtos`, `src/gui`, `src/ui`, `src/modes`, `src/vocoder`, `src/wifi`, the rest of BOOT.BIN's sources, and the Rust library | **the OpenDMR files with the non-commercial clause**; mbelib and DSD tables; FreeRTOS; LVGL with its printf, TLSF, TJpgDec, Montserrat and Font Awesome glyphs; TI SimpleLink; Atkinson Hyperlegible and Saira glyphs; the Rust library with ft8_lib tables, the vara-by-ear port, libm, Rust `core` and `compiler_builtins`; libgcc |
-| `DSPPROG.BIN` | `src/dsp` | the sharc-toolchain runtime's start-up code and `__divsi3` (see "Open questions") |
+| `DSPPROG.BIN` | `src/dsp`, with its C runtime `src/dsp/rt` (ours) | none (the sharc-toolchain runtime is no longer linked; see "Open questions" 1) |
 | `WORLD.MAP` | `card/WORLD.MAP` (`tools/mkworldmap.py`) | Natural Earth, public domain |
 | `SPLASH.BMP` | not made by the build; optional, the user's own picture | none shipped |
 | `FPGA.BIN` | **Icom's bitstream**, cut from the user's own official package | never shipped: see "Icom" below |
@@ -56,14 +56,15 @@ which those terms allow.
 | Saira | SIL OFL 1.1, The Saira Project Authors | `tools/fonts/`; rendered into `src/ui/fonts/freq_*` | as above | yes |
 | DejaVu Sans Mono Bold (8x16 bitmap) | Bitstream Vera licence (DejaVu's changes public domain) | `src/lib/font.h` (BOOT.BIN) | copyright, trademark and permission notice with copies; not sold by itself | yes |
 | Natural Earth 1:110m | public domain | `card/WORLD.MAP`, `src/app/prefix_tab.c` (`docs/PROVENANCE.md`) | none ("Made with Natural Earth" as courtesy) | yes |
-| ShackBox modes library (`shackbox-modes`, Rust) | MIT (`cargo metadata`: every workspace crate is `MIT`; one crates.io dependency, `libm`) | linked into APP.BIN (`src/Makefile`, `O705_MODES_LIB`) | keep its notice | yes |
+| ShackBox modes library (`shackbox-modes`, Rust) | MIT (`cargo metadata`: every workspace crate is `MIT`; one crates.io dependency, `libm`) | linked into APP.BIN (`src/Makefile`, `SBX_MODES_LIB`) | keep its notice | yes |
 | ft8_lib-derived tables | MIT, "Copyright (c) 2018 Kārlis Goba" | `crates/ft8/src/tables.rs` (the library's `docs/PROVENANCE.md`) | keep the notice | yes |
 | vara-by-ear-derived code | MIT, "Copyright (c) 2026 whatthebaud" | `crates/vara/src/format.rs`, method of `seeds.rs` | keep the notice | yes |
 | ardopcf-derived code | MIT | **not present**: no ardopcf code in `shackbox-modes` (searched for it) | none | n/a |
 | libm 0.2.16 | MIT (with musl MIT, Sun "freely granted, notice preserved", FreeBSD BSD-2-Clause (D. Schultz), CORE-MATH MIT) | the library's only crates.io dependency | keep the notices | yes |
 | Rust `core`, `compiler_builtins` (1.97.0) | MIT OR Apache-2.0 (used under MIT); Unicode tables Unicode-3.0 | linked by the `no_std` staticlib | keep the notices | yes |
 | libgcc (arm-none-eabi-gcc 9-2020-q2) | GPL-3.0 with the GCC Runtime Library Exception 3.1 | `-lgcc` in BOOT.BIN, APP.BIN, hook.bin | none for the binaries (the exception) | yes |
-| sharc-toolchain runtime start-up (`crt0_21478.s`, `start.c`, `libc/exit.c`, `libgcc/divsi3.c`) | **not stated** in those files | linked into DSPPROG.BIN by `tools/sharc/build_dsp.py` | unknown | unknown (see "Open questions") |
+| ShackBox's SHARC C runtime (`src/dsp/rt`: `crt0.s`, `start.c`, `exit.c`, `divsi3.c`) | MIT, "Copyright (c) 2026 ShackBox contributors" | linked into DSPPROG.BIN by `tools/sharc/build_dsp.py` (the default, `--runtime ours`) | keep the notice | yes |
+| sharc-toolchain runtime start-up (`crt0_21478.s`, `start.c`, `libc/exit.c`, `libgcc/divsi3.c`) | **not stated** in those files | **not in a release**: linked only by `build_dsp.py --runtime toolchain`, kept for A/B tests | do not ship a DSPPROG.BIN built that way | unknown |
 | package decoder (sq6emm) | MIT (`decoder/LICENSE`) | `decoder/`; tools in the archive only | keep `decoder/LICENSE` with it | yes |
 | Our FPGA designs | MIT (project) | `fpga/`; not in a release yet | keep the notice | yes |
 | OpenStreetMap data | ODbL 1.0 | **not shipped**: the library's map tools read data the user fetches; a map made from it needs "(c) OpenStreetMap contributors" | n/a for the release | n/a |
@@ -179,12 +180,20 @@ linking exception and is not linked into DSPPROG.BIN today.
 
 ## Open questions before a release
 
-1. **sharc-toolchain runtime.** DSPPROG.BIN contains `___sharc_entry`
-   (`crt0_21478.s`), the start-up `start.c`, `exit.c` and `__divsi3`
-   (`divsi3.c`) from github.com/va3bpf/sharc-toolchain. Those files state
-   no licence, and the repository's only licence files are GNU ones for
-   g21k and binutils. They are small and by Open705's author; ask VA3BPF
-   for a licence (MIT, like Open705) or replace them with our own.
+1. **sharc-toolchain runtime: resolved (2026-12-16).** DSPPROG.BIN used
+   to contain `___sharc_entry` (`crt0_21478.s`), `start.c`, `exit.c` and
+   `__divsi3` (`divsi3.c`) from github.com/va3bpf/sharc-toolchain, which
+   state no licence. They are replaced by our own clean-room runtime,
+   `src/dsp/rt` (MIT), written from Analog Devices' documents only (its
+   README lists them) without reading those files; `build_dsp.py` links it
+   by default and puts nothing of the toolchain's `runtime/` into the
+   program. Still from that unlicensed repository, but used only on the
+   build machine and never shipped: the `sharc-cc` driver script and
+   `runtime/tools/coff21k.py` (the dump step). The DSP sources include
+   none of its `runtime/include` headers. The memory map `src/dsp/ic705.ach`
+   is Open705's own (MIT), not the toolchain's `sharc21478.ach`. Not yet
+   proven on a radio: that DSPPROG.BIN built this way boots, makes audio
+   and decodes as before (see `src/dsp/rt/README.md`).
 2. **The non-commercial clause** (above): a written word from VA3BPF that
    ShackBox, MIT and free, may carry the 21 files would remove any doubt.
 3. **mbelib and DSD notices** were not compared with the upstream
@@ -193,9 +202,9 @@ linking exception and is not linked into DSPPROG.BIN today.
    sources' headers name them. Check against upstream and add the
    GPG key line mbelib's notice has, if any.
 4. **Which Rust library is linked.** `src/Makefile` links
-   `~/open705-modes` (`libopen705_modes.a`, no VARA crate) by default;
-   `shackbox-modes` is the one audited and listed. Both are MIT with the
-   same contents apart from VARA; build the release against the one meant.
+   `~/shackbox-modes` (`libshackbox_modes.a`) by default (`SBX_MODES_LIB`
+   for another checkout); `shackbox-modes` is the one audited and listed.
+   Build the release against the one meant.
 5. **The library's copyright line** names a person (its `LICENSE`).
    `THIRD_PARTY_NOTICES.txt` repeats it, as the MIT licence asks. If the
    project wants "The ShackBox authors" there instead, change the library's

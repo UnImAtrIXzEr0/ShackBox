@@ -10,7 +10,16 @@
  * under the list gives its RF frequency, time offset and how many slots
  * heard it. TUNE goes to the band's WSPR dial frequency in USB.
  *
- * No drift column: open705-modes' receiver does not measure drift. */
+ * MARS shows MarsChat instead of the spots (WSPR goes back): the text
+ * messages put together from the same slots (wspr_rx.h), the newest
+ * first: UTC of the newest frame, SNR, Hz, the station (#n: frames carry
+ * no callsign, so a station is a frequency and a half of the slots) and
+ * the text; amber while more is to come, dim with frames lost ("_____"),
+ * violet for control frames. Picked, the text scrolls to show all of it
+ * and the line under the list gives the station, frames and losses.
+ * Punctuation and phrases show as {38} and {P2}: not decoded yet.
+ *
+ * No drift column: shackbox-modes' receiver does not measure drift. */
 #ifndef WSPR_UI_H
 #define WSPR_UI_H
 

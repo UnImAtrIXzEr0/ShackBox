@@ -1,0 +1,61 @@
+# Instant replay (app/replay.h, docs/REPLAY.md): SPEECH while OFF, the
+# FUNCTION row stepped to 30 s, a replay played and stopped with EXIT, one
+# saved. The save writes \IC-705\REC on the card: run it on a copy,
+#   cp -r sim/card /tmp/card && src/build/sim/shackbox-sim -v -c /tmp/card sim/scripts/replay.txt
+# Rows on screen at y 73, 129, 185, 241.
+
+utc 2026-12-17 14:30:00
+radio 14200000 USB
+wait 1000
+
+# SPEECH with the replay OFF: the note says how to turn it on
+ui key SPEECH
+wait 300
+shot replay_01_off_note.png
+
+# SET (MENU's last tile), Function (its 2nd row), Instant Replay (row 17)
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 4
+wait 300
+ui key MULTI_push
+wait 500
+ui dial MAIN 64
+wait 300
+shot replay_02_row_off.png
+# touched three times: 10, 20, 30 s
+ui key MULTI_push
+wait 300
+ui key MULTI_push
+wait 300
+ui key MULTI_push
+wait 500
+shot replay_03_row_30s.png
+replay
+
+# back on the radio's screen, 5 s heard, then SPEECH: playing
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 5000
+ui key SPEECH
+wait 300
+shot replay_04_playing.png
+replay
+wait 2000
+replay
+# EXIT stops it
+ui key EXIT
+wait 300
+shot replay_05_stopped.png
+replay
+
+# saved (the console's "replay save", as SPEECH held 1 s)
+replay save
+wait 1000
+shot replay_06_saved.png
+replay

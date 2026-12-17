@@ -24,7 +24,7 @@
 int bbs_json_snap(const struct bbs_snap *s, char *out, int size);
 /* {"n":12,"read":0,"from":"W1AW","to":"N0CALL","subject":"...","body":"..."},
  * the body's lines ending in \r; its length, or -1 */
-int bbs_json_msg(const o705_bbs_msg *m, char *out, int size);
+int bbs_json_msg(const sbx_bbs_msg *m, char *out, int size);
 /* {"started":0}: the BBS page not opened yet on the radio */
 int bbs_json_off(char *out, int size);
 

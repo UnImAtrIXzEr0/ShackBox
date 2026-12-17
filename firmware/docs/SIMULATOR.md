@@ -50,6 +50,21 @@ named) or a shot could not be written.
 DIGITAL, FT8, DMM (and back to DIGITAL on its row), CLOCK, SET, SET >
 Display and SET > Time Set.
 
+`sim/scripts/chirp.txt` works MENU > MEMORY's CHIRP panel: IMPORT of
+`sim/card/IC-705/CHIRP.CSV` (its confirm and summary), then EXPORT, which
+asks before it replaces the file (docs/CHIRP.md).
+
+`sim/scripts/filters.txt` works the FILTER popup (presets, SHAPE), the
+PBT dial and the filter chip in USB, AM and FM; `python3
+tools/test_sim_filters.py` runs it and checks the console's `filter`
+lines after each step (the simulator built first).
+
+`sim/scripts/scout.txt` runs MENU > DIGITAL > SCOUT for five minutes of
+the radio's time and shoots the page, the CLOCK map with the scan's
+squares, and the radio given back its frequency after STOP. On FT8's dials
+other than 20 m the made-up FT8 decoder hears a different few of its
+canned decodes on each band (`src/sim/fake_modes.c`), so the bands differ.
+
 ## Scripts
 
 One command a line; `#` starts a comment. The radio's time only moves on
@@ -69,7 +84,15 @@ pictures every time.
 | `pos LAT LON` | the GPS's position, degrees (default 41.714 -72.727, FN31pr) |
 | `radio HZ [MODE]` | tune, as a band key would: `LSB USB CW CW-R RTTY AM FM WFM DV DMR YSF P25 M17 NXDN48 NXDN96` |
 | `scope KHZ [FIX\|CENTER]` | the band scope's span (kHz across) and mode |
+| `audio FILE` | the receive audio from FILE (raw 16-bit little-endian mono at 16 kHz, the feed's rate) instead of the made-up audio, while a page has the feed on, until the file ends; `audio off` stops it |
+| `detect CODE HZ [SHIFT]` | what the made-up mode detector answers for each six seconds it runs (SET > Function > Mode Labels on Scope): `include/shackbox_detect.h`'s code (2 CW, 3 RTTY, 4 AFSK, 5 Hell, 6 FT8, 8 PSK31, 9 WSPR, 10 PSK63, 11 SSTV; 0 noise; -1 none), the signal's audio Hz (the lower tone), RTTY's shift. The real detector is not in the simulator: it does not look at the audio |
+| `sub E\|J\|none` | the sub-CPU's region letter (and the EEPROM tag's), before 1 s (first in a script): `J` a Japanese radio, `none` it never reports (transmit held, app/radio_region.h); `E` by default |
+| `fox LAT LON`, `fox off` | a hidden transmitter at LAT LON (degrees) on the frequency tuned now (within 5 kHz), for MENU > DIGITAL > FOX: the S-meter and the scope from the GPS's distance to it (S9+40 at 10 m, 20 dB less a decade, +-3 dB; 20 dB less with ATT, and the RF gain's cut) |
+| `gps off`, `gps on` | the GPS switched off (no fix, no time) and on again |
+| `ptt` | the microphone's PTT pressed (PTT Lock off): tx_guard answers as on the radio, and its note shows (with SET > Function > Transmit OFF: "transmit is off"); nothing transmits |
 | `echo TEXT` | TEXT on stdout |
+| `dprs CALL LINE` | a D-STAR GPS line heard from CALL (its header's MY call; `-` none), as the slow data would bring it: through the same parser and checks (`modes/dprs.c`, the CRC included) into the CLOCK page's map; LINE without spaces, e.g. `$$CRCCE3E,AE5PL-T>API282,DSTAR*:!3302.39N/09644.66W>/` |
+| `dvheard CALL` | a D-STAR call from CALL ended, into the RX HISTORY (so the CLOCK page places it by its prefix); one a second of the radio's time |
 
 To find where to touch: take a shot and read the pixel position off it
 (the screen is 1:1). The pages keep stock's layout, so the same places work
@@ -109,8 +132,8 @@ Made up (`src/sim/`):
 |---|---|
 | FreeRTOS: one thread, the tasks as coroutines, run to their next wait; the heap counted (576 kB, as on the radio) | `sim_rtos.c`, `include/` |
 | the radio (`drivers/radio.c`): requests done at once, no DSP; the band scope's noise and stations at fixed frequencies (`stations[]`), the S-meter from them | `fake_radio.c` |
-| the GPS (a 3D fix, 9 satellites, the time from `utc`), Bluetooth on, Wi-Fi off (a scan finds three made-up networks), USB connected, 7.8 V, the backlight | `fake_hw.c` |
-| the decoders (open705-modes): FT8 / FT4 decodes each slot (`ft8_heard[]`), WSPR spots (`wspr_heard[]`), APRS stations about the GPS's position (`aprs_heard[]`), CW and RTTY text; the receive audio is noise with the FT8 stations' tones, for the waterfalls | `fake_modes.c` |
+| the GPS (a 3D fix, 9 satellites, the time from `utc`), the sub-CPU (an E radio, see `sub`), Bluetooth on, Wi-Fi off (a scan finds three made-up networks), USB connected, 7.8 V, the backlight | `fake_hw.c` |
+| the decoders (shackbox-modes): FT8 / FT4 decodes each slot (`ft8_heard[]`), WSPR spots (`wspr_heard[]`), APRS stations about the GPS's position (`aprs_heard[]`), CW and RTTY text; the mode detector's answer from the script's `detect`; the receive audio is noise with the FT8 stations' tones, for the waterfalls | `fake_modes.c` |
 | the card: `sim/card/` copied onto a FAT32 image in memory at each start | `sim_main.c` |
 
 The callsigns in the canned data are made up, apart from W1AW.
@@ -133,7 +156,12 @@ The callsigns in the canned data are made up, apart from W1AW.
 - No DSP: no audio out, the S-meter and scope are the made-up ones above;
   RDS, digital voice calls, D-STAR, the hotspot and network clients have
   nothing coming in (they say so on their pages).
-- Hellschreiber and SSTV receive nothing; BBS has no connections.
+- Hellschreiber shows a made-up station's text (a stand-in receiver in
+  `src/sim/fake_modes.c`, not the real one); BBS has no connections.
+  SSTV receives nothing from the made-up audio, but its PD, Scottie and
+  Robot modes (our own receiver, `app/sstv_pd.c`) decode a recording
+  played with `audio FILE`; Martin M1/M2 (shackbox-modes) do not, as the
+  simulator has a stand-in for that library.
 - Wi-Fi never connects; the web page and the network console are not
   there.
 - Timing: one thread, no preemption. A page that depends on two tasks

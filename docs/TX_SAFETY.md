@@ -267,6 +267,28 @@ mistake.
 
 The ranking weighs likelihood × harm (to the radio, the load or the rules).
 
+> **Status in ShackBox (2026-12-17, firmware/ beta2-next):** this list is
+> the audit of Open705 as it stood on 2026-12-15. Since then ShackBox has
+> added, host-tested only (not yet bench-tested with a power meter):
+> - **SET > Function > Transmit**, OFF by default and OFF again after a
+>   fresh install or settings reset (`tx_enable_load`); `tx_guard_may_key`
+>   refuses every source with "transmit is off" before any other check,
+>   and turning it OFF cuts a transmission (`tx_poll`).
+> - **SET > Function > Max TX Power**, default **1 %**
+>   (`TX_GUARD_MAX_POWER_DEFAULT`): a hard ceiling. `tx_guard_power`
+>   clamps the RF POWER percentage to it and `tx_guard_drive_target`
+>   clamps the drive DAC value to the ceiling's drive, also for a drive
+>   set by hand; the DAC is written only from these (or 0).
+> - The console's raw writes (`mw`, `dsp w/dac/...`, `tx ...`) ask
+>   `tx_guard_raw_ok`; `go` and `tx on` are USB only.
+> - Also: the band-plan hold, SWR fold-back and latch, the time-out timer,
+>   the PTT lock, the test-FPGA refusal.
+> The audit `firmware/tools/test_tx_paths.py` (3394 checks) checks that
+> every keying path goes through tx_guard; `test_tx_enable` (590) and
+> `test_tx_guard` (1924) test its answers. Item 2's power ceiling and
+> console gating are therefore addressed in code (the other items are not
+> re-judged here); the bench checks of section 4 still apply.
+
 1. **No out-of-band TX inhibit** (rules; others' safety). A PTT while tuned
    to the airband scan, a marine or public-safety channel, 406 MHz, AM
    broadcast or any non-amateur HF frequency transmits there. The DV

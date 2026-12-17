@@ -1,0 +1,145 @@
+# The mode labels on the band scope (SET > Function > Mode Labels on
+# Scope, app/autoid.h), as PNGs in sim/out/:
+#
+#   src/build/sim/shackbox-sim sim/scripts/autoid.txt
+#
+# The simulator has no real mode detector: the "detect CODE HZ [SHIFT]"
+# lines say what the made-up one answers for each six seconds it runs
+# (sim/fake_modes.c); it does not look at the audio. Label positions
+# below (the touches) are for the SP+WF view at a 5 kHz span.
+
+utc 2026-12-16 16:49:00
+radio 14070000 USB
+scope 5 CENTER
+wait 1000
+# SET > Function: the 14th row (after Transmit and Max TX Power came in);
+# OFF at first (the default)
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 4
+wait 300
+ui key MULTI_push
+wait 500
+ui dial MAIN 52
+wait 300
+ui key MULTI_push
+wait 300
+shot autoid_01_set_function.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 500
+# CW at 1000 Hz, then RTTY (170 Hz) at 1500 Hz: two labels at their RF
+detect 2 1000 0
+wait 6500
+detect 3 1500 170
+wait 6000
+shot autoid_02_spwf.png
+# the other views (EXPD/SET held steps them): SPEC, WF, 3D, back to SP+WF
+ui touch 432 255 1200
+wait 1500
+shot autoid_03_spec.png
+ui touch 432 255 1200
+wait 1500
+shot autoid_04_wf.png
+ui touch 432 255 1200
+wait 1500
+shot autoid_05_3d.png
+ui touch 432 255 1200
+wait 1500
+# a touch on CW: the CW page, its pitch on the signal (1000 Hz), LOCKed
+ui touch 336 166
+wait 1500
+shot autoid_06_cw_page.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 500
+# a touch on RTTY: the RTTY page, 170 Hz, the mark the upper tone in USB
+ui touch 391 166
+wait 1500
+shot autoid_07_rtty_page.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 500
+# nothing named for a while: dimmed, then gone
+detect 0 0 0
+wait 9000
+shot autoid_08_dimmed.png
+wait 12000
+shot autoid_09_gone.png
+# PSK31 at 2000 Hz: a touch opens the PSK page in PSK31, its carrier
+# on the signal (2000 Hz)
+detect 8 2000 0
+wait 6500
+ui touch 432 166
+wait 1500
+shot autoid_10_psk31.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 500
+# CW at 2000 Hz, out of the CW page's 200-1400 Hz: the touch moves the
+# dial so the signal is at the page's pitch (1000 Hz, LOCKed by the
+# touch on CW above): 1000 Hz up
+detect 2 2000 0
+wait 21000
+ui touch 432 166
+wait 1500
+shot autoid_11_cw_dial_moved.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+# LSB: Hell at 1000 Hz, its label 1 kHz under the dial
+radio 7040000 LSB
+detect 5 1000 0
+wait 6500
+shot autoid_12_lsb_hell.png
+# a touch on Hell: the HELL page, its tone on the signal (1000 Hz)
+ui touch 144 166
+wait 3000
+shot autoid_12b_hell_page.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+# FT8 in Background ON (SET > Function's 13th row) on 20 m's FT8 dial:
+# the work area is FT8's and the labels say they are paused
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 4
+wait 300
+ui key MULTI_push
+wait 500
+ui dial MAIN 48
+wait 300
+ui key MULTI_push
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+radio 14074000 USB
+wait 20000
+shot autoid_13_paused_ft8.png
+autoid

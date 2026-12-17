@@ -21,6 +21,13 @@ int radio_ui_band_edges(uint32_t hz, uint32_t *lo, uint32_t *hi);
 /* @mode's tuning step (TS) as @num / @den Hz (8.33 kHz: 25000 / 3), as if
  * TS were on */
 void radio_ui_ts(int mode, uint32_t *num, uint32_t *den);
+/* The receive filter as the FILTER popup and the chip have it, a line
+ * for the console's "filter" (and the simulator's UI test):
+ *   USB FIL3: 3.0k 2.4k 4.5k* | SOFT | PBT +150 | kept 0 0 7 +3
+ * the mode, its filter, FIL1..3's widths (* a preset), the shape (-
+ * where the mode has one only), the PBT shift, Hz, and what the settings
+ * keep (fil_preset, pbt in steps). Into @out, @size bytes. */
+void radio_ui_filter_text(char *out, int size);
 struct settings;
 /* what the radio is on, into @s: as the station to start on, and as the
  * band key's place to go back to. Any task. */
@@ -41,5 +48,8 @@ int radio_ui_shown(void);
 int radio_ui_input(const struct input_event *e);
 void radio_ui_update(void);             /* every 100 ms: the radio's state onto the screen */
 void radio_ui_demo(int on);             /* made-up scope lines and spots, for screenshots */
+/* a few seconds of @text (copied) at the bottom of the screen, over
+ * whatever is shown */
+void radio_ui_toast(const char *text);
 
 #endif

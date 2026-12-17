@@ -17,6 +17,7 @@
 #include "scope_scale.h"
 #include "scope_view.h"
 #include "theme.h"
+#include "lang.h"
 
 #define W   480
 #define HH  UI_SCOPE_HEAD_H
@@ -67,6 +68,7 @@ struct scope {
     void (*grid_cb)(void);
     void (*auto_cb)(void);
     void (*view_cb)(void);
+    void (*spot_cb)(int tap);
     lv_obj_t *view_chip;                /* the view's name; a touch: the view popup */
     lv_obj_t *peak_chip;                /* PEAK; AUTO in 3D with the auto look */
     bool auto3d;                        /* the 3D view's auto look (ui_scope_set_auto) */
@@ -78,7 +80,7 @@ struct scope {
     char pb_name[8];                    /* its filter, for the flag */
     bool fixed;
     uint32_t spot_hz[UI_SCOPE_SPOTS];
-    int spot_w[UI_SCOPE_SPOTS], spot_rank[UI_SCOPE_SPOTS];
+    int spot_w[UI_SCOPE_SPOTS], spot_rank[UI_SCOPE_SPOTS], spot_tap[UI_SCOPE_SPOTS];
     int nspots;
     uint8_t last[W];                    /* the newest line, resampled */
     uint8_t peak[W], hold[W];           /* the peak hold; lines left before it sinks */
@@ -358,17 +360,17 @@ static void place_labels(struct scope *s)
     bool pushed = !s->fixed && s->span && s->tuned != s->centre;
     char a[16], b[24];
 
-    lv_label_set_text(s->mode, s->fixed ? "FIX" : !pushed ? "CENTER"
-                      : s->tuned < s->centre ? "<CENTER" : "CENTER>");
+    lv_label_set_text(s->mode, s->fixed ? tr(STR_SCOPE_FIX) : !pushed ? tr(STR_SCOPE_CENTER)
+                      : s->tuned < s->centre ? tr(STR_SCOPE_CENTER_2) : tr(STR_SCOPE_CENTER_3));
     khz_text(a, sizeof a, step);
     if (s->adjusting == UI_SCOPE_ADJ_REF)
-        lv_snprintf(b, sizeof b, "REF %s%ddB", s->ref > 0 ? "+" : "", s->ref);
+        lv_snprintf(b, sizeof b, tr(STR_SCOPE_REF_DB), s->ref > 0 ? "+" : "", s->ref);
     else if (s->adjusting == UI_SCOPE_ADJ_ROW)
-        lv_snprintf(b, sizeof b, "Grid %s/%ddB", a, s->db_row);
+        lv_snprintf(b, sizeof b, tr(STR_SCOPE_GRID_DB), a, s->db_row);
     else if (s->ref)            /* without "Grid": the FIX chip and the title still fit */
-        lv_snprintf(b, sizeof b, "%s/%ddB REF%s%d", a, s->db_row, s->ref > 0 ? "+" : "", s->ref);
+        lv_snprintf(b, sizeof b, tr(STR_SCOPE_DB_REF), a, s->db_row, s->ref > 0 ? "+" : "", s->ref);
     else
-        lv_snprintf(b, sizeof b, "Grid  %s/%ddB", a, s->db_row);
+        lv_snprintf(b, sizeof b, tr(STR_SCOPE_GRID_DB_2), a, s->db_row);
     lv_label_set_text(s->grid, s->span || s->adjusting ? b : "");
     /* the setting the knob is on: dark text on the peak colour */
     lv_obj_set_style_bg_opa(s->grid, s->adjusting ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
@@ -424,7 +426,7 @@ static void show_peak_chip(struct scope *s)
 {
     int a = s->show == UI_SCOPE_3D && s->auto3d;
 
-    lv_label_set_text(s->peak_chip, a ? "AUTO" : "PEAK");
+    lv_label_set_text(s->peak_chip, a ? tr(STR_SCOPE_AUTO) : tr(STR_SCOPE_PEAK));
     lv_obj_set_style_text_color(s->peak_chip, ui_c(a ? C_PEAK3D : C_PEAK), 0);
 }
 
@@ -434,6 +436,17 @@ static void on_auto(lv_event_t *e)
 
     if (s->show == UI_SCOPE_3D && s->auto_cb)
         s->auto_cb();
+}
+
+/* a touch on a label with a tap number (ui_scope_on_spot_tap) */
+static void on_spot(lv_event_t *e)
+{
+    struct scope *s = lv_event_get_user_data(e);
+    lv_obj_t *t = lv_event_get_target(e);
+
+    for (int i = 0; i < s->nspots; i++)
+        if (s->spot[i] == t && s->spot_tap[i] && s->spot_cb)
+            s->spot_cb(s->spot_tap[i]);
 }
 
 static void on_view(lv_event_t *e)
@@ -539,7 +552,7 @@ lv_obj_t *ui_scope_create(lv_obj_t *parent, int y)
     lv_obj_set_style_bg_opa(h, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(h, ui_c(C_HEAD), 0);
     /* PEAK: in the 3D view a touch switches the auto look (AUTO) */
-    l = s->peak_chip = label(h, C_PEAK, "PEAK");
+    l = s->peak_chip = label(h, C_PEAK, tr(STR_SCOPE_PEAK));
     lv_obj_set_style_bg_opa(l, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(l, ui_c(0x3A3A40), 0);
     lv_obj_set_style_radius(l, 2, 0);
@@ -559,9 +572,9 @@ lv_obj_t *ui_scope_create(lv_obj_t *parent, int y)
     lv_obj_set_ext_click_area(l, 6);
     lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(l, on_view, LV_EVENT_CLICKED, s);
-    l = label(h, UI_FG, "SPECTRUM SCOPE");
+    l = label(h, UI_FG, tr(STR_SCOPE_SPECTRUM_SCOPE));
     lv_obj_align(l, LV_ALIGN_CENTER, 0, 0);
-    s->mode = label(h, 0xDCEBFF, "CENTER");
+    s->mode = label(h, 0xDCEBFF, tr(STR_SCOPE_CENTER));
     lv_obj_set_style_bg_opa(s->mode, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(s->mode, ui_c(0x1E508C), 0);
     lv_obj_set_style_radius(s->mode, 3, 0);
@@ -620,6 +633,8 @@ lv_obj_t *ui_scope_create(lv_obj_t *parent, int y)
         lv_obj_set_style_pad_hor(s->spot[i], 3, 0);
         lv_obj_set_style_pad_ver(s->spot[i], 1, 0);
         lv_obj_add_flag(s->spot[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_ext_click_area(s->spot[i], 4);
+        lv_obj_add_event_cb(s->spot[i], on_spot, LV_EVENT_CLICKED, s);     /* clickable only with a tap */
     }
     /* the 3D view's filter flag (place_flag): dark on the lane's tint */
     s->flag = label(o, 0x101830, "");
@@ -719,10 +734,22 @@ void ui_scope_set_spots(lv_obj_t *o, const struct ui_spot *spots, int n)
         s->spot_rank[i] = spots[i].rank;
         lv_label_set_text(s->spot[i], spots[i].text);
         lv_obj_set_style_bg_color(s->spot[i], ui_c(spots[i].colour), 0);
+        s->spot_tap[i] = spots[i].tap > 0 ? spots[i].tap : 0;
+        if (s->spot_tap[i])
+            lv_obj_add_flag(s->spot[i], LV_OBJ_FLAG_CLICKABLE);
+        else
+            lv_obj_remove_flag(s->spot[i], LV_OBJ_FLAG_CLICKABLE);
         lv_obj_update_layout(s->spot[i]);
         s->spot_w[i] = lv_obj_get_width(s->spot[i]);
     }
     place_spots(s);
+}
+
+void ui_scope_on_spot_tap(lv_obj_t *o, void (*cb)(int tap))
+{
+    struct scope *s = lv_obj_get_user_data(o);
+
+    s->spot_cb = cb;
 }
 
 void ui_scope_on_mode_tap(lv_obj_t *o, void (*cb)(void))
@@ -833,7 +860,7 @@ void ui_scope_clear(lv_obj_t *o, const char *note)
         wf_px[i] = s->lut[0];
     lv_obj_invalidate(s->wf);
     draw_spectrum(s);
-    lv_label_set_text(s->note, note ? note : "NO SCOPE DATA");
+    lv_label_set_text(s->note, note ? note : tr(STR_SCOPE_NO_SCOPE_DATA));
     lv_obj_remove_flag(s->note, LV_OBJ_FLAG_HIDDEN);
     place_spots(s);
 }

@@ -1,7 +1,8 @@
 /* The band scope's views: see scope_view.h */
 #include "scope_view.h"
+#include "lang.h"
 
-static const char *const names[SCOPE_VIEWS] = { "SP+WF", "SPEC", "WF", "3D" };
+static const uint16_t names[SCOPE_VIEWS] = { STR_SVIEW_SP_WF, STR_SVIEW_SPEC, STR_SVIEW_WF, STR_SVIEW_3D };
 
 int scope_view_valid(int v)
 {
@@ -15,5 +16,5 @@ int scope_view_next(int v)
 
 const char *scope_view_name(int v)
 {
-    return names[scope_view_valid(v)];
+    return tr_id(names[scope_view_valid(v)]);
 }

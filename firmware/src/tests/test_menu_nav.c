@@ -48,6 +48,10 @@ static void back_to_where_it_came_from(void)
         CHECK_EQ(menu_nav_back(p), p == P_WORLD ? P_NONE : P_DIGI);
     }
     CHECK_EQ(menu_nav_back(P_DMM), P_DIGI);
+    CHECK_EQ(menu_nav_back(P_SAT), P_DIGI);
+    CHECK_EQ(menu_nav_back(P_POTA), P_DIGI);
+    CHECK_EQ(menu_nav_back(P_SCOUT), P_DIGI);
+    CHECK_EQ(menu_nav_back(P_FOX), P_DIGI);
     CHECK_EQ(menu_nav_back(P_REF), P_FUNC);
     CHECK_EQ(menu_nav_back(P_DVMODE), P_DVM);
     {
@@ -95,7 +99,14 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_FUNC), SET_FUNC);
     CHECK_EQ(menu_nav_back_row(P_MYST), SET_MYST);
     CHECK_EQ(menu_nav_back_row(P_DVM), SET_DVM);
-    CHECK_EQ(menu_nav_back_row(P_DMM), 10);         /* DIGITAL's DMM row */
+    CHECK_EQ(menu_nav_back_row(P_DMM), 11);         /* DIGITAL's DMM row */
+    CHECK_EQ(menu_nav_back_row(P_PSK), 3);          /* .. PSK's, after RTTY */
+    CHECK_EQ(menu_nav_back_row(P_NAVTEX), 12);      /* ... NAVTEX's */
+    CHECK_EQ(menu_nav_back(P_NAVTEX), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_SAT), 13);         /* and SAT's */
+    CHECK_EQ(menu_nav_back_row(P_POTA), 14);        /* and POTA's */
+    CHECK_EQ(menu_nav_back_row(P_SCOUT), 15);       /* and SCOUT's */
+    CHECK_EQ(menu_nav_back_row(P_FOX), 16);         /* and FOX's, the last */
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
     CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
     CHECK_EQ(menu_nav_back_row(P_MEM), -1);         /* to MENU: tiles, no row */
@@ -112,11 +123,75 @@ static void names(void)
         CHECK(strcmp(menu_nav_name((enum page)p), "?") != 0);
         CHECK(strchr(menu_nav_name((enum page)p), ' ') != menu_nav_name((enum page)p));
     }
-    CHECK_STR(menu_set_groups[SET_BT], "Bluetooth Set");
-    CHECK_STR(menu_set_groups[SET_MYST], "DV My Station");
-    CHECK_STR(menu_digi_modes[9].name, "CLOCK");
-    CHECK_STR(menu_digi_modes[10].name, "DMM");
+    CHECK_STR(tr_id(menu_set_groups[SET_BT]), "Bluetooth Set");
+    CHECK_STR(tr_id(menu_set_groups[SET_MYST]), "DV My Station");
+    CHECK_STR(tr_id(menu_digi_modes[3].name), "PSK");
+    CHECK_STR(tr_id(menu_digi_modes[10].name), "CLOCK");
+    CHECK_STR(tr_id(menu_digi_modes[11].name), "DMM");
+    CHECK_STR(menu_nav_name(P_PSK), "PSK");
     CHECK_STR(menu_nav_name(P_DMM), "DMM");
+    CHECK_STR(tr_id(menu_digi_modes[12].name), "NAVTEX");
+    CHECK_STR(menu_nav_name(P_NAVTEX), "NAVTEX");
+    CHECK_STR(tr_id(menu_digi_modes[13].name), "SAT");
+    CHECK_STR(menu_nav_name(P_SAT), "SAT");
+    CHECK_STR(tr_id(menu_digi_modes[14].name), "POTA");
+    CHECK_STR(menu_nav_name(P_POTA), "POTA");
+    CHECK_STR(tr_id(menu_digi_modes[15].name), "SCOUT");
+    CHECK_STR(menu_nav_name(P_SCOUT), "SCOUT");
+    CHECK_STR(tr_id(menu_digi_modes[16].name), "FOX");
+    CHECK_STR(menu_nav_name(P_FOX), "FOX");
+}
+
+/* SET > Function > TX Band Plan: narrowing to Japan's plan from the
+ * screen; widening back to the US plan only as tx_guard allows it from
+ * there (the USB console otherwise); a J radio locked */
+static void band_plan_row(void)
+{
+    const char *v, *note;
+    int touch;
+
+    /* the US plan: offers Japan's, whatever may_us says */
+    for (int may = 0; may < 2; may++) {
+        CHECK_EQ(menu_nav_region(0, 0, may, &v, &touch, &note), 0);
+        CHECK_STR(v, "US");
+        CHECK_EQ(touch, MENU_REGION_TO_JP);
+        CHECK(note == 0);
+    }
+    /* Japan's, tx_guard refusing the screen: a note naming the console word */
+    CHECK_EQ(menu_nav_region(1, 0, 0, &v, &touch, &note), 0);
+    CHECK_STR(v, "Japan");
+    CHECK_EQ(touch, MENU_REGION_NOTE);
+    CHECK(note != 0 && strstr(note, "USB console") && strstr(note, "tx region us"));
+    /* Japan's, tx_guard allowing it: back to US from the screen */
+    CHECK_EQ(menu_nav_region(1, 0, 1, &v, &touch, &note), 0);
+    CHECK_STR(v, "Japan");
+    CHECK_EQ(touch, MENU_REGION_TO_US);
+    CHECK(note == 0);
+    /* a J radio: greyed, locked, never a change, whatever else is said */
+    for (int jp = 0; jp < 2; jp++)
+        for (int may = 0; may < 2; may++) {
+            CHECK_EQ(menu_nav_region(jp, 1, may, &v, &touch, &note), 1);
+            CHECK(strstr(v, "locked") != 0);
+            CHECK_EQ(touch, MENU_REGION_NOTE);
+            CHECK(note != 0 && strstr(note, "locked"));
+        }
+}
+
+/* the AF/RF-SQL knob on a page: turned and pushed, the radio screen's
+ * (volume and the AF GAIN bar, RF GAIN / SQL), as on the main screen; a
+ * page took the turn once, so the volume did not move under MENU / SET /
+ * QUICK (Bruce, 2026-12-16). MAIN, MULTI and PBT stay the pages'. */
+static void af_knob_is_the_radios(void)
+{
+    CHECK(menu_nav_radios(INPUT_DIAL, DIAL_AF));
+    CHECK(menu_nav_radios(INPUT_KEY, KEY_AF_PUSH));
+    CHECK(!menu_nav_radios(INPUT_DIAL, DIAL_MAIN));
+    CHECK(!menu_nav_radios(INPUT_DIAL, DIAL_MULTI));
+    CHECK(!menu_nav_radios(INPUT_DIAL, DIAL_PBT));
+    for (int k = KEY_NONE; k < KEY_COUNT; k++)
+        CHECK_EQ(menu_nav_radios(INPUT_KEY, k), k == KEY_AF_PUSH);
+    CHECK(!menu_nav_radios(INPUT_TOUCH, DIAL_AF));      /* a touch's id is not a dial */
+    CHECK(!menu_nav_radios(INPUT_TOUCH, KEY_AF_PUSH));
 }
 
 int main(void)
@@ -126,5 +201,7 @@ int main(void)
     every_page_opens();
     back_on_its_row();
     names();
+    band_plan_row();
+    af_knob_is_the_radios();
     return check_done("test_menu_nav");
 }

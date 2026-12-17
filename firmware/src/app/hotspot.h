@@ -17,7 +17,10 @@
  * The reflector ("XRF012"), its module and, optionally, the host to reach
  * it at (a name or an IPv4 address; "" uses "xrf012.xreflector.net") are
  * kept in the settings (hs_ref, hs_mod, hs_host). The link request carries
- * our callsign: SET > My Station's (settings ft8_call). */
+ * our callsign: SET > My Station's (settings ft8_call).
+ *
+ * One receiver: LINK is refused while Scout runs (MENU > DIGITAL > SCOUT,
+ * scout_run.h), and Scout does not start while LINK is on. */
 #ifndef HOTSPOT_H
 #define HOTSPOT_H
 

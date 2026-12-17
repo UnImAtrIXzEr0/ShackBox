@@ -1,8 +1,9 @@
-/* The BBS's message files on the card (bbs_card.c): \IC-705\BBS\, one
- * file a message, in bbs_msg.h's format. Only the task that owns the card
- * (the remote task: bbs_card_poll in bbs.c, from main.c's card_poll)
- * calls these; @ic705 is \IC-705's first cluster (ic705_dir). @buf is a
- * file's room, 4-byte aligned, BBS_FILE_MAX bytes. */
+/* The BBS's message files on the card (bbs_card.c): \SHACKBOX\BBS\ and
+ * an older card's \IC-705\BBS\ (sd_paths.h), one file a message, in
+ * bbs_msg.h's format. Only the task that owns the card (the remote task:
+ * bbs_card_poll in bbs.c, from main.c's card_poll) calls these; @ic705 is
+ * \IC-705's first cluster (ic705_dir), 0 for no card. @buf is a file's
+ * room, 4-byte aligned, BBS_FILE_MAX bytes. */
 #ifndef BBS_CARD_H
 #define BBS_CARD_H
 
@@ -12,14 +13,18 @@
 #define BBS_SCAN 64                     /* files looked at: the newest (highest numbers) */
 
 /* each message file read, lowest number first, to @put (its number set
- * from the name): the files read, or an E_ code (none: 0, no BBS folder
- * yet is not an error). *@bad counts files skipped (not a message, too
- * big, not read). @tmp is room for one. */
-int bbs_card_load(uint32_t ic705, uint8_t *buf, o705_bbs_msg *tmp,
-                  void (*put)(const o705_bbs_msg *m, void *ctx), void *ctx, int *bad);
-/* @m into its file, the folder made if there is none: 0 or an E_ code */
-int bbs_card_write(uint32_t ic705, const o705_bbs_msg *m, uint8_t *buf);
-/* message @number's file deleted: 0 (also when there was none) or an E_ code */
+ * from the name), from both folders (a number in both: the new folder's):
+ * the files read, or an E_ code (none: 0, no BBS folder yet is not an
+ * error). *@bad counts files skipped (not a message, too big, not read).
+ * @tmp is room for one. */
+int bbs_card_load(uint32_t ic705, uint8_t *buf, sbx_bbs_msg *tmp,
+                  void (*put)(const sbx_bbs_msg *m, void *ctx), void *ctx, int *bad);
+/* @m into its file: where it is already (rewritten), else a new one in
+ * \SHACKBOX\BBS, or in \IC-705\BBS made as before if the new folder is
+ * not there. 0 or an E_ code */
+int bbs_card_write(uint32_t ic705, const sbx_bbs_msg *m, uint8_t *buf);
+/* message @number's file deleted from both folders: 0 (also when there
+ * was none) or an E_ code */
 int bbs_card_delete(uint32_t ic705, uint16_t number);
 
 #endif

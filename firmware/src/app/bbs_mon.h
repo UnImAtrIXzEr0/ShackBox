@@ -72,10 +72,10 @@ struct bbs_tnc2 {
 };
 int bbs_tnc2_split(const char *t, int len, struct bbs_tnc2 *out);
 
-/* The band lock: the library's default list (open705-modes,
+/* The band lock: the library's default list (shackbox-modes,
  * crates/bbs/src/policy.rs DEFAULT_ALLOWED, edges included; 0 Hz, not
  * known, never allowed), copied here because linking the library's BBS
- * (o705_bbs_allowed) takes about 35 kB of RAM (its state, 21.7 kB, and
+ * (sbx_bbs_allowed) takes about 35 kB of RAM (its state, 21.7 kB, and
  * code) and APP.BIN had less than that free: change both together. 1 if
  * the BBS may answer on @hz unattended. */
 int bbs_band_allowed(uint32_t hz);

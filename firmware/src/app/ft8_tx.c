@@ -9,8 +9,8 @@
 #include "log.h"
 #include "lvgl.h"
 #include "menu_ui.h"
-#include "open705_ft8.h"
-#include "open705_ft8q.h"
+#include "shackbox_ft8.h"
+#include "shackbox_ft8q.h"
 #include "radio.h"
 #include "remote.h"
 #include "settings.h"
@@ -177,7 +177,7 @@ static int32_t next_slot(unsigned parity)
 static void schedule(int32_t n)
 {
     uint8_t buf[TEXT_N];
-    int len = o705_ft8q_next_tx(buf, sizeof buf - 1);
+    int len = sbx_ft8q_next_tx(buf, sizeof buf - 1);
 
     if (len <= 0) {                     /* nothing more: the contact is over */
         lock();
@@ -198,19 +198,19 @@ static void begin(enum req r)
 {
     char call[16], grid[8];
 
-    if (me(call, grid) || o705_ft8q_init(call, grid)) {
+    if (me(call, grid) || sbx_ft8q_init(call, grid)) {
         lv_snprintf(t.note, sizeof t.note, "bad call or grid: %s %s", call, grid);
         return;
     }
     if (r == REQ_CQ) {
         int32_t utc = ft8_rx_utc_ms();
 
-        o705_ft8q_call_cq();
+        sbx_ft8q_call_cq();
         /* the next slot to come, whichever its turn */
         t.parity = (unsigned)(utc / 15000 + (utc % 15000 > KEY_AT_MS - 100)) & 1u;
         t.cq_left = CQ_TIMES;
     } else {
-        o705_ft8q_answer(t.req_call, t.req_snr);
+        sbx_ft8q_answer(t.req_call, t.req_snr);
         t.parity = FT8_PARITY(t.req_slot_s) ^ 1u;  /* the other turn to theirs */
         t.cq_left = 0;
     }
@@ -228,7 +228,7 @@ void ft8_tx_work(void)
     t.req = REQ_NONE;
     unlock();
     if (r == REQ_STOP) {
-        o705_ft8q_abort();
+        sbx_ft8q_abort();
         t.active = 0;
     } else if (r == REQ_CQ || r == REQ_ANSWER) {
         begin(r);
@@ -247,7 +247,7 @@ int ft8_tx_ours(uint32_t slot_s)
 
 void ft8_tx_heard(const char *text, int snr_db)
 {
-    if (t.active && o705_ft8q_hear(text, snr_db) == 1)
+    if (t.active && sbx_ft8q_hear(text, snr_db) == 1)
         tx_guard_auto_reply(TXG_SRC_FT8);       /* they answered: the tries start again */
 }
 
@@ -257,8 +257,8 @@ void ft8_tx_heard_done(uint32_t slot_s)
 
     if (!t.active || (unsigned)(n & 1) != t.parity)
         return;
-    if (o705_ft8q_state() == 1 && --t.cq_left <= 0) {   /* CQ: nobody came */
-        o705_ft8q_abort();
+    if (sbx_ft8q_state() == 1 && --t.cq_left <= 0) {   /* CQ: nobody came */
+        sbx_ft8q_abort();
         t.active = 0;
         lv_snprintf(t.note, sizeof t.note, "CQ %d times, no answer", CQ_TIMES);
         return;
@@ -273,7 +273,7 @@ void ft8_tx_poll(void)
     if (t.keyed) {                      /* let go once the symbols are out */
         TickType_t on = xTaskGetTickCount() - t.keyed_at;
 
-        if ((on > pdMS_TO_TICKS(1000) && !o705_ft8_tx_pending()) || on > pdMS_TO_TICKS(TX_MAX_S * 1000) ||
+        if ((on > pdMS_TO_TICKS(1000) && !sbx_ft8_tx_pending()) || on > pdMS_TO_TICKS(TX_MAX_S * 1000) ||
             !t.unlocked)
             radio_want_tx = 0;
         if (radio_tx.on)
@@ -306,14 +306,14 @@ void ft8_tx_poll(void)
         lv_snprintf(t.note, sizeof t.note, "too late for the slot: skipped");
         return;
     }
-    if (o705_ft8_set_message(t.text)) {
+    if (sbx_ft8_set_message(t.text)) {
         lv_snprintf(t.note, sizeof t.note, "can't send \"%s\"", t.text);
         lock();
         t.slot = -1;
         unlock();
         return;
     }
-    o705_ft8_set_offset_hz(t.offset_hz);
+    sbx_ft8_set_offset_hz(t.offset_hz);
     strcpy(t.sent, t.text);
     lock();
     t.slot = -1;

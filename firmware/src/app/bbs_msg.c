@@ -89,7 +89,7 @@ static int put_field(char *out, int size, int *k, const char *key, const char *v
     return 0;
 }
 
-int bbs_msg_format(char *out, int size, const o705_bbs_msg *m)
+int bbs_msg_format(char *out, int size, const sbx_bbs_msg *m)
 {
     char num[8];
     int k = 0, r;
@@ -133,7 +133,7 @@ static int same_key(const char *a, int n, const char *key)
     return i == n && !key[i];
 }
 
-int bbs_msg_parse(const char *in, int n, o705_bbs_msg *m)
+int bbs_msg_parse(const char *in, int n, sbx_bbs_msg *m)
 {
     int i = 0, body = -1, has_from = 0, has_to = 0, b = 0;
 
@@ -219,7 +219,7 @@ static void box_cut(struct bbs_box *b, int i)       /* message i out of the list
     b->n--;
 }
 
-static void box_insert(struct bbs_box *b, int i, const o705_bbs_msg *m, int dirty)
+static void box_insert(struct bbs_box *b, int i, const sbx_bbs_msg *m, int dirty)
 {
     memmove(&b->msg[i + 1], &b->msg[i], (unsigned)(b->n - i) * sizeof b->msg[0]);
     memmove(&b->dirty[i + 1], &b->dirty[i], (unsigned)(b->n - i));
@@ -236,7 +236,7 @@ int bbs_box_find(const struct bbs_box *b, uint16_t number)
     return -1;
 }
 
-int bbs_box_put(struct bbs_box *b, const o705_bbs_msg *m)
+int bbs_box_put(struct bbs_box *b, const sbx_bbs_msg *m)
 {
     int i = 0;
 
@@ -256,7 +256,7 @@ int bbs_box_put(struct bbs_box *b, const o705_bbs_msg *m)
     return 0;
 }
 
-int bbs_box_add(struct bbs_box *b, o705_bbs_msg *m)
+int bbs_box_add(struct bbs_box *b, sbx_bbs_msg *m)
 {
     if (!b->ready || b->n >= BBS_MSGS || !b->next)
         return -1;
@@ -290,7 +290,7 @@ int bbs_box_set_read(struct bbs_box *b, int i)
     return 0;
 }
 
-int bbs_box_take_write(struct bbs_box *b, o705_bbs_msg *out)
+int bbs_box_take_write(struct bbs_box *b, sbx_bbs_msg *out)
 {
     for (int i = 0; i < b->n; i++)
         if (b->dirty[i]) {

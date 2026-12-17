@@ -26,7 +26,7 @@
 #define HEADER  20
 #define DATE    0x5B87                  /* 2025-12-07: no clock yet */
 
-static const char *const names[2] = { "SETTINGS.BIN", "SETTINGS.BAK" };
+static const char *const names[2] = { SDP_SETTINGS, SDP_SETTINGS_B };
 
 static struct settings now = {
     .starts = 0,
@@ -125,7 +125,7 @@ int settings_save(void)
     s = now;
     dirty = 0;                          /* a change from here on saves again */
     taskEXIT_CRITICAL();
-    if ((r = fat_write(ic705_dir, names[to], buf, make_file(&s, count), DATE, 0)))
+    if ((r = fat_done(fat_write(ic705_dir, names[to], buf, make_file(&s, count), DATE, 0))))
         return r;
     counts[to] = count;
     from = to;
@@ -142,8 +142,8 @@ int settings_copy_save(void)
     if (read_named(SETTINGS_COPY, &missing) < 0 && !missing)
         return E_UNUSABLE;              /* not ours: left alone */
     settings_get(&s);
-    return fat_write(ic705_dir, SETTINGS_COPY, buf, make_file(&s, from < 0 ? 0 : counts[from]),
-                     DATE, 0);
+    return fat_done(fat_write(ic705_dir, SETTINGS_COPY, buf,
+                             make_file(&s, from < 0 ? 0 : counts[from]), DATE, 0));
 }
 
 int settings_copy_load(void)

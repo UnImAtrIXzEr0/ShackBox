@@ -50,8 +50,8 @@
 #define PICFILE_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
-#define PIC_DIR        "PICTURE"
 #define PIC_MAX_NO     99999
 #define PIC_RAW_MAGIC  "OPEN705 DVRAW 1\n"
 #define PIC_MAGIC_LEN  16

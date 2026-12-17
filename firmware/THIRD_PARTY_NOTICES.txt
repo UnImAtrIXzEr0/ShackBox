@@ -38,10 +38,9 @@ Contents
 
 BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP and the tools
 hook.bin, make_dat.py and dsp_split.py are ShackBox's and Open705's own
-work unless a section below says otherwise. DSPPROG.BIN also holds the
-start-up code and integer division helper of the SHARC C runtime of
-github.com/va3bpf/sharc-toolchain (runtime/src: crt0_21478.s, start.c,
-libc/exit.c, libgcc/divsi3.c), by Open705's author.
+work unless a section below says otherwise. DSPPROG.BIN's C runtime
+(its start-up code, exit and integer division, src/dsp/rt) is ShackBox's
+own, "Copyright (c) 2026 ShackBox contributors", under this licence.
 
 MIT License
 

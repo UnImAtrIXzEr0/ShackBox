@@ -288,7 +288,7 @@ static void save(void)
         LOGW("%s: does not fit", MEM_FILE);
         return;
     }
-    if ((r = fat_write(ic705_dir, MEM_FILE, (const uint8_t *)file_text, (uint32_t)n, DATE, 0))) {
+    if ((r = fat_done(fat_write(ic705_dir, MEM_FILE, (const uint8_t *)file_text, (uint32_t)n, DATE, 0)))) {
         LOGW("%s: %s", MEM_FILE, error_name(r));
         taskENTER_CRITICAL();
         unsaved = 1;                      /* again in a while */

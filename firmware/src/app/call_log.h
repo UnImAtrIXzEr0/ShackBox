@@ -14,9 +14,9 @@
 
 #include <stdint.h>
 #include "call_rx.h"
+#include "sd_paths.h"
 
 #define CALL_LOG_N    100
-#define CALL_LOG_FILE "CALLLOG.BIN"
 
 struct call_entry {
     uint32_t start;                     /* settings.starts when it was heard */

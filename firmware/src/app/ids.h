@@ -9,6 +9,7 @@
 #define IDS_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
 struct ids_info {
     char callsign[16];
@@ -18,7 +19,6 @@ struct ids_info {
     char country[32];
 };
 
-#define IDS_FILE "IDS.BIN"
 
 void ids_want(uint32_t id);             /* look @id up, soon */
 /* 1: found, *out; 0: not in the database (or none on the card); -1: not

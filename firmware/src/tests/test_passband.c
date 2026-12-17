@@ -1,4 +1,4 @@
-/* passband.c: SSB RX HPF / LPF on the 20 word, and their steps */
+/* passband.c: SSB RX HPF / LPF on the 20 word and their steps; PBT; the shape word */
 #include "host.h"
 #include "../drivers/passband.c"
 
@@ -114,6 +114,63 @@ static void radio_side(void)
     rf(0x2042D088u, 1, 2125, -1275, 1125);
 }
 
+/* PBT: the passband moved, its width kept */
+static void shift(void)
+{
+    int l, h, k, s;
+
+    CHECK_EQ(passband_shift_word(USB_FIL2, 0), USB_FIL2);
+    edges(passband_shift_word(USB_FIL2, 100), 400, 2800);
+    edges(passband_shift_word(USB_FIL2, -250), 50, 2450);
+    edges(passband_shift_word(LSB_FIL3, 1200), 1800, 3600);
+    CHECK_EQ(passband_shift_word(LSB_FIL3, 50) & 0xFFFC0000u, LSB_FIL3 & 0xFFFC0000u);  /* flags kept */
+    /* the low edge not under 0 Hz: cut short there */
+    edges(passband_shift_word(USB_FIL2, -1200), 0, 2400);
+    edges(passband_shift_word(USB_FIL1, -50), 0, 3000);
+    /* nor the high one over 6375 Hz */
+    edges(passband_shift_word(0x2042D088u, 1200), 1000 + 1200, 3400 + 1200);  /* RTTY FIL1 */
+    edges(passband_shift_word(0x2082F8FFu, 100), 1500, 6375);  /* at the top already */
+    /* CW's narrow filters: the centre moves, in its 0.625 Hz units */
+    edges(passband_shift_word(0x2103C20Au, 100), 701 - 250, 701 + 250);
+    edges(passband_shift_word(0x2103C205u, -300), 301 - 125, 301 + 125);
+    edges(passband_shift_word(0x2103C20Au, -1200), 0, 500);    /* stopped at 0 Hz */
+    edges(passband_shift_word(0x210DD20Au, 1200), 2559 - 250, 2559 + 250); /* at the 12 bits' top */
+    /* FM's (no centre) and other words: as they are */
+    CHECK_EQ(passband_shift_word(0x21000027u, 500), 0x21000027u);
+    CHECK_EQ(passband_shift_word(0x22000013u, 500), 0x22000013u);
+    /* any shift, any stock filter: the width kept unless cut short at an end */
+    {
+        static const uint32_t fil[] = { USB_FIL1, USB_FIL2, LSB_FIL3, 0x2042983Cu, 0x2103C20Au,
+                                        0x2103C205u, 0x2042D088u, 0x210DD20Au };
+        for (k = 0; k < (int)(sizeof fil / sizeof fil[0]); k++)
+            for (s = -PASSBAND_SHIFT_MAX; s <= PASSBAND_SHIFT_MAX; s += PASSBAND_SHIFT_STEP) {
+                int a, b;
+
+                CHECK(passband_edges(fil[k], &a, &b));
+                CHECK(passband_edges(passband_shift_word(fil[k], s), &l, &h));
+                CHECK(h - l == b - a);
+                CHECK(l >= 0 || l == a);
+                CHECK(s < 0 ? l <= a : l >= a);
+                CHECK(l - a == s || l == 0 || h == 6375 ||
+                      ((passband_shift_word(fil[k], s) >> 8) & 0xFFF) == 0xFFF);
+            }
+    }
+    /* the dial's steps */
+    CHECK_EQ(passband_shift_step(0, 1), 50);
+    CHECK_EQ(passband_shift_step(0, -1), -50);
+    CHECK_EQ(passband_shift_step(1150, 3), 1200);
+    CHECK_EQ(passband_shift_step(-1200, -1), -1200);
+    CHECK_EQ(passband_shift_step(-1200, 2), -1100);
+    CHECK_EQ(passband_shift_step(75, 1), 50);           /* not valid: from 0 */
+    CHECK_EQ(passband_shift_step(5000, -1), -50);
+    CHECK(passband_shift_ok(0) && passband_shift_ok(1200) && passband_shift_ok(-1200));
+    CHECK(!passband_shift_ok(1250) && !passband_shift_ok(-1250) && !passband_shift_ok(75));
+    /* the shape word: SOFT, else SHARP */
+    CHECK_EQ(passband_shape_word(PASSBAND_SOFT), 0x70000001u);
+    CHECK_EQ(passband_shape_word(PASSBAND_SHARP), 0x70000000u);
+    CHECK_EQ(passband_shape_word(7), 0x70000000u);
+}
+
 /* TBW: the 22 word's low byte; the edges as the SHARC reads them */
 static void tbw(void)
 {
@@ -145,5 +202,6 @@ int main(void)
     radio_side();
     steps();
     tbw();
+    shift();
     return check_done("test_passband");
 }

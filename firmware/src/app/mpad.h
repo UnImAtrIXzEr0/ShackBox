@@ -18,9 +18,9 @@
 #define MPAD_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
 #define MPAD_N    10
-#define MPAD_FILE "MPAD.CSV"
 
 struct mpad_memo {
     uint32_t hz;                        /* 0: none */

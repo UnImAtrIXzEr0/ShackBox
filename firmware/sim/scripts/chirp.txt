@@ -1,0 +1,36 @@
+# MENU > MEMORY > CHIRP (docs/CHIRP.md): IMPORT of sim/card/IC-705/CHIRP.CSV
+# (made-up channels: tests/data/chirp/full.csv and two bad rows), its
+# confirm and summary, then EXPORT, which asks before it replaces the file.
+# The card is an image in RAM: sim/card is not written.
+#
+#   src/build/sim/shackbox-sim sim/scripts/chirp.txt
+
+ui key MENU
+wait 300
+ui touch 50 180
+wait 300
+shot chirp_01_page.png
+ui touch 442 199
+wait 300
+shot chirp_02_panel.png
+# IMPORT: read, then the confirm
+ui touch 82 246
+wait 500
+shot chirp_03_confirm.png
+ui touch 82 246
+wait 300
+shot chirp_04_imported.png
+ui touch 388 246
+wait 300
+shot chirp_05_channels.png
+# EXPORT: CHIRP.CSV is there, so it asks
+ui touch 442 199
+wait 300
+ui touch 235 246
+wait 500
+shot chirp_06_exists.png
+ui touch 82 246
+wait 500
+shot chirp_07_exported.png
+ui touch 388 246
+wait 300

@@ -8,6 +8,7 @@
 #include "radio.h"
 #include "theme.h"
 #include "meter_ui.h"
+#include "lang.h"
 
 #define ROW_H   24
 #define TAG_X   10
@@ -94,7 +95,7 @@ void meter_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     ui_tile_style(m.state, UI_TILE_OFF);
     m.state_text = ui_text(m.state, &ui_font_bold_16, UI_FG, "");
     lv_obj_center(m.state_text);
-    l = ui_text(root, &ui_font_semi_12, UI_DIM, "Po, SWR, ALC,\nID: while it\ntransmits");
+    l = ui_text(root, &ui_font_semi_12, UI_DIM, tr(STR_METER_PO_SWR_ALC_ID));
     lv_obj_set_pos(l, COL_X + 4, top + 44);
     lv_obj_update_layout(root);
     k = ui_box(root, COL_X, lv_obj_get_height(root) - UI_POPUP_RETURN_H - 4, UI_POPUP_RETURN_W,
@@ -156,13 +157,13 @@ void meter_ui_update(void)
     if (tx != m.tx_shown) {
         m.tx_shown = tx;
         ui_tile_style(m.state, tx ? UI_TILE_AMBER : UI_TILE_OFF);
-        lv_label_set_text(m.state_text, tx ? "TX" : "RX");
+        lv_label_set_text(m.state_text, tx ? tr(STR_METER_TX) : tr(STR_METER_RX));
         lv_obj_set_style_text_color(m.state_text, ui_c(tx ? UI_RED : UI_GREEN), 0);
     }
 
     /* the S-meter, receiving */
     v = !tx && radio.rx && radio.smeter >= 0 ? radio_smeter_db(radio.smeter) : METERS_S_NONE;
-    show(R_S, meters_s_pos(v), tx ? "RX only" : meters_s_text(t, sizeof t, v), tx ? UI_DIM : UI_FG, now);
+    show(R_S, meters_s_pos(v), tx ? tr(STR_METER_RX_ONLY) : meters_s_text(t, sizeof t, v), tx ? UI_DIM : UI_FG, now);
 
     /* the transmit meters: radio_tx.now, as the main screen's (radio_ui.c) */
     if (tx) {
@@ -177,12 +178,12 @@ void meter_ui_update(void)
         v = radio_tx_id_ma(radio_tx.now[2]);
         show(R_ID, meters_amp_pos(v), meters_milli_text(t, sizeof t, v, 2, "A"), UI_FG, now);
     } else {
-        show(R_PO, -1, "TX only", UI_DIM, now);
-        show(R_SWR, -1, "TX only", UI_DIM, now);
-        show(R_ALC, -1, "TX only", UI_DIM, now);
-        show(R_ID, -1, "TX only", UI_DIM, now);
+        show(R_PO, -1, tr(STR_METER_TX_ONLY), UI_DIM, now);
+        show(R_SWR, -1, tr(STR_METER_TX_ONLY), UI_DIM, now);
+        show(R_ALC, -1, tr(STR_METER_TX_ONLY), UI_DIM, now);
+        show(R_ID, -1, tr(STR_METER_TX_ONLY), UI_DIM, now);
     }
-    show(R_COMP, -1, "not read", UI_FAINT, now);
+    show(R_COMP, -1, tr(STR_METER_NOT_READ), UI_FAINT, now);
 
     /* the supply, as the status bar's */
     v = radio_vd_mv;
@@ -190,5 +191,5 @@ void meter_ui_update(void)
     /* out of the battery, the charger's ADC (once a second, charger_poll) */
     v = charger.ok ? charger.idchg_ma : -1;
     show(R_IBAT, meters_amp_pos(v), meters_milli_text(t, sizeof t, v, 2, "A"), UI_FG, now);
-    show(R_TEMP, -1, "not read", UI_FAINT, now);
+    show(R_TEMP, -1, tr(STR_METER_NOT_READ), UI_FAINT, now);
 }

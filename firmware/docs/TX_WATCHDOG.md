@@ -38,9 +38,9 @@ Automatic paths (keyed with no one at the PTT):
 
 | Path | File:function | Trigger | Try limit (no reply) | Key-down max | Locked today | SWR / TOT / heartbeat |
 |---|---|---|---|---|---|---|
-| FT8 auto-sequence | app/ft8_tx.c `ft8_tx_poll` → `radio_tx_ask(14, TXG_SRC_FT8)`; sequencer in the ft8 task | slot timer, after the operator's CQ or answer | 5 sends without a reply (tx_guard), CQ 5 times (ft8_tx.c), the sequencer's own repeat limit (open705-modes, not re-checked here) | 14 s (ft8_tx.c, radio.c), 16 s (tx_guard) | yes: `ft8 unlock` on the console, not saved | yes / yes / yes |
+| FT8 auto-sequence | app/ft8_tx.c `ft8_tx_poll` → `radio_tx_ask(14, TXG_SRC_FT8)`; sequencer in the ft8 task | slot timer, after the operator's CQ or answer | 5 sends without a reply (tx_guard), CQ 5 times (ft8_tx.c), the sequencer's own repeat limit (shackbox-modes, not re-checked here) | 14 s (ft8_tx.c, radio.c), 16 s (tx_guard) | yes: `ft8 unlock` on the console, not saved | yes / yes / yes |
 | WSPR beacon | not in the firmware (wspr_rx.c receives only) | — | 5 transmissions without an operator touch (rule ready) | 120 s (rule ready) | no code | would go through tx_poll |
-| APRS beacon, SmartBeaconing | not in the firmware (aprs_rx.c receives only; the library's `o705_aprs_send_*` is never called) | — | 10 beacons without an operator touch (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
+| APRS beacon, SmartBeaconing | not in the firmware (aprs_rx.c receives only; the library's `sbx_aprs_send_*` is never called) | — | 10 beacons without an operator touch (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
 | APRS digipeater | not in the firmware | — | per-hour budget 30 (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
 | Packet BBS | app/bbs.c (receive and store only; `BBS_TX_LOCKED` 1 with an `#error` if 0) | — | 5 without a reply, 30 an hour (rule ready) | 10 s (rule ready) | yes, cannot be built unlocked | would go through tx_poll |
 | CW memory / beacon | not in the firmware (the library's keyer is not called) | — | 5 (rule ready) | 60 s (rule ready) | no code | would go through tx_poll |
@@ -54,12 +54,45 @@ written and unlocked, provided it keys through `radio_tx_ask(seconds,
 TXG_SRC_x)`. A caller that writes `radio_want_tx` directly, without
 `radio_tx_ask`, is taken as TXG_SRC_AUTO, the strictest rule.
 
+### Transmit OFF by default, and Max TX Power (branch `tx-enable`)
+
+Bruce, 2026-12-16: ShackBox ships with transmit OFF. **SET > Function >
+Transmit** (settings byte 344; ON only for exactly 1, so every older
+file and a reset read OFF) is checked in the transmit code, not the
+menu:
+
+- `tx_guard_may_key()` answers TXG_TX_OFF ("transmit is off (SET >
+  Function)", the screen's note) for every source, the unknown ones too,
+  before the region hold, the PTT lock, the latches and the band plan;
+- `radio.c tx_poll()` asks it first, before its own refusals, so the
+  screen says why; it cuts a transmission when the switch goes OFF, and
+  `tx_on()` does not bias the PA if it went OFF meanwhile;
+- the console's raw writes that could key round all of this (`mw`, `dsp
+  w`, `dsp dac`, `dsp f40`/`f24`, `tx sub`, `tx subcmd`) need the USB
+  console and Transmit ON (`tx_guard_raw_ok`); `go` needs the USB console.
+  BOOT.BIN has no menu, so they are refused there.
+
+**SET > Function > Max TX Power** (byte 345, 1..100 %, 1 % when 0 or out
+of range) is the ceiling `tx_guard_power()` and `tx_guard_drive_target()`
+hold every drive to, by RF POWER, by hand (`tx drive`) or from any table
+point, together with the build's `TX_GUARD_POWER_MAX_PCT` (10 %): the
+lower wins. The MULTI popup's RF POWER stops at it and shows what will
+transmit.
+
+`tools/test_tx_paths.py` checks the sources: TRAS, SCTXS and the sub-CPU's
+transmit only in `tx_on()`, called once, only after TXG_OK; the drive DAC
+written only from the ceiling; no request but through `radio_tx_ask`; the
+raw console words gated; the menu rows only setting values.
+`tests/test_tx_enable.c` checks tx_guard's answers for every source, OFF
+and ON, and the ceiling. Removing any one of these gates makes one of
+them fail (27 mutations tried, all caught).
+
 Before this branch: FT8 had its own 14 s key-down and its CQ limit (10),
 but tx_guard knew FT8 only as "asked", the same as the console: no
 per-source key-down, no try limit, no operator check in the guard; the SWR
 trip ran only in the radio task. Now FT8 asks as TXG_SRC_FT8, calls CQ 5
 times at most (the guard's tries), tells the guard when the other station
-answers (`o705_ft8q_hear` moved the contact on → `tx_guard_auto_reply`),
+answers (`sbx_ft8q_hear` moved the contact on → `tx_guard_auto_reply`),
 and ends the contact when a key-up of its is refused ("transmit refused:
 contact stopped"), so a refusal is not retried every slot.
 
@@ -188,6 +221,14 @@ an inline wattmeter/SWR meter; the USB console open (`log` to read the
 lines quoted). Nothing here unlocks anything except step 7's `ft8
 unlock`, which is undone at its end.
 
+0. Transmit OFF (a fresh card or settings): `tx guard` says `transmit: OFF
+   ... ceiling 1%`; `tx on 2` "did not start" with "TX refused: transmit
+   is off (SET > Function)" in the log and on the screen; the mic PTT (PTT
+   Lock off) the same; `mw` and `dsp dac` refused. Then SET > Function >
+   Transmit ON. With Max TX Power at 1 %, check that the output is low and
+   steady (some radios have a minimum power floor); then raise Max TX
+   Power to 10 % for the steps below. Turn Transmit OFF during a `tx on
+   10`: "TX cut: transmit is off" at once.
 1. After start: `tx guard` shows `latched no`, `PTT lock on`, `TOT 3 min`,
    `automatic TX: armed; last touch N s ago`. Touch a key: N goes to 0.
 2. `tx on 2` into the load: "TX on", "TX off after ~2000 ms", no "TX cut".

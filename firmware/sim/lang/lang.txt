@@ -1,0 +1,19 @@
+# The test translation (sim/lang/card/IC-705/LANG.TXT) on the main screen,
+# the MODE popup and MENU; the shots are the plain ones but for its words:
+#   src/build/sim/shackbox-sim -c sim/lang/card -o OUT sim/lang/lang.txt
+utc 2026-12-16 16:49:00
+radio 7074000 USB
+scope 100 CENTER
+wait 1500
+wait 600
+shot lang_main.png
+ui touch 43 38
+wait 300
+wait 600
+shot lang_popup_mode.png
+ui key EXIT
+wait 300
+ui key MENU
+wait 500
+wait 600
+shot lang_menu.png

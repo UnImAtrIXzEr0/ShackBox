@@ -10,7 +10,8 @@
 #ifndef APP_SPLASH_H
 #define APP_SPLASH_H
 
-#define SPLASH_NAME "SPLASH.BMP"
+#include "sd_paths.h"
+
 #define SPLASH_W    480
 #define SPLASH_H    272
 #define SPLASH_MS   2000

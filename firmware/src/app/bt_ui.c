@@ -8,6 +8,7 @@
 #include "radio.h"
 #include "settings.h"
 #include "theme.h"
+#include "lang.h"
 
 #define LBL_X   14
 #define VAL_X   120
@@ -15,7 +16,7 @@
 #define DEVS    3                       /* rows for the paired list */
 #define DEV_H   26
 
-static const char *const outs[4] = { "AUTO", "SPK", "HEADSET", "BOTH" };
+static const uint16_t outs[4] = { STR_BT_AUTO, STR_BT_SPK, STR_BT_HEADSET, STR_BT_BOTH };
 
 static struct {
     lv_obj_t *root;
@@ -85,13 +86,13 @@ static void on_dev(lv_event_t *e)
 
     if (i >= bt.paired)
         return;                         /* its row is hidden */
-    name = bt.dev[i].name[0] ? bt.dev[i].name : "the headset";
+    name = bt.dev[i].name[0] ? bt.dev[i].name : tr(STR_BT_THE_HEADSET);
     if (!BT_IS_HEADSET(&bt.dev[i])) {
-        menu_ui_note("Not a headset: nothing to connect");
+        menu_ui_note(tr(STR_BT_NOT_A_HEADSET_NOTHING));
         return;
     }
     if (!memcmp(bt.dev[i].addr, bt.addr, 6) && bt.connected) {
-        lv_snprintf(t, sizeof t, "Connected already:\n%s", name);
+        lv_snprintf(t, sizeof t, tr(STR_BT_CONNECTED_ALREADY), name);
         menu_ui_note(t);
         return;
     }
@@ -100,12 +101,12 @@ static void on_dev(lv_event_t *e)
     settings_set(&s);
     memcpy(bt_prefer, bt.dev[i].addr, 6);
     if (s.bt_off) {                     /* kept: connected at the next ON */
-        lv_snprintf(t, sizeof t, "%s picked:\nBluetooth is OFF", name);
+        lv_snprintf(t, sizeof t, tr(STR_BT_PICKED_BLUETOOTH_IS_OFF), name);
         menu_ui_note(t);
         return;
     }
     bt_start();                         /* off and on: it connects the new one */
-    lv_snprintf(t, sizeof t, "Connecting %s...", name);
+    lv_snprintf(t, sizeof t, tr(STR_BT_CONNECTING), name);
     menu_ui_note(t);
 }
 
@@ -113,7 +114,7 @@ static void on_dev(lv_event_t *e)
 static void on_pairing(lv_event_t *e)
 {
     (void)e;
-    menu_ui_note("Pairing: not yet\n(pair in stock firmware)");
+    menu_ui_note(tr(STR_BT_PAIRING_NOT_YET_PAIR));
 }
 
 /* the first paired device shown, within the list */
@@ -151,19 +152,19 @@ void bt_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     b.top = top;
     b.exit = exit;
     b.on_shown = b.out_shown = b.paired_shown = -1;
-    label(y, "Bluetooth");
-    b.k_on[0] = key(VAL_X, y, 64, 26, on_power, 0, "OFF");
-    b.k_on[1] = key(VAL_X + 70, y, 64, 26, on_power, 1, "ON");
+    label(y, tr(STR_BT_BLUETOOTH));
+    b.k_on[0] = key(VAL_X, y, 64, 26, on_power, 0, tr(STR_BT_OFF));
+    b.k_on[1] = key(VAL_X + 70, y, 64, 26, on_power, 1, tr(STR_BT_ON));
     y += ROW_H;
-    label(y, "Status");
+    label(y, tr(STR_BT_STATUS));
     b.status = ui_text(root, &ui_font_bold_16, UI_FG, "");
     lv_obj_set_pos(b.status, VAL_X, y + 5);
     y += ROW_H;
-    label(y, "AF Output");
+    label(y, tr(STR_BT_AF_OUTPUT));
     for (int i = 0; i < 4; i++)
-        b.k_out[i] = key(VAL_X + i * 82, y, 78, 26, on_out, i, outs[i]);
+        b.k_out[i] = key(VAL_X + i * 82, y, 78, 26, on_out, i, tr_id(outs[i]));
     y += ROW_H + 2;
-    b.list_title = ui_text(root, &ui_font_semi_14, UI_DIM, "Paired (touch the headset to use)");
+    b.list_title = ui_text(root, &ui_font_semi_14, UI_DIM, tr(STR_BT_PAIRED_TOUCH_THE_HEADSET));
     lv_obj_set_pos(b.list_title, LBL_X, y);
     y += 20;
     for (int i = 0; i < DEVS; i++) {
@@ -181,7 +182,7 @@ void bt_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     }
     y += DEVS * DEV_H + 2;
     {
-        lv_obj_t *l = ui_text(root, &ui_font_semi_12, UI_DIM, "New devices: pair them in stock firmware for now");
+        lv_obj_t *l = ui_text(root, &ui_font_semi_12, UI_DIM, tr(STR_BT_NEW_DEVICES_PAIR_THEM));
 
         lv_obj_set_pos(l, LBL_X, y);
         lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE);
@@ -201,8 +202,8 @@ static const char *name_of(const uint8_t *addr)
 {
     for (int i = 0; i < bt.paired; i++)
         if (!memcmp(bt.dev[i].addr, addr, 6))
-            return bt.dev[i].name[0] ? bt.dev[i].name : "the headset";
-    return "the headset";
+            return bt.dev[i].name[0] ? bt.dev[i].name : tr(STR_BT_THE_HEADSET);
+    return tr(STR_BT_THE_HEADSET);
 }
 
 void bt_ui_update(void)
@@ -224,15 +225,15 @@ void bt_ui_update(void)
             pick_style(b.k_out[i], i == radio_audio_out);
     }
     if (s.bt_off || !bt.on)
-        lv_snprintf(t, sizeof t, "Off");
+        lv_snprintf(t, sizeof t, tr(STR_BT_OFF_2));
     else if (!bt.booted)
-        lv_snprintf(t, sizeof t, "Starting...");
+        lv_snprintf(t, sizeof t, tr(STR_BT_STARTING));
     else if (bt.connected)
-        lv_snprintf(t, sizeof t, "Connected: %s%s", name_of(bt.addr), bt.audio ? ", audio on" : "");
+        lv_snprintf(t, sizeof t, tr(STR_BT_CONNECTED), name_of(bt.addr), bt.audio ? tr(STR_BT_AUDIO_ON) : "");
     else if (bt.paired)
-        lv_snprintf(t, sizeof t, "Looking for %s", name_of(bt.addr));
+        lv_snprintf(t, sizeof t, tr(STR_BT_LOOKING_FOR), name_of(bt.addr));
     else
-        lv_snprintf(t, sizeof t, "Nothing paired");
+        lv_snprintf(t, sizeof t, tr(STR_BT_NOTHING_PAIRED));
     if (strcmp(t, b.status_shown)) {
         strcpy(b.status_shown, t);
         lv_label_set_text(b.status, t);
@@ -242,10 +243,10 @@ void bt_ui_update(void)
         memcpy(b.addr_shown, bt.addr, 6);
         b.first = first_ok(b.first);
         if (bt.paired > DEVS)
-            lv_snprintf(t, sizeof t, "Paired %d-%d of %d (MAIN dial: more)", b.first + 1, b.first + DEVS,
+            lv_snprintf(t, sizeof t, tr(STR_BT_PAIRED_OF_MAIN_DIAL), b.first + 1, b.first + DEVS,
                         bt.paired);
         else
-            lv_snprintf(t, sizeof t, "Paired (touch the headset to use)");
+            lv_snprintf(t, sizeof t, tr(STR_BT_PAIRED_TOUCH_THE_HEADSET));
         lv_label_set_text(b.list_title, t);
         for (int r = 0; r < DEVS; r++) {
             int i = b.first + r;
@@ -255,8 +256,8 @@ void bt_ui_update(void)
                 continue;
             }
             lv_obj_clear_flag(b.dev[r], LV_OBJ_FLAG_HIDDEN);
-            lv_label_set_text(b.dev_name[r], bt.dev[i].name[0] ? bt.dev[i].name : "(no name)");
-            lv_label_set_text(b.dev_kind[r], BT_IS_HEADSET(&bt.dev[i]) ? "headset" : "data");
+            lv_label_set_text(b.dev_name[r], bt.dev[i].name[0] ? bt.dev[i].name : tr(STR_BT_NO_NAME));
+            lv_label_set_text(b.dev_kind[r], BT_IS_HEADSET(&bt.dev[i]) ? tr(STR_BT_HEADSET_2) : tr(STR_BT_DATA));
             lv_obj_set_style_bg_opa(b.dev[r], !memcmp(bt.dev[i].addr, bt.addr, 6) ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         }
     }

@@ -7,6 +7,8 @@
 #include "menu_ui.h"
 #include "popup.h"
 #include "theme.h"
+#include "sd_paths.h"
+#include "lang.h"
 
 #define LEFT_W  380                     /* the text's width, left of the keys */
 #define COLS    4
@@ -60,9 +62,9 @@ static void on_test(lv_event_t *e)
     (void)e;
     home_get(&s);
     if (!home_name(h.sel, name))
-        menu_ui_note("TEST: no code picked");
+        menu_ui_note(tr(STR_HOME_TEST_NO_CODE_PICKED));
     else if (s.busy)
-        menu_ui_note("TEST: still sending");
+        menu_ui_note(tr(STR_HOME_TEST_STILL_SENDING));
     else
         home_test(h.sel);
 }
@@ -126,16 +128,15 @@ void home_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     for (int i = 0; i < 3; i++)
         h.hist[i] = line(root, top + HIST_Y + i * HIST_DY, &ui_font_semi_12, UI_DIM);
     l = ui_text(root, &ui_font_semi_12, UI_AMBER,
-                "DTMF goes out in the clear: anyone listening can copy and replay it.\n"
-                "Not for locks, garage doors, alarms or anything that must be safe.");
+                tr(STR_HOME_DTMF_GOES_OUT_IN));
     lv_obj_set_pos(l, 8, top + WARN_Y);
     lv_obj_set_width(l, 372);
     lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
     h.on_key = key(root, SIDE_X, top + 4, KEY_W, KEY_H, on_on, 0, 0);
     h.on_text = ui_text(h.on_key, &ui_font_bold_16, UI_FG, "");
     lv_obj_center(h.on_text);
-    key(root, SIDE_X, top + 50, KEY_W, KEY_H, on_test, 0, "TEST");
-    key(root, SIDE_X, top + 96, KEY_W, KEY_H, on_reload, 0, "RELOAD");
+    key(root, SIDE_X, top + 50, KEY_W, KEY_H, on_test, 0, tr(STR_HOME_TEST));
+    key(root, SIDE_X, top + 96, KEY_W, KEY_H, on_reload, 0, tr(STR_HOME_RELOAD));
     ui_return_icon(key(root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
                        UI_POPUP_RETURN_W, UI_POPUP_RETURN_H, on_return, 0, 0));
     home_ui_update();
@@ -158,17 +159,17 @@ static void show_state(const struct home_status *s)
         format(t, sizeof t, "%s", HEAP_NO_ROOM);
         colour = UI_RED;
     } else if (!s->on) {
-        format(t, sizeof t, "OFF");
+        format(t, sizeof t, tr(STR_HOME_OFF));
     } else if (s->locked_s) {
-        format(t, sizeof t, "ON: LOCKED, %lu:%02lu to go", (unsigned long)(s->locked_s / 60),
+        format(t, sizeof t, tr(STR_HOME_ON_LOCKED_TO_GO), (unsigned long)(s->locked_s / 60),
                (unsigned long)(s->locked_s % 60));
         colour = UI_RED;
     } else if (s->off_freq) {
-        format(t, sizeof t, "ON: not on %lu.%03lu MHz", (unsigned long)(s->freq_hz / 1000000),
+        format(t, sizeof t, tr(STR_HOME_ON_NOT_ON_MHZ), (unsigned long)(s->freq_hz / 1000000),
                (unsigned long)(s->freq_hz / 1000 % 1000));
         colour = UI_AMBER;
     } else {
-        format(t, sizeof t, "ON: listening for *PIN CODE #");
+        format(t, sizeof t, tr(STR_HOME_ON_LISTENING_FOR_PIN));
         colour = UI_GREEN;
     }
     set_text(h.state, t, colour);
@@ -181,19 +182,19 @@ static void show_last(const struct home_status *s)
     uint32_t colour = UI_AMBER;
 
     if (s->card == HOME_CARD_WAIT)
-        format(t, sizeof t, "Reading \\IC-705\\HOME.CSV ...");
+        format(t, sizeof t, "Reading " SDP_IN_OLD(HOME_FILE) " ...");
     else if (s->card == HOME_CARD_MISSING)
-        format(t, sizeof t, "No \\IC-705\\HOME.CSV on the card (docs/HOME_AUTOMATION.md)");
+        format(t, sizeof t, "No " SDP_IN_OLD(HOME_FILE) " on the card (docs/HOME_AUTOMATION.md)");
     else if (s->card == HOME_CARD_ERROR)
         format(t, sizeof t, "HOME.CSV not read: no card, or over %d bytes", HOME_FILE_MAX);
     else if (!s->have_pin)
         format(t, sizeof t, "No #pin in HOME.CSV: every code is refused");
     else if (s->last[0])
-        format(t, sizeof t, "Last: %s", s->last), colour = UI_CYAN;
+        format(t, sizeof t, tr(STR_HOME_LAST), s->last), colour = UI_CYAN;
     else if (s->bad)
         format(t, sizeof t, "HOME.CSV: %d lines skipped, the first line %d", s->bad, s->first_bad);
     else
-        format(t, sizeof t, "Last: nothing yet"), colour = UI_DIM;
+        format(t, sizeof t, tr(STR_HOME_LAST_NOTHING_YET)), colour = UI_DIM;
     set_text(h.last, t, colour);
 }
 
@@ -207,7 +208,7 @@ void home_ui_update(void)
     home_get(&s);
     if (s.on != h.on_shown) {
         h.on_shown = s.on;
-        lv_label_set_text(h.on_text, s.on ? "ON" : "OFF");
+        lv_label_set_text(h.on_text, s.on ? tr(STR_HOME_ON) : tr(STR_HOME_OFF));
         ui_tile_style(h.on_key, s.on ? UI_TILE_CYAN : UI_TILE_NORMAL);
     }
     if (s.seq != h.seq_shown || s.locked_s != h.locked_shown) {
@@ -215,9 +216,9 @@ void home_ui_update(void)
         h.locked_shown = s.locked_s;
         show_state(&s);
         if (s.wrong)
-            format(t, sizeof t, "Heard: %s    wrong PINs: %d", s.heard[0] ? s.heard : "-", s.wrong);
+            format(t, sizeof t, tr(STR_HOME_HEARD_WRONG_PINS), s.heard[0] ? s.heard : "-", s.wrong);
         else
-            format(t, sizeof t, "Heard: %s", s.heard[0] ? s.heard : "-");
+            format(t, sizeof t, tr(STR_HOME_HEARD), s.heard[0] ? s.heard : "-");
         set_text(h.heard, t, UI_FG);
         show_last(&s);
         for (int i = 0; i < 3; i++)

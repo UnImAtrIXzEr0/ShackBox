@@ -53,6 +53,34 @@ int main(void)
     CHECK_EQ(s->src, WST_APRS);
     CHECK_EQ(s->dv_mode, 0);            /* only digital voice keeps its mode */
 
+    /* the CLOCK page's D-STAR callers as world_feed.c puts them (CALL_DSTAR
+     * 0x20): one with its own position (D-PRS, approx 0) stays solid where
+     * it is when its call ends and the prefix's place comes; one heard
+     * only by its call stays hollow at its prefix; one placed by prefix
+     * first turns solid when its D-PRS position comes */
+    {
+        static struct wst_list dv;
+        const struct wst *a, *b;
+
+        wst_clear(&dv);
+        CHECK_EQ(wst_put(&dv, "AE5PL", 33039833, -96744333, WST_DV, 0, 0x20, 100), 0);   /* D-PRS */
+        CHECK_EQ(wst_put(&dv, "AE5PL", 39000000, -98000000, WST_DV, 1, 0x20, 130), 0);   /* the call ends */
+        CHECK_EQ(wst_put(&dv, "K1ABC", 42000000, -71000000, WST_DV, 1, 0x20, 140), 0);   /* call only */
+        a = wst_find(&dv, "AE5PL");
+        b = wst_find(&dv, "K1ABC");
+        CHECK(a && b);
+        CHECK_EQ(a->approx, 0);         /* drawn solid ... */
+        CHECK_EQ(a->lat_e6, 33039833);  /* ... at its own place */
+        CHECK_EQ(a->lon_e6, -96744333);
+        CHECK_EQ(a->heard_s, 130);
+        CHECK_EQ(a->dv_mode, 0x20);
+        CHECK_EQ(b->approx, 1);         /* drawn hollow */
+        CHECK_EQ(wst_put(&dv, "K1ABC", 41714000, -72727000, WST_DV, 0, 0x20, 150), 0);   /* its D-PRS */
+        CHECK_EQ(b->approx, 0);
+        CHECK_EQ(b->lat_e6, 41714000);
+        CHECK_EQ(dv.n, 2);
+    }
+
     /* refused: no call, a call too long, a place off the globe, a source not known */
     CHECK_EQ(wst_put(&l, "", 0, 0, WST_FT8, 0, 0, 1), -1);
     CHECK_EQ(wst_put(&l, "N0CALLN0CALL", 0, 0, WST_FT8, 0, 0, 1), -1);     /* 12 characters */

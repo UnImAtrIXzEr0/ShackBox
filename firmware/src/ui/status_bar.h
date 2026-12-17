@@ -6,6 +6,9 @@
  * "TX", red in a red frame as stock's, while transmitting; its place
  * stays while receiving, so the supply does not move.
  *
+ * "TEST FPGA", amber after the Bluetooth icon, while the radio runs on
+ * Open705's test FPGA (SET > Function > FPGA, app/fpga_choice.h).
+ *
  * The icons are drawn shapes, coloured by state: grey off, amber on the
  * way, green working, red failed. The functions' tags (P.AMP1, NB...) and
  * the VFO are the layout's labels now, not the bar's. */
@@ -19,6 +22,7 @@
 
 struct ui_status {
     bool tx;                            /* transmitting */
+    bool fpga_test;                     /* on Open705's test FPGA (radio_fpga_ours): "TEST FPGA" */
     int volts_x10;                      /* supply; < 0 unknown */
     int minutes;                        /* the clock: minutes of the day, local time; < 0 unknown */
     enum { UI_GPS_OFF, UI_GPS_NO_FIX, UI_GPS_FIX } gps;

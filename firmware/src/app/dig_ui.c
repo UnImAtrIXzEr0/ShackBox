@@ -5,9 +5,11 @@
 #include "dig_text.h"
 #include "dig_tune.h"
 #include "dig_ui.h"
+#include "page_mem.h"
 #include "popup.h"
 #include "radio.h"
 #include "theme.h"
+#include "lang.h"
 
 #define WF_MS     100                   /* a row this often */
 #define INFO_Y    54                    /* under @top: the info line, */
@@ -18,8 +20,11 @@
 #define TEXT_W    (DIG_UI_KEYS_X - 2 * TEXT_X)
 #define RGB565(r, g, b) (uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
 
-/* one page open at a time: the pixels shared */
-static uint16_t wf_px[DIG_UI_WF_H * DIG_UI_WF_W];
+#define WF_BYTES  (DIG_UI_WF_H * DIG_UI_WF_W * sizeof(uint16_t))
+
+/* one page open at a time: the pixels, from the heap while it is open
+ * (page_mem.h); 0 closed, or refused */
+static uint16_t *wf_px;
 static uint16_t palette[256];
 static char text[DIG_TEXT_N + 1];
 
@@ -58,14 +63,21 @@ void dig_page_build(struct dig_page *p, lv_obj_t *root, int top, void (*exit)(vo
     p->text_seq = 0xFFFFFFFFu;          /* drawn at once */
     if (!palette[255])
         make_palette();
-    memset(wf_px, 0, sizeof wf_px);
+    if (!wf_px)
+        wf_px = page_mem_take(WF_BYTES, "waterfall");
     /* the frequency on the title's line, left of the page's name */
     p->freq = ui_text(root, &ui_font_bold_16, UI_FG, "");
     lv_obj_set_pos(p->freq, 8, 2);
     p->mode = ui_text(root, &ui_font_bold_16, UI_GREEN, "");
     lv_obj_set_pos(p->mode, 92, 2);
-    p->wf = lv_canvas_create(root);
-    lv_canvas_set_buffer(p->wf, wf_px, DIG_UI_WF_W, DIG_UI_WF_H, LV_COLOR_FORMAT_RGB565);
+    if (wf_px) {
+        memset(wf_px, 0, WF_BYTES);
+        p->wf = lv_canvas_create(root);
+        lv_canvas_set_buffer(p->wf, wf_px, DIG_UI_WF_W, DIG_UI_WF_H, LV_COLOR_FORMAT_RGB565);
+    } else {                            /* the place kept, for the markers and a touch */
+        p->wf = ui_box(root, 0, 0, DIG_UI_WF_W, DIG_UI_WF_H);
+        lv_obj_center(ui_text(p->wf, &ui_font_semi_12, UI_RED, tr(STR_DIG_NOT_ENOUGH_MEMORY_FOR)));
+    }
     lv_obj_set_pos(p->wf, DIG_UI_WF_X, top + 2);
     lv_obj_add_flag(p->wf, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(p->wf, 4);
@@ -99,7 +111,9 @@ static void waterfall_row(struct dig_page *p)
     audio_spec(x, p->db, p->bins);
     mean = dig_floor10(p->db, p->floor_lo, p->bins);
     p->floor10 = p->floor10 ? p->floor10 + (mean - p->floor10) / 8 : mean;
-    memmove(wf_px + DIG_UI_WF_W, wf_px, sizeof wf_px - DIG_UI_WF_W * sizeof wf_px[0]);
+    if (!wf_px)
+        return;                         /* the levels kept (a touch snaps to them), nothing drawn */
+    memmove(wf_px + DIG_UI_WF_W, wf_px, WF_BYTES - DIG_UI_WF_W * sizeof wf_px[0]);
     for (int k = 0; k < p->bins; k++) {
         int v = (p->db[k] - p->floor10 + 30) * 255 / 300;  /* 3 dB under the floor to 27 over */
         uint16_t c = palette[v < 0 ? 0 : v > 255 ? 255 : v];
@@ -108,6 +122,13 @@ static void waterfall_row(struct dig_page *p)
             wf_px[k * bin_w + i] = c;
     }
     lv_obj_invalidate(p->wf);
+}
+
+void dig_page_closed(struct dig_page *p)
+{
+    p->root = 0;
+    vPortFree(wf_px);                   /* the canvas, gone with the root, no longer draws it */
+    wf_px = 0;
 }
 
 int dig_page_update(struct dig_page *p)
@@ -226,14 +247,16 @@ void dig_page_set(lv_obj_t *o, char *shown, const char *t)
     }
 }
 
-const char *dig_page_radio_problem(int rtty)
+const char *dig_page_radio_problem(int page)
 {
     int m = radio.mode;
 
-    if (rtty ? m != RADIO_RTTY && m != RADIO_USB && m != RADIO_LSB
-             : m != RADIO_CW && m != RADIO_CWR && m != RADIO_USB && m != RADIO_LSB)
-        return rtty ? "RTTY: the radio in RTTY, USB or LSB" : "CW: the radio in CW or SSB";
+    if (page == DIG_PAGE_PSK ? m != RADIO_USB && m != RADIO_LSB
+        : page == DIG_PAGE_RTTY ? m != RADIO_RTTY && m != RADIO_USB && m != RADIO_LSB
+        : m != RADIO_CW && m != RADIO_CWR && m != RADIO_USB && m != RADIO_LSB)
+        return page == DIG_PAGE_PSK ? tr(STR_DIG_PSK_THE_RADIO_IN)
+             : page == DIG_PAGE_RTTY ? tr(STR_DIG_RTTY_THE_RADIO_IN) : tr(STR_DIG_CW_THE_RADIO_IN);
     if (!radio.squelch_open)
-        return "The squelch is closed: no audio to decode (SQL to 0)";
+        return tr(STR_DIG_THE_SQUELCH_IS_CLOSED);
     return 0;
 }

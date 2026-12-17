@@ -14,8 +14,9 @@
 #define LOG_TAG "wspr"
 
 #define RATE       16000                /* the feed (radio_want_audio: 48 kHz / 3) */
-#include "open705_rxmode.h"
-#include "open705_wsprrx.h"
+#include "shackbox_marschat.h"
+#include "shackbox_rxmode.h"
+#include "shackbox_wsprrx.h"
 #define RING_N     (1u << 17)           /* 8.2 s of it: a slot joined 6 s late, and room */
 #define SLOT_N     ((uint32_t)RATE * (WSPR_SLOT_MS / 1000))
 #define STACK      (10 * 1024)          /* words: 40 kB; the decode's largest frame is 16 kB */
@@ -26,7 +27,7 @@ static int16_t ring[RING_N];
 static volatile uint32_t ring_w;        /* samples written */
 static volatile int want;
 static struct wspr_spots spots;
-static struct wspr_rx_status st = { .state = WSPR_RX_OFF, .last_n = -1, .wait_s = -1 };
+static struct wspr_rx_status st = { .state = WSPR_RX_OFF, .last_n = -1, .last_mc = -1, .wait_s = -1 };
 
 void wspr_rx_sample(int16_t s)
 {
@@ -102,11 +103,11 @@ static void publish(int n, uint32_t slot_s, uint32_t dial_hz)
 
     wspr_rx_grid(me);
     for (int i = 0; i < n; i++) {
-        struct o705_wsprrx_spot sp;
+        struct sbx_wsprrx_spot sp;
         struct wspr_spot x;
         int deg = 0;
 
-        if (o705_wsprrx_spot(i, &sp))
+        if (sbx_wsprrx_spot(i, &sp))
             continue;
         memset(&x, 0, sizeof x);
         memcpy(x.call, sp.call, sizeof x.call);
@@ -126,6 +127,61 @@ static void publish(int n, uint32_t slot_s, uint32_t dial_hz)
         wspr_spots_put(&spots, &x);
         taskEXIT_CRITICAL();
     }
+}
+
+/* the slot's MarsChat frames to the messages (shackbox_marschat.h); the
+ * screen reads them too, so each call in a critical section (each is
+ * short: a frame's fields and a copy). The frames given, kept or not. */
+static int publish_mc(uint32_t slot_s)
+{
+    int n = sbx_wsprrx_mc_count(), given = 0;
+
+    for (int i = 0; i < n; i++) {
+        struct sbx_wsprrx_frame fr;
+
+        if (sbx_wsprrx_mc_frame(i, &fr))
+            continue;
+        taskENTER_CRITICAL();
+        sbx_marschat_heard(fr.bits, fr.freq_dhz, fr.snr_db, fr.dt_ds, slot_s);
+        taskEXIT_CRITICAL();
+        given++;
+    }
+    taskENTER_CRITICAL();
+    sbx_marschat_slot_end(slot_s);
+    taskEXIT_CRITICAL();
+    return given;
+}
+
+uint32_t wspr_rx_mc_changes(void)
+{
+    uint32_t c;
+
+    taskENTER_CRITICAL();
+    c = sbx_marschat_changes();
+    taskEXIT_CRITICAL();
+    return c;
+}
+
+int wspr_rx_mc_msg(int i, struct sbx_marschat_msg *out)
+{
+    int r;
+
+    taskENTER_CRITICAL();
+    r = sbx_marschat_msg(i, out);
+    taskEXIT_CRITICAL();
+    return r;
+}
+
+int wspr_rx_mc_station(int label, struct sbx_marschat_station *out)
+{
+    int r = -1;
+
+    taskENTER_CRITICAL();
+    for (int i = 0; i < SBX_MARSCHAT_STATIONS && r; i++)
+        if (!sbx_marschat_station(i, out) && out->label == label)
+            r = 0;
+    taskEXIT_CRITICAL();
+    return r;
 }
 
 /* off, and still not wanted: the task ends. Its handle let go first (in
@@ -152,6 +208,9 @@ static void wspr_task(void *arg)
 
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* the receiver is built hard-float (VFP, NEON) */
+    taskENTER_CRITICAL();
+    sbx_marschat_show_cyrillic(0);     /* the fonts have no Cyrillic: the Latin letters sent */
+    taskEXIT_CRITICAL();
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         if (want != on) {
@@ -161,7 +220,7 @@ static void wspr_task(void *arg)
             radio_audio_use(RADIO_AUDIO_WSPR, on);
             set_state(on ? WSPR_RX_WAITING : WSPR_RX_OFF);
             if (!on && held) {          /* off: the decoder's memory free for FT8 */
-                o705_rxmode_release(O705_RXMODE_WSPR);
+                sbx_rxmode_release(SBX_RXMODE_WSPR);
                 held = 0;
             }
         }
@@ -171,7 +230,7 @@ static void wspr_task(void *arg)
             continue;
         }
         if (!held) {                    /* the decoder's memory: FT8 or FT4 may still hold it */
-            if (o705_rxmode_claim(O705_RXMODE_WSPR)) {
+            if (sbx_rxmode_claim(SBX_RXMODE_WSPR)) {
                 set_state(WSPR_RX_BUSY);
                 continue;
             }
@@ -200,7 +259,7 @@ static void wspr_task(void *arg)
             dial = radio_want_hz ? radio_want_hz : radio.hz;
             wspr_rs_reset(&rs);
             nout = 0;
-            o705_wsprrx_start();
+            sbx_wsprrx_start();
             listening = 1;
             taskENTER_CRITICAL();
             st.state = WSPR_RX_LISTENING;
@@ -221,7 +280,7 @@ static void wspr_task(void *arg)
             to = (int32_t)(w - end) >= 0 ? end : w;
             while (r != to) {
                 if (wspr_rs_put(&rs, ring[r++ % RING_N], &out[nout]) && ++nout == CHUNK) {
-                    o705_wsprrx_push(out, CHUNK);
+                    sbx_wsprrx_push(out, CHUNK);
                     nout = 0;
                 }
             }
@@ -229,26 +288,28 @@ static void wspr_task(void *arg)
             if (r != end)
                 continue;
             if (nout)
-                o705_wsprrx_push(out, (uint32_t)nout);
+                sbx_wsprrx_push(out, (uint32_t)nout);
             nout = 0;
         }
         /* the slot is in: decode it, then wait for (or join late) the next */
         {
             uint32_t t0 = now_ms(), took;
-            int n;
+            int n, mc;
 
             set_state(WSPR_RX_DECODING);
-            n = o705_wsprrx_finish();
+            n = sbx_wsprrx_finish();
             took = now_ms() - t0;
             publish(n, slot_s, dial);
+            mc = publish_mc(slot_s);
             taskENTER_CRITICAL();
             st.last_n = n;
+            st.last_mc = mc;
             st.last_ms = took;
             st.slots++;
             st.stack_free = (uint32_t)uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t);
             taskEXIT_CRITICAL();
-            LOGI("%02lu:%02lu %d spots, decoded in %lu ms, %lu bytes of stack never used",
-                 (unsigned long)(slot_s / 3600), (unsigned long)(slot_s / 60 % 60), n, (unsigned long)took,
+            LOGI("%02lu:%02lu %d spots, %d MarsChat, decoded in %lu ms, %lu bytes of stack never used",
+                 (unsigned long)(slot_s / 3600), (unsigned long)(slot_s / 60 % 60), n, mc, (unsigned long)took,
                  (unsigned long)st.stack_free);
             listening = 0;
             decoded = 1;

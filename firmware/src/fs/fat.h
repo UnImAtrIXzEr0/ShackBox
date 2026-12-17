@@ -22,6 +22,10 @@ int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, 
                uint16_t time);
 /* Delete file @name from @dir; E_NOFILE if there is none. */
 int fat_delete(uint32_t dir, const char *name);
+/* File @from in @dir renamed @to (8.3), its data where they are: one
+ * sector written, so a power cut leaves the old name or the new. E_NOFILE
+ * if there is no @from, E_UNUSABLE if a file @to is there already. */
+int fat_rename(uint32_t dir, const char *from, const char *to);
 /* Directory @name in @dir: made (one cluster; it holds what fits in it),
  * or found if there is one; its first cluster into *@cluster. E_UNUSABLE
  * if a file has the name. */
@@ -38,6 +42,11 @@ int fat_stream_add(struct fat_stream *s, const uint8_t *data, uint32_t n);
 int fat_stream_end(struct fat_stream *s, uint32_t dir, const char *name, uint16_t date,
                    uint16_t time);
 void fat_stream_cancel(struct fat_stream *s);
+/* @r as fat_write(), fat_delete() or fat_stream_end() gave it, for a caller
+ * that wants only done or not: E_NOTFREED (the file written or deleted,
+ * the old clusters not all given back) is 0, with a W line in the log that
+ * a disk check gets the space back; any other @r as it is. */
+int fat_done(int r);
 
 /* A file read in parts, not loaded whole (a big one: the ID database):
  * the first sector of each of its clusters into @lba (up to @max), and

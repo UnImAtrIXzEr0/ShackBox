@@ -7,8 +7,8 @@
 #include "gps.h"
 #include "heap_room.h"
 #include "log.h"
-#include "open705_aprs.h"
-#include "open705_radar.h"
+#include "shackbox_aprs.h"
+#include "shackbox_radar.h"
 #include "radio.h"
 
 #undef LOG_TAG
@@ -48,7 +48,7 @@ static uint32_t lost;
 static volatile int no_mem;             /* the task (or the lock) not made: not the room in the heap */
 
 /* the snapshot's scratch: all the task's */
-static struct o705_radar_item items[LIST_MAX];
+static struct sbx_radar_item items[LIST_MAX];
 static uint32_t age[LIST_MAX];
 static uint16_t order[LIST_MAX];
 static int32_t dist_m[LIST_MAX];
@@ -141,18 +141,18 @@ int aprs_rx_pos(uint32_t i, struct aprs_pos *out)
     return r;
 }
 
-/* the stations heard from @since (o705_aprs_seconds) on, with a position,
+/* the stations heard from @since (sbx_aprs_seconds) on, with a position,
  * into the ring (the task's: it calls the library) */
 static void positions(uint32_t since)
 {
-    int n = o705_aprs_station_count();
+    int n = sbx_aprs_station_count();
 
     for (int i = 0; i < n && i < LIST_MAX; i++) {
-        o705_aprs_station s;
+        sbx_aprs_station s;
         struct aprs_pos p;
         int k;
 
-        if (o705_aprs_station_get(i, &s) || s.is_object || s.heard < since)
+        if (sbx_aprs_station_get(i, &s) || s.is_object || s.heard < since)
             continue;
         if (!(s.lat >= -90.0 && s.lat <= 90.0 && s.lon >= -180.0 && s.lon <= 180.0) ||
             (s.lat == 0.0 && s.lon == 0.0))
@@ -174,7 +174,7 @@ static uint32_t now_s(void)
     return (uint32_t)(xTaskGetTickCount() / configTICK_RATE_HZ);
 }
 
-/* each good frame (the library's, from o705_aprs_rx_samples): its path */
+/* each good frame (the library's, from sbx_aprs_rx_samples): its path */
 static void frame_in(const char *tnc2, int len)
 {
     char src[APRS_CALL], path[APRS_PATH], t[120];
@@ -199,8 +199,8 @@ static void text_end(char *t, int n, int cap)
 static void snapshot(void)
 {
     struct aprs_snap *b = &build;
-    uint32_t now = o705_aprs_seconds(), mine = now_s();
-    int n = o705_aprs_station_count(), fix = gps.on && gps.fix;
+    uint32_t now = sbx_aprs_seconds(), mine = now_s();
+    int n = sbx_aprs_station_count(), fix = gps.on && gps.fix;
     int32_t lat = gps.lat_e6, lon = gps.lon_e6;
 
     if (n > LIST_MAX)
@@ -208,19 +208,19 @@ static void snapshot(void)
     if (n < 0)
         n = 0;
     memset(b, 0, sizeof *b);
-    b->frames = o705_aprs_frames_ok();
+    b->frames = sbx_aprs_frames_ok();
     b->lost = lost;
     b->stations = n;
     b->fix = fix;
     b->m_per_px = view_scale;
     for (int i = 0; i < n; i++) {        /* how old each is: by our clock if we kept it */
-        o705_aprs_station s;
+        sbx_aprs_station s;
         const struct aprs_heard *h;
 
         dist_m[i] = -1;
         brg[i] = -1;
         age[i] = 0xFFFFFFFFu;
-        if (o705_aprs_station_get(i, &s))
+        if (sbx_aprs_station_get(i, &s))
             continue;
         s.name[sizeof s.name - 1] = 0;
         h = s.is_object ? 0 : aprs_paths_get(&paths, s.name);
@@ -229,8 +229,8 @@ static void snapshot(void)
     aprs_order(age, n, order);
     if (fix) {
         /* every station's distance: a window wider than the Earth */
-        if (!o705_radar_set(lat, lon, 1000000, 480, 480, 1, 0xFFFFFFFFu)) {
-            int k = o705_radar_items(now, 0, items, LIST_MAX);
+        if (!sbx_radar_set(lat, lon, 1000000, 480, 480, 1, 0xFFFFFFFFu)) {
+            int k = sbx_radar_items(now, 0, items, LIST_MAX);
 
             for (int j = 0; j < k; j++)
                 if (items[j].station < LIST_MAX) {
@@ -241,11 +241,11 @@ static void snapshot(void)
     }
     for (int r = 0; r < n && b->n_rows < APRS_ROWS; r++) {
         int i = order[r];
-        o705_aprs_station s;
+        sbx_aprs_station s;
         struct aprs_row *w = &b->row[b->n_rows];
         const struct aprs_heard *h;
 
-        if (age[i] == 0xFFFFFFFFu || o705_aprs_station_get(i, &s))
+        if (age[i] == 0xFFFFFFFFu || sbx_aprs_station_get(i, &s))
             continue;
         s.name[sizeof s.name - 1] = 0;
         memcpy(w->call, s.name, sizeof s.name);
@@ -255,24 +255,24 @@ static void snapshot(void)
         w->age_s = age[i];
         w->brg = brg[i];
         if (dist_m[i] >= 0)
-            text_end(w->dist, o705_radar_format_distance((uint32_t)dist_m[i], w->dist, sizeof w->dist - 1),
+            text_end(w->dist, sbx_radar_format_distance((uint32_t)dist_m[i], w->dist, sizeof w->dist - 1),
                      sizeof w->dist);
-        text_end(w->comment, o705_aprs_station_comment(i, w->comment, sizeof w->comment - 1),
+        text_end(w->comment, sbx_aprs_station_comment(i, w->comment, sizeof w->comment - 1),
                  sizeof w->comment);
         h = s.is_object ? 0 : aprs_paths_get(&paths, w->call);
         if (h)
             memcpy(w->path, h->path, sizeof w->path);
         b->n_rows++;
     }
-    if (fix && !o705_radar_set(lat, lon, view_scale, view_w, view_h, FADE_S, EXPIRE_S)) {
-        struct o705_radar_ring rg[APRS_RINGS];
-        int k = o705_radar_items(now, KEEP_OUT, items, APRS_DOTS);
+    if (fix && !sbx_radar_set(lat, lon, view_scale, view_w, view_h, FADE_S, EXPIRE_S)) {
+        struct sbx_radar_ring rg[APRS_RINGS];
+        int k = sbx_radar_items(now, KEEP_OUT, items, APRS_DOTS);
 
         for (int j = 0; j < k; j++) {
             struct aprs_dot *d = &b->dot[b->n_dots];
-            o705_aprs_station s;
+            sbx_aprs_station s;
 
-            if (o705_aprs_station_get(items[j].station, &s))
+            if (sbx_aprs_station_get(items[j].station, &s))
                 continue;
             s.name[sizeof s.name - 1] = 0;
             d->x = items[j].x;
@@ -284,12 +284,12 @@ static void snapshot(void)
             d->call[APRS_CALL - 1] = 0;
             b->n_dots++;
         }
-        k = o705_radar_rings(RING_GAP, rg, APRS_RINGS);
+        k = sbx_radar_rings(RING_GAP, rg, APRS_RINGS);
         for (int j = 0; j < k && j < APRS_RINGS; j++) {
             struct aprs_ring *g = &b->ring[b->n_rings++];
 
             g->r = rg[j].radius_px;
-            text_end(g->label, o705_radar_format_distance(rg[j].metres, g->label, sizeof g->label - 1),
+            text_end(g->label, sbx_radar_format_distance(rg[j].metres, g->label, sizeof g->label - 1),
                      sizeof g->label);
         }
     }
@@ -327,7 +327,7 @@ static void aprs_task(void *arg)
 
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* the library is built hard-float (VFP, NEON) */
-    o705_aprs_on_frame(frame_in);
+    sbx_aprs_on_frame(frame_in);
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         if (hook && hook->poll && xTaskGetTickCount() - hook_at >= pdMS_TO_TICKS(HOOK_MS)) {
@@ -342,7 +342,7 @@ static void aprs_task(void *arg)
                 radio_audio_use(RADIO_AUDIO_APRS, on);
                 r = ring_w;
                 aprs_up_init(&up);
-                o705_aprs_rx_start();
+                sbx_aprs_rx_start();
             }
         }
         if (!on) {
@@ -353,7 +353,7 @@ static void aprs_task(void *arg)
         if (ring_w - r > RING_N - RATE / 4) {   /* the audio overran: on from the newest */
             r = ring_w;
             lost++;
-            o705_aprs_rx_start();
+            sbx_aprs_rx_start();
         }
         while (ring_w - r >= CHUNK) {
             int16_t x[CHUNK];
@@ -363,20 +363,20 @@ static void aprs_task(void *arg)
                 x[i] = ring[(r + (uint32_t)i) % RING_N];
             r += CHUNK;
             n = aprs_up_run(&up, x, CHUNK, out);
-            o705_aprs_rx_samples(out, n);
+            sbx_aprs_rx_samples(out, n);
         }
-        if (o705_aprs_frames_ok() != pos_frames) {     /* a frame: its station for the world map */
-            uint32_t t = o705_aprs_seconds();
+        if (sbx_aprs_frames_ok() != pos_frames) {     /* a frame: its station for the world map */
+            uint32_t t = sbx_aprs_seconds();
 
-            pos_frames = o705_aprs_frames_ok();
+            pos_frames = sbx_aprs_frames_ok();
             positions(pos_since);
             pos_since = t;
         }
         if (!(users & APRS_RX_PAGE))
             continue;                   /* the BBS alone: no copy for the page */
-        if (!snap_at || o705_aprs_frames_ok() != frames || view_seq != seen_view ||
+        if (!snap_at || sbx_aprs_frames_ok() != frames || view_seq != seen_view ||
             xTaskGetTickCount() - snap_at >= pdMS_TO_TICKS(SNAP_MS)) {
-            frames = o705_aprs_frames_ok();
+            frames = sbx_aprs_frames_ok();
             seen_view = view_seq;
             snap_at = xTaskGetTickCount() | 1;
             snapshot();

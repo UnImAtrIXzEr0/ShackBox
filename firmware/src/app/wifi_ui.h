@@ -26,6 +26,9 @@
 void wifi_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void wifi_ui_update(void);              /* often, while it is open */
 void wifi_ui_closed(void);              /* @root deleted */
-int wifi_ui_back(void);                 /* EXIT: 1 if it closed the list or the keyboard */
+int wifi_ui_back(void);
+/* 1 while the keyboard is open for a password: main.c then logs no touch
+ * and no key (their places would spell it out) */
+int wifi_ui_typing_secret(void);                 /* EXIT: 1 if it closed the list or the keyboard */
 
 #endif

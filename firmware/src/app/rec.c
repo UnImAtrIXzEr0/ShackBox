@@ -12,6 +12,7 @@
 #include "remote.h"
 #include "sd.h"
 #include "sd_text.h"
+#include "sd_paths.h"
 
 #define DATE       0x5B87               /* 2025-12-07: without the GPS's date (as memory.c) */
 #define RING_N     (1u << 17)           /* 8 s of the feed: the card's slowest moments */
@@ -36,12 +37,16 @@ static uint8_t first[512] __attribute__((aligned(4)));     /* the file's first s
 static uint8_t sector[512] __attribute__((aligned(4)));
 static uint32_t fill;                   /* bytes in block[] */
 static struct fat_stream stream;
-static uint32_t rec_dir;                /* \IC-705\REC's cluster, 0 none */
+static uint32_t rec_dir;                /* the recording's folder (sdp_write_dir), 0 none */
 static int max_no;                      /* the highest RECnnnnn there */
 static uint32_t count_at;               /* the free count's next cluster; 0 not counting */
 static uint32_t clusters, cluster_bytes, free_clusters;
 static int counted;
 static volatile int in_card;            /* rec_poll at work: rec_flush keeps out */
+/* rec_save: the source asked for (any task, under a critical section), the
+ * one being written (the remote task's) */
+static const struct rec_source *save_asked;
+static const struct rec_source *saving;
 
 void rec_sample(int16_t s)
 {
@@ -163,9 +168,9 @@ static void each(const char *name, uint32_t size, int is_dir, void *ctx)
 /* a file's length: its header's, else from its size at REC_RATE */
 static uint32_t length_of(const char *name, uint32_t size)
 {
-    uint32_t cluster, sz, lba, spc, rate = REC_RATE, data = size > REC_HEADER ? size - REC_HEADER : 0, hd;
+    uint32_t dir, cluster, sz, lba, spc, rate = REC_RATE, data = size > REC_HEADER ? size - REC_HEADER : 0, hd;
 
-    if (size >= REC_HEADER && !fat_find_in(rec_dir, name, 0, &cluster, &sz) &&
+    if (size >= REC_HEADER && !sdp_find(SDP_RECORD, name, &dir, &cluster, &sz) &&
         fat_map(cluster, 1, &lba, 1, &spc) == 1 && !sd_read(lba, 1, sector) &&
         !rec_wav_check(sector, sizeof sector, &rate, &hd) && hd && hd <= data)
         data = hd;
@@ -175,14 +180,10 @@ static uint32_t length_of(const char *name, uint32_t size)
 static void look(void)
 {
     static struct names x;
-    uint32_t size;
 
     x.n = 0;
     max_no = 0;
-    if (fat_find_in(ic705_dir, REC_DIR, 1, &rec_dir, &size))
-        rec_dir = 0;                    /* none yet: made at the first recording */
-    else
-        fat_dir(rec_dir, each, &x);
+    sdp_each(SDP_RECORD, each, &x);     /* \SHACKBOX\RECORD, \IC-705\REC: none yet is made at the first recording */
     for (int i = 0; i < x.n; i++)
         x.f[i].seconds = length_of(x.f[i].name, x.f[i].bytes);
     taskENTER_CRITICAL();
@@ -242,7 +243,7 @@ static void abandon(const char *why, int r)
     st.recording = 0;
     taskEXIT_CRITICAL();
     if (rec_dir)
-        fat_delete(rec_dir, name);      /* ours: the empty file start() made */
+        fat_done(fat_delete(rec_dir, name));   /* ours: the empty file start() made */
     note(r, "%s: %s", name, why);
     look();
 }
@@ -251,11 +252,15 @@ static void start(void)
 {
     uint16_t date, time;
     char name[13];
-    uint32_t free_bytes;
-    int r;
+    uint32_t free_bytes, d;
+    int r, had;
 
     if (st.recording)
         return;
+    if (saving) {
+        note(0, "Wait: the replay is being saved");
+        return;
+    }
     if (counted < 100) {
         note(0, "Wait: the free space is being counted");
         return;
@@ -266,21 +271,24 @@ static void start(void)
         return;
     }
     stamp(&date, &time);
-    if (!rec_dir) {
-        if ((r = fat_mkdir(ic705_dir, REC_DIR, date, time, &rec_dir))) {
-            rec_dir = 0;
-            note(r, "\\IC-705\\REC not made");
-            return;
-        }
-        used(cluster_bytes, 0);
+    had = !sdp_new_dir(SDP_RECORD, &d) || !sdp_old_dir(SDP_RECORD, &d);
+    if ((r = sdp_write_dir(SDP_RECORD, date, time, &rec_dir))) {
+        char where[24];
+
+        rec_dir = 0;
+        sdp_path(SDP_RECORD, SDP_AT_WRITE, where, sizeof where);
+        note(r, "%s not made", where);
+        return;
     }
-    look();                             /* the highest number, as it is now */
+    if (!had)
+        used(cluster_bytes, 0);         /* the folder just made */
+    look();                             /* the highest number in either folder, as it is now */
     if (max_no >= REC_MAX_NO) {
         note(E_DIRFULL, "No names left: delete REC99999.WAV");
         return;
     }
     rec_name(name, max_no + 1);
-    if ((r = fat_write(rec_dir, name, block, 0, date, time))) {        /* the name kept, empty */
+    if ((r = fat_done(fat_write(rec_dir, name, block, 0, date, time)))) {     /* the name kept, empty */
         note(r, r == E_DIRFULL ? "The REC folder is full" : "%s not made", name);
         return;
     }
@@ -332,12 +340,41 @@ static int drain(void)
     return 0;
 }
 
-static void stop(const char *why)
+/* the end of a file being written: the rest of block[] written, the file
+ * named (dated now) and its header's lengths, @bytes of samples at @rate,
+ * put in; 0, or -1 after a failure (abandoned: noted, the name given back) */
+static int finish(uint32_t rate, uint32_t bytes)
 {
     uint16_t date, time;
-    uint32_t bytes, lba, spc, cluster;
+    uint32_t lba, spc, cluster;
     char name[13];
     int r, patch;
+
+    memcpy(name, st.name, sizeof name);
+    patch = stream.first != 0;          /* the header already on the card */
+    if (!patch)
+        rec_wav_header(block, rate, bytes);
+    if (fill && put_block())
+        return -1;
+    cluster = stream.first;
+    stamp(&date, &time);
+    if ((r = fat_done(fat_stream_end(&stream, rec_dir, name, date, time)))) {
+        abandon("not named, not kept", r);      /* E_NOTFREED is named: kept */
+        return -1;
+    }
+    if (patch) {                        /* the lengths into the first sector, read back */
+        rec_wav_header(first, rate, bytes);
+        if ((r = fat_map(cluster, 1, &lba, 1, &spc)) != 1 || (r = sd_write(lba, 1, first)) ||
+            (r = sd_read(lba, 1, sector)) || (r = memcmp(sector, first, sizeof first) ? E_VERIFY : 0))
+            note(r < 0 ? r : E_CHAIN, "%s: its header's lengths not written", name);
+    }
+    return 0;
+}
+
+static void stop(const char *why)
+{
+    uint32_t bytes;
+    char name[13];
 
     if (!st.recording)
         return;
@@ -350,23 +387,8 @@ static void stop(const char *why)
         abandon("nothing heard, not kept", 0);
         return;
     }
-    patch = stream.first != 0;          /* the header already on the card */
-    if (!patch)
-        rec_wav_header(block, REC_RATE, bytes);
-    if (fill && put_block())
+    if (finish(REC_RATE, bytes))
         return;
-    cluster = stream.first;
-    stamp(&date, &time);
-    if ((r = fat_stream_end(&stream, rec_dir, name, date, time))) {
-        abandon("not named, not kept", r);
-        return;
-    }
-    if (patch) {                        /* the lengths into the first sector, read back */
-        rec_wav_header(first, REC_RATE, bytes);
-        if ((r = fat_map(cluster, 1, &lba, 1, &spc)) != 1 || (r = sd_write(lba, 1, first)) ||
-            (r = sd_read(lba, 1, sector)) || (r = memcmp(sector, first, sizeof first) ? E_VERIFY : 0))
-            note(r < 0 ? r : E_CHAIN, "%s: its header's lengths not written", name);
-    }
     taskENTER_CRITICAL();
     st.recording = 0;
     taskEXIT_CRITICAL();
@@ -379,24 +401,149 @@ static void stop(const char *why)
     look();
 }
 
+/* ------------------------------------------------------------ rec_save */
+
+void rec_save(const struct rec_source *src)
+{
+    const struct rec_source *was;
+
+    taskENTER_CRITICAL();
+    was = save_asked;
+    save_asked = src;
+    st.saving = 1;
+    taskEXIT_CRITICAL();
+    if (was && was != src)
+        was->done(was->ctx, E_BUSY, "", 0);
+}
+
+/* the save over: its source told, the page's status cleared */
+static void save_done(int error, const char *name, uint32_t bytes)
+{
+    const struct rec_source *src = saving;
+
+    saving = 0;
+    taskENTER_CRITICAL();
+    st.saving = save_asked != 0;
+    taskEXIT_CRITICAL();
+    src->done(src->ctx, error, name, bytes);
+}
+
+/* the next 64 KB of the source written (or what is left, and the file
+ * named): the remote task's turn */
+static void save_turn(void)
+{
+    uint32_t n = 1;
+    char name[13];
+
+    while (fill < BLOCK && n) {
+        n = saving->take(saving->ctx, (int16_t *)(void *)(block + fill), (BLOCK - fill) / 2);
+        fill += n * 2;
+        taskENTER_CRITICAL();
+        st.bytes += n * 2;
+        taskEXIT_CRITICAL();
+    }
+    memcpy(name, st.name, sizeof name);
+    if (n) {                            /* a block full, more to come */
+        int r = put_block();
+
+        if (r)
+            save_done(r, "", 0);
+        return;
+    }
+    if (!st.bytes) {
+        abandon("nothing heard, not kept", 0);
+        save_done(E_EMPTY, "", 0);
+        return;
+    }
+    {
+        uint32_t bytes = st.bytes;
+        char t[12];
+
+        if (finish(saving->rate, bytes)) {
+            save_done(st.error ? st.error : E_CARD, "", 0);
+            return;
+        }
+        rec_time(t, sizeof t, rec_seconds(bytes, saving->rate));
+        note(0, "%s kept, %s", name, t);
+        look();
+        save_done(0, name, bytes);
+    }
+}
+
+/* a save asked: its file begun (as start()'s), then its first turn */
+static void save_begin(const struct rec_source *src)
+{
+    uint16_t date, time;
+    char name[13];
+    uint32_t d;
+    int r, had;
+
+    saving = src;
+    if (st.recording) {
+        note(0, "Recording: stop it to save the replay");
+        save_done(E_BUSY, "", 0);
+        return;
+    }
+    stamp(&date, &time);
+    /* the folder as start()'s: \SHACKBOX\RECORD if it is there, else \IC-705\REC */
+    had = !sdp_new_dir(SDP_RECORD, &d) || !sdp_old_dir(SDP_RECORD, &d);
+    if ((r = sdp_write_dir(SDP_RECORD, date, time, &rec_dir))) {
+        char where[24];
+
+        rec_dir = 0;
+        sdp_path(SDP_RECORD, SDP_AT_WRITE, where, sizeof where);
+        note(r, "%s not made", where);
+        save_done(r, "", 0);
+        return;
+    }
+    if (!had)
+        used(cluster_bytes, 0);         /* the folder just made */
+    look();                             /* the highest number in either folder, as it is now */
+    if (max_no >= REC_MAX_NO) {
+        note(E_DIRFULL, "No names left: delete REC99999.WAV");
+        save_done(E_DIRFULL, "", 0);
+        return;
+    }
+    rec_name(name, max_no + 1);
+    if ((r = fat_done(fat_write(rec_dir, name, block, 0, date, time)))) {     /* the name kept, empty */
+        note(r, r == E_DIRFULL ? "The REC folder is full" : "%s not made", name);
+        save_done(r, "", 0);
+        return;
+    }
+    stream.first = stream.last = stream.size = 0;
+    memset(block, 0, REC_HEADER);       /* the header: its lengths at the end */
+    fill = REC_HEADER;
+    taskENTER_CRITICAL();
+    memcpy(st.name, name, sizeof name);
+    st.bytes = 0;
+    st.lost = 0;
+    taskEXIT_CRITICAL();
+    note(0, "Saving %s", name);
+    save_turn();
+}
+
 static void delete(const char *name)
 {
-    uint32_t cluster, size;
+    uint32_t dir, cluster, size;
     int r;
 
-    if (rec_number(name) < 0 || !rec_dir)
-        return;                         /* only RECORD's own, in its folder */
-    if (st.recording && rec_number(name) == rec_number(st.name)) {
+    if (rec_number(name) < 0)
+        return;                         /* only RECORD's own, in its folders */
+    if ((st.recording || saving) && rec_number(name) == rec_number(st.name)) {
         note(0, "%s is being recorded", name);
         return;
     }
-    if (fat_find_in(rec_dir, name, 0, &cluster, &size))
+    if (sdp_find(SDP_RECORD, name, &dir, &cluster, &size)) {
         size = 0;
-    if ((r = fat_delete(rec_dir, name)))
+        r = E_NOFILE;
+    } else {
+        r = fat_delete(dir, name);      /* where it is, new folder or old */
+    }
+    if (fat_done(r))
         note(r, "%s not deleted", name);
     else {
-        if (size)
-            used(size, 1);
+        if (size && !r)
+            used(size, 1);              /* not if E_NOTFREED: lost until a disk check */
         note(0, "%s deleted", name);
     }
     look();
@@ -404,6 +551,7 @@ static void delete(const char *name)
 
 void rec_poll(void)
 {
+    const struct rec_source *src = 0;
     int job;
     char name[13];
 
@@ -413,8 +561,22 @@ void rec_poll(void)
     asked = REC_NONE;
     memcpy(name, asked_name, sizeof name);
     st.open = ic705_dir != 0;
+    if (!saving) {
+        src = save_asked;
+        save_asked = 0;
+    }
     taskEXIT_CRITICAL();
     if (!ic705_dir) {
+        if (saving) {
+            stream.first = stream.last = stream.size = 0;      /* the card gone: nothing to give back */
+            note(E_NOCARD, "The card is gone: the replay is not saved");
+            save_done(E_NOCARD, "", 0);
+        }
+        if (src) {
+            saving = src;
+            note(E_NOCARD, "No card: the replay is not saved");
+            save_done(E_NOCARD, "", 0);
+        }
         if (st.recording) {
             feed(0);
             stream.first = stream.last = stream.size = 0;      /* the card gone: nothing to give back */
@@ -455,6 +617,10 @@ void rec_poll(void)
             st.busy = REC_NONE;
         taskEXIT_CRITICAL();
     }
+    if (saving)
+        save_turn();
+    else if (src)
+        save_begin(src);
     if (st.recording && !drain()) {
         uint32_t left = free_clusters > 0xFFFFFFFFu / cluster_bytes ? 0xFFFFFFFFu
                                                                     : free_clusters * cluster_bytes;
@@ -464,7 +630,7 @@ void rec_poll(void)
         else if (st.bytes >= MAX_BYTES)
             stop("2 GB, the longest");
     }
-    if (count_at && !st.recording)
+    if (count_at && !st.recording && !saving)
         count_turn();
     in_card = 0;
 }
@@ -473,4 +639,8 @@ void rec_flush(void)
 {
     if (st.recording && !in_card)
         stop("switched off");
+    if (saving && !in_card) {           /* not finished: given back, not left empty */
+        abandon("switched off, not kept", 0);
+        save_done(E_BUSY, "", 0);
+    }
 }

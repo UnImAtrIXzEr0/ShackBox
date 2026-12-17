@@ -1,11 +1,16 @@
 /* bbs_msg.c: message file names, the file's text both ways, the mailbox in
  * RAM; bbs_card.c on a FAT16 card image in RAM (as test_mpad.c): files
- * written, read back, deleted, bad ones skipped, only \IC-705\BBS touched */
+ * written, read back, deleted, bad ones skipped, only \IC-705\BBS touched;
+ * with \SHACKBOX\BBS made: new mail there, an old message rewritten where
+ * it is, both folders read (a number in both once, the new one's),
+ * deleted from both */
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
 #include "../fs/fat.c"
+#include "fat_fail.h"
+#include "../fs/sd_paths.c"
 #include "../app/bbs_msg.c"
 #include "../app/bbs_card.c"
 
@@ -15,7 +20,7 @@ static uint8_t image[16 << 20];
 static uint8_t zeros[64 * 512] __attribute__((aligned(4)));
 static uint8_t buf[BBS_FILE_MAX] __attribute__((aligned(4)));
 static char text[BBS_FILE_MAX];
-static o705_bbs_msg m, got, tmp;
+static sbx_bbs_msg m, got, tmp;
 static struct bbs_box box;
 
 static void make_card(void)
@@ -47,7 +52,7 @@ static void make_card(void)
     ic705_dir = cluster;
 }
 
-static void set(o705_bbs_msg *x, const char *from, const char *to, const char *subj, const char *body)
+static void set(sbx_bbs_msg *x, const char *from, const char *to, const char *subj, const char *body)
 {
     memset(x, 0, sizeof *x);
     memcpy(x->from, from, strlen(from) + 1);
@@ -203,7 +208,7 @@ static void test_clean(void)
 
 static void test_box(void)
 {
-    o705_bbs_msg out;
+    sbx_bbs_msg out;
     uint16_t num;
 
     bbs_box_init(&box);
@@ -280,7 +285,7 @@ static void test_box(void)
     CHECK_EQ(bbs_box_add(&box, &m), -1);
 }
 
-static void put_box(const o705_bbs_msg *x, void *ctx)
+static void put_box(const sbx_bbs_msg *x, void *ctx)
 {
     bbs_box_put(ctx, x);
 }
@@ -345,10 +350,17 @@ static void test_card(void)
     CHECK_EQ(box.msg[1].read, 0);
     CHECK_EQ(box.msg[2].read, 1);
     CHECK_EQ(box.next, 31);
-    /* written again (read now): replaced, not doubled */
+    /* written again (read now): replaced, not doubled; then deleted;
+     * each with a card error as the old clusters are given back, which
+     * is done all the same (not tried again and again by bbs.c) */
     box.msg[1].read = 1;
+    CHECK(fail_freeing(dir, "MSG00020.TXT"));
     CHECK_EQ(bbs_card_write(ic705_dir, &box.msg[1], buf), 0);
+    CHECK(host_card_failed());
+    CHECK(fail_freeing(dir, "MSG00010.TXT"));
     CHECK_EQ(bbs_card_delete(ic705_dir, 10), 0);
+    CHECK(host_card_failed());
+    host_card_fail_after(0, 0);
     CHECK_EQ(bbs_card_delete(ic705_dir, 10), 0);         /* gone already: fine */
     bbs_box_init(&box);
     CHECK_EQ(bbs_card_load(ic705_dir, buf, &tmp, put_box, &box, &bad), 2);
@@ -380,6 +392,69 @@ static void test_card(void)
                                  "To: N0CALL\r\nSubject: Second\r\nRead: 1\r\n\r\nHello\r\nWorld\r\n");
 }
 
+static void test_folders(void)
+{
+    uint32_t old, nw, cl, size;
+    int bad = -1, other;
+
+    make_card();
+    /* an older card: message 7 in \IC-705\BBS (no \SHACKBOX yet) */
+    set(&m, "W1AW", "N0CALL", "Old", "Before\r");
+    m.number = 7;
+    CHECK_EQ(bbs_card_write(ic705_dir, &m, buf), 0);
+    CHECK_EQ(fat_find_in(ic705_dir, BBS_DIR, 1, &old, &size), 0);
+    CHECK_EQ(fat_find_in(old, "MSG00007.TXT", 0, &cl, &size), 0);
+    /* the start makes \SHACKBOX\BBS: message 8 goes there */
+    CHECK_EQ(sdp_start(), 0);
+    CHECK_EQ(sdp_new_dir(SDP_BBS, &nw), 0);
+    set(&m, "W1AW", "N0CALL", "New", "After\r");
+    m.number = 8;
+    CHECK_EQ(bbs_card_write(ic705_dir, &m, buf), 0);
+    CHECK_EQ(fat_find_in(nw, "MSG00008.TXT", 0, &cl, &size), 0);
+    CHECK_EQ(fat_find_in(old, "MSG00008.TXT", 0, &cl, &size), E_NOFILE);
+    /* both read */
+    bbs_box_init(&box);
+    CHECK_EQ(bbs_card_load(ic705_dir, buf, &tmp, put_box, &box, &bad), 2);
+    CHECK_EQ(bad, 0);
+    CHECK_EQ(box.n, 2);
+    CHECK_EQ(box.msg[0].number, 7);
+    CHECK_EQ(box.msg[1].number, 8);
+    /* 7 read: rewritten where it is, not doubled into the new folder */
+    box.msg[0].read = 1;
+    CHECK_EQ(bbs_card_write(ic705_dir, &box.msg[0], buf), 0);
+    CHECK_EQ(fat_find_in(nw, "MSG00007.TXT", 0, &cl, &size), E_NOFILE);
+    bbs_box_init(&box);
+    CHECK_EQ(bbs_card_load(ic705_dir, buf, &tmp, put_box, &box, &bad), 2);
+    CHECK_EQ(box.msg[0].read, 1);
+    /* a twin of 8 in the old folder (copied there on a PC): read once,
+     * the new folder's; deleted from both */
+    CHECK_EQ(fat_find_in(nw, "MSG00008.TXT", 0, &cl, &size), 0);
+    CHECK_EQ(fat_load(cl, size, buf, sizeof buf), 0);
+    buf[size] = 0;
+    {
+        int found = 0;
+
+        for (uint32_t i = 0; i + 12 <= size && !found; i++)
+            if (!memcmp(buf + i, "Subject: New", 12)) {
+                memcpy(buf + i + 9, "Twi", 3);
+                found = 1;
+            }
+        CHECK(found);
+    }
+    CHECK_EQ(fat_write(old, "MSG00008.TXT", buf, size, 0x5B87, 0), 0);
+    bbs_box_init(&box);
+    CHECK_EQ(bbs_card_load(ic705_dir, buf, &tmp, put_box, &box, &bad), 2);
+    CHECK_EQ(box.n, 2);
+    CHECK_STR(box.msg[1].subject, "New");
+    CHECK_EQ(bbs_card_delete(ic705_dir, 8), 0);
+    CHECK_EQ(fat_find_in(nw, "MSG00008.TXT", 0, &cl, &size), E_NOFILE);
+    CHECK_EQ(fat_find_in(old, "MSG00008.TXT", 0, &cl, &size), E_NOFILE);
+    bbs_box_init(&box);
+    CHECK_EQ(bbs_card_load(ic705_dir, buf, &tmp, put_box, &box, &bad), 1);
+    CHECK_EQ(file_count(old, &other), 1);
+    CHECK_EQ(file_count(nw, &other), 0);
+}
+
 int main(void)
 {
     test_names();
@@ -388,5 +463,6 @@ int main(void)
     test_clean();
     test_box();
     test_card();
+    test_folders();
     return check_done("test_bbs_msg");
 }

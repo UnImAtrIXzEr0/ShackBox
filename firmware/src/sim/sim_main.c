@@ -6,7 +6,7 @@
  *   SCRIPT          lines as the radio's console takes them ("ui key MENU",
  *                   "ui touch X Y [MS]", "ui dial MAIN 3"), and "wait MS",
  *                   "shot NAME.png", "utc ...", "pos ...", "radio HZ [MODE]",
- *                   "scope KHZ [FIX|CENTER]" (sim_command)
+ *                   "scope KHZ [FIX|CENTER]", "fpga ours|stock" (sim_command)
  *   -o DIR          where shots go (default: sim/out in the repository)
  *   -c DIR          the SD card's files (default: sim/card)
  *   -w, --window    a window (with SDL2): the mouse touches, the keys are
@@ -36,6 +36,7 @@
 #include "radio.h"
 #include "bt.h"
 #include "aprs_rx.h"
+#include "autoid_rx.h"
 #include "apo.h"
 #include "audio_ui.h"
 #include "bbs.h"
@@ -52,22 +53,39 @@
 #include "hell_rx.h"
 #include "home.h"
 #include "ids.h"
+#include "chirp_file.h"
 #include "memory.h"
 #include "menu_ui.h"
 #include "mpad.h"
+#include "filpreset.h"
 #include "passband.h"
 #include "pic.h"
+#include "radio_region.h"
 #include "radio_ui.h"
 #include "rec.h"
+#include "replay.h"
 #include "rpt_file.h"
 #include "sdcard.h"
 #include "splash.h"
+#include "lang_card.h"
 #include "sstv_rx.h"
+#include "navtex_rx.h"
+#include "fox_card.h"
+#include "gps.h"
 #include "tx_guard.h"
+#include "tx_enable.h"
+#include "dsp_files.h"
+#include "fpga_choice.h"
 #include "ui_cmd.h"
 #include "world_feed.h"
 #include "world_file.h"
+#include "sat_trk.h"
+#include "pota_card.h"
+#include "scout_run.h"
 #include "wspr_rx.h"
+#include "call_rx.h"
+#include "../modes/dstar.h"
+#include "sd_paths.h"
 
 uint16_t *sim_fb;
 static char out_dir[512] = "sim/out";
@@ -91,9 +109,9 @@ static void card_load(const char *dir, const char *root)
     close(fd);
     snprintf(cmd, sizeof cmd,
              "rm -f %s && mkfs.fat -C -F 32 -s 1 %s 66000 >/dev/null && export MTOOLS_SKIP_CHECK=1 && "
-             "mmd -i %s ::IC-705 && (cd '%s' 2>/dev/null && [ -n \"$(ls -A)\" ] && mcopy -s -i %s * :: || true) && "
-             "(mdir -i %s ::IC-705/WORLD.MAP >/dev/null 2>&1 || mcopy -i %s '%s/card/WORLD.MAP' ::IC-705/ 2>/dev/null || true)",
-             img, img, img, dir, img, img, img, root);
+             "mmd -i %s ::%s && (cd '%s' 2>/dev/null && [ -n \"$(ls -A)\" ] && mcopy -s -i %s * :: || true) && "
+             "(mdir -i %s ::%s/%s >/dev/null 2>&1 || mcopy -i %s '%s/card/%s' ::%s/ 2>/dev/null || true)",
+             img, img, img, SDP_OLD_HOME, dir, img, img, SDP_OLD_HOME, WMAP_FILE, img, root, WMAP_FILE, SDP_OLD_HOME);
     if (system(cmd) != 0 || !(f = fopen(img, "rb"))) {
         fprintf(stderr, "sim: no card (mkfs.fat and mtools make it: apt install dosfstools mtools)\n");
         unlink(img);
@@ -123,16 +141,50 @@ static void card_ready(void)
     display_load(s.lcd_light, s.saver_min);
     radio_ssb_hpf = passband_hpf_hz(s.ssb_hpf);
     radio_ssb_lpf = passband_lpf_hz(s.ssb_lpf);
+    radio_rx_soft = s.rx_soft & (PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW);    /* SET > Function */
+    for (int m = 0; m < FILP_MODES; m++)        /* the FILTER popup's presets: not valid, stock */
+        for (int f = 0; f < 3; f++)
+            radio_fil_preset[m][f] = filp_slot_ok(m, s.fil_preset[m][f]) ? s.fil_preset[m][f] : 0;
+    for (int m = 0; m < FILP_MODES; m++)        /* PBT, as left; not valid: none */
+        radio_pbt[m] = radio_pbt_ok(m) && passband_shift_ok(s.pbt[m] * PASSBAND_SHIFT_STEP)
+                           ? s.pbt[m] * PASSBAND_SHIFT_STEP : 0;
     radio_want_passband = 1;
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);
+    tx_guard_set_region(s.tx_region, 1);
+    tx_enable_load(&s);
     dvmode_ui_load(&s);
+    /* the FPGA's files as main.c reads them (SET > Function > FPGA): the
+     * simulator starts on stock's; script "fpga ours" as if on Open705's */
+    dsp_files_load(fpga_choice_try(fpga_choice_decode(s.fpga_choice), 1));
+    sdp_start();
     splash_load();
-    ui_cmd_started();
+    ui_cmd_started(lang_card_load());
     call_log_load();
     memory_load();
     mpad_load();
     dtmf_load();
+}
+
+/* remote_task.h: the program again; the simulator only says so */
+void remote_task_restart(void)
+{
+    printf("restart asked\n");
+}
+
+/* script "fpga ours|stock": as if the start had ended on that FPGA
+ * (app/main.c dsp_task), with its note */
+static void fpga_started(int ours)
+{
+    struct settings s;
+    const char *note;
+
+    settings_get(&s);
+    radio_fpga_ours = ours;
+    tx_guard_test_fpga(ours);
+    fpga_choice_start(ours ? FPGA_OURS : fpga_choice_decode(s.fpga_choice), 1, ours, &note);
+    if (note)
+        radio_ui_toast(note);
 }
 
 /* app/main.c's card_poll(): the remote task's turn with the card */
@@ -142,6 +194,7 @@ static void card_poll(void)
     ids_poll();
     call_log_poll();
     memory_poll();
+    chirp_file_poll();
     mpad_poll();
     rpt_file_poll();
     dtmf_poll();
@@ -150,9 +203,13 @@ static void card_poll(void)
     pic_poll();
     bbs_card_poll();
     sstv_rx_poll();
+    navtex_rx_poll();
+    fox_card_poll(sim_ms);
     home_card_poll();
     dmm_poll();
     world_file_poll();
+    sat_file_poll();
+    pota_card_poll();
 }
 
 /* ------------------------------------------------------------ the loop */
@@ -169,6 +226,8 @@ static void audio_sample(int16_t s)
     sstv_rx_sample(s);
     home_sample(s);
     wspr_rx_sample(s);
+    autoid_rx_sample(s);
+    replay_sample(s);
 }
 
 /* app/main.c's show_input(), without the debugging screen */
@@ -193,9 +252,11 @@ static void tenth(void)
 
     sim_hw_poll();
     display_ui_tick();
+    scout_run_poll();
     splash_poll();
     settings_get(&set);
     dv_set_ui_apply(&set);
+    radio_region_poll(sim_ms);
     world_feed_poll();
     switch (ui_request) {
     case UI_REQ_MAIN:   radio_ui_show(); break;
@@ -215,12 +276,35 @@ static void tenth(void)
         menu_ui_note(t);
 }
 
+/* the receive audio from a file (script line "audio FILE"): 16-bit
+ * little-endian mono at 16 kHz, the feed's own rate, in place of the
+ * made-up audio until it ends; 0 none */
+static FILE *audio_file;
+
+static int16_t next_sample(uint32_t i, int32_t utc)
+{
+    uint8_t b[2];
+
+    if (audio_file) {
+        if (fread(b, 1, 2, audio_file) == 2)
+            return (int16_t)(b[0] | b[1] << 8);
+        fclose(audio_file);
+        audio_file = 0;
+    }
+    return sim_audio_sample(i, utc < 0 ? -1 : (int)(utc + i / 16));
+}
+
 void sim_step(void)
 {
     inputs();
     lv_timer_handler();
-    if (sim_ms % 10 == 0)
+    if (sim_ms % 10 == 0) {
+        struct settings set;
+
         sim_radio_poll();
+        settings_get(&set);
+        replay_poll(set.replay_len);    /* as main.c's dsp_task */
+    }
     if (sim_ms % 20 == 0)
         card_poll();
     if (sim_ms % 100 == 0)
@@ -229,7 +313,7 @@ void sim_step(void)
         int32_t utc = ft8_rx_utc_ms();
 
         for (uint32_t i = 0; i < 80; i++)
-            audio_sample(sim_audio_sample(i, utc < 0 ? -1 : (int)(utc + i / 16)));
+            audio_sample(next_sample(i, utc));
     }
     sim_tasks_run();
     sim_ms += 5;
@@ -320,8 +404,42 @@ int sim_command(char *line)
         sim_hw_poll();
         return 0;
     }
+    if (same_text(argv[0], "dprs") && argc == 3) {    /* dprs AE5PL $$CRCCE3E,AE5PL-T>...: a D-STAR position */
+        if (dstar_pos_text(same_text(argv[1], "-") ? "" : argv[1], argv[2]) < 1) {
+            fprintf(stderr, "sim: dprs: no position taken (CRC or format)\n");
+            return -1;
+        }
+        sim_step();
+        return 0;
+    }
+    if (same_text(argv[0], "dvheard") && argc == 2) {  /* dvheard K1ABC: a D-STAR call ended (RX HISTORY) */
+        struct call_entry e;
+        struct settings st;
+
+        memset(&e, 0, sizeof e);
+        settings_get(&st);
+        e.start = st.starts;
+        e.at_s = world_feed_now();
+        e.mode = CALL_DSTAR;
+        e.len_s = 5;
+        snprintf(e.text[CALL_T_SRC], sizeof e.text[CALL_T_SRC], "%s", argv[1]);
+        call_log_add(&e);
+        sim_step();
+        return 0;
+    }
     if (same_text(argv[0], "pos") && argc == 3) {     /* pos 41.714 -72.727 */
         sim_set_position((int32_t)(atof(argv[1]) * 1e6), (int32_t)(atof(argv[2]) * 1e6));
+        return 0;
+    }
+    if (same_text(argv[0], "fox") && (argc == 3 || argc == 2)) {     /* fox 41.716 -72.722, or fox off */
+        if (argc == 3)
+            sim_fox(1, atof(argv[1]), atof(argv[2]));
+        else
+            sim_fox(0, 0, 0);
+        return 0;
+    }
+    if (same_text(argv[0], "gps") && argc == 2) {     /* gps off: no fix, no time; gps on */
+        gps_set_on(same_text(argv[1], "on"));
         return 0;
     }
     if (same_text(argv[0], "radio") && (argc == 2 || argc == 3)) {  /* radio 7074000 USB */
@@ -347,6 +465,44 @@ int sim_command(char *line)
         if (argc == 3)
             radio_want_scope_fix = same_text(argv[2], "FIX");
         sim_run(20);
+        return 0;
+    }
+    if (same_text(argv[0], "audio") && argc == 2) {   /* audio pd120.raw, or audio off */
+        if (audio_file)
+            fclose(audio_file);
+        audio_file = 0;
+        if (same_text(argv[1], "off"))
+            return 0;
+        if (!(audio_file = fopen(argv[1], "rb"))) {
+            fprintf(stderr, "sim: audio: %s not opened\n", argv[1]);
+            return -1;
+        }
+        return 0;
+    }
+    if (same_text(argv[0], "detect") && (argc == 3 || argc == 4)) {   /* detect 3 1000 170 */
+        sim_detect(atoi(argv[1]), atoi(argv[2]), argc == 4 ? atoi(argv[3]) : 0);
+        return 0;
+    }
+    if (same_text(argv[0], "ptt") && argc == 1) {     /* the mic PTT pressed: what tx_guard says */
+        tx_guard_set_ptt_lock(0);
+        radio_tx_ask(1, TXG_SRC_MIC);
+        sim_run(20);
+        return 0;
+    }
+    if (same_text(argv[0], "sub") && argc == 2) {     /* sub E|J|none: before 1 s */
+        if (same_text(argv[1], "none"))
+            sim_sub_region(0);
+        else if (same_text(argv[1], "E") || same_text(argv[1], "J"))
+            sim_sub_region(argv[1][0] & ~0x20);
+        else
+            goto usage;
+        return 0;
+    }
+    if (same_text(argv[0], "fpga") && argc == 2) {    /* fpga ours|stock: what the start ended on */
+        if (same_text(argv[1], "ours") || same_text(argv[1], "stock"))
+            fpga_started(same_text(argv[1], "ours"));
+        else
+            goto usage;
         return 0;
     }
     if (same_text(argv[0], "echo")) {
@@ -476,6 +632,7 @@ int main(int argc, char **argv)
     sim_set_position(41714000, -72727000);      /* FN31pr */
 
     /* the remote task's start: the card, the settings, the files */
+    radio_region_begin();               /* as main.c: no keying until known */
     card_load(card, root);
     card_open();
     settings_load();

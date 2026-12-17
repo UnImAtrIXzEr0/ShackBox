@@ -8,6 +8,7 @@
 #include "station.h"
 #include "station_ui.h"
 #include "theme.h"
+#include "lang.h"
 
 #define LBL_X   14
 #define VAL_X   120
@@ -88,13 +89,13 @@ static void on_use_gps(lv_event_t *e)
     (void)e;
     gps_grid(g);
     if (!g[0]) {
-        menu_ui_note("GPS: no fix yet");
+        menu_ui_note(tr(STR_STATION_GPS_NO_FIX_YET));
         return;
     }
     if (station_grid(g, sq))
         return;
     save_grid(sq);
-    menu_ui_note("Grid: the GPS's saved");
+    menu_ui_note(tr(STR_STATION_GRID_THE_GPS_S));
 }
 
 static lv_obj_t *key(int x, int y, int w, int h, lv_event_cb_t cb, intptr_t id, const char *name)
@@ -139,7 +140,7 @@ static void on_kbd(lv_event_t *e)
         char call[STATION_CALL_MAX + 1];
 
         if (station_call(text, call, sizeof call)) {
-            menu_ui_note("A call: 3-11 of A-Z 0-9 /");
+            menu_ui_note(tr(STR_STATION_A_CALL_3_11));
             return;
         }
         settings_get(&s);
@@ -150,7 +151,7 @@ static void on_kbd(lv_event_t *e)
         char g[STATION_GRID_LEN + 1];
 
         if (station_grid(text, g)) {
-            menu_ui_note("A grid: AA00 to RR99");
+            menu_ui_note(tr(STR_STATION_A_GRID_AA00_TO));
             return;
         }
         save_grid(g);
@@ -171,7 +172,7 @@ static void open_keyboard(enum kbd_for what)
     ui_panel_style(st.kbd_panel, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
     lv_obj_add_flag(st.kbd_panel, LV_OBJ_FLAG_CLICKABLE);       /* touches stop here */
     t = ui_text(st.kbd_panel, &ui_font_semi_14, UI_DIM,
-                what == KBD_CALL ? "My Call: 3-11 letters, digits, '/'" : "Grid: AA00 .. RR99 (or 6: FN31PR)");
+                what == KBD_CALL ? tr(STR_STATION_MY_CALL_3_11) : tr(STR_STATION_GRID_AA00_RR99_OR));
     lv_obj_set_pos(t, 10, 4);
     st.kbd_ta = lv_textarea_create(st.kbd_panel);
     lv_textarea_set_one_line(st.kbd_ta, true);
@@ -211,19 +212,19 @@ void station_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     st.root = root;
     st.top = top;
     st.exit = exit;
-    st.call = row(y, "My Call", &ui_font_bold_18);
-    key(SIDE_X, y, 80, 30, on_edit, KBD_CALL, "EDIT");
+    st.call = row(y, tr(STR_STATION_MY_CALL), &ui_font_bold_18);
+    key(SIDE_X, y, 80, 30, on_edit, KBD_CALL, tr(STR_STATION_EDIT));
     y += ROW_H;
-    st.grid = row(y, "Grid", &ui_font_bold_18);
-    key(SIDE_X, y, 80, 30, on_edit, KBD_GRID, "EDIT");
+    st.grid = row(y, tr(STR_STATION_GRID), &ui_font_bold_18);
+    key(SIDE_X, y, 80, 30, on_edit, KBD_GRID, tr(STR_STATION_EDIT));
     y += ROW_H;
-    st.gps = row(y, "GPS Grid", &ui_font_bold_18);
-    st.k_gps = key(SIDE_X, y, 146, 30, on_use_gps, 0, "Use GPS grid");
+    st.gps = row(y, tr(STR_STATION_GPS_GRID), &ui_font_bold_18);
+    st.k_gps = key(SIDE_X, y, 146, 30, on_use_gps, 0, tr(STR_STATION_USE_GPS_GRID));
     y += ROW_H + 4;
     lv_obj_set_pos(ui_text(root, &ui_font_semi_12, UI_DIM,
-                           "FT8 transmit sends these: the GPS's square when it has a fix,"), LBL_X, y);
+                           tr(STR_STATION_FT8_TRANSMIT_SENDS_THESE)), LBL_X, y);
     lv_obj_set_pos(ui_text(root, &ui_font_semi_12, UI_DIM,
-                           "else the saved grid. Also the console's \"ft8 call\" / \"ft8 grid\"."),
+                           tr(STR_STATION_ELSE_THE_SAVED_GRID)),
                    LBL_X, y + 16);
     ui_return_icon(key(LV_HOR_RES - 10 - UI_POPUP_RETURN_W, st.h - UI_POPUP_RETURN_H - 6,
                        UI_POPUP_RETURN_W, UI_POPUP_RETURN_H, on_return, 0, 0));
@@ -251,11 +252,11 @@ void station_ui_update(void)
     saved(call, grid);
     gps_grid(g);
     g[6] = 0;
-    show(st.call, st.call_shown, sizeof st.call_shown, call, "(none)");
-    show(st.grid, st.grid_shown, sizeof st.grid_shown, grid, "(none)");
+    show(st.call, st.call_shown, sizeof st.call_shown, call, tr(STR_STATION_NONE));
+    show(st.grid, st.grid_shown, sizeof st.grid_shown, grid, tr(STR_STATION_NONE));
     if (strcmp(st.gps_shown, g))
         ui_tile_style(st.k_gps, g[0] ? UI_TILE_NORMAL : UI_TILE_OFF);
-    show(st.gps, st.gps_shown, sizeof st.gps_shown, g, "no fix");
+    show(st.gps, st.gps_shown, sizeof st.gps_shown, g, tr(STR_STATION_NO_FIX));
 }
 
 void station_ui_closed(void)
