@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use ft8::pick::*;
 use ft8::qso::{Sequencer, State};
