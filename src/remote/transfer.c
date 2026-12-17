@@ -8,9 +8,13 @@
  * Received data wait in the staging area (put) or go straight to RAM (load)
  * and are checked against their CRC-32 at the end; a file reaches the card
  * only if it is right, and BOOT.BIN and APP.BIN only with a valid header.
- * A put bigger than the staging area (the ID database) goes to the card a
- * piece at a time as it arrives, to clusters of its own that become the
- * file only at the end, if the CRC is right. */
+ * A put bigger than the staging area (the ID database, an APP.BIN over
+ * 1.5 MB) goes to the card a piece at a time as it arrives, to clusters of
+ * its own that become the file only at the end, if the CRC is right: one
+ * directory sector written, so that the old file stays whole until then.
+ * A big BOOT.BIN or APP.BIN is checked as it goes, its header in the first
+ * piece and its image CRC piece by piece; with a bad header the rest is
+ * taken in (not left for the command line) but not written. */
 #include "board.h"
 #include "errors.h"
 #include "fat.h"
@@ -31,6 +35,10 @@ static struct {
     uint16_t date, time;
     int big;                            /* bigger than the staging area */
     uint32_t fill, run;                 /* big: in STAGE now; the CRC so far */
+    uint32_t limit;                     /* big BOOT.BIN, APP.BIN: where it must end; else 0 */
+    uint32_t image;                     /* big, limit: the image's CRC so far */
+    const char *why;                    /* big, limit: what is wrong with its header */
+    struct header head;                 /* big, limit: its header */
     struct fat_stream stream;           /* big: on the card so far */
 } rx;
 
@@ -56,6 +64,8 @@ static void receive_start(uint8_t *dest)
     rx.got = 0;
     rx.fill = 0;
     rx.run = 0;
+    rx.image = 0;
+    rx.why = 0;
     rx.last = ticks();
     rx.active = 1;
     say("ready\n");
@@ -125,10 +135,8 @@ int cmd_put(int argc, char **argv)
     for (i = 0; argv[0][i]; i++)
         rx.name[i] = argv[0][i] >= 'a' && argv[0][i] <= 'z' ? argv[0][i] - 32 : argv[0][i];
     rx.name[i] = 0;
-    if (rx.big && (same_text(rx.name, "BOOT.BIN") || same_text(rx.name, "APP.BIN"))) {
-        say("error: at most %lu bytes\n", STAGE_MAX);
-        return CMD_OK;
-    }
+    rx.limit = !rx.big ? 0 : same_text(rx.name, "BOOT.BIN") ? BOOT_MAX :
+               same_text(rx.name, "APP.BIN") ? APP_MAX : 0;
     rx.to_card = 1;
     remote_event(REMOTE_PROGRESS, "Receiving %s, %lu bytes", rx.name, rx.size);
     receive_start(STAGE);
@@ -186,6 +194,11 @@ static void receive_done(void)
         if (crc != rx.crc) {
             fat_stream_cancel(&rx.stream);
             fail("%s CRC %08lx, expected %08lx", rx.name, crc, rx.crc);
+        } else if (rx.why) {            /* nothing of it written */
+            fail("%s: %s; not written", rx.name, rx.why);
+        } else if (rx.limit && rx.image != rx.head.image_crc) {
+            fat_stream_cancel(&rx.stream);
+            fail("%s: image CRC wrong; not written", rx.name);
         } else if ((r = fat_stream_end(&rx.stream, ic705_dir, rx.name, rx.date, rx.time))) {
             fail("writing %s: %s", rx.name, error_name(r));
         } else {
@@ -221,10 +234,21 @@ static void receive_done(void)
 /* big: STAGE full, or the end: to the card */
 static int piece_out(void)
 {
+    const uint8_t *image = STAGE;
+    uint32_t n = rx.fill;
     int r;
 
     rx.run = crc32_more(rx.run, STAGE, rx.fill);
-    if ((r = fat_stream_add(&rx.stream, STAGE, rx.fill))) {
+    if (rx.limit) {
+        if (rx.got == rx.fill) {        /* the first piece (a MB): the header */
+            rx.why = check_head(STAGE, rx.size, rx.limit);
+            memcpy(&rx.head, STAGE, sizeof rx.head);
+            image += 512;
+            n -= 512;
+        }
+        rx.image = crc32_more(rx.image, image, n);
+    }
+    if (!rx.why && (r = fat_stream_add(&rx.stream, STAGE, rx.fill))) {
         rx.active = 0;
         fail("writing %s: %s", rx.name, error_name(r));
         return r;

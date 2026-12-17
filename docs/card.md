@@ -236,7 +236,7 @@ Any terminal program works too; `help` lists them:
 | `info` | version, USB counters, when the host came, the card |
 | `echo TEXT` | print `TEXT` |
 | `ls` | the files in `\IC-705` |
-| `put NAME SIZE CRC [DATE TIME]` | `SIZE` bytes after `ready` to `\IC-705\NAME`, CRC-32 in hex; over 1.5 MB (the staging area) the file goes to the card a megabyte at a time as it arrives, to clusters that become the file only if the CRC is right (`fat_stream_*`) |
+| `put NAME SIZE CRC [DATE TIME]` | `SIZE` bytes after `ready` to `\IC-705\NAME`, CRC-32 in hex; over 1.5 MB (the staging area) the file goes to the card a megabyte at a time as it arrives, to clusters that become the file only if the CRC is right (`fat_stream_*`); a big `BOOT.BIN` or `APP.BIN` is checked as it arrives (its header in the first megabyte, its image CRC piece by piece) and replaces the old one, in one directory-sector write, only if all is right |
 | `rm NAME` | delete `\IC-705\NAME` (`fat_delete`) |
 | `run` | hand the radio over to `APP.BIN` (`BOOT.BIN` only) |
 | `boot` | start `BOOT.BIN` again from the card; it stays in remote mode |

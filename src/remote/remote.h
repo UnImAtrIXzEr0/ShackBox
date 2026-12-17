@@ -91,6 +91,9 @@ struct header {                         /* tools/mkboot.py */
 /* what is wrong with @file (@size bytes, header first) as a program that must
  * end below @limit; 0 if nothing */
 const char *check_header(const uint8_t *file, uint32_t size, uint32_t limit);
+/* the same but for the image CRC, from the header (@file's first 512
+ * bytes) and the size alone: for a file that is not in RAM whole */
+const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit);
 /* \IC-705\@name into @dest (@room bytes), checked; its header, or 0 */
 const struct header *load_file(const char *name, uint8_t *dest, uint32_t room, uint32_t limit);
 
