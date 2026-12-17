@@ -10,6 +10,7 @@
 #include "theme.h"
 #include "sdcard_ui.h"
 #include "sd_paths.h"
+#include "lang.h"
 
 #define LBL_X   14
 #define VAL_X   88
@@ -24,7 +25,7 @@
 
 enum { K_LOOK, K_SAVE, K_LOAD, K_SPEED, K_RETURN, K_N };
 
-static const char *const key_names[K_RETURN] = { "Refresh", "Save copy", "Load copy", "Speed test" };
+static const uint16_t key_names[K_RETURN] = { STR_SD_REFRESH, STR_SD_SAVE_COPY, STR_SD_LOAD_COPY, STR_SD_SPEED_TEST };
 
 static struct {
     lv_obj_t *root;
@@ -80,7 +81,7 @@ static void disarm(void)
 {
     if (c.armed) {
         c.armed = 0;
-        lv_label_set_text(c.key_text[K_LOAD], key_names[K_LOAD]);
+        lv_label_set_text(c.key_text[K_LOAD], tr_id(key_names[K_LOAD]));
         lv_obj_center(c.key_text[K_LOAD]);
     }
 }
@@ -122,7 +123,7 @@ static void on_key(lv_event_t *e)
         if (!c.armed) {                 /* it replaces every setting: once more to be sure */
             c.armed = 1;
             c.armed_at = lv_tick_get();
-            lv_label_set_text(c.key_text[K_LOAD], "Sure? Load");
+            lv_label_set_text(c.key_text[K_LOAD], tr(STR_SD_SURE_LOAD));
             lv_obj_center(c.key_text[K_LOAD]);
             ui_tile_style(c.keys[K_LOAD], UI_TILE_AMBER);
             return;
@@ -156,12 +157,12 @@ void sdcard_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     c.armed = 0;
     ky = c.h - KEY_H - 4;
 
-    c.card = row(0, "Card");
-    c.volume = row(1, "Volume");
-    c.free = row(2, "Free");
-    c.cluster = row(3, "Cluster");
-    c.wr = row(4, "Write");
-    c.rd = row(5, "Read");
+    c.card = row(0, tr(STR_SD_CARD));
+    c.volume = row(1, tr(STR_SD_VOLUME));
+    c.free = row(2, tr(STR_SD_FREE));
+    c.cluster = row(3, tr(STR_SD_CLUSTER));
+    c.wr = row(4, tr(STR_SD_WRITE));
+    c.rd = row(5, tr(STR_SD_READ));
     c.note = ui_text(root, &ui_font_semi_14, UI_DIM, "");
     lv_obj_set_pos(c.note, LBL_X, top + 6 + 6 * ROW_H + 4);
     lv_obj_set_width(c.note, FILE_X - LBL_X - 10);
@@ -180,7 +181,7 @@ void sdcard_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     }
 
     for (int i = 0; i < K_RETURN; i++)
-        key(10 + i * (KEY_W + 6), ky, KEY_W, i, key_names[i]);
+        key(10 + i * (KEY_W + 6), ky, KEY_W, i, tr_id(key_names[i]));
     ui_return_icon(key(LV_HOR_RES - 10 - UI_POPUP_RETURN_W, ky, UI_POPUP_RETURN_W, K_RETURN, ""));
 
     sdcard_ask(SD_LOOK);                /* read afresh each time the page opens */
@@ -213,23 +214,23 @@ static void note(char *t, int size, uint32_t *colour)
     if (v->result) {
         *colour = UI_RED;
         if (v->result == E_UNUSABLE)
-            format(t, size, "%s is not a settings file: left alone", SETTINGS_COPY);
+            format(t, size, tr(STR_SD_IS_NOT_A_SETTINGS), SETTINGS_COPY);
         else if (v->done == SD_LOAD && v->result == E_NOFILE)
-            format(t, size, "No %s yet: Save copy makes it", SETTINGS_COPY);
+            format(t, size, tr(STR_SD_NO_YET_SAVE_COPY), SETTINGS_COPY);
         else
-            format(t, size, "%s: %s", key_names[v->done == SD_SAVE ? K_SAVE : v->done == SD_LOAD ?
-                                                K_LOAD : v->done == SD_SPEED ? K_SPEED : K_LOOK],
+            format(t, size, "%s: %s", tr_id(key_names[v->done == SD_SAVE ? K_SAVE : v->done == SD_LOAD ?
+                                                K_LOAD : v->done == SD_SPEED ? K_SPEED : K_LOOK]),
                    error_name(v->result));
         return;
     }
     if (v->held) {
-        format(t, size, "%s loaded: switch off and on to use it", SETTINGS_COPY);
+        format(t, size, tr(STR_SD_LOADED_SWITCH_OFF_AND), SETTINGS_COPY);
         *colour = UI_AMBER;
     } else if (v->done == SD_SAVE) {
-        format(t, size, "Settings saved to %s", SETTINGS_COPY);
+        format(t, size, tr(STR_SD_SETTINGS_SAVED_TO), SETTINGS_COPY);
         *colour = UI_GREEN;
     } else if (v->done == SD_SPEED) {
-        format(t, size, "Speed test done: data checked, no file left");
+        format(t, size, tr(STR_SD_SPEED_TEST_DONE_DATA));
         *colour = UI_GREEN;
     } else if (v->looked && !v->open) {
         format(t, size, "Open705 reads only a card with " SDP_OLD_PATH " on it");
@@ -247,7 +248,7 @@ static void show(void)
     } else if (v->open) {
         set(c.card, UI_GREEN, v->info);
     } else {
-        set(c.card, UI_RED, v->present ? v->info : "No card");
+        set(c.card, UI_RED, v->present ? v->info : tr(STR_SD_NO_CARD));
     }
 
     if (v->open && v->kb) {
@@ -259,7 +260,7 @@ static void show(void)
         if (v->count_error)
             format(t, sizeof t, "%s", error_name(v->count_error));
         else if (v->counted < 100)
-            format(t, sizeof t, "counting %d%%", v->counted);
+            format(t, sizeof t, tr(STR_SD_COUNTING), v->counted);
         else
             format(t, sizeof t, "%s (%d%%)", u, sd_text_percent(v->free_kb, v->kb));
         set(c.free, v->count_error ? UI_RED : v->counted < 100 ? UI_DIM : UI_FG, t);

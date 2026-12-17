@@ -10,11 +10,12 @@
 #include "radio.h"
 #include "settings.h"
 #include "theme.h"
+#include "lang.h"
 
 #define LBL_X   14
 #define VAL_X   110
 
-static const char *const shift_names[DV_RPT_SHIFTS] = { "-600k", "+600k", "-1.6M", "+1.6M", "-5M", "+5M" };
+static const uint16_t shift_names[DV_RPT_SHIFTS] = { STR_DVRPT_600K, STR_DVRPT_600K_2, STR_DVRPT_1_6M, STR_DVRPT_1_6M_2, STR_DVRPT_5M, STR_DVRPT_5M_2 };
 
 static struct {
     lv_obj_t *root;
@@ -54,7 +55,7 @@ static int to_input(uint32_t out)
     uint32_t in = dv_rpt_input(out, shift_now());
 
     if (!in || !radio_can_tune(in)) {
-        menu_ui_note("Input: can't tune there");
+        menu_ui_note(tr(STR_DVRPT_INPUT_CAN_T_TUNE));
         return 0;
     }
     radio_request(in, -1);
@@ -96,7 +97,7 @@ static void on_listen(lv_event_t *e)
         return;
     }
     if (!out) {
-        menu_ui_note("Listen: no frequency yet");
+        menu_ui_note(tr(STR_DVRPT_LISTEN_NO_FREQUENCY_YET));
         return;
     }
     if (to_input(out)) {
@@ -137,14 +138,14 @@ void dv_rpt_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     d.listening = 0;
     d.out_hz = 0;
 
-    label(LBL_X, y + 6, &ui_font_semi_14, UI_DIM, "Input shift");
+    label(LBL_X, y + 6, &ui_font_semi_14, UI_DIM, tr(STR_DVRPT_INPUT_SHIFT));
     for (int i = 0; i < DV_RPT_SHIFTS; i++)
-        d.k_shift[i] = key(VAL_X + i * 60, y, 56, 28, on_shift, i, shift_names[i]);
+        d.k_shift[i] = key(VAL_X + i * 60, y, 56, 28, on_shift, i, tr_id(shift_names[i]));
     y += 38;
-    label(LBL_X, y + 2, &ui_font_semi_14, UI_DIM, "Output");
+    label(LBL_X, y + 2, &ui_font_semi_14, UI_DIM, tr(STR_DVRPT_OUTPUT));
     d.out = label(VAL_X, y, &ui_font_bold_18, UI_FG, "");
     y += 26;
-    label(LBL_X, y + 2, &ui_font_semi_14, UI_DIM, "Input");
+    label(LBL_X, y + 2, &ui_font_semi_14, UI_DIM, tr(STR_DVRPT_INPUT));
     d.in = label(VAL_X, y, &ui_font_bold_18, UI_FG, "");
     y += 30;
     d.listen = key(VAL_X, y, 200, 40, on_listen, 0, 0);
@@ -153,8 +154,8 @@ void dv_rpt_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     y += 48;
     d.state = label(LBL_X, y, &ui_font_semi_14, UI_DIM, "");
     y += 24;
-    label(LBL_X, y, &ui_font_semi_12, UI_FAINT, "Receive only: the shift is not used to transmit.");
-    label(LBL_X, y + 15, &ui_font_semi_12, UI_FAINT, "Leaving the page tunes back to the output.");
+    label(LBL_X, y, &ui_font_semi_12, UI_FAINT, tr(STR_DVRPT_RECEIVE_ONLY_THE_SHIFT));
+    label(LBL_X, y + 15, &ui_font_semi_12, UI_FAINT, tr(STR_DVRPT_LEAVING_THE_PAGE_TUNES));
 
     ui_return_icon(key(LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
                        UI_POPUP_RETURN_W, UI_POPUP_RETURN_H, on_return, 0, 0));
@@ -195,9 +196,9 @@ void dv_rpt_ui_update(void)
     }
     if (d.listening != d.listen_shown) {
         d.listen_shown = d.listening;
-        lv_label_set_text(d.listen_text, d.listening ? "BACK TO OUTPUT" : "LISTEN INPUT");
+        lv_label_set_text(d.listen_text, d.listening ? tr(STR_DVRPT_BACK_TO_OUTPUT) : tr(STR_DVRPT_LISTEN_INPUT));
         ui_tile_style(d.listen, d.listening ? UI_TILE_AMBER : UI_TILE_NORMAL);
-        lv_label_set_text(d.state, d.listening ? "Receiving on the input" : "Receiving on the output");
+        lv_label_set_text(d.state, d.listening ? tr(STR_DVRPT_RECEIVING_ON_THE_INPUT) : tr(STR_DVRPT_RECEIVING_ON_THE_OUTPUT));
         lv_obj_set_style_text_color(d.state, ui_c(d.listening ? UI_AMBER : UI_DIM), 0);
     }
 }

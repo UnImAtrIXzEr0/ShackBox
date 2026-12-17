@@ -22,6 +22,7 @@
 #include "settings.h"
 #include "softkeys.h"
 #include "theme.h"
+#include "lang.h"
 
 #define HOLD_MS 5000                    /* a call stays on show this long after it ends */
 #define ROWS    7                       /* the history list's rows on a page */
@@ -92,7 +93,7 @@ static void describe(const struct call_entry *e, struct desc *d)
             break;
         if (e->src && e->mode != CALL_NXDN48 && e->mode != CALL_NXDN96 && lookup(e->src, &in)) {
             lv_snprintf(d->caller, sizeof d->caller, "%s", in.callsign);
-            lv_snprintf(d->sub, sizeof d->sub, "ID %lu", (unsigned long)e->src);
+            lv_snprintf(d->sub, sizeof d->sub, tr(STR_CALL_ID), (unsigned long)e->src);
             lv_snprintf(d->name, sizeof d->name, "%s", in.name);
             join(d->place, sizeof d->place, in.city);
             join(d->place, sizeof d->place, in.state);
@@ -101,16 +102,16 @@ static void describe(const struct call_entry *e, struct desc *d)
             lv_snprintf(d->caller, sizeof d->caller, "%lu", (unsigned long)e->src);
         }
         if (e->flags & CALL_ALL)
-            lv_snprintf(d->dst, sizeof d->dst, "ALL");
+            lv_snprintf(d->dst, sizeof d->dst, tr(STR_CALL_ALL));
         else
-            lv_snprintf(d->dst, sizeof d->dst, e->flags & CALL_GROUP ? "TG %lu" : ARROW " %lu",
+            lv_snprintf(d->dst, sizeof d->dst, e->flags & CALL_GROUP ? tr(STR_CALL_TG) : ARROW " %lu",
                         (unsigned long)e->dst);
         if (e->mode == CALL_DMR)
             lv_snprintf(d->extra, sizeof d->extra, "TS%d " DOT " CC%d", e->x1, e->x2);
         else if (e->mode == CALL_P25)
-            lv_snprintf(d->extra, sizeof d->extra, "NAC %03X", (e->x1 & 0xFF) << 8 | (e->x2 & 0xFF));
+            lv_snprintf(d->extra, sizeof d->extra, tr(STR_CALL_NAC), (e->x1 & 0xFF) << 8 | (e->x2 & 0xFF));
         else
-            lv_snprintf(d->extra, sizeof d->extra, "RAN %d", e->x1);
+            lv_snprintf(d->extra, sizeof d->extra, tr(STR_CALL_RAN), e->x1);
         break;
     }
     case CALL_DSTAR:
@@ -119,11 +120,11 @@ static void describe(const struct call_entry *e, struct desc *d)
             lv_snprintf(d->name, sizeof d->name, "/ %s", t[CALL_T_SFX]);
         lv_snprintf(d->dst, sizeof d->dst, "%s", t[CALL_T_DST]);
         if (t[CALL_T_DST][0])
-            lv_snprintf(d->sub, sizeof d->sub, "UR %s", t[CALL_T_DST]);
+            lv_snprintf(d->sub, sizeof d->sub, tr(STR_CALL_UR), t[CALL_T_DST]);
         if (t[CALL_T_RPT1][0] && t[CALL_T_RPT1][0] != '*' && t[CALL_T_RPT1][0] != ' ') {
             int n = lv_strlen(d->sub);
 
-            lv_snprintf(d->sub + n, sizeof d->sub - n, "%sRPT1 %s  RPT2 %s", n ? "   " : "",
+            lv_snprintf(d->sub + n, sizeof d->sub - n, tr(STR_CALL_RPT1_RPT2), n ? "   " : "",
                         t[CALL_T_RPT1], t[CALL_T_RPT2]);
         }
         if (t[CALL_T_MSG][0]) {
@@ -138,14 +139,14 @@ static void describe(const struct call_entry *e, struct desc *d)
             s++;
         lv_snprintf(d->caller, sizeof d->caller, "%s", t[CALL_T_SRC]);
         /* YSF's "**********" is everyone, as M17's "ALL" */
-        lv_snprintf(d->dst, sizeof d->dst, "%s", t[CALL_T_DST][0] && !*s ? "ALL" : t[CALL_T_DST]);
+        lv_snprintf(d->dst, sizeof d->dst, "%s", t[CALL_T_DST][0] && !*s ? tr(STR_CALL_ALL) : t[CALL_T_DST]);
         break;
     }
     }
     if (e->flags & CALL_CRYPT) {
         int n = lv_strlen(d->extra);
 
-        lv_snprintf(d->extra + n, sizeof d->extra - n, "%sENC", n ? "  " : "");
+        lv_snprintf(d->extra + n, sizeof d->extra - n, tr(STR_CALL_ENC), n ? "  " : "");
     }
 }
 
@@ -178,7 +179,7 @@ static void ago(char *out, int size, const struct call_entry *e)
     }
     a = now_ms() / 1000 - e->at_s;
     if (a < 60)
-        lv_snprintf(out, size, "now");
+        lv_snprintf(out, size, tr(STR_CALL_NOW));
     else if (a < 3600)
         lv_snprintf(out, size, "%lum", (unsigned long)(a / 60));
     else
@@ -294,7 +295,7 @@ void call_ui_attach(lv_obj_t *screen)
         lv_obj_align(card.extra, LV_ALIGN_TOP_RIGHT, -12, 28);
         card.time = ui_text(o, &ui_font_semi_14, UI_GREEN, "");
         lv_obj_set_pos(card.time, 356, 26);
-        card.rx = ui_text(o, &ui_font_bold_16, UI_GREEN, "RX");
+        card.rx = ui_text(o, &ui_font_bold_16, UI_GREEN, tr(STR_CALL_RX));
         lv_obj_align(card.rx, LV_ALIGN_BOTTOM_RIGHT, -12, -4);
         show(o, 0);
     }
@@ -359,9 +360,9 @@ void call_ui_set_show(int v)
 
 const char *call_ui_show_name(int v)
 {
-    static const char *const names[CALL_SHOW_N] = { "OFF", "LINE", "CARD" };
+    static const uint16_t names[CALL_SHOW_N] = { STR_CALL_OFF, STR_CALL_LINE, STR_CALL_CARD };
 
-    return v >= 0 && v < CALL_SHOW_N ? names[v] : "?";
+    return v >= 0 && v < CALL_SHOW_N ? tr_id(names[v]) : "?";
 }
 
 /* ------------------------------------------------------------ the history pages */
@@ -469,7 +470,7 @@ static lv_obj_t *frame(void)
     lv_obj_add_flag(body, LV_OBJ_FLAG_CLICKABLE);       /* touches stop here */
     bar = ui_box(root, 0, 23, LV_HOR_RES, 22);
     ui_panel_style(bar, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
-    pg.title = ui_text(bar, &ui_font_bold_16, UI_FG, "RX HISTORY");
+    pg.title = ui_text(bar, &ui_font_bold_16, UI_FG, tr(STR_CALL_RX_HISTORY));
     lv_obj_align(pg.title, LV_ALIGN_CENTER, 0, 0);
     pg.count = ui_text(bar, &ui_font_semi_12, UI_DIM, "");
     lv_obj_align(pg.count, LV_ALIGN_RIGHT_MID, -10, 0);
@@ -500,13 +501,13 @@ static void page_build(int detail)
     pg.want = W_STAY;
     pg.clear_at = 0;
     if (!detail) {
-        static const struct { const char *name; int x; } heads[] = {
-            { "AGO", C_AGO }, { "MODE", C_MODE }, { "CALLER", C_CALLER },
-            { "NAME / MESSAGE", C_NAME }, { "TO", C_DST }, { "LEN", C_LEN },
+        static const struct { uint16_t name; int x; } heads[] = {
+            { STR_CALL_AGO, C_AGO }, { STR_CALL_MODE, C_MODE }, { STR_CALL_CALLER, C_CALLER },
+            { STR_CALL_NAME_MESSAGE, C_NAME }, { STR_CALL_TO, C_DST }, { STR_CALL_LEN, C_LEN },
         };
 
         for (unsigned i = 0; i < sizeof heads / sizeof heads[0]; i++) {
-            l = ui_text(pg.root, &ui_font_semi_12, UI_DIM, heads[i].name);
+            l = ui_text(pg.root, &ui_font_semi_12, UI_DIM, tr_id(heads[i].name));
             lv_obj_set_pos(l, heads[i].x, 48);
         }
         for (int r = 0; r < ROWS; r++) {
@@ -527,8 +528,8 @@ static void page_build(int detail)
         ui_softkeys_set(pg.keys, 1, "\xE2\x96\xBC", 0, false);    /* down */
         ui_softkeys_font(pg.keys, 0, &ui_font_bold_28);
         ui_softkeys_font(pg.keys, 1, &ui_font_bold_28);
-        ui_softkeys_set(pg.keys, 2, "DETAIL", 0, false);
-        ui_softkeys_set(pg.keys, 3, "CLEAR", 0, false);
+        ui_softkeys_set(pg.keys, 2, tr(STR_CALL_DETAIL), 0, false);
+        ui_softkeys_set(pg.keys, 3, tr(STR_CALL_CLEAR), 0, false);
         ui_softkeys_set(pg.keys, 4, "", 0, false);
         ui_softkeys_enable(pg.keys, 4, false);
         ui_softkeys_return(pg.keys, 5);       /* BACK */
@@ -568,7 +569,7 @@ static void list_update(void)
         pg.sel = n ? n - 1 : 0;
     if (pg.top > pg.sel)
         pg.top = pg.sel;
-    lv_snprintf(text, sizeof text, n ? "%d / %d" : "none", pg.sel + 1, n);
+    lv_snprintf(text, sizeof text, n ? "%d / %d" : tr(STR_CALL_NONE), pg.sel + 1, n);
     set(pg.count, text);
     for (int r = 0; r < ROWS; r++) {
         struct call_entry e;
@@ -595,7 +596,7 @@ static void list_update(void)
     {
         int armed = pg.clear_at && xTaskGetTickCount() - pg.clear_at < pdMS_TO_TICKS(CLEAR_MS);
 
-        ui_softkeys_set(pg.keys, 3, armed ? "CLEAR?" : "CLEAR", 0, armed);
+        ui_softkeys_set(pg.keys, 3, armed ? tr(STR_CALL_CLEAR_2) : tr(STR_CALL_CLEAR), 0, armed);
     }
 }
 
@@ -611,7 +612,7 @@ static void detail_update(void)
         return;
     }
     describe(&e, &d);
-    lv_snprintf(text, sizeof text, "RX HISTORY  %d / %d", pg.sel + 1, call_log_count());
+    lv_snprintf(text, sizeof text, tr(STR_CALL_RX_HISTORY_2), pg.sel + 1, call_log_count());
     set(pg.title, text);
     set(pg.caller, d.caller[0] ? d.caller : "?");
     set(pg.name, d.name);
@@ -625,30 +626,30 @@ static void detail_update(void)
     }
 #define ROW(key, ...) do { if (k < 7) { set(pg.k[k], key); \
         lv_snprintf(text, sizeof text, __VA_ARGS__); set(pg.v[k], text); k++; } } while (0)
-    ROW("Mode", "%s%s%s", mode_name(e.mode), d.extra[0] ? "   " : "", d.extra);
+    ROW(tr(STR_CALL_MODE_2), "%s%s%s", mode_name(e.mode), d.extra[0] ? "   " : "", d.extra);
     if (e.have_ids)
-        ROW("ID", "%lu", (unsigned long)e.src);
+        ROW(tr(STR_CALL_ID_2), "%lu", (unsigned long)e.src);
     if (e.mode == CALL_DSTAR) {
-        ROW("To", "%s", e.text[CALL_T_DST]);
+        ROW(tr(STR_CALL_TO_2), "%s", e.text[CALL_T_DST]);
         if (e.text[CALL_T_RPT1][0])
-            ROW("Via", "%s  %s", e.text[CALL_T_RPT1], e.text[CALL_T_RPT2]);
+            ROW(tr(STR_CALL_VIA), "%s  %s", e.text[CALL_T_RPT1], e.text[CALL_T_RPT2]);
         if (e.text[CALL_T_MSG][0])
-            ROW("Message", "%s", e.text[CALL_T_MSG]);
+            ROW(tr(STR_CALL_MESSAGE), "%s", e.text[CALL_T_MSG]);
     } else {
-        ROW("To", "%s%s", d.dst, !e.have_ids ? "" : e.flags & CALL_ALL ? "  (all)" :
-                                 e.flags & CALL_GROUP ? "  (group)" : "  (private)");
+        ROW(tr(STR_CALL_TO_2), "%s%s", d.dst, !e.have_ids ? "" : e.flags & CALL_ALL ? tr(STR_CALL_ALL_2) :
+                                 e.flags & CALL_GROUP ? tr(STR_CALL_GROUP) : tr(STR_CALL_PRIVATE));
     }
-    ROW("Freq", "%lu.%06lu MHz", (unsigned long)(e.hz / 1000000), (unsigned long)(e.hz % 1000000));
+    ROW(tr(STR_CALL_FREQ), "%lu.%06lu MHz", (unsigned long)(e.hz / 1000000), (unsigned long)(e.hz % 1000000));
     ago(t2, sizeof t2, &e);
     duration(text, sizeof text, e.len_s);
     {
         char len[16];
 
         lv_snprintf(len, sizeof len, "%s", text);
-        ROW("Time", "%s%s   lasted %s", t2, t2[0] == '-' || !lv_strcmp(t2, "now") ? "" : " ago", len);
+        ROW(tr(STR_CALL_TIME), tr(STR_CALL_LASTED), t2, t2[0] == '-' || !lv_strcmp(t2, "now") ? "" : tr(STR_CALL_AGO_2), len);
     }
     s_units(t2, sizeof t2, e.sig_db);
-    ROW("Signal", "%s", t2);
+    ROW(tr(STR_CALL_SIGNAL), "%s", t2);
 #undef ROW
     for (; k < 7; k++) {
         set(pg.k[k], "");

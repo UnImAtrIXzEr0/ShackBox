@@ -9,6 +9,7 @@
 #include "sat_ui.h"
 #include "theme.h"
 #include "sd_paths.h"
+#include "lang.h"
 
 #define SKY_X   4
 #define SKY_S   172                     /* the plot's box */
@@ -180,7 +181,7 @@ static lv_obj_t *text(lv_obj_t *parent, int x, int y, int w, const lv_font_t *f,
 }
 
 static const int col_x[COLS] = { 4, 94, 140, 174 }, col_w[COLS] = { 88, 44, 32, 44 };
-static const char *const col_head[COLS] = { "SAT", "AOS", "MAX", "IN" };
+static const uint16_t col_head[COLS] = { STR_SAT_SAT, STR_SAT_AOS, STR_SAT_MAX, STR_SAT_IN };
 
 void sat_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
@@ -206,7 +207,7 @@ void sat_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     /* the passes */
     for (int c = 0; c < COLS; c++) {
         u.head[c] = text(root, LIST_X + col_x[c], top + 1, col_w[c], &ui_font_semi_12, UI_DIM);
-        lv_label_set_text(u.head[c], col_head[c]);
+        lv_label_set_text(u.head[c], tr_id(col_head[c]));
     }
     y = top + 16;
     for (int i = 0; i < SAT_ROWS; i++) {
@@ -227,7 +228,7 @@ void sat_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     /* TRACK, and the return key */
     u.track = key(DIG_UI_KEYS_X, top + 4, DIG_UI_KEY_W, 40, on_track, 0);
-    u.track_lbl = ui_text(u.track, &ui_font_bold_16, UI_FG, "TRACK");
+    u.track_lbl = ui_text(u.track, &ui_font_bold_16, UI_FG, tr(STR_SAT_TRACK));
     lv_obj_center(u.track_lbl);
     ui_return_icon(key(LV_HOR_RES - 6 - UI_POPUP_RETURN_W + 30, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
                        UI_POPUP_RETURN_W - 30, UI_POPUP_RETURN_H, on_return, 0));
@@ -256,7 +257,7 @@ static void until(char *t, int size, int64_t ms, int64_t now)
     int32_t m = (int32_t)((ms - now + 59999) / 60000);
 
     if (m <= 0)
-        lv_snprintf(t, size, "now");
+        lv_snprintf(t, size, tr(STR_SAT_NOW));
     else if (m < 60)
         lv_snprintf(t, size, "%dm", (int)m);
     else
@@ -274,13 +275,13 @@ static const char *state_text(int st)
 {
     switch (st) {
     case SAT_ST_READING: return "Reading SAT\\TLE.TXT";
-    case SAT_ST_NOCARD:  return "No SD card";
+    case SAT_ST_NOCARD:  return tr(STR_SAT_NO_SD_CARD);
     case SAT_ST_NOFILE:  return "No " SDP_IN_OLD(SDP_SAT_DIR "\\" SDP_SAT_TLE) " on the card";
     case SAT_ST_TOOBIG:  return "TLE.TXT or SATS.TXT too long (48 kB / 8 kB) or not read";
     case SAT_ST_NOSATS:  return "No usable element sets in TLE.TXT (or none listed in SATS.TXT)";
-    case SAT_ST_NOMEM:   return "Not enough memory: close the page, try again";
-    case SAT_ST_NOTIME:  return "No UTC yet: passes need the GPS's time";
-    case SAT_ST_NOPLACE: return "No GPS fix and no grid in SET > My Station";
+    case SAT_ST_NOMEM:   return tr(STR_SAT_NOT_ENOUGH_MEMORY_CLOSE);
+    case SAT_ST_NOTIME:  return tr(STR_SAT_NO_UTC_YET_PASSES);
+    case SAT_ST_NOPLACE: return tr(STR_SAT_NO_GPS_FIX_AND);
     default:             return "";
     }
 }
@@ -308,7 +309,7 @@ void sat_ui_update(void)
         lv_label_set_text(u.cell[i][0], r->name);
         lv_obj_set_style_text_color(u.cell[i][0], ui_c(r->age >= SAT_AGE_STALE ? UI_DIM : UI_FG), 0);
         if (r->up) {
-            lv_label_set_text(u.cell[i][1], "UP");
+            lv_label_set_text(u.cell[i][1], tr(STR_SAT_UP));
             lv_obj_set_style_text_color(u.cell[i][1], ui_c(UI_GREEN), 0);
         } else {
             hhmm(t, sizeof t, r->aos_ms);
@@ -332,20 +333,20 @@ void sat_ui_update(void)
             lv_label_set_text(u.sel_name, r->name);
             hhmm(a, sizeof a, r->aos_ms);
             hhmm(b, sizeof b, r->los_ms);
-            lv_snprintf(t, sizeof t, "AOS %s %d\xC2\xB0  LOS %s %d\xC2\xB0", a, (int)r->aos_az, b, (int)r->los_az);
+            lv_snprintf(t, sizeof t, tr(STR_SAT_AOS_LOS), a, (int)r->aos_az, b, (int)r->los_az);
             lv_label_set_text(u.sel_pass, t);
         } else {
             lv_label_set_text(u.sel_name, "");
             lv_label_set_text(u.sel_pass, s.state == SAT_ST_OK && s.n_rows == 0 && s.searched >= s.loaded
-                                              ? "No pass in the next 24 hours" : "");
+                                              ? tr(STR_SAT_NO_PASS_IN_THE) : "");
         }
         if (s.state == SAT_ST_OK && s.have_now) {
             int el = s.el_cdeg, az = s.az_cdeg;
 
-            lv_snprintf(t, sizeof t, "Az %d.%d\xC2\xB0  El %s%d.%d\xC2\xB0", az / 100, az % 100 / 10,
+            lv_snprintf(t, sizeof t, tr(STR_SAT_AZ_EL), az / 100, az % 100 / 10,
                         el < 0 ? "-" : "", (el < 0 ? -el : el) / 100, (el < 0 ? -el : el) % 100 / 10);
             lv_label_set_text(u.info[0], t);
-            lv_snprintf(t, sizeof t, "%d km   %s%d.%02d km/s", (int)s.range_km, s.rate_m_s < 0 ? "-" : "+",
+            lv_snprintf(t, sizeof t, tr(STR_SAT_KM_KM_S), (int)s.range_km, s.rate_m_s < 0 ? "-" : "+",
                         (int)((s.rate_m_s < 0 ? -s.rate_m_s : s.rate_m_s) / 1000),
                         (int)((s.rate_m_s < 0 ? -s.rate_m_s : s.rate_m_s) % 1000 / 10));
             lv_label_set_text(u.info[1], t);
@@ -353,10 +354,10 @@ void sat_ui_update(void)
                 int32_t dop = (int32_t)(s.heard_hz - r->down_hz);
 
                 freq(f, sizeof f, s.heard_hz);
-                lv_snprintf(t, sizeof t, "RX %s %s", f, sat_list_mode_name(r->mode));
+                lv_snprintf(t, sizeof t, tr(STR_SAT_RX), f, sat_list_mode_name(r->mode));
                 lv_label_set_text(u.info[2], t);
                 freq(f, sizeof f, r->down_hz);
-                lv_snprintf(t, sizeof t, "down %s  Doppler %+d Hz", f, (int)dop);
+                lv_snprintf(t, sizeof t, tr(STR_SAT_DOWN_DOPPLER_HZ), f, (int)dop);
                 lv_label_set_text(u.info[3], t);
             } else {
                 lv_label_set_text(u.info[2], "");
@@ -373,13 +374,13 @@ void sat_ui_update(void)
 
         if (s.state == SAT_ST_OK && !n[0] && s.track && s.tuning && s.tuned_hz) {
             freq(f, sizeof f, s.tuned_hz);
-            lv_snprintf(t, sizeof t, "TRACK: receiver set to %s", f);
+            lv_snprintf(t, sizeof t, tr(STR_SAT_TRACK_RECEIVER_SET_TO), f);
             n = t;
         }
         if (s.state == SAT_ST_OK && !n[0] && s.from_grid)
-            n = "Place from the grid (no GPS fix): times approximate";
+            n = tr(STR_SAT_PLACE_FROM_THE_GRID);
         if (s.state == SAT_ST_OK && !n[0] && s.searched < s.loaded) {
-            lv_snprintf(t, sizeof t, "Searching %d of %d", s.searched, s.loaded);
+            lv_snprintf(t, sizeof t, tr(STR_SAT_SEARCHING_OF), s.searched, s.loaded);
             n = t;
         }
         lv_label_set_text(u.note, n);

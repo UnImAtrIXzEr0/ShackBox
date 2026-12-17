@@ -8,6 +8,7 @@
 #include "settings.h"
 #include "theme.h"
 #include "tone_ui.h"
+#include "lang.h"
 
 #define LBL_X   14
 #define VAL_X   150
@@ -16,11 +17,11 @@
 #define GREY_H  24
 
 /* stock's other items, and why they are not here */
-static const char *const not_yet[][2] = {
-    { "RX Bass/Treble", "not yet: no EQ in the audio path" },
-    { "AM/FM HPF/LPF", "not yet: SSB only" },
-    { "TX Bass/Treble", "not yet: TX not bench-checked" },
-    { "TX Bandwidth", "not yet: TX not bench-checked" },
+static const uint16_t not_yet[][2] = {
+    { STR_TONE_RX_BASS_TREBLE, STR_TONE_NOT_YET_NO_EQ },
+    { STR_TONE_AM_FM_HPF_LPF, STR_TONE_NOT_YET_SSB_ONLY },
+    { STR_TONE_TX_BASS_TREBLE, STR_TONE_NOT_YET_TX_NOT },
+    { STR_TONE_TX_BANDWIDTH, STR_TONE_NOT_YET_TX_NOT },
 };
 
 enum { K_HPF_DOWN, K_HPF_UP, K_LPF_DOWN, K_LPF_UP };
@@ -51,7 +52,7 @@ static void on_step(lv_event_t *e)
     else
         lpf = passband_lpf_step(lpf, hpf, k == K_LPF_UP ? 1 : -1);
     if (hpf == radio_ssb_hpf && lpf == radio_ssb_lpf) {
-        menu_ui_note(k == K_HPF_DOWN || k == K_HPF_UP ? "HPF: at its limit" : "LPF: at its limit");
+        menu_ui_note(k == K_HPF_DOWN || k == K_HPF_UP ? tr(STR_TONE_HPF_AT_ITS_LIMIT) : tr(STR_TONE_LPF_AT_ITS_LIMIT));
         return;
     }
     radio_ssb_hpf = hpf;
@@ -104,17 +105,17 @@ void tone_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     t.hpf_shown = t.lpf_shown = t.mode_shown = -1;
     t.word_shown = 0xFFFFFFFFu;
 
-    t.hpf = stepper(y, "SSB RX HPF", K_HPF_DOWN, K_HPF_UP);
+    t.hpf = stepper(y, tr(STR_TONE_SSB_RX_HPF), K_HPF_DOWN, K_HPF_UP);
     y += ROW_H;
-    t.lpf = stepper(y, "SSB RX LPF", K_LPF_DOWN, K_LPF_UP);
+    t.lpf = stepper(y, tr(STR_TONE_SSB_RX_LPF), K_LPF_DOWN, K_LPF_UP);
     y += ROW_H;
-    label(y, "Passband now", UI_DIM);
+    label(y, tr(STR_TONE_PASSBAND_NOW), UI_DIM);
     t.now = ui_text(root, &ui_font_semi_14, UI_FG, "");
     lv_obj_set_pos(t.now, VAL_X, y + 6);
     y += 28;
     for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += GREY_H) {
-        label(y, not_yet[i][0], UI_FAINT);
-        lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_FAINT, not_yet[i][1]), VAL_X, y + 6);
+        label(y, tr_id(not_yet[i][0]), UI_FAINT);
+        lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_FAINT, tr_id(not_yet[i][1])), VAL_X, y + 6);
     }
     ui_return_icon(key(LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
                        UI_POPUP_RETURN_W, UI_POPUP_RETURN_H, on_return, 0, 0));
@@ -128,7 +129,7 @@ static void show_hz(lv_obj_t *l, int hz)
     if (hz)
         format(s, sizeof s, "%d Hz", hz);
     else
-        format(s, sizeof s, "OFF");
+        format(s, sizeof s, tr(STR_TONE_OFF));
     lv_label_set_text(l, s);
 }
 
@@ -156,8 +157,8 @@ void tone_ui_update(void)
         if (!radio.rx || !passband_edges(w, &lo, &hi))
             format(s, sizeof s, "--");
         else
-            format(s, sizeof s, "%s%d .. %d Hz%s", ssb ? (mode == RADIO_LSB ? "LSB: " : "USB: ") : "",
-                   lo, hi, ssb ? "" : " (not SSB)");
+            format(s, sizeof s, "%s%d .. %d Hz%s", ssb ? (mode == RADIO_LSB ? tr(STR_TONE_LSB) : tr(STR_TONE_USB)) : "",
+                   lo, hi, ssb ? "" : tr(STR_TONE_NOT_SSB));
         lv_label_set_text(t.now, s);
     }
 }

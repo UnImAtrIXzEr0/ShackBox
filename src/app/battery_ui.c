@@ -10,6 +10,7 @@
 #include "settings.h"
 #include "theme.h"
 #include "battery_ui.h"
+#include "lang.h"
 
 #define LBL_X   14
 #define VAL_X   180                     /* "Charging (Power ON)" is long */
@@ -98,15 +99,15 @@ void battery_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     b.exit = exit;
     ky = b.h - KEY_H - 4;
 
-    row(0, "Charging (Power ON)");
-    b.k_off = key(root, VAL_X, top + 6, 64, 26, K_OFF, "OFF");
-    b.k_on = key(root, VAL_X + 68, top + 6, 64, 26, K_ON, "ON");
-    b.state = row(1, "State");
-    b.batt = row(2, "Battery");
-    b.charge = row(3, "Charge");
-    b.dis = row(4, "Discharge");
-    b.src = row(5, "Source");
-    b.kind = row(6, "Source Kind");
+    row(0, tr(STR_BATT_CHARGING_POWER_ON));
+    b.k_off = key(root, VAL_X, top + 6, 64, 26, K_OFF, tr(STR_BATT_OFF));
+    b.k_on = key(root, VAL_X + 68, top + 6, 64, 26, K_ON, tr(STR_BATT_ON));
+    b.state = row(1, tr(STR_BATT_STATE));
+    b.batt = row(2, tr(STR_BATT_BATTERY));
+    b.charge = row(3, tr(STR_BATT_CHARGE));
+    b.dis = row(4, tr(STR_BATT_DISCHARGE));
+    b.src = row(5, tr(STR_BATT_SOURCE));
+    b.kind = row(6, tr(STR_BATT_SOURCE_KIND));
     ui_return_icon(key(root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, ky, UI_POPUP_RETURN_W, KEY_H,
                        K_RETURN, ""));
     b.on_shown = -1;
@@ -122,8 +123,8 @@ void battery_ui_closed(void)
 void battery_ui_update(void)
 {
     /* the source's kind (charger.c: from the USB charger detector) */
-    static const char *const kinds[] = {
-        "Unknown", "USB port", "1 A charger", "1.5 A charger", "2 A charger", "2.8 A source",
+    static const uint16_t kinds[] = {
+        STR_BATT_UNKNOWN, STR_BATT_USB_PORT, STR_BATT_1_A_CHARGER, STR_BATT_1_5_A_CHARGER, STR_BATT_2_A_CHARGER, STR_BATT_2_8_A_SOURCE,
     };
     const struct charger_state *c = &charger;
     const char *state;
@@ -141,17 +142,17 @@ void battery_ui_update(void)
     }
 
     if (!c->ok)
-        state = "The charger does not answer", colour = UI_RED;
+        state = tr(STR_BATT_THE_CHARGER_DOES_NOT), colour = UI_RED;
     else if (!c->source)
-        state = "On battery: no source", colour = UI_DIM;
+        state = tr(STR_BATT_ON_BATTERY_NO_SOURCE), colour = UI_DIM;
     else if (!c->enabled)
-        state = "Not charging: OFF", colour = UI_DIM;
+        state = tr(STR_BATT_NOT_CHARGING_OFF), colour = UI_DIM;
     else if (c->status & CHARGER_FAST)
-        state = "Charging (fast)", colour = UI_GREEN;
+        state = tr(STR_BATT_CHARGING_FAST), colour = UI_GREEN;
     else if (c->status & CHARGER_PRE)
-        state = "Charging (pre-charge)", colour = UI_GREEN;
+        state = tr(STR_BATT_CHARGING_PRE_CHARGE), colour = UI_GREEN;
     else
-        state = "Not charging: full, or waiting", colour = UI_AMBER;
+        state = tr(STR_BATT_NOT_CHARGING_FULL_OR), colour = UI_AMBER;
     lv_label_set_text(b.state, state);
     lv_obj_set_style_text_color(b.state, ui_c(colour), 0);
 
@@ -160,7 +161,7 @@ void battery_ui_update(void)
     lv_label_set_text(b.batt, c->ok || radio_vd_mv > 0 ? v : "-");
 
     if (c->ok && c->charge_ma)
-        format(t, sizeof t, "%d mA  (set %d mA)", c->ichg_ma, c->charge_ma);
+        format(t, sizeof t, tr(STR_BATT_MA_SET_MA), c->ichg_ma, c->charge_ma);
     else
         format(t, sizeof t, c->ok ? "%d mA" : "-", c->ichg_ma);
     lv_label_set_text(b.charge, t);
@@ -170,13 +171,13 @@ void battery_ui_update(void)
     if (c->ok && c->source) {
         /* at its limit (the input's voltage or current held down): amber */
         format(t, sizeof t, "%d.%d V  %d mA%s", c->vbus_mv / 1000, c->vbus_mv % 1000 / 100,
-               c->iin_ma, c->status & CHARGER_LIMITED ? "  (at its limit)" : "");
+               c->iin_ma, c->status & CHARGER_LIMITED ? tr(STR_BATT_AT_ITS_LIMIT) : "");
         lv_label_set_text(b.src, t);
         lv_obj_set_style_text_color(b.src, ui_c(c->status & CHARGER_LIMITED ? UI_AMBER : UI_FG), 0);
-        format(t, sizeof t, "%s (%d mA)", kinds[c->type], c->input_ma);   /* the input limit */
+        format(t, sizeof t, "%s (%d mA)", tr_id(kinds[c->type]), c->input_ma);   /* the input limit */
         lv_label_set_text(b.kind, t);
     } else {
-        lv_label_set_text(b.src, c->ok ? "none" : "-");
+        lv_label_set_text(b.src, c->ok ? tr(STR_BATT_NONE) : "-");
         lv_obj_set_style_text_color(b.src, ui_c(UI_DIM), 0);
         lv_label_set_text(b.kind, "-");
     }

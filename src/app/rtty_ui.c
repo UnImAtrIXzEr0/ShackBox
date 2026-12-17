@@ -6,6 +6,7 @@
 #include "heap_room.h"
 #include "rtty_ui.h"
 #include "theme.h"
+#include "lang.h"
 
 #define SPAN_HZ  3000                   /* across the waterfall */
 #define STEP_HZ  10                     /* a MULTI step */
@@ -91,11 +92,11 @@ void rtty_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_add_event_cb(r.p.wf, on_wf, LV_EVENT_CLICKED, 0);
     r.space_line = dig_page_line(&r.p, UI_CYAN);
     r.mark_line = dig_page_line(&r.p, UI_AMBER);
-    dig_page_key(&r.p, top + 2, KEY_H, on_shift, "SHIFT", &r.shift_val);
-    dig_page_key(&r.p, top + 2 + KEY_DY, KEY_H, on_baud, "BAUD", &r.baud_val);
-    dig_page_key(&r.p, top + 2 + 2 * KEY_DY, KEY_H, on_rev, "REV", &r.rev_val);
-    dig_page_key(&r.p, top + 2 + 3 * KEY_DY, KEY_H, on_uos, "UOS", &r.uos_val);
-    dig_page_key(&r.p, top + 2 + 4 * KEY_DY, KEY_H, on_clear, "CLEAR", 0);
+    dig_page_key(&r.p, top + 2, KEY_H, on_shift, tr(STR_RTTY_SHIFT), &r.shift_val);
+    dig_page_key(&r.p, top + 2 + KEY_DY, KEY_H, on_baud, tr(STR_RTTY_BAUD), &r.baud_val);
+    dig_page_key(&r.p, top + 2 + 2 * KEY_DY, KEY_H, on_rev, tr(STR_RTTY_REV), &r.rev_val);
+    dig_page_key(&r.p, top + 2 + 3 * KEY_DY, KEY_H, on_uos, tr(STR_RTTY_UOS), &r.uos_val);
+    dig_page_key(&r.p, top + 2 + 4 * KEY_DY, KEY_H, on_clear, tr(STR_RTTY_CLEAR), 0);
     dig_page_return(&r.p, top + 190);
     r.mark_shown = r.space_shown = r.keys_shown = r.sig_shown = -1;
     start();
@@ -103,7 +104,7 @@ void rtty_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
 static void on_off(lv_obj_t *l, int on)
 {
-    lv_label_set_text(l, on ? "ON" : "OFF");
+    lv_label_set_text(l, on ? tr(STR_RTTY_ON) : tr(STR_RTTY_OFF));
     lv_obj_set_style_text_color(l, ui_c(on ? UI_CYAN : UI_DIM), 0);
 }
 
@@ -136,8 +137,8 @@ void rtty_ui_update(void)
         on_off(r.uos_val, usos);
     }
     sig = s.mode == DIG_RTTY && s.signal;
-    lv_snprintf(t, sizeof t, "%s Bd    mark %d Hz    space %d Hz    %s", dig_baud_name[baud_i], mark,
-                space, sig ? "SIGNAL" : "");
+    lv_snprintf(t, sizeof t, tr(STR_RTTY_BD_MARK_HZ_SPACE), dig_baud_name[baud_i], mark,
+                space, sig ? tr(STR_RTTY_SIGNAL) : "");
     dig_page_set(r.p.info, r.p.info_shown, t);
     if (sig != r.sig_shown) {
         r.sig_shown = sig;
@@ -149,13 +150,13 @@ void rtty_ui_update(void)
     else if (s.no_mem)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
     else if (s.mode != DIG_RTTY)
-        lv_snprintf(t, sizeof t, "Starting the decoder");
+        lv_snprintf(t, sizeof t, tr(STR_RTTY_STARTING_THE_DECODER));
     else if (s.bad)
-        lv_snprintf(t, sizeof t, "The decoder refused these tones: move the mark");
+        lv_snprintf(t, sizeof t, tr(STR_RTTY_THE_DECODER_REFUSED_THESE));
     else if (!s.signal)
-        lv_snprintf(t, sizeof t, "No tone pair: touch the mark on the waterfall, or MULTI");
+        lv_snprintf(t, sizeof t, tr(STR_RTTY_NO_TONE_PAIR_TOUCH));
     else
-        lv_snprintf(t, sizeof t, "Tones heard. No text? Try REV, another shift or baud");
+        lv_snprintf(t, sizeof t, tr(STR_RTTY_TONES_HEARD_NO_TEXT));
     dig_page_set(r.p.status, r.p.status_shown, t);
 }
 

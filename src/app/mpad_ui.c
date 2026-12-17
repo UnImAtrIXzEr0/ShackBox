@@ -8,6 +8,7 @@
 #include "popup.h"
 #include "radio.h"
 #include "theme.h"
+#include "lang.h"
 
 #define COLS      2
 #define ROWS      (MPAD_N / COLS)
@@ -39,11 +40,11 @@ static void on_memo(lv_event_t *e)
 
     p.clear_armed = 0;
     if (!mpad_get(i, &m)) {
-        menu_ui_note("MPAD: empty (WRITE fills it)");
+        menu_ui_note(tr(STR_MPAD_MPAD_EMPTY_WRITE_FILLS));
         return;
     }
     if (!radio_can_tune(m.hz) || !radio_mode_ok(m.mode, m.hz)) {
-        lv_snprintf(t, sizeof t, "MPAD %d: can't tune", i + 1);
+        lv_snprintf(t, sizeof t, tr(STR_MPAD_MPAD_CAN_T_TUNE), i + 1);
         menu_ui_note(t);
         return;
     }
@@ -61,17 +62,17 @@ static void on_write(lv_event_t *e)
     (void)e;
     p.clear_armed = 0;
     if (!hz) {
-        menu_ui_note("WRITE: no frequency yet");
+        menu_ui_note(tr(STR_MPAD_WRITE_NO_FREQUENCY_YET));
         return;
     }
-    menu_ui_note(mpad_write(hz, mode) ? "MPAD written" : "MPAD: the newest already");
+    menu_ui_note(mpad_write(hz, mode) ? tr(STR_MPAD_MPAD_WRITTEN) : tr(STR_MPAD_MPAD_THE_NEWEST_ALREADY));
 }
 
 static void on_clear(lv_event_t *e)
 {
     (void)e;
     if (!mpad_count()) {
-        menu_ui_note("MPAD: nothing to clear");
+        menu_ui_note(tr(STR_MPAD_MPAD_NOTHING_TO_CLEAR));
         return;
     }
     if (!p.clear_armed) {
@@ -129,9 +130,9 @@ void mpad_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(voi
     lv_obj_align(p.count_text, LV_ALIGN_TOP_LEFT, 8, top + ROWS * rh + 4);
 
     k = key(top + 4, 44, on_write);
-    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, "WRITE"));
+    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_MPAD_WRITE)));
     k = key(top + 56, 44, on_clear);
-    p.clear_text = ui_text(k, &ui_font_bold_16, UI_FG, "CLEAR");
+    p.clear_text = ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_MPAD_CLEAR));
     lv_obj_center(p.clear_text);
     ui_return_icon(key(h - UI_POPUP_RETURN_H - 6 + top, UI_POPUP_RETURN_H, on_return));
 }
@@ -146,7 +147,7 @@ void mpad_ui_update(void)
     if (p.clear_armed && xTaskGetTickCount() - p.clear_armed > pdMS_TO_TICKS(CLEAR_MS))
         p.clear_armed = 0;
     armed = p.clear_armed != 0;
-    lv_label_set_text(p.clear_text, armed ? "SURE?" : "CLEAR");
+    lv_label_set_text(p.clear_text, armed ? tr(STR_MPAD_SURE) : tr(STR_MPAD_CLEAR));
     lv_obj_set_style_text_color(p.clear_text, ui_c(armed ? UI_RED : UI_FG), 0);
     if (p.seq_shown == mpad_seq())
         return;
@@ -169,7 +170,7 @@ void mpad_ui_update(void)
         lv_obj_set_style_text_color(p.freq[i], ui_c(used ? UI_FG : UI_FAINT), 0);
         ui_tile_style(p.cell[i], used ? UI_TILE_NORMAL : UI_TILE_OFF);
     }
-    lv_snprintf(t, sizeof t, "%d of %d, newest first; a touch tunes to it", n, MPAD_N);
+    lv_snprintf(t, sizeof t, tr(STR_MPAD_OF_NEWEST_FIRST_A), n, MPAD_N);
     lv_label_set_text(p.count_text, t);
 }
 

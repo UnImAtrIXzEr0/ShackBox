@@ -3,6 +3,7 @@
 #include "band_popup.h"
 #include "popup.h"
 #include "theme.h"
+#include "lang.h"
 
 #define X 8
 #define Y 4
@@ -33,7 +34,7 @@ static void on_tile(lv_event_t *e)
 void ui_band_popup_open(const struct ui_band_item *items, int current, const char *where,
                         void (*chosen)(int key))
 {
-    lv_obj_t *card = ui_popup_open(X, Y, W, H, "BAND", 0);
+    lv_obj_t *card = ui_popup_open(X, Y, W, H, tr(STR_BANDPOP_BAND), 0);
     lv_obj_t *l;
 
     chosen_cb = chosen;

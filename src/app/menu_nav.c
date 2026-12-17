@@ -3,32 +3,33 @@
 #include "input.h"
 #include "keys.h"
 #include "menu_nav.h"
+#include "lang.h"
 
-const char *const menu_set_groups[MENU_SET_N] = {
-    "Tone Control/TBW", "Function", "My Station", "DV Set", "DV Repeater Monitor Set",
-    "QSO/RX Log", "Connectors", "Display", "Time Set", "Bluetooth Set", "WLAN Set", "SD Card", "Others",
-    "Battery",                          /* not stock's: charging while on, what the charger measures */
-    "DV Modes",                         /* not stock's: DMR, YSF, P25, NXDN, M17 (P_DVM) */
+const uint16_t menu_set_groups[MENU_SET_N] = {
+    STR_NAV_SET_TONE_CONTROL_TBW, STR_NAV_SET_FUNCTION, STR_NAV_SET_MY_STATION, STR_NAV_SET_DV_SET, STR_NAV_SET_DV_REPEATER_MONITOR_SET,
+    STR_NAV_SET_QSO_RX_LOG, STR_NAV_SET_CONNECTORS, STR_NAV_SET_DISPLAY, STR_NAV_SET_TIME_SET, STR_NAV_SET_BLUETOOTH_SET, STR_NAV_SET_WLAN_SET, STR_NAV_SET_SD_CARD, STR_NAV_SET_OTHERS,
+    STR_NAV_SET_BATTERY,                          /* not stock's: charging while on, what the charger measures */
+    STR_NAV_SET_DV_MODES,                         /* not stock's: DMR, YSF, P25, NXDN, M17 (P_DVM) */
     /* not stock's: upstream's "My Station" (the DV modes' call sign and
      * IDs, P_MYST); stock's "My Station" above is ours (P_STATION) */
-    "DV My Station",
+    STR_NAV_SET_DV_MY_STATION,
 };
 
 const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
-    { "FT8", "receive; send locked", P_FT8 },
-    { "CW", "decoder", P_CW },
-    { "RTTY", "decoder", P_RTTY },
-    { "PSK", "PSK31/PSK63 receive", P_PSK },
-    { "WSPR", "receive, 2 min slots", P_WSPR },
-    { "APRS", "receive, 144.390", P_APRS },
-    { "BBS", "monitor, mail; TX locked", P_BBS },
-    { "HELL", "Feld Hell receive", P_HELL },
-    { "SSTV", "Martin receive; send locked", P_SSTV },
-    { "HOME", "DTMF to Wi-Fi; receive only", P_HOME },
-    { "CLOCK", "world map, gray line, heard", P_WORLD },
-    { "DMM", "multimeter via Wi-Fi bridge", P_DMM },
-    { "NAVTEX", "518 / 490 / 4209.5 kHz receive", P_NAVTEX },
-    { "SAT", "passes, sky plot, Doppler; RX only", P_SAT },
+    { STR_NAV_DIGI_FT8, STR_NAV_DIGI_FT8_RECEIVE_SEND_LOCKED, P_FT8 },
+    { STR_NAV_DIGI_CW, STR_NAV_DIGI_CW_DECODER, P_CW },
+    { STR_NAV_DIGI_RTTY, STR_NAV_DIGI_RTTY_DECODER, P_RTTY },
+    { STR_NAV_DIGI_PSK, STR_NAV_DIGI_PSK_PSK31_PSK63_RECEIVE, P_PSK },
+    { STR_NAV_DIGI_WSPR, STR_NAV_DIGI_WSPR_RECEIVE_2_MIN_SLOTS, P_WSPR },
+    { STR_NAV_DIGI_APRS, STR_NAV_DIGI_APRS_RECEIVE_144_390, P_APRS },
+    { STR_NAV_DIGI_BBS, STR_NAV_DIGI_BBS_MONITOR_MAIL_TX_LOCKE, P_BBS },
+    { STR_NAV_DIGI_HELL, STR_NAV_DIGI_HELL_FELD_HELL_RECEIVE, P_HELL },
+    { STR_NAV_DIGI_SSTV, STR_NAV_DIGI_SSTV_MARTIN_RECEIVE_SEND, P_SSTV },
+    { STR_NAV_DIGI_HOME, STR_NAV_DIGI_HOME_DTMF_TO_WI_FI, P_HOME },
+    { STR_NAV_DIGI_CLOCK, STR_NAV_DIGI_CLOCK_WORLD_MAP_GRAY_LINE, P_WORLD },
+    { STR_NAV_DIGI_DMM, STR_NAV_DIGI_DMM_MULTIMETER_VIA_WI_FI, P_DMM },
+    { STR_NAV_DIGI_NAVTEX, STR_NAV_DIGI_NAVTEX_518_490_4209_5, P_NAVTEX },
+    { STR_NAV_DIGI_SAT, STR_NAV_DIGI_SAT_PASSES_SKY_PLOT_DOPPL, P_SAT },
 };
 
 /* SET's groups and what each opens */
@@ -100,23 +101,23 @@ int menu_nav_region(int jp, int j_radio, int may_us, const char **value, int *to
 {
     *note = 0;
     if (j_radio) {
-        *value = "Japan (locked)";
+        *value = tr(STR_NAV_REGION_JAPAN_LOCKED);
         *touch = MENU_REGION_NOTE;
-        *note = "TX Band Plan: locked\na J radio keeps Japan's";
+        *note = tr(STR_NAV_REGION_TX_BAND_PLAN_LOCKED);
         return 1;
     }
     if (!jp) {
-        *value = "US";
+        *value = tr(STR_NAV_REGION_US);
         *touch = MENU_REGION_TO_JP;     /* narrowing: from anywhere */
         return 0;
     }
-    *value = "Japan";
+    *value = tr(STR_NAV_REGION_JAPAN);
     if (may_us) {
         *touch = MENU_REGION_TO_US;
         return 0;
     }
     *touch = MENU_REGION_NOTE;          /* widening: as tx_guard says */
-    *note = "US: from the USB console\nonly: tx region us";
+    *note = tr(STR_NAV_REGION_US_FROM_THE_USB);
     return 0;
 }
 

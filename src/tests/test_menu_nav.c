@@ -117,16 +117,16 @@ static void names(void)
         CHECK(strcmp(menu_nav_name((enum page)p), "?") != 0);
         CHECK(strchr(menu_nav_name((enum page)p), ' ') != menu_nav_name((enum page)p));
     }
-    CHECK_STR(menu_set_groups[SET_BT], "Bluetooth Set");
-    CHECK_STR(menu_set_groups[SET_MYST], "DV My Station");
-    CHECK_STR(menu_digi_modes[3].name, "PSK");
-    CHECK_STR(menu_digi_modes[10].name, "CLOCK");
-    CHECK_STR(menu_digi_modes[11].name, "DMM");
+    CHECK_STR(tr_id(menu_set_groups[SET_BT]), "Bluetooth Set");
+    CHECK_STR(tr_id(menu_set_groups[SET_MYST]), "DV My Station");
+    CHECK_STR(tr_id(menu_digi_modes[3].name), "PSK");
+    CHECK_STR(tr_id(menu_digi_modes[10].name), "CLOCK");
+    CHECK_STR(tr_id(menu_digi_modes[11].name), "DMM");
     CHECK_STR(menu_nav_name(P_PSK), "PSK");
     CHECK_STR(menu_nav_name(P_DMM), "DMM");
-    CHECK_STR(menu_digi_modes[12].name, "NAVTEX");
+    CHECK_STR(tr_id(menu_digi_modes[12].name), "NAVTEX");
     CHECK_STR(menu_nav_name(P_NAVTEX), "NAVTEX");
-    CHECK_STR(menu_digi_modes[13].name, "SAT");
+    CHECK_STR(tr_id(menu_digi_modes[13].name), "SAT");
     CHECK_STR(menu_nav_name(P_SAT), "SAT");
 }
 

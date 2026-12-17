@@ -5,6 +5,7 @@
  * state change only invalidates it. */
 #include "status_bar.h"
 #include "theme.h"
+#include "lang.h"
 
 enum icon { I_GPS, I_WIFI, I_BT, I_USB, I_SD, I_COUNT };
 
@@ -175,11 +176,11 @@ lv_obj_t *ui_status_bar_create(lv_obj_t *parent)
     lv_obj_set_style_radius(b->tx, 2, 0);
     lv_obj_set_style_border_width(b->tx, 2, 0);
     lv_obj_set_style_border_color(b->tx, ui_c(UI_RED), 0);
-    lv_obj_center(ui_text(b->tx, &ui_font_bold_16, UI_RED, "TX"));
+    lv_obj_center(ui_text(b->tx, &ui_font_bold_16, UI_RED, tr(STR_STATUS_TX)));
     lv_obj_add_flag(b->tx, LV_OBJ_FLAG_HIDDEN);
     b->volts = ui_text(o, &ui_font_semi_14, UI_GREEN, "--.-V");
     lv_obj_set_pos(b->volts, 40, 2);
-    b->fpga = ui_text(o, &ui_font_semi_14, UI_AMBER, "TEST FPGA");      /* after the BT icon */
+    b->fpga = ui_text(o, &ui_font_semi_14, UI_AMBER, tr(STR_STATUS_TEST_FPGA));      /* after the BT icon */
     lv_obj_set_pos(b->fpga, 264, 2);
     lv_obj_add_flag(b->fpga, LV_OBJ_FLAG_HIDDEN);
     b->clock = ui_text(o, &ui_font_bold_16, UI_FG, "--:--");

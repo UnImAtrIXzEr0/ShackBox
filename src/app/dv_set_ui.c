@@ -9,6 +9,7 @@
 #include "popup.h"
 #include "settings.h"
 #include "theme.h"
+#include "lang.h"
 
 #define LBL_X   14
 #define VAL_X   150
@@ -16,11 +17,11 @@
 #define KEY_H   26
 
 /* stock's items with nothing behind them yet, and why */
-static const char *const not_yet[][2] = {
-    { "Standby Beep", "not yet (no beep sound is made)" },
-    { "RX>CS Speed", "not yet (no RX>CS list here)" },
-    { "DV Auto Detect", "not yet (FM is not told apart in DV)" },
-    { "DV Fast Data", "not yet (voice frames only)" },
+static const uint16_t not_yet[][2] = {
+    { STR_DVSET_STANDBY_BEEP, STR_DVSET_NOT_YET_NO_BEEP },
+    { STR_DVSET_RX_CS_SPEED, STR_DVSET_NOT_YET_NO_RX },
+    { STR_DVSET_DV_AUTO_DETECT, STR_DVSET_NOT_YET_FM_IS },
+    { STR_DVSET_DV_FAST_DATA, STR_DVSET_NOT_YET_VOICE_FRAMES },
 };
 
 static struct {
@@ -67,7 +68,7 @@ static void on_sql(lv_event_t *e)
     struct settings s;
 
     if (i >= DV_DSQL_N) {
-        menu_ui_note("Code squelch: not yet");
+        menu_ui_note(tr(STR_DVSET_CODE_SQUELCH_NOT_YET));
         return;
     }
     settings_get(&s);
@@ -117,38 +118,38 @@ void dv_set_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     d.my_sql_shown = -1;                /* the MY line drawn the first time */
     d.seen_sum = ~0u;
 
-    label(LBL_X, y + 5, &ui_font_semi_14, UI_DIM, "Digital SQL");
-    d.k_sql[0] = key(VAL_X, y, on_sql, DV_DSQL_OFF, "OFF");
-    d.k_sql[1] = key(VAL_X + 76, y, on_sql, DV_DSQL_CSQL, "CSQL");
+    label(LBL_X, y + 5, &ui_font_semi_14, UI_DIM, tr(STR_DVSET_DIGITAL_SQL));
+    d.k_sql[0] = key(VAL_X, y, on_sql, DV_DSQL_OFF, tr(STR_DVSET_OFF));
+    d.k_sql[1] = key(VAL_X + 76, y, on_sql, DV_DSQL_CSQL, tr(STR_DVSET_CSQL));
     k = d.k_sql[2] = ui_box(root, VAL_X + 152, y, KEY_W, KEY_H);
     ui_tile_style(k, UI_TILE_OFF);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, on_sql, LV_EVENT_CLICKED, (void *)(intptr_t)DV_DSQL_N);
-    lv_obj_center(ui_text(k, &ui_font_semi_14, UI_FAINT, "CODE"));
-    label(VAL_X + 228, y + 6, &ui_font_semi_12, UI_FAINT, "not yet");
+    lv_obj_center(ui_text(k, &ui_font_semi_14, UI_FAINT, tr(STR_DVSET_CODE)));
+    label(VAL_X + 228, y + 6, &ui_font_semi_12, UI_FAINT, tr(STR_DVSET_NOT_YET));
     y += 32;
 
-    label(LBL_X, y, &ui_font_semi_14, UI_DIM, "MY call");
+    label(LBL_X, y, &ui_font_semi_14, UI_DIM, tr(STR_DVSET_MY_CALL));
     d.my = label(VAL_X, y, &ui_font_semi_14, UI_FG, "");
     y += 24;
 
-    label(LBL_X, y + 5, &ui_font_semi_14, UI_DIM, "RX History");
-    d.k_hist[0] = key(VAL_X, y, on_hist, 0, "ALL");
-    d.k_hist[1] = key(VAL_X + 76, y, on_hist, 1, "LATEST");
-    label(VAL_X + 152, y + 6, &ui_font_semi_12, UI_DIM, "one line a caller");
+    label(LBL_X, y + 5, &ui_font_semi_14, UI_DIM, tr(STR_DVSET_RX_HISTORY));
+    d.k_hist[0] = key(VAL_X, y, on_hist, 0, tr(STR_DVSET_ALL));
+    d.k_hist[1] = key(VAL_X + 76, y, on_hist, 1, tr(STR_DVSET_LATEST));
+    label(VAL_X + 152, y + 6, &ui_font_semi_12, UI_DIM, tr(STR_DVSET_ONE_LINE_A_CALLER));
     y += 32;
 
-    label(LBL_X, y, &ui_font_semi_14, UI_DIM, "Received");
+    label(LBL_X, y, &ui_font_semi_14, UI_DIM, tr(STR_DVSET_RECEIVED));
     d.seen = label(VAL_X, y + 1, &ui_font_semi_12, UI_FG, "");
     y += 22;
 
     for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += 18) {
-        label(LBL_X, y, &ui_font_semi_14, UI_FAINT, not_yet[i][0]);
-        label(VAL_X, y + 1, &ui_font_semi_12, UI_FAINT, not_yet[i][1]);
+        label(LBL_X, y, &ui_font_semi_14, UI_FAINT, tr_id(not_yet[i][0]));
+        label(VAL_X, y + 1, &ui_font_semi_12, UI_FAINT, tr_id(not_yet[i][1]));
     }
     y += 4;
-    label(LBL_X, y, &ui_font_semi_12, UI_FAINT, "BK, EMR, DV Data TX, TX Call Sign, Auto Reply:");
-    label(LBL_X, y + 15, &ui_font_semi_12, UI_AMBER, "TX locked (bench check first)");
+    label(LBL_X, y, &ui_font_semi_12, UI_FAINT, tr(STR_DVSET_BK_EMR_DV_DATA));
+    label(LBL_X, y + 15, &ui_font_semi_12, UI_AMBER, tr(STR_DVSET_TX_LOCKED_BENCH_CHECK));
 
     k = ui_box(root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
                UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
@@ -197,10 +198,10 @@ void dv_set_ui_update(void)
         memcpy(d.my_shown, my, sizeof my);
         d.my_sql_shown = s.dv_dsql;
         if (my[0])
-            format(t, sizeof t, "%s  (SET > My Station)", my);
+            format(t, sizeof t, tr(STR_DVSET_SET_MY_STATION), my);
         else
-            format(t, sizeof t, s.dv_dsql ? "none: CSQL keeps all quiet"
-                                          : "none (SET > My Station)");
+            format(t, sizeof t, s.dv_dsql ? tr(STR_DVSET_NONE_CSQL_KEEPS_ALL)
+                                          : tr(STR_DVSET_NONE_SET_MY_STATION));
         lv_label_set_text(d.my, t);
         lv_obj_set_style_text_color(d.my, ui_c(my[0] ? UI_FG : s.dv_dsql ? UI_AMBER : UI_DIM), 0);
     }
@@ -210,12 +211,12 @@ void dv_set_ui_update(void)
     if (sum != d.seen_sum) {
         d.seen_sum = sum;
         if (!dv_rx_seen.headers)
-            format(t, sizeof t, "no D-STAR header yet");
+            format(t, sizeof t, tr(STR_DVSET_NO_D_STAR_HEADER));
         else
-            format(t, sizeof t, "headers %lu, last %s; BK %lu, EMR %lu, kept quiet %lu",
+            format(t, sizeof t, tr(STR_DVSET_HEADERS_LAST_BK_EMR),
                    (unsigned long)dv_rx_seen.headers,
-                   (f1 & DV_FLAG_BK) && (f1 & DV_FLAG_EMR) ? "BK+EMR" : f1 & DV_FLAG_BK ? "BK"
-                   : f1 & DV_FLAG_EMR ? "EMR" : "normal",
+                   (f1 & DV_FLAG_BK) && (f1 & DV_FLAG_EMR) ? tr(STR_DVSET_BK_EMR) : f1 & DV_FLAG_BK ? tr(STR_DVSET_BK)
+                   : f1 & DV_FLAG_EMR ? tr(STR_DVSET_EMR) : tr(STR_DVSET_NORMAL),
                    (unsigned long)dv_rx_seen.bk, (unsigned long)dv_rx_seen.emr,
                    (unsigned long)dv_rx_seen.muted_calls);
         lv_label_set_text(d.seen, t);

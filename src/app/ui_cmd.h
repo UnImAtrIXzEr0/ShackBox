@@ -29,6 +29,9 @@ extern char ui_layout_result[96];
 
 extern const struct remote_command ui_commands[];
 extern const int ui_n_commands;
-void ui_cmd_started(void);              /* remote task, card open: \IC-705\LAYOUT.JSN if there */
+/* remote task, card open: \IC-705\LAYOUT.JSN if there; if not and
+ * @rebuild, the built-in layout built again (the screen's words changed:
+ * lang_card.h) */
+void ui_cmd_started(int rebuild);
 
 #endif

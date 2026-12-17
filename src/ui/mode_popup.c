@@ -4,6 +4,7 @@
 #include "mode_popup.h"
 #include "popup.h"
 #include "theme.h"
+#include "lang.h"
 
 /* Both cards sit at the bottom of the screen, over the scope, so the
  * frequency stays in sight. The tiles keep clear of the return key at the
@@ -136,7 +137,7 @@ static void show_shape(int shape)
         return;
     ui_tile_style(shape_tile, !en ? UI_TILE_OFF : shape ? UI_TILE_CYAN : UI_TILE_NORMAL);
     enable_tile(shape_tile, en);
-    lv_label_set_text(shape_value, shape ? "SOFT" : "SHARP");
+    lv_label_set_text(shape_value, shape ? tr(STR_MODEPOP_SOFT) : tr(STR_MODEPOP_SHARP));
     lv_obj_set_style_text_color(shape_value, ui_c(!en ? UI_FAINT : UI_FG), 0);
     lv_obj_set_style_text_color(shape_caption, ui_c(!en ? UI_FAINT : shape ? 0xC8E4FF : UI_DIM), 0);
 }
@@ -316,7 +317,7 @@ static void on_tab(lv_event_t *e)
 void ui_mode_popup_open(const struct ui_mode_item *modes, int n, int current,
                         const char *where, void (*chosen)(int mode))
 {
-    lv_obj_t *card = ui_popup_open(X, BOTTOM - MODE_H, W, MODE_H, "MODE", closed);
+    lv_obj_t *card = ui_popup_open(X, BOTTOM - MODE_H, W, MODE_H, tr(STR_MODEPOP_MODE), closed);
 
     chosen_cb = chosen;
     where_label(card, where);
@@ -383,7 +384,7 @@ void ui_filter_popup_open(const char *title, const struct ui_filter_item *f, int
     if (more->shape >= 0) {
 
         shape_tile = tile(card, SHAPE_X, 30, SHAPE_W, 80, SHAPE_VALUE);
-        shape_caption = ui_text(shape_tile, &ui_font_semi_12, UI_DIM, "SHAPE");
+        shape_caption = ui_text(shape_tile, &ui_font_semi_12, UI_DIM, tr(STR_MODEPOP_SHAPE));
         lv_obj_align(shape_caption, LV_ALIGN_TOP_MID, 0, 10);
         shape_value = ui_text(shape_tile, &ui_font_bold_16, UI_FG, "");
         lv_obj_align(shape_value, LV_ALIGN_CENTER, 0, 8);

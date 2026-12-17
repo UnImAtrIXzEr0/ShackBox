@@ -3,6 +3,7 @@
 #include "entry.h"
 #include "popup.h"
 #include "theme.h"
+#include "lang.h"
 
 #define X 6
 #define Y 26
@@ -99,11 +100,11 @@ void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initi
 
             b[0] = digits[i];
             if (digits[i] == '\b')
-                key(card, x, y, 78, 42, "DEL", '\b', false);
+                key(card, x, y, 78, 42, tr(STR_ENTRY_DEL), '\b', false);
             else if (i < 11)
                 key(card, x, y, 78, 42, b, digits[i], false);
         }
-        key(card, 266, TOP, 90, 3 * 48 - 6, "ENT", '\n', true);
+        key(card, 266, TOP, 90, 3 * 48 - 6, tr(STR_ENTRY_ENT), '\n', true);
         ui_popup_place_return(266, TOP + 3 * 48, 90, 42);       /* under ENT */
     } else {
         for (int r = 0; r < 4; r++)
@@ -111,9 +112,9 @@ void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initi
                 b[0] = rows[r][c];
                 key(card, LEFT + c * GX, TOP + r * GY, KW, KH, b, rows[r][c], false);
             }
-        key(card, LEFT + 8 * GX, TOP + 3 * GY, GX + KW, KH, "DEL", '\b', false);
-        key(card, LEFT, TOP + 4 * GY, 5 * GX + KW, KH, "SPACE", ' ', false);
-        key(card, LEFT + 6 * GX, TOP + 4 * GY, GX + KW, KH, "ENT", '\n', true);
+        key(card, LEFT + 8 * GX, TOP + 3 * GY, GX + KW, KH, tr(STR_ENTRY_DEL), '\b', false);
+        key(card, LEFT, TOP + 4 * GY, 5 * GX + KW, KH, tr(STR_ENTRY_SPACE), ' ', false);
+        key(card, LEFT + 6 * GX, TOP + 4 * GY, GX + KW, KH, tr(STR_ENTRY_ENT), '\n', true);
         ui_popup_place_return(LEFT + 8 * GX, TOP + 4 * GY, GX + KW, KH);   /* the last two */
     }
     show();

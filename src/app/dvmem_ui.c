@@ -12,6 +12,7 @@
 #include "rpt_file.h"
 #include "theme.h"
 #include "sd_paths.h"
+#include "lang.h"
 
 #define ROWS    6
 #define KEYS_X  (LV_HOR_RES - 70)
@@ -124,7 +125,7 @@ static void use(void)
         return;
     r = &list[view[sel]];
     if (!radio_can_tune(r->hz) || !radio_mode_ok(r->mode, r->hz)) {
-        lv_snprintf(t, sizeof t, "%s: can't tune", r->name);
+        lv_snprintf(t, sizeof t, tr(STR_DVMEM_CAN_T_TUNE), r->name);
         menu_ui_note(t);
         return;
     }
@@ -133,7 +134,7 @@ static void use(void)
         cs_save(DV_CS_R1, r->call);
         cs_save(DV_CS_R2, r->gw);
         cs_save(DV_CS_UR, "CQCQCQ  ");
-        lv_snprintf(t, sizeof t, "R1 %s  %s DV", r->call, f);
+        lv_snprintf(t, sizeof t, tr(STR_DVMEM_R1_DV), r->call, f);
     } else {
         lv_snprintf(t, sizeof t, "%s  %s", f, memory_mode_name(r->mode));
     }
@@ -200,7 +201,7 @@ static void on_near(lv_event_t *e)
         return;
     }
     if (!near && !gps.fix) {
-        menu_ui_note("NEAR: no GPS fix");
+        menu_ui_note(tr(STR_DVMEM_NEAR_NO_GPS_FIX));
         return;
     }
     if (!near && !has_pos(list, n)) {
@@ -268,10 +269,10 @@ void dvmem_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(vo
 
     key(top + 2, 30, on_up, &ui_font_bold_18, "\xE2\x96\xB2");
     key(top + 36, 30, on_down, &ui_font_bold_18, "\xE2\x96\xBC");
-    key(top + 70, 30, on_use, &ui_font_bold_16, "USE");
-    key(top + 104, 30, on_group, &ui_font_semi_14, "GROUP");
+    key(top + 70, 30, on_use, &ui_font_bold_16, tr(STR_DVMEM_USE));
+    key(top + 104, 30, on_group, &ui_font_semi_14, tr(STR_DVMEM_GROUP));
     k = key(top + 138, 30, on_near, &ui_font_semi_14, 0);
-    d.near_text = ui_text(k, &ui_font_semi_14, UI_FG, "NEAR");
+    d.near_text = ui_text(k, &ui_font_semi_14, UI_FG, tr(STR_DVMEM_NEAR));
     lv_obj_center(d.near_text);
     ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0, 0));
     rpt_file_request();                 /* the file again: it may have been changed on a PC */
@@ -321,12 +322,12 @@ void dvmem_ui_update(void)
         return;
     case RPT_F_EMPTY:
         explain("RPT.CSV: no repeaters");
-        lv_snprintf(t, sizeof t, "%d lines skipped (the first: line %d)", c->bad, c->first_bad);
-        lv_label_set_text(d.page_text, c->bad ? t : "Only comments, or empty");
+        lv_snprintf(t, sizeof t, tr(STR_DVMEM_LINES_SKIPPED_THE_FIRST), c->bad, c->first_bad);
+        lv_label_set_text(d.page_text, c->bad ? t : tr(STR_DVMEM_ONLY_COMMENTS_OR_EMPTY));
         return;
     case RPT_F_BIG:
         explain("RPT.CSV: too big, or not read");
-        lv_label_set_text(d.page_text, "16 KB at most");
+        lv_label_set_text(d.page_text, tr(STR_DVMEM_16_KB_AT_MOST));
         return;
     case RPT_F_NOMEM:
         explain("RPT.CSV: no memory to read it");
@@ -358,19 +359,19 @@ void dvmem_ui_update(void)
         lv_obj_set_width(d.name[r], 138);
         lv_label_set_text(d.name[r], e->name);
         lv_obj_set_style_text_color(d.name[r], ui_c(UI_FG), 0);
-        lv_label_set_text(d.call[r], e->mode == RADIO_DV ? e->call : "FM");
+        lv_label_set_text(d.call[r], e->mode == RADIO_DV ? e->call : tr(STR_DVMEM_FM));
         freq_text(t, sizeof t, e->hz);
         lv_label_set_text(d.freq[r], t);
         if (near && km[view[i]] != 0xFFFFFFFFu)
-            lv_snprintf(t, sizeof t, "%lu km", (unsigned long)km[view[i]]);
+            lv_snprintf(t, sizeof t, tr(STR_DVMEM_KM), (unsigned long)km[view[i]]);
         else
             lv_snprintf(t, sizeof t, "%s", near ? "-" : e->group);
         lv_label_set_text(d.info[r], t);
         lv_obj_set_style_bg_opa(d.row[r], i == sel ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     }
-    lv_snprintf(t, sizeof t, "%d/%d  %s%s  %d in the file%s", view_n ? sel + 1 : 0, view_n,
-                group ? list[group_first[group - 1]].group : "ALL", near ? ", NEAR" : "", n,
-                c->bad || c->dropped ? ", lines skipped" : "");
+    lv_snprintf(t, sizeof t, tr(STR_DVMEM_IN_THE_FILE), view_n ? sel + 1 : 0, view_n,
+                group ? list[group_first[group - 1]].group : tr(STR_DVMEM_ALL), near ? tr(STR_DVMEM_NEAR_2) : "", n,
+                c->bad || c->dropped ? tr(STR_DVMEM_LINES_SKIPPED) : "");
     lv_label_set_text(d.page_text, t);
 }
 

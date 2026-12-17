@@ -65,6 +65,7 @@
 #include "rpt_file.h"
 #include "sdcard.h"
 #include "splash.h"
+#include "lang_card.h"
 #include "sstv_rx.h"
 #include "navtex_rx.h"
 #include "tx_guard.h"
@@ -152,7 +153,7 @@ static void card_ready(void)
     dsp_files_load(fpga_choice_try(fpga_choice_decode(s.fpga_choice), 1));
     sdp_start();
     splash_load();
-    ui_cmd_started();
+    ui_cmd_started(lang_card_load());
     call_log_load();
     memory_load();
     mpad_load();

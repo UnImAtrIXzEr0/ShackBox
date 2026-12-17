@@ -12,6 +12,7 @@
 #include "popup.h"
 #include "radio.h"
 #include "theme.h"
+#include "lang.h"
 
 #define RING_N   8192                   /* 0.5 s of the feed: the widest trace and its trigger */
 #define COLS     128                    /* the spectrum's columns, 3 pixels each */
@@ -203,9 +204,9 @@ static void level(void)
     newest(x, LEVEL_N);
     af_level(x, LEVEL_N, &peak, &rms);
     if (peak == AF_SILENT)
-        lv_snprintf(t, sizeof t, "PEAK  --  RMS  --  dBFS");
+        lv_snprintf(t, sizeof t, tr(STR_AUDIO_PEAK_RMS_DBFS));
     else
-        lv_snprintf(t, sizeof t, "PEAK %d  RMS %d  dBFS", (peak - 5) / 10, rms == AF_SILENT ? -99 : (rms - 5) / 10);
+        lv_snprintf(t, sizeof t, tr(STR_AUDIO_PEAK_RMS_DBFS_2), (peak - 5) / 10, rms == AF_SILENT ? -99 : (rms - 5) / 10);
     lv_label_set_text(a.level, t);
     /* the bar: -60 to 0 dBFS, the RMS filled, the peak a mark */
     w = rms == AF_SILENT ? 0 : (rms + 600) * BAR_W / 600;
@@ -227,7 +228,7 @@ static void value_text(int k, char *t, int size)
     case K_TIME: lv_snprintf(t, size, "%d ms", W * steps[time_i] / 16); break;
     default:
         lv_snprintf(t, size, "%s", !radio_func_ok(RADIO_FUNC_NOTCH, radio.mode) ? "--"
-                                   : radio.notch ? "ON" : "OFF");
+                                   : radio.notch ? tr(STR_AUDIO_ON) : tr(STR_AUDIO_OFF));
         break;
     }
 }
@@ -274,7 +275,7 @@ static void on_key(lv_event_t *e)
         break;
     default:
         if (!radio_func_ok(RADIO_FUNC_NOTCH, radio.mode))
-            menu_ui_note("NOTCH: not in this mode");
+            menu_ui_note(tr(STR_AUDIO_NOTCH_NOT_IN_THIS));
         else
             radio_want_notch = !radio.notch;
         break;
@@ -310,7 +311,7 @@ static lv_obj_t *canvas(uint16_t *px, int y, int h)
 
 void audio_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
-    static const char *const names[K_N] = { "SPAN", "REF", "TIME", "NOTCH" };
+    static const uint16_t names[K_N] = { STR_AUDIO_SPAN, STR_AUDIO_REF, STR_AUDIO_TIME, STR_AUDIO_NOTCH };
     lv_obj_t *l, *bg;
 
     (void)top;
@@ -353,7 +354,7 @@ void audio_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     for (int k = 0; k < K_N; k++) {
         lv_obj_t *b = key(24 + k * 44, 40, on_key, k);
 
-        l = ui_text(b, &ui_font_semi_12, UI_DIM, names[k]);
+        l = ui_text(b, &ui_font_semi_12, UI_DIM, tr_id(names[k]));
         lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 2);
         a.value[k] = ui_text(b, &ui_font_bold_16, UI_FG, "");
         lv_obj_align(a.value[k], LV_ALIGN_BOTTOM_MID, 0, -2);
@@ -382,7 +383,7 @@ void audio_ui_update(void)
         level();
     }
     lv_snprintf(t, sizeof t, "%s%s", memory_mode_name(radio.mode),
-                radio.squelch_open ? "" : "  squelch closed");
+                radio.squelch_open ? "" : tr(STR_AUDIO_SQUELCH_CLOSED));
     if (strcmp(t, a.status_shown)) {
         strcpy(a.status_shown, t);
         lv_label_set_text(a.status, t);

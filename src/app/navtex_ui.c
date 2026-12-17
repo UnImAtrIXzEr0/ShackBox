@@ -9,6 +9,7 @@
 #include "navtex_ui.h"
 #include "radio.h"
 #include "theme.h"
+#include "lang.h"
 
 #define SPAN_HZ  1500                   /* across the waterfall */
 #define CENTER   1000                   /* TUNE: the tones' centre, audio Hz */
@@ -250,9 +251,9 @@ static void build_filter(lv_obj_t *root, int top)
     char t[2] = { 0, 0 };
 
     r.filter = panel(root, top);
-    l = ui_text(r.filter, &ui_font_semi_12, UI_DIM, "KINDS");
+    l = ui_text(r.filter, &ui_font_semi_12, UI_DIM, tr(STR_NAVTEX_KINDS));
     lv_obj_set_pos(l, 6, 4);
-    l = ui_text(r.filter, &ui_font_semi_12, UI_DIM, "STATIONS");
+    l = ui_text(r.filter, &ui_font_semi_12, UI_DIM, tr(STR_NAVTEX_STATIONS));
     lv_obj_set_pos(l, 6, 4 + 2 * CELL_H + 8);
     for (int k = 0; k < 26; k++) {
         int x = GRID_X + (k % 13) * CELL_W, y = 2 + (k / 13) * CELL_H;
@@ -261,7 +262,7 @@ static void build_filter(lv_obj_t *root, int top)
         r.kind_cell[k] = cell(r.filter, x, y, CELL_W - 2, k, t);
         r.stn_cell[k] = cell(r.filter, x, y + 2 * CELL_H + 8, CELL_W - 2, 26 + k, t);
     }
-    cell(r.filter, 6, 4 * CELL_H + 18, 46, 100, "ALL");
+    cell(r.filter, 6, 4 * CELL_H + 18, 46, 100, tr(STR_NAVTEX_ALL));
     r.f_note = ui_text(r.filter, &ui_font_semi_12, UI_FG, "");
     lv_label_set_long_mode(r.f_note, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(r.f_note, VIEW_W - GRID_X - 6);
@@ -277,11 +278,11 @@ void navtex_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_add_event_cb(r.p.wf, on_wf, LV_EVENT_CLICKED, 0);
     r.space_line = dig_page_line(&r.p, UI_CYAN);
     r.mark_line = dig_page_line(&r.p, UI_AMBER);
-    dig_page_key(&r.p, top + 2, KEY_H, on_tune, "TUNE", &r.tune_val);
-    dig_page_key(&r.p, top + 2 + KEY_DY, KEY_H, on_msgs, "MSGS", &r.msgs_val);
-    dig_page_key(&r.p, top + 2 + 2 * KEY_DY, KEY_H, on_filter, "FILTER", &r.filter_val);
-    dig_page_key(&r.p, top + 2 + 3 * KEY_DY, KEY_H, on_auto, "AUTO SAVE", &r.auto_val);
-    r.key5 = dig_page_key(&r.p, top + 2 + 4 * KEY_DY, KEY_H, on_key5, "CLEAR", 0);
+    dig_page_key(&r.p, top + 2, KEY_H, on_tune, tr(STR_NAVTEX_TUNE), &r.tune_val);
+    dig_page_key(&r.p, top + 2 + KEY_DY, KEY_H, on_msgs, tr(STR_NAVTEX_MSGS), &r.msgs_val);
+    dig_page_key(&r.p, top + 2 + 2 * KEY_DY, KEY_H, on_filter, tr(STR_NAVTEX_FILTER), &r.filter_val);
+    dig_page_key(&r.p, top + 2 + 3 * KEY_DY, KEY_H, on_auto, tr(STR_NAVTEX_AUTO_SAVE), &r.auto_val);
+    r.key5 = dig_page_key(&r.p, top + 2 + 4 * KEY_DY, KEY_H, on_key5, tr(STR_NAVTEX_CLEAR), 0);
     dig_page_return(&r.p, top + 190);
     build_msgs(root, top);
     build_filter(root, top);
@@ -324,25 +325,24 @@ static void draw_msgs(const struct navtex_rx_status *s)
             continue;
         }
         lv_snprintf(t, sizeof t, "%c%c%02d %s%s", m.station, m.subject, m.serial,
-                    m.errors ? "*" : " ", m.saved & 1 ? "SD" : "");
+                    m.errors ? "*" : " ", m.saved & 1 ? tr(STR_NAVTEX_SD) : "");
         lv_label_set_text(r.row_l[i], t);
         lv_obj_set_style_text_color(r.row_l[i], ui_c(m.complete ? UI_FG : UI_AMBER), 0);
         lv_obj_set_style_bg_opa(r.row[i], k == at ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     }
     if (!n || navtex_rx_get(idx[at], &m, body, sizeof body)) {
         r.picked_shown = 0;
-        lv_label_set_text(r.r_head, s->n ? "All hidden by FILTER" : "No messages yet");
+        lv_label_set_text(r.r_head, s->n ? tr(STR_NAVTEX_ALL_HIDDEN_BY_FILTER) : tr(STR_NAVTEX_NO_MESSAGES_YET));
         lv_label_set_text(r.r_sub, "");
-        lv_label_set_text(r.r_body, s->n ? "" : "A message shows here once its header "
-                                                  "ZCZC B1B2B3B4 came in whole.");
+        lv_label_set_text(r.r_body, s->n ? "" : tr(STR_NAVTEX_A_MESSAGE_SHOWS_HERE));
         return;
     }
     r.picked_shown = m.id;
     lv_snprintf(t, sizeof t, "%c%c%02d  %s", m.station, m.subject, m.serial, navtex_kind_name(m.subject));
     lv_label_set_text(r.r_head, t);
-    lv_snprintf(t, sizeof t, "%02d:%02d  %lu.%lu kHz  %d lost%s%s%s", m.date ? m.time >> 11 : 0,
+    lv_snprintf(t, sizeof t, tr(STR_NAVTEX_KHZ_LOST), m.date ? m.time >> 11 : 0,
                 m.date ? m.time >> 5 & 63 : 0, (unsigned long)(m.hz / 1000),
-                (unsigned long)(m.hz % 1000 / 100), m.errors, m.complete ? "" : "  CUT SHORT",
+                (unsigned long)(m.hz % 1000 / 100), m.errors, m.complete ? "" : tr(STR_NAVTEX_CUT_SHORT),
                 m.saved & 1 ? "  " : "", m.saved & 1 ? m.name : "");
     if (!m.date)
         memcpy(t, "--:--", 5);
@@ -375,10 +375,9 @@ static void draw_filter(void)
         lv_obj_set_style_text_color(lv_obj_get_child(r.stn_cell[k], 0), ui_c(son ? UI_CYAN : UI_FAINT), 0);
     }
     if (hk || hs)
-        lv_snprintf(t, sizeof t, "Hiding %d kind%s and %d station%s. A B D L (green) and serial 00 "
-                    "are never hidden.", hk, hk == 1 ? "" : "s", hs, hs == 1 ? "" : "s");
+        lv_snprintf(t, sizeof t, tr(STR_NAVTEX_HIDING_KIND_AND_STATION), hk, hk == 1 ? "" : "s", hs, hs == 1 ? "" : "s");
     else
-        lv_snprintf(t, sizeof t, "Nothing hidden. A B D L (green) and serial 00 are never hidden.");
+        lv_snprintf(t, sizeof t, tr(STR_NAVTEX_NOTHING_HIDDEN_A_B));
     lv_label_set_text(r.f_note, t);
 }
 
@@ -413,18 +412,18 @@ void navtex_ui_update(void)
         if (hidden)
             lv_label_set_text_fmt(r.filter_val, "-%d", hidden);
         else
-            lv_label_set_text(r.filter_val, "ALL");
+            lv_label_set_text(r.filter_val, tr(STR_NAVTEX_ALL));
         lv_obj_set_style_text_color(r.filter_val, ui_c(hidden ? UI_AMBER : UI_FG), 0);
         draw_filter();
     }
     if (ns.autosave != r.auto_shown) {
         r.auto_shown = ns.autosave;
-        lv_label_set_text(r.auto_val, ns.autosave ? "ON" : "OFF");
+        lv_label_set_text(r.auto_val, ns.autosave ? tr(STR_NAVTEX_ON) : tr(STR_NAVTEX_OFF));
         lv_obj_set_style_text_color(r.auto_val, ui_c(ns.autosave ? UI_CYAN : UI_DIM), 0);
     }
     if (view != r.view_shown) {
         r.view_shown = view;
-        lv_label_set_text(lv_obj_get_child(r.key5, 0), view == V_MSGS ? "SAVE" : "CLEAR");
+        lv_label_set_text(lv_obj_get_child(r.key5, 0), view == V_MSGS ? tr(STR_NAVTEX_SAVE) : tr(STR_NAVTEX_CLEAR));
     }
     shown = navtex_rx_shown(stations, subjects, idx);
     if (ns.n != r.n_shown) {
@@ -437,33 +436,33 @@ void navtex_ui_update(void)
         draw_msgs(&ns);                 /* no pick yet: the newest, followed */
     }
     on = s.mode == DIG_NAVTEX && s.signal;
-    lv_snprintf(t, sizeof t, "NAVTEX  centre %d Hz  %s%s  AFC %+d Hz", center,
-                on ? "PHASED" : "hunting", s.navtex & SBX_NAVTEX_REVERSED ? " REV" : "", s.afc);
+    lv_snprintf(t, sizeof t, tr(STR_NAVTEX_NAVTEX_CENTRE_HZ_AFC), center,
+                on ? tr(STR_NAVTEX_PHASED) : tr(STR_NAVTEX_HUNTING), s.navtex & SBX_NAVTEX_REVERSED ? tr(STR_NAVTEX_REV) : "", s.afc);
     dig_page_set(r.p.info, r.p.info_shown, t);
     if (on != r.sig_shown) {
         r.sig_shown = on;
         lv_obj_set_style_text_color(r.p.info, ui_c(on ? UI_GREEN : UI_FG), 0);
     }
     if (m != RADIO_USB && m != RADIO_LSB)
-        lv_snprintf(t, sizeof t, "NAVTEX: the radio in USB (TUNE)");
+        lv_snprintf(t, sizeof t, tr(STR_NAVTEX_NAVTEX_THE_RADIO_IN));
     else if (!radio.squelch_open)
-        lv_snprintf(t, sizeof t, "The squelch is closed: no audio to decode (SQL to 0)");
+        lv_snprintf(t, sizeof t, tr(STR_NAVTEX_THE_SQUELCH_IS_CLOSED));
     else if (s.no_mem)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
     else if (s.mode != DIG_NAVTEX)
-        lv_snprintf(t, sizeof t, "Starting the decoder");
+        lv_snprintf(t, sizeof t, tr(STR_NAVTEX_STARTING_THE_DECODER));
     else if (s.bad)
-        lv_snprintf(t, sizeof t, "The decoder refused this centre: touch the waterfall");
+        lv_snprintf(t, sizeof t, tr(STR_NAVTEX_THE_DECODER_REFUSED_THIS));
     else if (ns.note[0] && (ns.busy || ns.error))
         lv_snprintf(t, sizeof t, "%s", ns.note);
     else if (view == V_MSGS && shown < ns.n)
-        lv_snprintf(t, sizeof t, "%d of %d messages shown: %d hidden by FILTER", shown, ns.n, ns.n - shown);
+        lv_snprintf(t, sizeof t, tr(STR_NAVTEX_OF_MESSAGES_SHOWN_HIDDEN), shown, ns.n, ns.n - shown);
     else if (s.navtex & SBX_NAVTEX_IN_MSG)
-        lv_snprintf(t, sizeof t, "Receiving a message");
+        lv_snprintf(t, sizeof t, tr(STR_NAVTEX_RECEIVING_A_MESSAGE));
     else if (on)
-        lv_snprintf(t, sizeof t, "In step: waiting for ZCZC");
+        lv_snprintf(t, sizeof t, tr(STR_NAVTEX_IN_STEP_WAITING_FOR));
     else
-        lv_snprintf(t, sizeof t, "Hunting for phasing: stations send on a schedule");
+        lv_snprintf(t, sizeof t, tr(STR_NAVTEX_HUNTING_FOR_PHASING_STATIO));
     dig_page_set(r.p.status, r.p.status_shown, t);
 }
 

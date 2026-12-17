@@ -10,6 +10,7 @@
 #include "scan_ui.h"
 #include "settings.h"
 #include "theme.h"
+#include "lang.h"
 
 static struct scan scan;
 static lv_obj_t *chip, *chip_text;      /* in the status bar while it runs */
@@ -109,18 +110,18 @@ static void start(enum scan_kind kind)
     c.get = memory_get;
     if (kind == SCAN_PROG) {
         if (!prog_range(&c.lo, &c.hi)) {
-            menu_ui_note("SCAN: no range here");
+            menu_ui_note(tr(STR_SCAN_SCAN_NO_RANGE_HERE));
             return;
         }
         c.mode = tuned_mode();
         radio_ui_ts(c.mode, &c.num, &c.den);
     }
     if (scan_start(&scan, &c, tuned_hz(), now_ms())) {
-        menu_ui_note(kind == SCAN_MEM ? "SCAN: no memory channels" : "SCAN: no range here");
+        menu_ui_note(kind == SCAN_MEM ? tr(STR_SCAN_SCAN_NO_MEMORY_CHANNELS) : tr(STR_SCAN_SCAN_NO_RANGE_HERE));
         return;
     }
     if (radio.squelch_open) {
-        lv_snprintf(t, sizeof t, "SQL open: SCAN stops at once");
+        lv_snprintf(t, sizeof t, tr(STR_SCAN_SQL_OPEN_SCAN_STOPS));
         menu_ui_note(t);
     }
     if (p.done)
@@ -146,7 +147,7 @@ void scan_ui_poll(void)
     held = scan.state == SCAN_HOLDING;
     if (held != chip_held) {
         chip_held = held;
-        lv_label_set_text(chip_text, held ? "HOLD" : "SCAN");
+        lv_label_set_text(chip_text, held ? tr(STR_SCAN_HOLD) : tr(STR_SCAN_SCAN));
         lv_obj_set_style_bg_color(chip, ui_c(held ? UI_GREEN : UI_AMBER), 0);
     }
 }
@@ -227,12 +228,12 @@ void scan_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(voi
     p.hold_shown = -1;
     scan_key(top + 8, "PROGRAM SCAN", on_prog, &p.prog_text);
     scan_key(top + 72, "MEMORY SCAN", on_mem, &p.mem_text);
-    l = ui_text(root, &ui_font_bold_16, UI_FG, "RESUME");
+    l = ui_text(root, &ui_font_bold_16, UI_FG, tr(STR_SCAN_RESUME));
     lv_obj_align(l, LV_ALIGN_TOP_LEFT, 16, top + 146);
     k = key(root, 100, top + 138, 70, 34, on_resume);
     p.resume_text = ui_text(k, &ui_font_bold_16, UI_CYAN, "");
     lv_obj_center(p.resume_text);
-    l = ui_text(root, &ui_font_semi_12, UI_DIM, "ON: on again 2 s after a signal\nOFF: the scan ends on it");
+    l = ui_text(root, &ui_font_semi_12, UI_DIM, tr(STR_SCAN_ON_ON_AGAIN_2));
     lv_obj_align(l, LV_ALIGN_TOP_LEFT, 182, top + 138);
     k = key(root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, top + 182, UI_POPUP_RETURN_W, UI_POPUP_RETURN_H,
             on_return);
@@ -257,21 +258,21 @@ void scan_ui_update(void)
                     (unsigned long)(num / den / 1000), (unsigned long)(num / den % 1000 / 10),
                     memory_mode_name(mode));
     } else {
-        lv_snprintf(t, sizeof t, "no range here");
+        lv_snprintf(t, sizeof t, tr(STR_SCAN_NO_RANGE_HERE));
     }
     lv_label_set_text(p.prog_text, t);
     if (p.mem_seq != memory_seq()) {
         int n = mem_count();
 
         p.mem_seq = memory_seq();
-        lv_snprintf(t, sizeof t, n ? "%d channel%s" : "no channels: MENU > MEMORY, WRITE", n,
+        lv_snprintf(t, sizeof t, n ? tr(STR_SCAN_CHANNEL) : tr(STR_SCAN_NO_CHANNELS_MENU_MEMORY), n,
                     n == 1 ? "" : "s");
         lv_label_set_text(p.mem_text, t);
     }
     h = hold();
     if (h != p.hold_shown) {
         p.hold_shown = h;
-        lv_label_set_text(p.resume_text, h ? "OFF" : "ON");
+        lv_label_set_text(p.resume_text, h ? tr(STR_SCAN_OFF) : tr(STR_SCAN_ON));
     }
 }
 

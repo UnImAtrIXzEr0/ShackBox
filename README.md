@@ -176,6 +176,7 @@ flash 的 bootstrap，通过电台自带的固件升级功能写入；升级时�
 - `docs/install.zh.md`（[English](docs/install.md)）：备份、安装、恢复原厂、救砖
 - `docs/card.md`：SD 卡上的程序和 remote mode
 - `docs/SIMULATOR.md`：屏幕模拟器，在电脑上运行界面并截图
+- `docs/LANGUAGES.md`：界面的其他语言：翻译文件、规则、字体
 - `docs/ic705/BOARD.md`、`IO_MAP.md`：硬件
 - `docs/ic705/DSP_BOOT.md`、`DSP.md`：DSP 和 FPGA、它们的启动、ARM 与 SHARC 之间的通信字，
   以及我们的 SHARC 程序
