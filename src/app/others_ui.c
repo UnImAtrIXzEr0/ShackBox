@@ -8,6 +8,7 @@
 #include "lib.h"
 #include "others.h"
 #include "others_ui.h"
+#include "radio_region.h"
 #include "popup.h"
 #include "remote.h"
 #include "settings.h"
@@ -15,11 +16,11 @@
 
 #define LBL_X   14
 #define VAL_X   110
-#define ROW_H   22
+#define ROW_H   20                      /* nine rows above the keys */
 #define KEY_H   34
 #define KEY_W   110
 
-enum { R_APP, R_RADIO, R_DSP, R_FPGA, R_GPS, R_CARD, R_UP, R_MEM, R_N };
+enum { R_APP, R_RADIO, R_REGION, R_DSP, R_FPGA, R_GPS, R_CARD, R_UP, R_MEM, R_N };
 
 static struct {
     lv_obj_t *root;
@@ -58,7 +59,7 @@ static lv_obj_t *key(int x, int y, int w, const char *name, lv_event_cb_t cb)
 void others_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     static const char *const names[R_N] = {
-        "Open705", "Radio FW", "DSP", "FPGA", "GPS", "SD card", "Uptime", "Memory",
+        "Open705", "Radio FW", "Region", "DSP", "FPGA", "GPS", "SD card", "Uptime", "Memory",
     };
     int h, ky;
 
@@ -104,6 +105,9 @@ void others_ui_update(void)
     if (!o.root || secs == o.shown)
         return;
     o.shown = secs;
+
+    radio_region_line(t, sizeof t);     /* E or J (radio_region.h) */
+    lv_label_set_text(o.val[R_REGION], t);
 
     /* the SHARC's replies at its start (dsp.c, as the console's "dsp") */
     for (int i = 0; i < 6; i++)
