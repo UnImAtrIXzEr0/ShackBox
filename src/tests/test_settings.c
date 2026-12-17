@@ -675,9 +675,10 @@ static void test_copy(void)
 }
 
 /* SET > Function > Transmit and Max TX Power (bytes 344, 345): every
- * file saved before them, of every size a layout has had (and the other
- * branches' 316, 320 and 344), even with 0xFF in every byte it holds,
- * reads Transmit OFF and 1 %; so does no file at all (a reset) */
+ * file saved before them, of every size a layout has had (316, 320 and
+ * 344 the layouts before rx_soft, fil_preset and Transmit), even with 0xFF
+ * in every byte it holds, reads Transmit OFF and 1 %; so does no file at
+ * all (a reset) */
 static void test_transmit_off(void)
 {
     static const int sizes[] = { 0, 4, 116, 272, 276, 280, 308, 312, 316, 320, 344 };
