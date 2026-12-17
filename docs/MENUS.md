@@ -40,6 +40,23 @@ Keys marked "not yet" or "locked" give a short note when touched. As of
 | DIGITAL | MENU 2 > DIGITAL | right column | MENU 2 | |
 | Popups on the radio's screen (MODE, FILTER, SPAN, TS, BAND, FUNCTION, MULTI, SCOPE VIEW) | their keys or touches | card bottom right | closes it | |
 
+FUNCTION's rows, top to bottom: REF Adjust, MAIN Dial Auto TS, Auto Power
+OFF, Beep Level, Screen Capture, **Transmit**, **Max TX Power**, PTT Lock,
+Time-Out Timer, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
+Labels on Scope, SSB Filter Shape, CW Filter Shape.
+
+FUNCTION's **Transmit** row is the master transmit switch: OFF after a
+fresh install or a settings reset, and OFF unless the operator turns it
+ON here (a touch switches it; saved in the settings). The row only sets
+the value: tx_guard refuses every transmit request while it is OFF, the
+note "transmit is off (SET > Function)" shows instead of keying, and a
+transmission in progress is cut when it goes OFF (drivers/tx_guard.h,
+app/tx_enable.h). **Max TX Power** is the ceiling, in percent, that no
+feature or the RF POWER knob goes above: 1 % unless raised; a touch steps
+it 1, 2, 5, 10, 25, 50, 100 % and round again. The build's own 10 % limit
+still applies (the row shows what is in force). Both are host-tested in
+tests/test_tx_enable.c and tools/test_tx_paths.py; see docs/install.md.
+
 FUNCTION's **TX Band Plan** row is the transmit band plan's region, as the
 console's `tx region` (drivers/tx_guard.h), and is saved in the settings
 the same way. On the US plan a touch moves to Japan's (narrower: allowed
