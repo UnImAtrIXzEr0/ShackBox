@@ -380,7 +380,10 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, scan_lock), 357);
     CHECK_EQ((int)sizeof(((struct settings *)0)->scan_lock), 25);
     CHECK_EQ((int)offsetof(struct settings, pad382), 382);
-    CHECK_EQ((int)sizeof(struct settings), 384);
+    CHECK_EQ((int)offsetof(struct settings, civ_usb), 384);
+    CHECK_EQ((int)offsetof(struct settings, civ_addr), 385);
+    CHECK_EQ((int)offsetof(struct settings, pad386), 386);
+    CHECK_EQ((int)sizeof(struct settings), 388);
     {
         uint8_t old[280];
         struct settings s;
@@ -1025,6 +1028,45 @@ static void test_scanner_saved(void)
     CHECK_EQ(s.replay_len | s.hw_wdt | s.fpga_choice | s.pad351, 0);
 }
 
+/* SET > Function > CI-V USB and CI-V Address (bytes 384, 385, after the 384
+ * of every file before them): an older file, even one full of 0xFF, reads
+ * them 0: OFF, and the address A4 (civ.h civ_addr_of); saved and read
+ * back; nothing round them moved */
+static void test_civ_usb(void)
+{
+    static const int sizes[] = { 0, 116, 344, 352, 382, 384 };
+    struct settings s;
+    uint8_t old[384];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 700 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.civ_usb | s.civ_addr | s.pad386[0] | s.pad386[1], 0);
+        if (sizes[i] == 384)
+            CHECK_EQ(s.pad382[1], 0xFF);    /* the file's own, read */
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.civ_usb | s.civ_addr, 0);
+    s.civ_usb = 1;
+    s.civ_addr = 0x94;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.civ_usb, 1);
+    CHECK_EQ(s.civ_addr, 0x94);
+    CHECK_EQ(s.pad382[0] | s.pad382[1] | s.pad386[0] | s.pad386[1], 0);
+    CHECK_EQ(s.scan_lock[24] | s.replay_len | s.tx_enable | s.tx_max_pct, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -1047,5 +1089,7 @@ int main(void)
     test_replay_len();
     make_card();
     test_scanner_saved();
+    make_card();
+    test_civ_usb();
     return check_done("test_settings");
 }
