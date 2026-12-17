@@ -170,3 +170,43 @@ fn starts_between_frames_lose_little() {
         }
     }
 }
+
+#[test]
+#[ignore]
+fn submode_sweep() {
+    // Decodes out of 10 per SNR for B and C (slow; numbers in docs/cloud/jt65.md).
+    for mode in [Submode::B, Submode::C] {
+        let mut rx = receiver(mode);
+        for snr in [-21.0, -22.0, -23.0, -24.0] {
+            let mut ok = 0;
+            for t in 0..10u64 {
+                let msg = "K1ABC W9XYZ EN37";
+                let d = decode(&mut rx, &minute(&[(msg, mode, 800.0 + 67.3 * t as f64, 1.0 + 0.07 * t as f64, snr)], 4000 + t));
+                assert!(d.iter().all(|x| x.text.as_str() == msg), "{d:?}");
+                ok += usize::from(!d.is_empty());
+            }
+            eprintln!("JT65{mode:?} {snr} dB: {ok}/10");
+        }
+    }
+}
+
+#[test]
+#[ignore]
+fn false_decode_survey() {
+    // Many minutes of noise (slow; numbers in docs/cloud/jt65.md).
+    let mut rx = receiver(Submode::A);
+    let (mut found, mut cands) = (Vec::new(), 0);
+    for seed in 0..200 {
+        found.extend(texts(&decode(&mut rx, &minute(&[], 10_000 + seed))));
+        cands += rx.candidates();
+    }
+    eprintln!("200 noise minutes, default gate: {cands} candidates, {} decodes", found.len());
+    rx.set_sync_min(0.0);
+    let mut cands = 0;
+    for seed in 0..30 {
+        found.extend(texts(&decode(&mut rx, &minute(&[], 20_000 + seed))));
+        cands += rx.candidates();
+    }
+    eprintln!("30 noise minutes, gate off: {cands} candidates, {} decodes in all", found.len());
+    assert!(found.is_empty(), "{found:?}");
+}
