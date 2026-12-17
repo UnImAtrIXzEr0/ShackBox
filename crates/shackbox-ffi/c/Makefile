@@ -3,7 +3,7 @@ OPEN705 ?= ../../../../Open705
 ROOT    := ../../..
 LIB     := $(ROOT)/target/release/libshackbox_modes.a
 
-test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir
+test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_ascope
 	./test_host
 	./test_wspr
 	./test_ft8
@@ -33,6 +33,7 @@ test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx 
 	./test_aprsfreq
 	./test_ft8pick
 	./test_rptdir
+	./test_ascope
 
 $(LIB):
 	cd $(ROOT) && cargo build --release -p shackbox-ffi
@@ -153,7 +154,11 @@ test_rptdir: test_rptdir.c ../include/shackbox_rptdir.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_rptdir.c $(LIB) -lm -lpthread -ldl -o $@
 
+test_ascope: test_ascope.c ../include/shackbox_ascope.h $(LIB)
+	$(CC) -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O2 -I../include \
+		test_ascope.c $(LIB) -lm -lpthread -ldl -o $@
+
 clean:
-	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir
+	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_ascope
 
 .PHONY: test clean $(LIB)
