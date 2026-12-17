@@ -73,7 +73,7 @@ int main(void)
     printf("decoded \"%s\" at %d.%d Hz, dt %d cs, %d dB\n", d.text, d.freq_dhz / 10, d.freq_dhz % 10, d.dt_cs, d.snr_db);
 
     char back[32];
-    CHECK(sbx_jt65_check("cq w1baw fn41", back, sizeof back) == 1 && strcmp(back, "CQ W1BAW FN41") == 0);
+    CHECK(sbx_jt65_check("cq k1abc fn20", back, sizeof back) == 1 && strcmp(back, "CQ K1ABC FN20") == 0);
     CHECK(sbx_jt65_check("tnx 73", back, sizeof back) == 0 && strcmp(back, "TNX 73") == 0);
     CHECK(sbx_jt65_check("NOT@SENDABLE", back, sizeof back) == -1);
 

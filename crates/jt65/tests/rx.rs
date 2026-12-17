@@ -56,8 +56,8 @@ fn every_kind_of_message_decodes() {
 fn frequency_offsets_between_bins_and_across_the_band() {
     let mut rx = receiver(Submode::A);
     for (i, f) in [350.0, 1000.37, 1500.67, 2001.0, 2499.9].iter().enumerate() {
-        let d = decode(&mut rx, &minute(&[("CQ W1BAW FN41", Submode::A, *f, 1.0, -18.0)], 20 + i as u64));
-        assert_eq!(texts(&d), ["CQ W1BAW FN41"], "{f} Hz");
+        let d = decode(&mut rx, &minute(&[("CQ K1ABC FN20", Submode::A, *f, 1.0, -18.0)], 20 + i as u64));
+        assert_eq!(texts(&d), ["CQ K1ABC FN20"], "{f} Hz");
         assert!((d[0].freq_hz as f64 - f).abs() < 1.0, "{f}: {}", d[0].freq_hz);
     }
 }

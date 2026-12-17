@@ -343,7 +343,7 @@ mod tests {
         let _g = lock();
         free();
         let mut a = vec![0i16; 60 * 12_000];
-        let m = c("CQ W1BAW FN41");
+        let m = c("CQ K1ABC FN20");
         assert_eq!(unsafe { sbx_jt9_audio_start(m.as_ptr(), 11_000, 15000, 3000) }, -2);
         assert_eq!(unsafe { sbx_jt9_audio_start(m.as_ptr(), 12_000, 15000, 2000) }, 0);
         let mut k = 12_000;
@@ -375,7 +375,7 @@ mod tests {
         let mut d = EMPTY;
         assert_eq!(unsafe { sbx_jt9_decode(0, &mut d) }, 0);
         let n = d.text.iter().position(|&b| b == 0).unwrap();
-        assert_eq!(&d.text[..n], b"CQ W1BAW FN41");
+        assert_eq!(&d.text[..n], b"CQ K1ABC FN20");
         assert!((d.freq_dhz - 15000).abs() <= 6, "{}", d.freq_dhz);
         assert!(d.dt_cs.abs() <= 10, "{}", d.dt_cs);
         free();
