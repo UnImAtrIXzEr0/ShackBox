@@ -504,6 +504,22 @@ branch, run the full tests, and merge them into master one at a time
 (library crates only; wiring into the firmware and the site status can wait
 until after the weekend). Anything not ready by the freeze waits until
 after the weekend bench session.
+KEEP GOING (Bruce, 2026-12-17 07:42): when a cloud session finishes its
+assigned branches, it does not stop: it works through the Ideas list top
+to bottom, taking every item (or the part of an item) that can be built
+and tested on a PC without the radio and without touching firmware/,
+site/ or CLAUDE.md: new or extended library crates, their ffi glue, PC
+tools and docs. Examples: CW skimmer, Olivia, WEFAX, MSK144/JT65/JT9,
+IL2P/FX.25, ACARS decoder, CHIRP/CS-705 CSV import/export, the time-zone
+table for the automatic UTC offset, Emergency/POTA/scanner logic that has
+no radio code. Skip anything already done, In progress on the site, on
+a firmware branch named in this file, or needing the radio. Before
+starting an item, claim it: `git ls-remote --heads origin 'cloud/*'`; if
+nobody has it, push an empty branch cloud/<item> at once so the other
+cloud sessions skip it. One branch per item, same rules and docs/cloud/
+status file. Stop starting new items at 16:00 ET; everything pushed and
+tested by 18:00 ET for tonight's merge. After the weekend, new cloud runs
+pick up where this left off.
 Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
