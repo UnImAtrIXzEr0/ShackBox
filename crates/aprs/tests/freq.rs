@@ -1,6 +1,5 @@
 //! APRS frequency spec (AFRS, WB4APR 2019): the examples in the spec,
 //! through the real frame decoder and parser.
-#![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 mod common;
 use aprs::ax25::Frame;
