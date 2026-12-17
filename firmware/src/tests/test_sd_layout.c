@@ -5,18 +5,26 @@
  * as before; both folders listed. A full card, a card that fails every
  * write, one that times out and a read-only card: the start returns at
  * once after the first failure with one W line, the folders not made
- * stay in the old places, and a card already set up needs no write. */
+ * stay in the old places, and a card already set up needs no write.
+ *
+ * Phase 2 (sd_move.c): the files you edit copied once into
+ * \SHACKBOX\CONFIG, the old ones renamed *.OLD; a power cut at every write
+ * of the move leaves each file whole where it is read from, and the next
+ * start finishes it; a full card, a failing one, a file too big or no
+ * memory: the file stays in \IC-705 and is used there, one W line. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
-#include "host.h"
+#include "rtos.h"
 #include "../fs/fat.c"
 #include "../fs/sd_paths.c"
+#include "../fs/sd_move.c"
 
 #define D 0x5B87
 
-static uint8_t *image;
+static uint8_t *image, *snap;
 static long image_size;
+static int cut_at, cut_done;            /* the image copied to snap[] after write cut_at */
 static uint8_t zeros[64 * 512] __attribute__((aligned(4)));
 static uint8_t data[64 * 1024] __attribute__((aligned(4)));
 
@@ -43,6 +51,11 @@ int sd_write(uint32_t sector, uint32_t count, const void *buffer)
         return write_mode == W_TIMEOUT ? E_TIMEOUT : write_mode == W_PROTECT ? E_UNUSABLE : E_CARD;
     }
     memcpy(image + sector * 512, buffer, count * 512);
+    if (cut_at && writes == cut_at) {
+        snap = realloc(snap, image_size);
+        memcpy(snap, image, image_size);
+        cut_done = 1;
+    }
     return 0;
 }
 
@@ -99,6 +112,7 @@ static void make_card(int fat32)
     warn_lines = 0;
     last_warn[0] = 0;
     ready = 0;                          /* a new start: sdp_start not run yet */
+    file_new = 0;
 }
 
 /* the image back to its file, then fsck.fat on it: 1 if clean */
@@ -135,11 +149,14 @@ static void all_made(void)
 {
     static const char *const top[] = {
         SDP_D_MAPS, SDP_D_SPLASH, SDP_D_SSTV, SDP_D_RECORD, SDP_D_PICTURE, SDP_D_NAVTEX, SDP_D_BBS,
-        SDP_D_ACARS,
+        SDP_D_ACARS, SDP_D_CONFIG, SDP_D_LOGS,
     };
+    static const char *const logs[] = { SDP_D_DMM, SDP_D_POTA, SDP_D_FOX };
 
     for (unsigned i = 0; i < sizeof top / sizeof top[0]; i++)
         CHECK(folder(SDP_NEW_HOME, top[i], 0) != 0);
+    for (unsigned i = 0; i < sizeof logs / sizeof logs[0]; i++)
+        CHECK(folder(SDP_NEW_HOME, SDP_D_LOGS, logs[i]) != 0);
     for (int k = 0; k < SDP_KINDS; k++)
         CHECK_EQ(sdp_ready(k), 1);
 }
@@ -279,6 +296,380 @@ static void writes_go_new(int fat32)
     CHECK_STR(t, "\\SHACKBOX\\SSTV");
     sdp_path(99, SDP_AT_NEW, t, sizeof t);
     CHECK_STR(t, "?");
+    /* the logs' folders: in \SHACKBOX\LOGS, their old ones in \IC-705 */
+    sdp_path(SDP_DMM, SDP_AT_NEW, t, sizeof t);
+    CHECK_STR(t, "\\SHACKBOX\\LOGS\\DMM");
+    sdp_path(SDP_POTA, SDP_AT_OLD, t, sizeof t);
+    CHECK_STR(t, "\\IC-705\\POTA");
+    sdp_path(SDP_FOX, SDP_AT_WRITE, t, sizeof t);
+    CHECK_STR(t, "\\SHACKBOX\\LOGS\\FOX");
+    sdp_path(SDP_CONFIG, SDP_AT_OLD, t, sizeof t);
+    CHECK_STR(t, "\\IC-705");
+    CHECK_EQ(sdp_write_dir(SDP_FOX, D, 0, &d), 0);
+    CHECK_EQ(d, folder(SDP_NEW_HOME, SDP_D_LOGS, SDP_D_FOX));
+    CHECK_EQ(fat_find_in(ic705_dir, FOX_DIR, 1, &c, &s), E_NOFILE);
+    /* an older card's \IC-705\DMM still read */
+    {
+        uint32_t old_dmm;
+
+        CHECK_EQ(fat_mkdir(ic705_dir, DMM_DIR, D, 0, &old_dmm), 0);
+        put(old_dmm, "D261216.CSV", 50, 8);
+        CHECK_EQ(sdp_find(SDP_DMM, "D261216.CSV", &d, &c, &s), 0);
+        CHECK_EQ(d, old_dmm);
+    }
+    CHECK(fsck());
+}
+
+/* no \SHACKBOX: the logs' folders made in \IC-705 as before */
+static void logs_old(void)
+{
+    uint32_t d, old, s;
+
+    make_card(1);
+    CHECK_EQ(sdp_write_dir(SDP_POTA, D, 0, &d), 0);
+    CHECK_EQ(fat_find_in(ic705_dir, POTA_DIR, 1, &old, &s), 0);
+    CHECK_EQ(d, old);
+    CHECK_EQ(sdp_write_dir(SDP_LOGS, D, 0, &d), 0);
+    CHECK_EQ(d, ic705_dir);
+}
+
+/* ---- phase 2: the files moved into CONFIG */
+
+static uint8_t got[400 * 1024] __attribute__((aligned(4)));
+
+/* file @name of @dir into got[]: its size; -1 if none, -2 not read */
+static long get(uint32_t dir, const char *name)
+{
+    uint32_t c, s;
+
+    if (fat_find_in(dir, name, 0, &c, &s))
+        return -1;
+    if (s && fat_load(c, s, got, sizeof got))
+        return -2;
+    return (long)s;
+}
+
+/* 1 if file @name of @dir is @n bytes of @seed, as put() writes them */
+static int same(uint32_t dir, const char *name, uint32_t n, int seed)
+{
+    if (get(dir, name) != (long)n)
+        return 0;
+    for (uint32_t i = 0; i < n; i++)
+        if (got[i] != (uint8_t)(i * 3 + seed))
+            return 0;
+    return 1;
+}
+
+/* the radio started again: fat.c's state and sd_paths.c's as at power-on */
+static void restart(void)
+{
+    cache_valid = 0;
+    CHECK_EQ(fat_mount(), 0);
+    ready = 0;
+    file_new = 0;
+    warn_lines = 0;
+    last_warn[0] = 0;
+}
+
+static void moves(int fat32)
+{
+    uint32_t d, cfg, logs;
+    char t[48];
+
+    make_card(fat32);
+    put(ic705_dir, MEM_FILE, 2000, 11);
+    put(ic705_dir, CALL_LOG_FILE, 5000, 12);
+    put(ic705_dir, DTMF_FILE, 0, 13);
+    put(ic705_dir, CHIRP_FILE, 60000, 14);
+    put(ic705_dir, SCAN_LOG, 700, 15);
+    put(ic705_dir, IDS_FILE, 100, 16);  /* not one to move */
+    put(ic705_dir, SDP_SETTINGS, 300, 17);
+    /* before the start, or with no \SHACKBOX: \IC-705, nothing moved */
+    CHECK_EQ(sdp_file_dir(SDF_MEMORY, &d), 0);
+    CHECK_EQ(d, ic705_dir);
+    CHECK_EQ(sdp_file_dir(SDF_HOME, &d), 0);
+    CHECK_EQ(d, ic705_dir);
+    CHECK_EQ(sdp_file_dir(SDF_SCANLOG, &d), 0);
+    CHECK_EQ(d, ic705_dir);
+    sdp_file_path(SDF_MEMORY, t, sizeof t);
+    CHECK_STR(t, "\\IC-705\\MEMORY.CSV");
+    writes = 0;
+    CHECK_EQ(sdp_move(), 0);
+    CHECK_EQ(writes, 0);
+    CHECK(same(ic705_dir, MEM_FILE, 2000, 11));
+
+    CHECK_EQ(sdp_start(), 0);
+    CHECK_EQ(sdp_move(), 0);
+    CHECK_EQ(warn_lines, 0);
+    CHECK_EQ(host_heap_blocks, 0);      /* the copy's block given back */
+    cfg = folder(SDP_NEW_HOME, SDP_D_CONFIG, 0);
+    logs = folder(SDP_NEW_HOME, SDP_D_LOGS, 0);
+    CHECK(cfg && logs);
+    CHECK(same(cfg, MEM_FILE, 2000, 11));
+    CHECK(same(cfg, CALL_LOG_FILE, 5000, 12));
+    CHECK(same(cfg, DTMF_FILE, 0, 13));
+    CHECK(same(cfg, CHIRP_FILE, 60000, 14));
+    CHECK(same(ic705_dir, "MEMORY.OLD", 2000, 11));
+    CHECK(same(ic705_dir, "CALLLOG.OLD", 5000, 12));
+    CHECK(same(ic705_dir, "DTMF.OLD", 0, 13));
+    CHECK(same(ic705_dir, "CHIRP.OLD", 60000, 14));
+    CHECK_EQ(get(ic705_dir, MEM_FILE), -1);
+    CHECK_EQ(get(ic705_dir, CALL_LOG_FILE), -1);
+    CHECK_EQ(get(ic705_dir, CHIRP_FILE), -1);
+    CHECK_EQ(get(cfg, SDP_MOVE_TMP), -1);
+    CHECK_EQ(get(cfg, "MEMORY.OLD"), -1);
+    /* not moved: the log (it starts afresh in LOGS), the others */
+    CHECK(same(ic705_dir, SCAN_LOG, 700, 15));
+    CHECK_EQ(get(logs, SCAN_LOG), -1);
+    CHECK(same(ic705_dir, IDS_FILE, 100, 16));
+    CHECK(same(ic705_dir, SDP_SETTINGS, 300, 17));
+    for (int f = 0; f < SDF_FILES; f++) {
+        CHECK_EQ(sdp_file_dir(f, &d), 0);
+        CHECK_EQ(d, sdp_file_kind(f) == SDP_CONFIG ? cfg : logs);
+    }
+    sdp_file_path(SDF_MEMORY, t, sizeof t);
+    CHECK_STR(t, "\\SHACKBOX\\CONFIG\\MEMORY.CSV");
+    sdp_file_path(SDF_SCANLOG, t, sizeof t);
+    CHECK_STR(t, "\\SHACKBOX\\LOGS\\SCANLOG.CSV");
+    CHECK(fsck());
+
+    /* the next start: nothing to move, nothing written */
+    restart();
+    writes = 0;
+    CHECK_EQ(sdp_start(), 0);
+    CHECK_EQ(sdp_move(), 0);
+    CHECK_EQ(writes, 0);
+    CHECK_EQ(warn_lines, 0);
+    sdp_file_path(SDF_CALLLOG, t, sizeof t);
+    CHECK_STR(t, "\\SHACKBOX\\CONFIG\\CALLLOG.BIN");
+
+    /* a file put in \IC-705 after the move (by hand, an older tool): it is
+     * the one used, as before; CONFIG's, different, kept as MEMORY.OLD */
+    put(ic705_dir, MEM_FILE, 3000, 18);
+    restart();
+    CHECK_EQ(sdp_start(), 0);
+    CHECK_EQ(sdp_move(), 0);
+    CHECK_EQ(warn_lines, 1);
+    CHECK(has("kept there as MEMORY.OLD"));
+    CHECK(same(cfg, MEM_FILE, 3000, 18));
+    CHECK(same(cfg, "MEMORY.OLD", 2000, 11));
+    CHECK(same(ic705_dir, "MEMORY.OLD", 3000, 18));
+    CHECK_EQ(get(ic705_dir, MEM_FILE), -1);
+    /* the same bytes as CONFIG's (a cut before the old one was renamed):
+     * nothing kept, nothing said */
+    put(ic705_dir, CALL_LOG_FILE, 5000, 12);
+    restart();
+    CHECK_EQ(sdp_start(), 0);
+    CHECK_EQ(sdp_move(), 0);
+    CHECK_EQ(warn_lines, 0);
+    CHECK(same(cfg, CALL_LOG_FILE, 5000, 12));
+    CHECK_EQ(get(cfg, "CALLLOG.OLD"), -1);
+    CHECK(same(ic705_dir, "CALLLOG.OLD", 5000, 12));
+    CHECK_EQ(host_heap_blocks, 0);
+    CHECK(fsck());
+
+    /* no such file, no card */
+    CHECK_STR(sdp_file_name(-1), "?");
+    CHECK_STR(sdp_file_name(SDF_FILES), "?");
+    CHECK_STR(sdp_file_name(SDF_RPT), RPT_FILE);
+    CHECK_EQ(sdp_file_dir(SDF_FILES, &d), E_UNUSABLE);
+    CHECK_EQ(sdp_file_moved(SDF_SCANLOG), 0);
+    CHECK_EQ(sdp_file_moved(SDF_LAYOUT), 1);
+    CHECK_EQ(sdp_file_kind(-1), -1);
+    sdp_file_path(99, t, sizeof t);
+    CHECK_STR(t, "?");
+    {
+        uint32_t keep = ic705_dir;
+
+        ic705_dir = 0;
+        CHECK_EQ(sdp_move(), E_NOCARD);
+        CHECK_EQ(sdp_file_dir(SDF_MEMORY, &d), E_NOCARD);
+        ic705_dir = keep;
+    }
+}
+
+/* a power cut after each write of a move: each file is whole where it is
+ * read from (the old one or the new), none is lost, and the next start
+ * finishes the move as if there had been no cut */
+static void power_cuts(int fat32)
+{
+    uint32_t d, cfg;
+    uint8_t *base;
+    int total = 0, bad = 0, cut;
+
+    make_card(fat32);
+    CHECK_EQ(sdp_start(), 0);
+    cfg = folder(SDP_NEW_HOME, SDP_D_CONFIG, 0);
+    put(ic705_dir, MEM_FILE, 2000, 21); /* yours, put there after a move */
+    put(cfg, MEM_FILE, 1500, 22);       /* the radio's, different: kept */
+    put(ic705_dir, CALL_LOG_FILE, 4000, 23);
+    put(ic705_dir, CHIRP_FILE, 9000, 24);
+    put(cfg, CHIRP_FILE, 9000, 24);     /* the same bytes: a cut after step 4 */
+    put(ic705_dir, HOME_FILE, 700, 25);
+    base = malloc(image_size);
+    memcpy(base, image, image_size);
+    for (cut = 0;; cut++) {
+        int ok = 1;
+
+        memcpy(image, base, image_size);
+        restart();
+        writes = 0, cut_at = cut, cut_done = 0;
+        CHECK_EQ(sdp_start(), 0);
+        CHECK_EQ(sdp_move(), 0);
+        cut_at = 0;
+        if (!cut) {
+            total = writes;
+            CHECK(total >= 15);
+            continue;
+        }
+        if (cut > total)
+            break;
+        CHECK(cut_done);
+        memcpy(image, snap, image_size);        /* the card as the power left it */
+        restart();
+        /* each file whole where it is read from */
+        ok &= !sdp_file_dir(SDF_MEMORY, &d) && (same(d, MEM_FILE, 2000, 21) || same(d, MEM_FILE, 1500, 22));
+        ok &= !sdp_file_dir(SDF_CALLLOG, &d) && same(d, CALL_LOG_FILE, 4000, 23);
+        ok &= !sdp_file_dir(SDF_CHIRP, &d) && same(d, CHIRP_FILE, 9000, 24);
+        ok &= !sdp_file_dir(SDF_HOME, &d) && same(d, HOME_FILE, 700, 25);
+        /* neither MEMORY.CSV lost */
+        ok &= same(ic705_dir, MEM_FILE, 2000, 21) || same(ic705_dir, "MEMORY.OLD", 2000, 21) ||
+              same(cfg, MEM_FILE, 2000, 21);
+        ok &= same(cfg, MEM_FILE, 1500, 22) || same(cfg, "MEMORY.OLD", 1500, 22);
+        /* the next start finishes it */
+        ok &= !sdp_start() && !sdp_move();
+        ok &= same(cfg, MEM_FILE, 2000, 21) && same(cfg, "MEMORY.OLD", 1500, 22) &&
+              same(ic705_dir, "MEMORY.OLD", 2000, 21) && get(ic705_dir, MEM_FILE) == -1;
+        ok &= same(cfg, CALL_LOG_FILE, 4000, 23) && same(ic705_dir, "CALLLOG.OLD", 4000, 23) &&
+              get(ic705_dir, CALL_LOG_FILE) == -1;
+        ok &= same(cfg, CHIRP_FILE, 9000, 24) && get(cfg, "CHIRP.OLD") == -1 && get(ic705_dir, CHIRP_FILE) == -1;
+        ok &= same(cfg, HOME_FILE, 700, 25) && get(ic705_dir, HOME_FILE) == -1;
+        ok &= get(cfg, SDP_MOVE_TMP) == -1;
+        ok &= !sdp_file_dir(SDF_MEMORY, &d) && d == cfg;
+        if (!ok) {
+            printf("  the power cut after write %d of %d\n", cut, total);
+            bad++;
+        }
+    }
+    CHECK_EQ(bad, 0);
+    CHECK(cut > 15);
+    free(base);
+}
+
+/* every free cluster taken by a stream never ended (a failed add would
+ * give them back): exactly the free ones are added */
+static void fill(struct fat_stream *st)
+{
+    uint32_t at = 2, nfree = 0, clusters, cb, per;
+
+    fat_size(&clusters, &cb);
+    while (at <= clusters + 1)
+        CHECK_EQ(fat_count_free(&at, 4096, &nfree), 0);
+    per = sizeof zeros / cb;
+    for (; nfree >= per; nfree -= per)
+        CHECK_EQ(fat_stream_add(st, zeros, per * cb), 0);
+    for (; nfree; nfree--)
+        CHECK_EQ(fat_stream_add(st, zeros, cb), 0);
+}
+
+/* the card full: nothing moved, the files used in \IC-705; one W line;
+ * moved at a start with room */
+static void move_full(int fat32)
+{
+    struct fat_stream st = { 0, 0, 0 };
+    uint32_t d, cfg;
+    char t[48];
+
+    make_card(fat32);
+    put(ic705_dir, MEM_FILE, 2000, 31);
+    put(ic705_dir, DTMF_FILE, 300, 32);
+    CHECK_EQ(sdp_start(), 0);
+    cfg = folder(SDP_NEW_HOME, SDP_D_CONFIG, 0);
+    fill(&st);
+    warn_lines = 0;
+    CHECK_EQ(sdp_move(), E_FULL);
+    CHECK_EQ(warn_lines, 1);
+    CHECK(has("\\IC-705\\MEMORY.CSV not moved"));
+    CHECK(has("stay in \\IC-705"));
+    CHECK_EQ(host_heap_blocks, 0);
+    CHECK_EQ(sdp_file_dir(SDF_MEMORY, &d), 0);
+    CHECK_EQ(d, ic705_dir);
+    CHECK(same(d, MEM_FILE, 2000, 31));
+    CHECK_EQ(sdp_file_dir(SDF_DTMF, &d), 0);
+    CHECK_EQ(d, ic705_dir);
+    CHECK_EQ(get(cfg, SDP_MOVE_TMP), -1);
+    CHECK_EQ(get(cfg, MEM_FILE), -1);
+    sdp_file_path(SDF_MEMORY, t, sizeof t);
+    CHECK_STR(t, "\\IC-705\\MEMORY.CSV");
+    fat_stream_cancel(&st);
+    CHECK(fsck());
+    /* room again */
+    restart();
+    CHECK_EQ(sdp_start(), 0);
+    CHECK_EQ(sdp_move(), 0);
+    CHECK(same(cfg, MEM_FILE, 2000, 31));
+    CHECK(same(cfg, DTMF_FILE, 300, 32));
+    CHECK(fsck());
+}
+
+/* a card that fails each write, times out, or is write protected: one
+ * try, one W line, the files used where they are; nothing hangs */
+static void move_failing(int fat32, int mode, int want)
+{
+    uint32_t d;
+
+    make_card(fat32);
+    put(ic705_dir, MEM_FILE, 2000, 41);
+    put(ic705_dir, MPAD_FILE, 100, 42);
+    CHECK_EQ(sdp_start(), 0);
+    write_mode = mode;
+    writes = 0;
+    warn_lines = 0;
+    CHECK_EQ(sdp_move(), want);
+    CHECK_EQ(warn_lines, 1);
+    CHECK(has("\\IC-705\\MEMORY.CSV not moved"));
+    CHECK(writes >= 1 && writes <= 2);
+    CHECK_EQ(host_heap_blocks, 0);
+    write_mode = W_OK;
+    cache_valid = 0;
+    CHECK_EQ(sdp_file_dir(SDF_MEMORY, &d), 0);
+    CHECK_EQ(d, ic705_dir);
+    CHECK(same(d, MEM_FILE, 2000, 41));
+    CHECK_EQ(sdp_file_dir(SDF_MPAD, &d), 0);
+    CHECK_EQ(d, ic705_dir);
+}
+
+/* a file past SDP_MOVE_MAX, or no room in the heap for one: it stays and
+ * is used where it is, a W line each; the others are moved */
+static void move_too_big(void)
+{
+    struct fat_stream st = { 0, 0, 0 };
+    uint32_t d, cfg;
+
+    make_card(0);
+    put(ic705_dir, MEM_FILE, 2000, 51);
+    put(ic705_dir, MPAD_FILE, 100, 52);
+    for (int i = 0; i < 5; i++)         /* 320 KB */
+        CHECK_EQ(fat_stream_add(&st, data, sizeof data), 0);
+    CHECK_EQ(fat_stream_end(&st, ic705_dir, CHIRP_FILE, D, 0), 0);
+    CHECK_EQ(sdp_start(), 0);
+    cfg = folder(SDP_NEW_HOME, SDP_D_CONFIG, 0);
+    host_heap_largest = 1000;           /* MEMORY.CSV's 2 KB do not fit, MPAD.CSV's do */
+    CHECK_EQ(sdp_move(), 0);
+    host_heap_largest = (size_t)-1;
+    CHECK_EQ(warn_lines, 2);
+    CHECK_EQ(host_heap_blocks, 0);
+    CHECK_EQ(sdp_file_dir(SDF_MEMORY, &d), 0);
+    CHECK_EQ(d, ic705_dir);
+    CHECK(same(d, MEM_FILE, 2000, 51));
+    CHECK_EQ(sdp_file_dir(SDF_CHIRP, &d), 0);
+    CHECK_EQ(d, ic705_dir);
+    CHECK_EQ(get(d, CHIRP_FILE), 5 * (long)sizeof data);
+    CHECK(has("\\IC-705\\CHIRP.CSV: 327680 bytes, too big to move"));
+    CHECK_EQ(sdp_file_dir(SDF_MPAD, &d), 0);
+    CHECK_EQ(d, cfg);
+    CHECK(same(d, MPAD_FILE, 100, 52));
+    CHECK(fsck());
 }
 
 /* the card fills while it makes \SHACKBOX\SPLASH: what was made is used,
@@ -390,8 +781,17 @@ int main(void)
         failing_card(fat32, W_TIMEOUT, E_TIMEOUT);
         failing_card(fat32, W_PROTECT, E_UNUSABLE);
         read_only_ready(fat32);
+        moves(fat32);
+        power_cuts(fat32);
+        move_full(fat32);
+        move_failing(fat32, W_FAIL, E_CARD);
+        move_failing(fat32, W_TIMEOUT, E_TIMEOUT);
+        move_failing(fat32, W_PROTECT, E_UNUSABLE);
     }
     file_in_the_way();
+    logs_old();
+    move_too_big();
     free(image);
+    free(snap);
     return check_done("test_sd_layout");
 }

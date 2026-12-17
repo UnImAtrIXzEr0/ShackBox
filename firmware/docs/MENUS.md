@@ -46,7 +46,19 @@ FUNCTION's rows, top to bottom: REF Adjust, MAIN Dial Auto TS, Auto Power
 OFF, Beep Level, Screen Capture, **Transmit**, **Max TX Power**, PTT Lock,
 Time-Out Timer, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
 Labels on Scope, SSB Filter Shape, CW Filter Shape, **Instant Replay**,
-**FPGA**, **FPGA Running**, **TX on Test FPGA**.
+**CI-V USB**, **CI-V Address**, **FPGA**, **FPGA Running**, **TX on Test
+FPGA**.
+
+FUNCTION's **CI-V USB** row adds a second serial port, for PC programs
+that speak Icom's CI-V (wfview, hamlib), next to the console on the USB
+cable (docs/CIV.md). A touch steps OFF (the default, and what every older
+settings file reads) and ON; the USB cable is detached and attached again
+at once, so that the PC sees the new layout (the console goes for a
+moment). Saved in the settings (byte 384). **CI-V Address** steps A4h
+(the IC-705's, the default) and a few other Icom radios' (94h, A2h, 98h,
+88h, 70h) for programs that know only those (byte 385). Receive only: the
+PC can read and tune the receiver, never key it or change a transmit
+setting.
 
 FUNCTION's **Instant Replay** row keeps the last seconds of receive audio
 for the SPEECH key to play again or save (docs/REPLAY.md). A touch steps
@@ -112,7 +124,7 @@ tests/test_autoid.c.
 | Page | How it opens | Return key | EXIT | Rows/keys not there yet |
 |---|---|---|---|---|
 | MEMORY | MENU 1 > MEMORY | right column | MENU 1 | tone/offset (not built) |
-| MEMORY > CHIRP | MEMORY's CHIRP key: a panel over the page (IMPORT / EXPORT / BACK; IMPORT confirms before it writes, EXPORT asks before it replaces `\IC-705\CHIRP.CSV`; docs/CHIRP.md) | BACK, CANCEL or OK on the panel | MENU 1 (a staged import is let go) | stock IC-705 memory CSV (columns unknown) |
+| MEMORY > CHIRP | MEMORY's CHIRP key: a panel over the page (IMPORT / EXPORT / BACK; IMPORT confirms before it writes, EXPORT asks before it replaces `\SHACKBOX\CONFIG\CHIRP.CSV`; docs/CHIRP.md) | BACK, CANCEL or OK on the panel | MENU 1 (a staged import is let go) | stock IC-705 memory CSV (columns unknown) |
 | SCAN | MENU 1 > SCAN; SCAN key | right column | MENU 1 (a scan runs on the radio's screen; any key stops it) | |
 | SCAN > SCANNER | SCAN's SCANNER key; SCAN while the scanner runs (receive only: groups, priority, hold, lockout, the heard log; docs/SCANNER.md) | right column | MENU 1 (the scanner runs on; its chip or any key stops it) | trunking (phase 2) |
 | MPAD | MENU 1 > MPAD; MPAD key | right column | MENU 1 | |

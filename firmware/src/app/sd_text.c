@@ -9,6 +9,11 @@ const char *const sd_files[SD_FILES] = {
     SETTINGS_COPY, MEM_FILE, CALL_LOG_FILE, WIFI_FILE, IDS_FILE, LAYOUT_FILE,
 };
 
+const signed char sd_files_moved[SD_FILES] = {
+    -1, -1, -1, -1, -1, -1,
+    -1, SDF_MEMORY, SDF_CALLLOG, -1, -1, SDF_LAYOUT,
+};
+
 void sd_text_kb(char *t, int size, uint32_t kb)
 {
     if (kb < 1024)

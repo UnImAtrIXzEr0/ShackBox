@@ -2,7 +2,8 @@
 
 The main screen is built from a layout file. `main.jsonc` here is built
 into APP.BIN as the default. A copy on the SD card at
-`\IC-705\LAYOUT.JSN` replaces it at start-up. To try a change without
+`\SHACKBOX\CONFIG\LAYOUT.JSN` (on an older card `\IC-705\LAYOUT.JSN`, moved
+there once at the first start) replaces it at start-up. To try a change without
 building or restarting:
 
     python tools/ic705_update.py src/ui/layout/main.jsonc=LAYOUT.JSN --cmd "ui reload"

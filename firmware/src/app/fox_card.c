@@ -126,31 +126,30 @@ static void highest(const char *name, uint32_t size, int is_dir, void *top_p)
         *(int *)top_p = n;
 }
 
-/* a new file in \IC-705\FOX with the head line: its name into @name */
+/* a new file in SDP_FOX's folder with the head line: its name into @name */
 static int new_file(char name[13])
 {
     uint16_t date, time;
-    uint32_t size;
+    char path[32];
     int r, top = 0;
 
     stamp(&date, &time);
     if (dir_of != ic705_dir)
         dir = 0;
-    if (!dir && fat_find_in(ic705_dir, FOX_DIR, 1, &dir, &size)) {
-        if ((r = fat_mkdir(ic705_dir, FOX_DIR, date, time, &dir))) {
-            dir = 0;
-            return r;
-        }
+    if (!dir && (r = sdp_write_dir(SDP_FOX, date, time, &dir))) {
+        dir = 0;
+        return r;
     }
     dir_of = ic705_dir;
-    if ((r = fat_dir(dir, highest, &top)))
+    if ((r = sdp_each(SDP_FOX, highest, &top)))     /* both folders: no number used twice */
         return r;
     if (top >= 9999)
         return E_DIRFULL;
     format(name, 13, "FOX%04d.CSV", top + 1);
     r = fat_done(fat_append(dir, name, (const uint8_t *)FOX_CSV_HEAD, sizeof FOX_CSV_HEAD - 1, date, time));
+    sdp_path(SDP_FOX, SDP_AT_WRITE, path, sizeof path);
     if (!r)
-        LOGI("track to " SDP_IN_OLD(FOX_DIR) "\\%s", name);
+        LOGI("track to %s\\%s", path, name);
     return r;
 }
 

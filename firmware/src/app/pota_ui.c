@@ -516,11 +516,17 @@ static void draw_hunter(int64_t now)
 
 static const char *spots_text(int st_)
 {
+    static char t[64];
+    char path[32];
+
     switch (st_) {
     case POTA_SPOTS_READING: return tr(STR_POTA_READING_SPOT_LIST);
     case POTA_SPOTS_NOCARD:  return tr(STR_POTA_NO_SD_CARD);
-    case POTA_SPOTS_NOFILE:  return st.prog == POTA_PROG_SOTA ? "No " POTA_CARD_DIR_TEXT "\\" SDP_SOTASPOT " on the card"
-                                                              : "No " POTA_CARD_DIR_TEXT "\\" SDP_POTASPOT " on the card";
+    case POTA_SPOTS_NOFILE:  /* where a list is looked for first (an older card's \IC-705\POTA after) */
+        sdp_path(SDP_POTA, SDP_AT_WRITE, path, sizeof path);
+        lv_snprintf(t, sizeof t, tr(STR_POTA_NO_SPOT_FILE), path,
+                    st.prog == POTA_PROG_SOTA ? SDP_SOTASPOT : SDP_POTASPOT);
+        return t;
     case POTA_SPOTS_NOMEM:   return HEAP_NO_ROOM;
     default:                 return "";
     }

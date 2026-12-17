@@ -154,12 +154,12 @@ static void changed(struct dmm *l)
 static void load_cfg(struct dmm *l)
 {
     struct dmm_cfg c;
-    uint32_t cluster, size;
+    uint32_t dir, cluster, size;
     char *text;
     int bad = 0, found = -1, r;
 
     dmm_cfg_default(&c);
-    if (ic705_dir && !(r = fat_find_in(ic705_dir, DMM_FILE, 0, &cluster, &size))) {
+    if (ic705_dir && !sdp_file_dir(SDF_DMM_CFG, &dir) && !(r = fat_find_in(dir, DMM_FILE, 0, &cluster, &size))) {
         if (size > DMM_FILE_MAX || !heap_room(TEXT_ROOM) || !(text = pvPortMalloc(TEXT_ROOM))) {
             LOGW("%s: %lu bytes, too big (or no memory): the defaults", DMM_FILE, (unsigned long)size);
             bad = 1;
@@ -251,7 +251,7 @@ static int flush(struct dmm *l, uint32_t now)
     stamp(&date, &time);
     if (!ic705_dir)
         r = E_NOCARD;
-    else if (!l->dir && (r = fat_mkdir(ic705_dir, DMM_DIR, date, time, &l->dir)))
+    else if (!l->dir && (r = sdp_write_dir(SDP_DMM, date, time, &l->dir)))
         l->dir = 0;
     if (!r && strcmp(l->checked, l->buf_name)) {
         r = fat_find_in(l->dir, l->buf_name, 0, &cluster, &size);
@@ -271,7 +271,10 @@ static int flush(struct dmm *l, uint32_t now)
     changed(l);
     taskEXIT_CRITICAL();
     if (r) {
-        LOGW("%s\\%s: %s; the log stopped", SDP_IN_OLD(DMM_DIR), l->buf_name, error_name(r));
+        char path[32];
+
+        sdp_path(SDP_DMM, SDP_AT_WRITE, path, sizeof path);
+        LOGW("%s\\%s: %s; the log stopped", path, l->buf_name, error_name(r));
         log_note(l, l->buf_name, r);
         want_log = 0;
         taskENTER_CRITICAL();

@@ -323,7 +323,12 @@ These are in `\IC-705`. Since the `\SHACKBOX` folder came in, the files the
 radio makes as it runs (SSTV pictures, recordings, D-STAR pictures, NAVTEX
 messages, BBS mail) go to `\SHACKBOX\...`, and the world map and start
 screen may be put in `\SHACKBOX\MAPS` and `\SHACKBOX\SPLASH`; the older
-places are still read. [SD_LAYOUT.md](SD_LAYOUT.md) has the tree.
+places are still read. The files you edit (`LAYOUT.JSN`, `CALLLOG.BIN`,
+`RPT.CSV` below, and `MEMORY.CSV`, `MPAD.CSV`, `DTMF.CSV`, `CHIRP.CSV`,
+`HOME.CSV`, `DMM.TXT`, `SCANNER.CSV`) are in `\SHACKBOX\CONFIG`: an older
+card's are moved there once, at the first start, the old ones left as
+`*.OLD`. The logs (the meter's, POTA's, fox tracks, the scanner's) go to
+`\SHACKBOX\LOGS`. [SD_LAYOUT.md](SD_LAYOUT.md) has the tree.
 
 | File | |
 |---|---|

@@ -140,6 +140,42 @@ int lang_utf8_ok(const uint8_t *s, uint32_t n)
     return 1;
 }
 
+int lang_builtin(uint32_t cp)
+{
+    static const uint16_t signs[] = { 0xB0, 0xB1, 0xB7, 0x2190, 0x2192, 0x25B2, 0x25B6, 0x25BC, 0x25C0 };
+
+    if (cp >= 0x20 && cp <= 0x7E)
+        return 1;
+    for (unsigned i = 0; i < sizeof signs / sizeof signs[0]; i++)
+        if (cp == signs[i])
+            return 1;
+    return 0;
+}
+
+/* 1 if well-formed UTF-8 @s has a character the built-in fonts lack (a
+ * new line is not drawn: not one) */
+static int beyond_builtin(const char *s)
+{
+    const uint8_t *u = (const uint8_t *)s;
+
+    while (*u) {
+        uint32_t cp = *u, k = 0;
+
+        if (cp >= 0xF0)
+            cp &= 0x07, k = 3;
+        else if (cp >= 0xE0)
+            cp &= 0x0F, k = 2;
+        else if (cp >= 0xC0)
+            cp &= 0x1F, k = 1;
+        for (uint32_t j = 1; j <= k; j++)
+            cp = cp << 6 | (u[j] & 0x3F);
+        if (cp != '\n' && !lang_builtin(cp))
+            return 1;
+        u += k + 1;
+    }
+    return 0;
+}
+
 /* ------------------------------------------------------------ the file */
 
 static uint32_t fnv1a(const char *s, uint32_t n)
@@ -284,6 +320,7 @@ static void take_line(struct lang_load *l)
         l->at[id] = (uint16_t)(l->used + 1);
     }
     l->seen[id / 8] |= (uint8_t)(1 << id % 8);
+    l->beyond |= beyond_builtin(t);
     l->used += tn + 1;
     l->good++;
 }

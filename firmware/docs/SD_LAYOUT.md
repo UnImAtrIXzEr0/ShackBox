@@ -3,9 +3,11 @@
 ShackBox keeps what you see, swap or keep in one folder tree on the card,
 `\SHACKBOX\`, one folder a kind, so a map, a picture or (later) a pack is
 just dropped in. The programs, the settings and what the tools put on the
-card stay in `\IC-705\`, where they always were. This is phase 1: the
-tree, the reading and writing rules, and the pack manifest's format and
-parser. Phase 2 adds what loads packs (below).
+card stay in `\IC-705\`, where they always were. Phase 1 made the tree,
+the reading and writing rules, and the pack manifest's format and parser.
+Phase 2 (so far) adds `CONFIG\` for the files you edit on a PC, moved
+there once from `\IC-705` (*Moving the files*, below), and `LOGS\` for
+the logs; what loads packs is still to come (below).
 
 All names come from one place, `src/fs/sd_paths.h`; where each kind lives
 is decided in `src/fs/sd_paths.c`. No other source spells a card name
@@ -24,6 +26,13 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
     NAVTEX\                 NAVTEX messages, OA01.TXT ..
     BBS\                    the BBS's mail, MSG00001.TXT ..
     ACARS\                  ACARS messages heard: ACARS.TXT, ACARS1.TXT the older part
+    CONFIG\                 the files you edit on a PC: MEMORY.CSV, MPAD.CSV, DTMF.CSV,
+                            CALLLOG.BIN, CHIRP.CSV, HOME.CSV, RPT.CSV, DMM.TXT,
+                            SCANNER.CSV, LAYOUT.JSN (moved from \IC-705 once)
+    LOGS\                   SCANLOG.CSV, SCANLOG1.CSV the older part (the scanner's heard log)
+        DMM\                the meter's day logs, yyyymmdd.CSV, NOTIME.CSV
+        POTA\               POTA/SOTA's ADIF logs A/H<yymmdd>.ADI, SPOTQ.TXT, the spot lists
+        FOX\                fox hunts' tracks, FOX0001.CSV ..
 ```
 
 FAT here has 8.3 names only (`src/fs/fat.c` reads and writes no long
@@ -59,6 +68,10 @@ Writes keep the time-outs they had.
 | NAVTEX messages | `\SHACKBOX\NAVTEX` | `\IC-705\NAVTEX` | (only written) | new folder; a name either folder has is not used again |
 | BBS mail | `\SHACKBOX\BBS` | `\IC-705\BBS` | both read | new folder; a message is rewritten where it is |
 | ACARS messages | `\SHACKBOX\ACARS` | `\IC-705\ACARS` | (only written) | new folder: appended to ACARS.TXT; past 256 KB it becomes ACARS1.TXT (docs/ACARS.md) |
+| the meter's logs | `\SHACKBOX\LOGS\DMM` | `\IC-705\DMM` | (only written) | new folder; a day's file already in the old one (the day of the update) gets a new one in the new folder |
+| POTA/SOTA logs | `\SHACKBOX\LOGS\POTA` | `\IC-705\POTA` | new, then old (the day's logs, the spot lists) | new folder; a file already in the old one (today's log, `SPOTQ.TXT`) is added to where it is, so a day is never split |
+| fox tracks | `\SHACKBOX\LOGS\FOX` | `\IC-705\FOX` | (only written) | new folder; numbers go on from the highest in either |
+| the scanner's heard log | `\SHACKBOX\LOGS` | `\IC-705` | (only written) | new folder: `SCANLOG.CSV` starts afresh there; the old `SCANLOG.CSV`, `SCANLOG1.CSV` stay in `\IC-705` for you |
 
 - **Read:** a file is looked for in the new folder first, then in the old
   place. A list (SSTV's and RECORD's pages, PICTURE's viewer, the BBS's
@@ -68,14 +81,93 @@ Writes keep the time-outs they had.
 - **New files** go to the new folder when it is there; if it could not be
   made, to the old place, made if missing, exactly as before. The pages
   name the folder new files go to.
-- **Nothing is moved or renamed.** Files already in `\IC-705` stay there
-  and are still found; delete or copy them yourself if you want them in
-  the new tree. A file deleted from a page is deleted where it is (a BBS
-  message from both folders, so an old copy does not come back).
+- **These are not moved or renamed.** Files already in `\IC-705` stay
+  there and are still found; delete or copy them yourself if you want them
+  in the new tree. A file deleted from a page is deleted where it is (a BBS
+  message from both folders, so an old copy does not come back). Only the
+  files in `CONFIG` are moved (next section).
 - The folders are made once a start. A card put in after the start (or
   one whose folders failed) uses the old places until the next start.
 - `tools/release.py` and `shackbox_setup.py` know the new folders' files
-  as private, as the old ones (`RECORD` is the one new name).
+  as private, as the old ones (`RECORD`, `CONFIG` and `LOGS` the new names),
+  and the moved files' `*.OLD` copies and `MOVING.TMP`.
+
+## Moving the files: `\SHACKBOX\CONFIG`
+
+The files you edit on a PC, which the radio also rewrites in place or
+reads at start, are moved once, so there is one copy to edit and the
+radio never writes one while you edit the other:
+
+| Old | New | Written by the radio |
+|---|---|---|
+| `\IC-705\MEMORY.CSV` | `\SHACKBOX\CONFIG\MEMORY.CSV` | yes (MENU > MEMORY) |
+| `\IC-705\MPAD.CSV` | `\SHACKBOX\CONFIG\MPAD.CSV` | yes (MPAD) |
+| `\IC-705\DTMF.CSV` | `\SHACKBOX\CONFIG\DTMF.CSV` | yes (MENU > DTMF) |
+| `\IC-705\CALLLOG.BIN` | `\SHACKBOX\CONFIG\CALLLOG.BIN` | yes (the RX HISTORY) |
+| `\IC-705\CHIRP.CSV` | `\SHACKBOX\CONFIG\CHIRP.CSV` | yes (MEMORY's CHIRP EXPORT) |
+| `\IC-705\HOME.CSV` | `\SHACKBOX\CONFIG\HOME.CSV` | no |
+| `\IC-705\RPT.CSV` | `\SHACKBOX\CONFIG\RPT.CSV` | no |
+| `\IC-705\DMM.TXT` | `\SHACKBOX\CONFIG\DMM.TXT` | no |
+| `\IC-705\SCANNER.CSV` | `\SHACKBOX\CONFIG\SCANNER.CSV` | no |
+| `\IC-705\LAYOUT.JSN` | `\SHACKBOX\CONFIG\LAYOUT.JSN` | no |
+
+At every start, right after the folders are made (`main.c` `card_ready`:
+`sdp_start`, then `sdp_move`, `src/fs/sd_move.c`), each of these found in
+`\IC-705` is copied into `CONFIG`, in this order:
+
+1. written as `CONFIG\MOVING.TMP` (one a previous start left is deleted
+   first); nothing reads that name;
+2. read back from the card: its length and CRC-32 must be the old file's,
+   else the move stops (`E_VERIFY`);
+3. a file of the name already in `CONFIG` is deleted if it has the same
+   bytes, else kept as `CONFIG\<name>.OLD` (one is there only after a cut
+   between steps 4 and 5, or if you put a copy in `\IC-705` again: then
+   yours is used, as it was before `\SHACKBOX`, and the radio's last copy
+   is kept);
+4. `MOVING.TMP` renamed to the file's name (one directory sector);
+5. only then the old file renamed `\IC-705\<name>.OLD` (an older `.OLD`
+   of that name deleted first), and an I line in the log says so.
+
+The old file is renamed, not deleted and not left as it was: left under
+its name, it would be a second, stale copy for you to edit on a PC and
+see ignored; renamed, it is still there if anything went wrong, and no
+page reads a `.OLD`. Delete the `.OLD` files when you are happy.
+
+**Which copy is used** (`sdp_file_dir`, at start and at each read or
+write): the one in `CONFIG` if it is there; else the one in `\IC-705` if
+it is there (not moved: the card was full or failed, or the file is too
+big for the heap); else, for a new file, `CONFIG` if it was made, else
+`\IC-705`. So a power cut at any write of a move leaves one whole copy in
+use, never neither:
+
+- before step 4, `CONFIG` has no file of the name (or the old, kept one
+  until step 3): the old file in `\IC-705` is used, whole;
+- after step 4, `CONFIG`'s is used: it was read back and checked;
+- the FAT writes themselves keep a file whole: a new file is not a file
+  until its directory entry is written; a rename is one sector; a delete
+  writes the entry before it gives the clusters back.
+
+The next start finishes the move (the old file still in `\IC-705` is
+copied again; the bytes are the same, so nothing is kept twice). A power
+cut may leave clusters marked used that no file has; a disk check on a
+PC gets them back. `src/tests/test_sd_layout.c` cuts the
+power after every one of a move's writes, on FAT16 and FAT32, and checks
+each file is whole where it is read from, none lost, and the next start
+ends as an uncut one.
+
+**A full card or a card error:** the move stops at the first failure (a
+failing card costs one time-out, not one per file), with one W line in
+the log (`card: \IC-705\MEMORY.CSV not moved: card full; it and the
+files after it stay in \IC-705`); those files are read and written in
+`\IC-705` as before, and the next start tries again. A file over 256 KB,
+or with no room in the heap for it, stays where it is (a W line) and the
+others go on. Nothing waits and the start goes on.
+
+**Not moved:** a read-only card keeps everything where it is. The
+scanner's heard log is not copied: `SCANLOG.CSV` starts afresh in
+`\SHACKBOX\LOGS` and the old one stays in `\IC-705`. The pages say where
+each file is (the RX HISTORY's FILE line, CHIRP's and SCANNER's panels,
+HOME, DTMF, DV MEMORY).
 
 ### Kept where they are
 
@@ -90,21 +182,19 @@ These stay in `\IC-705`, read and written as before:
   `EEPR706.BIN`, the dated `A`/`B<YYMMDD>.BIN`, `EEPROM.TXT`,
   `EECHECK.TXT` (`docs/card.md`, *The EEPROM backup*); `WIFI.TXT`;
 - `LOG.TXT` and `LOG1.TXT` .. `LOG3.TXT`: `BOOT.BIN` writes the log too
-  (what a crash left in RAM), and it is updated on its own; a log split
-  between two places by a new `APP.BIN` with an older `BOOT.BIN` is the
-  last thing wanted when something went wrong. Phase 2 can move it, with
-  `BOOT.BIN`;
-- the files you edit on a PC: `MEMORY.CSV`, `MPAD.CSV`, `DTMF.CSV`,
-  `HOME.CSV`, `RPT.CSV`, `DMM.TXT`, `LAYOUT.JSN`, `LANG.TXT`
-  (`docs/LANGUAGES.md`), `CHIRP.CSV` (`docs/CHIRP.md`), `SCANNER.CSV` and the heard log `SCANLOG.CSV`, `SCANLOG1.CSV` (`docs/SCANNER.md`), `SAT\TLE.TXT` and `SATS.TXT` (`docs/SAT.md`), and `CALLLOG.BIN`,
-  `IDS.BIN`. `MEMORY.CSV`, `MPAD.CSV`,
-  `DTMF.CSV` and `CALLLOG.BIN` are also written by the radio: read new,
-  write new would leave the old copy on the card, stale, for you to edit
-  on a PC and see ignored. They move in phase 2 to `\SHACKBOX\CONFIG`
-  with a migration that copies once and says so;
-- `\IC-705\DMM\`, the meter's day logs (`docs/DMM.md`): they belong in a
-  `LOGS` folder with the ADIF logs, but no host test covers `dmm.c`'s
-  writes yet; they move in phase 2 with one.
+  (what a crash left in RAM, before `APP.BIN` and `\SHACKBOX` exist), and
+  the hook in the radio's flash loads that `BOOT.BIN` from `\IC-705`
+  whatever version it is: a new `APP.BIN` writing `\SHACKBOX\LOGS` with an
+  older `BOOT.BIN` still writing `\IC-705` would split the log between two
+  places, the last thing wanted when something went wrong. It moves only
+  with a `BOOT.BIN` that writes the same place, installed together;
+- `IDS.BIN`, the DMR ID database: read only, read in place a sector at a
+  time (`fat_map`), and many megabytes: copying it at start is not
+  something a start should wait for;
+- `LANG.TXT` and its font `LANG.FNT` (`docs/LANGUAGES.md`): they go to `\SHACKBOX\LANG\` with the
+  language packs, not to `CONFIG` first;
+- `SAT\TLE.TXT` and `SATS.TXT` (`docs/SAT.md`): read only, and refreshed
+  by you from the web; they go with the packs' phase.
 
 The console's `ls`, `put` and `rm` (and `tools/ic705_update.py`) still
 work on `\IC-705` only.
@@ -151,8 +241,7 @@ Phase 1 has the parser only: nothing loads a pack yet.
   setting (our own drawings: no Icom or Yaesu artwork);
 - `\SHACKBOX\THEMES\`: themes from the UI editor, checked on load (sizes
   on screen, the controls a screen must have) and the default if bad;
-- `\SHACKBOX\CONFIG\` and `\SHACKBOX\LOGS\` with a one-time copy of the
-  files listed above, and the ADIF log;
+- (done: `\SHACKBOX\CONFIG\` and `\SHACKBOX\LOGS\`, above);
 - the Wi-Fi page's file browser: list, download, edit and upload these
   files (the logs above all) without taking the card out;
 - the console's `ls`/`put`/`rm` on any folder of the tree.

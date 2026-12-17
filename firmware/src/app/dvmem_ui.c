@@ -318,7 +318,13 @@ void dvmem_ui_update(void)
         break;
     case RPT_F_NOFILE:
         explain("No RPT.CSV on the card");
-        lv_label_set_text(d.page_text, SDP_IN_OLD(RPT_FILE) ": see docs/card.md for its lines");
+        {
+            char path[40];
+
+            sdp_file_path(SDF_RPT, path, sizeof path);
+            lv_snprintf(t, sizeof t, tr(STR_DVMEM_RPT_SEE_CARD_MD), path);
+            lv_label_set_text(d.page_text, t);
+        }
         return;
     case RPT_F_EMPTY:
         explain("RPT.CSV: no repeaters");

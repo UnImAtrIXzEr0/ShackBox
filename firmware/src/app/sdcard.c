@@ -9,6 +9,7 @@
 #include "lib.h"
 #include "log.h"
 #include "remote.h"
+#include "sd_paths.h"
 #include "sd.h"
 #include "sdcard.h"
 #include "settings.h"
@@ -73,8 +74,13 @@ static void look(void)
     fat_size(&clusters, &bytes);
     w.cluster_bytes = bytes;
     w.kb = sd_text_kb_of(clusters, bytes);
-    for (int i = 0; i < SD_FILES; i++)
-        w.files[i].found = !fat_find_in(ic705_dir, sd_files[i], 0, &cluster, &w.files[i].size);
+    for (int i = 0; i < SD_FILES; i++) {
+        uint32_t dir;
+
+        if (sd_files_moved[i] < 0 || sdp_file_dir(sd_files_moved[i], &dir))
+            dir = ic705_dir;            /* (MEMORY.CSV and the like: \SHACKBOX\CONFIG's) */
+        w.files[i].found = !fat_find_in(dir, sd_files[i], 0, &cluster, &w.files[i].size);
+    }
     free_clusters = 0;
     count_at = 2;
 }

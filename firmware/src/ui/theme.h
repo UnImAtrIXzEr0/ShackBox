@@ -30,12 +30,14 @@
 #define UI_VIOLET   0x9678FF            /* data segments, data spots */
 
 /* fonts (src/ui/fonts, made by tools/mkfonts.sh from Montserrat) */
-LV_FONT_DECLARE(ui_font_semi_10)        /* the bar meter's figures */
-LV_FONT_DECLARE(ui_font_semi_12)        /* the smallest: scales, captions, tags */
-LV_FONT_DECLARE(ui_font_semi_14)        /* secondary text */
-LV_FONT_DECLARE(ui_font_bold_16)        /* values, chips, tile names */
-LV_FONT_DECLARE(ui_font_bold_18)        /* titles */
-LV_FONT_DECLARE(ui_font_bold_28)        /* the caller's callsign on the call card */
+/* The text fonts are not const: a translation's card font (lang_font.h)
+ * becomes their fallback at start, the one change ever made to them. */
+extern lv_font_t ui_font_semi_10;       /* the bar meter's figures */
+extern lv_font_t ui_font_semi_12;       /* the smallest: scales, captions, tags */
+extern lv_font_t ui_font_semi_14;       /* secondary text */
+extern lv_font_t ui_font_bold_16;       /* values, chips, tile names */
+extern lv_font_t ui_font_bold_18;       /* titles */
+extern lv_font_t ui_font_bold_28;       /* the caller's callsign on the call card */
 LV_FONT_DECLARE(ui_font_freq_60)        /* digits and '.', all digits one width */
 LV_FONT_DECLARE(ui_font_freq_36)
 

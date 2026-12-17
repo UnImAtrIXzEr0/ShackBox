@@ -35,6 +35,16 @@
 #define SDP_LOG1        "LOG1.TXT"
 #define SDP_LOG2        "LOG2.TXT"
 #define SDP_LOG3        "LOG3.TXT"
+#define IDS_FILE        "IDS.BIN"       /* ids.c: the DMR ID database, read only (megabytes: not moved) */
+#define LANG_CARD_NAME  "LANG.TXT"      /* lang_card.c: the screen's words in another language, read only */
+#define LANG_FONT_NAME  "LANG.FNT"      /* lang_card.c: the letters LANG.TXT needs (ui/lang_font.h), read only */
+#define SDP_SAT_DIR     "SAT"           /* sat_trk.c, read only: */
+#define SDP_SAT_TLE     "TLE.TXT"
+#define SDP_SAT_SATS    "SATS.TXT"
+
+/* ---- the files you edit: \SHACKBOX\CONFIG (enum sdp_file), moved there
+ * once from \IC-705 (sdp_move); found with sdp_file_dir. SCANLOG.CSV is
+ * in \SHACKBOX\LOGS, not moved. */
 #define MEM_FILE        "MEMORY.CSV"    /* memory.c */
 #define CHIRP_FILE      "CHIRP.CSV"     /* chirp_file.c: MENU > MEMORY's CHIRP import and export, private */
 #define SCAN_FILE       "SCANNER.CSV"   /* scanner_file.c: SCAN > SCANNER's channel list, read only, private */
@@ -46,14 +56,10 @@
 #define RPT_FILE        "RPT.CSV"       /* rpt_file.c, read only */
 #define DMM_FILE        "DMM.TXT"       /* dmm.c: HOST= and PORT=, read only */
 #define CALL_LOG_FILE   "CALLLOG.BIN"   /* call_log.c: the RX HISTORY */
-#define IDS_FILE        "IDS.BIN"       /* ids.c: the DMR ID database, read only */
 #define LAYOUT_FILE     "LAYOUT.JSN"    /* ui_cmd.c: the main screen's layout, read only */
-#define LANG_CARD_NAME  "LANG.TXT"      /* lang_card.c: the screen's words in another language, read only */
-#define SDP_SAT_DIR     "SAT"           /* sat_trk.c, read only: */
-#define SDP_SAT_TLE     "TLE.TXT"
-#define SDP_SAT_SATS    "SATS.TXT"
 
-/* ---- what is seen, swapped or kept: \IC-705 has them on an older card */
+/* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
+ * the logs' folders (DMM, POTA, FOX) are in \SHACKBOX\LOGS */
 #define SPLASH_NAME     "SPLASH.BMP"    /* splash.c: the start screen */
 #define WMAP_FILE       "WORLD.MAP"     /* world_file.c: the world map page */
 #define SSTV_DIR        "SSTV"          /* sstv_rx.c: pictures received */
@@ -76,9 +82,10 @@
  * (sd_paths.c). The folders are made at start (sdp_start); a kind is read
  * from its new folder first, then from its old place (an older card's, or
  * one written when the new folder could not be made); new files go to the
- * new folder when it is there, else to the old place as before. Nothing
- * on the card is moved or renamed. Only the task that owns the card (the
- * remote task) calls these, but for sdp_ready and sdp_path. */
+ * new folder when it is there, else to the old place as before. These
+ * are not moved or renamed (only the files of enum sdp_file are, below).
+ * Only the task that owns the card (the remote task) calls these, but for
+ * sdp_ready and sdp_path. */
 #define SDP_NEW_HOME    "SHACKBOX"
 #define SDP_NEW_PATH    "\\" SDP_NEW_HOME
 #define SDP_D_MAPS      "MAPS"          /* WORLD.MAP; street maps later */
@@ -89,9 +96,16 @@
 #define SDP_D_NAVTEX    "NAVTEX"
 #define SDP_D_BBS       "BBS"
 #define SDP_D_ACARS     "ACARS"
+#define SDP_D_CONFIG    "CONFIG"        /* the files you edit on a PC (enum sdp_file) */
+#define SDP_D_LOGS      "LOGS"          /* the logs: SCANLOG.CSV, and the folders below */
+#define SDP_D_DMM       "DMM"           /* in LOGS: the meter's day logs */
+#define SDP_D_POTA      "POTA"          /* in LOGS: POTA/SOTA's ADIF logs, the self-spot queue, the spot lists */
+#define SDP_D_FOX       "FOX"           /* in LOGS: fox hunts' tracks */
+#define SDP_MOVE_TMP    "MOVING.TMP"    /* sd_move.c: a file on its way into CONFIG */
+#define SDP_MOVED_EXT   "OLD"           /* sd_move.c: \IC-705\MEMORY.CSV, once copied, is MEMORY.OLD */
 #define SDP_PACK        "PACK.TXT"      /* a pack's manifest (pack.h) */
 
-enum sdp_kind {                         /* each a folder in \SHACKBOX; its old place */
+enum sdp_kind {                         /* each a folder in \SHACKBOX (or its LOGS); its old place */
     SDP_MAPS,                           /* old place: \IC-705 itself */
     SDP_SPLASH,                         /* old place: \IC-705 itself */
     SDP_SSTV,                           /* \IC-705\SSTV */
@@ -100,7 +114,33 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX; its old p
     SDP_NAVTEX,                         /* \IC-705\NAVTEX */
     SDP_BBS,                            /* \IC-705\BBS */
     SDP_ACARS,                          /* \IC-705\ACARS */
+    SDP_CONFIG,                         /* \IC-705 itself: the files of enum sdp_file */
+    SDP_LOGS,                           /* \IC-705 itself */
+    SDP_DMM,                            /* \SHACKBOX\LOGS\DMM; \IC-705\DMM */
+    SDP_POTA,                           /* \SHACKBOX\LOGS\POTA; \IC-705\POTA */
+    SDP_FOX,                            /* \SHACKBOX\LOGS\FOX; \IC-705\FOX */
     SDP_KINDS
+};
+
+/* ---- single files of a fixed name in \SHACKBOX\CONFIG or \SHACKBOX\LOGS
+ * (phase 2). Those marked moved in sd_paths.c (all in CONFIG: the radio
+ * rewrites some, you edit them on a PC) are copied once from \IC-705 at
+ * start (sdp_move, sd_move.c) and the old one renamed *.OLD, so there is
+ * one copy to edit. The others (SCANLOG.CSV, appended) are not copied:
+ * new lines go to the new folder, the old file stays for you. */
+enum sdp_file {
+    SDF_MEMORY,                         /* MEMORY.CSV, CONFIG, moved */
+    SDF_MPAD,                           /* MPAD.CSV, CONFIG, moved */
+    SDF_DTMF,                           /* DTMF.CSV, CONFIG, moved */
+    SDF_CALLLOG,                        /* CALLLOG.BIN, CONFIG, moved */
+    SDF_CHIRP,                          /* CHIRP.CSV, CONFIG, moved */
+    SDF_HOME,                           /* HOME.CSV, CONFIG, moved */
+    SDF_RPT,                            /* RPT.CSV, CONFIG, moved */
+    SDF_DMM_CFG,                        /* DMM.TXT, CONFIG, moved */
+    SDF_SCANNER,                        /* SCANNER.CSV, CONFIG, moved */
+    SDF_LAYOUT,                         /* LAYOUT.JSN, CONFIG, moved */
+    SDF_SCANLOG,                        /* SCANLOG.CSV (and SCANLOG1.CSV with it), LOGS, not moved */
+    SDF_FILES
 };
 
 enum { SDP_AT_NEW, SDP_AT_OLD, SDP_AT_WRITE };
@@ -129,5 +169,35 @@ int sdp_each(int k, void (*fn)(const char *name, uint32_t size, int is_dir, void
 /* "\SHACKBOX\RECORD" (SDP_AT_NEW), "\IC-705\REC" (SDP_AT_OLD), or where
  * new files go as sdp_start left it (SDP_AT_WRITE), into @out; any task */
 int sdp_path(int k, int at, char *out, int size);
+
+/* file @f's name ("MEMORY.CSV"); "?" if no such file (any task) */
+const char *sdp_file_name(int f);
+/* 1 if file @f is copied from \IC-705 once (sdp_move) */
+int sdp_file_moved(int f);
+/* the kind whose folder holds file @f (SDP_CONFIG, SDP_LOGS); -1 if none */
+int sdp_file_kind(int f);
+/* the folder file @f is read from and written to (the remote task): for a
+ * moved file, the new folder if the file is there, else \IC-705 if it is
+ * there (not moved: the card was full, or failed), else the new folder if
+ * it is there, else \IC-705; for a file not moved, the new folder if it is
+ * there, else \IC-705. 0 and *@dir, E_NOCARD, or the card's error. */
+int sdp_file_dir(int f, uint32_t *dir);
+/* "\SHACKBOX\CONFIG\MEMORY.CSV" or "\IC-705\MEMORY.CSV", where file @f
+ * was last found by sdp_file_dir or sdp_move (\IC-705 before), into @out,
+ * for the screen and the log; any task */
+int sdp_file_path(int f, char *out, int size);
+
+/* At start, after sdp_start (main.c card_ready; sd_move.c): each moved
+ * file in \IC-705 copied to its new folder, crash-safe (docs/SD_LAYOUT.md,
+ * *Moving the files*): written as MOVING.TMP, read back and checked (its
+ * size and CRC), renamed to its name, and only then the old one renamed
+ * *.OLD (one in the new folder already, if different, kept as *.OLD
+ * there). A power cut at any write leaves the old file or the new one in
+ * use, never neither: the next start finishes the move. 0, or the first
+ * card failure's E_ code (one W line; the files not moved stay in \IC-705
+ * and are used there; nothing more tried). A file too big for the heap
+ * stays where it is, with a W line, and the rest go on. */
+#define SDP_MOVE_MAX    (256u * 1024u)  /* CHIRP.CSV's limit (chirp_file.h): a bigger file stays */
+int sdp_move(void);
 
 #endif

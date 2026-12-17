@@ -1,0 +1,60 @@
+# The Japanese screens (docs/LANGUAGES.md): the main screen, MENU (both
+# pages), DIGITAL, SET and SET > Display with src/ui/lang/ja.txt and the
+# font made from it. The font is not in the repository: make a card first.
+#
+#   mkdir -p /tmp/ja/IC-705
+#   cp src/ui/lang/ja.txt /tmp/ja/IC-705/LANG.TXT
+#   python3 tools/lang_font.py NotoSansJP-Medium.otf src/ui/lang/ja.txt /tmp/ja/IC-705/LANG.FNT
+#   src/build/sim/shackbox-sim -c /tmp/ja -o /tmp/ja/out sim/scripts/lang_ja.txt
+#
+# (Noto Sans JP: docs/PROVENANCE.md.) Without LANG.FNT the radio stays in
+# English and says why in the log (-v).
+
+utc 2026-12-16 16:49:00
+radio 7072400 USB
+scope 1000 FIX
+wait 3000
+shot ja_main.png
+
+# MENU, its two pages
+ui key MENU
+wait 300
+shot ja_menu.png
+ui touch 287 247
+wait 300
+shot ja_menu2.png
+
+# DIGITAL: the list of modes
+ui touch 331 180
+wait 300
+shot ja_digital.png
+
+# FT8: one page of a digital mode
+ui touch 200 72
+wait 3000
+shot ja_ft8.png
+
+# SET: MENU's last tile; then SET > Display, its 8th row
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+shot ja_set.png
+ui dial MAIN 28
+wait 300
+ui key MULTI_push
+wait 500
+shot ja_set_display.png
+
+# the MODE popup and the FUNCTION popup from the main screen
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 500
+shot ja_main_again.png

@@ -101,6 +101,7 @@
 #include "fpga_choice.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 #include "sd_paths.h"
+#include "civ_usb.h"
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
@@ -368,6 +369,14 @@ static void info(void)
         stats.first_us, stats.frames, stats.worst_ms, stats.flush_ms);
     eebackup_info();                    /* the EEPROM backup this boot (eebackup.h) */
     log_card_info();                    /* the log on the card (log_card.h) */
+    {
+        uint8_t a;
+        uint32_t frames, ng;
+        int on = civ_usb_state(&a, &frames, &ng);
+
+        say("CI-V USB: %s, address %02X; %lu frames, %lu NG\n", on ? "ON" : "OFF", a,
+            (unsigned long)frames, (unsigned long)ng);
+    }
 }
 
 /* --------------------------------------------------------------- power */
@@ -582,11 +591,13 @@ static void card_ready(void)
     tx_guard_set_region(s.tx_region, 1);    /* "tx region": whose band plan (tx_guard.h) */
     tx_enable_load(&s);                 /* SET > Function > Transmit, Max TX Power: OFF, 1 % unless saved */
     dvmode_ui_load(&s);                 /* SET > DV Modes: the receive filters (dvmode_ui.h) */
+    civ_usb_load(&s);                   /* SET > Function > CI-V USB, before usb_init() (civ_usb.h) */
     /* first: the dsp task waits for it. FPGATEST.BIN only when SET >
      * Function > FPGA says so (settings_load ran before this: remote_task.c) */
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);
     dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
     sdp_start();                        /* \SHACKBOX and its folders, where missing (sd_paths.h) */
+    sdp_move();                         /* \IC-705's MEMORY.CSV and the like, once, into \SHACKBOX\CONFIG */
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
     ui_cmd_started(lang_card_load());   /* LANG.TXT, then LAYOUT.JSN (lang_card.h) */
     call_log_load();
@@ -622,6 +633,7 @@ static void card_poll(void)
     world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */
     sat_file_poll();                    /* MENU > DIGITAL > SAT: TLE.TXT, SATS.TXT as it opens */
     pota_card_poll();                   /* MENU > DIGITAL > POTA: contacts, spots, the queue */
+    civ_usb_poll();                     /* the CI-V port, when ON (civ_usb.h) */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
 }
 

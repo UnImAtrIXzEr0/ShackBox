@@ -31,8 +31,9 @@ Every file is checked before any is sent (its name; BOOT.BIN and APP.BIN
 their header and CRC, and their size against what the radio's put takes,
 from its "info"), so that a refusal leaves the card as it was.
 
-The port is found by its USB ID (1209:0001) unless --port or --host names
-it; with --port socket://127.0.0.1:4520 it talks to the emulator
+The port is found by its USB ID (1209:0001), the console and not the CI-V
+port next to it when SET > Function > CI-V USB is ON (docs/CIV.md), unless
+--port or --host names it; with --port socket://127.0.0.1:4520 it talks to the emulator
 (ic705_emu.py --usb 4520). Needs pyserial (pip install pyserial).
 """
 import argparse
@@ -60,12 +61,40 @@ STREAMS = "put: big BOOT.BIN, APP.BIN streamed"
 PROGRAMS = {"BOOT.BIN": BOOT_MAX, "APP.BIN": APP_MAX}
 
 
+CIV_INTERFACE = 2                       # the CI-V port's (src/drivers/usb_desc.h USB_CIV_IF)
+
+
+def is_console(p):
+    """@p (a pyserial port) is the radio's console: its USB ID, and not the
+    CI-V port that SET > Function > CI-V USB adds next to it (docs/CIV.md).
+    pyserial ends the location with the interface (":1.2" on Linux,
+    ":x.2" on Windows) and, on Linux, gives the interface's name."""
+    if p.vid != VID or p.pid != PID:
+        return False
+    loc = getattr(p, "location", None) or ""
+    tail = loc.rsplit(":", 1)[1] if ":" in loc else ""
+    if "." in tail and tail.rsplit(".", 1)[1] == str(CIV_INTERFACE):
+        return False
+    for text in (getattr(p, "interface", None), getattr(p, "description", None)):
+        if text and "CI-V" in text:
+            return False
+    return True
+
+
+def console_port(ports):
+    """the console's device among @ports, None if not there"""
+    for p in ports:
+        if is_console(p):
+            return p.device
+    return None
+
+
 def find_port(wait):
     end = time.time() + wait
     while True:
-        for p in serial.tools.list_ports.comports():
-            if p.vid == VID and p.pid == PID:
-                return p.device
+        dev = console_port(serial.tools.list_ports.comports())
+        if dev:
+            return dev
         if time.time() >= end:
             sys.exit("no IC-705 SD boot port (USB 1209:0001) found: switch the radio on "
                      "with the cable in while this waits (--wait)")

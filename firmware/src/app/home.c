@@ -14,6 +14,7 @@
 #include "mqtt_pkt.h"
 #include "radio.h"
 #include "remote.h"
+#include "sd_paths.h"
 #include "tcp_client.h"
 #include "wifi.h"
 
@@ -176,17 +177,17 @@ void home_card_poll(void)
 {
     struct home *l = L;
     struct home_cfg *c;
-    uint32_t cluster, size;
+    uint32_t dir, cluster, size;
     char *text;
     int found, bad, first;
 
     if (!l || l->st.card != HOME_CARD_WAIT)
         return;                         /* never opened, or nothing asked: the card is not touched */
-    if (!ic705_dir) {
+    if (!ic705_dir || sdp_file_dir(SDF_HOME, &dir)) {
         card_done(l, HOME_CARD_ERROR);
         return;
     }
-    if (fat_find_in(ic705_dir, HOME_FILE, 0, &cluster, &size)) {
+    if (fat_find_in(dir, HOME_FILE, 0, &cluster, &size)) {
         LOGI("no %s on the card", HOME_FILE);
         taskENTER_CRITICAL();
         l->cfg.n = 0;

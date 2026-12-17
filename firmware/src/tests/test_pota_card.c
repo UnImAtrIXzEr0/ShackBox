@@ -11,6 +11,7 @@ static inline long xTaskResumeAll(void) { return 0; }
 #include "../app/pota_spot.c"
 #include "../app/sat_math.c"
 #include "../app/sat_sgp4.c"
+#include "../fs/sd_paths.c"
 #include "../app/pota_card.c"
 #include "../app/page_mem.c"
 
@@ -19,13 +20,16 @@ static inline long xTaskResumeAll(void) { return 0; }
 #define FILES 16
 #define DIR_IC705 5
 #define DIR_POTA 9
+#define DIR_HOME 11                     /* \SHACKBOX, \SHACKBOX\LOGS, its POTA: with have_new */
+#define DIR_LOGS 12
+#define DIR_NEWPOTA 13
 static struct {
     char name[16];
     uint32_t dir;
     char data[8192];
     uint32_t n;
 } files[FILES];
-static int nfiles, have_pota_dir, card_in = 1, appends;
+static int nfiles, have_pota_dir, have_new, card_in = 1, appends;
 uint32_t ic705_dir = DIR_IC705;
 
 int card_open(void)
@@ -46,6 +50,14 @@ int fat_find_in(uint32_t dir, const char *name, int want_dir, uint32_t *cluster,
 {
     int i;
 
+    if (want_dir && have_new) {
+        *size = 0;
+        *cluster = !dir && !strcmp(name, SDP_NEW_HOME) ? DIR_HOME
+                 : dir == DIR_HOME && !strcmp(name, SDP_D_LOGS) ? DIR_LOGS
+                 : dir == DIR_LOGS && !strcmp(name, SDP_D_POTA) ? DIR_NEWPOTA : 0;
+        if (*cluster)
+            return 0;
+    }
     if (want_dir) {
         if (dir != DIR_IC705 || strcmp(name, POTA_DIR) || !have_pota_dir)
             return E_NOFILE;
@@ -97,6 +109,11 @@ int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, 
     files[i].n += n;
     appends++;
     return 0;
+}
+
+int fat_dir(uint32_t dir, void (*fn)(const char *name, uint32_t size, int is_dir, void *ctx), void *ctx)
+{
+    return E_NOFILE;                    /* (sd_paths.c's sdp_each: not used by pota_card.c) */
 }
 
 void log_write(enum log_level level, const char *tag, const char *fmt, ...)
@@ -279,6 +296,43 @@ static void spots(void)
     CHECK_EQ(host_heap_blocks, 0);
 }
 
+/* \SHACKBOX\LOGS\POTA there (sd_paths.h): the day's log already in
+ * \IC-705\POTA (the day of the update) is added to where it is, not
+ * split; a new file goes to the new folder; both are read back */
+static void new_folder(void)
+{
+    struct pota_qso a = qso("N3CALL", 14062000, "XX-0001"), b = qso("N4CALL", 7030000, "XX-0003");
+    char t[64];
+
+    have_new = 1;
+    dir = 0;                                    /* looked up again, as after a start */
+    CHECK_EQ(pota_card_open(), 0);
+    pota_card_load(20261217);
+    pota_card_poll();
+    CHECK_EQ(pota_card_count(POTA_PROG_POTA, "XX-0001", 20261217), 2);   /* \IC-705\POTA's */
+    CHECK_EQ(pota_card_log(&a, "N9CALL"), 0);
+    pota_card_poll();
+    CHECK(find(DIR_POTA, "A261217A.ADI") >= 0);
+    CHECK_EQ(find(DIR_NEWPOTA, "A261217A.ADI"), -1);
+    pota_card_note(t, sizeof t);
+    CHECK_STR(t, "N3CALL logged to \\IC-705\\POTA\\A261217A.ADI");
+    CHECK_EQ(pota_card_log(&b, "N9CALL"), 0);           /* a third reference: a new file */
+    pota_card_poll();
+    CHECK(find(DIR_NEWPOTA, "A261217C.ADI") >= 0);
+    CHECK_EQ(find(DIR_POTA, "A261217C.ADI"), -1);
+    pota_card_note(t, sizeof t);
+    CHECK_STR(t, "N4CALL logged to \\SHACKBOX\\LOGS\\POTA\\A261217C.ADI");
+    pota_card_close();
+    CHECK_EQ(pota_card_open(), 0);
+    pota_card_load(20261217);
+    pota_card_poll();
+    CHECK_EQ(pota_card_count(POTA_PROG_POTA, "XX-0001", 20261217), 3);
+    CHECK_EQ(pota_card_count(POTA_PROG_POTA, "XX-0003", 20261217), 1);
+    pota_card_close();
+    have_new = 0;
+    dir = 0;
+}
+
 int main(void)
 {
     open_close();
@@ -286,6 +340,7 @@ int main(void)
     logged_then_closed_then_read_back();
     no_card();
     spots();
+    new_folder();
     CHECK_EQ(host_heap_used, 0);
     return check_done("test_pota_card");
 }

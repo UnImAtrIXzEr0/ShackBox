@@ -97,7 +97,12 @@ void log_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*view)(void
     y += ROW_H;
     g.count = row(y, tr(STR_LOG_ENTRIES), "");
     y += ROW_H;
-    row(y, tr(STR_LOG_FILE), SDP_IN_OLD(CALL_LOG_FILE));
+    {
+        char path[40];
+
+        sdp_file_path(SDF_CALLLOG, path, sizeof path);  /* \SHACKBOX\CONFIG's, else \IC-705's */
+        row(y, tr(STR_LOG_FILE), path);
+    }
     y += ROW_H;
     lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_DIM, tr(STR_LOG_CALL_DISPLAY)), LBL_X, y + 6);
     for (int i = 0; i < CALL_SHOW_N; i++)

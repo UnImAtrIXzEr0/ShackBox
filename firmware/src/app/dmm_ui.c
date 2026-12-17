@@ -377,8 +377,8 @@ static void show_figures(const struct dmm_status *s)
     set_text(h.alarm, t, h.edit ? UI_AMBER : s->al.state ? UI_RED : s->al.on ? UI_GREEN : UI_DIM);
     if (s->log_note[0] && !s->log_on)
         format(t, sizeof t, tr(STR_DMM_LOG_STOPPED), s->log_note);
-    else if (s->log_on)
-        format(t, sizeof t, "LOG ON  %s\\%s  %lu rows%s", SDP_IN_OLD(DMM_DIR), s->log_name[0] ? s->log_name : "...",
+    else if (s->log_on && !sdp_path(SDP_DMM, SDP_AT_WRITE, a, sizeof a))
+        format(t, sizeof t, tr(STR_DMM_LOG_ON), a, s->log_name[0] ? s->log_name : "...",
                (unsigned long)s->log_rows, s->log_waiting ? tr(STR_DMM_WAITING) : "");
     else
         format(t, sizeof t, tr(STR_DMM_LOG_OFF));

@@ -410,3 +410,52 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   simulator's list are made up by hand; no agency's real channels and no
   RadioReference data.
 - **Licence:** ours, MIT.
+
+## Japanese screens (`src/ui/lang/ja.txt`, `tools/lang_font.py`, `\IC-705\LANG.FNT`)
+
+- **The translation** (`src/ui/lang/ja.txt`): drafted by a program (an AI
+  assistant) from `src/ui/lang/en.txt`, key by key; no other firmware's or
+  manual's text was copied. Ham terms stay as Japanese operators use them
+  (FT8, SWR, CW, SSB, VFO ...). It needs a native speaker's review before
+  a release calls it finished (its header says so). Licence: as the
+  repository (MIT).
+- **The font** (`LANG.FNT`, made by `tools/lang_font.py`, not in the
+  repository): the characters `ja.txt` uses that the built-in fonts lack
+  (454 of them), at 12, 14 and 16 px, 4 bits a pixel, rendered with
+  Pillow from **Noto Sans JP Medium** (version 2.004),
+  `Sans/SubsetOTF/JP/NotoSansJP-Medium.otf` in
+  `https://github.com/notofonts/noto-cjk` (last changed in commit
+  `165c01b46ea533872e002e0785ff17e44f6d97d8`), SHA-256
+  `f396a3b57256e4515be9cb41f7aac54766d654890082a9f1b5c2451b5c093d8a`.
+  "© 2014-2021 Adobe"; **SIL Open Font License 1.1** (`Sans/LICENSE` in
+  that repository). The OFL allows a subset and a bitmap rendering of the
+  font, shipped with software; the licence text must go with it, and the
+  font may not be sold by itself. The file holds no font name.
+- **Not committed:** the made file is about 135 KB and the source font
+  4.5 MB; neither is in git. A release would make `LANG.FNT` with
+  `tools/lang_font.py` from the font above, checked by that SHA-256 (as
+  `tools/mkworldmap.py` checks its sources), and ship it beside `ja.txt`
+  (as `LANG.TXT`) and the OFL text (`OFL.TXT`) in a `lang/ja/` folder of
+  the release, for the user to copy into `\IC-705\`. `tools/release.py`
+  does not do this yet.
+- **The tool and the loader** (`tools/lang_font.py`,
+  `src/ui/lang_font.c`): ours, MIT, written from LVGL's own MIT header
+  `lv_font_fmt_txt.h`; the file format is ours (`src/ui/lang_font.h`),
+  not LVGL's binfont, and `lv_font_conv` was not used.
+
+## CI-V (`src/app/civ.c`, `src/tests/test_civ.c`, docs/CIV.md)
+
+- **The protocol**: Icom's published CI-V reference for the IC-705 (the
+  "CI-V Reference Guide" among the IC-705's documents from Icom): the
+  frame (FE FE, the two addresses, command, sub-command, data, FD), OK
+  (FB) and NG (FA), the jammer code (FC), the default address A4h, the
+  5-byte BCD frequency (least significant first), the mode codes (00 LSB
+  ... 17 DV), the S-meter's 0000..0241 and the command numbers. Protocol
+  facts only, typed in from the reference's tables.
+- **Not read**: hamlib (LGPL) and wfview (GPL) source code, nor any other
+  program's CI-V code. The design notes of ShackBox's own CI-V library
+  (branch cloud/civ, written by a Claude session, MIT, not merged) were
+  read for ideas; none of its code is used here.
+- **Fixtures**: the frames in the test are written by hand from the
+  reference's layout.
+- **Licence:** ours, MIT.
