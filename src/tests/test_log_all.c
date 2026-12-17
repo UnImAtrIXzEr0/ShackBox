@@ -22,6 +22,7 @@ static const char *input;
 /* the other tasks: a line every @every ticks while the console works,
  * until @until (so that a test of a "log all" that would never end, ends) */
 static uint32_t every, last_line, until, after_n;
+static unsigned phase;                  /* which command they are written during */
 
 enum usb_state usb_state(void)
 {
@@ -51,7 +52,8 @@ static void others(void)
 {
     while (every && host_ticks - last_line >= every && (int32_t)(until - host_ticks) > 0) {
         last_line += every;
-        LOGI("after %u: a line another task wrote meanwhile", (unsigned)after_n++);
+        LOGI("after %u, during %u: a line another task wrote meanwhile", (unsigned)after_n++,
+             phase);
     }
 }
 
@@ -181,11 +183,12 @@ int main(void)
     /* the host reads at USB speed, a line from elsewhere every 2 ms: the
      * answer is the log when asked, every line kept then, none after */
     every = 2 * TICKS_PER_MS, last_line = host_ticks, until = host_ticks + 300 * TICKS_PER_SEC;
+    phase = 1;
     got_n = 0;
     CHECK(run("log all\r", 60000));
     CHECK_EQ(count("log all\r\n"), 1);
     CHECK(in_order(first, BEFORE - 1));
-    CHECK_EQ(count("after "), 0);
+    CHECK_EQ(count("during 1"), 0);
     CHECK_EQ(count(PROMPT), 1);
 
     /* a slow link (a Wi-Fi console, 2 KB/s) and lines coming faster than
@@ -194,10 +197,11 @@ int main(void)
      * nothing written after it was asked */
     rate = 2000;
     every = 15 * TICKS_PER_MS, last_line = host_ticks, until = host_ticks + 300 * TICKS_PER_SEC;
+    phase = 2;
     got_n = 0;
     CHECK(run("log all\r", 30000));
     CHECK_EQ(count(PROMPT), 1);
-    CHECK_EQ(count("after "), 0);
+    CHECK_EQ(count("during 2"), 0);
 
     /* "log" alone then goes on from there: only the lines since */
     every = 0;
