@@ -194,6 +194,8 @@ test:
 	[ $$s -le 1 ] || echo "test_make_release: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_eeprom_backup.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_eeprom_backup: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_tx_paths.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_tx_paths: stopped (status $$s), 1 checks, 1 failed"; \
 	} | awk '{ print } / checks, / { n += $$(NF-3); m += $$(NF-1) } \
 	    END { printf "all: %d checks, %d failed\n", n, m; exit m != 0 }'
 
