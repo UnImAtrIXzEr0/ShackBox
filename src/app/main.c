@@ -574,6 +574,7 @@ static void card_ready(void)
      * Function > FPGA says so (settings_load ran before this: remote_task.c) */
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);
     dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
+    sdp_start();                        /* \SHACKBOX and its folders, where missing (sd_paths.h) */
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
     ui_cmd_started();
     call_log_load();

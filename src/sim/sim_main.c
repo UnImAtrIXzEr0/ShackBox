@@ -150,6 +150,7 @@ static void card_ready(void)
     /* the FPGA's files as main.c reads them (SET > Function > FPGA): the
      * simulator starts on stock's; script "fpga ours" as if on Open705's */
     dsp_files_load(fpga_choice_try(fpga_choice_decode(s.fpga_choice), 1));
+    sdp_start();
     splash_load();
     ui_cmd_started();
     call_log_load();

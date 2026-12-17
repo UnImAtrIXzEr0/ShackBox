@@ -7,6 +7,8 @@
 #ifndef SD_PATHS_H
 #define SD_PATHS_H
 
+#include <stdint.h>
+
 #define SDP_OLD_HOME "IC-705"           /* \IC-705: the programs, the settings, what tools put there */
 
 /* "\IC-705" and "\IC-705\NAME", for the screen and the log */
@@ -56,5 +58,61 @@
 #define BBS_DIR         "BBS"           /* bbs_card.c: the BBS's mail */
 #define DMM_DIR         "DMM"           /* dmm.c: the meter's logs, a file a day */
 #define SDP_DMM_NOTIME  "NOTIME.CSV"    /* dmm_stat.c: a day's log with no clock */
+
+/* ---- \SHACKBOX: what is seen, swapped or kept, one folder a kind
+ * (sd_paths.c). The folders are made at start (sdp_start); a kind is read
+ * from its new folder first, then from its old place (an older card's, or
+ * one written when the new folder could not be made); new files go to the
+ * new folder when it is there, else to the old place as before. Nothing
+ * on the card is moved or renamed. Only the task that owns the card (the
+ * remote task) calls these, but for sdp_ready and sdp_path. */
+#define SDP_NEW_HOME    "SHACKBOX"
+#define SDP_NEW_PATH    "\\" SDP_NEW_HOME
+#define SDP_D_MAPS      "MAPS"          /* WORLD.MAP; street maps later */
+#define SDP_D_SPLASH    "SPLASH"        /* SPLASH.BMP */
+#define SDP_D_SSTV      "SSTV"
+#define SDP_D_RECORD    "RECORD"
+#define SDP_D_PICTURE   "PICTURE"
+#define SDP_D_NAVTEX    "NAVTEX"
+#define SDP_D_BBS       "BBS"
+#define SDP_PACK        "PACK.TXT"      /* a pack's manifest (pack.h) */
+
+enum sdp_kind {                         /* each a folder in \SHACKBOX; its old place */
+    SDP_MAPS,                           /* old place: \IC-705 itself */
+    SDP_SPLASH,                         /* old place: \IC-705 itself */
+    SDP_SSTV,                           /* \IC-705\SSTV */
+    SDP_RECORD,                         /* \IC-705\REC */
+    SDP_PICTURE,                        /* \IC-705\PICTURE */
+    SDP_NAVTEX,                         /* \IC-705\NAVTEX */
+    SDP_BBS,                            /* \IC-705\BBS */
+    SDP_KINDS
+};
+
+enum { SDP_AT_NEW, SDP_AT_OLD, SDP_AT_WRITE };
+
+/* At start, once the card is open (main.c card_ready): \SHACKBOX and each
+ * kind's folder made where missing; a card that has them is not written.
+ * 0, or the first failure's E_ code: one W line in the log, that folder
+ * and those after it not made (their kinds stay in the old places), the
+ * rest not tried, so a failing card costs one time-out at most. */
+int sdp_start(void);
+/* kind @k's new folder was there after sdp_start (any task) */
+int sdp_ready(int k);
+/* kind @k's new folder, its old one (\IC-705 itself for MAPS and SPLASH):
+ * 0 and *@dir, E_NOFILE if not there, E_NOCARD with no card */
+int sdp_new_dir(int k, uint32_t *dir);
+int sdp_old_dir(int k, uint32_t *dir);
+/* the folder a new file of kind @k goes to: the new one if it is there,
+ * else the old one, made (@date, @time) if missing, as before \SHACKBOX */
+int sdp_write_dir(int k, uint16_t date, uint16_t time, uint32_t *dir);
+/* file @name of kind @k: in the new folder, else the old: its folder,
+ * first cluster and size; E_NOFILE in neither */
+int sdp_find(int k, const char *name, uint32_t *dir, uint32_t *cluster, uint32_t *size);
+/* @fn for each entry of kind @k's new folder, then its old one: 0 if one
+ * was listed, E_NOFILE if neither is there. A name in both comes twice. */
+int sdp_each(int k, void (*fn)(const char *name, uint32_t size, int is_dir, void *ctx), void *ctx);
+/* "\SHACKBOX\RECORD" (SDP_AT_NEW), "\IC-705\REC" (SDP_AT_OLD), or where
+ * new files go as sdp_start left it (SDP_AT_WRITE), into @out; any task */
+int sdp_path(int k, int at, char *out, int size);
 
 #endif
