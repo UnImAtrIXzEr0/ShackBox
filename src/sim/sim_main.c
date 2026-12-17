@@ -88,6 +88,7 @@
 #include "call_rx.h"
 #include "../modes/dstar.h"
 #include "sd_paths.h"
+#include "theme_card.h"
 
 uint16_t *sim_fb;
 static char out_dir[512] = "sim/out";
@@ -161,7 +162,12 @@ static void card_ready(void)
     dsp_files_load(fpga_choice_try(fpga_choice_decode(s.fpga_choice), 1));
     sdp_start();
     splash_load();
-    ui_cmd_started(lang_card_load());
+    {
+        int rebuild = lang_card_load();
+
+        rebuild |= theme_card_start(&s);    /* SET > Display > Theme, as main.c */
+        ui_cmd_started(rebuild);
+    }
     call_log_load();
     memory_load();
     mpad_load();
@@ -197,6 +203,7 @@ static void card_poll(void)
     call_log_poll();
     memory_poll();
     chirp_file_poll();
+    theme_card_poll();
     scanner_file_poll(sim_ms);
     mpad_poll();
     rpt_file_poll();
@@ -270,6 +277,7 @@ static void tenth(void)
     }
     ui_request = UI_REQ_NONE;
     if (ui_layout_state == UI_LAYOUT_WANTED) {
+        theme_card_take();
         radio_ui_layout(ui_layout_text[0] ? ui_layout_text : 0, ui_layout_result,
                         sizeof ui_layout_result);
         ui_layout_state = UI_LAYOUT_DONE;
