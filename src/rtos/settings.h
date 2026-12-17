@@ -183,6 +183,17 @@ struct settings {
      * default, none, as files before it (320 bytes) read. Byte 343 (AM,
      * which has no PBT) stays 0. Not valid: 0. */
     int8_t pbt[6];
+    /* bytes 344..347: the transmit switch and power ceiling's on the
+     * tx-enable branch (344 tx_enable, 345 tx_max_pct, 346..347 padding);
+     * named padding here, kept as a file has them */
+    uint8_t pad344[4];
+    /* SET > Function > FPGA, used at the next start (app/fpga_choice.h):
+     * FPGA_CHOICE_OURS (1) Open705's test design, FPGATEST.BIN; anything
+     * else Stock, the default, as every older file (344, 348 bytes) reads */
+    uint8_t fpga_choice;
+    /* bytes 349..351: padding (349 is the watchdog setting's on another
+     * branch); a field added later may use them */
+    uint8_t pad349[3];
 };
 
 /* the remote task, once the card is open: the newer good file, or the

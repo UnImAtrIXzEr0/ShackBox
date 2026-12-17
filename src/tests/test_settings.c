@@ -9,6 +9,7 @@
 #include "radio.h"
 #include "../drivers/passband.c"
 #include "../drivers/filpreset.c"
+#include "../app/fpga_choice.c"
 
 static uint8_t image[16 << 20];         /* mkfs.vfat writes it, 16 MB */
 static uint8_t file[512] __attribute__((aligned(4)));
@@ -363,7 +364,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, fil_preset), 320);
     CHECK_EQ((int)offsetof(struct settings, fil_preset[5][2]), 337);
     CHECK_EQ((int)offsetof(struct settings, pbt), 338);
-    CHECK_EQ((int)sizeof(struct settings), 344);
+    CHECK_EQ((int)sizeof(struct settings), 352);
     {
         uint8_t old[280];
         struct settings s;
@@ -571,6 +572,68 @@ static void test_layouts(void)
         /* a byte the dial cannot give reads as none (main.c) */
         CHECK(!passband_shift_ok(100 * PASSBAND_SHIFT_STEP));
         CHECK(!passband_shift_ok(-25 * PASSBAND_SHIFT_STEP));
+    }
+    /* SET > Function > FPGA (byte 348): every older size, the 344 of the
+     * filters and the 348 of the transmit switch included, reads Stock;
+     * 344..347 come back as the file has them */
+    {
+        static const int sizes[] = { 0, 116, 272, 276, 280, 308, 312, 316, 320, 344, 348 };
+
+        for (int k = 0; k < (int)(sizeof sizes / sizeof sizes[0]); k++) {
+            uint8_t old[348];
+            struct settings s;
+
+            memset(old, 0xFF, sizeof old);
+            old[313] = old[314] = old[315] = 0;
+            old[344] = 1;                       /* the other branch's tx_enable ON */
+            old[345] = 25;                      /* ... and tx_max_pct */
+            old[346] = old[347] = 0;
+            put_file("SETTINGS.BIN", 2000 + k, old, sizes[k], 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.fpga_choice, 0);
+            CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_STOCK);
+            CHECK_EQ(s.pad349[0] | s.pad349[1] | s.pad349[2], 0);
+            if (sizes[k] == 348) {
+                CHECK_EQ(s.pad344[0], 1);       /* kept, not ours to change */
+                CHECK_EQ(s.pad344[1], 25);
+            } else {
+                CHECK_EQ(s.pad344[0] | s.pad344[1] | s.pad344[2] | s.pad344[3], 0);
+            }
+        }
+    }
+    /* a 352-byte file with something not 1 at 348: Stock */
+    {
+        uint8_t full[352];
+        struct settings s;
+
+        memset(full, 0, sizeof full);
+        full[348] = 0xFF;
+        put_file("SETTINGS.BIN", 3000, full, sizeof full, 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.fpga_choice, 0xFF);
+        CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_STOCK);
+    }
+    /* Open705 (test) saved and read back */
+    {
+        struct settings s;
+
+        restart();
+        settings_load();
+        settings_get(&s);
+        s.fpga_choice = fpga_choice_encode(FPGA_OURS);
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.fpga_choice, FPGA_CHOICE_OURS);
+        CHECK_EQ(fpga_choice_decode(s.fpga_choice), FPGA_OURS);
     }
 }
 
