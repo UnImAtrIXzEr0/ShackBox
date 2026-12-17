@@ -59,6 +59,8 @@
 #include "scout_ui.h"
 #include "fox_ui.h"
 #include "acars_ui.h"
+#include "emg.h"
+#include "emg_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
 #include "menu_ui.h"
@@ -312,7 +314,7 @@ static const struct tile_def menu_tiles[2][10] = {
 
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
-       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_N };
+       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_EMG_KEY, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
     [F_BEEP] = STR_MENU_BEEP_LEVEL,            /* no beep sound is made */
@@ -661,6 +663,27 @@ static void build_acars(void)
     acars_ui_build(pg.root, BAR_H, go_back);  /* back to the DIGITAL list */
 }
 
+/* MENU > DIGITAL > EMERGENCY: the go-kit page (receive and logging
+ * only); its confirm screen first. Opened by the quick presses
+ * (menu_ui_emergency), its CANCEL closes the menu instead of going back to
+ * the DIGITAL list. */
+static int emg_by_key;
+
+static void build_emg(void)
+{
+    pg.root = frame(0, tr(STR_MENU_EMERGENCY));
+    emg_ui_build(pg.root, BAR_H, go_back, close_all, emg_by_key);
+    emg_by_key = 0;
+}
+
+void menu_ui_emergency(void)
+{
+    if (pg.at == P_EMG || pg.want == P_EMG)
+        return;
+    emg_by_key = 1;
+    want(P_EMG);
+}
+
 static void build_sat(void)
 {
     pg.root = frame(0, tr(STR_MENU_SAT));
@@ -991,6 +1014,13 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_INSTANT_REPLAY);
         replay_setting_text(s.replay_len, t, size);
         return 0;
+    case F_EMG_KEY:                     /* CALL pressed quickly: EMERGENCY's confirm screen (emg.h) */
+        *name = tr(STR_MENU_EMERGENCY_KEY);
+        if (emg_presses_of(s.emg_key))
+            lv_snprintf(t, size, tr(STR_MENU_EMERGENCY_CALL_X), emg_presses_of(s.emg_key));
+        else
+            lv_snprintf(t, size, "%s", tr(STR_MENU_OFF));
+        return 0;
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
         *name = tr(STR_MENU_FPGA);
         lv_snprintf(t, size, "%s", fpga_choice_name(fpga_choice_decode(s.fpga_choice)));
@@ -1120,6 +1150,11 @@ static void func_open(int i)
         s.replay_len = (uint8_t)replay_next_setting(s.replay_len);
         settings_set(&s);
         LOGI("Instant Replay %d s (0: OFF) (SET > Function)", replay_seconds_of(s.replay_len));
+        break;
+    case F_EMG_KEY:                     /* OFF, CALL x5, CALL x4 */
+        s.emg_key = emg_key_next(s.emg_key);
+        settings_set(&s);
+        LOGI("Emergency Key: CALL x%d (0: OFF) (SET > Function)", emg_presses_of(s.emg_key));
         break;
     case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
         int restart, to = fpga_choice_toggle(&s.fpga_choice);
@@ -1630,6 +1665,10 @@ int menu_ui_input(const struct input_event *e)
         acars_ui_dial(e->value);        /* MULTI: the message picked */
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_EMG) {
+        emg_ui_dial(e->value);          /* MULTI: the net picked */
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_HELL) {
         hell_ui_dial(e->value);         /* MULTI: the tone, 10 Hz a step */
         return 1;
@@ -1664,6 +1703,8 @@ int menu_ui_input(const struct input_event *e)
             ;                           /* the messages or the filter first */
         else if (pg.at == P_ACARS && acars_ui_back())
             ;                           /* the reader first */
+        else if (pg.at == P_EMG && emg_ui_back())
+            ;                           /* the confirm screen: CANCEL */
         else if (pg.at == P_HOTSPOT && hotspot_ui_back())
             ;                           /* the keyboard first */
         else if (pg.at == P_PIC && pic_ui_back())
@@ -1691,6 +1732,8 @@ int menu_ui_input(const struct input_event *e)
             ft8_ui_push();              /* answer the decode picked */
         else if (pg.at == P_BBS)
             bbs_ui_push();              /* the message picked opened */
+        else if (pg.at == P_EMG)
+            emg_ui_push();              /* the net picked tuned */
         return 1;
     default:
         return 0;                       /* the others go on to the main screen */
@@ -1800,6 +1843,8 @@ void menu_ui_update(int dv)
             fox_ui_closed();
         if (pg.at == P_ACARS)
             acars_ui_closed();          /* the decoder stopped, the radio back */
+        if (pg.at == P_EMG)
+            emg_ui_closed();            /* the screen and the radio put back */
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1901,6 +1946,8 @@ void menu_ui_update(int dv)
                 build_fox();
             else if (pg.at == P_ACARS)
                 build_acars();
+            else if (pg.at == P_EMG)
+                build_emg();
             else
                 build_list(pg.at);
         }
@@ -2001,5 +2048,7 @@ void menu_ui_update(int dv)
         fox_ui_update();
     if (pg.at == P_ACARS)
         acars_ui_update();
+    if (pg.at == P_EMG)
+        emg_ui_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }

@@ -46,7 +46,13 @@ FUNCTION's rows, top to bottom: REF Adjust, MAIN Dial Auto TS, Auto Power
 OFF, Beep Level, Screen Capture, **Transmit**, **Max TX Power**, PTT Lock,
 Time-Out Timer, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
 Labels on Scope, SSB Filter Shape, CW Filter Shape, **Instant Replay**,
-**FPGA**, **FPGA Running**, **TX on Test FPGA**.
+**FPGA**, **FPGA Running**, **TX on Test FPGA**, **Emergency Key**.
+
+FUNCTION's **Emergency Key** row: OFF (the default), CALL x5, CALL x4 and
+round; saved in the settings (byte 382, OFF in every older file). Set, the
+CALL key pressed quickly that many times opens MENU > DIGITAL >
+EMERGENCY's confirm screen from any page (docs/EMERGENCY_MODE.md); CALL's
+own presses are then taken (no "not yet" note).
 
 FUNCTION's **Instant Replay** row keeps the last seconds of receive audio
 for the SPEECH key to play again or save (docs/REPLAY.md). A touch steps
@@ -175,6 +181,7 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | SCOUT | 15 | bottom right | DIGITAL (Scout runs on with the page closed); MAP opens CLOCK | receive only: FT8 band watch, the scan on the CLOCK map (docs/SCOUT.md) |
 | FOX | 16 | bottom right | DIGITAL; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
 | ACARS | 17 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only (docs/ACARS.md); positions as text, not on the map |
+| EMERGENCY | 18 | bottom right | DIGITAL (the confirm screen: CANCEL; opened by the Emergency Key: the radio); the backlight, the screen saver and the frequency and mode put back | receive and logging only (docs/EMERGENCY_MODE.md); ICS-213 entry not yet |
 
 ## Keys on the radio's screen
 
@@ -184,7 +191,8 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | SCAN, MPAD | open the SCAN and MPAD pages |
 | RIT, MULTI push, AF push, MIC UP/DN | RIT, the MULTI popup, RF/SQL, a tuning step |
 | SPEECH | instant replay (docs/REPLAY.md): let go within 1 s, plays the last seconds heard, or stops them; held 1 s, saves them to the card as a RECORD recording. A note says what came of it (OFF, nothing heard, transmitting, a digital voice mode) |
-| CALL, TWIN PBT push, MIC V/M, MIC 4th key | "not yet" note |
+| CALL | "not yet" note; with SET > Function > Emergency Key set, its quick presses open EMERGENCY's confirm screen (docs/EMERGENCY_MODE.md) |
+| TWIN PBT push, MIC V/M, MIC 4th key | "not yet" note |
 | AUTO TUNE, XFC, VOX | transmit features: refused, locked |
 
 ## Bluetooth Set's loose ends (2026-12-16)

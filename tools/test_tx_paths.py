@@ -26,6 +26,11 @@ the code that keys asks it, and that nothing else keys:
   - the receive-only ACARS page (app/acars_*: the airband, where nothing
     may transmit) names no transmit entry point, and tunes by
     radio_request() only;
+  - MENU > DIGITAL > EMERGENCY (app/emg*, docs/EMERGENCY_MODE.md) is
+    receive and logging only: its files name no transmit entry point, the
+    power cap or the transmit switch; it tunes by radio_request() only, in
+    emg_ui.c tune() (a net) and emg_ui_closed() (the radio put back); the
+    one setting it changes is its own Emergency Key, from SET > Function;
   - MENU > MEMORY's CHIRP.CSV import and export (app/chirp_csv.c,
     app/chirp_file.c, the page's CHIRP panel) never key, tune, or touch
     the transmit switch, the power cap, the band limits or the settings:
@@ -316,6 +321,38 @@ def main():
     acars_ui = strip_comments((root / "app/acars_ui.c").read_text()) if (root / "app/acars_ui.c").exists() else ""
     ok("radio_request(hz, RADIO_AM)" in body(acars_ui, "tune"), "acars_ui.c tune(): AM by radio_request() only")
     ok(not re.search(r"\bradio_(set|tune|restart)\s*\(", acars_ui), "acars_ui.c tunes by radio_request() only")
+
+    # -- MENU > DIGITAL > EMERGENCY: receive and logging only. As FOX and
+    # ACARS, its files name no identifier with "tx" or "ptt" in it, no T/R
+    # line, RF DAC, power cap or transmit switch, and change no setting;
+    # it tunes only by radio_request(): a net in tune(), the radio as it
+    # was in emg_ui_closed(). Its files must be there, so the check cannot
+    # pass by their being gone.
+    emg_names = ("app/emg.c", "app/emg.h", "app/emg_card.c", "app/emg_card.h", "app/emg_ui.c", "app/emg_ui.h")
+    for name in emg_names:
+        p = root / name
+        ok(p.exists(), "%s is there" % name)
+        if not p.exists():
+            continue
+        s = strip_comments(p.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it shows
+        bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
+        ok(not bad, "%s (receive only) names transmit: %s" % (name, ", ".join(bad)))
+        ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|settings_set|power_\w+|eeprom\w*|sub_\w+)\s*\(", s),
+           "%s keys, drives the transmitter or changes a setting" % name)
+        ok(not re.search(r"\bradio_want_(hz|mode)\s*=|\bradio_(set|tune|restart)\s*\(", s),
+           "%s tunes behind radio_request()" % name)
+        tunes = len(re.findall(r"\bradio_request\s*\(", s))
+        ok(tunes == (2 if name == "app/emg_ui.c" else 0), "%s: radio_request() %d times" % (name, tunes))
+    eui = strip_comments((root / "app/emg_ui.c").read_text()) if (root / "app/emg_ui.c").exists() else ""
+    ok("radio_request(n.freq_hz, mode)" in body(eui, "tune"), "emg_ui.c tune(): a net by radio_request() only")
+    ok("radio_request(hz, mode)" in body(eui, "emg_ui_closed"), "emg_ui.c emg_ui_closed(): the radio put back")
+    # the Emergency Key is set on SET > Function's row only, by its own
+    # field; nothing else in menu_ui.c's row touches transmit
+    m = re.search(r"case F_EMG_KEY:(.*?)break;", fo, flags=re.S)
+    ok(m is not None and "s.emg_key = emg_key_next(s.emg_key)" in m.group(1)
+       and not re.search(r"radio_tx_ask|radio_want_tx|tx_guard|tx_enable|rf_dac|tx_on", m.group(1)),
+       "menu: F_EMG_KEY only sets the Emergency Key")
 
     # -- Open705's test FPGA: refused until the operator allows it on the screen
     ok(re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF\b.*?:\s*test_fpga\s*&&\s*!test_fpga_ok\s*\?\s*TXG_TEST_FPGA\b",

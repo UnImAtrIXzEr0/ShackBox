@@ -90,6 +90,7 @@ enum str_id {
     STR_MENU_SCOUT_STOPPED,
     STR_MENU_FOX,
     STR_MENU_ACARS,
+    STR_MENU_EMERGENCY,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -133,6 +134,8 @@ enum str_id {
     STR_MENU_SSB_FILTER_SHAPE,
     STR_MENU_CW_FILTER_SHAPE,
     STR_MENU_INSTANT_REPLAY,
+    STR_MENU_EMERGENCY_KEY,
+    STR_MENU_EMERGENCY_CALL_X,
     STR_MENU_SOFT,
     STR_MENU_SHARP,
     STR_MENU_FPGA,
@@ -246,6 +249,8 @@ enum str_id {
     STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP,
     STR_NAV_DIGI_ACARS,
     STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES,
+    STR_NAV_DIGI_EMERGENCY,
+    STR_NAV_DIGI_EMERGENCY_GO_KIT,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -1443,6 +1448,39 @@ enum str_id {
     STR_EMG_BATT_AT_LEAST,
     STR_EMG_BATT_ABOUT,
     STR_EMG_BATT_LEARNING,
+    STR_EMG_KIND_CHECK_IN,
+    STR_EMG_KIND_CHECK_OUT,
+    STR_EMG_KIND_ROUTINE,
+    STR_EMG_KIND_WELFARE,
+    STR_EMG_KIND_PRIORITY,
+    STR_EMG_KIND_EMERGENCY,
+    STR_EMG_KIND_NOTE,
+    STR_EMG_ASK_TITLE,
+    STR_EMG_ASK_BODY,
+    STR_EMG_ASK_SECS,
+    STR_EMG_CANCEL,
+    STR_EMG_CONFIRM,
+    STR_EMG_CANNOT_TUNE,
+    STR_EMG_NO_TIME,
+    STR_EMG_BAD_CALL,
+    STR_EMG_NOT_LOGGED,
+    STR_EMG_NOT_ON_CARD,
+    STR_EMG_ENTRY_CALL,
+    STR_EMG_ENTRY_NOTE,
+    STR_EMG_NOTE,
+    STR_EMG_TUNE,
+    STR_EMG_LOG,
+    STR_EMG_KIND,
+    STR_EMG_NO_NETS,
+    STR_EMG_SCHEDULE,
+    STR_EMG_BATT_LINE,
+    STR_EMG_BATT_NONE,
+    STR_EMG_NO_CLOCK,
+    STR_EMG_CLOCK_HELD,
+    STR_EMG_CLOCK_GPS,
+    STR_EMG_STATUS,
+    STR_EMG_LOG_LINE,
+    STR_EMG_CARD_TROUBLE,
     STR_N
 };
 
@@ -1532,6 +1570,7 @@ enum str_id {
 #define STR_MENU_SCOUT_STOPPED_EN "Scout stopped:\nthis page has the receiver"
 #define STR_MENU_FOX_EN "FOX"
 #define STR_MENU_ACARS_EN "ACARS"
+#define STR_MENU_EMERGENCY_EN "EMERGENCY"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -1575,6 +1614,8 @@ enum str_id {
 #define STR_MENU_SSB_FILTER_SHAPE_EN "SSB Filter Shape"
 #define STR_MENU_CW_FILTER_SHAPE_EN "CW Filter Shape"
 #define STR_MENU_INSTANT_REPLAY_EN "Instant Replay"
+#define STR_MENU_EMERGENCY_KEY_EN "Emergency Key"
+#define STR_MENU_EMERGENCY_CALL_X_EN "CALL x%d"
 #define STR_MENU_SOFT_EN "SOFT"
 #define STR_MENU_SHARP_EN "SHARP"
 #define STR_MENU_FPGA_EN "FPGA"
@@ -1688,6 +1729,8 @@ enum str_id {
 #define STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP_EN "fox hunt: strength map; RX only"
 #define STR_NAV_DIGI_ACARS_EN "ACARS"
 #define STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES_EN "airband aircraft messages; RX only"
+#define STR_NAV_DIGI_EMERGENCY_EN "EMERGENCY"
+#define STR_NAV_DIGI_EMERGENCY_GO_KIT_EN "ARES go-kit: nets, log; RX only"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -2885,6 +2928,39 @@ enum str_id {
 #define STR_EMG_BATT_AT_LEAST_EN "At least %u h %02u min left"
 #define STR_EMG_BATT_ABOUT_EN "About %u h %02u min left"
 #define STR_EMG_BATT_LEARNING_EN "Time left: measuring (15 min)"
+#define STR_EMG_KIND_CHECK_IN_EN "CHECK-IN"
+#define STR_EMG_KIND_CHECK_OUT_EN "CHECK-OUT"
+#define STR_EMG_KIND_ROUTINE_EN "ROUTINE"
+#define STR_EMG_KIND_WELFARE_EN "WELFARE"
+#define STR_EMG_KIND_PRIORITY_EN "PRIORITY"
+#define STR_EMG_KIND_EMERGENCY_EN "EMERGENCY"
+#define STR_EMG_KIND_NOTE_EN "NOTE"
+#define STR_EMG_ASK_TITLE_EN "EMERGENCY MODE?"
+#define STR_EMG_ASK_BODY_EN "Loads your nets from %s, dims the screen and starts the net log. Receive only: nothing transmits. EXIT puts it all back."
+#define STR_EMG_ASK_SECS_EN "Cancels by itself in %d s"
+#define STR_EMG_CANCEL_EN "CANCEL"
+#define STR_EMG_CONFIRM_EN "CONFIRM"
+#define STR_EMG_CANNOT_TUNE_EN "The radio cannot\nreceive that net"
+#define STR_EMG_NO_TIME_EN "No time yet:\nthe GPS has given none"
+#define STR_EMG_BAD_CALL_EN "Not a call sign:\nletters and digits"
+#define STR_EMG_NOT_LOGGED_EN "Not logged"
+#define STR_EMG_NOT_ON_CARD_EN "Logged, but not\nqueued for the card"
+#define STR_EMG_ENTRY_CALL_EN "STATION CALL"
+#define STR_EMG_ENTRY_NOTE_EN "NOTE (or none)"
+#define STR_EMG_NOTE_EN "Receive only. MULTI picks a net, its push tunes. EXIT puts all back."
+#define STR_EMG_TUNE_EN "TUNE"
+#define STR_EMG_LOG_EN "LOG"
+#define STR_EMG_KIND_EN "KIND"
+#define STR_EMG_NO_NETS_EN "No nets in the list"
+#define STR_EMG_SCHEDULE_EN "Schedule: %s"
+#define STR_EMG_BATT_LINE_EN "Battery %d.%02d V, %d.%02d A out"
+#define STR_EMG_BATT_NONE_EN "Battery: no reading"
+#define STR_EMG_NO_CLOCK_EN "no time"
+#define STR_EMG_CLOCK_HELD_EN "held"
+#define STR_EMG_CLOCK_GPS_EN "GPS"
+#define STR_EMG_STATUS_EN "%d nets  %lu.%03lu MHz  %s"
+#define STR_EMG_LOG_LINE_EN "Logged %d (card %u), last %s%s"
+#define STR_EMG_CARD_TROUBLE_EN "  card error"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -2974,6 +3050,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_SCOUT_STOPPED",
     "MENU_FOX",
     "MENU_ACARS",
+    "MENU_EMERGENCY",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -3017,6 +3094,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_SSB_FILTER_SHAPE",
     "MENU_CW_FILTER_SHAPE",
     "MENU_INSTANT_REPLAY",
+    "MENU_EMERGENCY_KEY",
+    "MENU_EMERGENCY_CALL_X",
     "MENU_SOFT",
     "MENU_SHARP",
     "MENU_FPGA",
@@ -3130,6 +3209,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP",
     "NAV_DIGI_ACARS",
     "NAV_DIGI_ACARS_AIRBAND_MESSAGES",
+    "NAV_DIGI_EMERGENCY",
+    "NAV_DIGI_EMERGENCY_GO_KIT",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -4327,6 +4408,39 @@ static const char *const lang_key_names[STR_N] = {
     "EMG_BATT_AT_LEAST",
     "EMG_BATT_ABOUT",
     "EMG_BATT_LEARNING",
+    "EMG_KIND_CHECK_IN",
+    "EMG_KIND_CHECK_OUT",
+    "EMG_KIND_ROUTINE",
+    "EMG_KIND_WELFARE",
+    "EMG_KIND_PRIORITY",
+    "EMG_KIND_EMERGENCY",
+    "EMG_KIND_NOTE",
+    "EMG_ASK_TITLE",
+    "EMG_ASK_BODY",
+    "EMG_ASK_SECS",
+    "EMG_CANCEL",
+    "EMG_CONFIRM",
+    "EMG_CANNOT_TUNE",
+    "EMG_NO_TIME",
+    "EMG_BAD_CALL",
+    "EMG_NOT_LOGGED",
+    "EMG_NOT_ON_CARD",
+    "EMG_ENTRY_CALL",
+    "EMG_ENTRY_NOTE",
+    "EMG_NOTE",
+    "EMG_TUNE",
+    "EMG_LOG",
+    "EMG_KIND",
+    "EMG_NO_NETS",
+    "EMG_SCHEDULE",
+    "EMG_BATT_LINE",
+    "EMG_BATT_NONE",
+    "EMG_NO_CLOCK",
+    "EMG_CLOCK_HELD",
+    "EMG_CLOCK_GPS",
+    "EMG_STATUS",
+    "EMG_LOG_LINE",
+    "EMG_CARD_TROUBLE",
 };
 #endif
 
