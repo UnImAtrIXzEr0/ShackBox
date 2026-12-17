@@ -201,7 +201,7 @@ static struct autoid_mark mark(int label, const struct autoid_side *s, uint32_t 
 static int receive_page(enum page p)
 {
     return p == P_NONE || p == P_CW || p == P_RTTY || p == P_APRS || p == P_BBS || p == P_HELL || p == P_FT8 ||
-           p == P_WSPR || p == P_SSTV;
+           p == P_WSPR || p == P_SSTV || p == P_PSK;
 }
 
 static void test_open(void)
@@ -328,17 +328,37 @@ static void test_open(void)
     CHECK_EQ(o.page, P_SSTV);
     CHECK_EQ(o.move_hz, 0);
 
-    /* PSK31 / PSK63: no page yet; said so, nothing else */
-    m = mark(AID_PSK31, &USB, 14070000, 1000, 0);
+    /* PSK31 / PSK63: the PSK page in the label's mode, its carrier on the
+     * signal's audio tone (USB: above the dial; LSB: below it), nothing said */
+    m = mark(AID_PSK31, &USB, 14070000, 1234, 0);
     autoid_open(&m, RADIO_USB, 14070000, &USB, 600, 980, &o);
-    CHECK_EQ(o.page, AUTOID_PSK_PAGE);
+    CHECK_EQ(o.page, P_PSK);
+    CHECK_EQ(o.psk63, 0);
+    CHECK_EQ(o.tone_hz, 1234);
     CHECK_EQ(o.move_hz, 0);
-    if (AUTOID_PSK_PAGE == P_NONE)
-        CHECK_STR(o.note, "PSK31: no decoder yet");
-    m = mark(AID_PSK63, &USB, 14070000, 1000, 0);
+    CHECK_STR(o.note, "");
+    m = mark(AID_PSK63, &LSB, 7040000, 1850, 0);
+    autoid_open(&m, RADIO_LSB, 7040000, &LSB, 600, 980, &o);
+    CHECK_EQ(o.page, P_PSK);
+    CHECK_EQ(o.psk63, 1);
+    CHECK_EQ(o.tone_hz, 1850);
+    CHECK_EQ(o.move_hz, 0);
+    CHECK_STR(o.note, "");
+    /* at the page's range ends: kept; past them: the page's first carrier,
+     * the dial moved so the signal lands on it */
+    m = mark(AID_PSK31, &USB, 14070000, AUTOID_PSK_LO, 0);
     autoid_open(&m, RADIO_USB, 14070000, &USB, 600, 980, &o);
-    if (AUTOID_PSK_PAGE == P_NONE)
-        CHECK_STR(o.note, "PSK63: no decoder yet");
+    CHECK_EQ(o.tone_hz, AUTOID_PSK_LO);
+    CHECK_EQ(o.move_hz, 0);
+    m = mark(AID_PSK31, &USB, 14070000, AUTOID_PSK_HI + 200, 0);
+    autoid_open(&m, RADIO_USB, 14070000, &USB, 600, 980, &o);
+    CHECK_EQ(o.tone_hz, AUTOID_PSK_HOME);
+    CHECK_EQ(o.move_hz, AUTOID_PSK_HI + 200 - AUTOID_PSK_HOME);
+    CHECK(o.note[0] != 0);              /* "the dial moved" */
+    /* a CW label after a PSK63 one: the mode flag not left over */
+    m = mark(AID_CW, &USB, 14070000, 800, 0);
+    autoid_open(&m, RADIO_USB, 14070000, &USB, 600, 980, &o);
+    CHECK_EQ(o.psk63, 0);
 
     /* every label, every side, any tone: a receive page (or none), and a
      * dial moved only for CW, RTTY and Hell, to bring the signal to the
@@ -356,7 +376,8 @@ static void test_open(void)
                     autoid_open(&x, modes[k], 14000000, sides[k], 600, 980, &o);
                     CHECK(receive_page(o.page));
                     if (o.move_hz)
-                        CHECK(l == AID_CW || l == AID_RTTY || l == AID_HELL);
+                        CHECK(l == AID_CW || l == AID_RTTY || l == AID_HELL || l == AID_PSK31 ||
+                              l == AID_PSK63);
                     if (o.move_hz && l != AID_RTTY)
                         CHECK_EQ(autoid_rf(sides[k], (uint32_t)(14000000 + o.move_hz), o.tone_hz), x.rf_hz);
                     if (l == AID_NONE)

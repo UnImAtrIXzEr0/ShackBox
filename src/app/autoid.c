@@ -220,7 +220,7 @@ void autoid_open(const struct autoid_mark *m, int radio_mode, uint32_t dial_hz, 
     char name[12];
 
     out->page = P_NONE;
-    out->tone_hz = out->shift_hz = out->reverse = out->ft4 = 0;
+    out->tone_hz = out->shift_hz = out->reverse = out->ft4 = out->psk63 = 0;
     out->move_hz = 0;
     out->note[0] = 0;
     autoid_text(m->label, m->shift_hz, name, sizeof name);
@@ -273,8 +273,13 @@ void autoid_open(const struct autoid_mark *m, int radio_mode, uint32_t dial_hz, 
     case AID_PSK31:
     case AID_PSK63:
         out->page = AUTOID_PSK_PAGE;
-        if (out->page == P_NONE)
+        if (out->page == P_NONE) {
             note(out, name, ": " AUTOID_NO_DECODER);
+            break;
+        }
+        /* the carrier on the signal; the page's AFC takes it from there */
+        out->psk63 = m->label == AID_PSK63;
+        tone_in(out, dial_hz, s, m->audio_hz, AUTOID_PSK_LO, AUTOID_PSK_HI, AUTOID_PSK_HOME);
         break;
     default:
         break;

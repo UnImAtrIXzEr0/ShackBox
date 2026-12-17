@@ -106,21 +106,25 @@ void autoid_clear(struct autoid_marks *k);
 
 /* ---- a touch on a label: the page, set to the signal */
 
-/* The page for PSK31 and PSK63 once there is one (P_PSK, say): with
- * P_NONE a touch says AUTOID_NO_DECODER instead. The PSK page then needs a
- * line in autoid_open (its tone) like CW's. */
-#define AUTOID_PSK_PAGE P_NONE
+/* The page for PSK31 and PSK63 (psk_ui.h, opened by psk_ui_open_tuned in
+ * the mode the label names). With P_NONE a touch would say
+ * AUTOID_NO_DECODER instead. */
+#define AUTOID_PSK_PAGE P_PSK
 #define AUTOID_NO_DECODER "no decoder yet"
 
 /* the pages' tone ranges and the tone a signal is brought to when it is
  * outside them (dig_tune.h, hell_strip.h) */
 #define AUTOID_RTTY_MARK 2125           /* the RTTY page's default mark */
+#define AUTOID_PSK_LO 200               /* the PSK page's carrier range (psk_ui.c's LO_HZ, HI_HZ) */
+#define AUTOID_PSK_HI 3000
+#define AUTOID_PSK_HOME 1000            /* and its first carrier */
 
 struct autoid_open {
     enum page page;                     /* P_NONE: no page (see note) */
-    int tone_hz;                        /* CW's pitch, RTTY's mark, Hell's tone; 0: the page's own */
+    int tone_hz;                        /* CW's pitch, RTTY's mark, Hell's tone, PSK's carrier; 0: the page's own */
     int shift_hz, reverse;              /* RTTY: the shift (one of dig_shift_hz), space below the mark */
     int ft4;                            /* the FT8 page: 1 in FT4, 0 in FT8 */
+    int psk63;                          /* the PSK page: 1 in PSK63, 0 in PSK31 */
     int32_t move_hz;                    /* the dial moved by this first; 0 not */
     char note[40];                      /* said instead (no page) or as well ("dial moved"); "" none */
 };

@@ -76,12 +76,19 @@ wait 9000
 shot autoid_08_dimmed.png
 wait 12000
 shot autoid_09_gone.png
-# PSK31: no page yet, a touch says so
+# PSK31 at 2000 Hz: a touch opens the PSK page in PSK31, its carrier
+# on the signal (2000 Hz)
 detect 8 2000 0
 wait 6500
 ui touch 432 166
-wait 400
+wait 1500
 shot autoid_10_psk31.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 500
 # CW at 2000 Hz, out of the CW page's 200-1400 Hz: the touch moves the
 # dial so the signal is at the page's pitch (1000 Hz, LOCKed by the
 # touch on CW above): 1000 Hz up

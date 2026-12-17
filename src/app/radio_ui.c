@@ -66,6 +66,7 @@
 #include "autoid_rx.h"
 #include "cw_ui.h"
 #include "hell_ui.h"
+#include "psk_ui.h"
 #include "open705_rxmode.h"
 #include "rtty_ui.h"
 #include "wspr_rx.h"
@@ -2157,7 +2158,7 @@ static void aid_open_page(int slot)
          o.tone_hz, o.shift_hz, o.reverse ? " (reverse)" : "", (long)o.move_hz);
     if (o.page == P_NONE) {
         if (o.note[0])
-            menu_ui_note(o.note);       /* PSK31 / PSK63: no decoder yet */
+            menu_ui_note(o.note);       /* a label with no page (AUTOID_NO_DECODER) */
         return;
     }
     if (o.move_hz)
@@ -2167,6 +2168,12 @@ static void aid_open_page(int slot)
     case P_RTTY: rtty_ui_tune(o.tone_hz, o.shift_hz, o.reverse); break;
     case P_HELL: hell_ui_tune(o.tone_hz); break;
     case P_FT8: ft8_rx_set_ft4(o.ft4); break;
+    case P_PSK:
+        /* opens the page itself (menu_ui_show), or retunes it if open */
+        psk_ui_open_tuned(o.tone_hz, o.psk63 ? PSK_UI_63 : PSK_UI_31);
+        if (o.note[0])
+            menu_ui_note(o.note);
+        return;
     default: break;
     }
     menu_ui_show(o.page);
