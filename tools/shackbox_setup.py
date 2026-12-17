@@ -81,7 +81,7 @@ HOOK_DAT = {False: ("hook.bin", "705SDB40.dat"), True: ("hook_diag.bin", "705SDB
 PRIVATE_NAMES = [
     r"EEPR70[56]\.BIN", r"EEPROM\.TXT", r"EECHECK\.TXT", r"[AB]\d{6}\.BIN", r"SETTINGS\.(BIN|BAK)",
     r"SETBAK\.BIN", r"WIFI\.TXT", r".*\.LOG", r"LOG\d?\.TXT", r".*\.ADIF?", r"CALLLOG\.BIN",
-    r"(MEMORY|MPAD|DTMF|RPT|HOME|CHIRP)\.CSV",
+    r"(MEMORY|MPAD|DTMF|RPT|HOME|CHIRP|SCANNER|SCANLOG1?)\.CSV",
 ]
 # SAT: the satellites the operator follows (TLE.TXT, SATS.TXT); RECORD: \SHACKBOX\RECORD,
 # where recordings go now (docs/SD_LAYOUT.md); the other new folders have the old names

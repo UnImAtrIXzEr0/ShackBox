@@ -1,0 +1,669 @@
+/* scanner.c (SCAN > SCANNER): the list file read with bad rows among the
+ * good, the memory channels as a list, and the scan against a made-up
+ * radio (it gets to a frequency 30 ms after it is asked, its squelch
+ * open where a test says): groups, lockout, priority timing, hold, the
+ * resume delay, a busy carrier skipped, a channel skipped (encrypted);
+ * the heard log's line, and the log turned over on a FAT16 card image
+ * (scanner_log.c). The frequencies are made up. */
+#include <stdio.h>
+#include <stdlib.h>
+#include "host.h"
+#include "lib.h"
+#include "radio.h"
+#include "../fs/fat.c"
+#include "../app/scanner.c"
+#include "../app/scanner_log.c"
+
+#define LAG_MS  30
+#define STEP_MS 5
+
+static struct scanner_list list;
+static struct scanner sc;
+
+static struct {
+    uint32_t now;
+    uint32_t hz, want, asked_at;
+    uint32_t open_hz[4];
+    int n_open;
+    uint32_t visit_hz[4000];
+    uint32_t visit_ms[4000];
+    int n_visit;
+    int heard, ended;
+    int ended_ch[64];
+    uint32_t ended_ms[64];
+} r;
+
+static int can_tune(uint32_t hz)
+{
+    return (hz >= 30000000u && hz <= 200000000u) || (hz >= 400000000u && hz <= 470000000u);
+}
+
+static int is_open(uint32_t hz)
+{
+    for (int i = 0; i < r.n_open; i++)
+        if (r.open_hz[i] == hz)
+            return 1;
+    return 0;
+}
+
+static void radio_reset(void)
+{
+    memset(&r, 0, sizeof r);
+    r.now = 1000;
+}
+
+static void set_open(uint32_t a, uint32_t b)
+{
+    r.n_open = 0;
+    if (a)
+        r.open_hz[r.n_open++] = a;
+    if (b)
+        r.open_hz[r.n_open++] = b;
+}
+
+/* @ms of the radio's time, a poll every STEP_MS */
+static void run(uint32_t ms)
+{
+    for (uint32_t end = r.now + ms; r.now < end; r.now += STEP_MS) {
+        uint32_t hz = 0;
+        int mode = -1, ev;
+
+        if (r.want && r.now - r.asked_at >= LAG_MS) {
+            r.hz = r.want;
+            r.want = 0;
+        }
+        ev = scanner_poll(&sc, r.now, r.hz, r.hz && !r.want && is_open(r.hz), &hz, &mode);
+        if (ev & SCNR_EV_TUNE) {
+            r.want = hz;
+            r.asked_at = r.now;
+            if (r.n_visit < 4000) {
+                r.visit_hz[r.n_visit] = hz;
+                r.visit_ms[r.n_visit++] = r.now;
+            }
+        }
+        if (ev & SCNR_EV_HEARD)
+            r.heard++;
+        if (ev & SCNR_EV_ENDED && r.ended < 64) {
+            r.ended_ch[r.ended] = sc.ended_ch;
+            r.ended_ms[r.ended++] = sc.ended_ms;
+        }
+    }
+}
+
+static int visits(uint32_t hz)
+{
+    int n = 0;
+
+    for (int i = 0; i < r.n_visit; i++)
+        n += r.visit_hz[i] == hz;
+    return n;
+}
+
+static void load(const char *text)
+{
+    struct scanner_rd rd;
+
+    scanner_rd_init(&rd, &list, can_tune);
+    scanner_rd_feed(&rd, text, (int)strlen(text));
+    scanner_rd_end(&rd);
+}
+
+/* ------------------------------------------------------------ the file */
+
+static void test_parse(void)
+{
+    struct scanner_rd rd;
+    const char *text =
+        "\xEF\xBB\xBF# made-up channels\r\n"
+        "Frequency,Mode,Name,Group,Priority,Lockout\r\n"
+        "155.100000,FM,Fire Dispatch,fire,1,0\r\n"
+        "  155.2 , fm , Fire Tac 2 , FIRE  \r\n"                        /* blanks, no flags */
+        "460100000,P25,\"Police, North\",Police,N,Y\r\n"                /* Hz; quoted comma; locked */
+        "460.2,DMR,\"Say \"\"hi\"\"\",POLICE,no,no\n"                   /* LF only, quotes */
+        "\r\n"
+        "162.55,FM,Weather,,0,0\r\n"                                    /* no group: OTHER */
+        "155.3,USB,Wrong mode,FIRE\r\n"                                 /* line 9: mode */
+        "155.4x,FM,Bad freq,FIRE\r\n"                                   /* line 10: frequency */
+        "900.0,FM,Too high,FIRE\r\n"                                    /* line 11: range */
+        "155.5,FM,Bad flag,FIRE,maybe\r\n"                              /* line 12: flag */
+        "155.6,NXDN-N,A very long name indeed,EMS,1\r\n"               /* cut at 16 */
+        "453.1,AM,Ops,EMS\r\n"
+        "151.1,D-STAR,D,G1\r\n151.2,YSF,Y,G2\r\n151.3,NXDN,N,G3\r\n151.4,FM,F,G4\r\n"
+        "151.5,FM,Nine,G5\r\n"                                          /* line 19: a ninth group */
+        "151.6,FM,Last,G4";                                              /* no line end */
+    char big[400];
+
+    load(text);
+    CHECK_EQ(list.n, 12);
+    CHECK_EQ(list.rows, 17);
+    CHECK_EQ(list.bad, 4 + 1);
+    CHECK_EQ(list.n_first, SCNR_FIRST);
+    CHECK_EQ(list.first[0].line, 9);
+    CHECK_EQ(list.first[0].why, SCNR_W_MODE);
+    CHECK_EQ(list.first[1].line, 10);
+    CHECK_EQ(list.first[1].why, SCNR_W_FREQ);
+    CHECK_EQ(list.first[2].line, 11);
+    CHECK_EQ(list.first[2].why, SCNR_W_RANGE);
+    CHECK_EQ(list.ch[0].hz, 155100000u);
+    CHECK_EQ(list.ch[0].mode, RADIO_FM);
+    CHECK_STR(list.ch[0].name, "Fire Dispatch");
+    CHECK_STR(list.group[list.ch[0].group], "FIRE");
+    CHECK_EQ(list.ch[0].flags, SCNR_PRI);
+    CHECK_STR(list.ch[1].name, "Fire Tac 2");
+    CHECK_EQ(list.ch[1].group, list.ch[0].group);              /* "FIRE" and "fire" one group */
+    CHECK_EQ(list.ch[1].flags, 0);
+    CHECK_EQ(list.ch[2].hz, 460100000u);
+    CHECK_EQ(list.ch[2].mode, RADIO_P25);
+    CHECK_STR(list.ch[2].name, "Police, North");
+    CHECK_EQ(list.ch[2].flags, SCNR_LOCK);
+    CHECK_STR(list.ch[3].name, "Say \"hi\"");
+    CHECK_EQ(list.ch[3].mode, RADIO_DMR);
+    CHECK_STR(list.group[list.ch[4].group], "OTHER");
+    CHECK_STR(list.ch[5].name, "A very long name");
+    CHECK_EQ(list.ch[5].mode, RADIO_NXDN48);
+    CHECK_EQ(list.ch[6].mode, RADIO_AM);
+    CHECK_EQ(list.ch[7].mode, RADIO_DV);
+    CHECK_EQ(list.ch[8].mode, RADIO_YSF);
+    CHECK_EQ(list.ch[9].mode, RADIO_NXDN96);
+    CHECK_EQ(list.n_groups, SCNR_GROUPS);
+    CHECK_STR(list.ch[11].name, "Last");                       /* the last line, no line end */
+    CHECK_STR(scanner_why_name(SCNR_W_GROUP), "too many groups");
+
+    /* fed a byte at a time: the same */
+    scanner_rd_init(&rd, &list, can_tune);
+    for (const char *p = text; *p; p++)
+        scanner_rd_feed(&rd, p, 1);
+    scanner_rd_end(&rd);
+    CHECK_EQ(list.n, 12);
+    CHECK_EQ(list.bad, 5);
+
+    /* a line too long is skipped whole, the next read */
+    memset(big, 'x', sizeof big);
+    memcpy(big, "155.1,FM,", 9);
+    big[sizeof big - 1] = 0;
+    scanner_rd_init(&rd, &list, can_tune);
+    scanner_rd_feed(&rd, big, (int)strlen(big));
+    scanner_rd_feed(&rd, "\n155.2,FM,ok\n", 13);
+    scanner_rd_end(&rd);
+    CHECK_EQ(list.n, 1);
+    CHECK_EQ(list.ch[0].hz, 155200000u);
+    CHECK_EQ(list.first[0].why, SCNR_W_LONG);
+    CHECK_EQ(list.first[0].line, 1);
+
+    /* full: rows past SCNR_MAX_CH counted, not kept */
+    scanner_rd_init(&rd, &list, can_tune);
+    for (int i = 0; i < SCNR_MAX_CH + 3; i++) {
+        char t[40];
+        int n = format(t, sizeof t, "%u,FM,c%d,G\n", 150000000u + (unsigned)i * 12500u, i);
+
+        scanner_rd_feed(&rd, t, n);
+    }
+    scanner_rd_end(&rd);
+    CHECK_EQ(list.n, SCNR_MAX_CH);
+    CHECK_EQ(list.bad, 3);
+    CHECK_EQ(list.first[0].why, SCNR_W_FULL);
+
+    /* nothing but comments and a header: an empty list */
+    load("# nothing\nFREQUENCY,MODE\n");
+    CHECK_EQ(list.n, 0);
+    CHECK_EQ(list.rows, 0);
+
+    /* frequencies */
+    {
+        uint32_t hz = 0;
+
+        CHECK(scanner_parse_hz("155.475", &hz) && hz == 155475000u);
+        CHECK(scanner_parse_hz("155.4750000", &hz) && hz == 155475000u);
+        CHECK(!scanner_parse_hz("155.4750001", &hz));
+        CHECK(!scanner_parse_hz("", &hz));
+        CHECK(!scanner_parse_hz(".", &hz));
+        CHECK(!scanner_parse_hz("99999.0", &hz));
+        CHECK(!scanner_parse_hz("1.2.3", &hz));
+        CHECK_EQ(scanner_parse_mode("lsb"), -1);
+        CHECK_EQ(scanner_parse_mode("dstar"), RADIO_DV);
+    }
+}
+
+static struct mem_ch mems[10];
+
+static int get_mem(int ch, struct mem_ch *out)
+{
+    if (ch < 0 || ch >= 10)
+        return 0;
+    *out = mems[ch];
+    return mems[ch].hz != 0;
+}
+
+static void test_from_mem(void)
+{
+    memset(mems, 0, sizeof mems);
+    mems[1] = (struct mem_ch){ 146520000u, RADIO_FM, "Calling" };
+    mems[3] = (struct mem_ch){ 7074000u, RADIO_USB, "FT8" };         /* not a scanner's mode */
+    mems[4] = (struct mem_ch){ 446000000u, RADIO_DMR, "DMR simplex" };
+    CHECK_EQ(scanner_list_from_mem(&list, get_mem, 10), 2);
+    CHECK_EQ(list.n_groups, 1);
+    CHECK_STR(list.group[0], "MEMORY");
+    CHECK_STR(list.ch[0].name, "Calling");
+    CHECK_EQ(list.ch[1].mode, RADIO_DMR);
+}
+
+/* ------------------------------------------------------------ the scan */
+
+static const char *five =
+    "155.10,FM,A,FIRE\n"
+    "155.20,FM,B,FIRE\n"
+    "460.10,P25,C,POLICE\n"
+    "460.20,FM,D,POLICE,0,1\n"                                         /* locked out in the file */
+    "162.55,FM,W,WEATHER\n";
+
+static void begin(const char *text)
+{
+    struct scanner_cfg cfg;
+
+    load(text);
+    scanner_cfg_default(&cfg);
+    scanner_init(&sc, &list, &cfg);
+    radio_reset();
+    CHECK_EQ(scanner_start(&sc, r.now), 0);
+}
+
+static void test_rotation_groups(void)
+{
+    begin(five);
+    run(10000);
+    CHECK(visits(155100000u) >= 5);
+    CHECK(visits(155200000u) >= 5);
+    CHECK(visits(460100000u) >= 5);
+    CHECK(visits(162550000u) >= 5);
+    CHECK_EQ(visits(460200000u), 0);                           /* locked out: never */
+    CHECK_EQ(r.heard, 0);
+    /* in the list's order */
+    CHECK_EQ(r.visit_hz[0], 155100000u);
+    CHECK_EQ(r.visit_hz[1], 155200000u);
+    CHECK_EQ(r.visit_hz[2], 460100000u);
+    CHECK_EQ(r.visit_hz[3], 162550000u);
+    CHECK_EQ(r.visit_hz[4], 155100000u);
+
+    /* FIRE off: not visited any more */
+    scanner_group_set(&sc, list.ch[0].group, 0, r.now);
+    r.n_visit = 0;
+    run(5000);
+    CHECK_EQ(visits(155100000u) + visits(155200000u), 0);
+    CHECK(visits(460100000u) >= 5);
+    /* every group off: waits, running, nothing tuned; one on again: on */
+    for (int g = 0; g < list.n_groups; g++)
+        scanner_group_set(&sc, g, 0, r.now);
+    r.n_visit = 0;
+    run(2000);
+    CHECK(scanner_running(&sc));
+    CHECK(scanner_cur(&sc) == 0);
+    CHECK(r.n_visit <= 1);                                    /* at most the one asked before */
+    scanner_group_set(&sc, list.ch[4].group, 1, r.now);
+    r.n_visit = 0;
+    run(2000);
+    CHECK(visits(162550000u) >= 3);
+    CHECK_EQ(visits(155100000u) + visits(460100000u), 0);
+    /* the group of the channel now turned off: it moves at once */
+    begin(five);
+    set_open(155200000u, 0);
+    run(1000);
+    CHECK(scanner_cur(&sc) && scanner_cur(&sc)->hz == 155200000u);
+    CHECK_EQ(r.heard, 1);
+    scanner_group_set(&sc, list.ch[1].group, 0, r.now);
+    run(100);
+    CHECK(scanner_cur(&sc) && scanner_cur(&sc)->hz == 460100000u);
+    CHECK_EQ(r.ended, 1);
+}
+
+static void test_resume_hold(void)
+{
+    uint32_t t0;
+    int i;
+
+    begin(five);
+    set_open(460100000u, 0);
+    run(1000);
+    CHECK_EQ(r.heard, 1);
+    CHECK(scanner_cur(&sc) && scanner_cur(&sc)->hz == 460100000u);
+    run(5000);                                                 /* stays while it is open */
+    CHECK(scanner_cur(&sc)->hz == 460100000u);
+    CHECK_EQ(r.heard, 1);
+    /* shut: on after the resume delay, not before */
+    set_open(0, 0);
+    t0 = r.now;
+    i = r.n_visit;
+    run(SCNR_RESUME_MS - 50);
+    CHECK_EQ(r.n_visit, i);
+    run(100);
+    CHECK_EQ(r.n_visit, i + 1);
+    CHECK(r.visit_ms[i] - t0 >= SCNR_RESUME_MS - STEP_MS);
+    CHECK_EQ(r.ended, 1);
+    CHECK(r.ended_ms[0] >= 5000 && r.ended_ms[0] <= 6000);   /* the time it was open */
+    /* a gap shorter than the delay: the same reception */
+    begin(five);
+    set_open(155100000u, 0);
+    run(1000);
+    set_open(0, 0);
+    run(SCNR_RESUME_MS / 2);
+    set_open(155100000u, 0);
+    run(1000);
+    CHECK_EQ(r.heard, 1);
+    CHECK_EQ(r.ended, 0);
+
+    /* hold: stays on a quiet channel */
+    begin(five);
+    run(200);
+    scanner_hold(&sc, 1);
+    i = r.n_visit;
+    run(10000);
+    CHECK_EQ(r.n_visit, i);
+    scanner_hold(&sc, 0);
+    run(1000);
+    CHECK(r.n_visit > i);
+}
+
+static void test_lockout(void)
+{
+    begin(five);
+    set_open(155200000u, 0);
+    run(1000);
+    CHECK(scanner_cur(&sc)->hz == 155200000u);
+    scanner_lockout(&sc, r.now);
+    CHECK_EQ(scanner_locked(&sc), 2);
+    run(50);
+    CHECK_EQ(r.ended, 1);                                      /* the reception there ended */
+    r.n_visit = 0;
+    run(5000);
+    CHECK_EQ(visits(155200000u), 0);
+    CHECK_EQ(r.heard, 1);
+    scanner_unlock_all(&sc);
+    CHECK_EQ(scanner_locked(&sc), 0);
+    set_open(0, 0);
+    r.n_visit = 0;
+    run(3000);
+    CHECK(visits(155200000u) >= 2);
+    CHECK(visits(460200000u) >= 2);                           /* the file's lockout cleared too */
+}
+
+static void test_busy_skip(void)
+{
+    struct scanner_cfg cfg;
+
+    load(five);
+    scanner_cfg_default(&cfg);
+    cfg.busy_ms = 10000;
+    cfg.skip_ms = 20000;
+    scanner_init(&sc, &list, &cfg);
+    radio_reset();
+    scanner_start(&sc, r.now);
+    set_open(155100000u, 0);                                   /* a carrier that never goes */
+    run(9000);
+    CHECK(scanner_cur(&sc)->hz == 155100000u);
+    run(2000);
+    CHECK(scanner_cur(&sc)->hz != 155100000u);                 /* left at 10 s */
+    CHECK_EQ(r.ended, 1);
+    CHECK(r.ended_ms[0] >= 10000 && r.ended_ms[0] <= 10100);
+    r.n_visit = 0;
+    run(15000);
+    CHECK_EQ(visits(155100000u), 0);                           /* skipped ... */
+    run(8000);
+    CHECK(visits(155100000u) >= 1);                            /* ... until the skip ends */
+    /* held: never left */
+    begin(five);
+    scanner_hold(&sc, 0);
+    set_open(155100000u, 0);
+    run(1000);
+    scanner_hold(&sc, 1);
+    run(SCNR_BUSY_MS + 5000);
+    CHECK(scanner_cur(&sc)->hz == 155100000u);
+    CHECK_EQ(r.ended, 0);
+}
+
+/* a busy carrier is left even while the priority channel is looked at
+ * (the looks do not start its time again) */
+static void test_busy_skip_pri(const char *with_pri)
+{
+    struct scanner_cfg cfg;
+
+    load(with_pri);
+    scanner_cfg_default(&cfg);
+    cfg.busy_ms = 10000;
+    scanner_init(&sc, &list, &cfg);
+    radio_reset();
+    scanner_start(&sc, r.now);
+    CHECK(scanner_pri(&sc, r.now) >= 0);
+    set_open(155100000u, 0);
+    run(9000);
+    CHECK(scanner_cur(&sc) != 0);
+    CHECK_EQ(r.ended, 0);
+    run(4000);
+    CHECK_EQ(r.ended, 1);
+    CHECK(r.ended_ms[0] >= 10000 && r.ended_ms[0] <= 11000);
+}
+
+static void test_skip(void)
+{
+    begin(five);
+    set_open(460100000u, 0);
+    run(1000);
+    CHECK(scanner_cur(&sc)->hz == 460100000u);
+    scanner_skip(&sc, r.now, 30000);                           /* the decoder said encrypted */
+    r.n_visit = 0;
+    run(25000);
+    CHECK_EQ(visits(460100000u), 0);
+    CHECK_EQ(r.ended, 1);
+    run(10000);
+    CHECK(visits(460100000u) >= 1);
+}
+
+static const char *pri_list =
+    "155.10,FM,A,FIRE\n"
+    "155.20,FM,B,FIRE\n"
+    "460.10,P25,C,POLICE,1\n"                                         /* the priority channel */
+    "460.20,FM,D,POLICE\n"
+    "162.55,FM,W,WEATHER\n"
+    "162.40,FM,X,WEATHER\n"
+    "151.10,FM,E,EMS\n151.20,FM,F,EMS\n151.30,FM,G,EMS\n151.40,FM,H,EMS\n"
+    "151.50,FM,I,EMS\n151.60,FM,J,EMS\n";
+#define PRI_N 12                        /* channels in it: a round is longer than SCNR_PRI_MS */
+
+/* the longest gap between looks at @hz in the visits */
+static uint32_t max_gap(uint32_t hz)
+{
+    uint32_t last = 0, gap = 0;
+
+    for (int i = 0; i < r.n_visit; i++)
+        if (r.visit_hz[i] == hz) {
+            if (last && r.visit_ms[i] - last > gap)
+                gap = r.visit_ms[i] - last;
+            last = r.visit_ms[i];
+        }
+    return gap;
+}
+
+static void test_priority(void)
+{
+    uint32_t pri = 460100000u, per = SCNR_SETTLE_MS + SCNR_DWELL_MS + LAG_MS + 2 * STEP_MS;
+
+    CHECK(per * PRI_N > SCNR_PRI_MS + 2 * per);                /* a round takes longer than the period */
+    begin(pri_list);
+    CHECK_EQ(list.n, PRI_N);
+    CHECK_EQ(scanner_pri(&sc, r.now), 2);
+    run(20000);
+    CHECK(visits(pri) > (int)(20000 / (PRI_N * per)) + 2);            /* more often than its turn */
+    CHECK(max_gap(pri) <= SCNR_PRI_MS + 2 * per);
+    /* while receiving another channel: still looked at, and back again,
+     * one reception all the while */
+    begin(pri_list);
+    set_open(162550000u, 0);
+    run(1500);
+    CHECK(scanner_cur(&sc)->hz == 162550000u);
+    r.n_visit = 0;
+    run(10000);
+    CHECK(visits(pri) >= (int)(10000 / (SCNR_PRI_MS + per)) - 1);
+    CHECK(max_gap(pri) <= SCNR_PRI_MS + 2 * per);
+    CHECK_EQ(visits(pri) + visits(162550000u), r.n_visit);     /* nothing else */
+    CHECK_EQ(r.heard, 1);
+    CHECK_EQ(r.ended, 0);
+    /* the priority channel comes up: it takes over */
+    set_open(162550000u, pri);
+    run(SCNR_PRI_MS + 2 * per);
+    CHECK(scanner_cur(&sc)->hz == pri);
+    CHECK_EQ(r.heard, 2);
+    CHECK_EQ(r.ended, 1);
+    CHECK_EQ(r.ended_ch[0], 4);
+    r.n_visit = 0;
+    run(10000);                                                /* and stays: it is the priority */
+    CHECK_EQ(r.n_visit, 0);
+    /* the priority locked out: no looks */
+    scanner_lockout(&sc, r.now);
+    set_open(0, 0);
+    CHECK_EQ(scanner_pri(&sc, r.now), -1);
+    r.n_visit = 0;
+    run(10000);
+    CHECK_EQ(visits(pri), 0);
+    /* its group off: no looks either */
+    begin(pri_list);
+    scanner_group_set(&sc, list.ch[2].group, 0, r.now);
+    run(10000);
+    CHECK_EQ(visits(pri), 0);
+    /* held on a quiet channel: the priority is still looked at */
+    begin(pri_list);
+    run(100);
+    scanner_hold(&sc, 1);
+    r.n_visit = 0;
+    run(10000);
+    CHECK(visits(pri) >= 3);
+    CHECK_EQ(visits(155200000u) + visits(162550000u), 0);
+}
+
+/* ------------------------------------------------------------ the log */
+
+static void test_log_line(void)
+{
+    struct scanner_heard h;
+    char t[SCNR_LOG_LINE];
+    int n;
+
+    memset(&h, 0, sizeof h);
+    h.date = (uint16_t)(((2026 - 1980) << 9) | (12 << 5) | 16);
+    h.sod = 14 * 3600 + 46 * 60 + 55;
+    h.up_s = 1234;
+    h.hz = 460100000u;
+    h.len_s = 12;
+    strcpy(h.name, "Say \"hi\", N");
+    strcpy(h.group, "POLICE");
+    h.ids = 1;
+    h.src = 1234567;
+    h.dst = 100;
+    h.to_group = 1;
+    n = scanner_log_line(t, &h, "P25");
+    CHECK_STR(t, "2026-12-16T14:46:55Z,1234,460.100000,P25,POLICE,\"Say \"\"hi\"\", N\",12,1234567,100,1,0\r\n");
+    CHECK_EQ(n, (int)strlen(t));
+    memset(&h, 0, sizeof h);
+    h.hz = 162550000u;
+    h.crypt = 1;
+    strcpy(h.group, "WX");
+    n = scanner_log_line(t, &h, "FM");
+    CHECK_STR(t, ",0,162.550000,FM,WX,\"\",0,,,,1\r\n");
+    /* the longest name of quotes fits */
+    memset(&h, 0, sizeof h);
+    memset(h.name, '"', SCNR_NAME);
+    memset(h.group, 'G', SCNR_GNAME);
+    h.date = 1;
+    h.ids = 1;
+    h.src = h.dst = 0xFFFFFFFFu;
+    h.up_s = h.len_s = 0xFFFFFFFFu;
+    h.hz = 0xFFFFFFFFu;
+    n = scanner_log_line(t, &h, "NXDN-N");
+    CHECK(n < SCNR_LOG_LINE);
+    CHECK(n > 2 && t[n - 2] == '\r' && t[n - 1] == '\n');
+}
+
+static uint8_t image[16 << 20];
+
+static void make_card(void)
+{
+    FILE *fp;
+
+    if (system("rm -f scanner.img; mkfs.vfat -C -F 16 scanner.img 16384 >/dev/null") ||
+        !(fp = fopen("scanner.img", "rb"))) {
+        CHECK(!"mkfs.vfat made an image");
+        exit(1);
+    }
+    CHECK_EQ(fread(image, 1, sizeof image, fp), sizeof image);
+    fclose(fp);
+    host_card(image, sizeof image);
+    CHECK_EQ(fat_mount(), 0);
+}
+
+static int file_size(const char *name, uint32_t *size)
+{
+    uint32_t cluster;
+
+    return fat_find_in(0, name, 0, &cluster, size) == 0;
+}
+
+static void file_text(const char *name, char *out, uint32_t room)
+{
+    uint32_t cluster, size;
+
+    out[0] = 0;
+    if (fat_find_in(0, name, 0, &cluster, &size) || size + 1 > room)
+        return;
+    fat_load(cluster, size, (uint8_t *)out, room);
+    out[size] = 0;
+}
+
+static void test_log_card(void)
+{
+    static char text[8192];
+    const char line[] = "2026-12-16T14:46:55Z,1,155.100000,FM,FIRE,\"A\",3,,,,0\r\n";
+    uint32_t size = 0, old = 0, n = sizeof line - 1, head = sizeof SCNR_LOG_HEAD - 1;
+
+    make_card();
+    CHECK(!file_size(SCAN_LOG, &size));
+    CHECK_EQ(scanner_log_write(0, line, n, 1024, 0x5B87, 0), 0);
+    CHECK(file_size(SCAN_LOG, &size));
+    CHECK_EQ(size, head + n);
+    file_text(SCAN_LOG, text, sizeof text);
+    CHECK(!strncmp(text, SCNR_LOG_HEAD, head));                /* the header first */
+    CHECK(!strcmp(text + head, line));
+    /* to the bound: then turned over, the header again */
+    while (size + n <= 1024) {
+        CHECK_EQ(scanner_log_write(0, line, n, 1024, 0x5B87, 0), 0);
+        CHECK(file_size(SCAN_LOG, &size));
+    }
+    CHECK(!file_size(SCAN_LOG_OLD, &old));
+    CHECK_EQ(scanner_log_write(0, line, n, 1024, 0x5B87, 0), 0);
+    CHECK(file_size(SCAN_LOG_OLD, &old));
+    CHECK(old <= 1024);
+    CHECK(file_size(SCAN_LOG, &size));
+    CHECK_EQ(size, head + n);
+    file_text(SCAN_LOG, text, sizeof text);
+    CHECK(!strncmp(text, SCNR_LOG_HEAD, head));
+    /* many more: never past twice the bound, two files only */
+    for (int i = 0; i < 200; i++) {
+        CHECK_EQ(scanner_log_write(0, line, n, 1024, 0x5B87, 0), 0);
+        CHECK(file_size(SCAN_LOG, &size) && size <= 1024);
+        CHECK(file_size(SCAN_LOG_OLD, &old) && old <= 1024);
+    }
+    file_text(SCAN_LOG_OLD, text, sizeof text);
+    CHECK(!strncmp(text, SCNR_LOG_HEAD, head));
+}
+
+int main(void)
+{
+    test_parse();
+    test_from_mem();
+    test_rotation_groups();
+    test_resume_hold();
+    test_lockout();
+    test_busy_skip();
+    test_skip();
+    test_busy_skip_pri(pri_list);
+    test_priority();
+    test_log_line();
+    test_log_card();
+    return check_done("test_scanner");
+}

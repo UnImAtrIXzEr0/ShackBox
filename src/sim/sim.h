@@ -17,6 +17,12 @@ void sim_detect(int code, int hz, int shift);
 /* a hidden transmitter where the radio is tuned now, at @lat, @lon
  * (degrees), for MENU > DIGITAL > FOX; @on 0: gone */
 void sim_fox(int on, double lat, double lon);
+/* the squelch open only on @n frequencies (Hz, as tuned), for SCAN >
+ * SCANNER; @n -1: open everywhere, as before (the script's "busy") */
+void sim_busy(int n, const uint32_t *hz);
+/* a digital call being received (the script's "dvcall"): from @src to
+ * @dst, a talkgroup if @group, flagged encrypted if @crypt; @on 0 none */
+void sim_dvcall(int on, uint32_t src, uint32_t dst, int group, int crypt);
 
 /* the fake hardware (fake_hw.c) */
 extern int sim_verbose;                 /* say(), fail(), the log onto stderr */

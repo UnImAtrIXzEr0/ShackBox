@@ -52,6 +52,7 @@
 #include "ids.h"
 #include "call_log.h"
 #include "chirp_file.h"
+#include "scanner_file.h"
 #include "memory.h"
 #include "mpad.h"
 #include "rpt_file.h"
@@ -602,6 +603,7 @@ static void card_poll(void)
     wifi_file_poll();
     memory_poll();
     chirp_file_poll();                  /* MENU > MEMORY: CHIRP.CSV IMPORT and EXPORT, when asked */
+    scanner_file_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* SCAN > SCANNER: its list and log (nothing until opened) */
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */
     dtmf_poll();
