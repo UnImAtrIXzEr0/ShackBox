@@ -314,7 +314,7 @@ static const lv_font_fmt_txt_dsc_t font_dsc = {
     .bitmap_format = LV_FONT_FMT_TXT_PLAIN,
 };
 
-const lv_font_t ui_font_semi_14 = {
+lv_font_t ui_font_semi_14 = {   /* not const: lang_font.c sets its fallback */
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt,
     .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 19, .base_line = 5,

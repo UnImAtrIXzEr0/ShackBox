@@ -17,6 +17,11 @@ fonttools). No kerning, no compression.
              digits, which then sat low in their line (the frequency)
   --fallback TTF[:VARIATION]  a font for the characters the first one does
              not have (Atkinson Hyperlegible has no arrows: Saira's)
+  --writable the lv_font_t not const: the text fonts, whose fallback a
+             translation's card font becomes (src/ui/lang_font.h)
+
+glyph() is also used by tools/lang_font.py; fontTools is needed only here,
+in main().
 
 The triangles ▲ ▼ ◀ ▶, when neither font has them, are drawn here: filled,
 as high as a capital H, on the baseline.
@@ -27,7 +32,6 @@ reads for bpp 4, LV_FONT_FMT_TXT_PLAIN.
 """
 import argparse
 from PIL import Image, ImageDraw, ImageFont
-from fontTools.ttLib import TTFont
 
 ASCII = ''.join(chr(c) for c in range(32, 127)) + '°±·←→▲▼◀▶'
 TRIANGLES = '▲▼◀▶'
@@ -82,6 +86,8 @@ def glyph(font, ch, ascent, tab_adv=None):
 
 
 def main():
+    from fontTools.ttLib import TTFont
+
     ap = argparse.ArgumentParser()
     ap.add_argument('ttf'); ap.add_argument('size', type=int)
     ap.add_argument('name'); ap.add_argument('out')
@@ -90,6 +96,7 @@ def main():
     ap.add_argument('--variation')
     ap.add_argument('--tight', action='store_true')
     ap.add_argument('--fallback')
+    ap.add_argument('--writable', action='store_true')
     a = ap.parse_args()
 
     font = ImageFont.truetype(a.ttf, a.size)
@@ -159,7 +166,10 @@ def main():
     o.append('    .kern_dsc = NULL, .kern_scale = 0, .cmap_num = %d, .bpp = 4, .kern_classes = 0,' % len(runs))
     o.append('    .bitmap_format = LV_FONT_FMT_TXT_PLAIN,')
     o.append('};\n')
-    o.append('const lv_font_t %s = {' % a.name)
+    if a.writable:
+        o.append('lv_font_t %s = {   /* not const: lang_font.c sets its fallback */' % a.name)
+    else:
+        o.append('const lv_font_t %s = {' % a.name)
     o.append('    .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt,')
     o.append('    .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,')
     if a.tight:                         # the glyphs' own top and bottom
