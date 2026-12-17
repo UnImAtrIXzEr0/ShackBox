@@ -227,6 +227,13 @@ plans change.
 - New UI: stock-style meter, raised keys, Atkinson Hyperlegible font (SIL
   OFL). Merge these before the menu/theme redesign.
 
+**Watch Open705's FPGA work (Bruce, 2026-12-17 evening):** at the start of
+each session, fetch va3bpf/Open705 develop and read anything new under fpga/,
+docs/fpga/ (PLAN.md, PINS.md) and docs/ic705/ (SUBCPU.md, BOARD.md, IO_MAP.md):
+pins, the ARM-FPGA RSPI3 words, the SHARC SPORT links, the sub-CPU's front-unit
+bus and LMX2571 table, transmit gating and watchdogs. Note what changed here
+in one line and say if it affects ShackBox (merge it, or a test to add).
+
 ## Rules for this repo
 
 - Every mode is a `no_std`, allocation-free crate with host tests. Pure
