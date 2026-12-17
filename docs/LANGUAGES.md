@@ -9,9 +9,10 @@ the characters those fonts have.
 ## The file
 
 `\IC-705\LANG.TXT` on the card is read once, at start. The card can hold
-one language at a time. This place is temporary: it is set in one spot,
-`src/app/lang_card.h`. It is meant to become `\SHACKBOX\LANG\<code>.TXT`,
-with a choice in SET, once the card has a `SHACKBOX` folder.
+one language at a time. This place is temporary: its name is set in one
+spot, `src/fs/sd_paths.h`, with the card's other names
+(`docs/SD_LAYOUT.md`). It is meant to become `\SHACKBOX\LANG\<code>.TXT`,
+with a choice in SET.
 
 The file is UTF-8 text with one `KEY=text` entry per line:
 

@@ -44,6 +44,7 @@
 #define CALL_LOG_FILE   "CALLLOG.BIN"   /* call_log.c: the RX HISTORY */
 #define IDS_FILE        "IDS.BIN"       /* ids.c: the DMR ID database, read only */
 #define LAYOUT_FILE     "LAYOUT.JSN"    /* ui_cmd.c: the main screen's layout, read only */
+#define LANG_CARD_NAME  "LANG.TXT"      /* lang_card.c: the screen's words in another language, read only */
 #define SDP_SAT_DIR     "SAT"           /* sat_trk.c, read only: */
 #define SDP_SAT_TLE     "TLE.TXT"
 #define SDP_SAT_SATS    "SATS.TXT"

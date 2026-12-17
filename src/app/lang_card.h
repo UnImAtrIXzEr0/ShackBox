@@ -10,13 +10,14 @@
  * and a W line. About 3 KB more is borrowed while it reads, and given
  * back.
  *
- * The file's place is here and nowhere else. \IC-705\LANG.TXT for now,
- * one language on the card; to become \SHACKBOX\LANG\<code>.TXT with a
- * choice in SET once the card has a SHACKBOX folder. */
+ * The file's place: \IC-705\LANG.TXT for now, its name LANG_CARD_NAME in
+ * fs/sd_paths.h with the card's other names; one language on the card.
+ * To become \SHACKBOX\LANG\<code>.TXT with a choice in SET. */
 #ifndef APP_LANG_CARD_H
 #define APP_LANG_CARD_H
 
-#define LANG_CARD_NAME "LANG.TXT"               /* in \IC-705\ */
+#include "sd_paths.h"                           /* LANG_CARD_NAME, in \IC-705 */
+
 #define LANG_CARD_MAX  (256 * 1024)             /* a bigger file is not one of these */
 
 /* the remote task, once the card is open, before ui_cmd_started(): 1 if

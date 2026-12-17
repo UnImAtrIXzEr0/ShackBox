@@ -93,8 +93,9 @@ These stay in `\IC-705`, read and written as before:
   last thing wanted when something went wrong. Phase 2 can move it, with
   `BOOT.BIN`;
 - the files you edit on a PC: `MEMORY.CSV`, `MPAD.CSV`, `DTMF.CSV`,
-  `HOME.CSV`, `RPT.CSV`, `DMM.TXT`, `LAYOUT.JSN`, `SAT\TLE.TXT` and
-  `SATS.TXT`, and `CALLLOG.BIN`, `IDS.BIN`. `MEMORY.CSV`, `MPAD.CSV`,
+  `HOME.CSV`, `RPT.CSV`, `DMM.TXT`, `LAYOUT.JSN`, `LANG.TXT`
+  (`docs/LANGUAGES.md`), `SAT\TLE.TXT` and `SATS.TXT`, and `CALLLOG.BIN`,
+  `IDS.BIN`. `MEMORY.CSV`, `MPAD.CSV`,
   `DTMF.CSV` and `CALLLOG.BIN` are also written by the radio: read new,
   write new would leave the old copy on the card, stale, for you to edit
   on a PC and see ignored. They move in phase 2 to `\SHACKBOX\CONFIG`
