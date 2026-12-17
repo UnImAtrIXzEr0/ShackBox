@@ -46,8 +46,8 @@ FUNCTION's rows, top to bottom: REF Adjust, MAIN Dial Auto TS, Auto Power
 OFF, Beep Level, Screen Capture, **Transmit**, **Max TX Power**, PTT Lock,
 Time-Out Timer, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
 Labels on Scope, SSB Filter Shape, CW Filter Shape, **Instant Replay**,
-**CI-V USB**, **CI-V Address**, **FPGA**, **FPGA Running**, **TX on Test
-FPGA**.
+**CI-V USB**, **CI-V Address**, **USB Audio**, **FPGA**, **FPGA Running**,
+**TX on Test FPGA**.
 
 FUNCTION's **CI-V USB** row adds a second serial port, for PC programs
 that speak Icom's CI-V (wfview, hamlib), next to the console on the USB
@@ -59,6 +59,15 @@ moment). Saved in the settings (byte 384). **CI-V Address** steps A4h
 88h, 70h) for programs that know only those (byte 385). Receive only: the
 PC can read and tune the receiver, never key it or change a transmit
 setting.
+
+FUNCTION's **USB Audio** row makes the radio a USB sound card's input on
+the same cable: the receive audio to the PC (WSJT-X, fldigi), 16 kHz mono
+(docs/USB_AUDIO.md). A touch steps OFF (the default, and what every older
+settings file reads) and ON; the USB cable is detached and attached again
+at once, as for CI-V USB. Saved in the settings (byte 386). While ON it
+takes 4 KB from the heap (none while OFF; if the heap has not the room it
+stays OFF and SET > Connectors says so). Receive only: there is no way
+for the PC to send audio to the radio.
 
 FUNCTION's **Instant Replay** row keeps the last seconds of receive audio
 for the SPEECH key to play again or save (docs/REPLAY.md). A touch steps
