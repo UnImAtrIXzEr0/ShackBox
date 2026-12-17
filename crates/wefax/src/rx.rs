@@ -14,9 +14,11 @@
 //!    numbers give, by a fit that ignores outliers, where each line starts
 //!    and how many samples a line really lasts, which corrects slant from a
 //!    sample-clock error (`slant_ppm`).
-//! 4. The first line whose part after the pulse is not black is the first
-//!    picture line. Lines are then cut at the fitted starts and each pixel is
-//!    the mean of the samples that fall in it.
+//! 4. The first line whose part after the pulse is clearly lighter than on
+//!    the phasing lines is the first picture line (so black picture lines
+//!    right after phasing are taken for phasing and not handed over). Lines
+//!    are then cut at the fitted starts and each pixel is the mean of the
+//!    samples that fall in it.
 //! 5. Lines are held back 1.1 s, so the lines that turn out to be the stop
 //!    tone are dropped rather than handed over. If the signal goes (the
 //!    amplitude no longer steady, or silence) for 3 s, the chart ends as
@@ -38,6 +40,14 @@ const STOP_RUN: u16 = 10;
 const ABSENT_RUN: u16 = 30;
 /// Phasing lines needed before the picture may start.
 const MIN_PHASING: usize = 6;
+/// Mean grey (0..1000) after the pulse. The first phasing lines must be
+/// below `PHASING_FIRST`; once there are three, a phasing line is within
+/// `PHASING_MORE` of their mean, and the first picture line more than
+/// `PICTURE_MORE` above it. Measured against the phasing lines themselves,
+/// noise (which lifts clamped black) does not move the decision.
+const PHASING_FIRST: i64 = 250;
+const PHASING_MORE: i64 = 60;
+const PICTURE_MORE: i64 = 100;
 /// Share of a block's variance at the tone for it to count.
 const TONE_RATIO: f32 = 0.5;
 /// The tone's variance must be at least this (Hz squared): a real
@@ -129,6 +139,8 @@ pub struct Decoder {
     pts: [(u32, f64); MAX_PTS],
     npts: usize,
     fit: Option<(f64, f64)>,
+    rest_sum: i64,
+    rest_n: i64,
     // Picture.
     width: usize,
     k0: u32,
@@ -229,6 +241,8 @@ impl Decoder {
             pts: [(0, 0.0); MAX_PTS],
             npts: 0,
             fit: None,
+            rest_sum: 0,
+            rest_n: 0,
             width: MAX_WIDTH,
             k0: 0,
             y: 0,
@@ -541,6 +555,8 @@ impl Decoder {
         self.st = St::Phasing;
         self.npts = 0;
         self.fit = None;
+        self.rest_sum = 0;
+        self.rest_n = 0;
         self.k = 0;
         self.stop = 0;
         let n0 = self.n + 1;
@@ -578,7 +594,11 @@ impl Decoder {
         let rest = if rc > 0 { rs / rc } else { 0 };
         let smean = self.best / self.w.max(1) as i64;
         let near = self.fit.is_none() || libm::fabs(a - self.exp) < self.l0 / 8.0;
-        if smean > 600 && rest < 250 && near && self.npts < MAX_PTS {
+        let base = if self.rest_n >= 3 { Some(self.rest_sum / self.rest_n) } else { None };
+        let black = base.map_or(rest < PHASING_FIRST, |b| rest < b + PHASING_MORE);
+        if smean > 600 && black && near && self.npts < MAX_PTS {
+            self.rest_sum += rest;
+            self.rest_n += 1;
             if let Some(p) = self.pts.get_mut(self.npts) {
                 *p = (self.k, a);
                 self.npts += 1;
@@ -588,7 +608,7 @@ impl Decoder {
             }
         }
         if let Some((c, s)) = self.fit {
-            if self.npts >= MIN_PHASING && rest > 300 {
+            if self.npts >= MIN_PHASING && base.is_some_and(|b| rest > b + PICTURE_MORE) {
                 self.begin_image(self.k, c, s, n, f);
                 return;
             }

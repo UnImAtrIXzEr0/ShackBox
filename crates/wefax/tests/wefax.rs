@@ -350,3 +350,43 @@ fn reset_drops_a_chart_in_progress() {
     assert!(g.lines.is_empty() && g.ends == 0, "nothing more from the cut chart");
     assert_eq!(d.ioc(), 576);
 }
+
+#[test]
+fn near_the_noise_floor_the_chart_keeps_its_shape() {
+    // At 6 dB in 3 kHz the grey is mostly noise, but the start, the line
+    // timing and the stop are still found.
+    let cfg = TxConfig::new(576, 120, 200);
+    let g = decode_with(&mut rx(&cfg), &add_noise(&encode(cfg), 6.0, 2));
+    check_complete(&g, 200, 1810);
+}
+
+/// Black for the first `black` lines, then dark grey (50).
+struct DarkTop {
+    black: usize,
+}
+impl Picture for DarkTop {
+    fn line(&mut self, y: usize, grey: &mut [u8]) {
+        grey.fill(if y < self.black { 0 } else { 50 });
+    }
+}
+
+#[test]
+fn black_lines_right_after_phasing_read_as_phasing() {
+    // A known limit: a picture line that is white margin then black looks
+    // exactly like a phasing line, so black lines at the top of a chart are
+    // not handed over and the first line given is the first one that is
+    // not black. Dark grey is enough to tell them apart.
+    let cfg = TxConfig::new(576, 120, 100);
+    let mut e = Encoder::new();
+    assert!(e.start(cfg));
+    let mut p = DarkTop { black: 20 };
+    let mut x = Vec::new();
+    while let Some(s) = e.next_sample(&mut p) {
+        x.push(s);
+    }
+    let g = decode_with(&mut rx(&cfg), &x);
+    assert_eq!((g.ends, g.lost), (1, 0));
+    assert_eq!(g.lines.len(), 80, "the 20 black lines are taken for phasing");
+    let mid: f64 = g.lines[0].1[900..1000].iter().map(|&v| f64::from(v)).sum::<f64>() / 100.0;
+    assert!((mid - 50.0).abs() < 3.0, "the first line given is dark grey: {mid}");
+}
