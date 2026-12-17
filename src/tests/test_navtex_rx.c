@@ -1,5 +1,7 @@
 /* navtex_rx.c on a FAT16 card image in RAM: a message heard is kept and
- * (AUTO SAVE) written to \IC-705\NAVTEX\B1B2B3B4.TXT, the folder made;
+ * (AUTO SAVE) written to \IC-705\NAVTEX\B1B2B3B4.TXT, the folder made
+ * (\SHACKBOX\NAVTEX once it is there, a name in the old folder not used
+ * again);
  * a name taken gets a letter; a repeat is counted, not kept; SAVE of one
  * saved says so; with no card nothing is tried again and again; on a
  * FAT32 card a card error after the file's entry is written (E_NOTFREED):
@@ -9,6 +11,7 @@
 #include "rtos.h"
 #include "../fs/fat.c"
 #include "fat_fail.h"
+#include "../fs/sd_paths.c"
 #include "../app/recfile.c"
 #include "../app/navtex_msg.c"
 #include "../app/navtex_rx.c"
@@ -189,7 +192,6 @@ int main(void)
      * FSInfo sector's): written, so saved, not "not written" */
     make_card32(1);
     CHECK(v.fat32);
-    dir_of = 0;
     heard("OA03", 0, "ICE");
     navtex_rx_poll();
     CHECK(file("OA03.TXT") > 0);
@@ -210,6 +212,26 @@ int main(void)
     CHECK(file("OA04.TXT") > 0);
     CHECK(has("FOG"));
     host_card_fail_after(0, 0);
+
+    /* \SHACKBOX\NAVTEX made at start: new messages go there; a name an
+     * older card has in \IC-705\NAVTEX gets a letter, not a twin */
+    {
+        uint32_t old, nw, cl, size;
+
+        make_card();
+        CHECK_EQ(fat_mkdir(ic705_dir, NAVTEX_DIR, 0x5B87, 0, &old), 0);
+        CHECK_EQ(fat_write(old, "OA05.TXT", (const uint8_t *)file_buf, 4, 0x5B87, 0), 0);
+        CHECK_EQ(sdp_start(), 0);
+        CHECK_EQ(sdp_new_dir(SDP_NAVTEX, &nw), 0);
+        heard("OA05", 0, "SWELL");
+        heard("OA06", 0, "RAIN");
+        navtex_rx_poll();
+        CHECK_EQ(fat_find_in(nw, "OA05A.TXT", 0, &cl, &size), 0);
+        CHECK_EQ(fat_find_in(nw, "OA05.TXT", 0, &cl, &size), E_NOFILE);
+        CHECK_EQ(fat_find_in(nw, "OA06.TXT", 0, &cl, &size), 0);
+        CHECK_EQ(fat_find_in(old, "OA06.TXT", 0, &cl, &size), E_NOFILE);
+        CHECK_EQ(fat_find_in(old, "OA05.TXT", 0, &cl, &size), 0);     /* left where it is */
+    }
 
     navtex_rx_clear();
     navtex_rx_status(&s);

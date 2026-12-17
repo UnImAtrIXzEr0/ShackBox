@@ -22,8 +22,6 @@ static struct navtex_list list;
 static struct navtex_rx_status st = { .autosave = 1 };
 static uint32_t ask_id;                 /* SAVE: the message asked, 0 none */
 static uint32_t file_buf[FILE_BYTES / 4];   /* the remote task's: a file as written */
-static uint32_t dir;                    /* \IC-705\NAVTEX's first cluster; 0 not found yet */
-static uint32_t dir_of;                 /* ... in this \IC-705 (another card: looked for again) */
 
 /* the GPS's date and time if it has them; 0 0 if not */
 static void stamp(uint16_t *date, uint16_t *time)
@@ -174,7 +172,7 @@ static uint32_t next_job(int *asked)
 static int save(uint32_t id, int asked)
 {
     struct navtex_entry e;
-    uint32_t cluster, size;
+    uint32_t dir, at, cluster, size;
     uint16_t date, time;
     char name[13];
     int i, len, r;
@@ -195,23 +193,20 @@ static int save(uint32_t id, int asked)
     }
     date = e.date ? e.date : DATE;
     time = e.date ? e.time : 0;
-    if (dir_of != ic705_dir)
-        dir = 0;
-    if (!dir && fat_find_in(ic705_dir, NAVTEX_DIR, 1, &dir, &size)) {
-        if ((r = fat_mkdir(ic705_dir, NAVTEX_DIR, date, time, &dir))) {
-            dir = 0;
-            note(r, "%s not made", SDP_IN_OLD(NAVTEX_DIR));
-            return r;
-        }
+    if ((r = sdp_write_dir(SDP_NAVTEX, date, time, &dir))) {    /* \SHACKBOX\NAVTEX, else \IC-705\NAVTEX */
+        char where[24];
+
+        sdp_path(SDP_NAVTEX, SDP_AT_WRITE, where, sizeof where);
+        note(r, "%s not made", where);
+        return r;
     }
-    dir_of = ic705_dir;
     for (int k = 0;; k++) {
         if (navtex_file_name(name, e.station, e.subject, e.serial, k)) {
             note(E_DIRFULL, "No names left for %c%c%02u", e.station, e.subject, (unsigned)e.serial);
             return E_DIRFULL;
         }
-        if (fat_find_in(dir, name, 0, &cluster, &size))
-            break;                      /* not there: this name */
+        if (sdp_find(SDP_NAVTEX, name, &at, &cluster, &size))
+            break;                      /* in neither folder: this name */
     }
     r = fat_done(fat_write(dir, name, (const uint8_t *)file_buf, (uint32_t)len, date, time));
     if (r) {
