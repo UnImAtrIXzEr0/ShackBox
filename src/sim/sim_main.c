@@ -57,6 +57,7 @@
 #include "mpad.h"
 #include "passband.h"
 #include "pic.h"
+#include "radio_region.h"
 #include "radio_ui.h"
 #include "rec.h"
 #include "rpt_file.h"
@@ -197,6 +198,7 @@ static void tenth(void)
     splash_poll();
     settings_get(&set);
     dv_set_ui_apply(&set);
+    radio_region_poll(sim_ms);
     world_feed_poll();
     switch (ui_request) {
     case UI_REQ_MAIN:   radio_ui_show(); break;
@@ -350,6 +352,15 @@ int sim_command(char *line)
         sim_run(20);
         return 0;
     }
+    if (same_text(argv[0], "sub") && argc == 2) {     /* sub E|J|none: before 1 s */
+        if (same_text(argv[1], "none"))
+            sim_sub_region(0);
+        else if (same_text(argv[1], "E") || same_text(argv[1], "J"))
+            sim_sub_region(argv[1][0] & ~0x20);
+        else
+            goto usage;
+        return 0;
+    }
     if (same_text(argv[0], "echo")) {
         for (int i = 1; i < argc; i++)
             printf("%s%s", argv[i], i + 1 < argc ? " " : "\n");
@@ -477,6 +488,7 @@ int main(int argc, char **argv)
     sim_set_position(41714000, -72727000);      /* FN31pr */
 
     /* the remote task's start: the card, the settings, the files */
+    radio_region_begin();               /* as main.c: no keying until known */
     card_load(card, root);
     card_open();
     settings_load();

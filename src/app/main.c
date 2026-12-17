@@ -38,6 +38,7 @@
 #include "wspr_rx.h"
 #include "gps.h"
 #include "refcal.h"
+#include "radio_region.h"
 #include "radio_ui.h"
 #include "remote.h"
 #include "remote_task.h"
@@ -268,6 +269,7 @@ static void gui_task(void *arg)
                 }
             }
             radio_sub_apply();          /* the sub-CPU's part of tuning */
+            radio_region_poll(now_ms());    /* E or J, once the sub-CPU has reported (radio_region.h) */
             switch (ui_request) {
             case UI_REQ_MAIN:   radio_ui_show(); break;
             case UI_REQ_DEBUG:  lv_screen_load(debug_scr); break;
@@ -551,6 +553,7 @@ int main(void)
     power_led(1);
     irq_init();
 
+    radio_region_begin();               /* first: no keying until the region is known (radio_region.h) */
     input_start();                      /* before the tasks: it reads the EEPROM */
     eebackup_hold = 1;                  /* no EEPROM backup until the radio has started */
     xTaskCreate(gui_task, "gui", 8192, 0, 2, 0);

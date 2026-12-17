@@ -18,6 +18,7 @@ void sim_card_present(int in);
 void sim_set_utc(int64_t unix_s);       /* the UTC time now, seconds since 1970 */
 void sim_set_position(int32_t lat_e6, int32_t lon_e6);
 void sim_hw_poll(void);                 /* every 100 ms: the GPS's second */
+void sim_sub_region(int letter);        /* the sub-CPU's region letter, 0: it never reports */
 
 /* the canned decodes (fake_modes.c): a sample of the 16 kHz receive audio,
  * @utc_ms the UTC ms of the day (-1 unknown) */

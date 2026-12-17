@@ -69,6 +69,7 @@ pictures every time.
 | `pos LAT LON` | the GPS's position, degrees (default 41.714 -72.727, FN31pr) |
 | `radio HZ [MODE]` | tune, as a band key would: `LSB USB CW CW-R RTTY AM FM WFM DV DMR YSF P25 M17 NXDN48 NXDN96` |
 | `scope KHZ [FIX\|CENTER]` | the band scope's span (kHz across) and mode |
+| `sub E\|J\|none` | the sub-CPU's region letter (and the EEPROM tag's), before 1 s (first in a script): `J` a Japanese radio, `none` it never reports (transmit held, app/radio_region.h); `E` by default |
 | `echo TEXT` | TEXT on stdout |
 
 To find where to touch: take a shot and read the pixel position off it
@@ -109,7 +110,7 @@ Made up (`src/sim/`):
 |---|---|
 | FreeRTOS: one thread, the tasks as coroutines, run to their next wait; the heap counted (576 kB, as on the radio) | `sim_rtos.c`, `include/` |
 | the radio (`drivers/radio.c`): requests done at once, no DSP; the band scope's noise and stations at fixed frequencies (`stations[]`), the S-meter from them | `fake_radio.c` |
-| the GPS (a 3D fix, 9 satellites, the time from `utc`), Bluetooth on, Wi-Fi off (a scan finds three made-up networks), USB connected, 7.8 V, the backlight | `fake_hw.c` |
+| the GPS (a 3D fix, 9 satellites, the time from `utc`), the sub-CPU (an E radio, see `sub`), Bluetooth on, Wi-Fi off (a scan finds three made-up networks), USB connected, 7.8 V, the backlight | `fake_hw.c` |
 | the decoders (open705-modes): FT8 / FT4 decodes each slot (`ft8_heard[]`), WSPR spots (`wspr_heard[]`), APRS stations about the GPS's position (`aprs_heard[]`), CW and RTTY text; the receive audio is noise with the FT8 stations' tones, for the waterfalls | `fake_modes.c` |
 | the card: `sim/card/` copied onto a FAT32 image in memory at each start | `sim_main.c` |
 
