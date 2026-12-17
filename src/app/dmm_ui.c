@@ -11,6 +11,7 @@
 #include "radio.h"
 #include "theme.h"
 #include "warn.h"
+#include "lang.h"
 
 #define LEFT_W   376                    /* the text's width, left of the keys */
 #define SIDE_X   390
@@ -70,7 +71,7 @@ static void pick_limit(const struct dmm_status *s, int k)
     if (reading(s, &nano, &fam) && (!have || s->al.fam != fam)) {
         dmm_set_limit(hi, 1, nano, fam);        /* from the reading */
     } else if (!have) {
-        menu_ui_note(hi ? "HI: no reading to start from" : "LO: no reading to start from");
+        menu_ui_note(hi ? tr(STR_DMM_HI_NO_READING_TO) : tr(STR_DMM_LO_NO_READING_TO));
         return;
     }
     h.edit = k;
@@ -90,14 +91,14 @@ static void on_key(lv_event_t *e)
         break;
     case K_RESET:
         dmm_reset();
-        menu_ui_note("MIN / MAX / AVG reset");
+        menu_ui_note(tr(STR_DMM_MIN_MAX_AVG_RESET));
         break;
     case K_LOG:
         dmm_set_log(!s.log_on);
         break;
     case K_ALARM:
         if (!s.al.on && !s.al.have_hi && !s.al.have_lo)
-            menu_ui_note("ALARM: set HI or LO first");
+            menu_ui_note(tr(STR_DMM_ALARM_SET_HI_OR));
         else
             dmm_set_alarm(!s.al.on);
         break;
@@ -107,7 +108,7 @@ static void on_key(lv_event_t *e)
             dmm_set_limit(k == K_HI, 0, k == K_HI ? s.al.hi : s.al.lo, s.al.fam);
             if (h.edit == k)
                 h.edit = 0;
-            menu_ui_note(k == K_HI ? "HI limit off" : "LO limit off");
+            menu_ui_note(k == K_HI ? tr(STR_DMM_HI_LIMIT_OFF) : tr(STR_DMM_LO_LIMIT_OFF));
         } else {
             pick_limit(&s, k);
         }
@@ -165,7 +166,7 @@ static void draw_graph(lv_event_t *e)
         return;
     }
     if (!dmm_trend_range(h.pts, h.n, &lo, &hi)) {
-        t.text = "the last 2 minutes: no readings yet";
+        t.text = tr(STR_DMM_THE_LAST_2_MINUTES);
         ta = (lv_area_t){ a.x1 + 6, a.y1 + 4, a.x2 - 4, a.y1 + 18 };
         lv_draw_label(layer, &t, &ta);
         return;
@@ -249,12 +250,12 @@ void dmm_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     h.graph = ui_box(root, 4, top + GRAPH_Y, LEFT_W, LV_VER_RES - 23 - 6 - (top + GRAPH_Y));
     ui_panel_style(h.graph, 4, UI_PANEL, UI_PANEL, UI_EDGE);
     lv_obj_add_event_cb(h.graph, draw_graph, LV_EVENT_DRAW_MAIN_END, 0);
-    key(SIDE_X, top + 4, KEY_W, K_HOLD, "HOLD");
-    key(SIDE_X, top + 4 + KEY_DY, KEY_W, K_RESET, "RESET");
-    key(SIDE_X, top + 4 + 2 * KEY_DY, KEY_W, K_LOG, "LOG");
-    key(SIDE_X, top + 4 + 3 * KEY_DY, KEY_W, K_ALARM, "ALARM");
-    key(SIDE_X, top + 4 + 4 * KEY_DY, 40, K_HI, "HI");
-    key(SIDE_X + 42, top + 4 + 4 * KEY_DY, 40, K_LO, "LO");
+    key(SIDE_X, top + 4, KEY_W, K_HOLD, tr(STR_DMM_HOLD));
+    key(SIDE_X, top + 4 + KEY_DY, KEY_W, K_RESET, tr(STR_DMM_RESET));
+    key(SIDE_X, top + 4 + 2 * KEY_DY, KEY_W, K_LOG, tr(STR_DMM_LOG));
+    key(SIDE_X, top + 4 + 3 * KEY_DY, KEY_W, K_ALARM, tr(STR_DMM_ALARM));
+    key(SIDE_X, top + 4 + 4 * KEY_DY, 40, K_HI, tr(STR_DMM_HI));
+    key(SIDE_X + 42, top + 4 + 4 * KEY_DY, 40, K_LO, tr(STR_DMM_LO));
     {
         lv_obj_t *r = ui_box(root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
                              UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
@@ -298,23 +299,23 @@ static void show_reading(const struct dmm_status *s, int flash)
 
     if (!s->on) {
         show_big(0, "----", "", UI_FAINT);
-        set_text(h.info, s->no_mem ? HEAP_NO_ROOM : "Starting ...", s->no_mem ? UI_RED : UI_DIM);
+        set_text(h.info, s->no_mem ? HEAP_NO_ROOM : tr(STR_DMM_STARTING), s->no_mem ? UI_RED : UI_DIM);
         return;
     }
     if (!s->have) {
         show_big(0, "----", "", UI_FAINT);
-        set_text(h.info, "No answer from the bridge yet", UI_DIM);
+        set_text(h.info, tr(STR_DMM_NO_ANSWER_FROM_THE), UI_DIM);
         return;
     }
     if (!s->r.ok) {
-        show_big(0, "NO METER", "", colour);
-        format(t, sizeof t, "Bridge: %s", dmm_why_name(s->r.why));
+        show_big(0, tr(STR_DMM_NO_METER), "", colour);
+        format(t, sizeof t, tr(STR_DMM_BRIDGE), dmm_why_name(s->r.why));
         set_text(h.info, t, UI_AMBER);
         return;
     }
     dmm_flags_text(fl, sizeof fl, s->r.flags, ' ');
-    format(t, sizeof t, "%s%s   %s   %s", h.hold ? "HOLD   " : "", dmm_fn_name(s->r.fn),
-           s->r.meter[0] ? s->r.meter : "meter", fl);
+    format(t, sizeof t, "%s%s   %s   %s", h.hold ? tr(STR_DMM_HOLD_2) : "", dmm_fn_name(s->r.fn),
+           s->r.meter[0] ? s->r.meter : tr(STR_DMM_METER), fl);
     set_text(h.info, t, s->r.flags & DMM_FL_LOWBAT ? UI_AMBER : h.hold ? UI_CYAN : UI_DIM);
     if (s->r.ol || strlen(s->r.val) > 9)
         show_big(0, s->r.val, dmm_unit_name(s->r.unit), colour);
@@ -330,19 +331,19 @@ static void show_state(const struct dmm_status *s)
     if (!s->on) {
         t[0] = 0;
     } else if (!s->wifi) {
-        format(t, sizeof t, "%s: SET > WLAN Set", s->err[0] ? s->err : "Wi-Fi not connected");
+        format(t, sizeof t, tr(STR_DMM_SET_WLAN_SET), s->err[0] ? s->err : tr(STR_DMM_WI_FI_NOT_CONNECTED));
         colour = UI_RED;
     } else if (!s->have || s->age_ms >= DMM_STALE_MS) {
         uint32_t age = s->age_ms / 1000;
 
         if (s->have)
-            format(t, sizeof t, "%s:%u: STALE, %lu s%s%s", s->host, (unsigned)s->port, (unsigned long)age,
+            format(t, sizeof t, tr(STR_DMM_STALE_S), s->host, (unsigned)s->port, (unsigned long)age,
                    s->err[0] ? ": " : "", s->err);
         else
-            format(t, sizeof t, "%s:%u: %s", s->host, (unsigned)s->port, s->err[0] ? s->err : "asking ...");
+            format(t, sizeof t, "%s:%u: %s", s->host, (unsigned)s->port, s->err[0] ? s->err : tr(STR_DMM_ASKING));
         colour = s->have || s->err[0] ? UI_RED : UI_DIM;
     } else {
-        format(t, sizeof t, "%s:%u: OK%s%s%s", s->host, (unsigned)s->port, s->err[0] ? " (last: " : "",
+        format(t, sizeof t, tr(STR_DMM_OK), s->host, (unsigned)s->port, s->err[0] ? tr(STR_DMM_LAST) : "",
                s->err, s->err[0] ? ")" : "");
     }
     if (s->on && s->cfg_bad)
@@ -355,12 +356,12 @@ static void show_figures(const struct dmm_status *s)
     char t[120], a[24], b[24], c[24];
 
     if (!s->st.n) {
-        set_text(h.stats, "MIN --   MAX --   AVG --", UI_DIM);
+        set_text(h.stats, tr(STR_DMM_MIN_MAX_AVG), UI_DIM);
     } else {
         dmm_show(a, sizeof a, s->st.min, s->st.fam);
         dmm_show(b, sizeof b, s->st.max, s->st.fam);
         dmm_show(c, sizeof c, s->st.mean, s->st.fam);
-        format(t, sizeof t, "MIN %s   MAX %s   AVG %s   n %lu", a, b, c, (unsigned long)s->st.n);
+        format(t, sizeof t, tr(STR_DMM_MIN_MAX_AVG_N), a, b, c, (unsigned long)s->st.n);
         set_text(h.stats, t, UI_FG);
     }
     a[0] = b[0] = 0;
@@ -368,18 +369,18 @@ static void show_figures(const struct dmm_status *s)
         dmm_show(a, sizeof a, s->al.hi, s->al.fam);
     if (s->al.have_lo)
         dmm_show(b, sizeof b, s->al.lo, s->al.fam);
-    format(t, sizeof t, "ALARM %s   %sHI %s%s   %sLO %s%s%s", s->al.on ? "ON" : "OFF", h.edit == K_HI ? ">" : "",
-           s->al.have_hi ? a : "off", h.edit == K_HI ? "<" : "", h.edit == K_LO ? ">" : "",
-           s->al.have_lo ? b : "off", h.edit == K_LO ? "<" : "",
-           s->al.state == DMM_AL_HIGH ? "   HIGH" : s->al.state == DMM_AL_LOW ? "   LOW" : "");
+    format(t, sizeof t, tr(STR_DMM_ALARM_HI_LO), s->al.on ? tr(STR_DMM_ON) : tr(STR_DMM_OFF), h.edit == K_HI ? ">" : "",
+           s->al.have_hi ? a : tr(STR_DMM_OFF_2), h.edit == K_HI ? "<" : "", h.edit == K_LO ? ">" : "",
+           s->al.have_lo ? b : tr(STR_DMM_OFF_2), h.edit == K_LO ? "<" : "",
+           s->al.state == DMM_AL_HIGH ? tr(STR_DMM_HIGH) : s->al.state == DMM_AL_LOW ? tr(STR_DMM_LOW) : "");
     set_text(h.alarm, t, h.edit ? UI_AMBER : s->al.state ? UI_RED : s->al.on ? UI_GREEN : UI_DIM);
     if (s->log_note[0] && !s->log_on)
-        format(t, sizeof t, "LOG stopped: %s", s->log_note);
+        format(t, sizeof t, tr(STR_DMM_LOG_STOPPED), s->log_note);
     else if (s->log_on)
         format(t, sizeof t, "LOG ON  \\IC-705\\%s\\%s  %lu rows%s", DMM_DIR, s->log_name[0] ? s->log_name : "...",
-               (unsigned long)s->log_rows, s->log_waiting ? " (+ waiting)" : "");
+               (unsigned long)s->log_rows, s->log_waiting ? tr(STR_DMM_WAITING) : "");
     else
-        format(t, sizeof t, "LOG OFF");
+        format(t, sizeof t, tr(STR_DMM_LOG_OFF));
     set_text(h.log, t, s->log_note[0] && !s->log_on ? UI_RED : s->log_on ? UI_GREEN : UI_DIM);
 }
 

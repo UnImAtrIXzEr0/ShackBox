@@ -8,6 +8,7 @@
 #include "psk_dec.h"
 #include "psk_ui.h"
 #include "theme.h"
+#include "lang.h"
 
 #define SPAN_HZ  3000                   /* across the waterfall */
 #define STEP_HZ  2                      /* a MULTI step */
@@ -98,10 +99,10 @@ void psk_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     dig_page_build(&r.p, root, top, exit, SPAN_HZ, scale, LO_HZ);
     lv_obj_add_event_cb(r.p.wf, on_wf, LV_EVENT_CLICKED, 0);
     r.line = dig_page_line(&r.p, UI_AMBER);
-    dig_page_key(&r.p, top + 2, KEY_H, on_mode, "MODE", &r.mode_val);
-    dig_page_key(&r.p, top + 2 + KEY_DY, KEY_H, on_afc, "AFC", &r.afc_val);
-    dig_page_key(&r.p, top + 2 + 2 * KEY_DY, KEY_H, on_sql, "SQL", &r.sql_val);
-    dig_page_key(&r.p, top + 2 + 3 * KEY_DY, KEY_H, on_clear, "CLEAR", 0);
+    dig_page_key(&r.p, top + 2, KEY_H, on_mode, tr(STR_PSK_MODE), &r.mode_val);
+    dig_page_key(&r.p, top + 2 + KEY_DY, KEY_H, on_afc, tr(STR_PSK_AFC), &r.afc_val);
+    dig_page_key(&r.p, top + 2 + 2 * KEY_DY, KEY_H, on_sql, tr(STR_PSK_SQL), &r.sql_val);
+    dig_page_key(&r.p, top + 2 + 3 * KEY_DY, KEY_H, on_clear, tr(STR_PSK_CLEAR), 0);
     dig_page_return(&r.p, top + 190);
     r.line_shown = r.keys_shown = r.sig_shown = -1;
     retune();
@@ -128,20 +129,20 @@ void psk_ui_update(void)
     }
     if (keys != r.keys_shown) {
         r.keys_shown = keys;
-        lv_label_set_text(r.mode_val, mode == PSK_UI_63 ? "PSK63" : "PSK31");
-        lv_label_set_text(r.afc_val, afc ? "ON" : "OFF");
+        lv_label_set_text(r.mode_val, mode == PSK_UI_63 ? tr(STR_PSK_PSK63) : tr(STR_PSK_PSK31));
+        lv_label_set_text(r.afc_val, afc ? tr(STR_PSK_ON) : tr(STR_PSK_OFF));
         lv_obj_set_style_text_color(r.afc_val, ui_c(afc ? UI_CYAN : UI_DIM), 0);
         lv_label_set_text_fmt(r.sql_val, "%d", sql_steps[sql_i]);
     }
     imd[0] = 0;
     if (s.mode == DIG_PSK && s.psk_imd != PSK_IMD_NONE)
-        lv_snprintf(imd, sizeof imd, "IMD %s%d dB", s.psk_imd == PSK_IMD_NOISE ? "<" : "",
+        lv_snprintf(imd, sizeof imd, tr(STR_PSK_IMD_DB), s.psk_imd == PSK_IMD_NOISE ? "<" : "",
                     (s.psk_imd10 - 5) / 10);
     if (s.mode == DIG_PSK)
-        lv_snprintf(t, sizeof t, "%s   %d.%d Hz   Q %d%%   %s", mode == PSK_UI_63 ? "PSK63" : "PSK31",
+        lv_snprintf(t, sizeof t, tr(STR_PSK_HZ_Q), mode == PSK_UI_63 ? tr(STR_PSK_PSK63) : tr(STR_PSK_PSK31),
                     s.psk_centihz / 100, s.psk_centihz / 10 % 10, s.psk_quality, imd);
     else
-        lv_snprintf(t, sizeof t, "%s   %d Hz", mode == PSK_UI_63 ? "PSK63" : "PSK31", hz);
+        lv_snprintf(t, sizeof t, "%s   %d Hz", mode == PSK_UI_63 ? tr(STR_PSK_PSK63) : tr(STR_PSK_PSK31), hz);
     dig_page_set(r.p.info, r.p.info_shown, t);
     if (sig != r.sig_shown) {
         r.sig_shown = sig;
@@ -153,13 +154,13 @@ void psk_ui_update(void)
     else if (s.no_mem)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
     else if (s.mode != DIG_PSK)
-        lv_snprintf(t, sizeof t, "Starting the decoder");
+        lv_snprintf(t, sizeof t, tr(STR_PSK_STARTING_THE_DECODER));
     else if (s.bad)
-        lv_snprintf(t, sizeof t, "The decoder refused this carrier: touch the signal");
+        lv_snprintf(t, sizeof t, tr(STR_PSK_THE_DECODER_REFUSED_THIS));
     else if (!s.signal)
-        lv_snprintf(t, sizeof t, "No PSK heard here: touch the signal on the waterfall, or MULTI");
+        lv_snprintf(t, sizeof t, tr(STR_PSK_NO_PSK_HEARD_HERE));
     else
-        lv_snprintf(t, sizeof t, "Receiving. Text garbled? Try %s", mode == PSK_UI_31 ? "PSK63" : "PSK31");
+        lv_snprintf(t, sizeof t, tr(STR_PSK_RECEIVING_TEXT_GARBLED_TRY), mode == PSK_UI_31 ? tr(STR_PSK_PSK63) : tr(STR_PSK_PSK31));
     dig_page_set(r.p.status, r.p.status_shown, t);
 }
 

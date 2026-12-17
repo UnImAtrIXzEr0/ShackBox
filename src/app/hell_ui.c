@@ -12,6 +12,7 @@
 #include "log.h"
 #include "radio.h"
 #include "theme.h"
+#include "lang.h"
 
 #undef LOG_TAG
 #define LOG_TAG "hell"
@@ -230,14 +231,14 @@ void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_pos(h.pic, PIC_X, top + PIC_Y);
     h.status = label(8, top + STATUS_Y, &ui_font_semi_12, UI_DIM, "");
     l = label(8, top + NOTE_Y, &ui_font_semi_12, UI_DIM,
-              "Read a real Feld Hell recording on the PC; not yet on the air. TX locked");
+              tr(STR_HELL_READ_A_REAL_FELD));
     lv_obj_set_width(l, LV_HOR_RES - 16);
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
-    dig_page_key(&h.p, top + 2, KEY_H, on_mode, "MODE", &h.mode_val);
-    dig_page_key(&h.p, top + 2 + KEY_DY, KEY_H, on_auto, "AUTO", &h.auto_val);
-    dig_page_key(&h.p, top + 2 + 2 * KEY_DY, KEY_H, on_slip, "SLIP", 0);
-    dig_page_key(&h.p, top + 2 + 3 * KEY_DY, KEY_H, on_contrast, "CONTRAST", &h.con_val);
-    dig_page_key(&h.p, top + 2 + 4 * KEY_DY, KEY_H, on_clear, "CLEAR", 0);
+    dig_page_key(&h.p, top + 2, KEY_H, on_mode, tr(STR_HELL_MODE), &h.mode_val);
+    dig_page_key(&h.p, top + 2 + KEY_DY, KEY_H, on_auto, tr(STR_HELL_AUTO), &h.auto_val);
+    dig_page_key(&h.p, top + 2 + 2 * KEY_DY, KEY_H, on_slip, tr(STR_HELL_SLIP), 0);
+    dig_page_key(&h.p, top + 2 + 3 * KEY_DY, KEY_H, on_contrast, tr(STR_HELL_CONTRAST), &h.con_val);
+    dig_page_key(&h.p, top + 2 + 4 * KEY_DY, KEY_H, on_clear, tr(STR_HELL_CLEAR), 0);
     dig_page_return(&h.p, top + 190);
     hell_rx_auto(autos);
     restart();
@@ -336,11 +337,11 @@ void hell_ui_update(void)
     }
     if (mode != h.mode_shown) {
         h.mode_shown = mode;
-        lv_label_set_text(h.mode_val, mode == HELL_FSK ? "FSK" : mode == HELL_FSKR ? "FSK-R" : "FELD");
+        lv_label_set_text(h.mode_val, mode == HELL_FSK ? tr(STR_HELL_FSK) : mode == HELL_FSKR ? tr(STR_HELL_FSK_R) : tr(STR_HELL_FELD));
     }
     if (autos != h.auto_shown) {
         h.auto_shown = autos;
-        lv_label_set_text(h.auto_val, autos ? "ON" : "OFF");
+        lv_label_set_text(h.auto_val, autos ? tr(STR_HELL_ON) : tr(STR_HELL_OFF));
     }
     if (contrast != h.con_shown) {
         h.con_shown = contrast;
@@ -353,31 +354,31 @@ void hell_ui_update(void)
 
         lv_snprintf(clk, sizeof clk, "%c%d.%02d%%", s.clock_ppm < 0 ? '-' : '+', a / 10000, a / 100 % 100);
         if (mode == HELL_FELD)
-            lv_snprintf(t, sizeof t, "Feld Hell   tone %d Hz   %s   clock %s", tone,
-                        s.signal ? "SIGNAL" : "no signal", clk);
+            lv_snprintf(t, sizeof t, tr(STR_HELL_FELD_HELL_TONE_HZ), tone,
+                        s.signal ? tr(STR_HELL_SIGNAL) : tr(STR_HELL_NO_SIGNAL), clk);
         else
-            lv_snprintf(t, sizeof t, "FM Hell (FSK)   ink %d, blank %d Hz   %s   clock %s", tone, blank_tone(),
-                        s.signal ? "SIGNAL" : "no signal", clk);
+            lv_snprintf(t, sizeof t, tr(STR_HELL_FM_HELL_FSK_INK), tone, blank_tone(),
+                        s.signal ? tr(STR_HELL_SIGNAL) : tr(STR_HELL_NO_SIGNAL), clk);
     }
     dig_page_set(h.info, h.info_shown, t);
     if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
-        lv_snprintf(t, sizeof t, "HELL: the radio in USB or LSB");
+        lv_snprintf(t, sizeof t, tr(STR_HELL_HELL_THE_RADIO_IN));
     else if (!radio.squelch_open)
-        lv_snprintf(t, sizeof t, "The squelch is closed: no audio to decode (SQL to 0)");
+        lv_snprintf(t, sizeof t, tr(STR_HELL_THE_SQUELCH_IS_CLOSED));
     else if (s.no_mem)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
     else if (s.mode != mode || s.tone != tone)
-        lv_snprintf(t, sizeof t, "Starting the receiver");
+        lv_snprintf(t, sizeof t, tr(STR_HELL_STARTING_THE_RECEIVER));
     else if (s.bad)
-        lv_snprintf(t, sizeof t, "The receiver refused the tone");
+        lv_snprintf(t, sizeof t, tr(STR_HELL_THE_RECEIVER_REFUSED_THE));
     else if (s.signal && autos && s.locked)
-        lv_snprintf(t, sizeof t, "AUTO is following the text (lost %lu)", (unsigned long)s.cols_lost);
+        lv_snprintf(t, sizeof t, tr(STR_HELL_AUTO_IS_FOLLOWING_THE), (unsigned long)s.cols_lost);
     else if (s.signal && autos)
-        lv_snprintf(t, sizeof t, "Signal: AUTO stands the letters up after a few seconds of text");
+        lv_snprintf(t, sizeof t, tr(STR_HELL_SIGNAL_AUTO_STANDS_THE));
     else if (s.signal)
-        lv_snprintf(t, sizeof t, "Signal: SLIP until the letters stand upright, or AUTO");
+        lv_snprintf(t, sizeof t, tr(STR_HELL_SIGNAL_SLIP_UNTIL_THE));
     else
-        lv_snprintf(t, sizeof t, "Listening: touch the signal on the waterfall, or MULTI");
+        lv_snprintf(t, sizeof t, tr(STR_HELL_LISTENING_TOUCH_THE_SIGNAL));
     dig_page_set(h.status, h.status_shown, t);
 }
 

@@ -7,6 +7,7 @@
 #include "popup.h"
 #include "radio.h"
 #include "theme.h"
+#include "lang.h"
 
 #define APRS_HZ 144390000u              /* the US APRS channel */
 #define ROWS    6
@@ -73,7 +74,7 @@ static void pick(int i)
 static void zoom(int steps)
 {
     if (!radar_on) {                    /* the list has no scale: say so */
-        menu_ui_note("IN / OUT: the RADAR's range");
+        menu_ui_note(tr(STR_APRS_IN_OUT_THE_RADAR));
         return;
     }
     scale = aprs_scale_step(scale, steps);
@@ -84,11 +85,11 @@ static void on_tune(lv_event_t *e)
 {
     (void)e;
     if (!radio_can_tune(APRS_HZ) || !radio_mode_ok(RADIO_FM, APRS_HZ)) {
-        menu_ui_note("APRS: 144.390 MHz FM is not available");
+        menu_ui_note(tr(STR_APRS_APRS_144_390_MHZ));
         return;
     }
     radio_request(APRS_HZ, RADIO_FM);   /* receive tuning only */
-    menu_ui_note("APRS: 144.390 MHz FM");
+    menu_ui_note(tr(STR_APRS_APRS_144_390_MHZ_2));
 }
 
 static void show_view(void)
@@ -100,7 +101,7 @@ static void show_view(void)
         lv_obj_add_flag(a.radar, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(a.list, LV_OBJ_FLAG_HIDDEN);
     }
-    lv_label_set_text(lv_obj_get_child(a.view_key, 0), radar_on ? "LIST" : "RADAR");
+    lv_label_set_text(lv_obj_get_child(a.view_key, 0), radar_on ? tr(STR_APRS_LIST) : tr(STR_APRS_RADAR));
     a.dirty = 1;
 }
 
@@ -220,7 +221,7 @@ static void build_radar(int top)
         lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
         a.dot_l[i] = ui_text(a.radar, &ui_font_semi_12, UI_FG, "");
     }
-    a.none = ui_text(a.radar, &ui_font_semi_14, UI_DIM, "No GPS position: no radar");
+    a.none = ui_text(a.radar, &ui_font_semi_14, UI_DIM, tr(STR_APRS_NO_GPS_POSITION_NO));
     lv_obj_center(a.none);
 }
 
@@ -240,10 +241,10 @@ void aprs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     build_radar(top);
     a.status = clipped(root, &ui_font_semi_12, UI_DIM, LIST_W - 8);
     lv_obj_set_pos(a.status, 8, top + 2 + RADAR_H + 3);
-    a.view_key = key(top + 2, 36, on_view, "RADAR");
-    key(top + 42, 36, on_in, "IN");
-    key(top + 82, 36, on_out, "OUT");
-    key(top + 122, 36, on_tune, "TUNE");
+    a.view_key = key(top + 2, 36, on_view, tr(STR_APRS_RADAR));
+    key(top + 42, 36, on_in, tr(STR_APRS_IN));
+    key(top + 82, 36, on_out, tr(STR_APRS_OUT));
+    key(top + 122, 36, on_tune, tr(STR_APRS_TUNE));
     ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0));
     show_view();
     aprs_rx_view(RADAR_W, RADAR_H, scale);
@@ -285,7 +286,7 @@ static void draw_list(void)
         aprs_age_text(w->age_s, t, sizeof t);
         lv_label_set_text(a.age[r], t);
         lv_label_set_text(a.cmt[r], w->comment);
-        lv_label_set_text(a.path[r], w->path[0] ? w->path : "direct");
+        lv_label_set_text(a.path[r], w->path[0] ? w->path : tr(STR_APRS_DIRECT));
     }
 }
 
@@ -344,16 +345,16 @@ static void draw_status(void)
     char t[96], lost[24] = "";
 
     if (snap.lost)
-        lv_snprintf(lost, sizeof lost, ", audio lost %lu", (unsigned long)snap.lost);
+        lv_snprintf(lost, sizeof lost, tr(STR_APRS_AUDIO_LOST), (unsigned long)snap.lost);
     if (a.no_mem)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
     else if (radio.mode != RADIO_FM)
-        lv_snprintf(t, sizeof t, "APRS is FM on 144.390: press TUNE");
+        lv_snprintf(t, sizeof t, tr(STR_APRS_APRS_IS_FM_ON));
     else if (!snap.fix)
-        lv_snprintf(t, sizeof t, "%d stations, %lu frames; no GPS fix: no distances%s", snap.stations,
+        lv_snprintf(t, sizeof t, tr(STR_APRS_STATIONS_FRAMES_NO_GPS), snap.stations,
                     (unsigned long)snap.frames, lost);
     else
-        lv_snprintf(t, sizeof t, "%d stations, %lu frames%s", snap.stations, (unsigned long)snap.frames, lost);
+        lv_snprintf(t, sizeof t, tr(STR_APRS_STATIONS_FRAMES), snap.stations, (unsigned long)snap.frames, lost);
     lv_label_set_text(a.status, t);
 }
 

@@ -14,6 +14,7 @@
 #include "theme.h"
 #include "wspr_rx.h"
 #include "wspr_ui.h"
+#include "lang.h"
 
 #define ROWS    7
 #define ROW_H   22
@@ -93,11 +94,11 @@ static void on_tune(lv_event_t *e)
             if (wspr_hz[i] >= lo && wspr_hz[i] <= hi)
                 hz = wspr_hz[i];
     if (!radio_can_tune(hz) || !radio_mode_ok(RADIO_USB, hz)) {
-        menu_ui_note("WSPR: can't tune there");
+        menu_ui_note(tr(STR_WSPR_WSPR_CAN_T_TUNE));
         return;
     }
     radio_request(hz, RADIO_USB);
-    lv_snprintf(t, sizeof t, "WSPR: %lu.%04lu MHz USB", (unsigned long)(hz / 1000000),
+    lv_snprintf(t, sizeof t, tr(STR_WSPR_WSPR_MHZ_USB), (unsigned long)(hz / 1000000),
                 (unsigned long)(hz / 100 % 10000));
     menu_ui_note(t);
 }
@@ -141,8 +142,8 @@ static void on_view(lv_event_t *e)
     f.chat = !f.chat;
     f.sel = 0;
     f.mc_sel = 0;
-    lv_label_set_text(f.view_key, f.chat ? "WSPR" : "MARS");
-    lv_label_set_text(f.view, f.chat ? "MarsChat" : "");
+    lv_label_set_text(f.view_key, f.chat ? tr(STR_WSPR_WSPR) : tr(STR_WSPR_MARS));
+    lv_label_set_text(f.view, f.chat ? tr(STR_WSPR_MARSCHAT) : "");
 }
 
 static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name, uint32_t color)
@@ -296,7 +297,7 @@ void wspr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_canvas_set_buffer(f.wf, wf_px, WF_W, WF_H, LV_COLOR_FORMAT_RGB565);
     } else {                            /* the place kept: the calls over it */
         f.wf = ui_box(root, 0, 0, WF_W, WF_H);
-        lv_obj_center(ui_text(f.wf, &ui_font_semi_12, UI_RED, "Not enough memory for the waterfall"));
+        lv_obj_center(ui_text(f.wf, &ui_font_semi_12, UI_RED, tr(STR_WSPR_NOT_ENOUGH_MEMORY_FOR)));
     }
     lv_obj_set_pos(f.wf, WF_X, top + 2);
     for (int i = 0; i < 4; i++) {       /* under it, each at its place: 0, 1, 2, 3 kHz */
@@ -341,8 +342,8 @@ void wspr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     }
     f.status = ui_text(root, &ui_font_semi_12, UI_DIM, "");
     lv_obj_set_pos(f.status, 8, top + strip + ROWS * ROW_H + 2);
-    key(top + 2, 36, on_tune, "TUNE", UI_FG);
-    f.view_key = ui_text(key(top + 44, 36, on_view, 0, 0), &ui_font_bold_16, UI_VIOLET, "MARS");
+    key(top + 2, 36, on_tune, tr(STR_WSPR_TUNE), UI_FG);
+    f.view_key = ui_text(key(top + 44, 36, on_view, 0, 0), &ui_font_bold_16, UI_VIOLET, tr(STR_WSPR_MARS));
     lv_obj_center(f.view_key);
     ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0, 0));
     wspr_rx_on(1);
@@ -357,33 +358,33 @@ static void status_text(char *t, int size)
     wspr_rx_status(&s);
     hh = (unsigned long)(s.slot_s / 3600), mm = (unsigned long)(s.slot_s / 60 % 60);
     if (s.last_n >= 0 && s.last_mc > 0)
-        lv_snprintf(last, sizeof last, "; last %d + %d MarsChat in %lu.%lu s", s.last_n, s.last_mc,
+        lv_snprintf(last, sizeof last, tr(STR_WSPR_LAST_MARSCHAT_IN_S), s.last_n, s.last_mc,
                     (unsigned long)(s.last_ms / 1000), (unsigned long)(s.last_ms / 100 % 10));
     else if (s.last_n >= 0)
-        lv_snprintf(last, sizeof last, "; last %d in %lu.%lu s", s.last_n, (unsigned long)(s.last_ms / 1000),
+        lv_snprintf(last, sizeof last, tr(STR_WSPR_LAST_IN_S), s.last_n, (unsigned long)(s.last_ms / 1000),
                     (unsigned long)(s.last_ms / 100 % 10));
     if (s.state == WSPR_RX_BUSY && ft8_rx_background())
-        lv_snprintf(t, size, "FT8 in background giving way...");  /* its slot's decode ending */
+        lv_snprintf(t, size, tr(STR_WSPR_FT8_IN_BACKGROUND_GIVING));  /* its slot's decode ending */
     else if (s.state == WSPR_RX_BUSY)
-        lv_snprintf(t, size, "FT8 is running: close it first");
+        lv_snprintf(t, size, tr(STR_WSPR_FT8_IS_RUNNING_CLOSE));
     else if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
-        lv_snprintf(t, size, "WSPR is USB: press TUNE");
+        lv_snprintf(t, size, tr(STR_WSPR_WSPR_IS_USB_PRESS));
     else if (!radio.squelch_open)
-        lv_snprintf(t, size, "The squelch is closed: SQL to 0");
+        lv_snprintf(t, size, tr(STR_WSPR_THE_SQUELCH_IS_CLOSED));
     else if (s.state == WSPR_RX_NO_TASK)
         lv_snprintf(t, size, "%s", HEAP_NO_ROOM);
     else if (s.state == WSPR_RX_NO_TIME)
-        lv_snprintf(t, size, "No UTC time: the GPS on");
+        lv_snprintf(t, size, tr(STR_WSPR_NO_UTC_TIME_THE));
     else if (s.state == WSPR_RX_WAITING)
-        lv_snprintf(t, size, "Next slot in %d s%s", s.wait_s, last);
+        lv_snprintf(t, size, tr(STR_WSPR_NEXT_SLOT_IN_S), s.wait_s, last);
     else if (s.state == WSPR_RX_DECODING)
-        lv_snprintf(t, size, "Decoding %02lu:%02lu%s", hh, mm, last);
+        lv_snprintf(t, size, tr(STR_WSPR_DECODING), hh, mm, last);
     else if (s.state == WSPR_RX_LISTENING)
-        lv_snprintf(t, size, "%02lu:%02lu: %lu of 120 s%s", hh, mm, (unsigned long)s.heard_s, last);
+        lv_snprintf(t, size, tr(STR_WSPR_OF_120_S), hh, mm, (unsigned long)s.heard_s, last);
     else
         t[0] = 0;
     if (s.lost && (int)strlen(t) < size - 16)
-        lv_snprintf(t + strlen(t), size - (int)strlen(t), ", %lu missed", (unsigned long)s.lost);
+        lv_snprintf(t + strlen(t), size - (int)strlen(t), tr(STR_WSPR_MISSED), (unsigned long)s.lost);
 }
 
 /* the spot picked: its RF frequency (the signal's centre), time, slots */
@@ -395,8 +396,8 @@ static void sel_text(char *t, int size, const struct wspr_spot *x)
     char n[24] = "once (unconfirmed)";
 
     if (x->heard > 1)
-        lv_snprintf(n, sizeof n, "in %d slots", x->heard);
-    lv_snprintf(t, size, "%s %s: %lu.%06lu MHz, dt %c%d.%d s, %s", x->call, x->grid, (unsigned long)(hz / 1000000),
+        lv_snprintf(n, sizeof n, tr(STR_WSPR_IN_SLOTS), x->heard);
+    lv_snprintf(t, size, tr(STR_WSPR_MHZ_DT_S), x->call, x->grid, (unsigned long)(hz / 1000000),
                 (unsigned long)(hz % 1000000), x->dt_ds < 0 ? '-' : '+', dt / 10, dt % 10, n);
 }
 
@@ -418,13 +419,13 @@ static void mc_sel_text(char *t, int size, const struct sbx_marschat_msg *m)
     const char *half = "";
 
     if (!wspr_rx_mc_station(m->station, &s)) {
-        half = s.halves == 1 ? " even" : s.halves == 2 ? " odd" : "";
+        half = s.halves == 1 ? tr(STR_WSPR_EVEN) : s.halves == 2 ? tr(STR_WSPR_ODD) : "";
         if (s.flags & SBX_MARSCHAT_REPORT)
-            lv_snprintf(rep, sizeof rep, ", hears %+d dB", s.rep_snr_db);
+            lv_snprintf(rep, sizeof rep, tr(STR_WSPR_HEARS_DB), s.rep_snr_db);
     }
-    lv_snprintf(t, size, "#%u%s, %d Hz: %u frame%s, %u lost%s%s", m->station, half, (int)(m->freq_dhz + 22) / 10,
+    lv_snprintf(t, size, tr(STR_WSPR_HZ_FRAME_LOST), m->station, half, (int)(m->freq_dhz + 22) / 10,
                 m->frames, m->frames == 1 ? "" : "s", m->lost,
-                (m->flags & SBX_MARSCHAT_DONE) ? "" : ", more to come", rep);
+                (m->flags & SBX_MARSCHAT_DONE) ? "" : tr(STR_WSPR_MORE_TO_COME), rep);
 }
 
 /* the MarsChat view: the messages, the newest first: UTC of the newest
@@ -467,7 +468,7 @@ static void chat_update(void)
             lv_label_set_text(f.snr[r], "");
             lv_label_set_text(f.hz[r], "");
             lv_label_set_text(f.call[r], "");
-            lv_label_set_text(f.text[r], !any && r == 0 ? "No MarsChat heard yet" : "");
+            lv_label_set_text(f.text[r], !any && r == 0 ? tr(STR_WSPR_NO_MARSCHAT_HEARD_YET) : "");
             lv_obj_set_style_text_color(f.text[r], ui_c(UI_DIM), 0);
             continue;
         }
@@ -481,9 +482,9 @@ static void chat_update(void)
         lv_label_set_text(f.call[r], t);
         lv_obj_set_style_text_color(f.call[r], ui_c(UI_CYAN), 0);
         if (m.what == SBX_MARSCHAT_ENCRYPTED)
-            lv_snprintf(t, sizeof t, "(encrypted: not shown)");
+            lv_snprintf(t, sizeof t, tr(STR_WSPR_ENCRYPTED_NOT_SHOWN));
         else
-            lv_snprintf(t, sizeof t, "%s%s", (m.flags & SBX_MARSCHAT_CYRILLIC) ? "[CYR] " : "", m.text);
+            lv_snprintf(t, sizeof t, "%s%s", (m.flags & SBX_MARSCHAT_CYRILLIC) ? tr(STR_WSPR_CYR) : "", m.text);
         if (m.what != SBX_MARSCHAT_TEXT)
             c = UI_VIOLET;
         else if (!(m.flags & SBX_MARSCHAT_DONE))

@@ -6,6 +6,7 @@
 #include "dig_ui.h"
 #include "heap_room.h"
 #include "theme.h"
+#include "lang.h"
 
 #define SPAN_HZ  1500                   /* across the waterfall */
 #define STEP_HZ  10                     /* a MULTI step */
@@ -71,8 +72,8 @@ void cw_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_style_bg_opa(c.bar_fill, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(c.bar_fill, ui_c(UI_GREEN), 0);
     lv_obj_set_style_radius(c.bar_fill, 2, 0);
-    dig_page_key(&c.p, top + 2, 36, on_auto, "PITCH", &c.auto_val);
-    dig_page_key(&c.p, top + 42, 36, on_clear, "CLEAR", 0);
+    dig_page_key(&c.p, top + 2, 36, on_auto, tr(STR_CW_PITCH), &c.auto_val);
+    dig_page_key(&c.p, top + 42, 36, on_clear, tr(STR_CW_CLEAR), 0);
     dig_page_return(&c.p, top + 172);
     c.line_shown = c.auto_shown = c.fill_shown = -1;
     set_pitch(pitch);
@@ -114,7 +115,7 @@ void cw_ui_update(void)
     }
     if (autop != c.auto_shown) {
         c.auto_shown = autop;
-        lv_label_set_text(c.auto_val, autop ? "AUTO" : "LOCK");
+        lv_label_set_text(c.auto_val, autop ? tr(STR_CW_AUTO) : tr(STR_CW_LOCK));
         lv_obj_set_style_text_color(c.auto_val, ui_c(autop ? UI_CYAN : UI_AMBER), 0);
     }
     x = c.snr10 * BAR_W / BAR_DB10;
@@ -127,7 +128,7 @@ void cw_ui_update(void)
         lv_snprintf(wpm, sizeof wpm, "%d", s.wpm);
     else
         lv_snprintf(wpm, sizeof wpm, "--");
-    lv_snprintf(t, sizeof t, "%s WPM    pitch %d Hz    S/N %d dB", wpm, pitch, c.snr10 / 10);
+    lv_snprintf(t, sizeof t, tr(STR_CW_WPM_PITCH_HZ_S), wpm, pitch, c.snr10 / 10);
     dig_page_set(c.p.info, c.p.info_shown, t);
     problem = dig_page_radio_problem(0);
     if (problem)
@@ -135,11 +136,11 @@ void cw_ui_update(void)
     else if (s.no_mem)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
     else if (s.mode != DIG_CW)
-        lv_snprintf(t, sizeof t, "Starting the decoder");
+        lv_snprintf(t, sizeof t, tr(STR_CW_STARTING_THE_DECODER));
     else if (autop)
-        lv_snprintf(t, sizeof t, "AUTO: the pitch follows the strongest tone, 200-1400 Hz");
+        lv_snprintf(t, sizeof t, tr(STR_CW_AUTO_THE_PITCH_FOLLOWS));
     else
-        lv_snprintf(t, sizeof t, "Pitch locked: touch a signal on the waterfall, or MULTI");
+        lv_snprintf(t, sizeof t, tr(STR_CW_PITCH_LOCKED_TOUCH_A));
     dig_page_set(c.p.status, c.p.status_shown, t);
 }
 

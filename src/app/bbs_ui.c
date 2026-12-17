@@ -10,6 +10,7 @@
 #include "radio.h"
 #include "settings.h"
 #include "theme.h"
+#include "lang.h"
 
 #define ROWS    7
 #define ROW_H   22
@@ -20,7 +21,7 @@
 #define DRAW_MS 1000                    /* the ages move on */
 
 enum view { V_HEARD, V_CONN, V_MAIL, V_READ };
-static const char *const view_name[] = { "HEARD", "CONNECTS", "MAIL", "READ" };
+static const uint16_t view_name[] = { STR_BBS_HEARD, STR_BBS_CONNECTS, STR_BBS_MAIL, STR_BBS_READ };
 
 /* the page's copies: from the heap while the page is open (the BBS's own
  * memory, bbs.c, stays: it runs with its page closed) */
@@ -147,7 +148,7 @@ static void set_view(enum view v)
         for (int r = 0; r < ROWS; r++)
             lv_obj_clear_flag(a.row[r], LV_OBJ_FLAG_HIDDEN);
     }
-    lv_label_set_text(a.read_l, v == V_READ ? "BACK" : "READ");
+    lv_label_set_text(a.read_l, v == V_READ ? tr(STR_BBS_BACK) : tr(STR_BBS_READ));
     a.dirty = 1;
 }
 
@@ -157,7 +158,7 @@ static void open_msg(void)
         bbs_mark_read(a.sel);           /* the owner read it, as the BBS's R would mark it */
         set_view(V_READ);
     } else {
-        menu_ui_note("BBS: pick a message first");
+        menu_ui_note(tr(STR_BBS_BBS_PICK_A_MESSAGE));
     }
 }
 
@@ -187,7 +188,7 @@ static void on_del(lv_event_t *e)
 
     (void)e;
     if (!n || (view == V_MAIL && sel_row() < 0)) {
-        menu_ui_note("BBS: pick a message in MAIL first");
+        menu_ui_note(tr(STR_BBS_BBS_PICK_A_MESSAGE_2));
         return;
     }
     if (!a.armed || xTaskGetTickCount() - a.armed_at > pdMS_TO_TICKS(ARM_MS)) {
@@ -198,9 +199,9 @@ static void on_del(lv_event_t *e)
     }
     a.armed = 0;
     if (bbs_delete(n)) {
-        menu_ui_note("BBS: not deleted (the card is behind): again in a moment");
+        menu_ui_note(tr(STR_BBS_BBS_NOT_DELETED_THE));
     } else {
-        format(t, sizeof t, "BBS: message %u deleted", (unsigned)n);
+        format(t, sizeof t, tr(STR_BBS_BBS_MESSAGE_DELETED), (unsigned)n);
         menu_ui_note(t);
         a.sel = 0;
         if (view == V_READ)
@@ -223,7 +224,7 @@ static void on_ssid(lv_event_t *e)
 static void on_on(lv_event_t *e)
 {
     (void)e;
-    menu_ui_note("BBS: TX locked (bench check first)");
+    menu_ui_note(tr(STR_BBS_BBS_TX_LOCKED_BENCH));
 }
 
 static void on_mon(lv_event_t *e)
@@ -246,7 +247,7 @@ static void on_row(lv_event_t *e)
     const struct bbs_head *h;
 
     if (view != V_MAIL) {
-        menu_ui_note("Rows open in the MAIL view");
+        menu_ui_note(tr(STR_BBS_ROWS_OPEN_IN_THE));
         return;
     }
     if (!(h = mail_row(r)))
@@ -285,8 +286,8 @@ void bbs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     ui_tile_style(a.on_key, UI_TILE_OFF);
     lv_obj_add_flag(a.on_key, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(a.on_key, on_on, LV_EVENT_CLICKED, 0);
-    lv_obj_center(ui_text(a.on_key, &ui_font_semi_14, UI_FAINT, "BBS OFF"));
-    l = ui_text(root, &ui_font_semi_14, UI_DIM, "TX locked (bench check first)");
+    lv_obj_center(ui_text(a.on_key, &ui_font_semi_14, UI_FAINT, tr(STR_BBS_BBS_OFF)));
+    l = ui_text(root, &ui_font_semi_14, UI_DIM, tr(STR_BBS_TX_LOCKED_BENCH_CHECK));
     lv_obj_set_pos(l, 88, y + 1);
     a.mon_key = ui_box(root, LIST_W - 72, y, 72, 20);
     ui_tile_style(a.mon_key, UI_TILE_NORMAL);
@@ -330,10 +331,10 @@ void bbs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     a.status = clipped(root, &ui_font_semi_12, UI_DIM, LIST_W - 8);
     lv_obj_set_pos(a.status, 8, y + ROWS * ROW_H + 2);
     /* the keys */
-    key(top + 2, 36, on_view, "VIEW", 0);
-    key(top + 42, 36, on_read, "READ", &a.read_l);
-    key(top + 82, 36, on_del, "DEL", &a.del_l);
-    key(top + 122, 36, on_ssid, "SSID", 0);
+    key(top + 2, 36, on_view, tr(STR_BBS_VIEW), 0);
+    key(top + 42, 36, on_read, tr(STR_BBS_READ), &a.read_l);
+    key(top + 82, 36, on_del, tr(STR_BBS_DEL), &a.del_l);
+    key(top + 122, 36, on_ssid, tr(STR_BBS_SSID), 0);
     ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0, 0));
     a.seq_shown = bbs_seq() - 1;        /* draw at once */
     set_view(view == V_READ ? V_MAIL : view);
@@ -358,7 +359,7 @@ static void draw_heard(void)
         int i = a.first + r;
 
         if (i >= m->n_heard || i >= BBS_HEARD) {
-            row_set(r, "", r == 0 && !m->n_heard ? (M->snap.listening ? "Nothing heard yet" : "The monitor is off: MON")
+            row_set(r, "", r == 0 && !m->n_heard ? (M->snap.listening ? tr(STR_BBS_NOTHING_HEARD_YET) : tr(STR_BBS_THE_MONITOR_IS_OFF))
                                                : "", UI_DIM, 0);
             continue;
         }
@@ -379,9 +380,9 @@ static void draw_conn(void)
         if (i >= m->n_tries || i >= BBS_TRIES) {
             if (r == 0 && !m->n_tries) {
                 if (M->snap.call[0])
-                    format(line, sizeof line, "No connect requests to %s yet", M->snap.call);
+                    format(line, sizeof line, tr(STR_BBS_NO_CONNECT_REQUESTS_TO), M->snap.call);
                 else
-                    format(line, sizeof line, "Set My Call first (SET > My Station)");
+                    format(line, sizeof line, tr(STR_BBS_SET_MY_CALL_FIRST));
                 row_set(r, "", line, UI_DIM, 0);
             } else {
                 row_set(r, "", "", UI_DIM, 0);
@@ -390,8 +391,8 @@ static void draw_conn(void)
         }
         c = &m->tries[i];
         when(t, sizeof t, c->utc_min, c->last_s);
-        format(line, sizeof line, "%s  x%u  %s", c->from, (unsigned)c->count,
-               c->answer ? "would have answered" : "band locked: would not answer");
+        format(line, sizeof line, tr(STR_BBS_X), c->from, (unsigned)c->count,
+               c->answer ? tr(STR_BBS_WOULD_HAVE_ANSWERED) : tr(STR_BBS_BAND_LOCKED_WOULD_NOT));
         row_set(r, t, line, c->answer ? UI_AMBER : UI_FG, 0);
     }
 }
@@ -408,11 +409,11 @@ static void draw_mail(void)
         const struct bbs_head *h = mail_row(i);
 
         if (!h) {
-            row_set(r, "", r == 0 && !M->snap.n_msgs ? "No mail" : "", UI_DIM, 0);
+            row_set(r, "", r == 0 && !M->snap.n_msgs ? tr(STR_BBS_NO_MAIL) : "", UI_DIM, 0);
             continue;
         }
         format(t, sizeof t, "#%u", (unsigned)h->number);
-        format(line, sizeof line, "%s%s > %s  %s", h->read ? "" : "NEW ", h->from, h->to, h->subject);
+        format(line, sizeof line, "%s%s > %s  %s", h->read ? "" : tr(STR_BBS_NEW), h->from, h->to, h->subject);
         row_set(r, t, line, h->read ? UI_FG : UI_CYAN, i == sel);
     }
 }
@@ -423,9 +424,9 @@ static void draw_read(void)
     char t[64];
     int lines = 0, k = 0;
 
-    format(t, sizeof t, "#%u  from %s  to %s", (unsigned)m->number, m->from, m->to);
+    format(t, sizeof t, tr(STR_BBS_FROM_TO), (unsigned)m->number, m->from, m->to);
     lv_label_set_text(a.r_head, t);
-    lv_label_set_text(a.r_subj, m->subject[0] ? m->subject : "(no subject)");
+    lv_label_set_text(a.r_subj, m->subject[0] ? m->subject : tr(STR_BBS_NO_SUBJECT));
     /* the body from line a.scroll, its CRs as line breaks */
     for (int i = 0; i < (int)sizeof m->body && m->body[i]; i++) {
         char c = m->body[i];
@@ -452,17 +453,17 @@ static void draw_status(void)
 
     switch (s->card) {
     case BBS_CARD_WAIT:
-        format(card, sizeof card, "reading the card");
+        format(card, sizeof card, tr(STR_BBS_READING_THE_CARD));
         break;
     case BBS_CARD_NONE:
-        format(card, sizeof card, "no card: kept in RAM only");
+        format(card, sizeof card, tr(STR_BBS_NO_CARD_KEPT_IN));
         break;
     case BBS_CARD_ERR:
-        format(card, sizeof card, "card error %d", s->card_err);
+        format(card, sizeof card, tr(STR_BBS_CARD_ERROR), s->card_err);
         break;
     default:
         if (s->card_err)
-            format(card, sizeof card, "card error %d", s->card_err);
+            format(card, sizeof card, tr(STR_BBS_CARD_ERROR), s->card_err);
         else if (s->bad_files || s->dropped)
             format(card, sizeof card, "\\IC-705\\BBS: %u skipped, %u not kept", (unsigned)s->bad_files,
                    (unsigned)s->dropped);
@@ -471,10 +472,10 @@ static void draw_status(void)
         break;
     }
     if (view == V_MAIL || view == V_READ)
-        format(t, sizeof t, "%d messages; %s", s->n_msgs, card);
+        format(t, sizeof t, tr(STR_BBS_MESSAGES), s->n_msgs, card);
     else
-        format(t, sizeof t, "%lu frames heard, %lu connect requests%s", (unsigned long)s->mon.frames,
-               (unsigned long)s->mon.requests, s->listening ? "" : "; monitor off");
+        format(t, sizeof t, tr(STR_BBS_FRAMES_HEARD_CONNECT_REQUE), (unsigned long)s->mon.frames,
+               (unsigned long)s->mon.requests, s->listening ? "" : tr(STR_BBS_MONITOR_OFF));
     lv_label_set_text(a.status, t);
 }
 
@@ -485,26 +486,26 @@ static void draw_top(void)
     uint32_t hz = s->hz;
 
     if (view == V_READ)
-        format(t, sizeof t, "READ #%u", (unsigned)M->msg.number);
+        format(t, sizeof t, tr(STR_BBS_READ_2), (unsigned)M->msg.number);
     else
-        format(t, sizeof t, "%s", view_name[view]);
+        format(t, sizeof t, "%s", tr_id(view_name[view]));
     lv_label_set_text(a.title, t);
-    lv_label_set_text(a.mon_l, s->listening ? "MON ON" : "MON OFF");
+    lv_label_set_text(a.mon_l, s->listening ? tr(STR_BBS_MON_ON) : tr(STR_BBS_MON_OFF));
     lv_obj_set_style_text_color(a.mon_l, ui_c(s->listening ? UI_GREEN : UI_DIM), 0);
     if (s->call_state == -1) {
-        lv_label_set_text(a.who, "No call");
+        lv_label_set_text(a.who, tr(STR_BBS_NO_CALL));
         lv_obj_set_style_text_color(a.who, ui_c(UI_AMBER), 0);
     } else if (s->call_state == -2) {
-        lv_label_set_text(a.who, "Bad call");
+        lv_label_set_text(a.who, tr(STR_BBS_BAD_CALL));
         lv_obj_set_style_text_color(a.who, ui_c(UI_AMBER), 0);
     } else {
         lv_label_set_text(a.who, s->call);
         lv_obj_set_style_text_color(a.who, ui_c(UI_CYAN), 0);
     }
     if (s->call_state == -1)
-        format(t, sizeof t, "Set My Call first (SET > My Station)");
+        format(t, sizeof t, tr(STR_BBS_SET_MY_CALL_FIRST));
     else if (s->call_state == -2)
-        format(t, sizeof t, "My Call is not an AX.25 call (1-6 letters, digits)");
+        format(t, sizeof t, tr(STR_BBS_MY_CALL_IS_NOT));
     else if (hz)
         format(t, sizeof t, "%lu.%03lu MHz: %s", (unsigned long)(hz / 1000000), (unsigned long)(hz / 1000 % 1000),
                bbs_band_text(s->band));
@@ -512,7 +513,7 @@ static void draw_top(void)
         format(t, sizeof t, "%s", bbs_band_text(s->band));
     lv_label_set_text(a.band, t);
     lv_obj_set_style_text_color(a.band, ui_c(s->call_state ? UI_AMBER : s->allowed ? UI_GREEN : UI_FG), 0);
-    lv_label_set_text(a.del_l, a.armed ? "SURE?" : "DEL");
+    lv_label_set_text(a.del_l, a.armed ? tr(STR_BBS_SURE) : tr(STR_BBS_DEL));
     lv_obj_set_style_text_color(a.del_l, ui_c(a.armed ? UI_AMBER : UI_FG), 0);
 }
 

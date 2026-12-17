@@ -847,6 +847,343 @@ enum str_id {
     STR_CALL_LASTED,
     STR_CALL_AGO_2,
     STR_CALL_SIGNAL,
+    STR_FT8_FT4_CAN_T_TUNE,
+    STR_FT8_FT8_CAN_T_TUNE,
+    STR_FT8_MHZ_USB,
+    STR_FT8_FT4,
+    STR_FT8_FT8,
+    STR_FT8_FT4_RECEIVE_ONLY,
+    STR_FT8_FT4_7_5_S,
+    STR_FT8_FT8_PICK_A_CALL,
+    STR_FT8_FT8_IS_OFF_THE,
+    STR_FT8_FT8_NO_DECODE_THERE,
+    STR_FT8_FT8_TX_AT_HZ,
+    STR_FT8_NOT_ENOUGH_MEMORY_FOR,
+    STR_FT8_WATERFALL,
+    STR_FT8_GPS,
+    STR_FT8_CQ,
+    STR_FT8_REPLY,
+    STR_FT8_STOP,
+    STR_FT8_TUNE,
+    STR_FT8_IS_USB_PRESS_TUNE,
+    STR_FT8_THE_SQUELCH_IS_CLOSED,
+    STR_FT8_WSPR_IS_RUNNING_CLOSE,
+    STR_FT8_NO_UTC_TIME_THE,
+    STR_FT8_S_DEC,
+    STR_FT8_S_DEC_2,
+    STR_CW_PITCH,
+    STR_CW_CLEAR,
+    STR_CW_AUTO,
+    STR_CW_LOCK,
+    STR_CW_WPM_PITCH_HZ_S,
+    STR_CW_STARTING_THE_DECODER,
+    STR_CW_AUTO_THE_PITCH_FOLLOWS,
+    STR_CW_PITCH_LOCKED_TOUCH_A,
+    STR_RTTY_SHIFT,
+    STR_RTTY_BAUD,
+    STR_RTTY_REV,
+    STR_RTTY_UOS,
+    STR_RTTY_CLEAR,
+    STR_RTTY_ON,
+    STR_RTTY_OFF,
+    STR_RTTY_BD_MARK_HZ_SPACE,
+    STR_RTTY_SIGNAL,
+    STR_RTTY_STARTING_THE_DECODER,
+    STR_RTTY_THE_DECODER_REFUSED_THESE,
+    STR_RTTY_NO_TONE_PAIR_TOUCH,
+    STR_RTTY_TONES_HEARD_NO_TEXT,
+    STR_PSK_MODE,
+    STR_PSK_AFC,
+    STR_PSK_SQL,
+    STR_PSK_CLEAR,
+    STR_PSK_PSK63,
+    STR_PSK_PSK31,
+    STR_PSK_ON,
+    STR_PSK_OFF,
+    STR_PSK_IMD_DB,
+    STR_PSK_HZ_Q,
+    STR_PSK_STARTING_THE_DECODER,
+    STR_PSK_THE_DECODER_REFUSED_THIS,
+    STR_PSK_NO_PSK_HEARD_HERE,
+    STR_PSK_RECEIVING_TEXT_GARBLED_TRY,
+    STR_APRS_IN_OUT_THE_RADAR,
+    STR_APRS_APRS_144_390_MHZ,
+    STR_APRS_APRS_144_390_MHZ_2,
+    STR_APRS_LIST,
+    STR_APRS_RADAR,
+    STR_APRS_NO_GPS_POSITION_NO,
+    STR_APRS_IN,
+    STR_APRS_OUT,
+    STR_APRS_TUNE,
+    STR_APRS_DIRECT,
+    STR_APRS_AUDIO_LOST,
+    STR_APRS_APRS_IS_FM_ON,
+    STR_APRS_STATIONS_FRAMES_NO_GPS,
+    STR_APRS_STATIONS_FRAMES,
+    STR_WSPR_WSPR_CAN_T_TUNE,
+    STR_WSPR_WSPR_MHZ_USB,
+    STR_WSPR_WSPR,
+    STR_WSPR_MARS,
+    STR_WSPR_MARSCHAT,
+    STR_WSPR_NOT_ENOUGH_MEMORY_FOR,
+    STR_WSPR_TUNE,
+    STR_WSPR_LAST_MARSCHAT_IN_S,
+    STR_WSPR_LAST_IN_S,
+    STR_WSPR_FT8_IN_BACKGROUND_GIVING,
+    STR_WSPR_FT8_IS_RUNNING_CLOSE,
+    STR_WSPR_WSPR_IS_USB_PRESS,
+    STR_WSPR_THE_SQUELCH_IS_CLOSED,
+    STR_WSPR_NO_UTC_TIME_THE,
+    STR_WSPR_NEXT_SLOT_IN_S,
+    STR_WSPR_DECODING,
+    STR_WSPR_OF_120_S,
+    STR_WSPR_MISSED,
+    STR_WSPR_IN_SLOTS,
+    STR_WSPR_MHZ_DT_S,
+    STR_WSPR_EVEN,
+    STR_WSPR_ODD,
+    STR_WSPR_HEARS_DB,
+    STR_WSPR_HZ_FRAME_LOST,
+    STR_WSPR_MORE_TO_COME,
+    STR_WSPR_NO_MARSCHAT_HEARD_YET,
+    STR_WSPR_ENCRYPTED_NOT_SHOWN,
+    STR_WSPR_CYR,
+    STR_BBS_HEARD,
+    STR_BBS_CONNECTS,
+    STR_BBS_MAIL,
+    STR_BBS_READ,
+    STR_BBS_BACK,
+    STR_BBS_BBS_PICK_A_MESSAGE,
+    STR_BBS_BBS_PICK_A_MESSAGE_2,
+    STR_BBS_BBS_NOT_DELETED_THE,
+    STR_BBS_BBS_MESSAGE_DELETED,
+    STR_BBS_BBS_TX_LOCKED_BENCH,
+    STR_BBS_ROWS_OPEN_IN_THE,
+    STR_BBS_BBS_OFF,
+    STR_BBS_TX_LOCKED_BENCH_CHECK,
+    STR_BBS_VIEW,
+    STR_BBS_DEL,
+    STR_BBS_SSID,
+    STR_BBS_NOTHING_HEARD_YET,
+    STR_BBS_THE_MONITOR_IS_OFF,
+    STR_BBS_NO_CONNECT_REQUESTS_TO,
+    STR_BBS_SET_MY_CALL_FIRST,
+    STR_BBS_X,
+    STR_BBS_WOULD_HAVE_ANSWERED,
+    STR_BBS_BAND_LOCKED_WOULD_NOT,
+    STR_BBS_NO_MAIL,
+    STR_BBS_NEW,
+    STR_BBS_FROM_TO,
+    STR_BBS_NO_SUBJECT,
+    STR_BBS_READING_THE_CARD,
+    STR_BBS_NO_CARD_KEPT_IN,
+    STR_BBS_CARD_ERROR,
+    STR_BBS_MESSAGES,
+    STR_BBS_FRAMES_HEARD_CONNECT_REQUE,
+    STR_BBS_MONITOR_OFF,
+    STR_BBS_READ_2,
+    STR_BBS_MON_ON,
+    STR_BBS_MON_OFF,
+    STR_BBS_NO_CALL,
+    STR_BBS_BAD_CALL,
+    STR_BBS_MY_CALL_IS_NOT,
+    STR_BBS_SURE,
+    STR_HOME_TEST_NO_CODE_PICKED,
+    STR_HOME_TEST_STILL_SENDING,
+    STR_HOME_DTMF_GOES_OUT_IN,
+    STR_HOME_TEST,
+    STR_HOME_RELOAD,
+    STR_HOME_OFF,
+    STR_HOME_ON_LOCKED_TO_GO,
+    STR_HOME_ON_NOT_ON_MHZ,
+    STR_HOME_ON_LISTENING_FOR_PIN,
+    STR_HOME_LAST,
+    STR_HOME_LAST_NOTHING_YET,
+    STR_HOME_ON,
+    STR_HOME_HEARD_WRONG_PINS,
+    STR_HOME_HEARD,
+    STR_DMM_HI_NO_READING_TO,
+    STR_DMM_LO_NO_READING_TO,
+    STR_DMM_MIN_MAX_AVG_RESET,
+    STR_DMM_ALARM_SET_HI_OR,
+    STR_DMM_HI_LIMIT_OFF,
+    STR_DMM_LO_LIMIT_OFF,
+    STR_DMM_THE_LAST_2_MINUTES,
+    STR_DMM_HOLD,
+    STR_DMM_RESET,
+    STR_DMM_LOG,
+    STR_DMM_ALARM,
+    STR_DMM_HI,
+    STR_DMM_LO,
+    STR_DMM_STARTING,
+    STR_DMM_NO_ANSWER_FROM_THE,
+    STR_DMM_NO_METER,
+    STR_DMM_BRIDGE,
+    STR_DMM_HOLD_2,
+    STR_DMM_METER,
+    STR_DMM_SET_WLAN_SET,
+    STR_DMM_WI_FI_NOT_CONNECTED,
+    STR_DMM_STALE_S,
+    STR_DMM_ASKING,
+    STR_DMM_OK,
+    STR_DMM_LAST,
+    STR_DMM_MIN_MAX_AVG,
+    STR_DMM_MIN_MAX_AVG_N,
+    STR_DMM_ALARM_HI_LO,
+    STR_DMM_ON,
+    STR_DMM_OFF,
+    STR_DMM_OFF_2,
+    STR_DMM_HIGH,
+    STR_DMM_LOW,
+    STR_DMM_LOG_STOPPED,
+    STR_DMM_WAITING,
+    STR_DMM_LOG_OFF,
+    STR_WORLD_FT8,
+    STR_WORLD_FT4,
+    STR_WORLD_WSPR,
+    STR_WORLD_APRS,
+    STR_WORLD_DV,
+    STR_WORLD_UTC,
+    STR_WORLD_HOTSPOT,
+    STR_WORLD_NOW,
+    STR_WORLD_OFF,
+    STR_WORLD_NO_CALL_SIGN,
+    STR_WORLD_NO_REFLECTOR,
+    STR_WORLD_NO_WI_FI,
+    STR_WORLD_LINKING,
+    STR_WORLD_NOT_FOUND,
+    STR_WORLD_LINKED,
+    STR_WORLD_WAITING,
+    STR_WORLD_LOCAL,
+    STR_WORLD_GPS,
+    STR_WORLD_SET,
+    STR_WORLD_NO_GRID,
+    STR_WORLD_SUN,
+    STR_WORLD_SUN_2,
+    STR_WORLD_NO_TIME,
+    STR_WORLD_DX_1H_KM,
+    STR_WORLD_DX_1H,
+    STR_WORLD_DX_1H_NO_GRID,
+    STR_WORLD_DV_2,
+    STR_WORLD_DV_NONE_HEARD_HOLLOW,
+    STR_WORLD_NO_UTC_YET_DAY,
+    STR_DIG_NOT_ENOUGH_MEMORY_FOR,
+    STR_DIG_PSK_THE_RADIO_IN,
+    STR_DIG_RTTY_THE_RADIO_IN,
+    STR_DIG_CW_THE_RADIO_IN,
+    STR_DIG_THE_SQUELCH_IS_CLOSED,
+    STR_HELL_READ_A_REAL_FELD,
+    STR_HELL_MODE,
+    STR_HELL_AUTO,
+    STR_HELL_SLIP,
+    STR_HELL_CONTRAST,
+    STR_HELL_CLEAR,
+    STR_HELL_FSK,
+    STR_HELL_FSK_R,
+    STR_HELL_FELD,
+    STR_HELL_ON,
+    STR_HELL_OFF,
+    STR_HELL_FELD_HELL_TONE_HZ,
+    STR_HELL_SIGNAL,
+    STR_HELL_NO_SIGNAL,
+    STR_HELL_FM_HELL_FSK_INK,
+    STR_HELL_HELL_THE_RADIO_IN,
+    STR_HELL_THE_SQUELCH_IS_CLOSED,
+    STR_HELL_STARTING_THE_RECEIVER,
+    STR_HELL_THE_RECEIVER_REFUSED_THE,
+    STR_HELL_AUTO_IS_FOLLOWING_THE,
+    STR_HELL_SIGNAL_AUTO_STANDS_THE,
+    STR_HELL_SIGNAL_SLIP_UNTIL_THE,
+    STR_HELL_LISTENING_TOUCH_THE_SIGNAL,
+    STR_SSTV_WAITING,
+    STR_SSTV_RECEIVING,
+    STR_SSTV_DONE,
+    STR_SSTV_LOST,
+    STR_SSTV_SAVED_FILE,
+    STR_SSTV_SSTV_NO_CARD,
+    STR_SSTV_SSTV_NOTHING_TO_SAVE,
+    STR_SSTV_SSTV_SAVED_ALREADY,
+    STR_SSTV_SSTV_A_PICTURE_IS,
+    STR_SSTV_SSTV_NO_PICTURES_SAVED,
+    STR_SSTV_SSTV_READING_THE_CARD,
+    STR_SSTV_VIEW_THE_SAVED_PICTURES,
+    STR_SSTV_MARTIN_SCOTTIE_ROBOT_36,
+    STR_SSTV_SAVE,
+    STR_SSTV_AUTO_SAVE,
+    STR_SSTV_CLEAR,
+    STR_SSTV_VIEW,
+    STR_SSTV_TX_LOCKED_BENCH_FIRST,
+    STR_SSTV_SSTV_THE_RADIO_IN,
+    STR_SSTV_THE_SQUELCH_IS_CLOSED,
+    STR_SSTV_STARTING,
+    STR_SSTV_VIS_NONE_YET,
+    STR_SSTV_LINE_OF_LOST,
+    STR_SSTV_LINE_OF,
+    STR_SSTV_AUDIO_DB,
+    STR_SSTV_NOT_SAVED,
+    STR_SSTV_SAVING,
+    STR_SSTV_READING,
+    STR_SSTV_ON,
+    STR_SSTV_OFF,
+    STR_SSTV_LIVE,
+    STR_SSTV_THE_PICTURE_IS_NOT,
+    STR_SSTV_SAVED_PICTURE_OF_MULTI,
+    STR_SSTV_STARTING_THE_DECODER,
+    STR_SSTV_RECEIVING_ABOUT_S_LEFT,
+    STR_SSTV_THE_SIGNAL_S_SYNC,
+    STR_SSTV_PICTURE_DONE_LISTENING_FOR,
+    STR_SSTV_LISTENING_FOR_A_VIS,
+    STR_NAVTEX_KINDS,
+    STR_NAVTEX_STATIONS,
+    STR_NAVTEX_ALL,
+    STR_NAVTEX_TUNE,
+    STR_NAVTEX_MSGS,
+    STR_NAVTEX_FILTER,
+    STR_NAVTEX_AUTO_SAVE,
+    STR_NAVTEX_CLEAR,
+    STR_NAVTEX_SD,
+    STR_NAVTEX_ALL_HIDDEN_BY_FILTER,
+    STR_NAVTEX_NO_MESSAGES_YET,
+    STR_NAVTEX_A_MESSAGE_SHOWS_HERE,
+    STR_NAVTEX_KHZ_LOST,
+    STR_NAVTEX_CUT_SHORT,
+    STR_NAVTEX_HIDING_KIND_AND_STATION,
+    STR_NAVTEX_NOTHING_HIDDEN_A_B,
+    STR_NAVTEX_ON,
+    STR_NAVTEX_OFF,
+    STR_NAVTEX_SAVE,
+    STR_NAVTEX_NAVTEX_CENTRE_HZ_AFC,
+    STR_NAVTEX_PHASED,
+    STR_NAVTEX_HUNTING,
+    STR_NAVTEX_REV,
+    STR_NAVTEX_NAVTEX_THE_RADIO_IN,
+    STR_NAVTEX_THE_SQUELCH_IS_CLOSED,
+    STR_NAVTEX_STARTING_THE_DECODER,
+    STR_NAVTEX_THE_DECODER_REFUSED_THIS,
+    STR_NAVTEX_OF_MESSAGES_SHOWN_HIDDEN,
+    STR_NAVTEX_RECEIVING_A_MESSAGE,
+    STR_NAVTEX_IN_STEP_WAITING_FOR,
+    STR_NAVTEX_HUNTING_FOR_PHASING_STATIO,
+    STR_SAT_SAT,
+    STR_SAT_AOS,
+    STR_SAT_MAX,
+    STR_SAT_IN,
+    STR_SAT_TRACK,
+    STR_SAT_NOW,
+    STR_SAT_NO_SD_CARD,
+    STR_SAT_NOT_ENOUGH_MEMORY_CLOSE,
+    STR_SAT_NO_UTC_YET_PASSES,
+    STR_SAT_NO_GPS_FIX_AND,
+    STR_SAT_UP,
+    STR_SAT_AOS_LOS,
+    STR_SAT_NO_PASS_IN_THE,
+    STR_SAT_AZ_EL,
+    STR_SAT_KM_KM_S,
+    STR_SAT_RX,
+    STR_SAT_DOWN_DOPPLER_HZ,
+    STR_SAT_TRACK_RECEIVER_SET_TO,
+    STR_SAT_PLACE_FROM_THE_GRID,
+    STR_SAT_SEARCHING_OF,
     STR_N
 };
 
@@ -1693,6 +2030,343 @@ enum str_id {
 #define STR_CALL_LASTED_EN "%s%s   lasted %s"
 #define STR_CALL_AGO_2_EN " ago"
 #define STR_CALL_SIGNAL_EN "Signal"
+#define STR_FT8_FT4_CAN_T_TUNE_EN "FT4: can't tune there"
+#define STR_FT8_FT8_CAN_T_TUNE_EN "FT8: can't tune there"
+#define STR_FT8_MHZ_USB_EN "%s: %lu.%04lu MHz USB"
+#define STR_FT8_FT4_EN "FT4"
+#define STR_FT8_FT8_EN "FT8"
+#define STR_FT8_FT4_RECEIVE_ONLY_EN "FT4: receive only"
+#define STR_FT8_FT4_7_5_S_EN "FT4: 7.5 s cycles, receive only"
+#define STR_FT8_FT8_PICK_A_CALL_EN "FT8: pick a call first (MULTI)"
+#define STR_FT8_FT8_IS_OFF_THE_EN "FT8: %s is off the list"
+#define STR_FT8_FT8_NO_DECODE_THERE_EN "FT8: no decode there"
+#define STR_FT8_FT8_TX_AT_HZ_EN "FT8 TX at %d Hz"
+#define STR_FT8_NOT_ENOUGH_MEMORY_FOR_EN "Not enough memory for the waterfall"
+#define STR_FT8_WATERFALL_EN "waterfall"
+#define STR_FT8_GPS_EN "GPS"
+#define STR_FT8_CQ_EN "CQ"
+#define STR_FT8_REPLY_EN "REPLY"
+#define STR_FT8_STOP_EN "STOP"
+#define STR_FT8_TUNE_EN "TUNE"
+#define STR_FT8_IS_USB_PRESS_TUNE_EN "%s is USB: press TUNE"
+#define STR_FT8_THE_SQUELCH_IS_CLOSED_EN "The squelch is closed: SQL to 0"
+#define STR_FT8_WSPR_IS_RUNNING_CLOSE_EN "WSPR is running: close it first"
+#define STR_FT8_NO_UTC_TIME_THE_EN "No UTC time: the GPS on"
+#define STR_FT8_S_DEC_EN "%ds  dec %d"
+#define STR_FT8_S_DEC_2_EN "%ds  dec -"
+#define STR_CW_PITCH_EN "PITCH"
+#define STR_CW_CLEAR_EN "CLEAR"
+#define STR_CW_AUTO_EN "AUTO"
+#define STR_CW_LOCK_EN "LOCK"
+#define STR_CW_WPM_PITCH_HZ_S_EN "%s WPM    pitch %d Hz    S/N %d dB"
+#define STR_CW_STARTING_THE_DECODER_EN "Starting the decoder"
+#define STR_CW_AUTO_THE_PITCH_FOLLOWS_EN "AUTO: the pitch follows the strongest tone, 200-1400 Hz"
+#define STR_CW_PITCH_LOCKED_TOUCH_A_EN "Pitch locked: touch a signal on the waterfall, or MULTI"
+#define STR_RTTY_SHIFT_EN "SHIFT"
+#define STR_RTTY_BAUD_EN "BAUD"
+#define STR_RTTY_REV_EN "REV"
+#define STR_RTTY_UOS_EN "UOS"
+#define STR_RTTY_CLEAR_EN "CLEAR"
+#define STR_RTTY_ON_EN "ON"
+#define STR_RTTY_OFF_EN "OFF"
+#define STR_RTTY_BD_MARK_HZ_SPACE_EN "%s Bd    mark %d Hz    space %d Hz    %s"
+#define STR_RTTY_SIGNAL_EN "SIGNAL"
+#define STR_RTTY_STARTING_THE_DECODER_EN "Starting the decoder"
+#define STR_RTTY_THE_DECODER_REFUSED_THESE_EN "The decoder refused these tones: move the mark"
+#define STR_RTTY_NO_TONE_PAIR_TOUCH_EN "No tone pair: touch the mark on the waterfall, or MULTI"
+#define STR_RTTY_TONES_HEARD_NO_TEXT_EN "Tones heard. No text? Try REV, another shift or baud"
+#define STR_PSK_MODE_EN "MODE"
+#define STR_PSK_AFC_EN "AFC"
+#define STR_PSK_SQL_EN "SQL"
+#define STR_PSK_CLEAR_EN "CLEAR"
+#define STR_PSK_PSK63_EN "PSK63"
+#define STR_PSK_PSK31_EN "PSK31"
+#define STR_PSK_ON_EN "ON"
+#define STR_PSK_OFF_EN "OFF"
+#define STR_PSK_IMD_DB_EN "IMD %s%d dB"
+#define STR_PSK_HZ_Q_EN "%s   %d.%d Hz   Q %d%%   %s"
+#define STR_PSK_STARTING_THE_DECODER_EN "Starting the decoder"
+#define STR_PSK_THE_DECODER_REFUSED_THIS_EN "The decoder refused this carrier: touch the signal"
+#define STR_PSK_NO_PSK_HEARD_HERE_EN "No PSK heard here: touch the signal on the waterfall, or MULTI"
+#define STR_PSK_RECEIVING_TEXT_GARBLED_TRY_EN "Receiving. Text garbled? Try %s"
+#define STR_APRS_IN_OUT_THE_RADAR_EN "IN / OUT: the RADAR's range"
+#define STR_APRS_APRS_144_390_MHZ_EN "APRS: 144.390 MHz FM is not available"
+#define STR_APRS_APRS_144_390_MHZ_2_EN "APRS: 144.390 MHz FM"
+#define STR_APRS_LIST_EN "LIST"
+#define STR_APRS_RADAR_EN "RADAR"
+#define STR_APRS_NO_GPS_POSITION_NO_EN "No GPS position: no radar"
+#define STR_APRS_IN_EN "IN"
+#define STR_APRS_OUT_EN "OUT"
+#define STR_APRS_TUNE_EN "TUNE"
+#define STR_APRS_DIRECT_EN "direct"
+#define STR_APRS_AUDIO_LOST_EN ", audio lost %lu"
+#define STR_APRS_APRS_IS_FM_ON_EN "APRS is FM on 144.390: press TUNE"
+#define STR_APRS_STATIONS_FRAMES_NO_GPS_EN "%d stations, %lu frames; no GPS fix: no distances%s"
+#define STR_APRS_STATIONS_FRAMES_EN "%d stations, %lu frames%s"
+#define STR_WSPR_WSPR_CAN_T_TUNE_EN "WSPR: can't tune there"
+#define STR_WSPR_WSPR_MHZ_USB_EN "WSPR: %lu.%04lu MHz USB"
+#define STR_WSPR_WSPR_EN "WSPR"
+#define STR_WSPR_MARS_EN "MARS"
+#define STR_WSPR_MARSCHAT_EN "MarsChat"
+#define STR_WSPR_NOT_ENOUGH_MEMORY_FOR_EN "Not enough memory for the waterfall"
+#define STR_WSPR_TUNE_EN "TUNE"
+#define STR_WSPR_LAST_MARSCHAT_IN_S_EN "; last %d + %d MarsChat in %lu.%lu s"
+#define STR_WSPR_LAST_IN_S_EN "; last %d in %lu.%lu s"
+#define STR_WSPR_FT8_IN_BACKGROUND_GIVING_EN "FT8 in background giving way..."
+#define STR_WSPR_FT8_IS_RUNNING_CLOSE_EN "FT8 is running: close it first"
+#define STR_WSPR_WSPR_IS_USB_PRESS_EN "WSPR is USB: press TUNE"
+#define STR_WSPR_THE_SQUELCH_IS_CLOSED_EN "The squelch is closed: SQL to 0"
+#define STR_WSPR_NO_UTC_TIME_THE_EN "No UTC time: the GPS on"
+#define STR_WSPR_NEXT_SLOT_IN_S_EN "Next slot in %d s%s"
+#define STR_WSPR_DECODING_EN "Decoding %02lu:%02lu%s"
+#define STR_WSPR_OF_120_S_EN "%02lu:%02lu: %lu of 120 s%s"
+#define STR_WSPR_MISSED_EN ", %lu missed"
+#define STR_WSPR_IN_SLOTS_EN "in %d slots"
+#define STR_WSPR_MHZ_DT_S_EN "%s %s: %lu.%06lu MHz, dt %c%d.%d s, %s"
+#define STR_WSPR_EVEN_EN " even"
+#define STR_WSPR_ODD_EN " odd"
+#define STR_WSPR_HEARS_DB_EN ", hears %+d dB"
+#define STR_WSPR_HZ_FRAME_LOST_EN "#%u%s, %d Hz: %u frame%s, %u lost%s%s"
+#define STR_WSPR_MORE_TO_COME_EN ", more to come"
+#define STR_WSPR_NO_MARSCHAT_HEARD_YET_EN "No MarsChat heard yet"
+#define STR_WSPR_ENCRYPTED_NOT_SHOWN_EN "(encrypted: not shown)"
+#define STR_WSPR_CYR_EN "[CYR] "
+#define STR_BBS_HEARD_EN "HEARD"
+#define STR_BBS_CONNECTS_EN "CONNECTS"
+#define STR_BBS_MAIL_EN "MAIL"
+#define STR_BBS_READ_EN "READ"
+#define STR_BBS_BACK_EN "BACK"
+#define STR_BBS_BBS_PICK_A_MESSAGE_EN "BBS: pick a message first"
+#define STR_BBS_BBS_PICK_A_MESSAGE_2_EN "BBS: pick a message in MAIL first"
+#define STR_BBS_BBS_NOT_DELETED_THE_EN "BBS: not deleted (the card is behind): again in a moment"
+#define STR_BBS_BBS_MESSAGE_DELETED_EN "BBS: message %u deleted"
+#define STR_BBS_BBS_TX_LOCKED_BENCH_EN "BBS: TX locked (bench check first)"
+#define STR_BBS_ROWS_OPEN_IN_THE_EN "Rows open in the MAIL view"
+#define STR_BBS_BBS_OFF_EN "BBS OFF"
+#define STR_BBS_TX_LOCKED_BENCH_CHECK_EN "TX locked (bench check first)"
+#define STR_BBS_VIEW_EN "VIEW"
+#define STR_BBS_DEL_EN "DEL"
+#define STR_BBS_SSID_EN "SSID"
+#define STR_BBS_NOTHING_HEARD_YET_EN "Nothing heard yet"
+#define STR_BBS_THE_MONITOR_IS_OFF_EN "The monitor is off: MON"
+#define STR_BBS_NO_CONNECT_REQUESTS_TO_EN "No connect requests to %s yet"
+#define STR_BBS_SET_MY_CALL_FIRST_EN "Set My Call first (SET > My Station)"
+#define STR_BBS_X_EN "%s  x%u  %s"
+#define STR_BBS_WOULD_HAVE_ANSWERED_EN "would have answered"
+#define STR_BBS_BAND_LOCKED_WOULD_NOT_EN "band locked: would not answer"
+#define STR_BBS_NO_MAIL_EN "No mail"
+#define STR_BBS_NEW_EN "NEW "
+#define STR_BBS_FROM_TO_EN "#%u  from %s  to %s"
+#define STR_BBS_NO_SUBJECT_EN "(no subject)"
+#define STR_BBS_READING_THE_CARD_EN "reading the card"
+#define STR_BBS_NO_CARD_KEPT_IN_EN "no card: kept in RAM only"
+#define STR_BBS_CARD_ERROR_EN "card error %d"
+#define STR_BBS_MESSAGES_EN "%d messages; %s"
+#define STR_BBS_FRAMES_HEARD_CONNECT_REQUE_EN "%lu frames heard, %lu connect requests%s"
+#define STR_BBS_MONITOR_OFF_EN "; monitor off"
+#define STR_BBS_READ_2_EN "READ #%u"
+#define STR_BBS_MON_ON_EN "MON ON"
+#define STR_BBS_MON_OFF_EN "MON OFF"
+#define STR_BBS_NO_CALL_EN "No call"
+#define STR_BBS_BAD_CALL_EN "Bad call"
+#define STR_BBS_MY_CALL_IS_NOT_EN "My Call is not an AX.25 call (1-6 letters, digits)"
+#define STR_BBS_SURE_EN "SURE?"
+#define STR_HOME_TEST_NO_CODE_PICKED_EN "TEST: no code picked"
+#define STR_HOME_TEST_STILL_SENDING_EN "TEST: still sending"
+#define STR_HOME_DTMF_GOES_OUT_IN_EN "DTMF goes out in the clear: anyone listening can copy and replay it.\nNot for locks, garage doors, alarms or anything that must be safe."
+#define STR_HOME_TEST_EN "TEST"
+#define STR_HOME_RELOAD_EN "RELOAD"
+#define STR_HOME_OFF_EN "OFF"
+#define STR_HOME_ON_LOCKED_TO_GO_EN "ON: LOCKED, %lu:%02lu to go"
+#define STR_HOME_ON_NOT_ON_MHZ_EN "ON: not on %lu.%03lu MHz"
+#define STR_HOME_ON_LISTENING_FOR_PIN_EN "ON: listening for *PIN CODE #"
+#define STR_HOME_LAST_EN "Last: %s"
+#define STR_HOME_LAST_NOTHING_YET_EN "Last: nothing yet"
+#define STR_HOME_ON_EN "ON"
+#define STR_HOME_HEARD_WRONG_PINS_EN "Heard: %s    wrong PINs: %d"
+#define STR_HOME_HEARD_EN "Heard: %s"
+#define STR_DMM_HI_NO_READING_TO_EN "HI: no reading to start from"
+#define STR_DMM_LO_NO_READING_TO_EN "LO: no reading to start from"
+#define STR_DMM_MIN_MAX_AVG_RESET_EN "MIN / MAX / AVG reset"
+#define STR_DMM_ALARM_SET_HI_OR_EN "ALARM: set HI or LO first"
+#define STR_DMM_HI_LIMIT_OFF_EN "HI limit off"
+#define STR_DMM_LO_LIMIT_OFF_EN "LO limit off"
+#define STR_DMM_THE_LAST_2_MINUTES_EN "the last 2 minutes: no readings yet"
+#define STR_DMM_HOLD_EN "HOLD"
+#define STR_DMM_RESET_EN "RESET"
+#define STR_DMM_LOG_EN "LOG"
+#define STR_DMM_ALARM_EN "ALARM"
+#define STR_DMM_HI_EN "HI"
+#define STR_DMM_LO_EN "LO"
+#define STR_DMM_STARTING_EN "Starting ..."
+#define STR_DMM_NO_ANSWER_FROM_THE_EN "No answer from the bridge yet"
+#define STR_DMM_NO_METER_EN "NO METER"
+#define STR_DMM_BRIDGE_EN "Bridge: %s"
+#define STR_DMM_HOLD_2_EN "HOLD   "
+#define STR_DMM_METER_EN "meter"
+#define STR_DMM_SET_WLAN_SET_EN "%s: SET > WLAN Set"
+#define STR_DMM_WI_FI_NOT_CONNECTED_EN "Wi-Fi not connected"
+#define STR_DMM_STALE_S_EN "%s:%u: STALE, %lu s%s%s"
+#define STR_DMM_ASKING_EN "asking ..."
+#define STR_DMM_OK_EN "%s:%u: OK%s%s%s"
+#define STR_DMM_LAST_EN " (last: "
+#define STR_DMM_MIN_MAX_AVG_EN "MIN --   MAX --   AVG --"
+#define STR_DMM_MIN_MAX_AVG_N_EN "MIN %s   MAX %s   AVG %s   n %lu"
+#define STR_DMM_ALARM_HI_LO_EN "ALARM %s   %sHI %s%s   %sLO %s%s%s"
+#define STR_DMM_ON_EN "ON"
+#define STR_DMM_OFF_EN "OFF"
+#define STR_DMM_OFF_2_EN "off"
+#define STR_DMM_HIGH_EN "   HIGH"
+#define STR_DMM_LOW_EN "   LOW"
+#define STR_DMM_LOG_STOPPED_EN "LOG stopped: %s"
+#define STR_DMM_WAITING_EN " (+ waiting)"
+#define STR_DMM_LOG_OFF_EN "LOG OFF"
+#define STR_WORLD_FT8_EN "FT8"
+#define STR_WORLD_FT4_EN "FT4"
+#define STR_WORLD_WSPR_EN "WSPR"
+#define STR_WORLD_APRS_EN "APRS"
+#define STR_WORLD_DV_EN "DV"
+#define STR_WORLD_UTC_EN "UTC"
+#define STR_WORLD_HOTSPOT_EN "HOTSPOT"
+#define STR_WORLD_NOW_EN "now"
+#define STR_WORLD_OFF_EN "off"
+#define STR_WORLD_NO_CALL_SIGN_EN "no call sign"
+#define STR_WORLD_NO_REFLECTOR_EN "no reflector"
+#define STR_WORLD_NO_WI_FI_EN "no Wi-Fi"
+#define STR_WORLD_LINKING_EN "linking"
+#define STR_WORLD_NOT_FOUND_EN "not found"
+#define STR_WORLD_LINKED_EN "linked"
+#define STR_WORLD_WAITING_EN "waiting"
+#define STR_WORLD_LOCAL_EN "Local %s"
+#define STR_WORLD_GPS_EN "%s GPS"
+#define STR_WORLD_SET_EN "%.4s set"
+#define STR_WORLD_NO_GRID_EN "no grid"
+#define STR_WORLD_SUN_EN "Sun %+d° %s"
+#define STR_WORLD_SUN_2_EN "Sun: %s"
+#define STR_WORLD_NO_TIME_EN "no time"
+#define STR_WORLD_DX_1H_KM_EN "DX 1h %lu km"
+#define STR_WORLD_DX_1H_EN "DX 1h -"
+#define STR_WORLD_DX_1H_NO_GRID_EN "DX 1h: no grid"
+#define STR_WORLD_DV_2_EN "DV:"
+#define STR_WORLD_DV_NONE_HEARD_HOLLOW_EN "DV: none heard  (hollow dots: placed by prefix)"
+#define STR_WORLD_NO_UTC_YET_DAY_EN "No UTC yet: day and night need the GPS's time"
+#define STR_DIG_NOT_ENOUGH_MEMORY_FOR_EN "Not enough memory for the waterfall"
+#define STR_DIG_PSK_THE_RADIO_IN_EN "PSK: the radio in USB or LSB"
+#define STR_DIG_RTTY_THE_RADIO_IN_EN "RTTY: the radio in RTTY, USB or LSB"
+#define STR_DIG_CW_THE_RADIO_IN_EN "CW: the radio in CW or SSB"
+#define STR_DIG_THE_SQUELCH_IS_CLOSED_EN "The squelch is closed: no audio to decode (SQL to 0)"
+#define STR_HELL_READ_A_REAL_FELD_EN "Read a real Feld Hell recording on the PC; not yet on the air. TX locked"
+#define STR_HELL_MODE_EN "MODE"
+#define STR_HELL_AUTO_EN "AUTO"
+#define STR_HELL_SLIP_EN "SLIP"
+#define STR_HELL_CONTRAST_EN "CONTRAST"
+#define STR_HELL_CLEAR_EN "CLEAR"
+#define STR_HELL_FSK_EN "FSK"
+#define STR_HELL_FSK_R_EN "FSK-R"
+#define STR_HELL_FELD_EN "FELD"
+#define STR_HELL_ON_EN "ON"
+#define STR_HELL_OFF_EN "OFF"
+#define STR_HELL_FELD_HELL_TONE_HZ_EN "Feld Hell   tone %d Hz   %s   clock %s"
+#define STR_HELL_SIGNAL_EN "SIGNAL"
+#define STR_HELL_NO_SIGNAL_EN "no signal"
+#define STR_HELL_FM_HELL_FSK_INK_EN "FM Hell (FSK)   ink %d, blank %d Hz   %s   clock %s"
+#define STR_HELL_HELL_THE_RADIO_IN_EN "HELL: the radio in USB or LSB"
+#define STR_HELL_THE_SQUELCH_IS_CLOSED_EN "The squelch is closed: no audio to decode (SQL to 0)"
+#define STR_HELL_STARTING_THE_RECEIVER_EN "Starting the receiver"
+#define STR_HELL_THE_RECEIVER_REFUSED_THE_EN "The receiver refused the tone"
+#define STR_HELL_AUTO_IS_FOLLOWING_THE_EN "AUTO is following the text (lost %lu)"
+#define STR_HELL_SIGNAL_AUTO_STANDS_THE_EN "Signal: AUTO stands the letters up after a few seconds of text"
+#define STR_HELL_SIGNAL_SLIP_UNTIL_THE_EN "Signal: SLIP until the letters stand upright, or AUTO"
+#define STR_HELL_LISTENING_TOUCH_THE_SIGNAL_EN "Listening: touch the signal on the waterfall, or MULTI"
+#define STR_SSTV_WAITING_EN "WAITING"
+#define STR_SSTV_RECEIVING_EN "RECEIVING"
+#define STR_SSTV_DONE_EN "DONE"
+#define STR_SSTV_LOST_EN "LOST"
+#define STR_SSTV_SAVED_FILE_EN "SAVED FILE"
+#define STR_SSTV_SSTV_NO_CARD_EN "SSTV: no card"
+#define STR_SSTV_SSTV_NOTHING_TO_SAVE_EN "SSTV: nothing to save"
+#define STR_SSTV_SSTV_SAVED_ALREADY_EN "SSTV: saved already"
+#define STR_SSTV_SSTV_A_PICTURE_IS_EN "SSTV: a picture is coming in"
+#define STR_SSTV_SSTV_NO_PICTURES_SAVED_EN "SSTV: no pictures saved yet"
+#define STR_SSTV_SSTV_READING_THE_CARD_EN "SSTV: reading the card"
+#define STR_SSTV_VIEW_THE_SAVED_PICTURES_EN "VIEW: the saved pictures"
+#define STR_SSTV_MARTIN_SCOTTIE_ROBOT_36_EN "Martin, Scottie, Robot 36/72, PD; not yet checked on a real signal. TX locked (bench check first)"
+#define STR_SSTV_SAVE_EN "SAVE"
+#define STR_SSTV_AUTO_SAVE_EN "AUTO SAVE"
+#define STR_SSTV_CLEAR_EN "CLEAR"
+#define STR_SSTV_VIEW_EN "VIEW"
+#define STR_SSTV_TX_LOCKED_BENCH_FIRST_EN "TX locked\n(bench first)"
+#define STR_SSTV_SSTV_THE_RADIO_IN_EN "SSTV: the radio in USB, LSB or FM"
+#define STR_SSTV_THE_SQUELCH_IS_CLOSED_EN "The squelch is closed: no audio to decode (SQL to 0)"
+#define STR_SSTV_STARTING_EN "STARTING"
+#define STR_SSTV_VIS_NONE_YET_EN "VIS: none yet"
+#define STR_SSTV_LINE_OF_LOST_EN "Line %d of %d, %d lost"
+#define STR_SSTV_LINE_OF_EN "Line %d of %d"
+#define STR_SSTV_AUDIO_DB_EN "Audio %d dB"
+#define STR_SSTV_NOT_SAVED_EN "not saved"
+#define STR_SSTV_SAVING_EN "Saving..."
+#define STR_SSTV_READING_EN "Reading..."
+#define STR_SSTV_ON_EN "ON"
+#define STR_SSTV_OFF_EN "OFF"
+#define STR_SSTV_LIVE_EN "LIVE"
+#define STR_SSTV_THE_PICTURE_IS_NOT_EN "The picture is not saved: VIEW again to drop it"
+#define STR_SSTV_SAVED_PICTURE_OF_MULTI_EN "Saved picture %d of %d: MULTI or a touch, the next; VIEW, back"
+#define STR_SSTV_STARTING_THE_DECODER_EN "Starting the decoder"
+#define STR_SSTV_RECEIVING_ABOUT_S_LEFT_EN "Receiving: about %d s left"
+#define STR_SSTV_THE_SIGNAL_S_SYNC_EN "The signal's sync was lost: listening for the next VIS"
+#define STR_SSTV_PICTURE_DONE_LISTENING_FOR_EN "Picture done: listening for the next VIS"
+#define STR_SSTV_LISTENING_FOR_A_VIS_EN "Listening for a VIS: Martin, Scottie, Robot 36/72, PD"
+#define STR_NAVTEX_KINDS_EN "KINDS"
+#define STR_NAVTEX_STATIONS_EN "STATIONS"
+#define STR_NAVTEX_ALL_EN "ALL"
+#define STR_NAVTEX_TUNE_EN "TUNE"
+#define STR_NAVTEX_MSGS_EN "MSGS"
+#define STR_NAVTEX_FILTER_EN "FILTER"
+#define STR_NAVTEX_AUTO_SAVE_EN "AUTO SAVE"
+#define STR_NAVTEX_CLEAR_EN "CLEAR"
+#define STR_NAVTEX_SD_EN "SD"
+#define STR_NAVTEX_ALL_HIDDEN_BY_FILTER_EN "All hidden by FILTER"
+#define STR_NAVTEX_NO_MESSAGES_YET_EN "No messages yet"
+#define STR_NAVTEX_A_MESSAGE_SHOWS_HERE_EN "A message shows here once its header ZCZC B1B2B3B4 came in whole."
+#define STR_NAVTEX_KHZ_LOST_EN "%02d:%02d  %lu.%lu kHz  %d lost%s%s%s"
+#define STR_NAVTEX_CUT_SHORT_EN "  CUT SHORT"
+#define STR_NAVTEX_HIDING_KIND_AND_STATION_EN "Hiding %d kind%s and %d station%s. A B D L (green) and serial 00 are never hidden."
+#define STR_NAVTEX_NOTHING_HIDDEN_A_B_EN "Nothing hidden. A B D L (green) and serial 00 are never hidden."
+#define STR_NAVTEX_ON_EN "ON"
+#define STR_NAVTEX_OFF_EN "OFF"
+#define STR_NAVTEX_SAVE_EN "SAVE"
+#define STR_NAVTEX_NAVTEX_CENTRE_HZ_AFC_EN "NAVTEX  centre %d Hz  %s%s  AFC %+d Hz"
+#define STR_NAVTEX_PHASED_EN "PHASED"
+#define STR_NAVTEX_HUNTING_EN "hunting"
+#define STR_NAVTEX_REV_EN " REV"
+#define STR_NAVTEX_NAVTEX_THE_RADIO_IN_EN "NAVTEX: the radio in USB (TUNE)"
+#define STR_NAVTEX_THE_SQUELCH_IS_CLOSED_EN "The squelch is closed: no audio to decode (SQL to 0)"
+#define STR_NAVTEX_STARTING_THE_DECODER_EN "Starting the decoder"
+#define STR_NAVTEX_THE_DECODER_REFUSED_THIS_EN "The decoder refused this centre: touch the waterfall"
+#define STR_NAVTEX_OF_MESSAGES_SHOWN_HIDDEN_EN "%d of %d messages shown: %d hidden by FILTER"
+#define STR_NAVTEX_RECEIVING_A_MESSAGE_EN "Receiving a message"
+#define STR_NAVTEX_IN_STEP_WAITING_FOR_EN "In step: waiting for ZCZC"
+#define STR_NAVTEX_HUNTING_FOR_PHASING_STATIO_EN "Hunting for phasing: stations send on a schedule"
+#define STR_SAT_SAT_EN "SAT"
+#define STR_SAT_AOS_EN "AOS"
+#define STR_SAT_MAX_EN "MAX"
+#define STR_SAT_IN_EN "IN"
+#define STR_SAT_TRACK_EN "TRACK"
+#define STR_SAT_NOW_EN "now"
+#define STR_SAT_NO_SD_CARD_EN "No SD card"
+#define STR_SAT_NOT_ENOUGH_MEMORY_CLOSE_EN "Not enough memory: close the page, try again"
+#define STR_SAT_NO_UTC_YET_PASSES_EN "No UTC yet: passes need the GPS's time"
+#define STR_SAT_NO_GPS_FIX_AND_EN "No GPS fix and no grid in SET > My Station"
+#define STR_SAT_UP_EN "UP"
+#define STR_SAT_AOS_LOS_EN "AOS %s %d°  LOS %s %d°"
+#define STR_SAT_NO_PASS_IN_THE_EN "No pass in the next 24 hours"
+#define STR_SAT_AZ_EL_EN "Az %d.%d°  El %s%d.%d°"
+#define STR_SAT_KM_KM_S_EN "%d km   %s%d.%02d km/s"
+#define STR_SAT_RX_EN "RX %s %s"
+#define STR_SAT_DOWN_DOPPLER_HZ_EN "down %s  Doppler %+d Hz"
+#define STR_SAT_TRACK_RECEIVER_SET_TO_EN "TRACK: receiver set to %s"
+#define STR_SAT_PLACE_FROM_THE_GRID_EN "Place from the grid (no GPS fix): times approximate"
+#define STR_SAT_SEARCHING_OF_EN "Searching %d of %d"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -2539,6 +3213,343 @@ static const char *const lang_key_names[STR_N] = {
     "CALL_LASTED",
     "CALL_AGO_2",
     "CALL_SIGNAL",
+    "FT8_FT4_CAN_T_TUNE",
+    "FT8_FT8_CAN_T_TUNE",
+    "FT8_MHZ_USB",
+    "FT8_FT4",
+    "FT8_FT8",
+    "FT8_FT4_RECEIVE_ONLY",
+    "FT8_FT4_7_5_S",
+    "FT8_FT8_PICK_A_CALL",
+    "FT8_FT8_IS_OFF_THE",
+    "FT8_FT8_NO_DECODE_THERE",
+    "FT8_FT8_TX_AT_HZ",
+    "FT8_NOT_ENOUGH_MEMORY_FOR",
+    "FT8_WATERFALL",
+    "FT8_GPS",
+    "FT8_CQ",
+    "FT8_REPLY",
+    "FT8_STOP",
+    "FT8_TUNE",
+    "FT8_IS_USB_PRESS_TUNE",
+    "FT8_THE_SQUELCH_IS_CLOSED",
+    "FT8_WSPR_IS_RUNNING_CLOSE",
+    "FT8_NO_UTC_TIME_THE",
+    "FT8_S_DEC",
+    "FT8_S_DEC_2",
+    "CW_PITCH",
+    "CW_CLEAR",
+    "CW_AUTO",
+    "CW_LOCK",
+    "CW_WPM_PITCH_HZ_S",
+    "CW_STARTING_THE_DECODER",
+    "CW_AUTO_THE_PITCH_FOLLOWS",
+    "CW_PITCH_LOCKED_TOUCH_A",
+    "RTTY_SHIFT",
+    "RTTY_BAUD",
+    "RTTY_REV",
+    "RTTY_UOS",
+    "RTTY_CLEAR",
+    "RTTY_ON",
+    "RTTY_OFF",
+    "RTTY_BD_MARK_HZ_SPACE",
+    "RTTY_SIGNAL",
+    "RTTY_STARTING_THE_DECODER",
+    "RTTY_THE_DECODER_REFUSED_THESE",
+    "RTTY_NO_TONE_PAIR_TOUCH",
+    "RTTY_TONES_HEARD_NO_TEXT",
+    "PSK_MODE",
+    "PSK_AFC",
+    "PSK_SQL",
+    "PSK_CLEAR",
+    "PSK_PSK63",
+    "PSK_PSK31",
+    "PSK_ON",
+    "PSK_OFF",
+    "PSK_IMD_DB",
+    "PSK_HZ_Q",
+    "PSK_STARTING_THE_DECODER",
+    "PSK_THE_DECODER_REFUSED_THIS",
+    "PSK_NO_PSK_HEARD_HERE",
+    "PSK_RECEIVING_TEXT_GARBLED_TRY",
+    "APRS_IN_OUT_THE_RADAR",
+    "APRS_APRS_144_390_MHZ",
+    "APRS_APRS_144_390_MHZ_2",
+    "APRS_LIST",
+    "APRS_RADAR",
+    "APRS_NO_GPS_POSITION_NO",
+    "APRS_IN",
+    "APRS_OUT",
+    "APRS_TUNE",
+    "APRS_DIRECT",
+    "APRS_AUDIO_LOST",
+    "APRS_APRS_IS_FM_ON",
+    "APRS_STATIONS_FRAMES_NO_GPS",
+    "APRS_STATIONS_FRAMES",
+    "WSPR_WSPR_CAN_T_TUNE",
+    "WSPR_WSPR_MHZ_USB",
+    "WSPR_WSPR",
+    "WSPR_MARS",
+    "WSPR_MARSCHAT",
+    "WSPR_NOT_ENOUGH_MEMORY_FOR",
+    "WSPR_TUNE",
+    "WSPR_LAST_MARSCHAT_IN_S",
+    "WSPR_LAST_IN_S",
+    "WSPR_FT8_IN_BACKGROUND_GIVING",
+    "WSPR_FT8_IS_RUNNING_CLOSE",
+    "WSPR_WSPR_IS_USB_PRESS",
+    "WSPR_THE_SQUELCH_IS_CLOSED",
+    "WSPR_NO_UTC_TIME_THE",
+    "WSPR_NEXT_SLOT_IN_S",
+    "WSPR_DECODING",
+    "WSPR_OF_120_S",
+    "WSPR_MISSED",
+    "WSPR_IN_SLOTS",
+    "WSPR_MHZ_DT_S",
+    "WSPR_EVEN",
+    "WSPR_ODD",
+    "WSPR_HEARS_DB",
+    "WSPR_HZ_FRAME_LOST",
+    "WSPR_MORE_TO_COME",
+    "WSPR_NO_MARSCHAT_HEARD_YET",
+    "WSPR_ENCRYPTED_NOT_SHOWN",
+    "WSPR_CYR",
+    "BBS_HEARD",
+    "BBS_CONNECTS",
+    "BBS_MAIL",
+    "BBS_READ",
+    "BBS_BACK",
+    "BBS_BBS_PICK_A_MESSAGE",
+    "BBS_BBS_PICK_A_MESSAGE_2",
+    "BBS_BBS_NOT_DELETED_THE",
+    "BBS_BBS_MESSAGE_DELETED",
+    "BBS_BBS_TX_LOCKED_BENCH",
+    "BBS_ROWS_OPEN_IN_THE",
+    "BBS_BBS_OFF",
+    "BBS_TX_LOCKED_BENCH_CHECK",
+    "BBS_VIEW",
+    "BBS_DEL",
+    "BBS_SSID",
+    "BBS_NOTHING_HEARD_YET",
+    "BBS_THE_MONITOR_IS_OFF",
+    "BBS_NO_CONNECT_REQUESTS_TO",
+    "BBS_SET_MY_CALL_FIRST",
+    "BBS_X",
+    "BBS_WOULD_HAVE_ANSWERED",
+    "BBS_BAND_LOCKED_WOULD_NOT",
+    "BBS_NO_MAIL",
+    "BBS_NEW",
+    "BBS_FROM_TO",
+    "BBS_NO_SUBJECT",
+    "BBS_READING_THE_CARD",
+    "BBS_NO_CARD_KEPT_IN",
+    "BBS_CARD_ERROR",
+    "BBS_MESSAGES",
+    "BBS_FRAMES_HEARD_CONNECT_REQUE",
+    "BBS_MONITOR_OFF",
+    "BBS_READ_2",
+    "BBS_MON_ON",
+    "BBS_MON_OFF",
+    "BBS_NO_CALL",
+    "BBS_BAD_CALL",
+    "BBS_MY_CALL_IS_NOT",
+    "BBS_SURE",
+    "HOME_TEST_NO_CODE_PICKED",
+    "HOME_TEST_STILL_SENDING",
+    "HOME_DTMF_GOES_OUT_IN",
+    "HOME_TEST",
+    "HOME_RELOAD",
+    "HOME_OFF",
+    "HOME_ON_LOCKED_TO_GO",
+    "HOME_ON_NOT_ON_MHZ",
+    "HOME_ON_LISTENING_FOR_PIN",
+    "HOME_LAST",
+    "HOME_LAST_NOTHING_YET",
+    "HOME_ON",
+    "HOME_HEARD_WRONG_PINS",
+    "HOME_HEARD",
+    "DMM_HI_NO_READING_TO",
+    "DMM_LO_NO_READING_TO",
+    "DMM_MIN_MAX_AVG_RESET",
+    "DMM_ALARM_SET_HI_OR",
+    "DMM_HI_LIMIT_OFF",
+    "DMM_LO_LIMIT_OFF",
+    "DMM_THE_LAST_2_MINUTES",
+    "DMM_HOLD",
+    "DMM_RESET",
+    "DMM_LOG",
+    "DMM_ALARM",
+    "DMM_HI",
+    "DMM_LO",
+    "DMM_STARTING",
+    "DMM_NO_ANSWER_FROM_THE",
+    "DMM_NO_METER",
+    "DMM_BRIDGE",
+    "DMM_HOLD_2",
+    "DMM_METER",
+    "DMM_SET_WLAN_SET",
+    "DMM_WI_FI_NOT_CONNECTED",
+    "DMM_STALE_S",
+    "DMM_ASKING",
+    "DMM_OK",
+    "DMM_LAST",
+    "DMM_MIN_MAX_AVG",
+    "DMM_MIN_MAX_AVG_N",
+    "DMM_ALARM_HI_LO",
+    "DMM_ON",
+    "DMM_OFF",
+    "DMM_OFF_2",
+    "DMM_HIGH",
+    "DMM_LOW",
+    "DMM_LOG_STOPPED",
+    "DMM_WAITING",
+    "DMM_LOG_OFF",
+    "WORLD_FT8",
+    "WORLD_FT4",
+    "WORLD_WSPR",
+    "WORLD_APRS",
+    "WORLD_DV",
+    "WORLD_UTC",
+    "WORLD_HOTSPOT",
+    "WORLD_NOW",
+    "WORLD_OFF",
+    "WORLD_NO_CALL_SIGN",
+    "WORLD_NO_REFLECTOR",
+    "WORLD_NO_WI_FI",
+    "WORLD_LINKING",
+    "WORLD_NOT_FOUND",
+    "WORLD_LINKED",
+    "WORLD_WAITING",
+    "WORLD_LOCAL",
+    "WORLD_GPS",
+    "WORLD_SET",
+    "WORLD_NO_GRID",
+    "WORLD_SUN",
+    "WORLD_SUN_2",
+    "WORLD_NO_TIME",
+    "WORLD_DX_1H_KM",
+    "WORLD_DX_1H",
+    "WORLD_DX_1H_NO_GRID",
+    "WORLD_DV_2",
+    "WORLD_DV_NONE_HEARD_HOLLOW",
+    "WORLD_NO_UTC_YET_DAY",
+    "DIG_NOT_ENOUGH_MEMORY_FOR",
+    "DIG_PSK_THE_RADIO_IN",
+    "DIG_RTTY_THE_RADIO_IN",
+    "DIG_CW_THE_RADIO_IN",
+    "DIG_THE_SQUELCH_IS_CLOSED",
+    "HELL_READ_A_REAL_FELD",
+    "HELL_MODE",
+    "HELL_AUTO",
+    "HELL_SLIP",
+    "HELL_CONTRAST",
+    "HELL_CLEAR",
+    "HELL_FSK",
+    "HELL_FSK_R",
+    "HELL_FELD",
+    "HELL_ON",
+    "HELL_OFF",
+    "HELL_FELD_HELL_TONE_HZ",
+    "HELL_SIGNAL",
+    "HELL_NO_SIGNAL",
+    "HELL_FM_HELL_FSK_INK",
+    "HELL_HELL_THE_RADIO_IN",
+    "HELL_THE_SQUELCH_IS_CLOSED",
+    "HELL_STARTING_THE_RECEIVER",
+    "HELL_THE_RECEIVER_REFUSED_THE",
+    "HELL_AUTO_IS_FOLLOWING_THE",
+    "HELL_SIGNAL_AUTO_STANDS_THE",
+    "HELL_SIGNAL_SLIP_UNTIL_THE",
+    "HELL_LISTENING_TOUCH_THE_SIGNAL",
+    "SSTV_WAITING",
+    "SSTV_RECEIVING",
+    "SSTV_DONE",
+    "SSTV_LOST",
+    "SSTV_SAVED_FILE",
+    "SSTV_SSTV_NO_CARD",
+    "SSTV_SSTV_NOTHING_TO_SAVE",
+    "SSTV_SSTV_SAVED_ALREADY",
+    "SSTV_SSTV_A_PICTURE_IS",
+    "SSTV_SSTV_NO_PICTURES_SAVED",
+    "SSTV_SSTV_READING_THE_CARD",
+    "SSTV_VIEW_THE_SAVED_PICTURES",
+    "SSTV_MARTIN_SCOTTIE_ROBOT_36",
+    "SSTV_SAVE",
+    "SSTV_AUTO_SAVE",
+    "SSTV_CLEAR",
+    "SSTV_VIEW",
+    "SSTV_TX_LOCKED_BENCH_FIRST",
+    "SSTV_SSTV_THE_RADIO_IN",
+    "SSTV_THE_SQUELCH_IS_CLOSED",
+    "SSTV_STARTING",
+    "SSTV_VIS_NONE_YET",
+    "SSTV_LINE_OF_LOST",
+    "SSTV_LINE_OF",
+    "SSTV_AUDIO_DB",
+    "SSTV_NOT_SAVED",
+    "SSTV_SAVING",
+    "SSTV_READING",
+    "SSTV_ON",
+    "SSTV_OFF",
+    "SSTV_LIVE",
+    "SSTV_THE_PICTURE_IS_NOT",
+    "SSTV_SAVED_PICTURE_OF_MULTI",
+    "SSTV_STARTING_THE_DECODER",
+    "SSTV_RECEIVING_ABOUT_S_LEFT",
+    "SSTV_THE_SIGNAL_S_SYNC",
+    "SSTV_PICTURE_DONE_LISTENING_FOR",
+    "SSTV_LISTENING_FOR_A_VIS",
+    "NAVTEX_KINDS",
+    "NAVTEX_STATIONS",
+    "NAVTEX_ALL",
+    "NAVTEX_TUNE",
+    "NAVTEX_MSGS",
+    "NAVTEX_FILTER",
+    "NAVTEX_AUTO_SAVE",
+    "NAVTEX_CLEAR",
+    "NAVTEX_SD",
+    "NAVTEX_ALL_HIDDEN_BY_FILTER",
+    "NAVTEX_NO_MESSAGES_YET",
+    "NAVTEX_A_MESSAGE_SHOWS_HERE",
+    "NAVTEX_KHZ_LOST",
+    "NAVTEX_CUT_SHORT",
+    "NAVTEX_HIDING_KIND_AND_STATION",
+    "NAVTEX_NOTHING_HIDDEN_A_B",
+    "NAVTEX_ON",
+    "NAVTEX_OFF",
+    "NAVTEX_SAVE",
+    "NAVTEX_NAVTEX_CENTRE_HZ_AFC",
+    "NAVTEX_PHASED",
+    "NAVTEX_HUNTING",
+    "NAVTEX_REV",
+    "NAVTEX_NAVTEX_THE_RADIO_IN",
+    "NAVTEX_THE_SQUELCH_IS_CLOSED",
+    "NAVTEX_STARTING_THE_DECODER",
+    "NAVTEX_THE_DECODER_REFUSED_THIS",
+    "NAVTEX_OF_MESSAGES_SHOWN_HIDDEN",
+    "NAVTEX_RECEIVING_A_MESSAGE",
+    "NAVTEX_IN_STEP_WAITING_FOR",
+    "NAVTEX_HUNTING_FOR_PHASING_STATIO",
+    "SAT_SAT",
+    "SAT_AOS",
+    "SAT_MAX",
+    "SAT_IN",
+    "SAT_TRACK",
+    "SAT_NOW",
+    "SAT_NO_SD_CARD",
+    "SAT_NOT_ENOUGH_MEMORY_CLOSE",
+    "SAT_NO_UTC_YET_PASSES",
+    "SAT_NO_GPS_FIX_AND",
+    "SAT_UP",
+    "SAT_AOS_LOS",
+    "SAT_NO_PASS_IN_THE",
+    "SAT_AZ_EL",
+    "SAT_KM_KM_S",
+    "SAT_RX",
+    "SAT_DOWN_DOPPLER_HZ",
+    "SAT_TRACK_RECEIVER_SET_TO",
+    "SAT_PLACE_FROM_THE_GRID",
+    "SAT_SEARCHING_OF",
 };
 #endif
 

@@ -9,6 +9,7 @@
 #include "popup.h"
 #include "radio.h"
 #include "theme.h"
+#include "lang.h"
 
 #define WF_MS     100                   /* a row this often */
 #define INFO_Y    54                    /* under @top: the info line, */
@@ -75,7 +76,7 @@ void dig_page_build(struct dig_page *p, lv_obj_t *root, int top, void (*exit)(vo
         lv_canvas_set_buffer(p->wf, wf_px, DIG_UI_WF_W, DIG_UI_WF_H, LV_COLOR_FORMAT_RGB565);
     } else {                            /* the place kept, for the markers and a touch */
         p->wf = ui_box(root, 0, 0, DIG_UI_WF_W, DIG_UI_WF_H);
-        lv_obj_center(ui_text(p->wf, &ui_font_semi_12, UI_RED, "Not enough memory for the waterfall"));
+        lv_obj_center(ui_text(p->wf, &ui_font_semi_12, UI_RED, tr(STR_DIG_NOT_ENOUGH_MEMORY_FOR)));
     }
     lv_obj_set_pos(p->wf, DIG_UI_WF_X, top + 2);
     lv_obj_add_flag(p->wf, LV_OBJ_FLAG_CLICKABLE);
@@ -253,9 +254,9 @@ const char *dig_page_radio_problem(int page)
     if (page == DIG_PAGE_PSK ? m != RADIO_USB && m != RADIO_LSB
         : page == DIG_PAGE_RTTY ? m != RADIO_RTTY && m != RADIO_USB && m != RADIO_LSB
         : m != RADIO_CW && m != RADIO_CWR && m != RADIO_USB && m != RADIO_LSB)
-        return page == DIG_PAGE_PSK ? "PSK: the radio in USB or LSB"
-             : page == DIG_PAGE_RTTY ? "RTTY: the radio in RTTY, USB or LSB" : "CW: the radio in CW or SSB";
+        return page == DIG_PAGE_PSK ? tr(STR_DIG_PSK_THE_RADIO_IN)
+             : page == DIG_PAGE_RTTY ? tr(STR_DIG_RTTY_THE_RADIO_IN) : tr(STR_DIG_CW_THE_RADIO_IN);
     if (!radio.squelch_open)
-        return "The squelch is closed: no audio to decode (SQL to 0)";
+        return tr(STR_DIG_THE_SQUELCH_IS_CLOSED);
     return 0;
 }
