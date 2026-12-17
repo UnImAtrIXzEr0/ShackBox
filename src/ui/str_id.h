@@ -135,6 +135,7 @@ enum str_id {
     STR_MENU_INSTANT_REPLAY,
     STR_MENU_CI_V_USB,
     STR_MENU_CI_V_ADDRESS,
+    STR_MENU_USB_AUDIO,
     STR_MENU_SOFT,
     STR_MENU_SHARP,
     STR_MENU_FPGA,
@@ -371,7 +372,9 @@ enum str_id {
     STR_CONN_CI_V_OFF,
     STR_CONN_CI_V_ON,
     STR_CONN_USB_AUDIO_MOD,
-    STR_CONN_NOT_YET_NO_USB,
+    STR_CONN_USB_AUDIO_OFF,
+    STR_CONN_USB_AUDIO_ON,
+    STR_CONN_USB_AUDIO_NO_ROOM,
     STR_CONN_PHONES_LEVEL,
     STR_CONN_NOT_YET,
     STR_CONN_EXTERNAL_KEYPAD,
@@ -1571,6 +1574,7 @@ enum str_id {
 #define STR_MENU_INSTANT_REPLAY_EN "Instant Replay"
 #define STR_MENU_CI_V_USB_EN "CI-V USB"
 #define STR_MENU_CI_V_ADDRESS_EN "CI-V Address"
+#define STR_MENU_USB_AUDIO_EN "USB Audio"
 #define STR_MENU_SOFT_EN "SOFT"
 #define STR_MENU_SHARP_EN "SHARP"
 #define STR_MENU_FPGA_EN "FPGA"
@@ -1807,7 +1811,9 @@ enum str_id {
 #define STR_CONN_CI_V_OFF_EN "OFF (SET > Function > CI-V USB)"
 #define STR_CONN_CI_V_ON_EN "USB, address %02Xh"
 #define STR_CONN_USB_AUDIO_MOD_EN "USB Audio/MOD"
-#define STR_CONN_NOT_YET_NO_USB_EN "not yet: no USB audio"
+#define STR_CONN_USB_AUDIO_OFF_EN "OFF (SET > Function > USB Audio)"
+#define STR_CONN_USB_AUDIO_ON_EN "receive audio to the PC, 16 kHz"
+#define STR_CONN_USB_AUDIO_NO_ROOM_EN "OFF: not enough memory"
 #define STR_CONN_PHONES_LEVEL_EN "Phones Level"
 #define STR_CONN_NOT_YET_EN "not yet"
 #define STR_CONN_EXTERNAL_KEYPAD_EN "External Keypad"
@@ -3007,6 +3013,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_INSTANT_REPLAY",
     "MENU_CI_V_USB",
     "MENU_CI_V_ADDRESS",
+    "MENU_USB_AUDIO",
     "MENU_SOFT",
     "MENU_SHARP",
     "MENU_FPGA",
@@ -3243,7 +3250,9 @@ static const char *const lang_key_names[STR_N] = {
     "CONN_CI_V_OFF",
     "CONN_CI_V_ON",
     "CONN_USB_AUDIO_MOD",
-    "CONN_NOT_YET_NO_USB",
+    "CONN_USB_AUDIO_OFF",
+    "CONN_USB_AUDIO_ON",
+    "CONN_USB_AUDIO_NO_ROOM",
     "CONN_PHONES_LEVEL",
     "CONN_NOT_YET",
     "CONN_EXTERNAL_KEYPAD",

@@ -1,6 +1,7 @@
 /* The CONNECTORS page: see conn_ui.h */
 #include <stdint.h>
 #include "civ_usb.h"
+#include "usb_audio.h"
 #include "conn.h"
 #include "conn_ui.h"
 #include "lib.h"
@@ -16,7 +17,6 @@
 
 /* stock's other settings, and why they are not here */
 static const uint16_t not_yet[][2] = {
-    { STR_CONN_USB_AUDIO_MOD, STR_CONN_NOT_YET_NO_USB },
     { STR_CONN_PHONES_LEVEL, STR_CONN_NOT_YET },
     { STR_CONN_EXTERNAL_KEYPAD, STR_CONN_NOT_YET },
 };
@@ -76,6 +76,14 @@ void conn_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         else
             lv_snprintf(t, sizeof t, "%s", tr(STR_CONN_CI_V_OFF));
         row(y, tr(STR_CONN_CI_V), UI_DIM, t);
+        y += ROW_H;
+    }
+    {                                   /* USB audio (usb_audio.h), as it is now */
+        struct usb_audio_info u;
+
+        usb_audio_get(&u);
+        row(y, tr(STR_CONN_USB_AUDIO_MOD), UI_DIM,
+            u.on ? tr(STR_CONN_USB_AUDIO_ON) : u.refused ? tr(STR_CONN_USB_AUDIO_NO_ROOM) : tr(STR_CONN_USB_AUDIO_OFF));
         y += ROW_H;
     }
     for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += ROW_H)
