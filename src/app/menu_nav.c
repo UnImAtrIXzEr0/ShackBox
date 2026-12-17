@@ -1,4 +1,7 @@
 /* The MENU pages and the way back from each: see menu_nav.h */
+#include "dials.h"
+#include "input.h"
+#include "keys.h"
 #include "menu_nav.h"
 
 const char *const menu_set_groups[MENU_SET_N] = {
@@ -134,4 +137,9 @@ const char *menu_nav_name(enum page p)
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";
+}
+
+int menu_nav_radios(int type, int id)
+{
+    return (type == INPUT_DIAL && id == DIAL_AF) || (type == INPUT_KEY && id == KEY_AF_PUSH);
 }

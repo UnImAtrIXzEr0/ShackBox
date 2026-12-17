@@ -1296,8 +1296,8 @@ const char *menu_ui_page(void)
 
 int menu_ui_input(const struct input_event *e)
 {
-    if (pg.at == P_NONE)
-        return 0;
+    if (pg.at == P_NONE || menu_nav_radios(e->type, e->id))
+        return 0;                       /* the AF knob: the radio's, on every page */
     /* a popup over the page (the FUNCTION key's, My Station's entry):
      * EXIT closes it first, the page stays */
     if (ui_popup_is_open() && e->type == INPUT_KEY && e->id == KEY_EXIT) {
@@ -1376,7 +1376,7 @@ int menu_ui_input(const struct input_event *e)
         return 1;
     }
     if (e->type == INPUT_DIAL)
-        return 1;                       /* the other knobs: nothing under a page */
+        return 1;                       /* PBT, MULTI elsewhere: nothing under a page */
     if (e->type != INPUT_KEY)
         return 0;
     if (!e->value)
