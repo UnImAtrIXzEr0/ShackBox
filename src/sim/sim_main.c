@@ -433,6 +433,34 @@ int sim_command(char *line)
         sim_set_position((int32_t)(atof(argv[1]) * 1e6), (int32_t)(atof(argv[2]) * 1e6));
         return 0;
     }
+    if (same_text(argv[0], "busy") && argc >= 2) {  /* busy 155100000 ...: the squelch open there only; busy all */
+        uint32_t hz[8];
+        int n = 0;
+
+        if (same_text(argv[1], "all")) {
+            sim_busy(-1, hz);
+            return 0;
+        }
+        for (int i = 1; i < argc && n < 8; i++)
+            if (!same_text(argv[i], "none"))
+                hz[n++] = (uint32_t)atol(argv[i]);
+        sim_busy(n, hz);
+        return 0;
+    }
+    if (same_text(argv[0], "dvcall") && (argc == 2 || argc >= 3)) {  /* dvcall SRC DST [group] [crypt]; dvcall off */
+        int group = 0, crypt = 0;
+
+        if (argc == 2) {
+            sim_dvcall(0, 0, 0, 0, 0);
+            return 0;
+        }
+        for (int i = 3; i < argc; i++) {
+            group |= same_text(argv[i], "group");
+            crypt |= same_text(argv[i], "crypt");
+        }
+        sim_dvcall(1, (uint32_t)atol(argv[1]), (uint32_t)atol(argv[2]), group, crypt);
+        return 0;
+    }
     if (same_text(argv[0], "fox") && (argc == 3 || argc == 2)) {     /* fox 41.716 -72.722, or fox off */
         if (argc == 3)
             sim_fox(1, atof(argv[1]), atof(argv[2]));

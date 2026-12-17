@@ -177,6 +177,28 @@ uint32_t radio_rx_hz(uint32_t hz)
     return radio.rit_on ? (uint32_t)((int32_t)hz + radio.rit) : hz;
 }
 
+/* the squelch: open everywhere (n_busy -1), or on these only */
+static uint32_t busy_hz[8];
+static int n_busy = -1;
+
+static int squelch_at(uint32_t hz)
+{
+    if (n_busy < 0)
+        return 1;
+    for (int i = 0; i < n_busy; i++)
+        if (busy_hz[i] == hz)
+            return 1;
+    return 0;
+}
+
+void sim_busy(int n, const uint32_t *hz)
+{
+    n_busy = n < 0 ? -1 : n > 8 ? 8 : n;
+    for (int i = 0; i < n_busy; i++)
+        busy_hz[i] = hz[i];
+    radio.squelch_open = squelch_at(radio.hz);
+}
+
 int radio_set(uint32_t shown, int mode)
 {
     uint32_t hz = radio_rx_hz(shown);
@@ -189,7 +211,7 @@ int radio_set(uint32_t shown, int mode)
     radio.filter = filter_of(mode);
     radio.agc = agc_of(mode);
     radio.rx = 1;
-    radio.squelch_open = 1;
+    radio.squelch_open = squelch_at(shown);
     radio.hz = shown;
     if (radio.scope_khz > radio_scope_max_khz())
         radio_scope_span(radio_scope_max_khz());
@@ -743,9 +765,27 @@ int call_rx_post(int type, const uint8_t *p, int n)
     return 0;
 }
 
+static struct call sim_call;
+
+void sim_dvcall(int on, uint32_t src, uint32_t dst, int group, int crypt)
+{
+    sim_call = (struct call){ 0 };
+    if (!on)
+        return;
+    sim_call.active = 1;
+    sim_call.mode = CALL_P25;
+    sim_call.have_ids = 1;
+    sim_call.src = src;
+    sim_call.dst = dst;
+    sim_call.flags = (group ? CALL_GROUP : 0) | (crypt ? CALL_CRYPT : 0);
+}
+
 uint32_t call_rx_get(struct call *out)
 {
-    *out = (struct call){ 0 };
+    *out = sim_call;
+    if (sim_call.active)                /* going on now, on a digital channel with its squelch open */
+        out->active = RADIO_MODE_DV(radio.mode) && radio.squelch_open,
+        out->start_ms = out->last_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
     return 1;
 }
 

@@ -1,0 +1,62 @@
+# SCAN > SCANNER (docs/SCANNER.md): sim/card/IC-705/SCANNER.CSV (made-up
+# channels, one bad line) read and scanned; a signal held and logged; a
+# P25 call with its IDs; one the decoder flags encrypted, skipped; a group
+# turned off; a channel locked out; the chip on the main screen. The
+# squelch opens only where "busy" says. Receive only.
+#
+#   src/build/sim/shackbox-sim sim/scripts/scanner.txt
+
+busy none
+utc 2026-12-16 14:46:55
+ui key SCAN
+wait 300
+shot scanner_01_scan_page.png
+# SCANNER: the list read, the scan begins
+ui touch 200 244
+wait 600
+shot scanner_02_scanning.png
+# a signal on Fire Tac 2: received, then the resume delay, then logged
+busy 155200000
+wait 2500
+shot scanner_03_receiving.png
+busy none
+wait 3000
+# a P25 call to talkgroup 100 on Police North
+busy 460100000
+dvcall 1234567 100 group
+wait 1500
+wait 2500
+shot scanner_04_p25_ids.png
+busy none
+dvcall off
+wait 3000
+# an encrypted call on Police South: said, skipped, not decoded
+busy 460200000
+dvcall 7654321 200 group crypt
+wait 1500
+wait 2500
+shot scanner_05_encrypted.png
+busy none
+dvcall off
+wait 3000
+# POLICE off, then a lockout of the channel being received
+ui touch 95 148
+busy 162550000
+wait 3000
+ui touch 239 250
+wait 300
+busy none
+wait 500
+shot scanner_06_group_off_lockout.png
+# leave the page: it goes on, the chip on the main screen
+ui key EXIT
+wait 300
+ui key EXIT
+wait 1000
+shot scanner_07_main_chip.png
+# any key stops it
+ui key MENU
+wait 300
+ui key EXIT
+wait 300
+shot scanner_08_stopped.png
