@@ -402,6 +402,25 @@ static int free_count_unknown(void)
     return write_back();
 }
 
+/*
+ * FAT32: the FSInfo free count set to "unknown" after a call that is done
+ * (its entry written), no error returned if that cannot be. The count is
+ * a hint: the FAT is the truth, and the count may be wrong (a card taken
+ * out between a write and its FSInfo update, a system that never updates
+ * it), so whoever uses it must check it is in range and may count the
+ * FAT instead; a disk check sets it right. The call has done what it was
+ * asked; a failed write is kept in the cache, to be written with the next.
+ */
+static void free_count_hint(void)
+{
+    if (v.fsinfo_lba && !read_sector(v.fsinfo_lba) &&
+        le32(sec) == 0x41615252u && le32(sec + 484) == 0x61417272u) {
+        put32(sec + 488, 0xFFFFFFFFu);  /* free count: unknown */
+        dirty = 1;
+    }
+    write_back();
+}
+
 static uint32_t eoc(void)
 {
     return v.fat32 ? 0x0FFFFFFFu : 0xFFFFu;
@@ -810,12 +829,9 @@ int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, 
         }
         goto fail;                      /* the file as it was */
     }
-    if (grew && v.fsinfo_lba && !(r = read_sector(v.fsinfo_lba)) &&
-        le32(sec) == 0x41615252u && le32(sec + 484) == 0x61417272u) {
-        put32(sec + 488, 0xFFFFFFFFu);  /* free count: unknown */
-        dirty = 1;
-    }
-    return write_back();
+    if (grew)
+        free_count_hint();
+    return 0;
 
 fail:
     if (grew) {                         /* the clusters added: back */
@@ -938,12 +954,8 @@ int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint
     if ((r = write_back()))
         goto fail;
     *cluster = c;
-    if (v.fsinfo_lba && !(r = read_sector(v.fsinfo_lba)) &&
-        le32(sec) == 0x41615252u && le32(sec + 484) == 0x61417272u) {
-        put32(sec + 488, 0xFFFFFFFFu);  /* free count: unknown */
-        dirty = 1;
-    }
-    return write_back();
+    free_count_hint();
+    return 0;
 
 fail:
     cache_valid = 0;

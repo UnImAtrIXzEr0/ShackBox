@@ -921,6 +921,46 @@ static void test_append_error(const char *file, const char *mkfs, int kbytes)
     CHECK(hit >= 2);                    /* as the file is followed, and as a new cluster is linked */
 }
 
+/* FAT32: the write of the FSInfo sector (its free count set to unknown)
+ * fails as a directory is made or a file appended to: done all the same,
+ * 0. The free count is a hint that no one may take as true without
+ * checking it; the directory, its entry written, is there (before,
+ * fat_mkdir said it had failed, and fat_append that the data had not been
+ * added, though both were done). The FSInfo sector stays to be written
+ * with the next write-back, as any. */
+static void test_fsinfo_error(const char *file, const char *mkfs, int kbytes)
+{
+    uint32_t c, d, size;
+
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(v.fsinfo_lba);
+    host_card_fail_write(v.fsinfo_lba, 1);
+    CHECK_EQ(fat_mkdir(0, "NEWDIR", DATE, 0, &d), 0);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    CHECK_EQ(fat_find_in(0, "NEWDIR", 1, &c, &size), 0);
+    CHECK_EQ(c, d);
+
+    fill(3000, 5);
+    CHECK_EQ(fat_write(0, "LOG.TXT", data, 1000, DATE, 0), 0);
+    host_card_fail_write(v.fsinfo_lba, 1);
+    CHECK_EQ(fat_append(0, "LOG.TXT", data + 1000, 2000, DATE, 0), 0);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    CHECK(holds("LOG.TXT", 3000));
+    CHECK_EQ(fat_write(d, "IN.TXT", data, 1000, DATE, 0), 0);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_find_in(0, "NEWDIR", 1, &c, &size), 0);
+    CHECK_EQ(c, d);
+    CHECK(holds_in(d, "IN.TXT", 1000));
+    CHECK(holds("LOG.TXT", 3000));
+}
+
 int main(void)
 {
     test_volume("card16.img", "mkfs.vfat -C -F 16", 32768, "FAT16");
@@ -940,5 +980,6 @@ int main(void)
     test_entry_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_append_error("card16.img", "mkfs.vfat -C -F 16", 32768);
     test_append_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_fsinfo_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);   /* FAT16 has none */
     return check_done("test_fat");
 }
