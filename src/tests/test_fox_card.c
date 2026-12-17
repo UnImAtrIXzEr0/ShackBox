@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include "rtos.h"
 #include "../fs/fat.c"
+#include "../fs/sd_paths.c"
 #include "../app/recfile.c"
 #include "../app/maiden.c"
 #include "../app/fox_log.c"
@@ -314,6 +315,31 @@ int main(void)
     }
     CHECK_EQ(host_heap_used, used0);
     CHECK_EQ(host_heap_full, 0);
+
+    /* \SHACKBOX\LOGS\FOX made (sd_paths.h): the next track goes there, its
+     * number after the highest in either folder (FOX0042 in \IC-705\FOX) */
+    {
+        uint32_t home, logs, fox, d, cl, size;
+
+        CHECK_EQ(fat_find_in(0, SDP_OLD_HOME, 1, &ic705_dir, &size), 0);    /* the card back */
+        CHECK_EQ(fat_mkdir(0, SDP_NEW_HOME, 0x5B87, 0, &home), 0);
+        CHECK_EQ(fat_mkdir(home, SDP_D_LOGS, 0x5B87, 0, &logs), 0);
+        CHECK_EQ(fat_mkdir(logs, SDP_D_FOX, 0x5B87, 0, &fox), 0);
+        dir = 0;                                    /* looked up again, as after a start */
+        m = fox_mem_take(&why);
+        CHECK(m != 0);
+        reading(m, 6, 1, 200000);
+        fox_card_poll(210000);
+        CHECK_EQ(fat_find_in(fox, "FOX0043.CSV", 0, &cl, &size), 0);
+        CHECK(size > 0);
+        CHECK_EQ(fat_find_in(ic705_dir, FOX_DIR, 1, &d, &size), 0);
+        CHECK_EQ(fat_find_in(d, "FOX0043.CSV", 0, &cl, &size), E_NOFILE);
+        fox_card_status(&m->out, &st);
+        CHECK_STR(st.name, "FOX0043.CSV");
+        fox_mem_give(m);
+        fox_card_poll(210001);
+        CHECK_EQ(host_heap_used, used0);
+    }
 
     return check_done("test_fox_card");
 }

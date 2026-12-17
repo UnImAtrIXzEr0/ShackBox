@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include "host.h"
 #include "../fs/fat.c"
+#include "../fs/sd_paths.c"
 #include "fat_fail.h"
 #include "../app/dtmf.c"
 

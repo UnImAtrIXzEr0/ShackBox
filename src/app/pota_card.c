@@ -10,6 +10,7 @@
 #include "page_mem.h"
 #include "pota_card.h"
 #include "remote.h"
+#include "sd_paths.h"
 
 #define RETRY pdMS_TO_TICKS(10000)      /* a card that failed: tried again after this */
 
@@ -40,7 +41,7 @@ static uint32_t seq = 1;
 static char note_text[64];
 
 /* the remote task's own */
-static uint32_t dir, dir_of;            /* \IC-705\POTA's cluster, for this ic705_dir */
+static uint32_t dir, dir_of;            /* where new files go (SDP_POTA), for this ic705_dir */
 static TickType_t failed_at;
 static int failed;
 /* the references of a day's activation files: index k is A<date><'A'+k> */
@@ -241,10 +242,12 @@ static uint16_t fat_time(uint32_t t)
     return (uint16_t)((t / 10000) << 11 | (t / 100 % 100) << 5 | t % 100 / 2);
 }
 
-/* \IC-705\POTA, made if need be (@date, @time for a new one): 0 or an E_ code */
+/* the folder new files go to (SDP_POTA: \SHACKBOX\LOGS\POTA, else
+ * \IC-705\POTA), made if need be (@date, @time for a new one); @date 0:
+ * only a POTA folder looked for, in either place. 0 or an E_ code */
 static int open_dir(uint32_t date, uint32_t time)
 {
-    uint32_t size;
+    uint32_t d;
     int r;
 
     if (!ic705_dir && card_open())
@@ -255,28 +258,41 @@ static int open_dir(uint32_t date, uint32_t time)
         return 0;
     dir = 0;
     refs_date = 0;                      /* another card, maybe */
-    if (fat_find_in(ic705_dir, POTA_DIR, 1, &dir, &size)) {
-        if (!date)
-            return E_NOFILE;
-        if ((r = fat_mkdir(ic705_dir, POTA_DIR, fat_date(date), fat_time(time), &dir))) {
-            dir = 0;
-            return r;
-        }
+    if (!date) {
+        r = sdp_new_dir(SDP_POTA, &d);
+        return r == E_NOFILE ? sdp_old_dir(SDP_POTA, &d) : r;
+    }
+    if ((r = sdp_write_dir(SDP_POTA, fat_date(date), fat_time(time), &dir))) {
+        dir = 0;
+        return r;
     }
     dir_of = ic705_dir;
     return 0;
+}
+
+/* file @name's folder into *@in: where it is (0: \SHACKBOX's, else an
+ * older card's \IC-705\POTA, so a day's log is not split), else where new
+ * files go (E_NOFILE); or the card's E_ code. After open_dir with a date. */
+static int where(const char *name, uint32_t *in)
+{
+    uint32_t cluster, size;
+    int r = sdp_find(SDP_POTA, name, in, &cluster, &size);
+
+    if (r == E_NOFILE)
+        *in = dir;
+    return r;
 }
 
 /* file @name of the POTA folder into a block from the heap (to free), at
  * most @max bytes read: its length into *@n; 0 none (*@why: POTA_SPOTS_*) */
 static char *read_file(const char *name, uint32_t max, uint32_t *n, int *why)
 {
-    uint32_t cluster, size, room;
+    uint32_t in, cluster, size, room;
     char *b;
 
     *n = 0;
     *why = POTA_SPOTS_NOFILE;
-    if (fat_find_in(dir, name, 0, &cluster, &size))
+    if (sdp_find(SDP_POTA, name, &in, &cluster, &size))  /* \SHACKBOX's, else \IC-705's */
         return 0;
     if (size > max) {
         LOGW("%s: %lu bytes, the first %lu read", name, (unsigned long)size, (unsigned long)max);
@@ -342,8 +358,8 @@ static int ref_index(uint32_t date, const char *ref)
 /* contact @q into its file: 0 or an E_ code */
 static int write_one(const struct pota_qso *q, const char *my_call)
 {
-    char name[16], rec[POTA_ADIF_REC_MAX];
-    uint32_t cluster, size;
+    char name[16], rec[POTA_ADIF_REC_MAX], at[32], path[48];
+    uint32_t in, d;
     int k = -1, n, r;
 
     if ((r = open_dir(q->date, q->time)))
@@ -352,18 +368,22 @@ static int write_one(const struct pota_qso *q, const char *my_call)
         return E_DIRFULL;
     if (pota_file_name(name, sizeof name, q->date, k))
         return E_UNUSABLE;
-    if (fat_find_in(dir, name, 0, &cluster, &size)) {
+    if ((r = where(name, &in)) == E_NOFILE) {
         n = pota_adif_header(rec, sizeof rec);
-        if (n > 0 && (r = fat_append(dir, name, (const uint8_t *)rec, n, fat_date(q->date), fat_time(q->time))))
+        if (n > 0 && (r = fat_append(in, name, (const uint8_t *)rec, n, fat_date(q->date), fat_time(q->time))))
             return r;
+    } else if (r) {
+        return r;
     }
     n = pota_adif_record(rec, sizeof rec, q, my_call);
     if (n < 0)
         return E_UNUSABLE;
-    if ((r = fat_append(dir, name, (const uint8_t *)rec, n, fat_date(q->date), fat_time(q->time))))
+    if ((r = fat_append(in, name, (const uint8_t *)rec, n, fat_date(q->date), fat_time(q->time))))
         return r;
     LOGI("%s: %s logged", name, q->call);
-    note("%s logged to " POTA_CARD_DIR_TEXT "\\%s", q->call, name);
+    sdp_path(SDP_POTA, !sdp_new_dir(SDP_POTA, &d) && d == in ? SDP_AT_NEW : SDP_AT_OLD, at, sizeof at);
+    format(path, sizeof path, "%s\\%s", at, name);
+    note("%s logged to %s", q->call, path);
     return 0;
 }
 
@@ -410,9 +430,13 @@ static int flush_queue(void)
             return 0;
         n = pota_queue_line(line, sizeof line, &s);
         if (n > 0) {
+            uint32_t in;
+
             if ((r = open_dir(s.date, s.time)))
                 return r;
-            if ((r = fat_append(dir, POTA_QUEUE_FILE, (const uint8_t *)line, n, fat_date(s.date),
+            if ((r = where(POTA_QUEUE_FILE, &in)) && r != E_NOFILE)
+                return r;
+            if ((r = fat_append(in, POTA_QUEUE_FILE, (const uint8_t *)line, n, fat_date(s.date),
                                 fat_time(s.time))))
                 return r;
             note("Self-spot queued in %s; Wi-Fi sending not built%s", POTA_QUEUE_FILE, "");

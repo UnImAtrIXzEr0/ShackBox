@@ -3,7 +3,8 @@
 ShackBox reads and writes CHIRP's generic CSV file on the SD card, so a
 channel list made in CHIRP (or any spreadsheet that writes CHIRP's columns)
 is copied to the card and imported, and the radio's channels can be taken
-back to CHIRP. The file is `\IC-705\CHIRP.CSV`.
+back to CHIRP. The file is `\SHACKBOX\CONFIG\CHIRP.CSV`
+(on a card from before, `\IC-705\CHIRP.CSV`: the radio moves it there once, at the first start, and leaves the old one as `CHIRP.OLD`; `docs/SD_LAYOUT.md`).
 
 CHIRP itself does not support the IC-705 (its new-model request #8431 is
 blocked), so this goes through CHIRP's generic CSV file: in CHIRP, File >
@@ -17,7 +18,7 @@ itself (the simulator and the host tests only).
 
 MENU > MEMORY has a CHIRP key. It opens a panel over the page:
 
-- **IMPORT** reads `\IC-705\CHIRP.CSV` and changes nothing yet. The panel
+- **IMPORT** reads `\SHACKBOX\CONFIG\CHIRP.CSV` and changes nothing yet. The panel
   says how many rows there were, how many channels would be written and
   which (`1-12, 100`), how many of those hold a channel now (they are
   replaced), the first rows skipped and why (`line 15 mode "Auto"`), and
@@ -25,7 +26,7 @@ MENU > MEMORY has a CHIRP key. It opens a panel over the page:
   writes them; CANCEL leaves every channel as it was. Only the channels the
   file names are written: the others stay. The channels go to
   `MEMORY.CSV` a few seconds later, as any change on the page does.
-- **EXPORT** writes every channel to `\IC-705\CHIRP.CSV`. If the file is
+- **EXPORT** writes every channel to `\SHACKBOX\CONFIG\CHIRP.CSV`. If the file is
   there already, it asks first (REPLACE or CANCEL).
 - BACK, or EXIT, closes the panel; a staged import is let go.
 

@@ -124,7 +124,7 @@ tests/test_autoid.c.
 | Page | How it opens | Return key | EXIT | Rows/keys not there yet |
 |---|---|---|---|---|
 | MEMORY | MENU 1 > MEMORY | right column | MENU 1 | tone/offset (not built) |
-| MEMORY > CHIRP | MEMORY's CHIRP key: a panel over the page (IMPORT / EXPORT / BACK; IMPORT confirms before it writes, EXPORT asks before it replaces `\IC-705\CHIRP.CSV`; docs/CHIRP.md) | BACK, CANCEL or OK on the panel | MENU 1 (a staged import is let go) | stock IC-705 memory CSV (columns unknown) |
+| MEMORY > CHIRP | MEMORY's CHIRP key: a panel over the page (IMPORT / EXPORT / BACK; IMPORT confirms before it writes, EXPORT asks before it replaces `\SHACKBOX\CONFIG\CHIRP.CSV`; docs/CHIRP.md) | BACK, CANCEL or OK on the panel | MENU 1 (a staged import is let go) | stock IC-705 memory CSV (columns unknown) |
 | SCAN | MENU 1 > SCAN; SCAN key | right column | MENU 1 (a scan runs on the radio's screen; any key stops it) | |
 | SCAN > SCANNER | SCAN's SCANNER key; SCAN while the scanner runs (receive only: groups, priority, hold, lockout, the heard log; docs/SCANNER.md) | right column | MENU 1 (the scanner runs on; its chip or any key stops it) | trunking (phase 2) |
 | MPAD | MENU 1 > MPAD; MPAD key | right column | MENU 1 | |

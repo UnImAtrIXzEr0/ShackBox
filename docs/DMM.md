@@ -15,7 +15,8 @@ The feature only receives. Nothing goes out on the air.
    point. At home, both can join the house Wi-Fi.
 2. **The bridge**, or `tools/dmm_fakebridge.py` on a PC for a try without
    a meter (see below).
-3. Optionally **`\IC-705\DMM.TXT`** on the card, if the bridge is not at its
+3. Optionally **`\SHACKBOX\CONFIG\DMM.TXT`** on the card (an older card's
+   `\IC-705\DMM.TXT` is moved there at the first start), if the bridge is not at its
    own access point's default address:
 
    ```
@@ -42,7 +43,7 @@ MENU (page 2) > DIGITAL > **DMM**.
  192.168.4.1:7060: OK                              [ ALARM ]
  MIN 12.01 V   MAX 12.40 V   AVG 12.20 V   n 812   [HI][LO ]
  ALARM ON   HI 13.80 V   LO 11.50 V
- LOG ON  \IC-705\DMM\20261216.CSV  120 rows
+ LOG ON  \SHACKBOX\LOGS\DMM\20261216.CSV  120 rows
  +-------------------------------------------+     [return ]
  | trend of the last 2 minutes                |
  +-------------------------------------------+
@@ -71,10 +72,12 @@ MENU (page 2) > DIGITAL > **DMM**.
 **LOG** writes a row a second of the latest reading (only fresh meter
 readings, not "no meter" or stale ones) to the card:
 
-`\IC-705\DMM\yyyymmdd.CSV`, the UTC date from the GPS. The card's file
+`\SHACKBOX\LOGS\DMM\yyyymmdd.CSV`, the UTC date from the GPS. The card's file
 system takes 8.3 names only, so the file is named by the date alone in the
-`DMM` folder (for example `\IC-705\DMM\20261216.CSV`). Without GPS time the
-rows go to `\IC-705\DMM\NOTIME.CSV`, with the `utc` column empty.
+`DMM` folder (for example `\SHACKBOX\LOGS\DMM\20261216.CSV`). Without GPS time the
+rows go to `\SHACKBOX\LOGS\DMM\NOTIME.CSV`, with the `utc` column empty.
+An older card's logs stay in `\IC-705\DMM`, where they were; with no
+`\SHACKBOX` (it could not be made) the rows go there as before.
 
 ```
 utc,uptime_s,value,unit,fn,flags,meter
@@ -132,7 +135,7 @@ python3 tools/dmm_fakebridge.py --bad 10 -v    # every 10th answer broken; print
 
 1. Run it on a PC on the same Wi-Fi as the radio (allow TCP port 7060 in
    the PC's firewall).
-2. Put the PC's address in `\IC-705\DMM.TXT` (`HOST=192.168.1.50`).
+2. Put the PC's address in `\SHACKBOX\CONFIG\DMM.TXT` (`HOST=192.168.1.50`).
 3. Join the radio to that Wi-Fi and open MENU > DIGITAL > DMM.
 
 `--mode ramp` with HI 14.00 V and LO 11.00 V rings both alarms in turn.

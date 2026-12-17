@@ -710,6 +710,7 @@ enum str_id {
     STR_PIC_LISTENING_FOR_D_STAR,
     STR_PIC_CLOSE,
     STR_PIC_CALLS_WITH_DATA_GO,
+    STR_DVMEM_RPT_SEE_CARD_MD,
     STR_DVMEM_CAN_T_TUNE,
     STR_DVMEM_R1_DV,
     STR_DVMEM_NEAR_NO_GPS_FIX,
@@ -853,6 +854,7 @@ enum str_id {
     STR_DVM_SYNCS_UNITS_LDUS_LC,
     STR_DVM_FRAMES_LICH_BAD_SACCH,
     STR_DVM_SYNCS_LSFS_STREAM_FRAMES,
+    STR_DTMF_NO_DECODER_KEPT_IN,
     STR_DTMF_DEL,
     STR_DTMF_CLEAR,
     STR_DTMF_OK,
@@ -1076,6 +1078,8 @@ enum str_id {
     STR_BBS_MY_CALL_IS_NOT,
     STR_BBS_SURE,
     STR_BBS_SKIPPED_NOT_KEPT,
+    STR_HOME_READING_FILE,
+    STR_HOME_NO_FILE,
     STR_HOME_TEST_NO_CODE_PICKED,
     STR_HOME_TEST_STILL_SENDING,
     STR_HOME_DTMF_GOES_OUT_IN,
@@ -1090,6 +1094,7 @@ enum str_id {
     STR_HOME_ON,
     STR_HOME_HEARD_WRONG_PINS,
     STR_HOME_HEARD,
+    STR_DMM_LOG_ON,
     STR_DMM_HI_NO_READING_TO,
     STR_DMM_LO_NO_READING_TO,
     STR_DMM_MIN_MAX_AVG_RESET,
@@ -1288,6 +1293,7 @@ enum str_id {
     STR_SAT_TRACK_NO_DOWNLINK,
     STR_SAT_TRACK_WAITING,
     STR_SAT_TRACK_OUT_OF_BAND,
+    STR_POTA_NO_SPOT_FILE,
     STR_POTA_SPOT_GONE,
     STR_POTA_NO_UTC_NOT_LOGGED,
     STR_POTA_MODE_NOT_LOGGED,
@@ -1371,6 +1377,8 @@ enum str_id {
     STR_REPLAY_OFF,
     STR_REPLAY_S_NO_ROOM,
     STR_REPLAY_S,
+    STR_FOX_TRACK_LINES,
+    STR_FOX_RUN_HINT,
     STR_FOX_STILL_WRITING,
     STR_FOX_NOT_ENOUGH_MEMORY,
     STR_FOX_MARK_NO_GPS_FIX,
@@ -2138,6 +2146,7 @@ enum str_id {
 #define STR_PIC_LISTENING_FOR_D_STAR_EN "Listening for D-STAR data"
 #define STR_PIC_CLOSE_EN "CLOSE"
 #define STR_PIC_CALLS_WITH_DATA_GO_EN "Calls with data go to %s (D-STAR mode)"
+#define STR_DVMEM_RPT_SEE_CARD_MD_EN "%s: see docs/card.md for its lines"
 #define STR_DVMEM_CAN_T_TUNE_EN "%s: can't tune"
 #define STR_DVMEM_R1_DV_EN "R1 %s  %s DV"
 #define STR_DVMEM_NEAR_NO_GPS_FIX_EN "NEAR: no GPS fix"
@@ -2281,6 +2290,7 @@ enum str_id {
 #define STR_DVM_SYNCS_UNITS_LDUS_LC_EN "%lu syncs, %lu units, %lu LDUs, %lu LC bad, %lu lost"
 #define STR_DVM_FRAMES_LICH_BAD_SACCH_EN "%lu frames, %lu LICH bad, %lu SACCH, %lu FACCH1, %lu lost"
 #define STR_DVM_SYNCS_LSFS_STREAM_FRAMES_EN "%lu syncs, %lu LSFs, stream frames %lu bad of %lu"
+#define STR_DTMF_NO_DECODER_KEPT_IN_EN "No DTMF decoder for receive. Kept in %s"
 #define STR_DTMF_DEL_EN "DEL"
 #define STR_DTMF_CLEAR_EN "CLEAR"
 #define STR_DTMF_OK_EN "OK"
@@ -2504,6 +2514,8 @@ enum str_id {
 #define STR_BBS_MY_CALL_IS_NOT_EN "My Call is not an AX.25 call (1-6 letters, digits)"
 #define STR_BBS_SURE_EN "SURE?"
 #define STR_BBS_SKIPPED_NOT_KEPT_EN "%s: %u skipped, %u not kept"
+#define STR_HOME_READING_FILE_EN "Reading %s ..."
+#define STR_HOME_NO_FILE_EN "No %s on the card (docs/HOME_AUTOMATION.md)"
 #define STR_HOME_TEST_NO_CODE_PICKED_EN "TEST: no code picked"
 #define STR_HOME_TEST_STILL_SENDING_EN "TEST: still sending"
 #define STR_HOME_DTMF_GOES_OUT_IN_EN "DTMF goes out in the clear: anyone listening can copy and replay it.\nNot for locks, garage doors, alarms or anything that must be safe."
@@ -2518,6 +2530,7 @@ enum str_id {
 #define STR_HOME_ON_EN "ON"
 #define STR_HOME_HEARD_WRONG_PINS_EN "Heard: %s    wrong PINs: %d"
 #define STR_HOME_HEARD_EN "Heard: %s"
+#define STR_DMM_LOG_ON_EN "LOG ON  %s\\%s  %lu rows%s"
 #define STR_DMM_HI_NO_READING_TO_EN "HI: no reading to start from"
 #define STR_DMM_LO_NO_READING_TO_EN "LO: no reading to start from"
 #define STR_DMM_MIN_MAX_AVG_RESET_EN "MIN / MAX / AVG reset"
@@ -2716,6 +2729,7 @@ enum str_id {
 #define STR_SAT_TRACK_NO_DOWNLINK_EN "TRACK: no downlink for it in %s"
 #define STR_SAT_TRACK_WAITING_EN "TRACK: waiting for the pass"
 #define STR_SAT_TRACK_OUT_OF_BAND_EN "TRACK: the downlink is outside the receiver's bands"
+#define STR_POTA_NO_SPOT_FILE_EN "No %s\\%s on the card"
 #define STR_POTA_SPOT_GONE_EN "The spot is gone from the list: touch it again"
 #define STR_POTA_NO_UTC_NOT_LOGGED_EN "No UTC time from the GPS yet: not logged"
 #define STR_POTA_MODE_NOT_LOGGED_EN "This mode is not logged here"
@@ -2799,6 +2813,8 @@ enum str_id {
 #define STR_REPLAY_OFF_EN "OFF"
 #define STR_REPLAY_S_NO_ROOM_EN "%d s: no room"
 #define STR_REPLAY_S_EN "%d s"
+#define STR_FOX_TRACK_LINES_EN "%s\\%s: %u lines%s"
+#define STR_FOX_RUN_HINT_EN "RUN: a reading a second to the map and %s. Receive only."
 #define STR_FOX_STILL_WRITING_EN "FOX: still writing the\nlast track to the card"
 #define STR_FOX_NOT_ENOUGH_MEMORY_EN "FOX: not enough memory"
 #define STR_FOX_MARK_NO_GPS_FIX_EN "MARK: no GPS fix,\nno place to mark from"
@@ -3566,6 +3582,7 @@ static const char *const lang_key_names[STR_N] = {
     "PIC_LISTENING_FOR_D_STAR",
     "PIC_CLOSE",
     "PIC_CALLS_WITH_DATA_GO",
+    "DVMEM_RPT_SEE_CARD_MD",
     "DVMEM_CAN_T_TUNE",
     "DVMEM_R1_DV",
     "DVMEM_NEAR_NO_GPS_FIX",
@@ -3709,6 +3726,7 @@ static const char *const lang_key_names[STR_N] = {
     "DVM_SYNCS_UNITS_LDUS_LC",
     "DVM_FRAMES_LICH_BAD_SACCH",
     "DVM_SYNCS_LSFS_STREAM_FRAMES",
+    "DTMF_NO_DECODER_KEPT_IN",
     "DTMF_DEL",
     "DTMF_CLEAR",
     "DTMF_OK",
@@ -3932,6 +3950,8 @@ static const char *const lang_key_names[STR_N] = {
     "BBS_MY_CALL_IS_NOT",
     "BBS_SURE",
     "BBS_SKIPPED_NOT_KEPT",
+    "HOME_READING_FILE",
+    "HOME_NO_FILE",
     "HOME_TEST_NO_CODE_PICKED",
     "HOME_TEST_STILL_SENDING",
     "HOME_DTMF_GOES_OUT_IN",
@@ -3946,6 +3966,7 @@ static const char *const lang_key_names[STR_N] = {
     "HOME_ON",
     "HOME_HEARD_WRONG_PINS",
     "HOME_HEARD",
+    "DMM_LOG_ON",
     "DMM_HI_NO_READING_TO",
     "DMM_LO_NO_READING_TO",
     "DMM_MIN_MAX_AVG_RESET",
@@ -4144,6 +4165,7 @@ static const char *const lang_key_names[STR_N] = {
     "SAT_TRACK_NO_DOWNLINK",
     "SAT_TRACK_WAITING",
     "SAT_TRACK_OUT_OF_BAND",
+    "POTA_NO_SPOT_FILE",
     "POTA_SPOT_GONE",
     "POTA_NO_UTC_NOT_LOGGED",
     "POTA_MODE_NOT_LOGGED",
@@ -4227,6 +4249,8 @@ static const char *const lang_key_names[STR_N] = {
     "REPLAY_OFF",
     "REPLAY_S_NO_ROOM",
     "REPLAY_S",
+    "FOX_TRACK_LINES",
+    "FOX_RUN_HINT",
     "FOX_STILL_WRITING",
     "FOX_NOT_ENOUGH_MEMORY",
     "FOX_MARK_NO_GPS_FIX",

@@ -503,7 +503,7 @@ static void show_info(void)
 static void show_status(void)
 {
     struct fox_card_status s;
-    char t[128], extra[40] = "";
+    char t[128], extra[40] = "", path[32];
 
     if (!u.m) {
         lv_label_set_text(u.status, u.why == FOX_MEM_WAIT ? tr(STR_FOX_WRITING_THE_LAST) : HEAP_NO_ROOM);
@@ -518,10 +518,10 @@ static void show_status(void)
     else if (s.error)
         lv_snprintf(t, sizeof t, tr(STR_FOX_TRACK_NOT_SAVED),
                     s.error == E_NOCARD ? tr(STR_FOX_NO_SD_CARD) : tr(STR_FOX_CARD_ERROR), extra);
-    else if (s.name[0])
-        lv_snprintf(t, sizeof t, SDP_IN_OLD(FOX_DIR) "\\%s: %u lines%s", s.name, (unsigned)s.written, extra);
-    else if (!u.m->log.running)
-        lv_snprintf(t, sizeof t, "RUN: a reading a second to the map and " SDP_IN_OLD(FOX_DIR) ". Receive only.");
+    else if (s.name[0] && !sdp_path(SDP_FOX, SDP_AT_WRITE, path, sizeof path))
+        lv_snprintf(t, sizeof t, tr(STR_FOX_TRACK_LINES), path, s.name, (unsigned)s.written, extra);
+    else if (!u.m->log.running && !sdp_path(SDP_FOX, SDP_AT_WRITE, path, sizeof path))
+        lv_snprintf(t, sizeof t, tr(STR_FOX_RUN_HINT), path);
     else
         lv_snprintf(t, sizeof t, tr(STR_FOX_LOGGING), extra);
     lv_label_set_text(u.status, t);

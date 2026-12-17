@@ -1,7 +1,7 @@
 # DTMF home automation (MENU > DIGITAL > HOME)
 
 You key DTMF digits on your handheld. The IC-705 hears them on its
-receiver, decodes them and looks the code up in `\IC-705\HOME.CSV` on the
+receiver, decodes them and looks the code up in `\SHACKBOX\CONFIG\HOME.CSV` on the
 SD card. It then tells your home-automation system over Wi-Fi what to do,
 for example to turn on a light.
 
@@ -41,7 +41,8 @@ repeaters, but the rules are yours to check, for your country and band.
    the device or server on your LAN.
 2. **The squelch open on your signal.** The decoder hears what goes to the
    speaker (before the volume knob). FM is the usual mode.
-3. **`\IC-705\HOME.CSV` on the card**, with a `#pin` line (see below).
+3. **`\SHACKBOX\CONFIG\HOME.CSV` on the card**, with a `#pin` line (see below)
+   (on a card from before, `\IC-705\HOME.CSV`: the radio moves it there once, at the first start, and leaves the old one as `HOME.OLD`; `docs/SD_LAYOUT.md`).
 4. **MENU > DIGITAL > HOME**, then **ON**. ON is not kept: after a restart
    the feature is OFF until you turn it on again.
 

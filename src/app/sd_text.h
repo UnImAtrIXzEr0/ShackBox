@@ -19,9 +19,12 @@ uint32_t sd_text_kb_of(uint32_t clusters, uint32_t bytes);
 /* @part of @whole in % (0..100), @whole 0: 0 */
 int sd_text_percent(uint32_t part, uint32_t whole);
 
-/* Open705's files in \IC-705, in the order the page lists them */
+/* Open705's files in \IC-705, in the order the page lists them; those
+ * moved into \SHACKBOX\CONFIG (sd_paths.h) are looked for where
+ * sdp_file_dir says: sd_files_moved[i] is their enum sdp_file, -1 the rest */
 #define SD_FILES 12
 extern const char *const sd_files[SD_FILES];
+extern const signed char sd_files_moved[SD_FILES];
 /* 1 if the page may write @name (8.3, any case): only its own copy of
  * the settings. Nothing else on the card is written, deleted or
  * formatted from it; the speed test writes free clusters, never a file. */

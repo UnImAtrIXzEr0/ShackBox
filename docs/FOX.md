@@ -91,10 +91,11 @@ hundreds.
 
 ## The file
 
-`\IC-705\FOX\FOXnnnn.CSV`, a new number each time the page is opened and
-after CLEAR. The folder is named in one place with the card's
-other names, `FOX_DIR` in `src/fs/sd_paths.h` (`docs/SD_LAYOUT.md`); it
-moves under `\SHACKBOX` in a later change. The lines go to the
+`\SHACKBOX\LOGS\FOX\FOXnnnn.CSV`, a new number each time the page is opened and
+after CLEAR, after the highest number there or in an older card's
+`\IC-705\FOX` (left where it is; with no `\SHACKBOX` the tracks go there
+as before). The folder is named in one place with the card's other names,
+`SDP_FOX` in `src/fs/sd_paths.h` (`docs/SD_LAYOUT.md`). The lines go to the
 card every 5 s (or sooner when the buffer is half full); when the page is
 left the rest are written before its memory is given back. With no card,
 or the card too slow, lines are counted as lost and the status line says

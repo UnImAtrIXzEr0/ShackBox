@@ -19,6 +19,7 @@
 #include "lib.h"
 #include "log.h"
 #include "remote.h"
+#include "sd_paths.h"
 #include "settings.h"
 
 #define VERSION    1
@@ -132,11 +133,11 @@ uint32_t call_log_seq(void)
  * older), as many as there is room for. */
 void call_log_load(void)
 {
-    uint32_t cluster, size, k;
+    uint32_t dir, cluster, size, k;
     int room;
 
     loaded = 1;
-    if (fat_find_in(ic705_dir, CALL_LOG_FILE, 0, &cluster, &size) || size < HEADER ||
+    if (sdp_file_dir(SDF_CALLLOG, &dir) || fat_find_in(dir, CALL_LOG_FILE, 0, &cluster, &size) || size < HEADER ||
         size > sizeof file || fat_load(cluster, size, file, sizeof file))
         return;
     k = le(file + 10, 2);
@@ -158,7 +159,7 @@ void call_log_load(void)
 
 void call_log_poll(void)
 {
-    uint32_t k;
+    uint32_t dir, k;
     int r;
 
     if (!loaded || !dirty || xTaskGetTickCount() - changed < SAVE_DELAY)
@@ -172,7 +173,8 @@ void call_log_poll(void)
     put_le(file + 8, VERSION, 2);
     put_le(file + 10, k, 2);
     put_le(file + 12, crc32(file + HEADER, k * sizeof list[0]), 4);
-    if ((r = fat_done(fat_write(ic705_dir, CALL_LOG_FILE, file, HEADER + k * sizeof list[0], DATE, 0)))) {
+    if ((r = sdp_file_dir(SDF_CALLLOG, &dir)) ||
+        (r = fat_done(fat_write(dir, CALL_LOG_FILE, file, HEADER + k * sizeof list[0], DATE, 0)))) {
         LOGW("%s: %s", CALL_LOG_FILE, error_name(r));
         taskENTER_CRITICAL();
         touched();                      /* again in a while */

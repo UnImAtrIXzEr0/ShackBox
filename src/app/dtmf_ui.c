@@ -208,7 +208,13 @@ void dtmf_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FAINT, tr(STR_DTMF_SEND)));
     l = ui_text(root, &ui_font_semi_12, UI_AMBER, tr(STR_DTMF_SEND_TX_LOCKED_BENCH));
     lv_obj_set_pos(l, 8, top + 4 + ROWS * CELL_DY + 2);
-    l = ui_text(root, &ui_font_semi_12, UI_FAINT, "No DTMF decoder for receive. Kept in " SDP_IN_OLD(DTMF_FILE));
+    {
+        char path[40], t[96];
+
+        sdp_file_path(SDF_DTMF, path, sizeof path);
+        lv_snprintf(t, sizeof t, tr(STR_DTMF_NO_DECODER_KEPT_IN), path);
+        l = ui_text(root, &ui_font_semi_12, UI_FAINT, t);
+    }
     lv_obj_set_pos(l, 8, top + 4 + ROWS * CELL_DY + 18);
 
     ui_return_icon(key(root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,

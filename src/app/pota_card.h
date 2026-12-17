@@ -2,11 +2,10 @@
  * the page (the GUI task) and the card (the remote task, its owner):
  * pota_card.c. The logic is pota.c and pota_spot.c.
  *
- * Where the files go: POTA_DIR and the files' names are in fs/sd_paths.h
- * with the card's other names; POTA_CARD_DIR_TEXT (below) is the folder
- * for the screen. Today that is \IC-705\POTA, beside the other logs
- * (\IC-705\LOG.TXT, CALLLOG.BIN); when it moves to \SHACKBOX, only those
- * names and the remote task's ic705_dir change. Each contact is added to its file as it is
+ * Where the files go: fs/sd_paths.h's SDP_POTA, \SHACKBOX\LOGS\POTA (with
+ * no \SHACKBOX, \IC-705\POTA as before); an older card's \IC-705\POTA is
+ * still read, and a file there (the day's log, the queue) is added to
+ * where it is, so a day is never split. Each contact is added to its file as it is
  * logged (A<yymmdd><k>.ADI an activation, H<yymmdd>.ADI the day's hunted
  * contacts: pota.h), so a power cut loses at most the one being written.
  *
@@ -27,7 +26,6 @@
 #include "pota.h"
 #include "pota_spot.h"
 
-#define POTA_CARD_DIR_TEXT SDP_IN_OLD(POTA_DIR)
 #define POTA_CARD_PEND     8            /* contacts waiting for the card at most */
 #define POTA_SPOT_FILE_MAX (64 * 1024)  /* a spot list read at most (the rest left) */
 #define POTA_ADIF_FILE_MAX (48 * 1024)  /* an ADIF file read at most */

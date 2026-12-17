@@ -779,6 +779,7 @@ PIC_CLOSE=CLOSE
 PIC_CALLS_WITH_DATA_GO=Calls with data go to %s (D-STAR mode)
 
 # src/app/dvmem_ui.c
+DVMEM_RPT_SEE_CARD_MD=%s: see docs/card.md for its lines
 DVMEM_CAN_T_TUNE=%s: can't tune
 DVMEM_R1_DV=R1 %s  %s DV
 DVMEM_NEAR_NO_GPS_FIX=NEAR: no GPS fix
@@ -934,6 +935,7 @@ DVM_FRAMES_LICH_BAD_SACCH=%lu frames, %lu LICH bad, %lu SACCH, %lu FACCH1, %lu l
 DVM_SYNCS_LSFS_STREAM_FRAMES=%lu syncs, %lu LSFs, stream frames %lu bad of %lu
 
 # src/app/dtmf_ui.c
+DTMF_NO_DECODER_KEPT_IN=No DTMF decoder for receive. Kept in %s
 DTMF_DEL=DEL
 DTMF_CLEAR=CLEAR
 DTMF_OK=OK
@@ -1177,6 +1179,8 @@ BBS_SURE=SURE?
 BBS_SKIPPED_NOT_KEPT=%s: %u skipped, %u not kept
 
 # src/app/home_ui.c
+HOME_READING_FILE=Reading %s ...
+HOME_NO_FILE=No %s on the card (docs/HOME_AUTOMATION.md)
 HOME_TEST_NO_CODE_PICKED=TEST: no code picked
 HOME_TEST_STILL_SENDING=TEST: still sending
 HOME_DTMF_GOES_OUT_IN=DTMF goes out in the clear: anyone listening can copy and replay it.\nNot for locks, garage doors, alarms or anything that must be safe.
@@ -1193,6 +1197,7 @@ HOME_HEARD_WRONG_PINS=Heard: %s    wrong PINs: %d
 HOME_HEARD=Heard: %s
 
 # src/app/dmm_ui.c
+DMM_LOG_ON=LOG ON  %s\\%s  %lu rows%s
 DMM_HI_NO_READING_TO=HI: no reading to start from
 DMM_LO_NO_READING_TO=LO: no reading to start from
 DMM_MIN_MAX_AVG_RESET=MIN / MAX / AVG reset
@@ -1405,6 +1410,7 @@ SAT_TRACK_WAITING=TRACK: waiting for the pass
 SAT_TRACK_OUT_OF_BAND=TRACK: the downlink is outside the receiver's bands
 
 # src/app/pota_ui.c
+POTA_NO_SPOT_FILE=No %s\\%s on the card
 POTA_SPOT_GONE=The spot is gone from the list: touch it again
 POTA_NO_UTC_NOT_LOGGED=No UTC time from the GPS yet: not logged
 POTA_MODE_NOT_LOGGED=This mode is not logged here
@@ -1496,6 +1502,8 @@ REPLAY_S_NO_ROOM=%d s: no room
 REPLAY_S=%d s
 
 # src/app/fox_ui.c
+FOX_TRACK_LINES=%s\\%s: %u lines%s
+FOX_RUN_HINT=RUN: a reading a second to the map and %s. Receive only.
 FOX_STILL_WRITING=FOX: still writing the\nlast track to the card
 FOX_NOT_ENOUGH_MEMORY=FOX: not enough memory
 FOX_MARK_NO_GPS_FIX=MARK: no GPS fix,\nno place to mark from

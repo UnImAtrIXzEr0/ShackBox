@@ -9,6 +9,7 @@
 #include "memory.h"
 #include "radio.h"
 #include "remote.h"
+#include "sd_paths.h"
 
 #define DATE       0x5B87               /* 2025-12-07: no clock yet (as call_log.c) */
 #define SAVE_DELAY pdMS_TO_TICKS(3000)  /* a few writes in a row: one file */
@@ -252,11 +253,11 @@ int memory_format(char *out, int size, const struct mem_ch *in)
 void memory_load(void)
 {
     static struct mem_ch read[MEM_N];
-    uint32_t cluster, size;
+    uint32_t dir, cluster, size;
     int found, bad;
 
     card_read = 1;
-    if (!ic705_dir || fat_find_in(ic705_dir, MEM_FILE, 0, &cluster, &size))
+    if (!ic705_dir || sdp_file_dir(SDF_MEMORY, &dir) || fat_find_in(dir, MEM_FILE, 0, &cluster, &size))
         return;                         /* none yet: written at the first change */
     if (size >= sizeof file_text || fat_load(cluster, size, (uint8_t *)file_text, sizeof file_text)) {
         LOGW("%s: too big, or not read", MEM_FILE);
@@ -277,6 +278,7 @@ void memory_load(void)
 static void save(void)
 {
     static struct mem_ch copy[MEM_N];
+    uint32_t dir;
     int n, r;
 
     taskENTER_CRITICAL();
@@ -288,7 +290,8 @@ static void save(void)
         LOGW("%s: does not fit", MEM_FILE);
         return;
     }
-    if ((r = fat_done(fat_write(ic705_dir, MEM_FILE, (const uint8_t *)file_text, (uint32_t)n, DATE, 0)))) {
+    if ((r = sdp_file_dir(SDF_MEMORY, &dir)) ||
+        (r = fat_done(fat_write(dir, MEM_FILE, (const uint8_t *)file_text, (uint32_t)n, DATE, 0)))) {
         LOGW("%s: %s", MEM_FILE, error_name(r));
         taskENTER_CRITICAL();
         unsaved = 1;                      /* again in a while */

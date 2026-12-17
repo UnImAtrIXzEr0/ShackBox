@@ -1,9 +1,8 @@
 /* Fox hunting's track to the card (fox_card.c): every reading and bearing
- * as a CSV line (fox_log.h) in \IC-705\FOX\FOXnnnn.CSV, a new file each
- * time the page starts a track (and after CLEAR), the next free number.
- *
- * FOX_DIR is the one place the folder is named. Another branch is making
- * a \SHACKBOX folder for ShackBox's files; the track moves there with it.
+ * as a CSV line (fox_log.h) in \SHACKBOX\LOGS\FOX\FOXnnnn.CSV (or, with
+ * no \SHACKBOX, \IC-705\FOX as before: sd_paths.h, SDP_FOX), a new file
+ * each time the page starts a track (and after CLEAR), the next free
+ * number in either folder.
  *
  * The page (the LVGL task) puts lines into one half of a double buffer;
  * the remote task, the card's owner (fox_card_poll from main.c's
@@ -20,7 +19,7 @@
 
 #include <stdint.h>
 #include "fox_log.h"
-#include "sd_paths.h"                  /* FOX_DIR: \IC-705\FOX (to move under \SHACKBOX) */
+#include "sd_paths.h"                  /* SDP_FOX: \SHACKBOX\LOGS\FOX, else \IC-705\FOX */
 
 #define FOX_OUT      1536               /* a half: about 30 s of lines */
 #define FOX_FLUSH_MS 5000
