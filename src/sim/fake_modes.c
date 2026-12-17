@@ -11,6 +11,7 @@
  * APRS_HEARD, CW_TEXT, RTTY_TEXT). The receive audio (sim_audio_sample)
  * is noise with the FT8 stations' tones in it, for the waterfalls. */
 #include <math.h>
+#include <string.h>
 #include <stdio.h>
 #include "FreeRTOS.h"
 #include "gps.h"
@@ -561,9 +562,42 @@ int o705_hell_rx_lost(void)
     return 0;
 }
 
+/* the Hell picture receiver: a made-up station sending a line of text, at
+ * 17.5 columns a second of the audio pushed, so the page has a picture */
+static const char hell_text[] = "CQ CQ DE W1AW W1AW HELL TEST K   ";
+static uint32_t hell_pushed, hell_cols;
+static int hell_auto, hell_trim, hell_on;
+
+/* 5 x 7 letters for hell_text, rows top first, bit 4 the left */
+static const uint8_t *hell_glyph(char c)
+{
+    static const struct { char c; uint8_t r[7]; } g[] = {
+        { 'A', { 14, 17, 17, 31, 17, 17, 17 } }, { 'B', { 30, 17, 17, 30, 17, 17, 30 } },
+        { 'C', { 14, 17, 16, 16, 16, 17, 14 } }, { 'D', { 30, 17, 17, 17, 17, 17, 30 } },
+        { 'E', { 31, 16, 16, 30, 16, 16, 31 } }, { 'H', { 17, 17, 17, 31, 17, 17, 17 } },
+        { 'K', { 17, 18, 20, 24, 20, 18, 17 } }, { 'L', { 16, 16, 16, 16, 16, 16, 31 } },
+        { 'Q', { 14, 17, 17, 17, 21, 18, 13 } }, { 'S', { 15, 16, 16, 14, 1, 1, 30 } },
+        { 'T', { 31, 4, 4, 4, 4, 4, 4 } },       { 'W', { 17, 17, 17, 21, 21, 27, 17 } },
+        { '1', { 4, 12, 4, 4, 4, 4, 14 } },
+    };
+    static const uint8_t none[7];
+
+    for (size_t i = 0; i < sizeof g / sizeof g[0]; i++)
+        if (g[i].c == c)
+            return g[i].r;
+    return none;
+}
+
 int o705_hellt_rx_init(int rate_hz, int tone_hz)
 {
+    hell_pushed = hell_cols = 0;
+    hell_on = 1;
     return 0;
+}
+
+int o705_hellt_rx_fsk(int rate_hz, int ink_hz, int blank_hz)
+{
+    return o705_hellt_rx_init(rate_hz, ink_hz);
 }
 
 void o705_hellt_rx_slip(void)
@@ -572,21 +606,56 @@ void o705_hellt_rx_slip(void)
 
 void o705_hellt_rx_push(const int16_t *x, int n)
 {
+    hell_pushed += (uint32_t)n;
 }
 
 int o705_hellt_rx_read(uint8_t *out, int max_cols)
 {
-    return 0;
+    int n = 0;
+
+    for (; n < max_cols && hell_cols < hell_pushed * 35 / 16000; n++, hell_cols++) {
+        uint32_t ch = hell_cols / 7 % (sizeof hell_text - 1), x = hell_cols % 7;
+        const uint8_t *g = hell_glyph(hell_text[ch]);
+
+        memset(out + n * 14, 0, 14);
+        if (x >= 5)
+            continue;
+        for (int r = 0; r < 7; r++)     /* the 7 rows over slots 2..12, top first */
+            if (g[r] >> (4 - x) & 1)
+                for (int k = 2 + (6 - r) * 10 / 7; k < 2 + (7 - r) * 10 / 7 + ((7 - r) * 10 / 7 == (6 - r) * 10 / 7); k++)
+                    out[n * 14 + 13 - k] = 230;
+    }
+    return n;
 }
 
 int o705_hellt_rx_signal(void)
 {
-    return 0;
+    return hell_on && hell_cols > 0;
 }
 
 int o705_hellt_rx_lost(void)
 {
     return 0;
+}
+
+void o705_hellt_rx_auto(int on)
+{
+    hell_auto = on;
+}
+
+void o705_hellt_rx_trim(int ppm)
+{
+    hell_trim = ppm;
+}
+
+int o705_hellt_rx_clock(void)
+{
+    return hell_auto ? 40 : hell_trim;
+}
+
+int o705_hellt_rx_locked(void)
+{
+    return hell_auto && hell_cols > 40;
 }
 
 void o705_sstv_rx_set(void (*start)(int mode), void (*line)(int y, const uint8_t *rgb),

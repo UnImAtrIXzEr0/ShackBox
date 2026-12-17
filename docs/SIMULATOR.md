@@ -135,10 +135,12 @@ The callsigns in the canned data are made up, apart from W1AW.
 - No DSP: no audio out, the S-meter and scope are the made-up ones above;
   RDS, digital voice calls, D-STAR, the hotspot and network clients have
   nothing coming in (they say so on their pages).
-- Hellschreiber and SSTV receive nothing from the made-up audio; BBS has
-  no connections. SSTV's PD, Scottie and Robot modes (our own receiver,
-  `app/sstv_pd.c`) decode a recording played with `audio FILE`; Martin M1/M2 (open705-modes)
-  do not, as the simulator has a stand-in for that library.
+- Hellschreiber shows a made-up station's text (a stand-in receiver in
+  `src/sim/fake_modes.c`, not the real one); BBS has no connections.
+  SSTV receives nothing from the made-up audio, but its PD, Scottie and
+  Robot modes (our own receiver, `app/sstv_pd.c`) decode a recording
+  played with `audio FILE`; Martin M1/M2 (open705-modes) do not, as the
+  simulator has a stand-in for that library.
 - Wi-Fi never connects; the web page and the network console are not
   there.
 - Timing: one thread, no preemption. A page that depends on two tasks

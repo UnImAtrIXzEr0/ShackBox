@@ -2166,7 +2166,7 @@ static void aid_open_page(int slot)
     switch (o.page) {
     case P_CW: cw_ui_tune(o.tone_hz); break;
     case P_RTTY: rtty_ui_tune(o.tone_hz, o.shift_hz, o.reverse); break;
-    case P_HELL: hell_ui_tune(o.tone_hz); break;
+    case P_HELL: hell_ui_preset(o.tone_hz); break;
     case P_FT8: ft8_rx_set_ft4(o.ft4); break;
     case P_PSK:
         /* opens the page itself (menu_ui_show), or retunes it if open */
