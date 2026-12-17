@@ -26,6 +26,7 @@
 #include "lcd.h"
 #include "lib.h"
 #include "log.h"
+#include "log_card.h"
 #include "menu_ui.h"
 #include "lv_port.h"
 #include "power.h"
@@ -76,6 +77,7 @@
 #include "usb.h"
 #include "watchdog.h"
 #include "wifi.h"
+#include "wifi_ui.h"
 #include "hotspot.h"
 #include "netcon.h"
 #include "web.h"
@@ -148,7 +150,8 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
         radio_ui_input(&e);
         switch (e.type) {
         case INPUT_KEY:
-            log_write(LOG_DEBUG, "input", "key %s %s", input_name(&e), e.value ? "down" : "up");
+            if (!wifi_ui_typing_secret())   /* a password on the keyboard: not even which key */
+                log_write(LOG_DEBUG, "input", "key %s %s", input_name(&e), e.value ? "down" : "up");
             lv_label_set_text_fmt(key, "Key:  %s  %s", input_name(&e), e.value ? "down" : "up");
             break;
         case INPUT_DIAL:
@@ -156,7 +159,7 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
             turned_now = 1;
             break;
         case INPUT_TOUCH:
-            if (e.id != TOUCH_MOVE)
+            if (e.id != TOUCH_MOVE && !wifi_ui_typing_secret())    /* nor where */
                 log_write(LOG_DEBUG, "input", "%s %u, %u", input_name(&e), e.x, e.y);
             lv_label_set_text_fmt(key, "Key:  %s  %u, %u", input_name(&e), e.x, e.y);
             lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
@@ -220,6 +223,12 @@ static void gui_task(void *arg)
     lcd_on((const void *)FB);
     lv_label_set_text_fmt(link, "Sub-CPU link: %u/%u frames acknowledged",
                           sublink_stats()->acked, sublink_stats()->sent);
+    if (!sublink_stats()->acked) {      /* reset and started, and still silent */
+        LOGE("the sub-CPU does not answer (0/%u frames): no keys, no backlight control",
+             sublink_stats()->sent);
+        lv_obj_set_style_text_color(link, lv_color_hex(C_RED), 0);
+        ui_request = UI_REQ_DEBUG;      /* the screen that says so, not a dead radio */
+    }
 
     for (;;) {
         uint32_t t = ticks(), ms;
@@ -335,6 +344,7 @@ static void info(void)
     say("LVGL: the whole screen in %lu us; %lu rounds, the slowest %lu ms, %lu ms copying to the LCD\n",
         stats.first_us, stats.frames, stats.worst_ms, stats.flush_ms);
     eebackup_info();                    /* the EEPROM backup this boot (eebackup.h) */
+    log_card_info();                    /* the log on the card (log_card.h) */
 }
 
 /* --------------------------------------------------------------- power */
@@ -356,6 +366,8 @@ void app_switch_off(void)
         dtmf_flush();                   /* ... or a DTMF channel */
         rec_flush();                    /* a recording: ended and kept */
         pic_flush();                    /* a D-STAR capture: the same */
+        log_write(LOG_INFO, "power", "switching off");
+        log_card_save_all(2000);        /* the log's last lines (log_card.h) */
     }
     for (int i = 0; i < LCD_W * LCD_H; i++)
         FB[i] = 0;
@@ -376,6 +388,7 @@ void app_leaving(void)
     dtmf_flush();
     rec_flush();
     pic_flush();
+    log_card_save_all(2000);            /* the log's last lines (log_card.h) */
 }
 
 static void power_task(void *arg)
@@ -446,8 +459,11 @@ static void dsp_task(void *arg)
             e = dsp_start(fpga, prog);
         started = e == DSP_OK;
     }
-    if (!started)
+    if (!started) {
         eebackup_hold = 0;              /* no radio: the EEPROM backup may start */
+        LOGE("the DSP did not start: the debugging screen shows why");
+        ui_request = UI_REQ_DEBUG;      /* its red lines, not a radio screen that looks frozen */
+    }
     if (started) {
         struct settings s;
 
@@ -539,6 +555,7 @@ static void card_ready(void)
 /* the remote task's turn, as the card's owner: ID lookups, the RX HISTORY */
 static void card_poll(void)
 {
+    log_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* the log to the card (log_card.h) */
     ids_poll();
     call_log_poll();
     wifi_file_poll();

@@ -4,6 +4,7 @@
 #include "lcd.h"
 #include "power.h"
 #include "radio.h"
+#include "wdt.h"
 
 #define STBCR1   REG8(0xFCFE0020)       /* bits 7:6 = STBY, DEEP */
 #define DSCTR    REG8(0xFCFF1802)       /* deep-standby control: EBUSKEEPE, RAMBOOT */
@@ -60,6 +61,7 @@ void power_off(void)
     DSESR &= ~DSFR_PWRK;                /* on the press (falling edge) */
     (void)DSFR;
     DSFR = 0;                           /* flags clear: read, then write 0 */
+    wdt_stop();                         /* no reset out of the standby */
     ICCICR = 0;                         /* GIC CPU interface off */
     STBCR1 = 0xC0;                      /* STBY | DEEP */
     (void)STBCR1;                       /* written before the WFI */

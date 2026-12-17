@@ -193,6 +193,17 @@ struct settings {
     uint8_t tx_max_pct;
     /* bytes 346..347: padding, named so files saved from now hold 0 there */
     uint8_t pad346[2];
+    /* byte 348: kept for the FPGA choice another branch adds (stock's FPGA
+     * or Open705's); padding until then, 0 in files saved from here */
+    uint8_t pad348_fpga;
+    /* the chip's own watchdog (drivers/wdt.h): 1 on, kicked by the
+     * program's watchdog interrupt; 0 off, the default. Every file saved
+     * before it is shorter than 350 bytes, so the byte is not there and
+     * reads 0: off; so does a reset. The console's "wdt" */
+    uint8_t hw_wdt;
+    /* bytes 350..351: padding, named so files saved from now hold 0 there;
+     * a field added later may use them */
+    uint8_t pad350[2];
 };
 
 /* the remote task, once the card is open: the newer good file, or the

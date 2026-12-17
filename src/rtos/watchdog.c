@@ -28,6 +28,7 @@
 #include "remote.h"
 #include "usb.h"
 #include "watchdog.h"
+#include "wdt.h"
 
 #define STBCR5      REG8(0xFCFE0428)
 #define MSTP50      (1u << 0)           /* OSTM1 */
@@ -45,6 +46,7 @@
 #define FAST_PER_TENTH (100 / TX_GUARD_FAST_MS)     /* interrupts in 0.1 s */
 
 static volatile uint32_t fed;
+static int running;                     /* OSTM1 started (the kicks come) */
 static uint32_t seen, starving, fast_n;
 
 void watchdog_feed(void)
@@ -57,6 +59,8 @@ static void watchdog_tick(void)
     char why[48];
 
     radio_tx_swr_fast();                /* keyed: SWR over 5:1 stops it here */
+    if (watchdog_hw_kick_ok(starving))  /* the chip's watchdog, if on (wdt.h) */
+        wdt_kick();
     if (++fast_n < FAST_PER_TENTH)
         return;
     fast_n = 0;
@@ -80,11 +84,21 @@ void watchdog_start(void)
     OSTM_CMP(OSTM1) = OSTM_HZ / 1000 * TX_GUARD_FAST_MS - 1;
     irq_attach(OSTM1_IRQ, watchdog_tick, IRQ_PRIO_WATCHDOG, IRQ_EDGE);
     OSTM_TS(OSTM1) = 1;
+    running = 1;
 }
 
 void watchdog_stop(void)
 {
+    wdt_stop();                         /* nothing kicks it from now on */
     OSTM_TT(OSTM1) = 1;
+}
+
+void watchdog_hw(int on)
+{
+    if (on && running)
+        wdt_start();
+    else if (!on)
+        wdt_stop();
 }
 
 /* start.S: rtos_recover() switches to SVC mode, interrupts off, on a fresh
@@ -95,6 +109,7 @@ void __attribute__((noreturn)) recover_main(const char *why)
     uint32_t n = 0;
 
     radio_tx_force_off(0);              /* before anything else */
+    wdt_stop();                         /* BOOT.BIN does not kick it */
     while (n < sizeof text - 1 && why[n]) { /* @why may be on the old stack */
         text[n] = why[n];
         n++;

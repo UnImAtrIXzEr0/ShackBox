@@ -385,7 +385,7 @@ def main():
                    "IC-705/EEPROM.TXT": b"crc", "IC-705/EECHECK.TXT": b"261216",
                    "IC-705/A261216.BIN": b"old", "IC-705/B261216.BIN": b"old2",
                    "IC-705/SETTINGS.BIN": b"set", "IC-705/SETTINGS.BAK": b"setb", "IC-705/WIFI.TXT": b"SSID=x",
-                   "IC-705/RADIO.LOG": b"log", "IC-705/DMM/0001.CSV": b"1,2", "IC-705/N0CALL.ADI": b"<eor>",
+                   "IC-705/RADIO.LOG": b"log", "IC-705/LOG.TXT": b"0.001 I boot\n", "IC-705/LOG2.TXT": b"old\n", "IC-705/DMM/0001.CSV": b"1,2", "IC-705/N0CALL.ADI": b"<eor>",
                    "IC-705/REC/0001.WAV": b"RIFF", "IC-705/NAVTEX/OA01.TXT": b"ZCZC OA01",
                    "IC-705/SAT/TLE.TXT": b"ISS", "IC-705/SAT/SATS.TXT": b"25544"}
         for rel, blob in private.items():

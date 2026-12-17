@@ -368,7 +368,10 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, tx_enable), 344);
     CHECK_EQ((int)offsetof(struct settings, tx_max_pct), 345);
     CHECK_EQ((int)offsetof(struct settings, pad346), 346);
-    CHECK_EQ((int)sizeof(struct settings), 348);
+    CHECK_EQ((int)offsetof(struct settings, pad348_fpga), 348);
+    CHECK_EQ((int)offsetof(struct settings, hw_wdt), 349);
+    CHECK_EQ((int)offsetof(struct settings, pad350), 350);
+    CHECK_EQ((int)sizeof(struct settings), 352);
     {
         uint8_t old[280];
         struct settings s;
@@ -435,6 +438,8 @@ static void test_layouts(void)
         CHECK_EQ(s.tx_region, 0);       /* the US plan, as before */
         CHECK_EQ(s.utc_auto, 0);        /* Manual, as before */
         CHECK_EQ(s.scope_labels, 0);    /* OFF, as before */
+        CHECK_EQ(s.hw_wdt, 0);          /* the chip's watchdog off: the safe default */
+        CHECK_EQ(s.pad348_fpga | s.pad350[0] | s.pad350[1], 0);
     }
     /* ON saved and read back */
     {

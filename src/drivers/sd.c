@@ -152,6 +152,15 @@ void sd_board_on(void)
 
 static int expired(uint32_t t0, uint32_t ms)
 {
+    static uint32_t start;
+
+    /* the count is the one wait's: a new start begins it again (with the
+     * clock running every wait has its own; with it standing still they
+     * all share one and the count still ends them) */
+    if (t0 != start) {
+        start = t0;
+        polls = 0;
+    }
     return ticks() - t0 > ms * TICKS_PER_MS || ++polls > POLL_LIMIT;
 }
 

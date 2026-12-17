@@ -17,6 +17,14 @@
 #include <stdint.h>
 #include <string.h>
 
+/* the host tests (test_nwp): TI's 32-bit types 32 bits there too, as uint32_t */
+#ifndef __arm__
+#undef _u32
+#undef _i32
+#define _u32 uint32_t
+#define _i32 int32_t
+#endif
+
 typedef int Fd_t;
 /* the driver's receive handler, _SlDrvRxIrqHandler(void *) */
 typedef void (*SL_P_EVENT_HANDLER)(void *pValue);

@@ -20,6 +20,7 @@ struct sublink_stats {
     unsigned idle;                      /* times it asked but had nothing ready */
     unsigned blocks;                    /* whole blocks from it (0x00.., its version
                                            included): it does so after a start-up */
+    unsigned resets;                    /* SCRES pulses (sublink_start) */
 };
 const struct sublink_stats *sublink_stats(void);
 

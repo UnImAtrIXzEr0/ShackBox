@@ -25,6 +25,7 @@
 #include "settings.h"
 #include "usb.h"
 #include "watchdog.h"
+#include "wdt.h"
 
 static struct {
     char text[56];
@@ -117,9 +118,40 @@ static int cmd_crash(int argc, char **argv)
 
 static int cmd_hang(int argc, char **argv)
 {
+    if (argc && same_text(argv[0], "irq")) {
+        /* interrupts off for good: the program's watchdog can not see it,
+         * only the chip's (wdt.h, "wdt on") resets it */
+        say("interrupts off for good: %s\n", wdt_running() ? "the chip's watchdog resets the radio in 131 ms"
+                                                          : "the chip's watchdog is off: a battery pull ends it");
+        remote_leave_usb();
+        __asm__ volatile("cpsid if");
+        for (;;)
+            __asm__ volatile("" ::: "memory");
+    }
+    if (argc)
+        return CMD_USAGE;
     say("the remote task stops; the watchdog has %u s\n", WATCHDOG_SECONDS);
     for (;;)
         __asm__ volatile("" ::: "memory");
+    return CMD_OK;
+}
+
+/* the chip's own watchdog (drivers/wdt.h): its state; on or off, kept in
+ * the settings (off the default) */
+static int cmd_wdt(int argc, char **argv)
+{
+    struct settings s;
+
+    if (argc && (same_text(argv[0], "on") || same_text(argv[0], "off"))) {
+        settings_get(&s);
+        s.hw_wdt = same_text(argv[0], "on");
+        settings_set(&s);
+        watchdog_hw(s.hw_wdt);
+    } else if (argc) {
+        return CMD_USAGE;
+    }
+    say("the chip's watchdog: %s (%u ms without a kick resets the radio into the stock firmware;"
+        " \"hang irq\" tries it)\n", wdt_running() ? "on" : "off", WDT_TIMEOUT_MS);
     return CMD_OK;
 }
 
@@ -200,7 +232,8 @@ static const struct remote_command commands[] = {
     { "off",   "", 0, "switch off",                          cmd_off },
     { "restart", "", 0, "APP.BIN again from the card (BOOT.BIN starts it at once)", cmd_restart },
     { "crash", "", 0, "test: a data abort, then BOOT.BIN",   cmd_crash },
-    { "hang",  "", 0, "test: no remote task, the watchdog",  cmd_hang },
+    { "hang",  "[irq]", 0, "test: no remote task, the watchdog; irq: interrupts off, the chip's watchdog", cmd_hang },
+    { "wdt",   "[on|off]", 0, "the chip's own watchdog (drivers/wdt.h): its state; on or off (kept; off the default)", cmd_wdt },
     { "eeprom", "ADDR [COUNT]", 1, "the settings EEPROM, read only", cmd_eeprom },
     { "charger", "[on|off|regs]", 0, "charging while on: its state; on or off; the chips' registers (drivers/charger.c)", cmd_charger },
 };
@@ -227,6 +260,13 @@ static void remote_task(void *arg)
     usb_init();
     remote_init(&config);
     watchdog_start();
+    {
+        struct settings s;
+
+        settings_get(&s);
+        if (s.hw_wdt)                   /* the chip's watchdog too, if asked for ("wdt") */
+            watchdog_hw(1);
+    }
     for (;;) {
         watchdog_feed();
         remote_poll();

@@ -15,6 +15,7 @@
 #define PFC(n)      REG16(0xFCFE3500 + 4 * (n))
 #define PFCE(n)     REG16(0xFCFE3600 + 4 * (n))
 #define PFCAE(n)    REG16(0xFCFE3A00 + 4 * (n))
+#define PMSR(n)     REG32(0xFCFE3800 + 4 * (n))     /* PM through a mask: 31..16 mask, 15..0 value */
 #define PIBC(n)     REG16(0xFCFE7000 + 4 * (n))     /* 1: input buffer on */
 #define PBDC(n)     REG16(0xFCFE7100 + 4 * (n))
 #define PIPC(n)     REG16(0xFCFE7200 + 4 * (n))

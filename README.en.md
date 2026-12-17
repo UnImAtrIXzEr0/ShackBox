@@ -55,6 +55,7 @@ switch-on, the radio starts the stock firmware as usual.
 
 **Connectivity**
 - Wi-Fi: the built-in web page and TCP command line; network set at SET > WLAN Set or in `WIFI.TXT` on the card
+- The log on the card (`\IC-705\LOG.TXT`, the last few kept), so a hang or a battery pull does not lose what happened; never your passwords
 - Bluetooth headset: audio and PTT
 - GPS: sky plot, grid locator, position; the status bar's clock from GPS time
 
