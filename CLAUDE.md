@@ -1056,6 +1056,34 @@ Licensing and release:
   The trunking and decoder projects (OP25, DSD, SDRTrunk, trunk-recorder)
   are GPL: ideas and the published TIA-102 descriptions only, never code.
   Add it to shackbox.app once tested on the radio.
+- 800 MHz receive test build and P25 trunk tracking (added 2026-12-17,
+  Bruce's request; goal: listen to an 800 MHz P25 Phase 1 statewide trunked
+  system, receive only, clear talkgroups only, on the radio with no SDR or
+  laptop). Idea from the chat (unproven): from 25 MHz up the LMX2571 local
+  oscillator sits 39.35 MHz above the signal (Open705 docs/ic705/SUBCPU.md
+  section 5); set it near 410-415 MHz (inside Icom's own divider rows, so no
+  new PLL table) and its SECOND harmonic, about 860 MHz + 39.35, mixes the
+  851-869 MHz tower side down to the IF. Unknowns: how much the 70 cm input
+  filter and preamp cut at 860 MHz, and the harmonic mixing loss (guess 10-20
+  dB more). Also possible later: a new LMX2571 row dividing by 5 (VCO 4.3-5.4
+  GHz -> 860-1075 MHz fundamental; check the datasheet's allowed dividers).
+  Note: Icom's table row 8 (LO 215.35-439.35 MHz, total divide 20) would need
+  a VCO near 8.8 GHz at its top: fix that row before using LOs in that range.
+  Build it as a SEPARATE receive-only test build (its own branch and card,
+  never in a release build until proven): transmit hard-disabled in that
+  build whatever the setting says, and every change to the PLL table checks
+  the lock flag. Steps: (1) the bench sweep: the HackRF on receive only as
+  the sweep source into the 705 through an attenuator (HackRF transmit only
+  into the cable, low level, never an antenna), from 450 to 900 MHz, logging
+  the 705's level at each step, for both the harmonic setting and a direct
+  one; report the curve; (2) if a strong local tower is heard, the control
+  channel decode (P25 Phase 1 TSBK, from the published TIA-102 description,
+  never OP25/SDRTrunk/DSD code); (3) trunk tracking as in the scanner's
+  phase 3: follow the control channel, hop to the voice grant for chosen
+  talkgroups, play it, hop back; encrypted calls show "encrypted" and are
+  skipped. Laws: say plainly in the docs that listening rules (mobile scanner
+  laws) vary by state. Add to shackbox.app as Planned now; Added only after it
+  hears a real tower on the radio.
 - ACARS receive (added 2026-12-17, Bruce's request): aircraft text
   messages on VHF airband (131.550, 131.725, 130.025, 129.125 MHz and
   others by region), 2400 bit/s MSK on AM, so it decodes from the AM audio
