@@ -563,7 +563,12 @@ static int dir_slot(uint32_t dir, const char *n83, uint32_t *lba_out, int *index
 /* the entry of @name in @dir points at the chain from @first, @size bytes
  * long; the file's old chain, if any, is given back (E_NOTFREED if that
  * fails: the entry is written). The chain is freed if the entry cannot be
- * made. */
+ * made. The entry's write failing is the error, the file as it was: the
+ * change is dropped, not written later (as fat_delete's), so the sector
+ * is first written of any change still waiting in it. The sector is read
+ * back first: if the card has the entry after all, it is written; if it
+ * cannot be read, the chain is kept (lost clusters, a W line), never
+ * given back while the file may point at it. */
 static int set_entry(uint32_t dir, const char *name, uint32_t first, uint32_t size,
                      uint16_t date, uint16_t time)
 {
@@ -575,8 +580,9 @@ static int set_entry(uint32_t dir, const char *name, uint32_t first, uint32_t si
     name83(name, n83);
     if ((r = dir_slot(dir, n83, &lba, &index, &found)))
         goto fail;
-    /* read the directory sector again (the cache flushes the FAT first) */
-    if ((r = read_sector(lba)))
+    /* read the directory sector again, the cached sector (the FAT's, or
+     * this one with another call's change) written first */
+    if ((r = write_back()) || (r = read_sector(lba)))
         goto fail;
     e = sec + 32 * index;
     if (found) {
@@ -595,8 +601,24 @@ static int set_entry(uint32_t dir, const char *name, uint32_t first, uint32_t si
     put16(e + 26, first);
     put32(e + 28, size);
     dirty = 1;
-    if ((r = write_back()))
-        return r;
+    if ((r = write_back())) {
+        /* the card read: a write said failed may have been done */
+        int rr = sd_read(lba, 1, vbuf);
+
+        if (!rr && !memcmp(vbuf, sec, 512)) {
+            dirty = 0;                  /* it was: written */
+        } else {
+            dirty = cache_valid = 0;    /* not written: the sector as the card has it */
+            if (rr) {                   /* not known: the chain kept, not perhaps the file's */
+                log_write(LOG_WARN, "card", "a new file's space not freed; "
+                          "run a disk check (chkdsk /f, fsck.fat -a)");
+                return r;
+            }
+            if (first && old == first)
+                return r;               /* the chain is the file's own: kept */
+            goto fail;
+        }
+    }
     if (!old || old == first)
         return free_count_unknown() ? E_NOTFREED : 0;  /* FAT32: FSInfo */
     return free_chain(old) || free_count_unknown() ? E_NOTFREED : 0;
