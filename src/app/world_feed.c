@@ -4,6 +4,7 @@
 #include "lvgl.h"
 #include "aprs_rx.h"
 #include "call_log.h"
+#include "../modes/dstar.h"         /* (no -Imodes here: not the VFP's) */
 #include "ft8_rx.h"
 #include "ft8_view.h"
 #include "ids.h"
@@ -19,7 +20,7 @@
 static struct wst_list list;
 static struct world_dv dv[WORLD_DV_RECENT];
 static int dv_n;
-static uint32_t ft8_seen, wspr_seen, aprs_seen, log_seq, log_at = 0xFFFFFFFFu;
+static uint32_t ft8_seen, wspr_seen, aprs_seen, dprs_seen, log_seq, log_at = 0xFFFFFFFFu;
 static struct {
     uint32_t id, at_s;
     uint8_t mode;
@@ -149,6 +150,24 @@ static void aprs_poll(uint32_t now)
     }
 }
 
+/* D-STAR callers' own positions (GPS-A / D-PRS, GPS mode NMEA: dstar.h):
+ * on the map where they are, solid; the call at its end then only moves
+ * their time on (wst_put keeps a real place over a prefix's). On screen
+ * only: not written to the card, not given to the RX HISTORY. */
+static void dprs_poll(uint32_t now)
+{
+    uint32_t seq = dstar_pos_seq();
+
+    if (seq - dprs_seen > DSTAR_POS_N - 1)     /* the oldest kept may be being written over */
+        dprs_seen = seq - (DSTAR_POS_N - 1);
+    for (; dprs_seen != seq; dprs_seen++) {
+        struct dprs_pos p;
+
+        if (!dstar_pos_get(dprs_seen, &p))
+            (void)wst_put(&list, p.call, p.lat_e6, p.lon_e6, WST_DV, 0, CALL_DSTAR, now);
+    }
+}
+
 /* the RX HISTORY's calls of this start that ended since the last look,
  * oldest first */
 static void log_poll(uint32_t now)
@@ -224,6 +243,7 @@ void world_feed_poll(void)
     ft8_poll(now);
     wspr_poll(now);
     aprs_poll(now);
+    dprs_poll(now);                     /* before the calls: a real place first */
     log_poll(now);
     ids_poll_list(now);
     wst_expire(&list, now);

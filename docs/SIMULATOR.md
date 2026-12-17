@@ -70,6 +70,8 @@ pictures every time.
 | `radio HZ [MODE]` | tune, as a band key would: `LSB USB CW CW-R RTTY AM FM WFM DV DMR YSF P25 M17 NXDN48 NXDN96` |
 | `scope KHZ [FIX\|CENTER]` | the band scope's span (kHz across) and mode |
 | `echo TEXT` | TEXT on stdout |
+| `dprs CALL LINE` | a D-STAR GPS line heard from CALL (its header's MY call; `-` none), as the slow data would bring it: through the same parser and checks (`modes/dprs.c`, the CRC included) into the CLOCK page's map; LINE without spaces, e.g. `$$CRCCE3E,AE5PL-T>API282,DSTAR*:!3302.39N/09644.66W>/` |
+| `dvheard CALL` | a D-STAR call from CALL ended, into the RX HISTORY (so the CLOCK page places it by its prefix); one a second of the radio's time |
 
 To find where to touch: take a shot and read the pixel position off it
 (the screen is 1:1). The pages keep stock's layout, so the same places work
