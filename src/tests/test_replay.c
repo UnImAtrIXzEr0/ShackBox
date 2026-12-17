@@ -2,12 +2,15 @@
  * tables' rules and a sine's level and SNR through it; the rates (16 kHz
  * to 8 kHz, 8 kHz to 48 kHz) against their designs and on sines; the ring:
  * its size, its order across the wrap, blocks gone or being written never
- * decoded, a reader at the playback's pace never overtaken. */
+ * decoded, a reader at the playback's pace never overtaken. The SHARC's
+ * side (src/dsp/replay.c): the 6F word, the ARM's sound in place of the
+ * receive audio only while on and not transmitting. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
 #include "../app/replay_buf.c"
+#include "../dsp/replay.c"
 
 #define PI 3.14159265358979323846
 
@@ -427,6 +430,25 @@ static void test_ring_sine(void)
     }
 }
 
+/* ------------------------------------------------------------ the SHARC */
+
+static void test_dsp(void)
+{
+    replay_on = 0;
+    CHECK(replay_out(0.25f, 0, 16384) == 0.25f);        /* off, as at the start */
+    replay_word(0x6F000001);
+    CHECK(replay_on);
+    CHECK(replay_out(0.25f, 0, 16384) == 0.5f);         /* the ARM's sound, Q15 */
+    CHECK(replay_out(0.25f, 0, -32768) == -1.0f);
+    CHECK(replay_out(0.25f, 0, 0) == 0.0f);             /* no sound word: silence, not the receiver */
+    CHECK(replay_out(0.25f, 1, 16384) == 0.25f);        /* transmitting: never the replay */
+    replay_word(0x6F000000);
+    CHECK(!replay_on);
+    CHECK(replay_out(0.25f, 0, 16384) == 0.25f);
+    replay_word(0x6F000002);                            /* bit 0 only */
+    CHECK(!replay_on);
+}
+
 int main(void)
 {
     test_tables();
@@ -439,5 +461,6 @@ int main(void)
     test_ring_order();
     test_ring_pace();
     test_ring_sine();
+    test_dsp();
     return check_done("test_replay");
 }

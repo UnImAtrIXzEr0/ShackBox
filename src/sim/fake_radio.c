@@ -740,6 +740,13 @@ int play_ahead_ms(void)
     return 0;
 }
 
+int sim_replay_audio;                   /* the 6F word: the DSP plays the ARM's sound */
+
+void radio_replay_audio(int on)
+{
+    sim_replay_audio = on;
+}
+
 uint32_t dsp_word(uint32_t w)
 {
     return 0;
