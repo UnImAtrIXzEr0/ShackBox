@@ -1254,9 +1254,86 @@ static void regions(void)
     CHECK_EQ(tx_guard_region(), TXG_REGION_US);
 }
 
+/* every source on a frequency each plan allows, in a mode that transmits:
+ * how many were refused for the region hold */
+static int held_everywhere(void)
+{
+    static const struct { uint32_t hz; int mode; } where[] = {
+        { 7100000, RADIO_CW }, { 14074000, RADIO_USB }, { 50300000, RADIO_USB },
+        { 145000000, RADIO_FM }, { 435000000, RADIO_FM },
+    };
+    int n = 0;
+
+    for (int s = -1; s <= TXG_SRC_N; s++)       /* an unknown source each side too */
+        for (int i = 0; i < (int)(sizeof where / sizeof where[0]); i++) {
+            n += tx_guard_may_key(s, where[i].hz, where[i].mode, 0) == TXG_REGION;
+            n += tx_guard_may_key(s, where[i].hz, where[i].mode, 1) == TXG_REGION;
+        }
+    return n;
+}
+
+#define HELD_ALL ((TXG_SRC_N + 2) * 5 * 2)
+
+/* the region hold (app/radio_region.c sets it): every keying refused */
+static void region_hold(void)
+{
+    char t[64];
+
+    tx_guard_init();
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_NONE);   /* power-on: none (the app sets it) */
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(held_everywhere(), 0);
+    /* waiting for the region: everything refused, the note says why */
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_hold(TXG_HOLD_WAIT);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_WAIT);
+    while (tx_guard_note(t, sizeof t))
+        ;
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_REGION);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\nradio region not known");
+    CHECK_EQ(held_everywhere(), HELD_ALL);
+    /* the PTT lock on as well: still the hold's answer, the stronger */
+    tx_guard_set_ptt_lock(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_REGION);
+    tx_guard_set_ptt_lock(0);
+    /* known: released, transmit as before */
+    tx_guard_hold(TXG_HOLD_NONE);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_NONE);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    /* not told: stuck until power-off, whatever asks */
+    tx_guard_hold(TXG_HOLD_WAIT);
+    tx_guard_hold(TXG_HOLD_STUCK);
+    tx_guard_hold(TXG_HOLD_NONE);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_STUCK);
+    tx_guard_hold(TXG_HOLD_WAIT);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_STUCK);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_STUCK);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), 0);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_JP, 1), 0);
+    CHECK_EQ(held_everywhere(), HELD_ALL);
+    CHECK(tx_guard_latched() == TXG_OK);        /* not a latch: "tx clear" has nothing to do */
+    /* a hold not known: the stuck one */
+    tx_guard_init();
+    tx_guard_hold(7);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_STUCK);
+    tx_guard_hold(TXG_HOLD_NONE);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_STUCK);
+    tx_guard_init();
+    tx_guard_hold(-1);
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_STUCK);
+    /* the next power-on: none */
+    tx_guard_init();
+    CHECK_EQ(tx_guard_held(), TXG_HOLD_NONE);
+    CHECK_STR(tx_guard_why_text(TXG_REGION), "radio region not known");
+}
+
 int main(void)
 {
     console_words();
+    region_hold();
     edges();
     jp_edges();
     regions();

@@ -17,6 +17,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_NO_REPLY] = "no reply: tries used",
     [TXG_BUDGET] = "hourly transmit budget used",
     [TXG_TOO_SOON] = "too soon after the last",
+    [TXG_REGION] = "radio region not known",
 };
 
 const char *tx_guard_why_text(int why)
@@ -134,6 +135,20 @@ void tx_guard_set_radio_jp(void)
 int tx_guard_radio_jp(void)
 {
     return radio_jp;
+}
+
+static volatile int hold;               /* TXG_HOLD_*: none at power-on */
+
+void tx_guard_hold(int how)
+{
+    if (hold == TXG_HOLD_STUCK)
+        return;                         /* until power-off */
+    hold = how == TXG_HOLD_NONE || how == TXG_HOLD_WAIT ? how : TXG_HOLD_STUCK;
+}
+
+int tx_guard_held(void)
+{
+    return hold;
 }
 
 /* Each mode's emission around the frequency shown, Hz. Wider than the
@@ -473,7 +488,8 @@ int tx_guard_watch(void)
 
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
 {
-    int why = (src == TXG_SRC_MIC || src == TXG_SRC_BT) && ptt_lock ? TXG_PTT_LOCK : tx_guard_latched();
+    int why = hold != TXG_HOLD_NONE ? TXG_REGION
+              : (src == TXG_SRC_MIC || src == TXG_SRC_BT) && ptt_lock ? TXG_PTT_LOCK : tx_guard_latched();
 
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src))
         why = auto_check(src);
@@ -751,6 +767,7 @@ void tx_guard_init(void)
     auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
     radio_jp = TX_GUARD_RADIO_JP;
     region = TX_GUARD_RADIO_JP ? TXG_REGION_JP : TXG_REGION_US;
+    hold = TXG_HOLD_NONE;
     note.seq = note.shown = 0;
     note.text[0] = 0;
 }

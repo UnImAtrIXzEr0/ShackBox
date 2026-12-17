@@ -39,6 +39,7 @@ enum tx_guard_why {
     TXG_NO_REPLY,                       /* automatic: its tries used with no reply; until one, or a touch */
     TXG_BUDGET,                         /* automatic: its key-ups for this hour used */
     TXG_TOO_SOON,                       /* automatic: nearer its last key-up than its gap */
+    TXG_REGION,                         /* the radio's region (E or J) not known: tx_guard_hold */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -87,6 +88,19 @@ int tx_guard_set_region(int region, int local);
  * TX_GUARD_RADIO_JP 1, which makes power-on (and tx_guard_init) a J radio's. */
 void tx_guard_set_radio_jp(void);
 int tx_guard_radio_jp(void);
+
+/* The region hold: every keying refused (TXG_REGION), whoever keys and
+ * wherever, while the radio's region is not known (app/radio_region.c).
+ *   TXG_HOLD_NONE   no hold (power-on; tx_guard_init)
+ *   TXG_HOLD_WAIT   until the region is known: the app sets it at start,
+ *                   and TXG_HOLD_NONE releases it
+ *   TXG_HOLD_STUCK  the region could not be told (no answer, or the
+ *                   radio's records disagree): until power-off; nothing
+ *                   releases it, tx_guard_clear included
+ * Anything else asked for is taken as TXG_HOLD_STUCK. Any task (one word). */
+enum { TXG_HOLD_NONE, TXG_HOLD_WAIT, TXG_HOLD_STUCK };
+void tx_guard_hold(int how);
+int tx_guard_held(void);                /* TXG_HOLD_* now */
 #ifndef TX_GUARD_RADIO_JP
 #define TX_GUARD_RADIO_JP 0
 #endif
