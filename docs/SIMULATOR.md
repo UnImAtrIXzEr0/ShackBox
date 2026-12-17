@@ -70,6 +70,7 @@ pictures every time.
 | `radio HZ [MODE]` | tune, as a band key would: `LSB USB CW CW-R RTTY AM FM WFM DV DMR YSF P25 M17 NXDN48 NXDN96` |
 | `scope KHZ [FIX\|CENTER]` | the band scope's span (kHz across) and mode |
 | `sub E\|J\|none` | the sub-CPU's region letter (and the EEPROM tag's), before 1 s (first in a script): `J` a Japanese radio, `none` it never reports (transmit held, app/radio_region.h); `E` by default |
+| `ptt` | the microphone's PTT pressed (PTT Lock off): tx_guard answers as on the radio, and its note shows (with SET > Function > Transmit OFF: "transmit is off"); nothing transmits |
 | `echo TEXT` | TEXT on stdout |
 
 To find where to touch: take a shot and read the pixel position off it

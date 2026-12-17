@@ -65,6 +65,7 @@
 #include "splash.h"
 #include "sstv_rx.h"
 #include "tx_guard.h"
+#include "tx_enable.h"
 #include "ui_cmd.h"
 #include "world_feed.h"
 #include "world_file.h"
@@ -128,6 +129,7 @@ static void card_ready(void)
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);
     tx_guard_set_region(s.tx_region, 1);
+    tx_enable_load(&s);
     dvmode_ui_load(&s);
     splash_load();
     ui_cmd_started();
@@ -349,6 +351,12 @@ int sim_command(char *line)
         radio_want_scope_khz = atoi(argv[1]);
         if (argc == 3)
             radio_want_scope_fix = same_text(argv[2], "FIX");
+        sim_run(20);
+        return 0;
+    }
+    if (same_text(argv[0], "ptt") && argc == 1) {     /* the mic PTT pressed: what tx_guard says */
+        tx_guard_set_ptt_lock(0);
+        radio_tx_ask(1, TXG_SRC_MIC);
         sim_run(20);
         return 0;
     }

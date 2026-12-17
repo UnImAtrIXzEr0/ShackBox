@@ -12,6 +12,7 @@
 #include "passband.h"
 #include "play_tx.h"
 #include "radio.h"
+#include "tx_guard.h"
 #include "radio_ui.h"
 #include "scope_rx.h"
 #include "settings.h"
@@ -273,10 +274,14 @@ void radio_init(void)
 {
 }
 
-/* the request kept as the bare write was; no transmitter here */
+/* the request kept as the bare write was; no transmitter here. Asked to
+ * transmit, tx_guard answers as in radio.c tx_poll (its note goes on the
+ * screen: "transmit is off" while SET > Function > Transmit is OFF) */
 void radio_tx_ask(int seconds, int src)
 {
     radio_want_tx = seconds;
+    if (seconds > 0)
+        tx_guard_may_key(src, radio.hz, radio.mode, radio_tx_digital);
 }
 
 /* The simulator's script console stands in for the USB console: local. */
