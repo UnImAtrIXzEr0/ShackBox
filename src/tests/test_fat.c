@@ -605,6 +605,60 @@ static void test_mount_pending(const char *mkfs_a, const char *mkfs_b, int kbyte
     CHECK(fsck("carda.img"));
 }
 
+/* A delete whose directory-entry write fails: the error, and the file
+ * there whole with its clusters, after later calls too (before, the
+ * entry, kept to be written again, went to the card with the next call,
+ * and the clusters, never given back, were lost). The same when the
+ * sector already held another call's change still to be written: that
+ * one is written later, not lost with the delete's. */
+static void test_delete_error(const char *file, const char *mkfs, int kbytes)
+{
+    uint32_t cluster, size, clusters, bytes, free0;
+
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    fat_size(&clusters, &bytes);
+    fill(3000, 5);
+    CHECK_EQ(fat_write(0, "DEL.BIN", data, 3000, DATE, 0), 0);
+    CHECK_EQ(fat_write(0, "RENA.TXT", data, 10, DATE, 0), 0);
+    free0 = free_now();
+    host_card_fail_write(entry_sector(0, "DEL.BIN"), 1);
+    CHECK_EQ(fat_delete(0, "DEL.BIN"), E_CARD);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    CHECK(holds("DEL.BIN", 3000));
+    fill(1000, 6);
+    CHECK_EQ(fat_write(0, "AFTER.TXT", data, 1000, DATE, 0), 0);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    fill(3000, 5);
+    CHECK(holds("DEL.BIN", 3000));
+    CHECK_EQ(free_now(), free0 - clusters_of(1000, bytes));
+
+    /* a rename's write fails, then the delete's in the same sector */
+    CHECK_EQ(entry_sector(0, "RENA.TXT"), entry_sector(0, "DEL.BIN"));
+    host_card_fail_write(entry_sector(0, "RENA.TXT"), 1);
+    CHECK_EQ(fat_rename(0, "RENA.TXT", "RENB.TXT"), E_CARD);
+    host_card_fail_write(entry_sector(0, "DEL.BIN"), 1);
+    CHECK_EQ(fat_delete(0, "DEL.BIN"), E_CARD);
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    CHECK_EQ(fat_write(0, "AFTER2.TXT", data, 1000, DATE, 0), 0);
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(holds("DEL.BIN", 3000));
+    CHECK_EQ(fat_find_in(0, "RENB.TXT", 0, &cluster, &size), 0);
+    CHECK_EQ(fat_find_in(0, "RENA.TXT", 0, &cluster, &size), E_NOFILE);
+
+    /* and deleted once the card works */
+    CHECK_EQ(fat_delete(0, "DEL.BIN"), 0);
+    CHECK_EQ(fat_find_in(0, "DEL.BIN", 0, &cluster, &size), E_NOFILE);
+    CHECK(fsck(file));
+}
+
 int main(void)
 {
     test_volume("card16.img", "mkfs.vfat -C -F 16", 32768, "FAT16");
@@ -616,5 +670,7 @@ int main(void)
     test_mount_pending("mkfs.vfat -C -F 16 -i 1111AAAA", "mkfs.vfat -C -F 16 -i 2222BBBB", 32768);
     test_mount_pending("mkfs.vfat -C -F 32 -s 1 -i 1111AAAA", "mkfs.vfat -C -F 32 -s 1 -i 2222BBBB",
                        66000);
+    test_delete_error("card16.img", "mkfs.vfat -C -F 16", 32768);
+    test_delete_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     return check_done("test_fat");
 }
