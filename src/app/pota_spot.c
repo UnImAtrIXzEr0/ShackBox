@@ -6,6 +6,7 @@
 #include "lib.h"
 #include "pota_spot.h"
 #include "radio.h"
+#include "sat_sgp4.h"         /* sat_days_from_civil */
 
 #define DEPTH_MAX 32                    /* nesting skipped at most */
 
@@ -183,18 +184,6 @@ static int sp_digit(int c)
     return c >= '0' && c <= '9';
 }
 
-static int64_t days_from_civil(int y, int m, int d)
-{
-    int64_t era, yoe, doy, doe;
-
-    y -= m <= 2;
-    era = (y >= 0 ? y : y - 399) / 400;
-    yoe = y - era * 400;
-    doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-    doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    return era * 146097 + doe - 719468;
-}
-
 static int num(const char *s, int k)
 {
     int v = 0;
@@ -226,35 +215,7 @@ int64_t pota_spot_time(const char *s, int n)
         i++;
     if (i != n)
         return -1;
-    return days_from_civil(y, mo, d) * 86400 + h * 3600 + mi * 60 + se;
-}
-
-uint32_t pota_spot_hz(const char *s, int n, uint32_t mul)
-{
-    uint64_t whole = 0, frac = 0, div = 1;
-    int i = 0;
-
-    while (i < n && s[i] == ' ')
-        i++;
-    if (i >= n || !sp_digit(s[i]))
-        return 0;
-    for (; i < n && sp_digit(s[i]); i++) {
-        whole = whole * 10 + (uint64_t)(s[i] - '0');
-        if (whole > 10000000000ull)
-            return 0;
-    }
-    if (i < n && s[i] == '.')
-        for (i++; i < n && sp_digit(s[i]); i++)
-            if (div < 1000000000ull) {
-                frac = frac * 10 + (uint64_t)(s[i] - '0');
-                div *= 10;
-            }
-    while (i < n && s[i] == ' ')
-        i++;
-    if (i != n)
-        return 0;
-    whole = whole * mul + frac * mul / div;
-    return whole > 0xFFFFFFFFull ? 0 : (uint32_t)whole;
+    return sat_days_from_civil(y, mo, d) * 86400 + h * 3600 + mi * 60 + se;
 }
 
 static int sp_up(int c)
@@ -355,7 +316,7 @@ int pota_spot_parse(int prog, const char *text, int len, struct pota_spots *out)
         } else {
             pota_ref_valid(prog, ref, sp.ref);
         }
-        sp.hz = pota_spot_hz(freq, (int)strlen(freq), prog == POTA_PROG_POTA ? 1000 : 1000000);
+        sp.hz = pota_hz(freq, (int)strlen(freq), prog == POTA_PROG_POTA ? 1000 : 1000000);
         for (int k = 0; mode[k] && k < POTA_MODE_MAX; k++)
             sp.mode[k] = (char)sp_up((unsigned char)mode[k]);
         sp.t = pota_spot_time(when, (int)strlen(when));

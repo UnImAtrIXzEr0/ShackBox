@@ -304,28 +304,32 @@ static uint32_t number(const char *s, int n)
     return v;
 }
 
-/* "14.062" MHz as Hz; 0 if not a frequency */
-static uint32_t mhz(const char *s, int n)
+uint32_t pota_hz(const char *s, int n, uint32_t mul)
 {
-    uint32_t whole = 0, frac = 0;
-    int i = 0, digits = 0;
+    uint64_t whole = 0, frac = 0, div = 1;
+    int i = 0;
 
+    while (i < n && s[i] == ' ')
+        i++;
+    if (i >= n || !is_digit(s[i]))
+        return 0;
     for (; i < n && is_digit(s[i]); i++) {
-        if (whole > 4000)
+        whole = whole * 10 + (uint64_t)(s[i] - '0');
+        if (whole > 10000000000ull)
             return 0;
-        whole = whole * 10 + (uint32_t)(s[i] - '0');
     }
     if (i < n && s[i] == '.')
         for (i++; i < n && is_digit(s[i]); i++)
-            if (digits < 6) {
-                frac = frac * 10 + (uint32_t)(s[i] - '0');
-                digits++;
+            if (div < 1000000000ull) {
+                frac = frac * 10 + (uint64_t)(s[i] - '0');
+                div *= 10;
             }
+    while (i < n && s[i] == ' ')
+        i++;
     if (i != n)
         return 0;
-    while (digits++ < 6)
-        frac *= 10;
-    return whole * 1000000 + frac;
+    whole = whole * mul + frac * mul / div;
+    return whole > 0xFFFFFFFFull ? 0 : (uint32_t)whole;
 }
 
 /* the field name @a (@n bytes) is @b, case ignored */
@@ -338,6 +342,28 @@ static int name_is(const char *a, int n, const char *b)
             return 0;
     return i == n && !b[i];
 }
+
+/* the ADIF fields read as text: where each goes in struct pota_qso, and
+ * the program a reference field says (prog_at 0: none) */
+#define AT(f) (uint16_t)__builtin_offsetof(struct pota_qso, f)
+static const struct text_field {
+    const char *name;
+    uint16_t at, size, prog_at;
+    uint8_t prog, sub;
+} text_fields[] = {
+    { "CALL", AT(call), POTA_CALL_MAX + 1, 0, 0, 0 },
+    { "MODE", AT(mode), POTA_MODE_MAX + 1, 0, 0, 0 },
+    { "SUBMODE", 0, POTA_MODE_MAX + 1, 0, 0, 1 },
+    { "RST_SENT", AT(rst_sent), 4, 0, 0, 0 },
+    { "RST_RCVD", AT(rst_rcvd), 4, 0, 0, 0 },
+    { "MY_SIG_INFO", AT(my_ref), POTA_REF_MAX + 1, AT(my_prog), POTA_PROG_POTA, 0 },
+    { "MY_POTA_REF", AT(my_ref), POTA_REF_MAX + 1, AT(my_prog), POTA_PROG_POTA, 0 },
+    { "MY_SOTA_REF", AT(my_ref), POTA_REF_MAX + 1, AT(my_prog), POTA_PROG_SOTA, 0 },
+    { "SIG_INFO", AT(their_ref), POTA_REF_MAX + 1, AT(their_prog), POTA_PROG_POTA, 0 },
+    { "POTA_REF", AT(their_ref), POTA_REF_MAX + 1, AT(their_prog), POTA_PROG_POTA, 0 },
+    { "SOTA_REF", AT(their_ref), POTA_REF_MAX + 1, AT(their_prog), POTA_PROG_SOTA, 0 },
+};
+#undef AT
 
 int pota_adif_next(const char *s, int n, int *at, struct pota_qso *q)
 {
@@ -383,35 +409,23 @@ int pota_adif_next(const char *s, int n, int *at, struct pota_qso *q)
             break;                      /* runs past the end */
         i += len;
         any = 1;
-        if (name_is(s + name, name_n, "CALL"))
-            copy_up(q->call, sizeof q->call, s + v, len);
-        else if (name_is(s + name, name_n, "QSO_DATE"))
+        if (name_is(s + name, name_n, "QSO_DATE"))
             q->date = len == 8 ? number(s + v, len) : 0;
         else if (name_is(s + name, name_n, "TIME_ON"))
             q->time = len == 6 ? number(s + v, len) : len == 4 ? number(s + v, len) * 100 : 999999;
         else if (name_is(s + name, name_n, "FREQ"))
-            q->hz = mhz(s + v, len);
-        else if (name_is(s + name, name_n, "MODE"))
-            copy_up(q->mode, sizeof q->mode, s + v, len);
-        else if (name_is(s + name, name_n, "SUBMODE"))
-            copy_up(sub, sizeof sub, s + v, len);
-        else if (name_is(s + name, name_n, "RST_SENT"))
-            copy_up(q->rst_sent, sizeof q->rst_sent, s + v, len);
-        else if (name_is(s + name, name_n, "RST_RCVD"))
-            copy_up(q->rst_rcvd, sizeof q->rst_rcvd, s + v, len);
-        else if (name_is(s + name, name_n, "MY_SIG_INFO") || name_is(s + name, name_n, "MY_POTA_REF")) {
-            copy_up(q->my_ref, sizeof q->my_ref, s + v, len);
-            q->my_prog = POTA_PROG_POTA;
-        } else if (name_is(s + name, name_n, "MY_SOTA_REF")) {
-            copy_up(q->my_ref, sizeof q->my_ref, s + v, len);
-            q->my_prog = POTA_PROG_SOTA;
-        } else if (name_is(s + name, name_n, "SIG_INFO") || name_is(s + name, name_n, "POTA_REF")) {
-            copy_up(q->their_ref, sizeof q->their_ref, s + v, len);
-            q->their_prog = POTA_PROG_POTA;
-        } else if (name_is(s + name, name_n, "SOTA_REF")) {
-            copy_up(q->their_ref, sizeof q->their_ref, s + v, len);
-            q->their_prog = POTA_PROG_SOTA;
-        }
+            q->hz = pota_hz(s + v, len, 1000000);
+        else
+            for (unsigned k = 0; k < sizeof text_fields / sizeof text_fields[0]; k++) {
+                const struct text_field *f = &text_fields[k];
+
+                if (!name_is(s + name, name_n, f->name))
+                    continue;
+                copy_up(f->sub ? sub : (char *)q + f->at, f->size, s + v, len);
+                if (f->prog_at)
+                    *((uint8_t *)q + f->prog_at) = f->prog;
+                break;
+            }
     }
     *at = n;
     return 0;

@@ -48,8 +48,6 @@ int pota_spot_parse(int prog, const char *text, int len, struct pota_spots *out)
 
 /* "2026-12-17T14:15:00[.123][Z]" as seconds since 1970, -1 if not */
 int64_t pota_spot_time(const char *s, int n);
-/* "14062.5" in kHz (@mul 1000) or "14.0625" MHz (@mul 1000000) as Hz; 0 if not */
-uint32_t pota_spot_hz(const char *s, int n, uint32_t mul);
 
 /* the age of @s at @now (seconds since 1970) as "3m", "1h05", "--" */
 void pota_spot_age(char *out, int size, const struct pota_spot *s, int64_t now);

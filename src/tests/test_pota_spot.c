@@ -8,6 +8,8 @@
 #include "lib.h"
 #include "../app/pota.c"
 #include "../app/pota_spot.c"
+#include "../app/sat_math.c"
+#include "../app/sat_sgp4.c"
 
 /* -- the radio, as pota_tune.c sees it: a request recorded; every way to
  * transmit counted, and each must stay at none */
@@ -157,12 +159,12 @@ static void small_cases(void)
     CHECK_EQ(at("2026-13-16T14:40:00"), -1);
     CHECK_EQ(at("2026-12-16T14:40"), -1);
     CHECK_EQ(at("2026-12-16T14:40:00+01"), -1);
-    CHECK_EQ(pota_spot_hz("14062", 5, 1000), 14062000);
-    CHECK_EQ(pota_spot_hz("14.0625", 7, 1000000), 14062500);
-    CHECK_EQ(pota_spot_hz("", 0, 1000), 0);
-    CHECK_EQ(pota_spot_hz("-5", 2, 1000), 0);
-    CHECK_EQ(pota_spot_hz("99999999999", 11, 1000), 0);
-    CHECK_EQ(pota_spot_hz("5000000", 7, 1000), 0);    /* past 32 bits of Hz */
+    CHECK_EQ(pota_hz("14062", 5, 1000), 14062000);
+    CHECK_EQ(pota_hz("14.0625", 7, 1000000), 14062500);
+    CHECK_EQ(pota_hz("", 0, 1000), 0);
+    CHECK_EQ(pota_hz("-5", 2, 1000), 0);
+    CHECK_EQ(pota_hz("99999999999", 11, 1000), 0);
+    CHECK_EQ(pota_hz("5000000", 7, 1000), 0);    /* past 32 bits of Hz */
 }
 
 static void many(void)

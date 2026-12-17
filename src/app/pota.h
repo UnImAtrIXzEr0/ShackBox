@@ -48,6 +48,9 @@ int pota_ref_valid(int prog, const char *in, char *out);
 /* the program @ref's form belongs to, POTA_PROG_NONE: neither */
 int pota_ref_prog(const char *ref);
 
+/* "14062.5" in kHz (@mul 1000) or "14.0625" MHz (@mul 1000000), spaces
+ * around allowed, as Hz; 0 if not a frequency or past 32 bits */
+uint32_t pota_hz(const char *s, int n, uint32_t mul);
 /* the band of @hz, as ADIF names it ("20M", "2M"); "" outside the bands */
 const char *pota_band(uint32_t hz);
 
