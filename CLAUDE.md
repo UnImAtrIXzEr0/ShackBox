@@ -736,6 +736,28 @@ Licensing and release:
   skimmer; (7) Olivia; (8) WEFAX; (9) MSK144 and JT65/JT9; (10) 9600 baud
   packet (then AIS and 9600 satellite telemetry), after DSP work.
 
+- More digital voice modes (added 2026-12-17, Bruce's request). Today
+  beta.2 has Open705's D-STAR, DMR, YSF, P25, NXDN and M17 (receive and
+  low-power transmit, not yet re-tested on a ShackBox build). Add:
+  (1) FreeDV, HF digital voice (Codec2 over an OFDM modem; 700D/700E/1600
+  first). Licence check first: the codec2/FreeDV library is LGPL, so it
+  cannot be read or copied; build from published specifications only
+  (the Codec2 and FreeDV mode documents, if their licence allows reading)
+  and check where Open705's c2enc.c came from before reusing it. Needs the
+  SSB audio paths (receive exists; transmit needs SSB audio out).
+  (2) dPMR (ETSI TS 102 658; 4FSK 2400 symbols/s, AMBE+2 like DMR, so the
+  ARM vocoder and 4FSK demodulator may be shared). Receive first.
+  (3) TETRA DMO, receive only, as a listening mode (ETSI EN 300 392 /
+  EN 300 396; pi/4-DQPSK, ACELP voice per EN 300 395, whose ETSI reference
+  code has its own licence: check before use). Unencrypted traffic only;
+  never attempt to decode encrypted calls. Research first: how much amateur
+  TETRA activity exists, and whether the FPGA/DSP give a wide enough IQ
+  path (25 kHz channel).
+  (4) Hotspot digital voice for DMR, YSF, P25, NXDN and M17, and hotspot
+  transmit: already part of "MMDVM and the hotspot" above.
+  Everything that keys goes through the transmit switch, power cap and
+  watchdog. Add each to shackbox.app once tested on the radio.
+
 - Stock parity and older items (moved here 2026-12-16 from "Added late in
   the chat", Bruce's request): restore what stock has and ShackBox drops
   (D-STAR DR and Terminal/AP, CI-V, USB audio, RTTY decoder screen, voice
