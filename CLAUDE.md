@@ -756,6 +756,30 @@ Licensing and release:
   skimmer; (7) Olivia; (8) WEFAX; (9) MSK144 and JT65/JT9; (10) 9600 baud
   packet (then AIS and 9600 satellite telemetry), after DSP work.
 
+- Scanner mode for public safety listening (added 2026-12-17, Bruce's
+  request): receive only. The 705 receives 30-200 MHz and 400-470 MHz, so
+  VHF high (150-174) and UHF (450-470) systems are in reach; 700/800 MHz
+  systems are not. Build on the existing SCAN page and memories:
+  (1) conventional scanning by groups (police, fire, EMS, weather) with
+  priority channels, hold, lockout, skip of busy carriers, and a log of
+  what was heard (time, frequency, talkgroup/ID when digital);
+  (2) mixed analog FM and digital channels in one scan list: the radio
+  already decodes P25 Phase 1, DMR and NXDN, so each channel picks its
+  mode, and the call shows its unit/talkgroup IDs;
+  (3) trunk tracking later: follow a P25 Phase 1 control channel (and DMR
+  Tier III, NXDN Type-C/D) and jump to the voice channel for chosen
+  talkgroups; P25 Phase 2 (TDMA) needs a new decoder. One receiver, so one
+  call at a time.
+  Encrypted traffic is never decoded: show "encrypted" and move on.
+  Channel lists: the user's own file on the card (a simple CSV, documented),
+  plus an import of CHIRP-style CSV; no frequency database is shipped
+  (RadioReference's data may not be redistributed: check its terms before
+  any import tool). Laws: listening is legal in most of the US, but some
+  states restrict scanners in vehicles (often with an amateur licence
+  exemption) and some countries forbid it: the docs must say so plainly.
+  The trunking and decoder projects (OP25, DSD, SDRTrunk, trunk-recorder)
+  are GPL: ideas and the published TIA-102 descriptions only, never code.
+  Add it to shackbox.app once tested on the radio.
 - ACARS receive (added 2026-12-17, Bruce's request): aircraft text
   messages on VHF airband (131.550, 131.725, 130.025, 129.125 MHz and
   others by region), 2400 bit/s MSK on AM, so it decodes from the AM audio
