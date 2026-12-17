@@ -184,6 +184,7 @@ export TEST_SRC_lang := -fsanitize=address,undefined -fno-sanitize-recover=all
 # the screen's words (ui/lang.h), for the tests of files that show some
 LANG_SRC := -Iui ui/lang.c ui/str_en.c
 export TEST_SRC_scope_view := $(LANG_SRC)
+export TEST_SRC_menu_nav := $(LANG_SRC)
 export TEST_SRC_dstar_pos := $(TEST_SRC_dv_area)
 TEST_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builtin \
                -fno-tree-loop-distribute-patterns \

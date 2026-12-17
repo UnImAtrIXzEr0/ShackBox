@@ -10,6 +10,8 @@
 #ifndef MENU_NAV_H
 #define MENU_NAV_H
 
+#include <stdint.h>
+
 enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_REF, P_WLAN, P_BATT,
             P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY,
             P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC, P_DVM, P_DVMODE, P_CS,
@@ -17,7 +19,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_WSPR, P_MYST, P_WORLD, P_DMM, P_PSK, P_NAVTEX, P_SAT, P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */
-extern const char *const menu_set_groups[];
+extern const uint16_t menu_set_groups[];     /* string ids: tr_id() (lang.h) */
 #define MENU_SET_N 16
 #define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
 #define SET_FUNC 1                      /* "Function": its list (P_FUNC) */
@@ -38,7 +40,7 @@ extern const char *const menu_set_groups[];
 
 /* MENU > DIGITAL: the digital modes, each its page (P_NONE: not here yet) */
 struct menu_digi {
-    const char *name, *what;
+    uint16_t name, what;                /* string ids: tr_id() (lang.h) */
     enum page page;
 };
 extern const struct menu_digi menu_digi_modes[];

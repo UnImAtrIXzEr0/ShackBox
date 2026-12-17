@@ -70,6 +70,7 @@
 #include "remote_task.h"
 #define LOG_TAG "menu"
 #include "log.h"
+#include "lang.h"
 
 #define TOP      23                     /* under the status bar */
 #define BAR_H    22                     /* the title bar */
@@ -215,10 +216,10 @@ static void draw_icon(enum icon ic)
         break;
     case I_DVMEM:
         rect(6, 0, 28, 30, 2, 0);
-        text(10, 6, "DV");
+        text(10, 6, tr(STR_MENU_DV));
         break;
     case I_CS:
-        text(9, 6, "CS");
+        text(9, 6, tr(STR_MENU_CS));
         rect(4, 2, 32, 26, 4, 0);
         break;
     case I_CD:                          /* a list of calls */
@@ -287,29 +288,29 @@ enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_
            A_MYST };
 
 struct tile_def {
-    const char *name;
+    uint16_t name;                      /* lang.h */
     enum icon icon;
     enum act act;
 };
 
 static const struct tile_def menu_tiles[2][10] = {
-    { { "SCOPE", I_SCOPE, A_SCOPE }, { "AUDIO", I_AUDIO, A_AUDIO }, { "VOICE", I_VOICE, A_NONE },
-      { "METER", I_METER, A_METER }, { "SWR", I_SWR, A_SWR }, { "MEMORY", I_MEMORY, A_MEMORY },
-      { "SCAN", I_SCAN, A_SCAN }, { "MPAD", I_MPAD, A_MPAD }, { "RECORD", I_RECORD, A_RECORD },
-      { "SET", I_SET, A_SET } },
-    { { "DV MEMORY", I_DVMEM, A_DVMEM }, { "CS", I_CS, A_CS }, { "CD", I_CD, A_HISTORY },
-      { "DV A-RPLY", I_REPLY, A_REPLY }, { "DV GW", I_GW, A_HOTSPOT }, { "PICTURE", I_PICTURE, A_PICTURE },
-      { "GPS", I_GPS, A_GPS }, { "DTMF", I_DTMF, A_DTMF }, { "DIGITAL", I_PRESET, A_DIGI },
-      { "SET", I_SET, A_SET } },
+    { { STR_MENU_TILE_SCOPE, I_SCOPE, A_SCOPE }, { STR_MENU_TILE_AUDIO, I_AUDIO, A_AUDIO }, { STR_MENU_TILE_VOICE, I_VOICE, A_NONE },
+      { STR_MENU_TILE_METER, I_METER, A_METER }, { STR_MENU_TILE_SWR, I_SWR, A_SWR }, { STR_MENU_TILE_MEMORY, I_MEMORY, A_MEMORY },
+      { STR_MENU_TILE_SCAN, I_SCAN, A_SCAN }, { STR_MENU_TILE_MPAD, I_MPAD, A_MPAD }, { STR_MENU_TILE_RECORD, I_RECORD, A_RECORD },
+      { STR_MENU_TILE_SET, I_SET, A_SET } },
+    { { STR_MENU_TILE_DV_MEMORY, I_DVMEM, A_DVMEM }, { STR_MENU_TILE_CS, I_CS, A_CS }, { STR_MENU_TILE_CD, I_CD, A_HISTORY },
+      { STR_MENU_TILE_DV_A_RPLY, I_REPLY, A_REPLY }, { STR_MENU_TILE_DV_GW, I_GW, A_HOTSPOT }, { STR_MENU_TILE_PICTURE, I_PICTURE, A_PICTURE },
+      { STR_MENU_TILE_GPS, I_GPS, A_GPS }, { STR_MENU_TILE_DTMF, I_DTMF, A_DTMF }, { STR_MENU_TILE_DIGITAL, I_PRESET, A_DIGI },
+      { STR_MENU_TILE_SET, I_SET, A_SET } },
 };
 
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
        F_SSB_SHAPE, F_CW_SHAPE, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
-static const char *const func_not_yet[] = {
-    [F_BEEP] = "Beep Level",            /* no beep sound is made */
-    [F_CAPTURE] = "Screen Capture",     /* the console's screenshots only */
+static const uint16_t func_not_yet[] = {
+    [F_BEEP] = STR_MENU_BEEP_LEVEL,            /* no beep sound is made */
+    [F_CAPTURE] = STR_MENU_SCREEN_CAPTURE,     /* the console's screenshots only */
 };
 
 /* TIME SET's rows: where the offset comes from (Manual, or Auto from the
@@ -392,7 +393,7 @@ static void act(enum act a, const char *name)
     case A_HOTSPOT: want(P_HOTSPOT); break;
     case A_MYST: pg.sel = pg.top = 0; want(P_MYST); break;
     default:
-        lv_snprintf(t, sizeof t, "%s: not yet", name);
+        lv_snprintf(t, sizeof t, tr(STR_MENU_NOT_YET), name);
         menu_ui_note(t);
         break;
     }
@@ -403,7 +404,7 @@ static void on_tile(lv_event_t *e)
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     const struct tile_def *d = &menu_tiles[pg.at == P_MENU2][i];
 
-    act(d->act, d->name);
+    act(d->act, tr_id(d->name));
 }
 
 static void on_page_no(lv_event_t *e)
@@ -512,207 +513,207 @@ static void ask(const char *text, const char *yes, void (*on_yes)(void))
         k = key(box, 24, 108, 148, 38, on_ask, (void *)1);
         lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, yes));
         k = key(box, 188, 108, 148, 38, on_ask, 0);
-        lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, "Cancel"));
+        lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_MENU_CANCEL)));
     } else {
         k = key(box, 106, 108, 148, 38, on_ask, 0);
-        lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, "OK"));
+        lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_MENU_OK)));
     }
     ask_yes = on_yes;
 }
 
 static void build_gps(void)
 {
-    pg.root = frame(0, "GPS");
+    pg.root = frame(0, tr(STR_MENU_GPS));
     gps_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_ref(void)
 {
-    pg.root = frame(0, "REF ADJUST");
+    pg.root = frame(0, tr(STR_MENU_REF_ADJUST));
     refcal_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_wlan(void)
 {
-    pg.root = frame(0, "WLAN SET");
+    pg.root = frame(0, tr(STR_MENU_WLAN_SET));
     wifi_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_mem(void)
 {
-    pg.root = frame(0, "MEMORY");
+    pg.root = frame(0, tr(STR_MENU_MEMORY));
     memory_ui_build(pg.root, BAR_H, go_back, close_all);
 }
 
 static void build_scan(void)
 {
-    pg.root = frame(0, "SCAN");
+    pg.root = frame(0, tr(STR_MENU_SCAN));
     scan_ui_build(pg.root, BAR_H, go_back, close_all);        /* back to MENU, as MEMORY */
 }
 
 static void build_mpad(void)
 {
-    pg.root = frame(0, "MPAD");
+    pg.root = frame(0, tr(STR_MENU_MPAD));
     mpad_ui_build(pg.root, BAR_H, go_back, close_all);        /* back to MENU, as MEMORY */
 }
 
 static void build_meter(void)
 {
-    pg.root = frame(0, "METER");
+    pg.root = frame(0, tr(STR_MENU_METER));
     meter_ui_build(pg.root, BAR_H, go_back);           /* back to MENU, as MEMORY */
 }
 
 static void build_swr(void)
 {
-    pg.root = frame(0, "SWR");
+    pg.root = frame(0, tr(STR_MENU_SWR));
     swr_ui_build(pg.root, BAR_H, go_back);             /* back to MENU, as MEMORY */
 }
 
 static void build_cw(void)
 {
-    pg.root = frame(0, "CW");
+    pg.root = frame(0, tr(STR_MENU_CW));
     cw_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_rtty(void)
 {
-    pg.root = frame(0, "RTTY");
+    pg.root = frame(0, tr(STR_MENU_RTTY));
     rtty_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_psk(void)
 {
-    pg.root = frame(0, "PSK");
+    pg.root = frame(0, tr(STR_MENU_PSK));
     psk_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_navtex(void)
 {
-    pg.root = frame(0, "NAVTEX");
+    pg.root = frame(0, tr(STR_MENU_NAVTEX));
     navtex_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
 }
 
 static void build_aprs(void)
 {
-    pg.root = frame(0, "APRS");
+    pg.root = frame(0, tr(STR_MENU_APRS));
     aprs_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_wspr(void)
 {
-    pg.root = frame(0, "WSPR");
+    pg.root = frame(0, tr(STR_MENU_WSPR));
     wspr_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
 }
 
 static void build_bbs(void)
 {
-    pg.root = frame(0, "BBS");
+    pg.root = frame(0, tr(STR_MENU_BBS));
     bbs_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_hell(void)
 {
-    pg.root = frame(0, "HELL");
+    pg.root = frame(0, tr(STR_MENU_HELL));
     hell_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_sstv(void)
 {
-    pg.root = frame(0, "SSTV");
+    pg.root = frame(0, tr(STR_MENU_SSTV));
     sstv_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_home(void)
 {
-    pg.root = frame(0, "HOME");
+    pg.root = frame(0, tr(STR_MENU_HOME));
     home_ui_build(pg.root, BAR_H, go_back);
 }
 
 /* MENU > DIGITAL > DMM: a Bluetooth multimeter through a Wi-Fi bridge */
 static void build_dmm(void)
 {
-    pg.root = frame(0, "DMM");
+    pg.root = frame(0, tr(STR_MENU_DMM));
     dmm_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > SAT: passes, sky plot, TRACK (receive only) */
 static void build_sat(void)
 {
-    pg.root = frame(0, "SAT");
+    pg.root = frame(0, tr(STR_MENU_SAT));
     sat_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > CLOCK: the world map; its return (and EXIT): the radio's screen */
 static void build_world(void)
 {
-    pg.root = frame(0, "CLOCK");
+    pg.root = frame(0, tr(STR_MENU_CLOCK));
     world_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_audio(void)
 {
-    pg.root = frame(0, "AUDIO");
+    pg.root = frame(0, tr(STR_MENU_AUDIO));
     audio_ui_build(pg.root, BAR_H, go_back);           /* back to MENU, as MEMORY */
 }
 
 static void build_rec(void)
 {
-    pg.root = frame(0, "RECORD");
+    pg.root = frame(0, tr(STR_MENU_RECORD));
     rec_ui_build(pg.root, BAR_H, go_back);             /* back to MENU, as MEMORY */
 }
 
 static void build_cs(void)
 {
-    pg.root = frame(0, "CS");
+    pg.root = frame(0, tr(STR_MENU_CS));
     cs_ui_build(pg.root, BAR_H, go_back);              /* back to MENU page 2, as GPS */
 }
 
 static void build_dvmem(void)
 {
-    pg.root = frame(0, "DV MEMORY");
+    pg.root = frame(0, tr(STR_MENU_DV_MEMORY));
     dvmem_ui_build(pg.root, BAR_H, go_back, close_all);       /* back to MENU page 2; used: closed */
 }
 
 static void build_pic(void)
 {
-    pg.root = frame(0, "PICTURE");
+    pg.root = frame(0, tr(STR_MENU_PICTURE));
     pic_ui_build(pg.root, BAR_H, go_back);              /* back to MENU page 2, as GPS */
 }
 
 /* MENU > DV GW: the receive-only hotspot; its return: back to MENU's second page */
 static void build_hotspot(void)
 {
-    pg.root = frame(0, "HOTSPOT");
+    pg.root = frame(0, tr(STR_MENU_HOTSPOT));
     hotspot_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_ft8(void)
 {
-    pg.root = frame(0, "FT8");
+    pg.root = frame(0, tr(STR_MENU_FT8));
     ft8_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
 }
 
 static void build_bt(void)
 {
-    pg.root = frame(0, "BLUETOOTH SET");
+    pg.root = frame(0, tr(STR_MENU_BLUETOOTH_SET));
     bt_ui_build(pg.root, BAR_H, go_back);             /* its return: back to SET */
 }
 
 static void build_others(void)
 {
-    pg.root = frame(0, "OTHERS");
+    pg.root = frame(0, tr(STR_MENU_OTHERS));
     others_ui_build(pg.root, BAR_H, go_back);         /* its return: back to SET */
 }
 
 static void build_disp(void)
 {
-    pg.root = frame(0, "DISPLAY");
+    pg.root = frame(0, tr(STR_MENU_DISPLAY));
     display_ui_build(pg.root, BAR_H, go_back);        /* its return: back to SET */
 }
 
 static void build_sd(void)
 {
-    pg.root = frame(0, "SD CARD");
+    pg.root = frame(0, tr(STR_MENU_SD_CARD));
     sdcard_ui_build(pg.root, BAR_H, go_back);         /* its return: back to SET */
 }
 
@@ -725,25 +726,25 @@ static void log_view(void)
 
 static void build_log(void)
 {
-    pg.root = frame(0, "QSO/RX LOG");
+    pg.root = frame(0, tr(STR_MENU_QSO_RX_LOG));
     log_ui_build(pg.root, BAR_H, go_back, log_view);  /* its return: back to SET */
 }
 
 static void build_station(void)
 {
-    pg.root = frame(0, "MY STATION");
+    pg.root = frame(0, tr(STR_MENU_MY_STATION));
     station_ui_build(pg.root, BAR_H, go_back);        /* its return: back to SET */
 }
 
 static void build_tone(void)
 {
-    pg.root = frame(0, "TONE CONTROL/TBW");
+    pg.root = frame(0, tr(STR_MENU_TONE_CONTROL_TBW));
     tone_ui_build(pg.root, BAR_H, go_back);           /* its return: back to SET */
 }
 
 static void build_conn(void)
 {
-    pg.root = frame(0, "CONNECTORS");
+    pg.root = frame(0, tr(STR_MENU_CONNECTORS));
     conn_ui_build(pg.root, BAR_H, go_back);           /* its return: back to SET */
 }
 
@@ -755,37 +756,37 @@ static void build_dvmode(void)
 
 static void build_dvset(void)
 {
-    pg.root = frame(0, "DV SET");
+    pg.root = frame(0, tr(STR_MENU_DV_SET));
     dv_set_ui_build(pg.root, BAR_H, go_back);         /* its return: back to SET */
 }
 
 static void build_dvrpt(void)
 {
-    pg.root = frame(0, "DV REPEATER MONITOR");
+    pg.root = frame(0, tr(STR_MENU_DV_REPEATER_MONITOR));
     dv_rpt_ui_build(pg.root, BAR_H, go_back);         /* its return: back to SET */
 }
 
 static void build_reply(void)
 {
-    pg.root = frame(0, "DV AUTO REPLY");
+    pg.root = frame(0, tr(STR_MENU_DV_AUTO_REPLY));
     dv_reply_ui_build(pg.root, BAR_H, go_back);        /* back to MENU page 2, as GPS */
 }
 
 static void build_dtmf(void)
 {
-    pg.root = frame(0, "DTMF");
+    pg.root = frame(0, tr(STR_MENU_DTMF));
     dtmf_ui_build(pg.root, BAR_H, go_back);            /* back to MENU page 2, as GPS */
 }
 
 static void build_batt(void)
 {
-    pg.root = frame(0, "BATTERY");
+    pg.root = frame(0, tr(STR_MENU_BATTERY));
     battery_ui_build(pg.root, BAR_H, go_back);       /* its return: back to SET too */
 }
 
 static void build_menu(int second)
 {
-    pg.root = frame(0, "MENU");
+    pg.root = frame(0, tr(STR_MENU_MENU));
     for (int i = 0; i < 10; i++) {
         const struct tile_def *d = &menu_tiles[second][i];
         lv_obj_t *t = key(pg.root, 6 + (i % 5) * 94, BAR_H + 6 + (i / 5) * 88, 88, 82, on_tile,
@@ -796,8 +797,8 @@ static void build_menu(int second)
             lv_obj_add_flag(t, LV_OBJ_FLAG_USER_1);
         }
         lv_obj_add_event_cb(t, on_icon_draw, LV_EVENT_DRAW_MAIN_END, (void *)(intptr_t)d->icon);
-        l = ui_text(t, lv_strlen(d->name) > 7 ? &ui_font_semi_14 : &ui_font_bold_16,
-                    d->act == A_NONE ? UI_FAINT : UI_FG, d->name);     /* "DV A-RPLY" fits */
+        l = ui_text(t, lv_strlen(tr_id(d->name)) > 7 ? &ui_font_semi_14 : &ui_font_bold_16,
+                    d->act == A_NONE ? UI_FAINT : UI_FG, tr_id(d->name));     /* "DV A-RPLY" fits */
         lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -6);
     }
     /* the page numbers, a touch each, and the return key */
@@ -833,7 +834,7 @@ static void list_move(int by)
 
 static const char *quick_name(int i)
 {
-    return i == Q_HISTORY ? "RX History" : "Call Display";
+    return i == Q_HISTORY ? tr(STR_MENU_RX_HISTORY) : tr(STR_MENU_CALL_DISPLAY);
 }
 
 /* SET > Function > FPGA (fpga_choice.h): what runs now */
@@ -846,7 +847,7 @@ static int fpga_running(void)
 static void fpga_restart(void)
 {
     LOGW("restart asked (SET > Function > FPGA)");
-    menu_ui_note("Restarting...");
+    menu_ui_note(tr(STR_MENU_RESTARTING));
     remote_task_restart();
 }
 
@@ -854,11 +855,11 @@ static void fpga_restart(void)
 static void fpga_allow(void)
 {
     if (tx_guard_test_fpga_allow(1)) {
-        menu_ui_note("TX on Test FPGA:\nlet go of the PTT first");
+        menu_ui_note(tr(STR_MENU_TX_ON_TEST_FPGA));
         return;
     }
     LOGW("transmit allowed on Open705's test FPGA by the operator (SET > Function)");
-    menu_ui_note("TX on Test FPGA:\nallowed until the next start");
+    menu_ui_note(tr(STR_MENU_TX_ON_TEST_FPGA_2));
 }
 
 /* FUNCTION's row @i: its name, its value into @t; 1 when it is greyed */
@@ -869,39 +870,39 @@ static int func_row(int i, const char **name, char *t, int size)
     settings_get(&s);
     switch (i) {
     case F_REF:
-        *name = "REF Adjust";           /* the reference's trim */
+        *name = tr(STR_MENU_REF_ADJUST_2);           /* the reference's trim */
         lv_snprintf(t, size, "%03X", radio_ref);
         return 0;
     case F_AUTO_TS:                     /* TS off: ten times faster turned fast (radio_ui.c) */
-        *name = "MAIN Dial Auto TS";
-        lv_snprintf(t, size, "%s", s.dial_fast_off ? "OFF" : "ON");
+        *name = tr(STR_MENU_MAIN_DIAL_AUTO_TS);
+        lv_snprintf(t, size, "%s", s.dial_fast_off ? tr(STR_MENU_OFF) : tr(STR_MENU_ON));
         return 0;
     case F_APO:                         /* no input that long: off, as the POWER key (apo.h) */
-        *name = "Auto Power OFF";
+        *name = tr(STR_MENU_AUTO_POWER_OFF);
         if (apo_min)
             lv_snprintf(t, size, "%d min", apo_min);
         else
-            lv_snprintf(t, size, "OFF");
+            lv_snprintf(t, size, tr(STR_MENU_OFF));
         return 0;
     case F_TRANSMIT:                    /* the master switch: OFF unless turned on here (tx_enable.h) */
-        *name = "Transmit";
+        *name = tr(STR_MENU_TRANSMIT);
         tx_enable_text(t, size);
         return 0;
     case F_TX_MAX:                      /* the power ceiling, percent (tx_enable.h) */
-        *name = "Max TX Power";
+        *name = tr(STR_MENU_MAX_TX_POWER);
         tx_enable_max_text(t, size);
         return 0;
     case F_PTT_LOCK:                    /* the mic and BT PTT: on at every start (tx_guard.h) */
-        *name = "PTT Lock";
-        lv_snprintf(t, size, "%s", tx_guard_ptt_lock() ? "ON" : "OFF");
+        *name = tr(STR_MENU_PTT_LOCK);
+        lv_snprintf(t, size, "%s", tx_guard_ptt_lock() ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
     case F_TOT:                         /* the time-out timer, minutes (tx_guard.h) */
-        *name = "Time-Out Timer";
+        *name = tr(STR_MENU_TIME_OUT_TIMER);
         lv_snprintf(t, size, "%d min", tx_guard_tot_min());
         return 0;
     case F_TXPROT:                      /* a safeguard's latch (tx_guard.h): a touch clears it */
-        *name = "TX Protection";
-        lv_snprintf(t, size, "%s", tx_guard_latched() == TXG_OK ? "OK" : tx_guard_why_text(tx_guard_latched()));
+        *name = tr(STR_MENU_TX_PROTECTION);
+        lv_snprintf(t, size, "%s", tx_guard_latched() == TXG_OK ? tr(STR_MENU_OK) : tx_guard_why_text(tx_guard_latched()));
         return 0;
     case F_REGION: {                    /* whose band plan transmit keeps to (tx_guard.h) */
         const char *v, *note;
@@ -909,47 +910,47 @@ static int func_row(int i, const char **name, char *t, int size)
         int grey = menu_nav_region(tx_guard_region() == TXG_REGION_JP, tx_guard_radio_jp(),
                                    !tx_guard_region_may(TXG_REGION_US, 0), &v, &touch, &note);
 
-        *name = "TX Band Plan";
+        *name = tr(STR_MENU_TX_BAND_PLAN);
         lv_snprintf(t, size, "%s", v);
         return grey;
     }
     case F_RDS:                         /* WFM's station name and text, top line */
-        *name = "RDS";
-        lv_snprintf(t, size, "%s", s.rds_off ? "OFF" : "ON");
+        *name = tr(STR_MENU_RDS);
+        lv_snprintf(t, size, "%s", s.rds_off ? tr(STR_MENU_OFF) : tr(STR_MENU_ON));
         return 0;
     case F_FT8_BG:                      /* FT8 / FT4 decoded with the FT8 page closed (ft8_bg.h) */
-        *name = "FT8 in Background";
-        lv_snprintf(t, size, "%s", s.ft8_bg ? "ON" : "OFF");
+        *name = tr(STR_MENU_FT8_IN_BACKGROUND);
+        lv_snprintf(t, size, "%s", s.ft8_bg ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
     case F_SCOPE_ID:                    /* the mode detector's guesses on the band scope (autoid.h) */
-        *name = "Mode Labels on Scope";
-        lv_snprintf(t, size, "%s", s.scope_labels ? "ON" : "OFF");
+        *name = tr(STR_MENU_MODE_LABELS_ON_SCOPE);
+        lv_snprintf(t, size, "%s", s.scope_labels ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
     case F_SSB_SHAPE:                   /* the receive filter's shape (passband.h) */
     case F_CW_SHAPE:
-        *name = i == F_SSB_SHAPE ? "SSB Filter Shape" : "CW Filter Shape";
+        *name = i == F_SSB_SHAPE ? tr(STR_MENU_SSB_FILTER_SHAPE) : tr(STR_MENU_CW_FILTER_SHAPE);
         lv_snprintf(t, size, "%s", s.rx_soft & (i == F_SSB_SHAPE ? PASSBAND_SOFT_SSB : PASSBAND_SOFT_CW)
-                                   ? "SOFT" : "SHARP");
+                                   ? tr(STR_MENU_SOFT) : tr(STR_MENU_SHARP));
         return 0;
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
-        *name = "FPGA";
+        *name = tr(STR_MENU_FPGA);
         lv_snprintf(t, size, "%s", fpga_choice_name(fpga_choice_decode(s.fpga_choice)));
         return 0;
     case F_FPGA_RUN:                    /* which one runs now (radio_fpga_ours) */
-        *name = "FPGA Running";
+        *name = tr(STR_MENU_FPGA_RUNNING);
         lv_snprintf(t, size, "%s", fpga_choice_running_text(fpga_running(),
                     fpga_choice_decode(s.fpga_choice), dsp_files_ours_present()));
         return 0;
     case F_FPGA_TX:                     /* transmit on Open705's FPGA (tx_guard.h TXG_TEST_FPGA) */
-        *name = "TX on Test FPGA";
+        *name = tr(STR_MENU_TX_ON_TEST_FPGA_3);
         switch (tx_guard_test_fpga_state()) {
-        case TXG_FPGA_ALLOWED: lv_snprintf(t, size, "Allowed"); return 0;
-        case TXG_FPGA_REFUSED: lv_snprintf(t, size, "Refused"); return 0;
+        case TXG_FPGA_ALLOWED: lv_snprintf(t, size, tr(STR_MENU_ALLOWED)); return 0;
+        case TXG_FPGA_REFUSED: lv_snprintf(t, size, tr(STR_MENU_REFUSED)); return 0;
         default:               lv_snprintf(t, size, "-"); return 1;     /* stock's runs */
         }
     default:
-        *name = i < F_N ? func_not_yet[i] : "";
-        lv_snprintf(t, size, "not yet");
+        *name = i < F_N ? tr_id(func_not_yet[i]) : "";
+        lv_snprintf(t, size, tr(STR_MENU_NOT_YET_2));
         return 1;
     }
 }
@@ -1002,12 +1003,12 @@ static void func_open(int i)
         int was = tx_guard_latched();
 
         if (tx_guard_clear()) {
-            menu_ui_note("TX Protection:\nlet go of the PTT first");
+            menu_ui_note(tr(STR_MENU_TX_PROTECTION_LET_GO));
         } else if (was != TXG_OK) {
             LOGI("TX Protection: %s cleared (SET > Function)", tx_guard_why_text(was));
-            menu_ui_note("TX Protection:\ncleared");
+            menu_ui_note(tr(STR_MENU_TX_PROTECTION_CLEARED));
         } else {
-            menu_ui_note("TX Protection:\nnothing latched");
+            menu_ui_note(tr(STR_MENU_TX_PROTECTION_NOTHING_LATC));
         }
         break;
     }
@@ -1023,7 +1024,7 @@ static void func_open(int i)
         }
         to = touch == MENU_REGION_TO_JP ? TXG_REGION_JP : TXG_REGION_US;
         if (tx_guard_set_region(to, 0)) {       /* not now after all: the rule is tx_guard's */
-            menu_ui_note("TX Band Plan:\nnot from the screen");
+            menu_ui_note(tr(STR_MENU_TX_BAND_PLAN_NOT));
             break;
         }
         s.tx_region = (uint8_t)to;      /* kept for the next start, as "tx region" */
@@ -1062,7 +1063,7 @@ static void func_open(int i)
 
         settings_set(&s);
         LOGW("FPGA %s at the next start (SET > Function)", fpga_choice_name(to));
-        ask(say, restart ? "Restart" : 0, restart ? fpga_restart : 0);
+        ask(say, restart ? tr(STR_MENU_RESTART) : 0, restart ? fpga_restart : 0);
         break;
     }
     case F_FPGA_RUN: {                  /* a restart, if it would change what runs */
@@ -1070,25 +1071,24 @@ static void func_open(int i)
                    ? FPGA_OURS : FPGA_STOCK;
 
         if (next != fpga_running())
-            ask(next == FPGA_OURS ? "FPGA: Open705 (test) is chosen.\nRestart now to run it?"
-                                  : "FPGA: Stock is chosen.\nRestart now to run it?", "Restart", fpga_restart);
+            ask(next == FPGA_OURS ? tr(STR_MENU_FPGA_OPEN705_TEST_IS)
+                                  : tr(STR_MENU_FPGA_STOCK_IS_CHOSEN), tr(STR_MENU_RESTART), fpga_restart);
         else
-            menu_ui_note(fpga_running() == FPGA_OURS ? "FPGA Running:\nOpen705 (test)" : "FPGA Running:\nStock");
+            menu_ui_note(fpga_running() == FPGA_OURS ? tr(STR_MENU_FPGA_RUNNING_OPEN705_TEST) : tr(STR_MENU_FPGA_RUNNING_STOCK));
         break;
     }
     case F_FPGA_TX:                     /* the operator's confirm, on the radio only */
         switch (tx_guard_test_fpga_state()) {
         case TXG_FPGA_REFUSED:
-            ask("Allow transmit on Open705's test FPGA? Its harmonics and spurs are not "
-                "checked yet: dummy load, low power. Until the next start.", "Allow TX", fpga_allow);
+            ask(tr(STR_MENU_ALLOW_TRANSMIT_ON_OPEN705), tr(STR_MENU_ALLOW_TX), fpga_allow);
             break;
         case TXG_FPGA_ALLOWED:
             tx_guard_test_fpga_allow(0);
             LOGW("transmit refused again on Open705's test FPGA (SET > Function)");
-            menu_ui_note("TX on Test FPGA:\nrefused again");
+            menu_ui_note(tr(STR_MENU_TX_ON_TEST_FPGA_4));
             break;
         default:
-            menu_ui_note("TX on Test FPGA:\nstock's FPGA runs");
+            menu_ui_note(tr(STR_MENU_TX_ON_TEST_FPGA_5));
             break;
         }
         break;
@@ -1096,7 +1096,7 @@ static void func_open(int i)
         if (i < F_N) {
             char t[40];
 
-            lv_snprintf(t, sizeof t, "%s: not yet", func_not_yet[i]);
+            lv_snprintf(t, sizeof t, tr(STR_MENU_NOT_YET), tr_id(func_not_yet[i]));
             menu_ui_note(t);
         }
         break;
@@ -1110,8 +1110,8 @@ static void func_open(int i)
  * D-STAR, M17 and YSF; the IDs in DMR, NXDN and P25. Not set (empty, 0): those modes do not transmit
  * (menu_ui_tx_missing). */
 enum { MY_CALL, MY_NOTE, MY_DMR, MY_NXDN, MY_P25, MY_N };
-static const char *const my_names[MY_N] = {
-    "My Call Sign", "My Call Note (D-STAR)", "DMR ID", "NXDN ID", "P25 Unit ID",
+static const uint16_t my_names[MY_N] = {
+    STR_MENU_MY_CALL_SIGN, STR_MENU_MY_CALL_NOTE_D, STR_MENU_DMR_ID, STR_MENU_NXDN_ID, STR_MENU_P25_UNIT_ID,
 };
 static const uint32_t my_max[MY_N] = { 0, 0, 16776415, 65519, 16777215 };
 static int my_editing;                  /* the row whose entry is open */
@@ -1162,7 +1162,7 @@ static void my_done(const char *text)
         for (; text[n]; n++)
             v = v * 10 + (uint32_t)(text[n] - '0');
         if (n && (v < 1 || v > my_max[i] || n > 8)) {
-            lv_snprintf(t, sizeof t, "%s: 1 .. %lu", my_names[i], (unsigned long)my_max[i]);
+            lv_snprintf(t, sizeof t, "%s: 1 .. %lu", tr_id(my_names[i]), (unsigned long)my_max[i]);
             menu_ui_note(t);
             return;
         }
@@ -1184,14 +1184,14 @@ static void my_open(int i)
     settings_get(&s);
     my_editing = i;
     if (i == MY_CALL || i == MY_NOTE) {
-        ui_entry_open(i == MY_CALL ? "MY CALL SIGN" : "MY CALL NOTE", UI_ENTRY_CALL,
+        ui_entry_open(i == MY_CALL ? tr(STR_MENU_MY_CALL_SIGN_2) : tr(STR_MENU_MY_CALL_NOTE), UI_ENTRY_CALL,
                       i == MY_CALL ? s.my_call : s.my_note, i == MY_CALL ? 8 : 4, my_done);
     } else {
         if (my_id(&s, i))
             lv_snprintf(t, sizeof t, "%lu", (unsigned long)my_id(&s, i));
         else
             t[0] = 0;
-        ui_entry_open(my_names[i], UI_ENTRY_DIGITS, t, i == MY_NXDN ? 5 : 8, my_done);
+        ui_entry_open(tr_id(my_names[i]), UI_ENTRY_DIGITS, t, i == MY_NXDN ? 5 : 8, my_done);
     }
 }
 
@@ -1202,13 +1202,13 @@ const char *menu_ui_tx_missing(int mode)
     settings_get(&s);
     switch (mode) {
     case RADIO_DV: case RADIO_M17: case RADIO_YSF:
-        return s.my_call[0] ? 0 : "MY CALL";
+        return s.my_call[0] ? 0 : tr(STR_MENU_MY_CALL);
     case RADIO_DMR:
-        return s.dmr_id ? 0 : "DMR ID";
+        return s.dmr_id ? 0 : tr(STR_MENU_DMR_ID);
     case RADIO_NXDN48: case RADIO_NXDN96:
-        return s.nxdn_id ? 0 : "NXDN ID";
+        return s.nxdn_id ? 0 : tr(STR_MENU_NXDN_ID);
     case RADIO_P25:
-        return s.p25_id ? 0 : "P25 ID";
+        return s.p25_id ? 0 : tr(STR_MENU_P25_ID);
     default:
         return 0;
     }
@@ -1223,16 +1223,16 @@ static void list_open(int i)
             tz_clock_set_auto(!tz_clock_auto());
             pg.edit = 0;
         } else if (i == T_OFFSET && tz_clock_auto()) {
-            menu_ui_note("Auto (GPS): from the time zone.\nUTC Offset Mode: Manual to set it");
+            menu_ui_note(tr(STR_MENU_AUTO_GPS_FROM_THE));
         } else if (i == T_OFFSET) {     /* UTC Offset: the MAIN dial changes it, or stops */
             pg.edit = !pg.edit;
         } else if (i == T_ZONE) {
-            menu_ui_note(tz_clock_auto() ? "From the GPS position; coarse\nnear borders: Manual if wrong"
-                                         : "Time Zone: with Auto (GPS) only");
+            menu_ui_note(tz_clock_auto() ? tr(STR_MENU_FROM_THE_GPS_POSITION)
+                                         : tr(STR_MENU_TIME_ZONE_WITH_AUTO));
         } else if (i == T_NTP)
-            menu_ui_note("NTP Function: not yet");
+            menu_ui_note(tr(STR_MENU_NTP_FUNCTION_NOT_YET));
         else                            /* the clock's rows: read only */
-            menu_ui_note("From the GPS:\nnothing to set here");
+            menu_ui_note(tr(STR_MENU_FROM_THE_GPS_NOTHING));
         return;
     }
     if (pg.at == P_FUNC) {
@@ -1252,7 +1252,7 @@ static void list_open(int i)
         if (menu_digi_modes[i].page != P_NONE) {
             want(menu_digi_modes[i].page);
         } else {
-            lv_snprintf(t, sizeof t, "%s: not yet", menu_digi_modes[i].name);
+            lv_snprintf(t, sizeof t, tr(STR_MENU_NOT_YET), tr_id(menu_digi_modes[i].name));
             menu_ui_note(t);
         }
         return;
@@ -1266,7 +1266,7 @@ static void list_open(int i)
             want(to);
             return;
         }
-        lv_snprintf(t, sizeof t, "%s: not yet", menu_set_groups[i]);
+        lv_snprintf(t, sizeof t, tr(STR_MENU_NOT_YET), tr_id(menu_set_groups[i]));
         menu_ui_note(t);
         return;
     }
@@ -1284,7 +1284,7 @@ static void on_row(lv_event_t *e)
 
     if (i >= pg.n) {
         if (pg.at == P_QUICK && !pg.n)  /* its one row: "Nothing for this mode yet" */
-            menu_ui_note("QUICK: not yet in this mode");
+            menu_ui_note(tr(STR_MENU_QUICK_NOT_YET_IN));
         return;
     }
     if (i == pg.sel) {
@@ -1313,9 +1313,9 @@ static void build_list(enum page p)
     lv_obj_t *k;
 
     pg.list_x = x;
-    pg.root = frame(x, p == P_QUICK ? "QUICK MENU" : p == P_TIME ? "TIME SET"
-                       : p == P_FUNC ? "FUNCTION" : p == P_DIGI ? "DIGITAL"
-                       : p == P_DVM ? "DV MODES" : p == P_MYST ? "DV MY STATION" : "SET");
+    pg.root = frame(x, p == P_QUICK ? tr(STR_MENU_QUICK_MENU) : p == P_TIME ? tr(STR_MENU_TIME_SET)
+                       : p == P_FUNC ? tr(STR_MENU_FUNCTION) : p == P_DIGI ? tr(STR_MENU_DIGITAL)
+                       : p == P_DVM ? tr(STR_MENU_DV_MODES) : p == P_MYST ? tr(STR_MENU_DV_MY_STATION) : tr(STR_MENU_SET));
     pg.n = p == P_QUICK ? (pg.dv ? Q_N : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
            : p == P_DIGI ? MENU_DIGI_N : p == P_DVM ? DVMODE_N : p == P_MYST ? MY_N : MENU_SET_N;
     for (int r = 0; r < ROWS; r++) {
@@ -1369,26 +1369,26 @@ static void offset_move(int steps)
 /* TIME SET's row @i: its name, its value into @t; 1 when it is greyed */
 static int time_row(int i, const char **name, char *t, int size)
 {
-    static const char *const names[T_N] = {
-        "UTC Offset Mode", "UTC Offset", "Time Zone", "Local Time", "Date (UTC)", "Time (UTC)",
-        "GPS Time Sync", "NTP Function",
+    static const uint16_t names[T_N] = {
+        STR_MENU_UTC_OFFSET_MODE, STR_MENU_UTC_OFFSET, STR_MENU_TIME_ZONE, STR_MENU_LOCAL_TIME, STR_MENU_DATE_UTC, STR_MENU_TIME_UTC,
+        STR_MENU_GPS_TIME_SYNC, STR_MENU_NTP_FUNCTION,
     };
     uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;  /* as gps.c's */
 
-    *name = i >= 0 && i < T_N ? names[i] : "";
+    *name = i >= 0 && i < T_N ? tr_id(names[i]) : "";
     switch (i) {
-    case T_MODE:   lv_snprintf(t, size, "%s", tz_clock_auto() ? "Auto (GPS)" : "Manual"); return 0;
+    case T_MODE:   lv_snprintf(t, size, "%s", tz_clock_auto() ? tr(STR_MENU_AUTO_GPS) : tr(STR_MENU_MANUAL)); return 0;
     case T_OFFSET:
         offset_text(t, size, tz_clock_offset_q());
         if (tz_clock_auto())
-            lv_snprintf(t + lv_strlen(t), size - (int)lv_strlen(t), " auto");
+            lv_snprintf(t + lv_strlen(t), size - (int)lv_strlen(t), tr(STR_MENU_AUTO));
         return 0;
     case T_ZONE:   tz_clock_zone(t, size); return !tz_clock_auto();
     case T_DATE:   timeset_date(t, size, &gps, now); return 0;
     case T_UTC:    timeset_utc(t, size, &gps, now); return 0;
     case T_LOCAL:  timeset_local(t, size, &gps, now, tz_clock_offset_q()); return 0;
     case T_SYNC:   timeset_sync(t, size, &gps, now); return 0;
-    default:       lv_snprintf(t, size, "not yet"); return 1;     /* NTP: Wi-Fi has none yet */
+    default:       lv_snprintf(t, size, tr(STR_MENU_NOT_YET_2)); return 1;     /* NTP: Wi-Fi has none yet */
     }
 }
 
@@ -1410,14 +1410,14 @@ static void list_update(void)
                 grey = func_row(i, &name, t, sizeof t);
                 value = t;
             } else if (pg.at == P_MYST) {
-                name = my_names[i];
+                name = tr_id(my_names[i]);
                 my_value(t, sizeof t, i);
                 value = t;
             } else if (pg.at == P_SET) {
-                name = menu_set_groups[i];
+                name = tr_id(menu_set_groups[i]);
             } else if (pg.at == P_DIGI) {
-                name = menu_digi_modes[i].name;
-                value = menu_digi_modes[i].what;
+                name = tr_id(menu_digi_modes[i].name);
+                value = tr_id(menu_digi_modes[i].what);
             } else if (pg.at == P_DVM) {
                 name = dvmode_ui_name(i);
                 dvmode_ui_summary(i, t, sizeof t);
@@ -1428,7 +1428,7 @@ static void list_update(void)
                     value = call_ui_show_name(call_ui_show());
             }
         } else if (pg.at == P_QUICK && !pg.n && r == 0) {
-            name = "Nothing for this mode yet";
+            name = tr(STR_MENU_NOTHING_FOR_THIS_MODE);
         }
         lv_label_set_text(pg.row_text[r], name);
         lv_obj_set_style_text_color(pg.row_text[r], ui_c(grey ? UI_FAINT : i < pg.n ? UI_FG : UI_DIM), 0);
