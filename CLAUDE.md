@@ -480,6 +480,21 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
   any, so a refusal leaves the card as it was. Test: host test of the
   transfer with a >1.5 MB APP, the CRC/header failure path, and the tool's
   all-or-nothing check. Until then: copy beta.2 with a card reader.
+  Status (2026-12-16 night): fixed on firmware branch big-app-put (3
+  commits, 114942 checks, 0 failed; failing first: test_transfer 38 failed,
+  the tool test 3+). A big BOOT/APP streams to an unnamed cluster chain,
+  header checked on the first piece, image CRC built as it arrives; one
+  directory-sector write names it only if every check passes (power cut at
+  every write simulated on FAT16/FAT32: always old or new APP.BIN). The
+  tool checks every file and asks the radio (`info`) before sending any.
+  Also fixed: test_fat/pic/recfile passed on an unclean fsck. Needs the
+  new BOOT/APP on the card by card reader once; then confirm a 1.7 MB put
+  over USB and Wi-Fi on the radio.
+- Fix: a card write error while freeing a file's old clusters is swallowed
+  (src/fs/fat.c set_entry and fat_delete: the dirty flag is cleared before
+  write_back, so it returns 0) and `put` says "ok" leaving lost clusters.
+  Found by the big-app-put work 2026-12-16; the new file is correct. Test:
+  inject a write error at the free step, expect an error reported.
 
 - Fixed: the AF knob does nothing on MENU / SET / QUICK pages (found by Bruce
   on the radio, 2026-12-16, beta.1): no volume change and no AF GAIN bar;
