@@ -93,6 +93,30 @@ After the stock firmware has run, unplug the DC supply and the USB cable
 before switching off, or the next short press starts the stock firmware
 again.
 
+5. Transmit starts OFF
+----------------------
+
+ShackBox starts with transmit turned OFF, after a fresh install and
+again whenever its settings are reset. While it is OFF nothing keys the
+radio: not the microphone's or a headset's PTT, the console, FT8 or any
+other feature. The screen says "transmit is off" instead.
+
+To transmit, turn it on at the radio: SET > Function > Transmit, touch
+the row so it reads ON. It stays ON (it is kept on the card) until you
+turn it OFF there again.
+
+Next to it, SET > Function > Max TX Power is a ceiling on the output
+for every feature and for the RF POWER knob. It starts at 1 %: just
+enough for an SDR on the bench to hear the signal. Touch the row to
+raise it a step (1, 2, 5, 10, 25, 50, 100 %). Power above RF POWER 10 %
+is untested: power control and ALC are not finished and have not been
+checked with a power meter, so this build holds every transmission to
+10 % whatever the row says. Test into a dummy load first, and keep an
+SDR far enough away (or attenuated) that its front end is not
+overloaded.
+
+Through the beta, Transmit stays OFF by default.
+
 Going back to stock
 -------------------
 
