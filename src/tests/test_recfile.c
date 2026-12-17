@@ -1,7 +1,10 @@
 /* recfile.c: the WAV header, the names, the times, the ring; rec.c on a
  * FAT16 card image in RAM: a recording made, listed, its header's lengths
  * right, deleted; only RECORD's files touched; a card error after a
- * file's entry is written (E_NOTFREED, FAT16 and FAT32): done, kept */
+ * file's entry is written (E_NOTFREED, FAT16 and FAT32): done, kept;
+ * rec_save (instant replay's): a file of samples already heard, at their
+ * own rate, over several turns, dated from the GPS, refused while
+ * recording, nothing left behind when there is nothing to save */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -390,11 +393,216 @@ static void test_not_freed(void)
     host_card_fail_after(0, 0);
 }
 
+/* ------------------------------------------------------------ rec_save */
+
+/* a source: a ramp of @left samples from @next, at 8 kHz */
+struct ramp {
+    uint32_t left;
+    int16_t next;
+    int calls, done, error;
+    char name[13];
+    uint32_t bytes;
+};
+
+static uint32_t ramp_take(void *ctx, int16_t *out, uint32_t max)
+{
+    struct ramp *r = ctx;
+    uint32_t n = r->left < max ? r->left : max;
+
+    for (uint32_t i = 0; i < n; i++)
+        out[i] = r->next++;
+    r->left -= n;
+    r->calls++;
+    return n;
+}
+
+static void ramp_done(void *ctx, int error, const char *name, uint32_t bytes)
+{
+    struct ramp *r = ctx;
+
+    r->done++;
+    r->error = error;
+    format(r->name, sizeof r->name, "%s", name);
+    r->bytes = bytes;
+}
+
+static struct ramp ramp;
+static const struct rec_source ramp_src = { 8000, ramp_take, ramp_done, &ramp };
+
+static void ramp_set(uint32_t samples, int16_t from)
+{
+    memset(&ramp, 0, sizeof ramp);
+    ramp.left = samples;
+    ramp.next = from;
+}
+
+/* \IC-705\REC\@name: an 8 kHz WAV of @samples of a ramp from @from, its
+ * header parsed back */
+static int holds8k(const char *name, uint32_t samples, int16_t from)
+{
+    static uint8_t buf[4 << 20] __attribute__((aligned(4)));
+    uint32_t dir, cluster, size, rate, data;
+
+    if (fat_find_in(ic705_dir, "REC", 1, &dir, &size) || fat_find_in(dir, name, 0, &cluster, &size) ||
+        size != REC_HEADER + samples * 2 || fat_load(cluster, size, buf, sizeof buf) ||
+        rec_wav_check(buf, (int)size, &rate, &data) || rate != 8000 || data != samples * 2)
+        return 0;
+    for (uint32_t i = 0; i < samples; i++)
+        if ((int16_t)(buf[REC_HEADER + 2 * i] | buf[REC_HEADER + 2 * i + 1] << 8) != (int16_t)(from + i))
+            return 0;
+    return 1;
+}
+
+/* the directory entry of @name83 ("REC00001WAV"): its date, or -1 */
+static int entry_date(const char *name83)
+{
+    for (long i = 0; i + 32 <= image_size; i += 32)
+        if (!memcmp(image + i, name83, 11) && image[i] != 0xE5)
+            return image[i + 24] | image[i + 25] << 8;
+    return -1;
+}
+
+static void test_save(void)
+{
+    struct rec_status s;
+    uint32_t dir, cluster, size;
+
+    make_card();
+    st.open = st.looked = 0;            /* a new card */
+    rec_dir = 0;
+    counted = 0;
+    max_no = 0;
+
+    /* the first: the folder made, REC00001, from one turn (under 64 KB);
+     * dated from the GPS's clock */
+    gps.time_ok = 1;
+    gps.year = 2026;
+    gps.month = 12;
+    gps.day = 17;
+    gps.hh = 14;
+    gps.mm = 30;
+    gps.ss = 10;
+    ramp_set(8000, 100);
+    rec_save(&ramp_src);
+    rec_status(&s);
+    CHECK(s.saving);
+    turns(1);
+    CHECK_EQ(ramp.done, 1);
+    CHECK_EQ(ramp.error, 0);
+    CHECK_STR(ramp.name, "REC00001.WAV");
+    CHECK_EQ(ramp.bytes, 16000);
+    CHECK(holds8k("REC00001.WAV", 8000, 100));
+    CHECK_EQ(entry_date("REC00001WAV"), rec_fat_date(2026, 12, 17));
+    rec_status(&s);
+    CHECK(!s.saving);
+    CHECK(!s.recording);
+    CHECK_STR(s.note, "REC00001.WAV kept, 0:01");
+    CHECK_EQ(s.n, 1);
+    {
+        struct rec_file f;
+
+        CHECK_EQ(rec_list(0, &f), 0);
+        CHECK_EQ(f.seconds, 1);         /* the length from its header's rate */
+    }
+    CHECK(fsck());
+
+    /* longer than a block: 64 KB a turn, a file only at the end, the
+     * header's lengths patched in */
+    ramp_set(100000, -5000);
+    rec_save(&ramp_src);
+    turns(1);
+    CHECK_EQ(ramp.done, 0);
+    CHECK_EQ(fat_find_in(ic705_dir, "REC", 1, &dir, &size), 0);
+    CHECK_EQ(fat_find_in(dir, "REC00002.WAV", 0, &cluster, &size), 0);
+    CHECK_EQ(size, 0);                  /* its name kept, not yet a file */
+    rec_ask(REC_START, 0);              /* no recording meanwhile */
+    turns(1);
+    rec_status(&s);
+    CHECK(!s.recording);
+    CHECK(s.saving);
+    turns(5);
+    CHECK_EQ(ramp.done, 1);
+    CHECK_EQ(ramp.error, 0);
+    CHECK_STR(ramp.name, "REC00002.WAV");
+    CHECK(holds8k("REC00002.WAV", 100000, -5000));
+    CHECK(holds8k("REC00001.WAV", 8000, 100));
+    CHECK(fsck());
+
+    /* nothing to save: no file left, E_EMPTY */
+    ramp_set(0, 0);
+    rec_save(&ramp_src);
+    turns(1);
+    CHECK_EQ(ramp.done, 1);
+    CHECK_EQ(ramp.error, E_EMPTY);
+    CHECK_STR(ramp.name, "");
+    CHECK_EQ(fat_find_in(dir, "REC00003.WAV", 0, &cluster, &size), E_NOFILE);
+
+    /* while recording: refused, the recording goes on */
+    rec_ask(REC_LOOK, 0);
+    turns(300);
+    rec_ask(REC_START, 0);
+    turns(1);
+    rec_status(&s);
+    CHECK(s.recording);
+    ramp_set(100, 0);
+    rec_save(&ramp_src);
+    turns(1);
+    CHECK_EQ(ramp.done, 1);
+    CHECK_EQ(ramp.error, E_BUSY);
+    CHECK_EQ(ramp.calls, 0);
+    rec_status(&s);
+    CHECK(s.recording);
+    CHECK(!s.saving);
+    feed_n(100, 0);
+    rec_ask(REC_STOP, 0);
+    turns(1);
+    CHECK(holds("REC00003.WAV", 100));
+
+    /* asked twice before a turn: the first told E_BUSY, the second saved */
+    {
+        static struct ramp other;
+        static const struct rec_source other_src = { 8000, ramp_take, ramp_done, &other };
+
+        memset(&other, 0, sizeof other);
+        other.left = 10;
+        rec_save(&other_src);
+        ramp_set(20, 7);
+        rec_save(&ramp_src);
+        CHECK_EQ(other.done, 1);
+        CHECK_EQ(other.error, E_BUSY);
+        turns(1);
+        CHECK_EQ(ramp.done, 1);
+        CHECK_STR(ramp.name, "REC00004.WAV");
+        CHECK(holds8k("REC00004.WAV", 20, 7));
+    }
+
+    /* switched off in the middle: given back, no empty name left */
+    ramp_set(100000, 0);
+    rec_save(&ramp_src);
+    turns(1);
+    CHECK_EQ(fat_find_in(dir, "REC00005.WAV", 0, &cluster, &size), 0);
+    rec_flush();
+    CHECK_EQ(ramp.done, 1);
+    CHECK(ramp.error != 0);
+    CHECK_EQ(fat_find_in(dir, "REC00005.WAV", 0, &cluster, &size), E_NOFILE);
+    CHECK(fsck());
+
+    /* no card: told so */
+    ramp_set(10, 0);
+    ic705_dir = 0;
+    rec_save(&ramp_src);
+    turns(1);
+    CHECK_EQ(ramp.done, 1);
+    CHECK_EQ(ramp.error, E_NOCARD);
+    gps.time_ok = 0;
+}
+
 int main(void)
 {
     test_text();
     test_ring();
     test_card();
     test_not_freed();
+    test_save();
     return check_done("test_recfile");
 }

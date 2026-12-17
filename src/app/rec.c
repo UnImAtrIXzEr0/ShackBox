@@ -42,6 +42,10 @@ static uint32_t count_at;               /* the free count's next cluster; 0 not 
 static uint32_t clusters, cluster_bytes, free_clusters;
 static int counted;
 static volatile int in_card;            /* rec_poll at work: rec_flush keeps out */
+/* rec_save: the source asked for (any task, under a critical section), the
+ * one being written (the remote task's) */
+static const struct rec_source *save_asked;
+static const struct rec_source *saving;
 
 void rec_sample(int16_t s)
 {
@@ -256,6 +260,10 @@ static void start(void)
 
     if (st.recording)
         return;
+    if (saving) {
+        note(0, "Wait: the replay is being saved");
+        return;
+    }
     if (counted < 100) {
         note(0, "Wait: the free space is being counted");
         return;
@@ -393,6 +401,122 @@ static void stop(const char *why)
     look();
 }
 
+/* ------------------------------------------------------------ rec_save */
+
+void rec_save(const struct rec_source *src)
+{
+    const struct rec_source *was;
+
+    taskENTER_CRITICAL();
+    was = save_asked;
+    save_asked = src;
+    st.saving = 1;
+    taskEXIT_CRITICAL();
+    if (was && was != src)
+        was->done(was->ctx, E_BUSY, "", 0);
+}
+
+/* the save over: its source told, the page's status cleared */
+static void save_done(int error, const char *name, uint32_t bytes)
+{
+    const struct rec_source *src = saving;
+
+    saving = 0;
+    taskENTER_CRITICAL();
+    st.saving = save_asked != 0;
+    taskEXIT_CRITICAL();
+    src->done(src->ctx, error, name, bytes);
+}
+
+/* the next 64 KB of the source written (or what is left, and the file
+ * named): the remote task's turn */
+static void save_turn(void)
+{
+    uint32_t n = 1;
+    char name[13];
+
+    while (fill < BLOCK && n) {
+        n = saving->take(saving->ctx, (int16_t *)(void *)(block + fill), (BLOCK - fill) / 2);
+        fill += n * 2;
+        taskENTER_CRITICAL();
+        st.bytes += n * 2;
+        taskEXIT_CRITICAL();
+    }
+    memcpy(name, st.name, sizeof name);
+    if (n) {                            /* a block full, more to come */
+        int r = put_block();
+
+        if (r)
+            save_done(r, "", 0);
+        return;
+    }
+    if (!st.bytes) {
+        abandon("nothing heard, not kept", 0);
+        save_done(E_EMPTY, "", 0);
+        return;
+    }
+    {
+        uint32_t bytes = st.bytes;
+        char t[12];
+
+        if (finish(saving->rate, bytes)) {
+            save_done(st.error ? st.error : E_CARD, "", 0);
+            return;
+        }
+        rec_time(t, sizeof t, rec_seconds(bytes, saving->rate));
+        note(0, "%s kept, %s", name, t);
+        look();
+        save_done(0, name, bytes);
+    }
+}
+
+/* a save asked: its file begun (as start()'s), then its first turn */
+static void save_begin(const struct rec_source *src)
+{
+    uint16_t date, time;
+    char name[13];
+    int r;
+
+    saving = src;
+    if (st.recording) {
+        note(0, "Recording: stop it to save the replay");
+        save_done(E_BUSY, "", 0);
+        return;
+    }
+    stamp(&date, &time);
+    look();                             /* the folder and the highest number, as they are now */
+    if (!rec_dir) {
+        if ((r = fat_mkdir(ic705_dir, REC_DIR, date, time, &rec_dir))) {
+            rec_dir = 0;
+            note(r, "\\IC-705\\REC not made");
+            save_done(r, "", 0);
+            return;
+        }
+        used(cluster_bytes, 0);
+    }
+    if (max_no >= REC_MAX_NO) {
+        note(E_DIRFULL, "No names left: delete REC99999.WAV");
+        save_done(E_DIRFULL, "", 0);
+        return;
+    }
+    rec_name(name, max_no + 1);
+    if ((r = fat_done(fat_write(rec_dir, name, block, 0, date, time)))) {     /* the name kept, empty */
+        note(r, r == E_DIRFULL ? "The REC folder is full" : "%s not made", name);
+        save_done(r, "", 0);
+        return;
+    }
+    stream.first = stream.last = stream.size = 0;
+    memset(block, 0, REC_HEADER);       /* the header: its lengths at the end */
+    fill = REC_HEADER;
+    taskENTER_CRITICAL();
+    memcpy(st.name, name, sizeof name);
+    st.bytes = 0;
+    st.lost = 0;
+    taskEXIT_CRITICAL();
+    note(0, "Saving %s", name);
+    save_turn();
+}
+
 static void delete(const char *name)
 {
     uint32_t cluster, size;
@@ -400,7 +524,7 @@ static void delete(const char *name)
 
     if (rec_number(name) < 0 || !rec_dir)
         return;                         /* only RECORD's own, in its folder */
-    if (st.recording && rec_number(name) == rec_number(st.name)) {
+    if ((st.recording || saving) && rec_number(name) == rec_number(st.name)) {
         note(0, "%s is being recorded", name);
         return;
     }
@@ -419,6 +543,7 @@ static void delete(const char *name)
 
 void rec_poll(void)
 {
+    const struct rec_source *src = 0;
     int job;
     char name[13];
 
@@ -428,8 +553,22 @@ void rec_poll(void)
     asked = REC_NONE;
     memcpy(name, asked_name, sizeof name);
     st.open = ic705_dir != 0;
+    if (!saving) {
+        src = save_asked;
+        save_asked = 0;
+    }
     taskEXIT_CRITICAL();
     if (!ic705_dir) {
+        if (saving) {
+            stream.first = stream.last = stream.size = 0;      /* the card gone: nothing to give back */
+            note(E_NOCARD, "The card is gone: the replay is not saved");
+            save_done(E_NOCARD, "", 0);
+        }
+        if (src) {
+            saving = src;
+            note(E_NOCARD, "No card: the replay is not saved");
+            save_done(E_NOCARD, "", 0);
+        }
         if (st.recording) {
             feed(0);
             stream.first = stream.last = stream.size = 0;      /* the card gone: nothing to give back */
@@ -470,6 +609,10 @@ void rec_poll(void)
             st.busy = REC_NONE;
         taskEXIT_CRITICAL();
     }
+    if (saving)
+        save_turn();
+    else if (src)
+        save_begin(src);
     if (st.recording && !drain()) {
         uint32_t left = free_clusters > 0xFFFFFFFFu / cluster_bytes ? 0xFFFFFFFFu
                                                                     : free_clusters * cluster_bytes;
@@ -479,7 +622,7 @@ void rec_poll(void)
         else if (st.bytes >= MAX_BYTES)
             stop("2 GB, the longest");
     }
-    if (count_at && !st.recording)
+    if (count_at && !st.recording && !saving)
         count_turn();
     in_card = 0;
 }
@@ -488,4 +631,8 @@ void rec_flush(void)
 {
     if (st.recording && !in_card)
         stop("switched off");
+    if (saving && !in_card) {           /* not finished: given back, not left empty */
+        abandon("switched off, not kept", 0);
+        save_done(E_BUSY, "", 0);
+    }
 }

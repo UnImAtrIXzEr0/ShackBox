@@ -17,6 +17,12 @@
  *               header's lengths put in its first sector
  *   REC_DELETE  one of RECORD's files (RECnnnnn.WAV in \IC-705\REC), not
  *               the one being recorded
+ *   rec_save    a recording made of samples already heard (instant
+ *               replay, replay.h), at their own rate: the next name taken
+ *               as for REC_START, then 64 KB of them written a turn, the
+ *               file named at the end; not while recording, nor a
+ *               recording while it runs. Its own request, beside the
+ *               page's jobs, so a job asked meanwhile does not lose it.
  *
  * A recording stops by itself 1 MB before the card is full, and at 2 GB
  * (18 hours). Nothing else on the card is written or deleted. Until it is
@@ -43,6 +49,7 @@ struct rec_status {
     int open;                           /* \IC-705 open (card_open) */
     int looked;                         /* the folder read */
     int recording;
+    int saving;                         /* rec_save's file being written */
     char name[13];                      /* recording, or the last one made */
     uint32_t bytes;                     /* its samples' bytes so far */
     uint32_t lost;                      /* samples lost (the card too slow) */
@@ -54,12 +61,27 @@ struct rec_status {
     int n;                              /* files listed */
 };
 
+/* rec_save's samples: @take puts up to @max of them into @out and returns
+ * how many (0: no more); @done hears how it ended, 0 and the file's name,
+ * or an E_ code and "" (nothing kept). Both from the remote task, but for
+ * a source replaced before its turn (rec_save), told E_BUSY at once. */
+struct rec_source {
+    uint32_t rate;
+    uint32_t (*take)(void *ctx, int16_t *out, uint32_t max);
+    void (*done)(void *ctx, int error, const char *name, uint32_t bytes);
+    void *ctx;
+};
+
 void rec_sample(int16_t s);             /* the radio task */
 /* any task: @job, with @name for REC_DELETE; one asked while one waits
  * replaces it */
 void rec_ask(int job, const char *name);
 void rec_status(struct rec_status *out);        /* any task */
 int rec_list(int i, struct rec_file *out);      /* the @i-th newest: 0, or -1 */
+/* any task: a recording of @src's samples (it must stay valid until its
+ * done is called); one asked while one waits replaces it, and the one
+ * replaced hears E_BUSY */
+void rec_save(const struct rec_source *src);
 void rec_poll(void);                    /* the remote task */
 void rec_flush(void);                   /* switching off: a recording ended */
 
