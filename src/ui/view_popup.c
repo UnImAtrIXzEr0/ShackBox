@@ -3,6 +3,7 @@
 #include "popup.h"
 #include "theme.h"
 #include "view_popup.h"
+#include "lang.h"
 
 #define MAX 4
 _Static_assert(UI_VIEW_TILE_X0 + (MAX - 1) * UI_VIEW_TILE_PITCH + UI_VIEW_TILE_W <= UI_VIEW_CARD_W - 10,
@@ -30,7 +31,7 @@ static void on_tile(lv_event_t *e)
 void ui_view_popup_open(const char *const *names, int n, int current, void (*chosen)(int view))
 {
     lv_obj_t *card = ui_popup_open(UI_VIEW_CARD_X, UI_VIEW_CARD_Y, UI_VIEW_CARD_W, UI_VIEW_CARD_H,
-                                   "SCOPE VIEW", closed);
+                                   tr(STR_VIEWPOP_SCOPE_VIEW), closed);
 
     chosen_cb = chosen;
     for (int i = 0; i < n && i < MAX; i++) {
