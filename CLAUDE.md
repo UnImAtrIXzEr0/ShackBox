@@ -481,6 +481,15 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
 
 ## Ideas list (after transmit is solid)
 
+- Fix: the console's `log all` gets no answer after the radio has run a
+  while (found 2026-12-17 on the radio, beta.2 a6baae2, card-beta2-next;
+  retested 3 times). After ~1 h 50 min up (log ring wrapped: LOG.TXT
+  86 KB, 83 KB written this run; ring 32 KB) `log all` returns nothing at
+  all, not even the command's echo, for 60 s; `info`, `echo` and the UI
+  commands keep working; `log` alone also printed nothing. Earlier the
+  same run (06:45) `log all` worked. The nightly screen test needs it.
+  Repeat: run the radio >2 h, then `ic705_update.py --timeout 60 --cmd
+  "log all"`. Status: being looked at on branch log-all (2026-12-17).
 - Fix: after a failed card write the FAT cache is marked clean (found by
   the sd-layout work 2026-12-17, by reading the code, not on the radio):
   src/fs/fat.c write_back() clears `dirty` before sd_write, so when the
