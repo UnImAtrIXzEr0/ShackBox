@@ -24,8 +24,8 @@ int main(void) {
     CHECK(run("APRS", ";146.94-ab*111111z4903.50N/07201.75WrT079 -060 R25m", &f) == SBX_AFREQ_OBJECT);
     CHECK(f.khz == 146940 && f.tone == 797 && f.offset_known && f.offset_khz == -600 && !strcmp(f.name, "146.94-ab"));
 
-    CHECK(run(NULL, ":W1BAW-7  :QSY 146.550MHz?", &f) == SBX_AFREQ_QSY);
-    CHECK(f.khz == 146550 && f.qsy_mode == 2 && !strcmp(f.name, "W1BAW-7"));
+    CHECK(run(NULL, ":N0CALL-7  :QSY 146.550MHz?", &f) == SBX_AFREQ_QSY);
+    CHECK(f.khz == 146550 && f.qsy_mode == 2 && !strcmp(f.name, "N0CALL-7"));
 
     CHECK(run(NULL, ">145.670MHz D-STAR>W1ABC  B", &f) == SBX_AFREQ_STATUS);
     CHECK(f.dstar && !strcmp(f.dstar_rpt, "W1ABC  B"));
