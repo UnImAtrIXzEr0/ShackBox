@@ -167,6 +167,7 @@ dependencies = [
  "mapfile",
  "marschat",
  "navtex",
+ "olivia",
  "psk",
  "rtty",
  "sat",
