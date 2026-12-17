@@ -80,6 +80,7 @@
 #include "home.h"
 #include "world_feed.h"
 #include "world_file.h"
+#include "sat_trk.h"
 #include "menu_ui.h"
 #include "tx_guard.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
@@ -537,6 +538,7 @@ static void card_poll(void)
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
     dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */
     world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */
+    sat_file_poll();                    /* MENU > DIGITAL > SAT: TLE.TXT, SATS.TXT as it opens */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
 }
 

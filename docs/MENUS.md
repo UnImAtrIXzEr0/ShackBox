@@ -99,6 +99,7 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | HOME | 8 | bottom right | DIGITAL | |
 | CLOCK | 9 | bottom right | the radio (straight back, by design) | |
 | DMM | 10 | bottom right | DIGITAL; a picked alarm limit let go first | |
+| SAT | 11 | bottom right | DIGITAL; TRACK goes off with the page | receive only: no uplink, no transmit (docs/SAT.md) |
 
 ## Keys on the radio's screen
 

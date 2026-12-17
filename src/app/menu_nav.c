@@ -23,6 +23,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { "HOME", "DTMF to Wi-Fi; receive only", P_HOME },
     { "CLOCK", "world map, gray line, heard", P_WORLD },
     { "DMM", "multimeter via Wi-Fi bridge", P_DMM },
+    { "SAT", "passes, sky plot, Doppler; RX only", P_SAT },
 };
 
 /* SET's groups and what each opens */
@@ -105,7 +106,7 @@ const char *menu_nav_name(enum page p)
         [P_DVRPT] = "DV REPEATER MONITOR", [P_REPLY] = "DV AUTO REPLY", [P_DTMF] = "DTMF",
         [P_PIC] = "PICTURE", [P_HOTSPOT] = "HOTSPOT", [P_BBS] = "BBS", [P_HELL] = "HELL",
         [P_SSTV] = "SSTV", [P_HOME] = "HOME", [P_WSPR] = "WSPR", [P_MYST] = "DV MY STATION",
-        [P_WORLD] = "CLOCK", [P_DMM] = "DMM",
+        [P_WORLD] = "CLOCK", [P_DMM] = "DMM", [P_SAT] = "SAT",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";
