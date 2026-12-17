@@ -119,6 +119,23 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_DMM), "DMM");
 }
 
+/* the AF/RF-SQL knob on a page: turned and pushed, the radio screen's
+ * (volume and the AF GAIN bar, RF GAIN / SQL), as on the main screen; a
+ * page took the turn once, so the volume did not move under MENU / SET /
+ * QUICK (Bruce, 2026-12-16). MAIN, MULTI and PBT stay the pages'. */
+static void af_knob_is_the_radios(void)
+{
+    CHECK(menu_nav_radios(INPUT_DIAL, DIAL_AF));
+    CHECK(menu_nav_radios(INPUT_KEY, KEY_AF_PUSH));
+    CHECK(!menu_nav_radios(INPUT_DIAL, DIAL_MAIN));
+    CHECK(!menu_nav_radios(INPUT_DIAL, DIAL_MULTI));
+    CHECK(!menu_nav_radios(INPUT_DIAL, DIAL_PBT));
+    for (int k = KEY_NONE; k < KEY_COUNT; k++)
+        CHECK_EQ(menu_nav_radios(INPUT_KEY, k), k == KEY_AF_PUSH);
+    CHECK(!menu_nav_radios(INPUT_TOUCH, DIAL_AF));      /* a touch's id is not a dial */
+    CHECK(!menu_nav_radios(INPUT_TOUCH, KEY_AF_PUSH));
+}
+
 int main(void)
 {
     reaches_the_radio();
@@ -126,5 +143,6 @@ int main(void)
     every_page_opens();
     back_on_its_row();
     names();
+    af_knob_is_the_radios();
     return check_done("test_menu_nav");
 }

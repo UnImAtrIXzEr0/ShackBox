@@ -54,5 +54,11 @@ enum page menu_nav_back(enum page p);
 int menu_nav_back_row(enum page p);
 /* the page's name, as its title bar says ("SET", "CLOCK"); "none": P_NONE */
 const char *menu_nav_name(enum page p);
+/* 1: an input (@type an enum input_type, @id its enum dial or enum key)
+ * that is the radio screen's on every page, so menu_ui_input passes it
+ * on: the AF/RF-SQL knob, turned (volume, or RF GAIN / SQL, with the level
+ * bar over the page) or pushed (AF <-> RF GAIN / SQL), as on the main
+ * screen. No page uses that knob itself. */
+int menu_nav_radios(int type, int id);
 
 #endif
