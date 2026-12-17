@@ -462,3 +462,29 @@ fn through_the_afsk_modem() {
     println!("noisy levels: plain {plain_noisy}, FX.25 only {fx_noisy}");
     assert!(fx_noisy * 4 >= plain_noisy, "FX.25 adds too little");
 }
+
+#[test]
+fn a_frame_sent_twice_is_given_twice() {
+    // A retry is a new transmission: both copies are given, as a plain
+    // receiver would; only the FX.25 copy of the same block is dropped.
+    let f = ui(b"retry me");
+    let (b, _) = tx(&f, 16);
+    let mut bits = bits_of(&b, 4, 2);
+    bits.extend(bits_of(&b, 4, 2));
+    let ev = run_combined(&bits);
+    assert_eq!(ev.len(), 2, "{ev:?}");
+    for (e, fr) in &ev {
+        assert!(matches!(e, CombinedEvent::Plain { .. }));
+        assert_eq!(fr, &f);
+    }
+    // The second copy damaged in its frame part: FX.25 gives it.
+    let mut b2 = b.clone();
+    b2[8 + 5] ^= 0xFF;
+    let mut bits = bits_of(&b, 4, 2);
+    bits.extend(bits_of(&b2, 4, 2));
+    let ev = run_combined(&bits);
+    assert_eq!(ev.len(), 2, "{ev:?}");
+    assert!(matches!(ev[0].0, CombinedEvent::Plain { .. }));
+    assert!(matches!(ev[1].0, CombinedEvent::Fx25 { corrected: 1, .. }));
+    assert_eq!(ev[1].1, f);
+}

@@ -203,19 +203,23 @@ pub enum CombinedEvent {
     Fx25Failed { tag: u8 },
 }
 
-/// Bits within which the same frame from both receivers counts as one: a
-/// whole 255-byte block, its tag and some flags.
-const SAME_WINDOW_BITS: u32 = (8 + 255 + 16) * 8 * 6 / 5;
-
 /// A plain AX.25 receiver and an FX.25 receiver on the same bits, each
 /// frame given once.
+///
+/// The plain receiver finds an FX.25 frame inside the codeblock, before
+/// the FX.25 receiver has the whole block; so a frame the plain receiver
+/// gave while that block was coming in is not given again when the block
+/// is decoded. Frames sent twice (retries) are still given twice, as a
+/// plain receiver would.
 pub struct Combined {
     plain: hdlc::Receiver,
     fx: Receiver,
-    /// CRC and length of the last frame given, and bits since.
-    last: Option<(u16, usize)>,
-    age: u32,
-    from_fx: bool,
+    /// CRC and length of frames the plain receiver gave during the FX.25
+    /// block now coming in (the last two).
+    inside: [Option<(u16, usize)>; 2],
+    /// The last frame given, kept until the next one (the plain
+    /// receiver's own buffer is overwritten by the bits that follow).
+    out: [u8; hdlc::RX_MAX],
 }
 
 impl Combined {
@@ -223,9 +227,8 @@ impl Combined {
         Combined {
             plain: hdlc::Receiver::new(),
             fx: Receiver::new(),
-            last: None,
-            age: 0,
-            from_fx: false,
+            inside: [None; 2],
+            out: [0; hdlc::RX_MAX],
         }
     }
 
@@ -239,46 +242,40 @@ impl Combined {
         &mut self.fx
     }
 
-    /// The frame of the last `Plain` or `Fx25` event.
+    /// The frame of the last `Plain` or `Fx25` event; it stays until the
+    /// next such event.
     pub fn frame(&self) -> &[u8] {
-        if self.from_fx {
-            self.fx.frame()
-        } else {
-            self.plain.frame()
-        }
-    }
-
-    fn is_repeat(&self, f: &[u8]) -> bool {
-        self.age <= SAME_WINDOW_BITS && self.last == Some((crc16_x25(f), f.len()))
+        &self.out
     }
 
     /// One received bit (after NRZI). At most one event a bit: when both
     /// receivers finish on the same bit (they cannot for one frame), the
     /// plain one is given and the FX.25 result is dropped.
     pub fn push(&mut self, bit: u8) -> Option<CombinedEvent> {
-        self.age = self.age.saturating_add(1);
+        let collecting = self.fx.code.is_some();
         let p = self.plain.push(bit);
         let f = self.fx.push(bit);
-        if let Some(len) = p {
-            let rep = self.is_repeat(&self.plain.frame()[..len]);
-            self.last = Some((crc16_x25(&self.plain.frame()[..len]), len));
-            self.age = 0;
-            if !rep {
-                self.from_fx = false;
-                return Some(CombinedEvent::Plain { len });
-            }
+        if !collecting && f.is_none() {
+            self.inside = [None; 2];
         }
-        match f {
-            Some(Event::Frame {
+        if let Some(len) = p {
+            let fr = &self.plain.frame()[..len];
+            if self.fx.code.is_some() {
+                self.inside = [Some((crc16_x25(fr), len)), self.inside[0]];
+            }
+            self.out[..len].copy_from_slice(fr);
+            return Some(CombinedEvent::Plain { len });
+        }
+        let ev = match f? {
+            Event::Frame {
                 len, corrected, tag, ..
-            }) if p.is_none() => {
-                let rep = self.is_repeat(&self.fx.frame()[..len]);
-                self.last = Some((crc16_x25(&self.fx.frame()[..len]), len));
-                self.age = 0;
-                if rep {
+            } => {
+                let fr = &self.fx.frame()[..len];
+                let key = Some((crc16_x25(fr), len));
+                if self.inside.contains(&key) {
                     None
                 } else {
-                    self.from_fx = true;
+                    self.out[..len].copy_from_slice(fr);
                     Some(CombinedEvent::Fx25 {
                         len,
                         corrected,
@@ -286,9 +283,10 @@ impl Combined {
                     })
                 }
             }
-            Some(Event::Failed { tag }) if p.is_none() => Some(CombinedEvent::Fx25Failed { tag }),
-            _ => None,
-        }
+            Event::Failed { tag } => Some(CombinedEvent::Fx25Failed { tag }),
+        };
+        self.inside = [None; 2];
+        ev
     }
 }
 
