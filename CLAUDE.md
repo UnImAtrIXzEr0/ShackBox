@@ -16,6 +16,18 @@ repo's CLAUDE.md must point here
 (https://github.com/bwattendorf/ShackBox/blob/master/CLAUDE.md) and do
 the same. Tell Bruce in one line when something new has appeared.
 
+**NOW (Bruce, 2026-12-17 08:52): push what is done and test it.** Do not
+wait for the weekend listen test. (1) Push the firmware work that is
+finished and passing to GitHub now: the combined build beta2-next
+(open705-int6, 64540f4) and each finished branch, so nothing lives only in
+WSL. (2) Load card-beta2-int6 on the radio and run the full nightly UI test
+plus receive checks of the new pages (POTA, SCOUT, FOX, replay, CHIRP,
+CLOCK). Receive only: never key up. If APP.BIN is too big for `put` (the
+big-app-put fix is not in this build), say so in one line and ask Bruce to
+copy the card with a card reader. (3) Report in one line: loaded or not,
+UI test passed/failed counts, anything broken (broken items go on the list
+as Fix: per the rule above). Then carry on with the DO TONIGHT list.
+
 **DO TONIGHT, AS SOON AS YOU CAN (Bruce, 2026-12-17 08:50, before Friday's
 transmit tests and the freeze; ahead of everything else, including ideas):**
 1. Transmit switch and power cap in the test build: confirm, in the build
