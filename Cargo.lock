@@ -80,6 +80,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "jt65"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "libm"
 version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -155,6 +162,7 @@ dependencies = [
  "detect",
  "ft8",
  "hell",
+ "jt65",
  "libm",
  "logbook",
  "mapfile",
