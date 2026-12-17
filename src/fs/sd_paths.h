@@ -71,6 +71,8 @@
 #define ACARS_DIR       "ACARS"         /* acars_rx.c: aircraft messages heard, private (SDP_ACARS) */
 #define ACARS_FILE      "ACARS.TXT"     /* acars_rx.c: the messages, appended; ACARS1.TXT the older part */
 #define ACARS_FILE_OLD  "ACARS1.TXT"
+#define LOGS_DIR        "LOGS"          /* logs, private (SDP_LOGS): */
+#define CONTEST_FILE    "CONTEST.TXT"   /* contest_card.c: the contest log, appended; CONTnnnn.TXT older logs */
 
 /* ---- \SHACKBOX: what is seen, swapped or kept, one folder a kind
  * (sd_paths.c). The folders are made at start (sdp_start); a kind is read
@@ -89,6 +91,7 @@
 #define SDP_D_NAVTEX    "NAVTEX"
 #define SDP_D_BBS       "BBS"
 #define SDP_D_ACARS     "ACARS"
+#define SDP_D_LOGS      "LOGS"
 #define SDP_PACK        "PACK.TXT"      /* a pack's manifest (pack.h) */
 
 enum sdp_kind {                         /* each a folder in \SHACKBOX; its old place */
@@ -100,6 +103,7 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX; its old p
     SDP_NAVTEX,                         /* \IC-705\NAVTEX */
     SDP_BBS,                            /* \IC-705\BBS */
     SDP_ACARS,                          /* \IC-705\ACARS */
+    SDP_LOGS,                           /* \IC-705\LOGS */
     SDP_KINDS
 };
 
