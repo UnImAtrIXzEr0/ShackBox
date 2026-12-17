@@ -16,8 +16,10 @@
 static uint8_t sec[512] __attribute__((aligned(4)));
 static uint32_t cached;                 /* sector in sec[] when cache_valid */
 static int cache_valid;                 /* zero-initialised: also runs from flash (sdhook) */
+static int dirty;                       /* sec[] changed, not yet written (see write_back) */
+static uint8_t vbuf[32 * 512] __attribute__((aligned(4)));     /* read-back; fat_mount's */
 
-static struct {
+struct volume {
     uint32_t fat_lba;           /* first FAT */
     uint32_t root_lba;          /* FAT16: the fixed root directory */
     uint32_t root_sectors;      /* FAT16: its size; FAT32: 0 */
@@ -28,7 +30,9 @@ static struct {
     uint32_t fats, fat_size;    /* number of FATs, sectors each */
     uint32_t fsinfo_lba;        /* FAT32: the FSInfo sector, or 0 */
     int fat32;
-} v;
+    uint32_t id;                /* the volume serial number (0: none): tells cards apart */
+};
+static struct volume v;
 
 static uint32_t le16(const uint8_t *p)
 {
@@ -64,19 +68,32 @@ static int is_boot_sector(const uint8_t *b)
            le16(b + 14) && (b[16] == 1 || b[16] == 2);
 }
 
+/*
+ * The card's boot sector read into vbuf, not through the cache: sec[] may
+ * hold a sector still to be written (its write failed, see write_back),
+ * and it is written only to the card it came from. Mounted again (the
+ * same volume: the same layout and serial number) it stays, to be written
+ * as before; another card's mount drops it, with a W line, as nothing of
+ * the old card may go to the new. A mount that fails keeps it and the old
+ * volume, for that card to come back. Two cards with the same layout and
+ * serial number (one copied sector by sector from the other) are taken
+ * for one.
+ */
 int fat_mount(void)
 {
+    uint8_t *b = vbuf;
     uint32_t part = 0, reserved, fats, entries, total, fat_size;
+    struct volume n;
     int r;
 
-    cache_valid = 0;                    /* a new card may be in the slot */
-    if ((r = read_sector(0)))
+    cache_valid = 0;                    /* a new card may be in the slot (a changed sector stays) */
+    if ((r = sd_read(0, 1, b)))
         return r;
-    if (le16(sec + 510) != 0xAA55)
+    if (le16(b + 510) != 0xAA55)
         return E_NOFS;
-    if (!is_boot_sector(sec)) {         /* an MBR: take the first FAT partition */
+    if (!is_boot_sector(b)) {           /* an MBR: take the first FAT partition */
         for (int i = 0; i < 4 && !part; i++) {
-            const uint8_t *e = sec + 446 + 16 * i;
+            const uint8_t *e = b + 446 + 16 * i;
             uint8_t type = e[4];
 
             if (type == 0x04 || type == 0x06 || type == 0x0E || type == 0x0B || type == 0x0C)
@@ -84,30 +101,39 @@ int fat_mount(void)
         }
         if (!part)
             return E_NOFS;
-        if ((r = read_sector(part)))
+        if ((r = sd_read(part, 1, b)))
             return r;
-        if (!is_boot_sector(sec))
+        if (!is_boot_sector(b))
             return E_NOFS;
     }
-    v.spc = sec[13];
-    reserved = le16(sec + 14);
-    fats = sec[16];
-    entries = le16(sec + 17);
-    total = le16(sec + 19) ? le16(sec + 19) : le32(sec + 32);
-    fat_size = le16(sec + 22) ? le16(sec + 22) : le32(sec + 36);
+    n.spc = b[13];
+    reserved = le16(b + 14);
+    fats = b[16];
+    entries = le16(b + 17);
+    total = le16(b + 19) ? le16(b + 19) : le32(b + 32);
+    fat_size = le16(b + 22) ? le16(b + 22) : le32(b + 36);
 
-    v.fat_lba = part + reserved;
-    v.root_lba = v.fat_lba + fats * fat_size;
-    v.root_sectors = (entries * 32 + 511) / 512;
-    v.data_lba = v.root_lba + v.root_sectors;
-    v.clusters = (total - (v.data_lba - part)) / v.spc;
-    if (v.clusters < 4085)
+    n.fat_lba = part + reserved;
+    n.root_lba = n.fat_lba + fats * fat_size;
+    n.root_sectors = (entries * 32 + 511) / 512;
+    n.data_lba = n.root_lba + n.root_sectors;
+    n.clusters = (total - (n.data_lba - part)) / n.spc;
+    if (n.clusters < 4085)
         return E_FAT12;
-    v.fat32 = v.clusters >= 65525;
-    v.root_cluster = v.fat32 ? le32(sec + 44) : 0;
-    v.fats = fats;
-    v.fat_size = fat_size;
-    v.fsinfo_lba = v.fat32 && le16(sec + 48) ? part + le16(sec + 48) : 0;
+    n.fat32 = n.clusters >= 65525;
+    n.root_cluster = n.fat32 ? le32(b + 44) : 0;
+    n.fats = fats;
+    n.fat_size = fat_size;
+    n.fsinfo_lba = n.fat32 && le16(b + 48) ? part + le16(b + 48) : 0;
+    /* the extended boot signature, then the serial number */
+    n.id = n.fat32 ? (b[66] == 0x29 ? le32(b + 67) : 0) : (b[38] == 0x29 ? le32(b + 39) : 0);
+
+    if (dirty && memcmp(&n, &v, sizeof n)) {
+        dirty = 0;                      /* the old card's: never written to this one */
+        log_write(LOG_WARN, "card", "card changed before a write was done; "
+                  "run a disk check on the old card (chkdsk /f, fsck.fat -a)");
+    }
+    v = n;
     return 0;
 }
 
@@ -116,15 +142,19 @@ const char *fat_type(void)
     return v.fat32 ? "FAT32" : "FAT16";
 }
 
-/* The cluster after @c, or 0 at the end of the chain (or on an error). */
-static uint32_t next(uint32_t c)
+/* *@n: the cluster after @c, or 0 at the end of the chain; 0 or a card
+ * error (not taken as the end: a directory or file would look shorter) */
+static int next(uint32_t c, uint32_t *n)
 {
-    uint32_t off = c * (v.fat32 ? 4 : 2), n;
+    uint32_t off = c * (v.fat32 ? 4 : 2), x;
+    int r;
 
-    if (read_sector(v.fat_lba + off / 512))
-        return 0;
-    n = v.fat32 ? le32(sec + off % 512) & 0x0FFFFFFFu : le16(sec + off % 512);
-    return n >= 2 && n < v.clusters + 2 ? n : 0;
+    *n = 0;
+    if ((r = read_sector(v.fat_lba + off / 512)))
+        return r;
+    x = v.fat32 ? le32(sec + off % 512) & 0x0FFFFFFFu : le16(sec + off % 512);
+    *n = x >= 2 && x < v.clusters + 2 ? x : 0;
+    return 0;
 }
 
 static uint32_t cluster_lba(uint32_t c)
@@ -150,7 +180,8 @@ static int walk(uint32_t dir, int (*fn)(const uint8_t *e, void *ctx), void *ctx)
                 return 0;
             lba = cluster_lba(cluster);
             left = v.spc;
-            cluster = next(cluster);
+            if ((r = next(cluster, &cluster)))
+                return r;
         }
         if ((r = read_sector(lba)))
             return r;
@@ -228,6 +259,7 @@ int fat_find_in(uint32_t dir, const char *name, int want_dir, uint32_t *cluster,
 int fat_map(uint32_t cluster, uint32_t size, uint32_t *lba, int max, uint32_t *spc)
 {
     uint32_t n = (size + v.spc * 512 - 1) / (v.spc * 512);
+    int r;
 
     if (!size)
         return E_EMPTY;
@@ -237,8 +269,8 @@ int fat_map(uint32_t cluster, uint32_t size, uint32_t *lba, int max, uint32_t *s
         if (cluster < 2)
             return E_CHAIN;
         lba[i] = cluster_lba(cluster);
-        if (i + 1 < n)
-            cluster = next(cluster);
+        if (i + 1 < n && (r = next(cluster, &cluster)))
+            return r;
     }
     *spc = v.spc;
     return (int)n;
@@ -259,7 +291,11 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
         if (cluster < 2)
             return E_CHAIN;
         /* one transfer for a run of consecutive clusters */
-        while (n * v.spc < sectors && (nx = next(cluster)) == cluster + 1) {
+        while (n * v.spc < sectors) {
+            if ((r = next(cluster, &nx)))
+                return r;
+            if (nx != cluster + 1)
+                break;
             cluster = nx;
             n++;
         }
@@ -268,8 +304,8 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
             return r;
         dest += count * 512;
         sectors -= count;
-        if (sectors)
-            cluster = next(cluster);
+        if (sectors && (r = next(cluster, &cluster)))
+            return r;
     }
     return 0;
 }
@@ -294,9 +330,7 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
  * copy. Dropped instead, allocations other calls still count on (a
  * stream's chain between its parts) would be lost from the FAT.
  */
-static int dirty;                       /* sec[] changed, not yet written */
 static uint32_t hint = 2;               /* where to look for a free cluster */
-static uint8_t vbuf[32 * 512] __attribute__((aligned(4)));     /* read-back */
 
 static int write_back(void)
 {
@@ -490,7 +524,8 @@ static int dir_slot(uint32_t dir, const char *n83, uint32_t *lba_out, int *index
                 break;
             lba = cluster_lba(cluster);
             left = v.spc;
-            cluster = next(cluster);
+            if ((r = next(cluster, &cluster)))
+                return r;
         }
         if ((r = read_sector(lba)))
             return r;
@@ -574,7 +609,10 @@ fail:
 /* Delete file @name from @dir: its entry (and the long-name parts just
  * before it in the same sector) marked free, then its chain given back.
  * Power lost in between leaves only lost clusters; a card error then,
- * E_NOTFREED (the file is gone). */
+ * E_NOTFREED (the file is gone). The entry's write failing is the error,
+ * the file kept: the change is dropped, not written later (which would
+ * leave its clusters lost), so the sector is first written of any change
+ * still waiting in it. */
 int fat_delete(uint32_t dir, const char *name)
 {
     char n83[11];
@@ -587,7 +625,7 @@ int fat_delete(uint32_t dir, const char *name)
         return r;
     if (!found)
         return E_NOFILE;
-    if ((r = read_sector(lba)))
+    if ((r = write_back()) || (r = read_sector(lba)))
         return r;
     e = sec + 32 * index;
     first = le16(e + 26) | (v.fat32 ? le16(e + 20) << 16 : 0);
@@ -595,8 +633,10 @@ int fat_delete(uint32_t dir, const char *name)
     for (int i = index - 1; i >= 0 && (sec[32 * i + 11] & 0x0F) == 0x0F; i--)
         sec[32 * i] = 0xE5;             /* its long name */
     dirty = 1;
-    if ((r = write_back()))
+    if ((r = write_back())) {
+        dirty = cache_valid = 0;        /* not deleted: the sector as the card has it */
         return r;
+    }
     if (!first)
         return free_count_unknown() ? E_NOTFREED : 0;  /* FAT32: FSInfo */
     return free_chain(first) || free_count_unknown() ? E_NOTFREED : 0;
@@ -680,9 +720,12 @@ int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, 
         uint32_t k = size ? (size - 1) / bytes : 0;
 
         cur = first;
-        for (uint32_t i = 0; i < k; i++)
-            if (!(cur = next(cur)))
+        for (uint32_t i = 0; i < k; i++) {
+            if ((r = next(cur, &cur)))
+                return r;
+            if (!cur)
                 return E_CHAIN;
+        }
         old_last = cur;
     }
     for (pos = size; done < n;) {
@@ -732,9 +775,9 @@ int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, 
 fail:
     if (grew) {                         /* the clusters added: back */
         if (old_last) {
-            uint32_t added = next(old_last);
+            uint32_t added;
 
-            if (added)
+            if (!next(old_last, &added) && added)
                 free_chain(added);
             fat_set(old_last, eoc());
         } else if (first) {
@@ -793,15 +836,20 @@ int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint
     int index, found, r;
     uint8_t *e;
 
-    if (!fat_find_in(dir, name, 1, cluster, &size))
-        return 0;                       /* there already */
+    if ((r = fat_find_in(dir, name, 1, cluster, &size)) != E_NOFILE)
+        return r;                       /* there already (0), or a card error */
     name83(name, n83);
     if ((r = dir_slot(dir, n83, &lba, &index, &found)))
         return r;
     if (found)
         return E_UNUSABLE;              /* a file has the name */
-    if ((r = alloc(0, &c)) || (r = write_back()))
+    if ((r = alloc(0, &c)))
         return r;
+    if ((r = write_back())) {           /* the cluster given back in the cache: nothing changed */
+        free_chain(c);                  /* its FAT sector is the cached one: no card access */
+        write_back();
+        return r;
+    }
     cache_valid = 0;                    /* sec[] is the first sector's now, not a cache */
     for (uint32_t i = 1; i < v.spc; i++)
         if ((r = write_run(cluster_lba(c) + i, 1, blank)))
@@ -851,7 +899,9 @@ int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint
 fail:
     cache_valid = 0;
     dirty = 0;                          /* the entry, if its write failed: not made */
-    free_chain(c);
+    if (free_chain(c))                  /* (a failed write-back is kept, written later) */
+        log_write(LOG_WARN, "card", "a new folder's space not freed; "
+                  "run a disk check (chkdsk /f, fsck.fat -a)");
     write_back();
     return r;
 }
