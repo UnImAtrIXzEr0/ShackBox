@@ -37,6 +37,18 @@ enum {
     SAT_ST_OK,
 };
 
+/* the notes the task gives the page: it shows them in the operator's words */
+enum {
+    SAT_NOTE_NONE,
+    SAT_NOTE_AGE_OLD,                   /* the chosen one's elements over a week old */
+    SAT_NOTE_AGE_STALE,                 /* ... over 30 days */
+    SAT_NOTE_AGE_FUTURE,                /* ... dated ahead of the clock */
+    SAT_NOTE_NO_POSITION,               /* its elements give no position (decayed?) */
+    SAT_NOTE_NO_DOWNLINK,               /* TRACK: none for it in SATS.TXT */
+    SAT_NOTE_WAITING,                   /* TRACK: before the pass's 10 minutes */
+    SAT_NOTE_OUT_OF_BAND,               /* TRACK: the downlink outside the receiver's bands */
+};
+
 struct sat_row {
     char name[16];
     uint8_t sat;                        /* its place in the loaded list */
@@ -69,7 +81,7 @@ struct sat_status {
     int track;                          /* asked for */
     int tuning;                         /* setting the frequency now */
     uint32_t tuned_hz;                  /* the last frequency asked for */
-    const char *note;                   /* why not, or a warning; "" none */
+    int note;                           /* why not, or a warning: SAT_NOTE_* (the page has the words) */
     int tle_bad, sats_bad, missing;     /* from the files */
 };
 

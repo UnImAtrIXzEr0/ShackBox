@@ -24,6 +24,29 @@ radio yourself it sends on the frequency shown.)
   downlink (no TRACK). An example with frequencies from AMSAT's pages is
   `docs/sat/SATS.TXT`: check each satellite's status before relying on it.
 
+### SATS.TXT line by line
+
+    # comment                       (a line starting with #, after any spaces)
+    NORAD  MHz  MODE  [name]
+
+- the fields are separated by spaces or tabs; CR LF or LF line ends;
+- NORAD: the catalogue number, digits only, up to 6 (an Alpha-5 number
+  such as `A0001` as its decoded number, `100001`); it must match an
+  element set in TLE.TXT, else the line is left out and counted;
+- MHz: the downlink, a decimal number with up to 6 decimals (`145.8`,
+  `436.795`, `145.9505`); 0 or over 4000 MHz is refused;
+- MODE: FM, USB, LSB, CW or AM, in any case; DV, packet modes and the
+  like are refused (the page does not decode them);
+- name: the rest of the line, the first 15 characters shown; without
+  one, TLE.TXT's name line (else the catalogue number).
+
+There is no uplink field: the page never transmits. A line that is not
+understood is skipped and counted; past 24 entries the rest are left
+out. Neither file can stop the page: any bytes at all within the size
+limits (a binary file, a cut-off copy, one very long line) give at worst
+an empty list and a note (`src/tests/test_sat_list.c` feeds it such
+files).
+
 ## The page
 
 - **Passes** (right): up to 8, soonest first; UP for a pass on now, then
