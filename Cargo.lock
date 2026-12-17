@@ -73,6 +73,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fx25"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+]
+
+[[package]]
 name = "hell"
 version = "0.1.0"
 dependencies = [
