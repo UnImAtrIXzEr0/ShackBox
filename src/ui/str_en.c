@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 1408 strings, 21754 bytes (the same text kept once) */
+/* 1437 strings, 22418 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1187,7 +1187,35 @@ const char lang_en_pool[] =
     "good %u  BCS failed %u  CPU %d.%d%%%s" "\0"
     "  receiving..." "\0"
     "  card error" "\0"
-    "%lu.%03lu MHz AM   %d kept   %u saved%s" "\0";
+    "%lu.%03lu MHz AM   %d kept   %u saved%s" "\0"
+    "no header line" "\0"
+    "the header is not name,freq_hz,mode,tone,offset_hz,schedule" "\0"
+    "line too long (160 at most)" "\0"
+    "not 6 fields" "\0"
+    "a double quote (no quoting)" "\0"
+    "a character that is not plain ASCII" "\0"
+    "bad name (1 to 16 characters)" "\0"
+    "the name is there already" "\0"
+    "bad frequency (whole Hz)" "\0"
+    "bad mode" "\0"
+    "bad tone (60.0 to 260.0)" "\0"
+    "a tone only with FM or NFM" "\0"
+    "bad offset (signed whole Hz)" "\0"
+    "no offset with AM, SSB, CW or RTTY" "\0"
+    "schedule too long (32 at most)" "\0"
+    "more than 32 nets" "\0"
+    "too big (8 KB at most)" "\0"
+    "not on the card" "\0"
+    "no SD card" "\0"
+    "card error" "\0"
+    "%s line %u, field %u: %s" "\0"
+    "%s line %u: %s" "\0"
+    "%s: %s" "\0"
+    "Time left: no %s on the card" "\0"
+    "Charging" "\0"
+    "At least %u h %02u min left" "\0"
+    "About %u h %02u min left" "\0"
+    "Time left: measuring (15 min)" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 18, 22, 28, 37, 42, 48, 53, 59,
@@ -1307,7 +1335,9 @@ const uint16_t lang_en_at[STR_N] = {
     20831, 20839, 20847, 20854, 20868, 20876, 20890, 20898, 20912, 20924, 20962, 20972,
     21043, 18200, 21078, 21089, 21102, 21125, 13740, 14408, 21166, 6385, 1018, 1014,
     21171, 21207, 17623, 21347, 21374, 21402, 21409, 21443, 21456, 21506, 21544, 21589,
-    21613, 21648, 21686, 21701, 21714,
+    21613, 21648, 21686, 21701, 21714, 21754, 21769, 21829, 21857, 21870, 21898, 21934,
+    21964, 21990, 22015, 22024, 22049, 22076, 22105, 22140, 22171, 22189, 22212, 22228,
+    22239, 6503, 22250, 22275, 22290, 22297, 22326, 22335, 22363, 22388,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -1488,4 +1518,8 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x7118a0b2, 0xca977f2c, 0x13b0b478, 0x2bcd3264, 0x654aa061, 0x87780ccd, 0x1ce8b509, 0x5a04d9bf,
     0x3750652d, 0xdd495b27, 0x94892a63, 0xc63ce815, 0x061f79e7, 0x4d9d88ac, 0x69740f88, 0x27dae64d,
     0xc7911ca0, 0xc9e31321, 0x434c68c0, 0xe6939b5c, 0x54376038, 0x4d4160ea, 0x9c5592ef, 0x891c3498,
+    0x4f10f986, 0xf3a2dd90, 0xfe1fcf29, 0x37242817, 0xd57a91e7, 0xb71337ea, 0x223ad8f6, 0x61505820,
+    0x283cae91, 0x25a87862, 0x6aae1c71, 0xdca521e8, 0xf0c482da, 0x24c2ce9b, 0x913b149c, 0x13fd4e8e,
+    0x6223f07c, 0x2d47abc1, 0x5a3e7449, 0xc9f750af, 0xe5e61825, 0x3144f740, 0x5d96faab, 0x00a654f7,
+    0xf3cea095, 0x8720669e, 0xbc831c92, 0x7ae89412, 0x031be817,
 };

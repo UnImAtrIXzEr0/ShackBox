@@ -1541,3 +1541,35 @@ ACARS_COUNTS=good %u  BCS failed %u  CPU %d.%d%%%s
 ACARS_RECEIVING=  receiving...
 ACARS_CARD_ERROR=  card error
 ACARS_INFO=%lu.%03lu MHz AM   %d kept   %u saved%s
+
+# src/app/emg.c
+EMG_E_NO_HEADER=no header line
+EMG_E_BAD_HEADER=the header is not name,freq_hz,mode,tone,offset_hz,schedule
+EMG_E_LINE_TOO_LONG=line too long (160 at most)
+EMG_E_FIELD_COUNT=not 6 fields
+EMG_E_QUOTE=a double quote (no quoting)
+EMG_E_NOT_PRINTABLE=a character that is not plain ASCII
+EMG_E_BAD_NAME=bad name (1 to 16 characters)
+EMG_E_DUPLICATE_NAME=the name is there already
+EMG_E_BAD_FREQUENCY=bad frequency (whole Hz)
+EMG_E_BAD_MODE=bad mode
+EMG_E_BAD_TONE=bad tone (60.0 to 260.0)
+EMG_E_TONE_NOT_ALLOWED=a tone only with FM or NFM
+EMG_E_BAD_OFFSET=bad offset (signed whole Hz)
+EMG_E_OFFSET_NOT_ALLOWED=no offset with AM, SSB, CW or RTTY
+EMG_E_BAD_SCHEDULE=schedule too long (32 at most)
+EMG_E_TOO_MANY_NETS=more than 32 nets
+EMG_E_TOO_BIG=too big (8 KB at most)
+EMG_E_NO_FILE=not on the card
+EMG_E_NO_CARD=no SD card
+EMG_E_CARD=card error
+EMG_E_OTHER=not read
+EMG_ERR_LINE_FIELD=%s line %u, field %u: %s
+EMG_ERR_LINE=%s line %u: %s
+EMG_ERR_FILE=%s: %s
+EMG_BATT_NO_TABLE=Time left: no %s on the card
+EMG_BATT_CHARGING=Charging
+EMG_BATT_AT_LEAST=At least %u h %02u min left
+EMG_BATT_ABOUT=About %u h %02u min left
+EMG_BATT_LEARNING=Time left: measuring (15 min)
+

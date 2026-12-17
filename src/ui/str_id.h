@@ -1414,6 +1414,35 @@ enum str_id {
     STR_ACARS_RECEIVING,
     STR_ACARS_CARD_ERROR,
     STR_ACARS_INFO,
+    STR_EMG_E_NO_HEADER,
+    STR_EMG_E_BAD_HEADER,
+    STR_EMG_E_LINE_TOO_LONG,
+    STR_EMG_E_FIELD_COUNT,
+    STR_EMG_E_QUOTE,
+    STR_EMG_E_NOT_PRINTABLE,
+    STR_EMG_E_BAD_NAME,
+    STR_EMG_E_DUPLICATE_NAME,
+    STR_EMG_E_BAD_FREQUENCY,
+    STR_EMG_E_BAD_MODE,
+    STR_EMG_E_BAD_TONE,
+    STR_EMG_E_TONE_NOT_ALLOWED,
+    STR_EMG_E_BAD_OFFSET,
+    STR_EMG_E_OFFSET_NOT_ALLOWED,
+    STR_EMG_E_BAD_SCHEDULE,
+    STR_EMG_E_TOO_MANY_NETS,
+    STR_EMG_E_TOO_BIG,
+    STR_EMG_E_NO_FILE,
+    STR_EMG_E_NO_CARD,
+    STR_EMG_E_CARD,
+    STR_EMG_E_OTHER,
+    STR_EMG_ERR_LINE_FIELD,
+    STR_EMG_ERR_LINE,
+    STR_EMG_ERR_FILE,
+    STR_EMG_BATT_NO_TABLE,
+    STR_EMG_BATT_CHARGING,
+    STR_EMG_BATT_AT_LEAST,
+    STR_EMG_BATT_ABOUT,
+    STR_EMG_BATT_LEARNING,
     STR_N
 };
 
@@ -2827,6 +2856,35 @@ enum str_id {
 #define STR_ACARS_RECEIVING_EN "  receiving..."
 #define STR_ACARS_CARD_ERROR_EN "  card error"
 #define STR_ACARS_INFO_EN "%lu.%03lu MHz AM   %d kept   %u saved%s"
+#define STR_EMG_E_NO_HEADER_EN "no header line"
+#define STR_EMG_E_BAD_HEADER_EN "the header is not name,freq_hz,mode,tone,offset_hz,schedule"
+#define STR_EMG_E_LINE_TOO_LONG_EN "line too long (160 at most)"
+#define STR_EMG_E_FIELD_COUNT_EN "not 6 fields"
+#define STR_EMG_E_QUOTE_EN "a double quote (no quoting)"
+#define STR_EMG_E_NOT_PRINTABLE_EN "a character that is not plain ASCII"
+#define STR_EMG_E_BAD_NAME_EN "bad name (1 to 16 characters)"
+#define STR_EMG_E_DUPLICATE_NAME_EN "the name is there already"
+#define STR_EMG_E_BAD_FREQUENCY_EN "bad frequency (whole Hz)"
+#define STR_EMG_E_BAD_MODE_EN "bad mode"
+#define STR_EMG_E_BAD_TONE_EN "bad tone (60.0 to 260.0)"
+#define STR_EMG_E_TONE_NOT_ALLOWED_EN "a tone only with FM or NFM"
+#define STR_EMG_E_BAD_OFFSET_EN "bad offset (signed whole Hz)"
+#define STR_EMG_E_OFFSET_NOT_ALLOWED_EN "no offset with AM, SSB, CW or RTTY"
+#define STR_EMG_E_BAD_SCHEDULE_EN "schedule too long (32 at most)"
+#define STR_EMG_E_TOO_MANY_NETS_EN "more than 32 nets"
+#define STR_EMG_E_TOO_BIG_EN "too big (8 KB at most)"
+#define STR_EMG_E_NO_FILE_EN "not on the card"
+#define STR_EMG_E_NO_CARD_EN "no SD card"
+#define STR_EMG_E_CARD_EN "card error"
+#define STR_EMG_E_OTHER_EN "not read"
+#define STR_EMG_ERR_LINE_FIELD_EN "%s line %u, field %u: %s"
+#define STR_EMG_ERR_LINE_EN "%s line %u: %s"
+#define STR_EMG_ERR_FILE_EN "%s: %s"
+#define STR_EMG_BATT_NO_TABLE_EN "Time left: no %s on the card"
+#define STR_EMG_BATT_CHARGING_EN "Charging"
+#define STR_EMG_BATT_AT_LEAST_EN "At least %u h %02u min left"
+#define STR_EMG_BATT_ABOUT_EN "About %u h %02u min left"
+#define STR_EMG_BATT_LEARNING_EN "Time left: measuring (15 min)"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -4240,6 +4298,35 @@ static const char *const lang_key_names[STR_N] = {
     "ACARS_RECEIVING",
     "ACARS_CARD_ERROR",
     "ACARS_INFO",
+    "EMG_E_NO_HEADER",
+    "EMG_E_BAD_HEADER",
+    "EMG_E_LINE_TOO_LONG",
+    "EMG_E_FIELD_COUNT",
+    "EMG_E_QUOTE",
+    "EMG_E_NOT_PRINTABLE",
+    "EMG_E_BAD_NAME",
+    "EMG_E_DUPLICATE_NAME",
+    "EMG_E_BAD_FREQUENCY",
+    "EMG_E_BAD_MODE",
+    "EMG_E_BAD_TONE",
+    "EMG_E_TONE_NOT_ALLOWED",
+    "EMG_E_BAD_OFFSET",
+    "EMG_E_OFFSET_NOT_ALLOWED",
+    "EMG_E_BAD_SCHEDULE",
+    "EMG_E_TOO_MANY_NETS",
+    "EMG_E_TOO_BIG",
+    "EMG_E_NO_FILE",
+    "EMG_E_NO_CARD",
+    "EMG_E_CARD",
+    "EMG_E_OTHER",
+    "EMG_ERR_LINE_FIELD",
+    "EMG_ERR_LINE",
+    "EMG_ERR_FILE",
+    "EMG_BATT_NO_TABLE",
+    "EMG_BATT_CHARGING",
+    "EMG_BATT_AT_LEAST",
+    "EMG_BATT_ABOUT",
+    "EMG_BATT_LEARNING",
 };
 #endif
 
