@@ -23,6 +23,9 @@ the code that keys asks it, and that nothing else keys:
     tx_guard_raw_ok, "go" is USB only, and "tx on" is USB only;
   - the menu rows only set the value;
   - the receive-only FOX page (app/fox_*) names no transmit entry point;
+  - the receive-only ACARS page (app/acars_*: the airband, where nothing
+    may transmit) names no transmit entry point, and tunes by
+    radio_request() only;
   - MENU > MEMORY's CHIRP.CSV import and export (app/chirp_csv.c,
     app/chirp_file.c, the page's CHIRP panel) never key, tune, or touch
     the transmit switch, the power cap, the band limits or the settings:
@@ -237,7 +240,8 @@ def main():
     # it (radio_tx_ask, radio_want_tx, tx_guard_*, play_tx_*, ft8_tx_*,
     # the PTT), and no T/R line or RF DAC
     for name in ("app/fox_log.c", "app/fox_card.c", "app/fox_ui.c", "app/fox_log.h", "app/fox_card.h",
-                 "app/fox_ui.h"):
+                 "app/fox_ui.h", "app/acars_msg.c", "app/acars_rx.c", "app/acars_ui.c", "app/acars_msg.h",
+                 "app/acars_rx.h", "app/acars_ui.h"):
         p = root / name
         ok(p.exists(), "%s is there" % name)
         if not p.exists():
@@ -247,6 +251,12 @@ def main():
         bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
         ok(not bad, "%s (receive only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
+
+    # -- MENU > DIGITAL > ACARS tunes the airband by radio_request() only
+    # (receive tuning), never radio_set() or a raw write
+    acars_ui = strip_comments((root / "app/acars_ui.c").read_text()) if (root / "app/acars_ui.c").exists() else ""
+    ok("radio_request(hz, RADIO_AM)" in body(acars_ui, "tune"), "acars_ui.c tune(): AM by radio_request() only")
+    ok(not re.search(r"\bradio_(set|tune|restart)\s*\(", acars_ui), "acars_ui.c tunes by radio_request() only")
 
     # -- Open705's test FPGA: refused until the operator allows it on the screen
     ok(re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF\b.*?:\s*test_fpga\s*&&\s*!test_fpga_ok\s*\?\s*TXG_TEST_FPGA\b",

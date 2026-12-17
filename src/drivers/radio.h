@@ -129,6 +129,7 @@ extern volatile int radio_want_audio;
 #define RADIO_AUDIO_PSK 4096            /* PSK31/PSK63 receive (app/dig_rx.c) */
 #define RADIO_AUDIO_NAVTEX 8192         /* NAVTEX receive (app/dig_rx.c) */
 #define RADIO_AUDIO_REPLAY 16384        /* instant replay's store, while ON (app/replay.c) */
+#define RADIO_AUDIO_ACARS 32768         /* ACARS receive (app/acars_rx.c) */
 void radio_audio_use(int who, int on);
 /* Instant replay (app/replay.h): 1 has the DSP play the ARM's sound
  * (drivers/play_tx.h) in place of the receive audio, on the speaker or

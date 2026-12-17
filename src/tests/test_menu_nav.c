@@ -106,7 +106,9 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_SAT), 13);         /* and SAT's */
     CHECK_EQ(menu_nav_back_row(P_POTA), 14);        /* and POTA's */
     CHECK_EQ(menu_nav_back_row(P_SCOUT), 15);       /* and SCOUT's */
-    CHECK_EQ(menu_nav_back_row(P_FOX), 16);         /* and FOX's, the last */
+    CHECK_EQ(menu_nav_back_row(P_FOX), 16);         /* and FOX's */
+    CHECK_EQ(menu_nav_back_row(P_ACARS), 17);       /* and ACARS's, the last */
+    CHECK_EQ(menu_nav_back(P_ACARS), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
     CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
     CHECK_EQ(menu_nav_back_row(P_MEM), -1);         /* to MENU: tiles, no row */
@@ -138,6 +140,8 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_POTA), "POTA");
     CHECK_STR(tr_id(menu_digi_modes[15].name), "SCOUT");
     CHECK_STR(menu_nav_name(P_SCOUT), "SCOUT");
+    CHECK_STR(tr_id(menu_digi_modes[17].name), "ACARS");
+    CHECK_STR(menu_nav_name(P_ACARS), "ACARS");
     CHECK_STR(tr_id(menu_digi_modes[16].name), "FOX");
     CHECK_STR(menu_nav_name(P_FOX), "FOX");
 }
