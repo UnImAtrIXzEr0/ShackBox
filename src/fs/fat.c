@@ -10,6 +10,7 @@
 #include "fat.h"
 #include "lib.h"
 #include "log.h"
+#undef LOG_TAG          /* the host tests include the file under test after this one */
 #include "sd.h"
 
 static uint8_t sec[512] __attribute__((aligned(4)));
