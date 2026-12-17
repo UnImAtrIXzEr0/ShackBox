@@ -109,8 +109,8 @@ fn modulator_timing_and_shape() {
     while let Some(v) = m.next_sample() {
         a.push(v);
     }
-    // 'e' = 11 then 00: 4 data symbols; preamble 32, tail 16.
-    assert_eq!(a.len(), 128 + 32 * 256 + 4 * 256 + 16 * 256 + 128);
+    // 'e' = 11 then 00: 4 data symbols; preamble 48, tail 16.
+    assert_eq!(a.len(), 128 + 48 * 256 + 4 * 256 + 16 * 256 + 128);
     assert!(a.iter().all(|&v| v.unsigned_abs() <= 10000));
     // It starts and ends quietly.
     assert!(a[..8].iter().all(|&v| v.abs() < 1000));
@@ -207,7 +207,7 @@ fn clock_error() {
 #[test]
 fn noise_alone_prints_nothing() {
     for mode in MODES {
-        for seed in 1..=6u64 {
+        for seed in 1..=10u64 {
             let mut x = vec![0.0; 12_000 * 60];
             add_noise(&mut x, 12_000.0, 6000.0, -10.0, seed);
             let mut rx = Receiver::new(mode, 12_000, 1500).unwrap();

@@ -42,6 +42,13 @@ const ZR: usize = 64;
 /// Characters waiting to be read.
 pub const OUT: usize = 256;
 
+/// Symbols in the quick quality average.
+const QUICK_N: f32 = 12.0;
+/// Quick average that opens the squelch by itself.
+const QUICK_OPEN: f32 = 0.75;
+/// Quick average that keeps it open.
+const QUICK_HOLD: f32 = 0.5;
+
 /// The farthest the AFC moves from the centre it was given, Hz.
 pub const AFC_RANGE: f32 = 60.0;
 
@@ -120,6 +127,8 @@ pub struct Receiver {
     prev_z: C,
     // detection
     quality: f32,
+    /// A quicker average of the same, for a fast start on a strong signal.
+    quick: f32,
     sq_open: f32,
     open: bool,
     vd: Decoder,
@@ -166,7 +175,8 @@ impl Receiver {
             last: None,
             prev_z: C::ZERO,
             quality: 0.0,
-            sq_open: 0.40,
+            quick: 0.0,
+            sq_open: 0.45,
             open: false,
             vd: Decoder::new(),
             out: [0; OUT],
@@ -228,13 +238,15 @@ impl Receiver {
         self.acc = C::ZERO;
         self.open = false;
         self.quality = 0.0;
+        self.quick = 0.0;
         self.vd.reset();
         true
     }
 
     /// Squelch level: the quality (0.0..1.0) above which text prints. The
-    /// default 0.40 printed nothing on 18 minutes of white noise in the
-    /// tests (the highest noise reading was 0.30).
+    /// default 0.45 printed nothing on 40 minutes of white noise per mode
+    /// (tests/probe.rs: the highest noise reading was 0.35; the quick
+    /// average, which opens at 0.75 by itself, reached 0.64).
     pub fn set_squelch(&mut self, level: f32) {
         self.sq_open = level.clamp(0.0, 1.0);
     }
@@ -252,6 +264,11 @@ impl Receiver {
     /// Signal quality, 0 (noise) .. 1 (clean).
     pub fn quality(&self) -> f32 {
         self.quality
+    }
+
+    /// The quick (12-symbol) quality average.
+    pub fn quick(&self) -> f32 {
+        self.quick
     }
 
     /// Whether the squelch is open.
@@ -379,8 +396,16 @@ impl Receiver {
         let cos2 = d2.re / n;
         let g = 1.0 / 48.0;
         self.quality = self.quality * (1.0 - g) + g * cos2;
+        let g = 1.0 / QUICK_N;
+        self.quick = self.quick * (1.0 - g) + g * cos2;
         let was = self.open;
-        self.open = if was { self.quality > self.sq_open - 0.1 } else { self.quality > self.sq_open };
+        // Open on the slow average, or at once on a clearly clean signal
+        // (the quick average high); stay open until both have fallen.
+        self.open = if was {
+            self.quality > self.sq_open - 0.1 || self.quick > QUICK_HOLD
+        } else {
+            self.quality > self.sq_open || self.quick > QUICK_OPEN
+        };
         if self.open {
             // Fine AFC: d^2's angle is twice the phase step from the error.
             let t_sym = 1.0 / self.mode.baud();

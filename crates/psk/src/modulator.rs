@@ -8,7 +8,7 @@
 //! +-baud/2, and nothing spreads far beyond.
 //!
 //! A transmission is: half a symbol fading in, a preamble of reversals
-//! (about a second), the queued text (each character's Varicode then two
+//! (about 1.5 s), the queued text (each character's Varicode then two
 //! 0s; reversals while the queue is empty), and after `finish()` a tail of
 //! steady carrier (about half a second) and half a symbol fading out.
 //! The output is audio only: it needs an SSB audio transmit path, and the
@@ -74,8 +74,9 @@ impl Modulator {
             step: freq_hz as f32 / rate as f32,
             carrier: 0.0,
             amp: level.max(0) as f32,
-            // About a second of reversals, half a second of carrier.
-            pre: (per_s + 1).max(32),
+            // About 1.5 s of reversals (time for a receiver's AFC and
+            // squelch), half a second of carrier.
+            pre: (per_s * 3 / 2).max(48),
             tail: (per_s / 2).max(16),
             q: [0; QUEUE],
             qh: 0,
