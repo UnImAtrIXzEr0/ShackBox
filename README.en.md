@@ -206,6 +206,7 @@ when something goes wrong: `docs/install.md`
 - `docs/install.md` ([中文](docs/install.zh.md)): backing up, installing, going back, recovery
 - `docs/card.md`: the SD card programs and remote mode
 - `docs/SIMULATOR.md`: the screen simulator, the UI on the PC for screenshots
+- `docs/LANGUAGES.md`: the screen in other languages: the translation file, its rules, fonts
 - `docs/ic705/BOARD.md`, `IO_MAP.md`: the hardware
 - `docs/ic705/DSP_BOOT.md`, `DSP.md`: the DSP and FPGA, their start-up,
   the words between the ARM and the SHARC, and our SHARC program
