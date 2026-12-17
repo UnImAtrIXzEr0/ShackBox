@@ -1,0 +1,80 @@
+/* The screen's words (docs/LANGUAGES.md): every text the pages show comes
+ * from one table, English built in (ui/lang/en.txt, made into str_id.h and
+ * str_en.c by tools/lang.py), with a translation read from the card on top
+ * (lang_begin/lang_feed/lang_end; app/lang_card.c reads the file).
+ *
+ *   lv_label_set_text(l, tr(STR_MENU_SET));
+ *   format(t, sizeof t, tr(STR_MENU_NOT_YET), name);     -- "%s: not yet"
+ *   const uint16_t names[] = { STR_A, STR_B };  ...  tr_id(names[i])
+ *
+ * tr(STR_X) hands gcc the English text too (format_arg), so a call that
+ * uses it as a printf format is checked against its arguments as a literal
+ * would be; a translation is taken only if its % conversions are the same
+ * as the English's, in the same order (lang_fmt_same). No RAM copy of the
+ * English: tr() points into the table.
+ *
+ * Only the gui task calls tr(). The translation is loaded once, at start,
+ * by the remote task (the card's owner), before lang_end() makes it
+ * visible; it is never changed after that. */
+#ifndef LANG_H
+#define LANG_H
+
+#include <stdint.h>
+#include "str_id.h"
+
+/* the translation's text, every string's bytes with its NUL: Japanese
+ * (3 bytes a character in UTF-8, about half the characters of English)
+ * runs about 1.3 times the English table's bytes; docs/LANGUAGES.md */
+#define LANG_ARENA     (24 * 1024)
+#define LANG_LINE_MAX  480              /* a line of the file, its end not counted */
+#define LANG_KEY_MAX   40               /* a key's characters */
+
+/* string @id: the translation's, else the English; "" for an @id out of range */
+const char *lang_str(unsigned id);
+
+static inline const char *lang_str_(unsigned id, const char *en) __attribute__((format_arg(2)));
+static inline const char *lang_str_(unsigned id, const char *en)
+{
+    (void)en;
+    return lang_str(id);
+}
+#define tr(id)    lang_str_((id), id##_EN)
+#define tr_id(id) lang_str(id)
+
+/* the built-in English, generated (str_en.c) */
+extern const char lang_en_pool[];
+extern const uint16_t lang_en_at[STR_N];
+extern const uint32_t lang_key_hash[STR_N];     /* the keys' FNV-1a hashes, sorted */
+extern const uint16_t lang_key_id[STR_N];       /* ... and their ids */
+const char *lang_en(unsigned id);
+
+/* 1 if @a and @b take the same printf arguments: the same conversions in
+ * the same order (flags, widths and precisions may differ; a * width or
+ * precision counts as an argument; a % that starts no conversion counts
+ * as itself, so "50%" matches "50 %"); 0 if not */
+int lang_fmt_same(const char *a, const char *b);
+/* 1 if @s (@n bytes) is well-formed UTF-8 */
+int lang_utf8_ok(const uint8_t *s, uint32_t n);
+
+/* A translation file read in pieces of any size (lang.c, tested by
+ * tests/test_lang.c): one KEY=text a line, # comments, \n and \\ in the
+ * text. A bad line is skipped and English used for its key; a file with a
+ * NUL byte, or more bad lines than good ones, or none good, is not used
+ * at all. */
+struct lang_load {
+    char line[LANG_LINE_MAX + 1];
+    uint32_t len, lineno, used;
+    int over;                           /* the line is too long: skipped to its end */
+    int good, bad, nul, start, refused;
+    char why[96];                       /* the first problem, for the log */
+};
+/* 0, or -1 if a translation is already in use (it is never replaced) */
+int lang_begin(struct lang_load *l);
+void lang_feed(struct lang_load *l, const uint8_t *data, uint32_t n);
+/* the strings taken (the translation now in use), or -1: none used, why
+ * in l->why. l->bad lines were skipped (l->why the first) */
+int lang_end(struct lang_load *l);
+int lang_active(void);
+void lang_forget(void);                 /* tests only: back to English */
+
+#endif

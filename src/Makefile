@@ -168,7 +168,7 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS  := lib log log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list page_mem
+TESTS  := lib log log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list page_mem lang
 # a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
 export TEST_SRC_psk_dec := app/psk_dec.c vocoder/vmath.c tests/host/psk_gen.c
 export TEST_SRC_dig_rx := app/psk_dec.c vocoder/vmath.c
@@ -179,6 +179,8 @@ export TEST_SRC_dv_area := $(filter-out modes/rds.c,$(MODES)) \
                                ambe_dstar_tables.c vmath.c imbe_ana.c imbe_ana_tables.c imbe_enc.c \
                                imbe_frame.c imbe_parms.c imbe_tables.c)
 export TEST_SRC_dprs := modes/dprs.c modes/crc.c
+# test_lang: its fuzzing under the address and undefined-behaviour checks
+export TEST_SRC_lang := -fsanitize=address,undefined -fno-sanitize-recover=all
 export TEST_SRC_dstar_pos := $(TEST_SRC_dv_area)
 TEST_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builtin \
                -fno-tree-loop-distribute-patterns \
@@ -212,6 +214,10 @@ test:
 	[ $$s -le 1 ] || echo "mktz: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_tx_paths.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_tx_paths: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_lang.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_lang.py: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/lang.py gen --check; s=$$?; \
+	[ $$s -le 1 ] || echo "lang gen: stopped (status $$s), 1 checks, 1 failed"; \
 	} | awk '{ print } / checks, / { n += $$(NF-3); m += $$(NF-1) } \
 	    END { printf "all: %d checks, %d failed\n", n, m; exit m != 0 }'
 

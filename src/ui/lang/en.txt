@@ -1,0 +1,6 @@
+# The screen text in English, built into the firmware (docs/LANGUAGES.md).
+# tools/lang.py gen makes src/ui/str_id.h and str_en.c from it. One
+# KEY=text a line, grouped by the file that shows it.
+
+# the language itself
+LANG_NAME=English
