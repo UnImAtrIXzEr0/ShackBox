@@ -153,7 +153,7 @@ void cw_ui_dial(int steps)
 
 void cw_ui_closed(void)
 {
-    c.p.root = 0;
+    dig_page_closed(&c.p);       /* the waterfall's pixels given back */
     dig_rx_off();
 }
 

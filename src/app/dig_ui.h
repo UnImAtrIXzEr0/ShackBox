@@ -34,6 +34,11 @@ struct dig_page {
  * (0, a third, two thirds, all); the noise floor taken from @floor_hz up */
 void dig_page_build(struct dig_page *p, lv_obj_t *root, int top, void (*exit)(void), int span_hz,
                     const char *const scale[4], int floor_hz);
+/* the page closed (its root deleted): the waterfall's pixels, taken from
+ * the heap by dig_page_build (page_mem.h), given back. Refused there, the
+ * page goes on without its waterfall (a note in its place): the decoder,
+ * the text and a touch to tune still work. */
+void dig_page_closed(struct dig_page *p);
 /* often: the title line, the text, the waterfall; 1 when a new row was
  * drawn (p->db and p->floor10 fresh) */
 int dig_page_update(struct dig_page *p);
