@@ -48,6 +48,7 @@ pub mod vara_rx_if;
 pub mod ft4_if;
 pub mod ft8_if;
 pub mod ft8q_if;
+pub mod ft8pick_if;
 pub mod hell_if;
 pub mod hellt_if;
 pub mod fmhell_if;
@@ -569,6 +570,7 @@ mod abi_guard {
             include_str!("wspr_if.rs"),
             include_str!("ardop_if.rs"),
             include_str!("aprsfreq_if.rs"),
+            include_str!("ft8pick_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -634,6 +636,7 @@ mod abi_guard {
             include_str!("../include/shackbox_wspr.h"),
             include_str!("../include/shackbox_ardop.h"),
             include_str!("../include/shackbox_aprsfreq.h"),
+            include_str!("../include/shackbox_ft8pick.h"),
         ];
         for line in hs
             .iter()
