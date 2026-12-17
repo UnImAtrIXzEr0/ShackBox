@@ -54,6 +54,7 @@
 #include "hotspot_ui.h"
 #include "world_ui.h"
 #include "sat_ui.h"
+#include "fox_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
 #include "menu_ui.h"
@@ -636,6 +637,13 @@ static void build_dmm(void)
 }
 
 /* MENU > DIGITAL > SAT: passes, sky plot, TRACK (receive only) */
+/* MENU > DIGITAL > FOX: fox hunting, the hound's side (receive only) */
+static void build_fox(void)
+{
+    pg.root = frame(0, "FOX");
+    fox_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
+}
+
 static void build_sat(void)
 {
     pg.root = frame(0, "SAT");
@@ -1517,6 +1525,8 @@ int menu_ui_input(const struct input_event *e)
                 bt_ui_dial(counts / 4);         /* the paired list, past three */
             else if (pg.at == P_DMM)
                 dmm_ui_dial(counts / 4);        /* the alarm limit picked */
+            else if (pg.at == P_FOX)
+                fox_ui_dial(counts / 4);        /* the bearing to mark */
             else if (IS_LIST(pg.at))
                 list_move(counts / 4);
         }
@@ -1554,6 +1564,10 @@ int menu_ui_input(const struct input_event *e)
     }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_NAVTEX) {
         navtex_ui_dial(e->value);       /* MULTI: the list in MSGS, else the centre */
+        return 1;
+    }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_FOX) {
+        fox_ui_zoom(e->value);          /* MULTI: the map's range */
         return 1;
     }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_HELL) {
@@ -1716,6 +1730,8 @@ void menu_ui_update(int dv)
             dmm_ui_closed();
         if (pg.at == P_SAT)
             sat_ui_closed();
+        if (pg.at == P_FOX)
+            fox_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1809,6 +1825,8 @@ void menu_ui_update(int dv)
                 build_dmm();
             else if (pg.at == P_SAT)
                 build_sat();
+            else if (pg.at == P_FOX)
+                build_fox();
             else
                 build_list(pg.at);
         }
@@ -1901,5 +1919,7 @@ void menu_ui_update(int dv)
         dmm_ui_update();
     if (pg.at == P_SAT)
         sat_ui_update();
+    if (pg.at == P_FOX)
+        fox_ui_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }

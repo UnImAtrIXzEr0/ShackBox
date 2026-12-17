@@ -159,6 +159,7 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | DMM | 11 | bottom right | DIGITAL; a picked alarm limit let go first | |
 | NAVTEX | 12 | bottom right | DIGITAL | receive only |
 | SAT | 13 | bottom right | DIGITAL; TRACK goes off with the page | receive only: no uplink, no transmit (docs/SAT.md) |
+| FOX | 14 | bottom right | DIGITAL; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
 
 ## Keys on the radio's screen
 

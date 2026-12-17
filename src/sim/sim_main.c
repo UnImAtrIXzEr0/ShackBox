@@ -67,6 +67,7 @@
 #include "splash.h"
 #include "sstv_rx.h"
 #include "navtex_rx.h"
+#include "fox_card.h"
 #include "tx_guard.h"
 #include "tx_enable.h"
 #include "dsp_files.h"
@@ -194,6 +195,7 @@ static void card_poll(void)
     bbs_card_poll();
     sstv_rx_poll();
     navtex_rx_poll();
+    fox_card_poll(sim_ms);
     home_card_poll();
     dmm_poll();
     world_file_poll();
