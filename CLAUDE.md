@@ -481,6 +481,16 @@ above is mostly there already, built for the Wi-Fi web page's remote audio:
 
 ## Ideas list (after transmit is solid)
 
+- Fix: after a failed card write the FAT cache is marked clean (found by
+  the sd-layout work 2026-12-17, by reading the code, not on the radio):
+  src/fs/fat.c write_back() clears `dirty` before sd_write, so when the
+  write fails the cached sector stays valid in RAM but differs from the
+  card; a later operation can use it as if saved, and a FAT sector can be
+  lost or a cluster leaked. The error itself is returned. Wanted: keep the
+  sector dirty (or drop the cache) when any copy's write fails. Test:
+  inject a write failure in write_back, then check the card image with the
+  disk check (no lost or doubly-used clusters) and that a retry writes it.
+  Status: being fixed on branch fat-wb (2026-12-17).
 - Fix: APP.BIN too big to update over USB or Wi-Fi (found 2026-12-16
   loading beta.2 with ic705_update.py): the console's `put` stages BOOT.BIN
   and APP.BIN in RAM to check the header before writing the card, and
@@ -627,6 +637,16 @@ Licensing and release:
   licence); a bad or missing pack falls back to the built-in default
   without crashing. The Wi-Fi page lets the user browse, download, edit
   and upload these files (logs especially) without pulling the card.
+  Status (2026-12-17): phase 1 built on firmware branch sd-layout (14
+  commits, 143883 checks, 0 failed; RAM 1312 B more used). \SHACKBOX\ with
+  MAPS, SPLASH, SSTV, RECORD, PICTURE, NAVTEX, BBS made at start (8.3 names:
+  the FAT code has no long names); reads new folder first then \IC-705,
+  new files to the new folder; nothing on the card moved. Stayed in
+  \IC-705: boot files, settings, EEPROM backups, WIFI.TXT, LOG.TXT (BOOT.BIN
+  writes it too), the CSVs and CALLLOG.BIN (rewritten in place: phase 2
+  moves them to CONFIG with a migration), DMM logs. PACK.TXT manifest
+  parser only (fuzzed). One path module, src/fs/sd_paths.c, with a test
+  that no other code spells a card path. docs/SD_LAYOUT.md. NOT on a radio.
 - Japanese menus (added 2026-12-16): Japan is likely a big share of users;
   plan the language file and card fonts above early. Check how Open705
   handles US/EU/Japanese band limits: if they come from the radio's own
