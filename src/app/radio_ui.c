@@ -106,6 +106,7 @@
 #include "warn.h"
 #include "wifi.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
+#include "lang.h"
 
 #define FM_LO   76000000
 #define FM_HI   108000000
@@ -345,7 +346,7 @@ static void open_ts_popup(void)
 
     for (int i = 0; i < N_TS; i++)
         names[i] = ts_steps[i].name;
-    format(title, sizeof title, "TS (%s)", mode_names[mode]);
+    format(title, sizeof title, tr(STR_RADIO_TS), mode_names[mode]);
     ui_ts_popup_open(title, names, N_TS, ts_index(mode), where_text(), ts_chosen);
 }
 
@@ -480,8 +481,8 @@ static void knob_tapped(int item)
 static void knob_rf_sql_show(void)
 {
     struct ui_level_item items[2] = {
-        [KNOB_RF]  = { "RF GAIN", percent(rf_gain()) },
-        [KNOB_SQL] = { "SQL",     percent(radio.sql) },
+        [KNOB_RF]  = { tr(STR_RADIO_RF_GAIN), percent(rf_gain()) },
+        [KNOB_SQL] = { tr(STR_RADIO_SQL),     percent(radio.sql) },
     };
 
     ui_level_box_show(items, 2, knob_item, KNOB_RF_MS, knob_tapped);
@@ -489,7 +490,7 @@ static void knob_rf_sql_show(void)
 
 static void knob_af_show(void)
 {
-    struct ui_level_item item = { "AF GAIN", percent(volume()) };
+    struct ui_level_item item = { tr(STR_RADIO_AF_GAIN), percent(volume()) };
 
     ui_level_box_show(&item, 1, 0, KNOB_AF_MS, 0);
 }
@@ -563,7 +564,7 @@ static void multi_settings(struct settings *s)
 /* the band group RF POWER is shown for, as stock's "144M" */
 static const char *power_band(uint32_t hz)
 {
-    return hz < 30000000 ? "HF" : hz < 74800000 ? "50M" : hz < 200000000 ? "144M" : "430M";
+    return hz < 30000000 ? tr(STR_RADIO_HF) : hz < 74800000 ? "50M" : hz < 200000000 ? "144M" : "430M";
 }
 
 static void multi_values(void)
@@ -582,7 +583,7 @@ static void multi_values(void)
             it->name = 0;
             break;
         case M_RF_POWER:
-            it->name = "RF POWER";
+            it->name = tr(STR_RADIO_RF_POWER);
             format(it->left, sizeof it->left, "%s", power_band(tuned()));
             {   /* what transmits: held at SET > Function > Max TX Power (tx_guard.h) */
                 int pct = tx_guard_power(s.rf_power);
@@ -593,35 +594,35 @@ static void multi_values(void)
             it->amber = true;
             break;
         case M_MIC_GAIN:
-            it->name = "MIC GAIN";
+            it->name = tr(STR_RADIO_MIC_GAIN);
             format(it->value, sizeof it->value, "%d%%", s.mic_gain);
             it->level = s.mic_gain;
             break;
         case M_COMP:
-            it->name = "COMP";
-            format(it->left, sizeof it->left, "OFF");
+            it->name = tr(STR_RADIO_COMP);
+            format(it->left, sizeof it->left, tr(STR_RADIO_OFF));
             format(it->value, sizeof it->value, "%d", s.comp);
             it->level = s.comp * 10;
             break;
         case M_MONITOR:
-            it->name = "MONITOR";
-            format(it->left, sizeof it->left, "OFF");
+            it->name = tr(STR_RADIO_MONITOR);
+            format(it->left, sizeof it->left, tr(STR_RADIO_OFF));
             format(it->value, sizeof it->value, "%d%%", s.monitor);
             it->level = s.monitor;
             break;
         case M_KEY_SPEED:
-            it->name = "KEY SPEED";
-            format(it->value, sizeof it->value, "%dWPM", s.key_wpm);
+            it->name = tr(STR_RADIO_KEY_SPEED);
+            format(it->value, sizeof it->value, tr(STR_RADIO_WPM), s.key_wpm);
             it->level = (s.key_wpm - 6) * 100 / (48 - 6);
             break;
         case M_CW_PITCH:
-            it->name = "CW PITCH";
+            it->name = tr(STR_RADIO_CW_PITCH);
             format(it->value, sizeof it->value, "%dHz", s.cw_pitch);
             it->level = (s.cw_pitch - 300) * 100 / (900 - 300);
             break;
         case M_TPF:
-            it->name = "TPF";
-            format(it->value, sizeof it->value, "%s", s.tpf ? "ON" : "OFF");
+            it->name = tr(STR_RADIO_TPF);
+            format(it->value, sizeof it->value, "%s", s.tpf ? tr(STR_RADIO_ON) : tr(STR_RADIO_OFF));
             break;
         }
     }
@@ -844,7 +845,7 @@ static void open_filter_popup(void)
     filter_more.shape = n ? radio_shape_of(mode) : -1;
     filter_more.shape_enabled = shape_bit(mode) != 0;
     filter_more.shape_touched = shape_touched;
-    lv_snprintf(title, sizeof title, "FILTER (%s)", mode_names[mode]);
+    lv_snprintf(title, sizeof title, tr(STR_RADIO_FILTER), mode_names[mode]);
     ui_filter_popup_open(title, filters, 3, filter_now(), where_text(), filter_chosen,
                          n ? &filter_more : 0);
 }
@@ -854,19 +855,20 @@ static void open_filter_popup(void)
 /* the tiles: the first four in the analog modes; in the digital voice
  * modes P.AMP, CALL and HISTORY (NB, NR and NOTCH are not theirs) */
 enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_CALL, F_HISTORY, F_COUNT };
-static const char *const preamp_names[RADIO_PREAMPS] = { "P.AMP1", "P.AMP2", "OFF", "ATT" };
+static const uint16_t preamp_names[RADIO_PREAMPS] = { STR_RADIO_P_AMP1, STR_RADIO_P_AMP2, STR_RADIO_OFF, STR_RADIO_ATT };
 static int func_state[F_COUNT];         /* what the popup shows */
 static int func_tiles[4], func_n;       /* the popup's tiles: F_* */
 
 static void func_item(int i, struct ui_func_item *it)
 {
-    static const char *const names[F_COUNT] = { "P.AMP", "NB", "NR", "NOTCH", "CALL", "HISTORY" };
+    static const uint16_t names[F_COUNT] = { STR_RADIO_P_AMP, STR_RADIO_NB, STR_RADIO_NR, STR_RADIO_NOTCH, STR_RADIO_CALL,
+                                             STR_RADIO_HISTORY };
     static const int func[F_NOTCH + 1] = { RADIO_FUNC_PREAMP, RADIO_FUNC_NB, RADIO_FUNC_NR,
                                            RADIO_FUNC_NOTCH };
     static char count[8];
     int v = func_state[i];
 
-    it->name = i == F_PREAMP && v == RADIO_ATT ? "ATT" : names[i];
+    it->name = i == F_PREAMP && v == RADIO_ATT ? tr(STR_RADIO_ATT) : tr_id(names[i]);
     if (i == F_CALL) {
         it->enabled = true;
         it->value = call_ui_show_name(v);
@@ -882,10 +884,10 @@ static void func_item(int i, struct ui_func_item *it)
     }
     it->enabled = radio.rx && radio_func_ok(func[i], radio.mode);
     if (i == F_PREAMP) {
-        it->value = preamp_names[v];
+        it->value = tr_id(preamp_names[v]);
         it->on = v != RADIO_PAMP_OFF;
     } else {
-        it->value = v ? (i == F_NOTCH ? "AUTO" : "ON") : "OFF";
+        it->value = v ? (i == F_NOTCH ? tr(STR_RADIO_AUTO) : tr(STR_RADIO_ON)) : tr(STR_RADIO_OFF);
         it->on = v;
     }
 }
@@ -1064,9 +1066,9 @@ static const char *swr_tag(int swr, int ma)
     static char t[16];
 
     if (swr == -2)
-        lv_snprintf(t, sizeof t, "PA %d.%dA", ma / 1000, ma % 1000 / 100);
+        lv_snprintf(t, sizeof t, tr(STR_RADIO_PA_A), ma / 1000, ma % 1000 / 100);
     else
-        lv_snprintf(t, sizeof t, "SWR %s", swr_text(swr));
+        lv_snprintf(t, sizeof t, tr(STR_RADIO_SWR), swr_text(swr));
     return t;
 }
 
@@ -1093,14 +1095,14 @@ static void tx_warning(void)
 
     if (radio_ui_warn_test) {           /* "ui warn": made-up figures */
         radio_ui_warn_test = 0;
-        ui_warn_show("SWR 3.2: power reduced", "10.0 W  ->  1.1 W", "SWR 3.2");
+        ui_warn_show(tr(STR_RADIO_SWR_3_2_POWER), "10.0 W  ->  1.1 W", tr(STR_RADIO_SWR_3_2));
         until = now + pdMS_TO_TICKS(5000);
         return;
     }
     if (radio_tx_trips != trips) {
         trips = radio_tx_trips;
-        lv_snprintf(a, sizeof a, "TX stopped: %s", (const char *)radio_tx_tripped);
-        ui_warn_show(a, "the PA drew too much", "PA");
+        lv_snprintf(a, sizeof a, tr(STR_RADIO_TX_STOPPED), (const char *)radio_tx_tripped);
+        ui_warn_show(a, tr(STR_RADIO_THE_PA_DREW_TOO), tr(STR_RADIO_PA));
         until = now + pdMS_TO_TICKS(3000);
         return;
     }
@@ -1108,16 +1110,16 @@ static void tx_warning(void)
         int swr = radio_tx_fold_swr, ma = radio_tx_fold_ma, po = radio_tx_po_mw(radio.band, radio_tx.now[0]);
 
         if (radio_tx_fold == RADIO_FOLD_SWR) {
-            lv_snprintf(a, sizeof a, "SWR %s: power reduced", swr_text(swr));
+            lv_snprintf(a, sizeof a, tr(STR_RADIO_SWR_POWER_REDUCED), swr_text(swr));
         } else {
-            lv_snprintf(a, sizeof a, "PA %d.%d A: power reduced", ma / 1000, ma % 1000 / 100);
+            lv_snprintf(a, sizeof a, tr(STR_RADIO_PA_A_POWER_REDUCED), ma / 1000, ma % 1000 / 100);
         }
         watts(w1, sizeof w1, radio_tx_power * 100);         /* RF POWER of 10 W */
         if (po >= 0) {
             watts(w2, sizeof w2, po);
             lv_snprintf(b, sizeof b, "%s  ->  %s", w1, w2);
         } else {
-            lv_snprintf(b, sizeof b, "under the %s asked for", w1);
+            lv_snprintf(b, sizeof b, tr(STR_RADIO_UNDER_THE_ASKED_FOR), w1);
         }
         ui_warn_show(a, b, swr_tag(radio_tx_fold == RADIO_FOLD_SWR ? swr : -2, ma));
         until = now + pdMS_TO_TICKS(1000);
@@ -1126,12 +1128,12 @@ static void tx_warning(void)
     if (high) {                         /* high, but the power too low to fold back */
         int po = radio_tx_po_mw(radio.band, radio_tx.now[0]);
 
-        lv_snprintf(a, sizeof a, "SWR %s: check the antenna", swr_text(swr));
+        lv_snprintf(a, sizeof a, tr(STR_RADIO_SWR_CHECK_THE_ANTENNA), swr_text(swr));
         if (po >= 0) {
             watts(w2, sizeof w2, po);
-            lv_snprintf(b, sizeof b, "%s: low enough, not reduced", w2);
+            lv_snprintf(b, sizeof b, tr(STR_RADIO_LOW_ENOUGH_NOT_REDUCED), w2);
         } else {
-            lv_snprintf(b, sizeof b, "low power: not reduced");
+            lv_snprintf(b, sizeof b, tr(STR_RADIO_LOW_POWER_NOT_REDUCED));
         }
         ui_warn_show(a, b, swr_tag(swr, 0));
         until = now + pdMS_TO_TICKS(1000);
@@ -1463,7 +1465,7 @@ static const char *span_text(int khz)
     static char text[12];
 
     if (khz >= SPAN_FULL)
-        lv_snprintf(text, sizeof text, "FULL");
+        lv_snprintf(text, sizeof text, tr(STR_RADIO_FULL));
     else if (khz >= 2000 && khz % 2000)
         lv_snprintf(text, sizeof text, "\xC2\xB1%d.%dM", khz / 2000, khz % 2000 / 200);
     else if (khz >= 2000)
@@ -1626,22 +1628,22 @@ static void get(int bind, struct ui_value *v)
         break;
     /* the functions' tags, as stock: each its text while on, else nothing */
     case B_TAG_PAMP: case B_TAG_NB: case B_TAG_NR: case B_TAG_ATT: case B_TAG_AGC: case B_TAG_SPLIT: {
-        static const char *const agc_tags[3] = { "AGC-F", "AGC-M", "AGC-S" };
+        static const uint16_t agc_tags[3] = { STR_RADIO_AGC_F, STR_RADIO_AGC_M, STR_RADIO_AGC_S };
         int hf = radio.rx && radio_func_ok(RADIO_FUNC_PREAMP, radio.mode);
 
         switch (bind) {
         case B_TAG_PAMP: v->text = !hf || radio.preamp > RADIO_PAMP2 ? ""
-                                   : radio.preamp == RADIO_PAMP2 ? "P.AMP2" : "P.AMP1"; break;
-        case B_TAG_NB:   v->text = radio.nb && radio_func_ok(RADIO_FUNC_NB, radio.mode) ? "NB" : ""; break;
-        case B_TAG_NR:   v->text = radio.nr && radio_func_ok(RADIO_FUNC_NR, radio.mode) ? "NR" : ""; break;
-        case B_TAG_ATT:  v->text = hf && radio.preamp == RADIO_ATT ? "ATT" : ""; break;
+                                   : radio.preamp == RADIO_PAMP2 ? tr(STR_RADIO_P_AMP2) : tr(STR_RADIO_P_AMP1); break;
+        case B_TAG_NB:   v->text = radio.nb && radio_func_ok(RADIO_FUNC_NB, radio.mode) ? tr(STR_RADIO_NB) : ""; break;
+        case B_TAG_NR:   v->text = radio.nr && radio_func_ok(RADIO_FUNC_NR, radio.mode) ? tr(STR_RADIO_NR) : ""; break;
+        case B_TAG_ATT:  v->text = hf && radio.preamp == RADIO_ATT ? tr(STR_RADIO_ATT) : ""; break;
         case B_TAG_AGC:  v->text = radio.rx && radio_func_ok(RADIO_FUNC_AGC, radio.mode)
-                                   ? agc_tags[agc_now()] : ""; break;
+                                   ? tr_id(agc_tags[agc_now()]) : ""; break;
         default:         v->text = ""; break;   /* SPLIT: none yet */
         }
         break;
     }
-    case B_VFO:      v->text = "VFO A"; break;
+    case B_VFO:      v->text = tr(STR_RADIO_VFO_A); break;
     case B_BAND:     v->text = keys[radio_ui_band_key(tuned())].name; break;
     case B_RDS_PS: case B_RDS_RT:       /* WFM's RDS (modes/rds.c), unless SET > Function says OFF */
         v->text = rds_text(bind == B_RDS_PS, text, sizeof text);
@@ -1711,9 +1713,9 @@ static void get(int bind, struct ui_value *v)
         uint32_t st = step_of(tuned_mode());
 
         if (st >= 1000)
-            lv_snprintf(text, sizeof text, "TS %lukHz", (unsigned long)(st / 1000));
+            lv_snprintf(text, sizeof text, tr(STR_RADIO_TS_KHZ), (unsigned long)(st / 1000));
         else
-            lv_snprintf(text, sizeof text, "TS %luHz", (unsigned long)st);
+            lv_snprintf(text, sizeof text, tr(STR_RADIO_TS_HZ), (unsigned long)st);
         v->text = text;
         break;
     }
@@ -1739,9 +1741,9 @@ static void get(int bind, struct ui_value *v)
         v->text = bw_text(filter_width(radio.mode, filter_now()));
         break;
     case B_KEY_AGC: {
-        static const char *const agc_names[3] = { "FAST", "MID", "SLOW" };
+        static const uint16_t agc_names[3] = { STR_RADIO_FAST, STR_RADIO_MID, STR_RADIO_SLOW };
 
-        v->text = radio.rx ? agc_names[agc_now()] : "-";
+        v->text = radio.rx ? tr_id(agc_names[agc_now()]) : "-";
         v->enabled = radio.rx && radio_func_ok(RADIO_FUNC_AGC, radio.mode);
         break;
     }
@@ -1749,20 +1751,20 @@ static void get(int bind, struct ui_value *v)
         int n = 0;
 
         if (radio.rx && RADIO_MODE_DV(radio.mode)) {    /* the digital modes: CALL */
-            v->text = call_ui_show() ? call_ui_show_name(call_ui_show()) : "OFF";
+            v->text = call_ui_show() ? call_ui_show_name(call_ui_show()) : tr(STR_RADIO_OFF);
             v->enabled = true;
             break;
         }
         text[0] = 0;
         if (radio.nb && radio_func_ok(RADIO_FUNC_NB, radio.mode))
-            n += lv_snprintf(text + n, sizeof text - n, "NB ");
+            n += lv_snprintf(text + n, sizeof text - n, tr(STR_RADIO_NB_2));
         if (radio.nr && radio_func_ok(RADIO_FUNC_NR, radio.mode))
-            n += lv_snprintf(text + n, sizeof text - n, "NR ");
+            n += lv_snprintf(text + n, sizeof text - n, tr(STR_RADIO_NR_2));
         if (radio.notch && radio_func_ok(RADIO_FUNC_NOTCH, radio.mode))
-            n += lv_snprintf(text + n, sizeof text - n, "AN ");
+            n += lv_snprintf(text + n, sizeof text - n, tr(STR_RADIO_AN));
         if (n)
             text[n - 1] = 0;
-        v->text = n ? text : "OFF";
+        v->text = n ? text : tr(STR_RADIO_OFF);
         v->enabled = radio.rx;
         break;
     }
@@ -1772,14 +1774,14 @@ static void get(int bind, struct ui_value *v)
         if (rit_on_now()) {
             int r = rit_now(), a = r < 0 ? -r : r;
 
-            lv_snprintf(text, sizeof text, "RIT %c%d.%02d", r < 0 ? '-' : '+', a / 1000, a % 1000 / 10);
+            lv_snprintf(text, sizeof text, tr(STR_RADIO_RIT), r < 0 ? '-' : '+', a / 1000, a % 1000 / 10);
             v->text = text;
         }
         break;
     case B_KEY_SCOPE: {                 /* what it is now, or was just asked */
         int fix = radio_want_scope_fix >= 0 ? radio_want_scope_fix : radio.scope_fix;
 
-        v->text = fix ? "FIX" : "CENTER";
+        v->text = fix ? tr(STR_RADIO_FIX) : tr(STR_RADIO_CENTER);
         v->enabled = radio.rx;
         break;
     }
@@ -1973,7 +1975,7 @@ static int not_yet(enum key k)
 {
     char t[32];
 
-    lv_snprintf(t, sizeof t, "%s: not yet", key_name(k));
+    lv_snprintf(t, sizeof t, tr(STR_RADIO_NOT_YET), key_name(k));
     menu_ui_note(t);
     return 1;
 }
@@ -2025,9 +2027,9 @@ static int key_exit(void)               /* a popup closed; none open: the scope 
 }
 
 /* -- the keys beside the screen and on top */
-static int key_auto_tune(void) { return no_transmit("AUTO TUNE"); }        /* an external tuner's tuning */
-static int key_xfc(void) { return no_transmit("XFC"); }              /* listening on the TX frequency */
-static int key_vox(void) { return no_transmit("VOX"); }              /* VOX on / off */
+static int key_auto_tune(void) { return no_transmit(tr(STR_RADIO_AUTO_TUNE)); }        /* an external tuner's tuning */
+static int key_xfc(void) { return no_transmit(tr(STR_RADIO_XFC)); }              /* listening on the TX frequency */
+static int key_vox(void) { return no_transmit(tr(STR_RADIO_VOX)); }              /* VOX on / off */
 static int key_speech(void) { return not_yet(KEY_SPEECH); }     /* the frequency and mode spoken */
 static int key_call(void) { return not_yet(KEY_CALL); }         /* the call channel */
 static int key_mpad(void)               /* the MPAD page: its memos, WRITE */
@@ -2473,7 +2475,7 @@ void radio_ui_update(void)
             if (radio_tx_refused_band)
                 lv_snprintf(t, sizeof t, "%s", (const char *)radio_tx_refused);
             else
-                lv_snprintf(t, sizeof t, "No %s: SET > DV My Station", (const char *)radio_tx_refused);
+                lv_snprintf(t, sizeof t, tr(STR_RADIO_NO_SET_DV_MY), (const char *)radio_tx_refused);
             menu_ui_note(t);
         }
     }
@@ -2493,13 +2495,14 @@ void radio_ui_update(void)
      * goes: the step under way, or the one that failed */
     if (scope && !demo && (radio.rx != ready_shown ||
                            (!radio.rx && dsp_status.seq != dsp_seq_shown))) {
-        char note[72] = "DSP starting ...";
+        char note[72];
 
+        lv_strlcpy(note, tr(STR_RADIO_DSP_STARTING), sizeof note);
         ready_shown = radio.rx;
         dsp_seq_shown = dsp_status.seq;
         for (int i = 0; i < DSP_LINES; i++)
             if (dsp_status.state[i] == DSP_BAD)
-                format(note, sizeof note, "DSP: %s", dsp_status.line[i]);
+                format(note, sizeof note, tr(STR_RADIO_DSP), dsp_status.line[i]);
         ui_scope_clear(scope, radio.rx ? 0 : note);
     }
     /* the saved view and size: the settings are read from the card (the
@@ -2535,7 +2538,7 @@ void radio_ui_update(void)
             if (demo || !radio_rx_passband(&lo, &hi))
                 lo = hi = 0;
             else if (f >= 0)
-                lv_snprintf(name, sizeof name, "FIL%d", f + 1);
+                lv_snprintf(name, sizeof name, tr(STR_RADIO_FIL), f + 1);
             ui_scope_set_passband(scope, lo, hi, name);
         }
     }

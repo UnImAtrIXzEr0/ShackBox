@@ -237,6 +237,69 @@ enum str_id {
     STR_NAV_REGION_US,
     STR_NAV_REGION_JAPAN,
     STR_NAV_REGION_US_FROM_THE_USB,
+    STR_RADIO_P_AMP1,
+    STR_RADIO_P_AMP2,
+    STR_RADIO_OFF,
+    STR_RADIO_ATT,
+    STR_RADIO_AGC_F,
+    STR_RADIO_AGC_M,
+    STR_RADIO_AGC_S,
+    STR_RADIO_FAST,
+    STR_RADIO_MID,
+    STR_RADIO_SLOW,
+    STR_RADIO_TS,
+    STR_RADIO_RF_GAIN,
+    STR_RADIO_SQL,
+    STR_RADIO_AF_GAIN,
+    STR_RADIO_HF,
+    STR_RADIO_RF_POWER,
+    STR_RADIO_MIC_GAIN,
+    STR_RADIO_COMP,
+    STR_RADIO_MONITOR,
+    STR_RADIO_KEY_SPEED,
+    STR_RADIO_WPM,
+    STR_RADIO_CW_PITCH,
+    STR_RADIO_TPF,
+    STR_RADIO_ON,
+    STR_RADIO_FILTER,
+    STR_RADIO_AUTO,
+    STR_RADIO_PA_A,
+    STR_RADIO_SWR,
+    STR_RADIO_SWR_3_2_POWER,
+    STR_RADIO_SWR_3_2,
+    STR_RADIO_TX_STOPPED,
+    STR_RADIO_THE_PA_DREW_TOO,
+    STR_RADIO_PA,
+    STR_RADIO_SWR_POWER_REDUCED,
+    STR_RADIO_PA_A_POWER_REDUCED,
+    STR_RADIO_UNDER_THE_ASKED_FOR,
+    STR_RADIO_SWR_CHECK_THE_ANTENNA,
+    STR_RADIO_LOW_ENOUGH_NOT_REDUCED,
+    STR_RADIO_LOW_POWER_NOT_REDUCED,
+    STR_RADIO_FULL,
+    STR_RADIO_NB,
+    STR_RADIO_NR,
+    STR_RADIO_VFO_A,
+    STR_RADIO_TS_KHZ,
+    STR_RADIO_TS_HZ,
+    STR_RADIO_NB_2,
+    STR_RADIO_NR_2,
+    STR_RADIO_AN,
+    STR_RADIO_RIT,
+    STR_RADIO_FIX,
+    STR_RADIO_CENTER,
+    STR_RADIO_NOT_YET,
+    STR_RADIO_AUTO_TUNE,
+    STR_RADIO_XFC,
+    STR_RADIO_VOX,
+    STR_RADIO_NO_SET_DV_MY,
+    STR_RADIO_DSP,
+    STR_RADIO_FIL,
+    STR_RADIO_P_AMP,
+    STR_RADIO_NOTCH,
+    STR_RADIO_CALL,
+    STR_RADIO_HISTORY,
+    STR_RADIO_DSP_STARTING,
     STR_N
 };
 
@@ -473,6 +536,69 @@ enum str_id {
 #define STR_NAV_REGION_US_EN "US"
 #define STR_NAV_REGION_JAPAN_EN "Japan"
 #define STR_NAV_REGION_US_FROM_THE_USB_EN "US: from the USB console\nonly: tx region us"
+#define STR_RADIO_P_AMP1_EN "P.AMP1"
+#define STR_RADIO_P_AMP2_EN "P.AMP2"
+#define STR_RADIO_OFF_EN "OFF"
+#define STR_RADIO_ATT_EN "ATT"
+#define STR_RADIO_AGC_F_EN "AGC-F"
+#define STR_RADIO_AGC_M_EN "AGC-M"
+#define STR_RADIO_AGC_S_EN "AGC-S"
+#define STR_RADIO_FAST_EN "FAST"
+#define STR_RADIO_MID_EN "MID"
+#define STR_RADIO_SLOW_EN "SLOW"
+#define STR_RADIO_TS_EN "TS (%s)"
+#define STR_RADIO_RF_GAIN_EN "RF GAIN"
+#define STR_RADIO_SQL_EN "SQL"
+#define STR_RADIO_AF_GAIN_EN "AF GAIN"
+#define STR_RADIO_HF_EN "HF"
+#define STR_RADIO_RF_POWER_EN "RF POWER"
+#define STR_RADIO_MIC_GAIN_EN "MIC GAIN"
+#define STR_RADIO_COMP_EN "COMP"
+#define STR_RADIO_MONITOR_EN "MONITOR"
+#define STR_RADIO_KEY_SPEED_EN "KEY SPEED"
+#define STR_RADIO_WPM_EN "%dWPM"
+#define STR_RADIO_CW_PITCH_EN "CW PITCH"
+#define STR_RADIO_TPF_EN "TPF"
+#define STR_RADIO_ON_EN "ON"
+#define STR_RADIO_FILTER_EN "FILTER (%s)"
+#define STR_RADIO_AUTO_EN "AUTO"
+#define STR_RADIO_PA_A_EN "PA %d.%dA"
+#define STR_RADIO_SWR_EN "SWR %s"
+#define STR_RADIO_SWR_3_2_POWER_EN "SWR 3.2: power reduced"
+#define STR_RADIO_SWR_3_2_EN "SWR 3.2"
+#define STR_RADIO_TX_STOPPED_EN "TX stopped: %s"
+#define STR_RADIO_THE_PA_DREW_TOO_EN "the PA drew too much"
+#define STR_RADIO_PA_EN "PA"
+#define STR_RADIO_SWR_POWER_REDUCED_EN "SWR %s: power reduced"
+#define STR_RADIO_PA_A_POWER_REDUCED_EN "PA %d.%d A: power reduced"
+#define STR_RADIO_UNDER_THE_ASKED_FOR_EN "under the %s asked for"
+#define STR_RADIO_SWR_CHECK_THE_ANTENNA_EN "SWR %s: check the antenna"
+#define STR_RADIO_LOW_ENOUGH_NOT_REDUCED_EN "%s: low enough, not reduced"
+#define STR_RADIO_LOW_POWER_NOT_REDUCED_EN "low power: not reduced"
+#define STR_RADIO_FULL_EN "FULL"
+#define STR_RADIO_NB_EN "NB"
+#define STR_RADIO_NR_EN "NR"
+#define STR_RADIO_VFO_A_EN "VFO A"
+#define STR_RADIO_TS_KHZ_EN "TS %lukHz"
+#define STR_RADIO_TS_HZ_EN "TS %luHz"
+#define STR_RADIO_NB_2_EN "NB "
+#define STR_RADIO_NR_2_EN "NR "
+#define STR_RADIO_AN_EN "AN "
+#define STR_RADIO_RIT_EN "RIT %c%d.%02d"
+#define STR_RADIO_FIX_EN "FIX"
+#define STR_RADIO_CENTER_EN "CENTER"
+#define STR_RADIO_NOT_YET_EN "%s: not yet"
+#define STR_RADIO_AUTO_TUNE_EN "AUTO TUNE"
+#define STR_RADIO_XFC_EN "XFC"
+#define STR_RADIO_VOX_EN "VOX"
+#define STR_RADIO_NO_SET_DV_MY_EN "No %s: SET > DV My Station"
+#define STR_RADIO_DSP_EN "DSP: %s"
+#define STR_RADIO_FIL_EN "FIL%d"
+#define STR_RADIO_P_AMP_EN "P.AMP"
+#define STR_RADIO_NOTCH_EN "NOTCH"
+#define STR_RADIO_CALL_EN "CALL"
+#define STR_RADIO_HISTORY_EN "HISTORY"
+#define STR_RADIO_DSP_STARTING_EN "DSP starting ..."
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -709,6 +835,69 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_REGION_US",
     "NAV_REGION_JAPAN",
     "NAV_REGION_US_FROM_THE_USB",
+    "RADIO_P_AMP1",
+    "RADIO_P_AMP2",
+    "RADIO_OFF",
+    "RADIO_ATT",
+    "RADIO_AGC_F",
+    "RADIO_AGC_M",
+    "RADIO_AGC_S",
+    "RADIO_FAST",
+    "RADIO_MID",
+    "RADIO_SLOW",
+    "RADIO_TS",
+    "RADIO_RF_GAIN",
+    "RADIO_SQL",
+    "RADIO_AF_GAIN",
+    "RADIO_HF",
+    "RADIO_RF_POWER",
+    "RADIO_MIC_GAIN",
+    "RADIO_COMP",
+    "RADIO_MONITOR",
+    "RADIO_KEY_SPEED",
+    "RADIO_WPM",
+    "RADIO_CW_PITCH",
+    "RADIO_TPF",
+    "RADIO_ON",
+    "RADIO_FILTER",
+    "RADIO_AUTO",
+    "RADIO_PA_A",
+    "RADIO_SWR",
+    "RADIO_SWR_3_2_POWER",
+    "RADIO_SWR_3_2",
+    "RADIO_TX_STOPPED",
+    "RADIO_THE_PA_DREW_TOO",
+    "RADIO_PA",
+    "RADIO_SWR_POWER_REDUCED",
+    "RADIO_PA_A_POWER_REDUCED",
+    "RADIO_UNDER_THE_ASKED_FOR",
+    "RADIO_SWR_CHECK_THE_ANTENNA",
+    "RADIO_LOW_ENOUGH_NOT_REDUCED",
+    "RADIO_LOW_POWER_NOT_REDUCED",
+    "RADIO_FULL",
+    "RADIO_NB",
+    "RADIO_NR",
+    "RADIO_VFO_A",
+    "RADIO_TS_KHZ",
+    "RADIO_TS_HZ",
+    "RADIO_NB_2",
+    "RADIO_NR_2",
+    "RADIO_AN",
+    "RADIO_RIT",
+    "RADIO_FIX",
+    "RADIO_CENTER",
+    "RADIO_NOT_YET",
+    "RADIO_AUTO_TUNE",
+    "RADIO_XFC",
+    "RADIO_VOX",
+    "RADIO_NO_SET_DV_MY",
+    "RADIO_DSP",
+    "RADIO_FIL",
+    "RADIO_P_AMP",
+    "RADIO_NOTCH",
+    "RADIO_CALL",
+    "RADIO_HISTORY",
+    "RADIO_DSP_STARTING",
 };
 #endif
 
