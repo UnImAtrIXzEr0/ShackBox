@@ -710,6 +710,17 @@ Licensing and release:
   Check each site's terms for automated spot reads and posts first.
   Website: once this is built, running on the radio and tested, add it to
   the feature list on shackbox.app (and the README), with its real status.
+  Status (2026-12-17): phase 1 built on firmware branch pota (MENU >
+  DIGITAL > POTA; 141063 checks, 0 failed; being trimmed for RAM). Activator
+  (reference check, 10/4 count by POTA's own dupe rule, ADIF with MY_SIG /
+  MY_POTA_REF / MY_SOTA_REF to \IC-705\POTA, self-spot queue file only),
+  hunter (spot list from a card file, a touch tunes, receive only). No
+  network code. Research (firmware docs/POTA_SOTA.md): POTA's spot API
+  has no published terms or docs: ask POTA before phase 2. SOTA's API terms
+  require joining its API-consumers group, give new apps read-only access,
+  and say AI-generated software may not connect without prior approval:
+  no SOTA network code until the SOTA team approves (Bruce to ask).
+  NOT on a radio.
 
 - Scout mode (added 2026-12-16, Bruce's request; name not final): a
   receive-only band watch for picking a band. The radio hops the FT8
