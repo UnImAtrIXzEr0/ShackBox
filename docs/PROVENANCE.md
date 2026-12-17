@@ -314,3 +314,31 @@ from at run time (SHARP and SOFT shapes).
   against it. Stale within weeks: for the simulator's screenshots only.
   The release does not ship it (`SAT` is a private folder in
   `tools/release.py`).
+
+## Instant replay's coder and filters (`src/app/replay_buf.c`)
+
+The store of the last seconds of receive audio (docs/REPLAY.md): IMA ADPCM
+in WAVE IMA ADPCM blocks, and two FIR filters.
+
+- **IMA ADPCM** (the 89-entry step-size table, the 8-entry index table, the
+  encoder and decoder): the public algorithm of the Interactive Multimedia
+  Association's Digital Audio Focus and Technical Working Group,
+  "Recommended Practices for Enhancing Digital Audio Compatibility in
+  Multimedia Systems", revision 3.00 (1992). The block layout (a 4-byte
+  header: the first sample, the step index, a zero byte; then two samples a
+  byte, the earlier in the low nibble; 505 samples in 256 bytes, mono) is
+  Microsoft's WAVE_FORMAT_IMA_ADPCM (0x0011), "Multimedia Standards Update",
+  revision 3.0 (1994). The tables were typed as data from the published
+  algorithm (from memory of it: no document or program was opened for them
+  in this session, which had no web access); `src/tests/test_replay.c`
+  holds them to the table's own rules (89 steps from 7 to 32767, each about
+  1.1 times the last; the index's -1 for the small codes, +2, +4, +6, +8 for
+  the large) and checks the coder on sines. No ADPCM program's source (of
+  any licence) was read; the code is ours.
+- **The filters' taps** (16 kHz to 8 kHz: a 48-tap windowed sinc at 3.4 kHz,
+  Blackman window; 8 kHz to 48 kHz: the 6 x 12 polyphase design of
+  `src/vocoder/voc_up6.c`, ours, in Q15): computed, not copied, from those
+  textbook designs; each sums to exactly 32768, the rounding put in the
+  middle taps. `test_replay.c` computes them again from the formulas and
+  compares them tap by tap.
+- **Licence:** a published algorithm and its tables; facts. Ours, MIT.
