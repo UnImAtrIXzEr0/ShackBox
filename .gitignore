@@ -25,3 +25,6 @@ crates/shackbox-ffi/c/test_sideband
 crates/shackbox-ffi/c/test_nmea
 crates/shackbox-ffi/c/test_voicemem
 crates/shackbox-ffi/c/test_dstar
+crates/shackbox-ffi/c/test_sideband
+crates/shackbox-ffi/c/test_nmea
+crates/shackbox-ffi/c/test_voicemem

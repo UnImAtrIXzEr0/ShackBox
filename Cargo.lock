@@ -233,6 +233,7 @@ dependencies = [
  "skimmer",
  "sstv",
  "vara",
+ "voicemem",
  "wefax",
  "wspr",
 ]
@@ -265,6 +266,10 @@ version = "0.1.0"
 dependencies = [
  "libm",
 ]
+
+[[package]]
+name = "voicemem"
+version = "0.1.0"
 
 [[package]]
 name = "wefax"

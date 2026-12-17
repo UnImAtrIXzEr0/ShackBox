@@ -32,6 +32,7 @@ pub mod radar_if;
 pub mod sat_if;
 pub mod sideband_if;
 pub mod dstar_if;
+pub mod voicemem_if;
 pub mod mapfile_if;
 pub mod webmap_if;
 pub mod detect_if;
@@ -555,6 +556,7 @@ mod abi_guard {
             include_str!("sat_if.rs"),
             include_str!("sideband_if.rs"),
             include_str!("dstar_if.rs"),
+            include_str!("voicemem_if.rs"),
             include_str!("audio_if.rs"),
             include_str!("sstv_if.rs"),
             include_str!("wefax_if.rs"),
