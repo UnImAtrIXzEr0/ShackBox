@@ -163,6 +163,7 @@ dependencies = [
  "psk",
  "rtty",
  "sat",
+ "skimmer",
  "sstv",
  "vara",
  "wspr",

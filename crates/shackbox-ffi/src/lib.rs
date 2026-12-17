@@ -49,6 +49,7 @@ pub mod psk_if;
 pub mod navtex_if;
 pub mod acars_if;
 pub mod sb_if;
+pub mod skim_if;
 pub mod wspr_if;
 
 use aprs::ax25::{self, Addr, SliceWriter};
@@ -508,6 +509,7 @@ mod abi_guard {
         let srcs = [
             include_str!("lib.rs"),
             include_str!("cw_if.rs"),
+            include_str!("skim_if.rs"),
             include_str!("ax25_if.rs"),
             include_str!("axsw_if.rs"),
             include_str!("ant_if.rs"),
@@ -561,6 +563,7 @@ mod abi_guard {
         let hs = [
             include_str!("../include/shackbox_aprs.h"),
             include_str!("../include/shackbox_cw.h"),
+            include_str!("../include/shackbox_skim.h"),
             include_str!("../include/shackbox_ax25.h"),
             include_str!("../include/shackbox_axsw.h"),
             include_str!("../include/shackbox_antenna.h"),
