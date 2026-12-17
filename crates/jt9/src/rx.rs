@@ -456,12 +456,10 @@ impl Receiver {
 
     fn decode_at(&mut self, col: usize, t0: usize) -> Option<(Decode, [u8; SYMBOLS], f32)> {
         let mut p = [[0.0f32; 8]; DATA_SYMBOLS];
-        let mut hist = [0u32; 256];
         for (i, &pos) in DATA_AT.iter().enumerate() {
             let row = &self.wf[t0 + PER_SYM * pos as usize];
             for (g, pg) in p[i].iter_mut().enumerate() {
                 let v = row[col + 2 * (g + 1)];
-                hist[v as usize] += 1;
                 *pg = self.lin[v as usize];
             }
         }
@@ -502,28 +500,28 @@ impl Receiver {
         // The re-encoded tones must carry the signal.
         let t = tones(packed);
         let mut z = 0.0f32;
-        let mut s = 0.0f32;
         for (i, &pos) in DATA_AT.iter().enumerate() {
             let g = (t[pos as usize] - 1) as usize;
             let row_mean = p[i].iter().sum::<f32>() / 8.0;
             z += (p[i][g] / row_mean.max(1e-9)).min(ZCLIP);
-            s += p[i][g];
         }
         z /= DATA_SYMBOLS as f32;
         if z < ACCEPT {
             return None;
         }
-        // Noise per bin: the cells' median as a mean (exponential).
-        let mut acc = 0u32;
-        let mut med = 255usize;
-        for (v, &c) in hist.iter().enumerate() {
-            acc += c;
-            if 2 * acc as usize >= DATA_SYMBOLS * 8 {
-                med = v;
-                break;
-            }
+        // Signal power for the estimate: each tone's strongest neighbouring
+        // half-bin (a tone between bins is not undercounted). Noise: the
+        // floor (bins' medians over time, 30th percentile over +-111 Hz) as
+        // the mean of an exponential. Right for flat noise; where the
+        // receiver's passband slopes the floor reads low and the SNR high.
+        let mut s = 0.0f32;
+        for &pos in DATA_AT.iter() {
+            let row = &self.wf[t0 + PER_SYM * pos as usize];
+            let c = col + 2 * t[pos as usize] as usize;
+            let v = row[c - 1].max(row[c]).max(row[(c + 1).min(BINS - 1)]);
+            s += self.lin[v as usize];
         }
-        let noise = self.lin[med] / core::f32::consts::LN_2;
+        let noise = self.noise[col] / core::f32::consts::LN_2;
         let level = s / DATA_SYMBOLS as f32 / noise - 1.0;
         let snr = 10.0 * libm::log10f(level.max(1e-3)) + 10.0 * libm::log10f(crate::TONE_HZ / 2500.0);
         Some((

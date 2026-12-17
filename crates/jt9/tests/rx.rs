@@ -104,3 +104,15 @@ fn false_decode_survey() {
     eprintln!("30 noise minutes, gate off: {cands} candidates, {} decodes in all: {found:?}", found.len());
     assert!(found.is_empty(), "{found:?}");
 }
+#[test]
+fn the_snr_estimate_follows_the_signal() {
+    let mut rx = receiver();
+    for snr in [-6.0, -12.0, -18.0, -23.0] {
+        for t in 0..3u64 {
+            let got = decode(&mut rx, &minute(&[("K1ABC W9XYZ EN37", 1100.0 + 131.7 * t as f64, 1.0, snr)], 300 + t));
+            assert_eq!(got.len(), 1, "{snr}");
+            let e = rx.decodes()[0].snr_db as f64;
+            assert!((e - snr).abs() < 1.5, "{snr}: {e}");
+        }
+    }
+}
