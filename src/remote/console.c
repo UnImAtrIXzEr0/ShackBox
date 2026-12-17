@@ -332,6 +332,7 @@ static int cmd_log(int argc, char **argv)
     static uint32_t shown;              /* where the last "log" stopped */
     static const char letters[] = "ewid";
     char s[256];
+    uint32_t end;
 
     if (argc && (same_text(argv[0], "on") || same_text(argv[0], "off"))) {
         cur->follow = same_text(argv[0], "on");
@@ -350,8 +351,17 @@ static int cmd_log(int argc, char **argv)
         shown = log_oldest();
     else if (argc)
         return CMD_USAGE;
-    while (log_read_line(&shown, s, sizeof s) > 0)
+    /* The log up to now: lines written while it goes out wait for the
+     * next "log". Else, on a link slower than the lines come, it never
+     * ends. */
+    end = log_head();
+    while (shown != end) {
+        if (log_head() - shown > LOG_SIZE)  /* overwritten meanwhile */
+            shown = log_oldest();
+        if ((int32_t)(end - shown) <= 0 || log_read_line(&shown, s, sizeof s) <= 0)
+            break;
         show_line(s);
+    }
     return CMD_OK;
 }
 
