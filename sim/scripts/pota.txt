@@ -1,8 +1,7 @@
 # MENU > DIGITAL > POTA (docs/POTA_SOTA.md) with the simulator's card
 # (sim/card/IC-705/POTA: hand-written spot lists, N0CALL-style calls and
-# made-up references). Logging writes to the card, so give a copy:
-#   cp -r sim/card /tmp/potacard
-#   src/build/sim/shackbox-sim -c /tmp/potacard -o OUT sim/scripts/pota.txt
+# made-up references). The contacts go to the card image in memory:
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/pota.txt
 utc 2026-12-16 14:46:55
 radio 14062000 CW
 ui touch 432 255 1200
