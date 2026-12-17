@@ -20,8 +20,8 @@
 #include <stdint.h>
 #include "navtex_msg.h"
 #include "shackbox_navtex.h"
+#include "sd_paths.h"
 
-#define NAVTEX_DIR "NAVTEX"
 
 struct navtex_rx_status {
     int n;                              /* messages kept */

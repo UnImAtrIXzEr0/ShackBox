@@ -7,6 +7,7 @@
 #include "menu_ui.h"
 #include "popup.h"
 #include "theme.h"
+#include "sd_paths.h"
 
 #define LBL_X     14
 #define VAL_X     150
@@ -95,7 +96,7 @@ void log_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*view)(void
     y += ROW_H;
     g.count = row(y, "Entries", "");
     y += ROW_H;
-    row(y, "File", "\\IC-705\\" CALL_LOG_FILE);
+    row(y, "File", SDP_IN_OLD(CALL_LOG_FILE));
     y += ROW_H;
     lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_DIM, "Call Display"), LBL_X, y + 6);
     for (int i = 0; i < CALL_SHOW_N; i++)

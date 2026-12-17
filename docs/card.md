@@ -319,6 +319,12 @@ remote link: `info` shows `settings: SETTINGS.BIN, started N times, saved M`.
 
 ### APP.BIN's other files
 
+These are in `\IC-705`. Since the `\SHACKBOX` folder came in, the files the
+radio makes as it runs (SSTV pictures, recordings, D-STAR pictures, NAVTEX
+messages, BBS mail) go to `\SHACKBOX\...`, and the world map and start
+screen may be put in `\SHACKBOX\MAPS` and `\SHACKBOX\SPLASH`; the older
+places are still read. [SD_LAYOUT.md](SD_LAYOUT.md) has the tree.
+
 | File | |
 |---|---|
 | `LAYOUT.JSN` | the main screen's layout, in place of the built-in one (`src/ui/layout/README.md`) |

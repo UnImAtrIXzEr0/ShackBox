@@ -1,12 +1,15 @@
 /* recfile.c: the WAV header, the names, the times, the ring; rec.c on a
  * FAT16 card image in RAM: a recording made, listed, its header's lengths
  * right, deleted; only RECORD's files touched; a card error after a
- * file's entry is written (E_NOTFREED, FAT16 and FAT32): done, kept */
+ * file's entry is written (E_NOTFREED, FAT16 and FAT32): done, kept. Once
+ * \SHACKBOX\RECORD is there: recordings go to it, numbered after the old
+ * folder's, both listed, an old one deleted where it is. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
 #include "../fs/fat.c"
 #include "fat_fail.h"
+#include "../fs/sd_paths.c"
 #include "../app/recfile.c"
 #include "../app/sd_text.c"
 #include "../app/rec.c"
@@ -390,11 +393,62 @@ static void test_not_freed(void)
     host_card_fail_after(0, 0);
 }
 
+static void test_folders(void)
+{
+    static uint8_t riff[4] __attribute__((aligned(4))) = { 'R', 'I', 'F', 'F' };
+    struct rec_status s;
+    struct rec_file f;
+    uint32_t old, nw, cluster, size;
+
+    make_card32(0);
+    st.open = st.looked = 0;            /* a new card */
+    rec_dir = 0;
+    counted = 0;
+    /* an older card's recording, then the start makes \SHACKBOX\RECORD */
+    CHECK_EQ(fat_mkdir(ic705_dir, REC_DIR, DATE, 0, &old), 0);
+    CHECK_EQ(fat_write(old, "REC00004.WAV", riff, sizeof riff, DATE, 0), 0);
+    CHECK_EQ(sdp_start(), 0);
+    CHECK_EQ(sdp_new_dir(SDP_RECORD, &nw), 0);
+    rec_ask(REC_LOOK, 0);
+    turns(300);
+    rec_status(&s);
+    CHECK_EQ(s.counted, 100);
+    CHECK_EQ(s.n, 1);
+    rec_ask(REC_START, 0);
+    turns(1);
+    rec_status(&s);
+    CHECK(s.recording);
+    CHECK_STR(s.name, "REC00005.WAV");  /* after the old folder's */
+    feed_n(16000, 0);
+    turns(1);
+    rec_ask(REC_STOP, 0);
+    turns(1);
+    CHECK_EQ(fat_find_in(nw, "REC00005.WAV", 0, &cluster, &size), 0);
+    CHECK_EQ(size, REC_HEADER + 32000);
+    CHECK_EQ(fat_find_in(old, "REC00005.WAV", 0, &cluster, &size), E_NOFILE);
+    rec_status(&s);
+    CHECK_EQ(s.n, 2);
+    CHECK_EQ(rec_list(0, &f), 0);
+    CHECK_STR(f.name, "REC00005.WAV");
+    CHECK_EQ(f.seconds, 1);
+    CHECK_EQ(rec_list(1, &f), 0);
+    CHECK_STR(f.name, "REC00004.WAV");
+    /* the old one deleted where it is */
+    rec_ask(REC_DELETE, "REC00004.WAV");
+    turns(1);
+    rec_status(&s);
+    CHECK_STR(s.note, "REC00004.WAV deleted");
+    CHECK_EQ(fat_find_in(old, "REC00004.WAV", 0, &cluster, &size), E_NOFILE);
+    CHECK_EQ(s.n, 1);
+    CHECK(fsck());
+}
+
 int main(void)
 {
     test_text();
     test_ring();
     test_card();
     test_not_freed();
+    test_folders();
     return check_done("test_recfile");
 }

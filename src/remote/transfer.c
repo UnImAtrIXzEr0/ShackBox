@@ -20,6 +20,7 @@
 #include "fat.h"
 #include "lib.h"
 #include "remote.h"
+#include "sd_paths.h"
 
 #define GIVE_UP  (5 * TICKS_PER_SEC)    /* no data for this long: the host left */
 #define DEFAULT_DATE 0x5B87             /* 2025-12-07, for a put without one */
@@ -145,8 +146,8 @@ int cmd_put(int argc, char **argv)
     for (i = 0; argv[0][i]; i++)
         rx.name[i] = argv[0][i] >= 'a' && argv[0][i] <= 'z' ? argv[0][i] - 32 : argv[0][i];
     rx.name[i] = 0;
-    rx.limit = !rx.big ? 0 : same_text(rx.name, "BOOT.BIN") ? BOOT_MAX :
-               same_text(rx.name, "APP.BIN") ? APP_MAX : 0;
+    rx.limit = !rx.big ? 0 : same_text(rx.name, SDP_BOOT) ? BOOT_MAX :
+               same_text(rx.name, SDP_APP) ? APP_MAX : 0;
     rx.to_card = 1;
     remote_event(REMOTE_PROGRESS, "Receiving %s, %lu bytes", rx.name, rx.size);
     receive_start(STAGE);
@@ -228,9 +229,9 @@ static void receive_done(void)
         say("ok %lu bytes at %08lx\n", rx.size, (uint32_t)rx.dest);
         return;
     }
-    if (same_text(rx.name, "BOOT.BIN"))
+    if (same_text(rx.name, SDP_BOOT))
         why = check_header(STAGE, rx.size, BOOT_MAX);
-    else if (same_text(rx.name, "APP.BIN"))
+    else if (same_text(rx.name, SDP_APP))
         why = check_header(STAGE, rx.size, APP_MAX);
     if (why) {
         fail("%s: %s; not written", rx.name, why);

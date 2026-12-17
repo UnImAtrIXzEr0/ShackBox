@@ -78,6 +78,7 @@
 #include "wspr_rx.h"
 #include "call_rx.h"
 #include "../modes/dstar.h"
+#include "sd_paths.h"
 
 uint16_t *sim_fb;
 static char out_dir[512] = "sim/out";
@@ -101,9 +102,9 @@ static void card_load(const char *dir, const char *root)
     close(fd);
     snprintf(cmd, sizeof cmd,
              "rm -f %s && mkfs.fat -C -F 32 -s 1 %s 66000 >/dev/null && export MTOOLS_SKIP_CHECK=1 && "
-             "mmd -i %s ::IC-705 && (cd '%s' 2>/dev/null && [ -n \"$(ls -A)\" ] && mcopy -s -i %s * :: || true) && "
-             "(mdir -i %s ::IC-705/WORLD.MAP >/dev/null 2>&1 || mcopy -i %s '%s/card/WORLD.MAP' ::IC-705/ 2>/dev/null || true)",
-             img, img, img, dir, img, img, img, root);
+             "mmd -i %s ::%s && (cd '%s' 2>/dev/null && [ -n \"$(ls -A)\" ] && mcopy -s -i %s * :: || true) && "
+             "(mdir -i %s ::%s/%s >/dev/null 2>&1 || mcopy -i %s '%s/card/%s' ::%s/ 2>/dev/null || true)",
+             img, img, img, SDP_OLD_HOME, dir, img, img, SDP_OLD_HOME, WMAP_FILE, img, root, WMAP_FILE, SDP_OLD_HOME);
     if (system(cmd) != 0 || !(f = fopen(img, "rb"))) {
         fprintf(stderr, "sim: no card (mkfs.fat and mtools make it: apt install dosfstools mtools)\n");
         unlink(img);
@@ -149,6 +150,7 @@ static void card_ready(void)
     /* the FPGA's files as main.c reads them (SET > Function > FPGA): the
      * simulator starts on stock's; script "fpga ours" as if on Open705's */
     dsp_files_load(fpga_choice_try(fpga_choice_decode(s.fpga_choice), 1));
+    sdp_start();
     splash_load();
     ui_cmd_started();
     call_log_load();

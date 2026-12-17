@@ -6,6 +6,7 @@
 #include "popup.h"
 #include "sd_text.h"
 #include "theme.h"
+#include "sd_paths.h"
 
 #define KEYS_X   (LV_HOR_RES - 70)
 #define ROWS     6
@@ -274,8 +275,12 @@ void pic_ui_update(void)
     lv_obj_set_style_text_color(p.state, ui_c(p.s.capturing ? UI_GREEN : p.s.in_call ? UI_FG : UI_DIM), 0);
     if (p.s.note[0])
         lv_snprintf(t, sizeof t, "%s", p.s.note);
-    else
-        lv_snprintf(t, sizeof t, "Calls with data go to \\IC-705\\PICTURE (D-STAR mode)");
+    else {
+        char where[24];
+
+        sdp_path(SDP_PICTURE, SDP_AT_WRITE, where, sizeof where);
+        lv_snprintf(t, sizeof t, "Calls with data go to %s (D-STAR mode)", where);
+    }
     set_text(p.note, t);
     lv_obj_set_style_text_color(p.note, ui_c(p.s.error ? UI_RED : UI_DIM), 0);
     set_text(p.cap_text, cap[p.s.capture >= 0 && p.s.capture <= 2 ? p.s.capture : 0]);

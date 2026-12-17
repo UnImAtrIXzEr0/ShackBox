@@ -7,10 +7,11 @@
 #include "log.h"
 #include "log_card.h"
 #include "remote.h"
+#include "sd_paths.h"
 
 #define DATE 0x5D90                     /* 2026-12-16: when nobody gives the date */
 
-const char *const log_card_names[LOG_CARD_FILES] = { "LOG.TXT", "LOG1.TXT", "LOG2.TXT", "LOG3.TXT" };
+const char *const log_card_names[LOG_CARD_FILES] = { SDP_LOG0, SDP_LOG1, SDP_LOG2, SDP_LOG3 };
 
 void (*log_card_stamp)(uint16_t *date, uint16_t *time);
 
@@ -166,7 +167,7 @@ void log_card_info(void)
         say("card log: stopped (%s%s); %lu bytes written this run\n", error_name(c.stopped),
             c.slow ? ", a slow write" : "", (unsigned long)c.written);
     else
-        say("card log: \\IC-705\\%s, %lu bytes; %lu written this run, %lu waiting\n",
+        say("card log: " SDP_OLD_PATH "\\%s, %lu bytes; %lu written this run, %lu waiting\n",
             log_card_names[0], (unsigned long)c.size, (unsigned long)c.written,
             (unsigned long)(log_head() - log_saved()));
 }

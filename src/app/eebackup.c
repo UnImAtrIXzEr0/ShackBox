@@ -48,6 +48,7 @@
 #define LOG_TAG "card"
 #include "log.h"
 #include "remote.h"
+#include "sd_paths.h"
 
 #define CHIP_SIZE (EEPROM_SIZE / 2)
 #define STRIPE    64
@@ -59,8 +60,8 @@ enum { UNKNOWN, KEPT, SAVED, UNCHANGED, FAILED, JUST_SAVED };
 
 volatile int eebackup_hold;
 
-static const char *const names[2] = { "EEPR705.BIN", "EEPR706.BIN" };
-static const char checked_name[] = "EECHECK.TXT";
+static const char *const names[2] = { SDP_EEPR705, SDP_EEPR706 };
+static const char checked_name[] = SDP_EECHECK;
 static int checked_written;             /* EECHECK.TXT written this boot */
 static int not_due;                     /* the weekly check skipped: EECHECK.TXT's date ... */
 static int last_y, last_m, last_d;      /* ... this, less than a week ago */
@@ -217,7 +218,7 @@ static void write_note(void)
                    (unsigned long)CHIP_SIZE, (unsigned long)first_crc[0],
                    (unsigned long)CHIP_SIZE, (unsigned long)first_crc[1]);
 
-    fat_done(fat_write(ic705_dir, "EEPROM.TXT", (const uint8_t *)text, (uint32_t)n, DATE, 0));
+    fat_done(fat_write(ic705_dir, SDP_EEPROM_TXT, (const uint8_t *)text, (uint32_t)n, DATE, 0));
 }
 
 /* the next job of todo under way: 1; 0 if none is left (those not needed

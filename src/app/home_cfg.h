@@ -40,8 +40,8 @@
 #define HOME_CFG_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
-#define HOME_FILE       "HOME.CSV"
 #define HOME_FILE_MAX   6144            /* bytes: a bigger file is refused */
 #define HOME_N          16              /* codes */
 #define HOME_CODE_MAX   8

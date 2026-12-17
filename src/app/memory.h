@@ -19,10 +19,10 @@
 #define MEMORY_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
 #define MEM_N    100
 #define MEM_NAME 16
-#define MEM_FILE "MEMORY.CSV"
 
 struct mem_ch {
     uint32_t hz;                        /* 0: the channel is empty */

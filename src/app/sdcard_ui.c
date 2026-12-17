@@ -9,6 +9,7 @@
 #include "settings.h"
 #include "theme.h"
 #include "sdcard_ui.h"
+#include "sd_paths.h"
 
 #define LBL_X   14
 #define VAL_X   88
@@ -166,7 +167,7 @@ void sdcard_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_width(c.note, FILE_X - LBL_X - 10);
     lv_label_set_long_mode(c.note, LV_LABEL_LONG_WRAP);
 
-    l = ui_text(root, &ui_font_semi_12, UI_DIM, "\\IC-705");
+    l = ui_text(root, &ui_font_semi_12, UI_DIM, SDP_OLD_PATH);
     lv_obj_set_pos(l, FILE_X, top + 6);
     for (int i = 0; i < SD_FILES; i++) {
         y = top + 22 + i * FILE_H;
@@ -231,7 +232,7 @@ static void note(char *t, int size, uint32_t *colour)
         format(t, size, "Speed test done: data checked, no file left");
         *colour = UI_GREEN;
     } else if (v->looked && !v->open) {
-        format(t, size, "Open705 reads only a card with \\IC-705 on it");
+        format(t, size, "Open705 reads only a card with " SDP_OLD_PATH " on it");
     }
 }
 

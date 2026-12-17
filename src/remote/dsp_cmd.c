@@ -25,6 +25,7 @@
 #include "sublink.h"
 #include "tx_guard.h"
 #include "watchdog.h"
+#include "sd_paths.h"
 
 /* the FreeRTOS programs' (rtos/watchdog.c); BOOT.BIN has none */
 void watchdog_feed(void) __attribute__((weak));
@@ -386,7 +387,7 @@ int cmd_fpga(int argc, char **argv)
     int ok = 1;
 
     if (same_text(c, "try")) {
-        const char *name = argc > 1 ? argv[1] : "FPGATEST.BIN";
+        const char *name = argc > 1 ? argv[1] : SDP_FPGATEST;
         const struct dsp_image *img;
         uint32_t n;
         int e;

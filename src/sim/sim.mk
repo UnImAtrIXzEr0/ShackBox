@@ -19,7 +19,7 @@ SDL ?= $(if $(shell command -v sdl2-config 2>/dev/null),1,0)
 SIM_NOT := app/main.c
 SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
-           lib/lib.c lib/json.c fs/fat.c tests/host/host.c tests/host/psk_gen.c \
+           lib/lib.c lib/json.c fs/fat.c fs/sd_paths.c tests/host/host.c tests/host/psk_gen.c \
            $(wildcard modes/*.c vocoder/*.c) rtos/settings.c remote/card.c \
            drivers/keys.c drivers/dials.c drivers/passband.c drivers/filpreset.c drivers/tx_guard.c \
            $(wildcard sim/*.c)

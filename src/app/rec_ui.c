@@ -8,6 +8,7 @@
 #include "rec_ui.h"
 #include "sd_text.h"
 #include "theme.h"
+#include "sd_paths.h"
 
 #define KEYS_X   (LV_HOR_RES - 70)
 #define ROWS     5
@@ -251,8 +252,12 @@ void rec_ui_update(void)
         lv_snprintf(t, sizeof t, "DELETE again to delete %s", r.del_name);
     else if (r.s.note[0])
         lv_snprintf(t, sizeof t, "%s", r.s.note);
-    else
-        lv_snprintf(t, sizeof t, "16 kHz mono WAV in \\IC-705\\REC. Playback: not yet");
+    else {
+        char where[24];
+
+        sdp_path(SDP_RECORD, SDP_AT_WRITE, where, sizeof where);
+        lv_snprintf(t, sizeof t, "16 kHz mono WAV in %s. Playback: not yet", where);
+    }
     if (strcmp(t, r.note_shown)) {
         strcpy(r.note_shown, t);
         lv_label_set_text(r.note, t);

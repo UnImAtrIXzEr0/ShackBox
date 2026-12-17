@@ -13,6 +13,7 @@
 #include "remote.h"
 #include "usb.h"
 #include "wdt.h"
+#include "sd_paths.h"
 
 #define LINGER (100 * TICKS_PER_MS)
 #define TRAMP  ((uint32_t *)RAM_TRAMP)
@@ -34,7 +35,7 @@ static void boot_again(const char *why, uint32_t magic)
     int n = 0;
 
     radio_tx_force_off(0);              /* the next program starts receiving */
-    const struct header *h = load_file("BOOT.BIN", STAGE, STAGE_MAX, BOOT_MAX);
+    const struct header *h = load_file(SDP_BOOT, STAGE, STAGE_MAX, BOOT_MAX);
     void (*tramp)(const void *, void *, uint32_t, uint32_t) = (void *)TRAMP;
 
     if (!h)

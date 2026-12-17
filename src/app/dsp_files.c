@@ -9,10 +9,11 @@
 #include "fat.h"
 #include "log.h"
 #include "remote.h"
+#include "sd_paths.h"
 
-#define FPGA_FILE  "FPGA.BIN"
-#define PROG_FILE  "DSPPROG.BIN"
-#define OURS_FILE  "FPGATEST.BIN"       /* Open705's FPGA design: started with if chosen */
+#define FPGA_FILE  SDP_FPGA
+#define PROG_FILE  SDP_DSPPROG
+#define OURS_FILE  SDP_FPGATEST        /* Open705's FPGA design: started with if chosen */
 #define FPGA_ROOM  (512 * 1024)         /* the flash keeps 0x80000 for it */
 #define PROG_ROOM  (256 * 1024)         /* and 0x40000 for the program */
 

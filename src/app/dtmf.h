@@ -21,10 +21,10 @@
 #define DTMF_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
 #define DTMF_N    16
 #define DTMF_LEN  24
-#define DTMF_FILE "DTMF.CSV"
 
 #define DTMF_SPEEDS 4
 extern const int dtmf_speed_ms[DTMF_SPEEDS];   /* 100, 200, 300, 500: settings.dtmf_speed's */

@@ -2,10 +2,11 @@
 #include "lib.h"
 #include "settings.h"
 #include "sd_text.h"
+#include "sd_paths.h"
 
 const char *const sd_files[SD_FILES] = {
-    "BOOT.BIN", "APP.BIN", "DSPPROG.BIN", "FPGA.BIN", "SETTINGS.BIN", "SETTINGS.BAK",
-    SETTINGS_COPY, "MEMORY.CSV", "CALLLOG.BIN", "WIFI.TXT", "IDS.BIN", "LAYOUT.JSN",
+    SDP_BOOT, SDP_APP, SDP_DSPPROG, SDP_FPGA, SDP_SETTINGS, SDP_SETTINGS_B,
+    SETTINGS_COPY, MEM_FILE, CALL_LOG_FILE, WIFI_FILE, IDS_FILE, LAYOUT_FILE,
 };
 
 void sd_text_kb(char *t, int size, uint32_t kb)

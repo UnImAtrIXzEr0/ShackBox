@@ -15,6 +15,7 @@
 #include "sd.h"
 #include "sstv_pd.h"
 #include "sstv_rx.h"
+#include "sd_paths.h"
 
 #undef LOG_TAG
 #define LOG_TAG "sstv"
@@ -64,7 +65,6 @@ static int asked;
 static char asked_name[13];
 
 /* the remote task's own */
-static uint32_t sstv_dir;               /* \IC-705\SSTV's cluster, 0 none */
 static int max_no;
 static uint32_t lba[LBA_N];
 static uint8_t sector[512] __attribute__((aligned(4)));
@@ -566,14 +566,10 @@ static void each(const char *name, uint32_t size, int is_dir, void *ctx)
 static void look(void)
 {
     static struct names x;
-    uint32_t size;
 
     x.n = 0;
     max_no = 0;
-    if (fat_find_in(ic705_dir, SSTV_DIR, 1, &sstv_dir, &size))
-        sstv_dir = 0;                   /* none yet: made at the first save */
-    else
-        fat_dir(sstv_dir, each, &x);
+    sdp_each(SDP_SSTV, each, &x);       /* \SHACKBOX\SSTV, \IC-705\SSTV: none yet is made at the first save */
     taskENTER_CRITICAL();
     memcpy(list, x.f, sizeof list);
     st.n = x.n;
@@ -585,7 +581,7 @@ static void look(void)
 static void save(void)
 {
     uint16_t date, time;
-    uint32_t pictures;
+    uint32_t pictures, dir;
     char name[13];
     int r, has, saved;
 
@@ -603,10 +599,12 @@ static void save(void)
         return;
     }
     stamp(&date, &time);
-    look();                             /* the folder, and the highest number, as they are now */
-    if (!sstv_dir && (r = fat_mkdir(ic705_dir, SSTV_DIR, date, time, &sstv_dir))) {
-        sstv_dir = 0;
-        note(r, "\\IC-705\\SSTV not made");
+    look();                             /* the highest number in either folder, as it is now */
+    if ((r = sdp_write_dir(SDP_SSTV, date, time, &dir))) {
+        char where[24];
+
+        sdp_path(SDP_SSTV, SDP_AT_WRITE, where, sizeof where);
+        note(r, "%s not made", where);
         return;
     }
     if (max_no >= SSTV_MAX_NO) {
@@ -623,7 +621,7 @@ static void save(void)
     taskENTER_CRITICAL();
     pictures = st.pictures;
     taskEXIT_CRITICAL();
-    r = fat_done(fat_write(sstv_dir, name, pic, SSTV_BMP_BYTES, date, time));
+    r = fat_done(fat_write(dir, name, pic, SSTV_BMP_BYTES, date, time));
     xSemaphoreGive(lock);
     if (r) {
         note(r, r == E_DIRFULL ? "The SSTV folder is full" : "%s not written", name);
@@ -640,7 +638,7 @@ static void save(void)
 
 static void view(const char *name)
 {
-    uint32_t cluster, size, spc, pictures;
+    uint32_t dir, cluster, size, spc, pictures;
     int k, r = 0, got = SSTV_RD_MORE;
 
     taskENTER_CRITICAL();
@@ -651,7 +649,7 @@ static void view(const char *name)
         note(0, "A picture is coming in: VIEW after it");
         return;
     }
-    if (sstv_number(name) < 0 || !sstv_dir || fat_find_in(sstv_dir, name, 0, &cluster, &size)) {
+    if (sstv_number(name) < 0 || sdp_find(SDP_SSTV, name, &dir, &cluster, &size)) {
         note(E_NOFILE, "%s not found", name);
         return;
     }

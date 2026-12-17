@@ -1,8 +1,13 @@
 /* sstv_rx.c's task and picture: made when the page opens, both gone when
  * it closes (the picture once a save asked is done), the heap as it was
- * before but for the mutex made once; the audio feed let go. */
+ * before but for the mutex made once; the audio feed let go. On a card:
+ * saved to \IC-705\SSTV until \SHACKBOX\SSTV is there, then to it,
+ * the numbers going on; both folders listed, a picture in either shown. */
+#include <stdio.h>
+#include <stdlib.h>
 #include "rtos.h"
 #include "../fs/fat.c"
+#include "../fs/sd_paths.c"
 #include "../app/recfile.c"
 #include "../app/sstv_rx.c"
 
@@ -38,8 +43,20 @@ void sstv_line_565(const uint8_t *rgb, uint16_t *out, int n) {}
 void sstv_bmp_blank(uint8_t *file) {}
 void sstv_rd_init(struct sstv_rd *r) {}
 int sstv_rd_feed(struct sstv_rd *r, const uint8_t *p, uint32_t n, uint8_t *file) { return SSTV_RD_BAD; }
-void sstv_name(char *out, int n) { out[0] = 0; }
-int sstv_number(const char *name) { return -1; }
+void sstv_name(char *out, int n) { format(out, 13, "SSTV%04d.BMP", n); }
+int sstv_number(const char *name)       /* SSTV0001.BMP: 1; else -1 */
+{
+    int n = 0;
+
+    if (strncmp(name, "SSTV", 4) || strcmp(name + 8, ".BMP"))
+        return -1;
+    for (int i = 4; i < 8; i++) {
+        if (name[i] < '0' || name[i] > '9')
+            return -1;
+        n = n * 10 + name[i] - '0';
+    }
+    return n;
+}
 int sstv_db10(uint32_t ms) { return 0; }
 
 #define LOCK sizeof(struct host_sem)    /* the mutex: made at the first open, kept */
@@ -185,6 +202,85 @@ static void test_after_background(void)
     CHECK_EQ(host_heap_used, used);
 }
 
+static uint8_t image[16 << 20];
+
+/* a FAT16 card with \IC-705, as card_open leaves it */
+static void make_card(void)
+{
+    FILE *fp;
+
+    if (system("rm -f sstv.img; mkfs.vfat -C -F 16 sstv.img 16384 >/dev/null") || !(fp = fopen("sstv.img", "rb"))) {
+        CHECK(!"mkfs.vfat made an image");
+        exit(1);
+    }
+    CHECK_EQ(fread(image, 1, sizeof image, fp), sizeof image);
+    fclose(fp);
+    host_card(image, sizeof image);
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, SDP_OLD_HOME, DATE, 0, &ic705_dir), 0);
+}
+
+/* @name in folder @a (in the root) and @b, 1 if there */
+static int there(const char *a, const char *b, const char *name)
+{
+    uint32_t d, c, s;
+
+    return !fat_find_in(0, a, 1, &d, &s) && !fat_find_in(d, b, 1, &d, &s) && !fat_find_in(d, name, 0, &c, &s);
+}
+
+static void save_one(void)
+{
+    taskENTER_CRITICAL();
+    st.has = 1;                         /* a picture heard */
+    st.saved = 0;
+    taskEXIT_CRITICAL();
+    sstv_rx_ask(SSTV_J_SAVE, 0);
+    sstv_rx_poll();
+}
+
+static void test_folders(void)
+{
+    struct sstv_status s;
+    struct sstv_file f;
+
+    make_card();
+    sstv_rx_on(1);
+    CHECK_EQ(host_tasks_run(2), 1);
+    /* no \SHACKBOX (an older card, or its folder not made): \IC-705\SSTV, made, as before */
+    save_one();
+    CHECK(there(SDP_OLD_HOME, SSTV_DIR, "SSTV0001.BMP"));
+    /* the start makes \SHACKBOX\SSTV: the next one goes there, its number after the old */
+    CHECK_EQ(sdp_start(), 0);
+    save_one();
+    sstv_rx_status(&s);
+    CHECK_STR(s.note, "Saved SSTV0002.BMP");
+    CHECK(there(SDP_NEW_HOME, SDP_D_SSTV, "SSTV0002.BMP"));
+    CHECK(!there(SDP_OLD_HOME, SSTV_DIR, "SSTV0002.BMP"));
+    CHECK(there(SDP_OLD_HOME, SSTV_DIR, "SSTV0001.BMP"));    /* the old one left where it is */
+    /* both listed, the newest first */
+    sstv_rx_ask(SSTV_J_LOOK, 0);
+    sstv_rx_poll();
+    sstv_rx_status(&s);
+    CHECK_EQ(s.n, 2);
+    CHECK_EQ(sstv_rx_list(0, &f), 0);
+    CHECK_STR(f.name, "SSTV0002.BMP");
+    CHECK_EQ(sstv_rx_list(1, &f), 0);
+    CHECK_STR(f.name, "SSTV0001.BMP");
+    /* the old one is found to show (the stub reader calls every file not a BMP) */
+    sstv_rx_ask(SSTV_J_VIEW, "SSTV0001.BMP");
+    sstv_rx_poll();
+    sstv_rx_status(&s);
+    CHECK_STR(s.note, "SSTV0001.BMP: not a BMP this can show");
+    sstv_rx_ask(SSTV_J_VIEW, "SSTV0009.BMP");
+    sstv_rx_poll();
+    sstv_rx_status(&s);
+    CHECK_STR(s.note, "SSTV0009.BMP not found");
+    sstv_rx_on(0);
+    CHECK_EQ(host_tasks_run(3), 0);
+    CHECK(!pic);
+    ic705_dir = 0;
+}
+
 int main(void)
 {
     test_cycles();
@@ -192,5 +288,6 @@ int main(void)
     test_quick();
     test_no_room();
     test_after_background();
+    test_folders();
     return check_done("sstv_rx");
 }

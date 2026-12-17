@@ -2,7 +2,9 @@
  * dstar.c gives them, the ones with data kept as RAWnnnnn.BIN record by
  * record with their sidecars, the others not; the list; the viewer, with
  * a stand-in for TJpgDec that reads the file through pic.c's input and
- * hands back blocks of a known picture. */
+ * hands back blocks of a known picture. Once \SHACKBOX\PICTURE is there:
+ * captures go to it, numbered after the old folder's; both listed; an old
+ * capture's sidecar shown from beside it. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -41,6 +43,7 @@ static void vPortGetHeapStats(HeapStats_t *s)
 void watchdog_feed(void) {}
 
 #include "../fs/fat.c"
+#include "../fs/sd_paths.c"
 #include "fat_fail.h"
 #include "../app/recfile.c"
 #include "../app/picfile.c"
@@ -627,10 +630,52 @@ static void test_not_freed(void)
     host_card_fail_after(0, 0);
 }
 
+static void test_folders(void)
+{
+    struct pic_status s;
+    struct pic_file f;
+    uint32_t old, nw, cluster, size;
+
+    make_card();
+    /* an older card's capture and its sidecar; then the start makes \SHACKBOX */
+    CHECK_EQ(fat_mkdir(ic705_dir, PIC_DIR, DATE, 0, &old), 0);
+    memset(file, 0, 64);
+    memcpy(file, "From: OLD1 /705\r\n", 17);
+    CHECK_EQ(fat_write(old, "RAW00007.BIN", file, 4, DATE, 0), 0);
+    CHECK_EQ(fat_write(old, "RAW00007.TXT", file, 17, DATE, 0), 0);
+    CHECK_EQ(sdp_start(), 0);
+    CHECK_EQ(sdp_new_dir(SDP_PICTURE, &nw), 0);
+    pic_ask(PIC_LOOK, 0);
+    pic_poll();
+    pic_status(&s);
+    CHECK_EQ(s.n, 1);                   /* the RAW files: their sidecars not listed */
+    call(1, 3, FAST);
+    pic_status(&s);
+    CHECK_STR(s.name, "RAW00008.BIN"); /* after the old folder's */
+    CHECK_EQ(fat_find_in(nw, "RAW00008.BIN", 0, &cluster, &size), 0);
+    CHECK(size > 0);
+    CHECK_EQ(fat_find_in(nw, "RAW00008.TXT", 0, &cluster, &size), 0);
+    CHECK_EQ(fat_find_in(old, "RAW00008.BIN", 0, &cluster, &size), E_NOFILE);
+    pic_status(&s);
+    CHECK_EQ(s.n, 2);                   /* both folders */
+    CHECK(!pic_list(0, &f));
+    CHECK_STR(f.name, "RAW00008.BIN");
+    /* the old one's sidecar, read from beside it */
+    pic_ask(PIC_VIEW, "RAW00007.BIN");
+    pic_poll();
+    pic_status(&s);
+    CHECK_EQ(s.view, PIC_V_TEXT);
+    CHECK(has(pic_view_text(), "From: OLD1 /705"));
+    pic_ask(PIC_UNVIEW, 0);
+    pic_poll();
+    CHECK(fsck());
+}
+
 int main(void)
 {
     test_capture();
     test_view();
     test_not_freed();
+    test_folders();
     return check_done("test_pic");
 }

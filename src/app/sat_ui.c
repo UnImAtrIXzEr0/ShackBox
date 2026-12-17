@@ -8,6 +8,7 @@
 #include "sat_trk.h"
 #include "sat_ui.h"
 #include "theme.h"
+#include "sd_paths.h"
 
 #define SKY_X   4
 #define SKY_S   172                     /* the plot's box */
@@ -274,7 +275,7 @@ static const char *state_text(int st)
     switch (st) {
     case SAT_ST_READING: return "Reading SAT\\TLE.TXT";
     case SAT_ST_NOCARD:  return "No SD card";
-    case SAT_ST_NOFILE:  return "No \\IC-705\\SAT\\TLE.TXT on the card";
+    case SAT_ST_NOFILE:  return "No " SDP_IN_OLD(SDP_SAT_DIR "\\" SDP_SAT_TLE) " on the card";
     case SAT_ST_TOOBIG:  return "TLE.TXT or SATS.TXT too long (48 kB / 8 kB) or not read";
     case SAT_ST_NOSATS:  return "No usable element sets in TLE.TXT (or none listed in SATS.TXT)";
     case SAT_ST_NOMEM:   return "Not enough memory: close the page, try again";

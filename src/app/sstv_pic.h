@@ -33,12 +33,12 @@
 #define SSTV_PIC_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
 #define SSTV_W         320
 #define SSTV_H         256
 #define SSTV_BMP_OFF   68               /* the pixels in the file (and in memory) */
 #define SSTV_BMP_BYTES (SSTV_BMP_OFF + SSTV_W * SSTV_H * 2)    /* 163908 */
-#define SSTV_DIR       "SSTV"
 #define SSTV_MAX_NO    9999
 
 /* ------------------------------------------------------------ 16 to 12 kHz */

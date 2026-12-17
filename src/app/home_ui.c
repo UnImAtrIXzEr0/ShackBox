@@ -7,6 +7,7 @@
 #include "menu_ui.h"
 #include "popup.h"
 #include "theme.h"
+#include "sd_paths.h"
 
 #define LEFT_W  380                     /* the text's width, left of the keys */
 #define COLS    4
@@ -181,9 +182,9 @@ static void show_last(const struct home_status *s)
     uint32_t colour = UI_AMBER;
 
     if (s->card == HOME_CARD_WAIT)
-        format(t, sizeof t, "Reading \\IC-705\\HOME.CSV ...");
+        format(t, sizeof t, "Reading " SDP_IN_OLD(HOME_FILE) " ...");
     else if (s->card == HOME_CARD_MISSING)
-        format(t, sizeof t, "No \\IC-705\\HOME.CSV on the card (docs/HOME_AUTOMATION.md)");
+        format(t, sizeof t, "No " SDP_IN_OLD(HOME_FILE) " on the card (docs/HOME_AUTOMATION.md)");
     else if (s->card == HOME_CARD_ERROR)
         format(t, sizeof t, "HOME.CSV not read: no card, or over %d bytes", HOME_FILE_MAX);
     else if (!s->have_pin)

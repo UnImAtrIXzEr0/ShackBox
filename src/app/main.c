@@ -92,6 +92,7 @@
 #include "tx_enable.h"
 #include "fpga_choice.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
+#include "sd_paths.h"
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
@@ -207,7 +208,7 @@ static void gui_task(void *arg)
     lv_obj_set_style_border_width(rule, 0, 0);
     lv_obj_set_style_radius(rule, 0, 0);
     label(scr, 24, 54, &lv_font_montserrat_14, C_GREY,
-          "Running from \\IC-705\\APP.BIN on FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2");
+          "Running from " SDP_IN_OLD(SDP_APP) " on FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2");
     link = label(scr, 24, 72, &lv_font_montserrat_14, C_GREY, "");
     dials = label(scr, 24, 90, &lv_font_montserrat_14, C_WHITE,
                   "Dials:  MAIN +0   PBT +0   AF +0   MULTI +0");
@@ -573,6 +574,7 @@ static void card_ready(void)
      * Function > FPGA says so (settings_load ran before this: remote_task.c) */
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);
     dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
+    sdp_start();                        /* \SHACKBOX and its folders, where missing (sd_paths.h) */
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
     ui_cmd_started();
     call_log_load();

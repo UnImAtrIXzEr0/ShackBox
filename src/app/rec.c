@@ -12,6 +12,7 @@
 #include "remote.h"
 #include "sd.h"
 #include "sd_text.h"
+#include "sd_paths.h"
 
 #define DATE       0x5B87               /* 2025-12-07: without the GPS's date (as memory.c) */
 #define RING_N     (1u << 17)           /* 8 s of the feed: the card's slowest moments */
@@ -36,7 +37,7 @@ static uint8_t first[512] __attribute__((aligned(4)));     /* the file's first s
 static uint8_t sector[512] __attribute__((aligned(4)));
 static uint32_t fill;                   /* bytes in block[] */
 static struct fat_stream stream;
-static uint32_t rec_dir;                /* \IC-705\REC's cluster, 0 none */
+static uint32_t rec_dir;                /* the recording's folder (sdp_write_dir), 0 none */
 static int max_no;                      /* the highest RECnnnnn there */
 static uint32_t count_at;               /* the free count's next cluster; 0 not counting */
 static uint32_t clusters, cluster_bytes, free_clusters;
@@ -163,9 +164,9 @@ static void each(const char *name, uint32_t size, int is_dir, void *ctx)
 /* a file's length: its header's, else from its size at REC_RATE */
 static uint32_t length_of(const char *name, uint32_t size)
 {
-    uint32_t cluster, sz, lba, spc, rate = REC_RATE, data = size > REC_HEADER ? size - REC_HEADER : 0, hd;
+    uint32_t dir, cluster, sz, lba, spc, rate = REC_RATE, data = size > REC_HEADER ? size - REC_HEADER : 0, hd;
 
-    if (size >= REC_HEADER && !fat_find_in(rec_dir, name, 0, &cluster, &sz) &&
+    if (size >= REC_HEADER && !sdp_find(SDP_RECORD, name, &dir, &cluster, &sz) &&
         fat_map(cluster, 1, &lba, 1, &spc) == 1 && !sd_read(lba, 1, sector) &&
         !rec_wav_check(sector, sizeof sector, &rate, &hd) && hd && hd <= data)
         data = hd;
@@ -175,14 +176,10 @@ static uint32_t length_of(const char *name, uint32_t size)
 static void look(void)
 {
     static struct names x;
-    uint32_t size;
 
     x.n = 0;
     max_no = 0;
-    if (fat_find_in(ic705_dir, REC_DIR, 1, &rec_dir, &size))
-        rec_dir = 0;                    /* none yet: made at the first recording */
-    else
-        fat_dir(rec_dir, each, &x);
+    sdp_each(SDP_RECORD, each, &x);     /* \SHACKBOX\RECORD, \IC-705\REC: none yet is made at the first recording */
     for (int i = 0; i < x.n; i++)
         x.f[i].seconds = length_of(x.f[i].name, x.f[i].bytes);
     taskENTER_CRITICAL();
@@ -251,8 +248,8 @@ static void start(void)
 {
     uint16_t date, time;
     char name[13];
-    uint32_t free_bytes;
-    int r;
+    uint32_t free_bytes, d;
+    int r, had;
 
     if (st.recording)
         return;
@@ -266,15 +263,18 @@ static void start(void)
         return;
     }
     stamp(&date, &time);
-    if (!rec_dir) {
-        if ((r = fat_mkdir(ic705_dir, REC_DIR, date, time, &rec_dir))) {
-            rec_dir = 0;
-            note(r, "\\IC-705\\REC not made");
-            return;
-        }
-        used(cluster_bytes, 0);
+    had = !sdp_new_dir(SDP_RECORD, &d) || !sdp_old_dir(SDP_RECORD, &d);
+    if ((r = sdp_write_dir(SDP_RECORD, date, time, &rec_dir))) {
+        char where[24];
+
+        rec_dir = 0;
+        sdp_path(SDP_RECORD, SDP_AT_WRITE, where, sizeof where);
+        note(r, "%s not made", where);
+        return;
     }
-    look();                             /* the highest number, as it is now */
+    if (!had)
+        used(cluster_bytes, 0);         /* the folder just made */
+    look();                             /* the highest number in either folder, as it is now */
     if (max_no >= REC_MAX_NO) {
         note(E_DIRFULL, "No names left: delete REC99999.WAV");
         return;
@@ -381,18 +381,21 @@ static void stop(const char *why)
 
 static void delete(const char *name)
 {
-    uint32_t cluster, size;
+    uint32_t dir, cluster, size;
     int r;
 
-    if (rec_number(name) < 0 || !rec_dir)
-        return;                         /* only RECORD's own, in its folder */
+    if (rec_number(name) < 0)
+        return;                         /* only RECORD's own, in its folders */
     if (st.recording && rec_number(name) == rec_number(st.name)) {
         note(0, "%s is being recorded", name);
         return;
     }
-    if (fat_find_in(rec_dir, name, 0, &cluster, &size))
+    if (sdp_find(SDP_RECORD, name, &dir, &cluster, &size)) {
         size = 0;
-    r = fat_delete(rec_dir, name);
+        r = E_NOFILE;
+    } else {
+        r = fat_delete(dir, name);      /* where it is, new folder or old */
+    }
     if (fat_done(r))
         note(r, "%s not deleted", name);
     else {

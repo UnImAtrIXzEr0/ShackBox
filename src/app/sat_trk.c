@@ -16,6 +16,7 @@
 #include "sat_tune.h"
 #include "settings.h"
 #include "timeset.h"
+#include "sd_paths.h"
 
 #define STACK      1024                 /* words: 4 kB. Measured (gcc -fstack-usage): the task
                                          * 248 bytes, sat_list_build 992 (+ sat_tle_parse 72),
@@ -100,12 +101,12 @@ static int load(void)
         return SAT_ST_NOCARD;
     if (!ic705_dir)
         return SAT_ST_NOCARD;
-    if (fat_find_in(ic705_dir, "SAT", 1, &dir, &size))
+    if (fat_find_in(ic705_dir, SDP_SAT_DIR, 1, &dir, &size))
         return SAT_ST_NOFILE;
-    r = read_file(dir, "TLE.TXT", SAT_TLE_MAX, &tle_buf, &tle_n);
+    r = read_file(dir, SDP_SAT_TLE, SAT_TLE_MAX, &tle_buf, &tle_n);
     if (r != SAT_ST_OK)
         return r;
-    r = read_file(dir, "SATS.TXT", SAT_SATS_MAX, &sats_buf, &sats_n);
+    r = read_file(dir, SDP_SAT_SATS, SAT_SATS_MAX, &sats_buf, &sats_n);
     if (r == SAT_ST_NOFILE)             /* optional */
         r = SAT_ST_OK;
     if (r != SAT_ST_OK) {

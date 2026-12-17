@@ -14,6 +14,7 @@
 #include "tcp_client.h"
 #include "timeset.h"
 #include "wifi.h"
+#include "sd_paths.h"
 
 #define JOB_MS      1500                /* an exchange with the bridge, at most */
 #define GRACE_MS    2000                /* ... and this long for the Wi-Fi task to end it */
@@ -270,7 +271,7 @@ static int flush(struct dmm *l, uint32_t now)
     changed(l);
     taskEXIT_CRITICAL();
     if (r) {
-        LOGW("\\IC-705\\%s\\%s: %s; the log stopped", DMM_DIR, l->buf_name, error_name(r));
+        LOGW("%s\\%s: %s; the log stopped", SDP_IN_OLD(DMM_DIR), l->buf_name, error_name(r));
         log_note(l, l->buf_name, r);
         want_log = 0;
         taskENTER_CRITICAL();

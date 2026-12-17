@@ -22,11 +22,11 @@
 #define DMM_LINE_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
 #define DMM_LINE_MAX  120               /* bytes before the '\n' */
 #define DMM_PORT      7060
 #define DMM_HOST      "192.168.4.1"     /* the bridge's own access point */
-#define DMM_FILE      "DMM.TXT"         /* \IC-705\DMM.TXT: HOST= and PORT= */
 #define DMM_FILE_MAX  1024
 #define DMM_HOST_MAX  63
 #define DMM_METER_MAX 23

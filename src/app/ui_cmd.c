@@ -38,8 +38,7 @@
 #include "autoid_rx.h"
 #include "wifi.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
-
-#define LAYOUT_FILE "LAYOUT.JSN"
+#include "sd_paths.h"
 
 volatile int ui_request;
 volatile int ui_layout_state;
