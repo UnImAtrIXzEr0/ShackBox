@@ -19,6 +19,7 @@ pub mod ardop_if;
 pub mod ax25_if;
 pub mod axsw_if;
 pub mod bbs_if;
+pub mod contest_if;
 pub mod cw_if;
 /// Tests that use the shared station table or the map window take this.
 #[cfg(test)]
@@ -514,6 +515,7 @@ mod abi_guard {
             include_str!("sb_if.rs"),
             include_str!("digi_if.rs"),
             include_str!("log_if.rs"),
+            include_str!("contest_if.rs"),
             include_str!("map_if.rs"),
             include_str!("rxmode_if.rs"),
             include_str!("wsprrx_if.rs"),
@@ -567,6 +569,7 @@ mod abi_guard {
             include_str!("../include/shackbox_smartbeacon.h"),
             include_str!("../include/shackbox_digi.h"),
             include_str!("../include/shackbox_log.h"),
+            include_str!("../include/shackbox_contest.h"),
             include_str!("../include/shackbox_map.h"),
             include_str!("../include/shackbox_rxmode.h"),
             include_str!("../include/shackbox_wsprrx.h"),
