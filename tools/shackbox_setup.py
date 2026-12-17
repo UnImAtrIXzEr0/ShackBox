@@ -83,7 +83,7 @@ PRIVATE_NAMES = [
     r"SETBAK\.BIN", r"WIFI\.TXT", r".*\.LOG", r".*\.ADIF?", r"CALLLOG\.BIN",
     r"(MEMORY|MPAD|DTMF|RPT|HOME)\.CSV",
 ]
-PRIVATE_DIRS = {"DMM", "REC", "BBS", "SSTV", "PICTURE", "LOG", "LOGS"}
+PRIVATE_DIRS = {"DMM", "REC", "BBS", "SSTV", "NAVTEX", "PICTURE", "LOG", "LOGS"}
 
 
 def is_private(rel):

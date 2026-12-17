@@ -60,6 +60,7 @@
 #include "rec.h"
 #include "pic.h"
 #include "sstv_rx.h"
+#include "navtex_rx.h"
 #include "eebackup.h"
 #include "call_ui.h"
 #include "dsp_files.h"
@@ -547,6 +548,7 @@ static void card_poll(void)
     pic_poll();                         /* MENU > PICTURE: D-STAR calls with data to the card */
     bbs_card_poll();                    /* MENU > DIGITAL > BBS: its mail (nothing until opened) */
     sstv_rx_poll();                     /* MENU > DIGITAL > SSTV: pictures to and from the card */
+    navtex_rx_poll();                   /* MENU > DIGITAL > NAVTEX: messages to the card */
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
     dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */
     world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */

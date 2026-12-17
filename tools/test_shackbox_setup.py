@@ -386,7 +386,7 @@ def main():
                    "IC-705/A261216.BIN": b"old", "IC-705/B261216.BIN": b"old2",
                    "IC-705/SETTINGS.BIN": b"set", "IC-705/SETTINGS.BAK": b"setb", "IC-705/WIFI.TXT": b"SSID=x",
                    "IC-705/RADIO.LOG": b"log", "IC-705/DMM/0001.CSV": b"1,2", "IC-705/N0CALL.ADI": b"<eor>",
-                   "IC-705/REC/0001.WAV": b"RIFF"}
+                   "IC-705/REC/0001.WAV": b"RIFF", "IC-705/NAVTEX/OA01.TXT": b"ZCZC OA01"}
         for rel, blob in private.items():
             write(card / rel, blob)
         stamps = {rel: os.stat(str(card / rel)).st_mtime_ns for rel in private}

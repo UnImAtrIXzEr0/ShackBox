@@ -127,6 +127,7 @@ extern volatile int radio_want_audio;
 #define RADIO_AUDIO_WSPR 1024           /* WSPR receive (app/wspr_rx.c) */
 #define RADIO_AUDIO_AUTOID 2048         /* the scope's mode labels (app/autoid_rx.c) */
 #define RADIO_AUDIO_PSK 4096            /* PSK31/PSK63 receive (app/dig_rx.c) */
+#define RADIO_AUDIO_NAVTEX 8192         /* NAVTEX receive (app/dig_rx.c) */
 void radio_audio_use(int who, int on);
 /* every 10 ms or so: the requests above, the DSP's status words (the
  * S-meter), the squelch */

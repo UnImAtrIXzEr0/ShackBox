@@ -97,6 +97,8 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_DVM), SET_DVM);
     CHECK_EQ(menu_nav_back_row(P_DMM), 11);         /* DIGITAL's DMM row */
     CHECK_EQ(menu_nav_back_row(P_PSK), 3);          /* .. PSK's, after RTTY */
+    CHECK_EQ(menu_nav_back_row(P_NAVTEX), 12);      /* ... and NAVTEX's, the last */
+    CHECK_EQ(menu_nav_back(P_NAVTEX), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
     CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
     CHECK_EQ(menu_nav_back_row(P_MEM), -1);         /* to MENU: tiles, no row */
@@ -120,6 +122,8 @@ static void names(void)
     CHECK_STR(menu_digi_modes[11].name, "DMM");
     CHECK_STR(menu_nav_name(P_PSK), "PSK");
     CHECK_STR(menu_nav_name(P_DMM), "DMM");
+    CHECK_STR(menu_digi_modes[12].name, "NAVTEX");
+    CHECK_STR(menu_nav_name(P_NAVTEX), "NAVTEX");
 }
 
 /* SET > Function > TX Band Plan: narrowing to Japan's plan from the

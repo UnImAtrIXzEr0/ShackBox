@@ -2,13 +2,13 @@
  * functions (include/open705_*.h), with canned answers. The app's tasks
  * run as on the radio (sim_rtos.c) and call these, so the pages show
  * what they would: FT8 / FT4 decodes each slot, WSPR spots and MarsChat
- * messages, APRS stations around the GPS's position, CW and RTTY text, and
- * the mode detector the answer a script sets (sim_detect: the script's
- * "detect" line; it does not look at the audio). Hellschreiber, SSTV and
- * transmitting give nothing.
+ * messages, APRS stations around the GPS's position, CW, RTTY and NAVTEX
+ * text, and the mode detector the answer a script sets (sim_detect: the
+ * script's "detect" line; it does not look at the audio). Hellschreiber,
+ * SSTV and transmitting give nothing.
  *
  * To change what is heard: the tables below (FT8_HEARD, WSPR_HEARD,
- * APRS_HEARD, CW_TEXT, RTTY_TEXT). The receive audio (sim_audio_sample)
+ * APRS_HEARD, CW_TEXT, RTTY_TEXT, NAVTEX_HEARD). The receive audio (sim_audio_sample)
  * is noise with the FT8 stations' tones in it, for the waterfalls. */
 #include <math.h>
 #include <string.h>
@@ -26,6 +26,7 @@
 #include "open705_hell.h"
 #include "open705_hellt.h"
 #include "open705_marschat.h"
+#include "open705_navtex.h"
 #include "open705_radar.h"
 #include "open705_rtty.h"
 #include "open705_rxmode.h"
@@ -619,6 +620,120 @@ int o705_rtty_rx_read(char *out, int cap)
 int o705_rtty_rx_signal(void)
 {
     return 1;
+}
+
+/* ------------------------------------------------------------ NAVTEX */
+
+/* made-up messages, as a station would send them (ITU-R M.540-2's
+ * format): each NNNN ends one, handed over as a finished message; the
+ * second OA01 is a repeat. Text runs at 50 characters a second (a real
+ * station: about 7), so that a screenshot comes soon. */
+static const char *const NAVTEX_HEARD[] = {
+    "ZCZC OA01\nSAMPLE COAST RADIO\nNAV WARNING 001\nAREA DELTA. BUOY 4 UNLIT.\nNNNN\n",
+    "ZCZC OE12\nSAMPLE COAST RADIO\nWEATHER FORECAST FOR AREA DELTA\nWIND SW 4 TO 5, VEERING W 6 LATER.\n"
+    "SEA MODERATE. RAIN THEN SHOWERS.\nVISIBILITY GOOD, OCCASIONALLY P*OR.\nNNNN\n",
+    "ZCZC OA01\nSAMPLE COAST RADIO\nNAV WARNING 001\nAREA DELTA. BUOY 4 UNLIT.\nNNNN\n",
+    "ZCZC SD03\nSAMPLE RESCUE CENTRE\nSEARCH AND RESCUE: VESSELS IN AREA DELTA\nKEEP A SHARP LOOKOUT.\nNNNN\n",
+    "ZCZC OB07\nSAMPLE COAST RADIO\nGALE WARNING AREA ECHO\nSW 8 EXPECTED SOON.\nNNNN\n",
+};
+#define NAVTEX_N ((int)(sizeof NAVTEX_HEARD / sizeof NAVTEX_HEARD[0]))
+
+static uint32_t nx_next, nx_seq;
+static int nx_msg, nx_at, nx_ready, nx_on;
+
+int o705_navtex_rx_init(int rate_hz, int center_hz)
+{
+    nx_msg = nx_at = nx_ready = 0;
+    nx_next = sim_ms + 1500;            /* phasing first */
+    nx_on = 1;
+    return 0;
+}
+
+int o705_navtex_rx_retune(int center_hz)
+{
+    return 0;
+}
+
+void o705_navtex_rx_push(const int16_t *x, int n)
+{
+}
+
+int o705_navtex_rx_read(char *out, int cap)
+{
+    const char *m;
+    char c;
+
+    if (!nx_on || cap < 1 || nx_msg >= NAVTEX_N || nx_ready || (int32_t)(sim_ms - nx_next) < 0)
+        return 0;
+    nx_next = sim_ms + 20;
+    m = NAVTEX_HEARD[nx_msg];
+    c = m[nx_at++];
+    if (!m[nx_at]) {                    /* its end: handed over */
+        nx_ready = 1;
+        nx_next = sim_ms + 1500;        /* the next after a pause */
+    }
+    out[0] = c;
+    return 1;
+}
+
+int o705_navtex_rx_state(void)
+{
+    return nx_on && (int32_t)(sim_ms - nx_next) >= -1000 ? O705_NAVTEX_PHASED : 0;
+}
+
+int o705_navtex_rx_afc(void)
+{
+    return 3;
+}
+
+void o705_navtex_rx_counts(struct o705_navtex_counts *out)
+{
+    memset(out, 0, sizeof *out);
+    out->syncs = (uint32_t)nx_msg + 1;
+}
+
+/* the message just ended: its header and text, as the decoder gives them */
+int o705_navtex_msg_take(struct o705_navtex_msg *m, char *text, int cap)
+{
+    const char *s, *body, *end;
+    int n = 0;
+
+    if (!nx_ready)
+        return 0;
+    nx_ready = 0;
+    s = NAVTEX_HEARD[nx_msg];
+    body = strchr(s, '\n') + 1;
+    end = strstr(body, "NNNN");
+    memset(m, 0, sizeof *m);
+    m->station = (uint8_t)s[5];
+    m->subject = (uint8_t)s[6];
+    m->serial = (uint8_t)((s[7] - '0') * 10 + s[8] - '0');
+    m->complete = 1;
+    m->repeat = nx_msg == 2;
+    for (const char *c = body; c < end && n < cap; c++) {
+        text[n++] = *c;
+        m->errors += *c == '*';
+    }
+    m->len = (uint16_t)n;
+    m->seq = ++nx_seq;
+    nx_msg++;
+    nx_at = 0;
+    return 1;
+}
+
+int o705_navtex_shows(int station, int subject, int serial, uint32_t stations, uint32_t subjects)
+{
+    return 1;
+}
+
+int o705_navtex_mandatory(int subject)
+{
+    return subject == 'A' || subject == 'B' || subject == 'D' || subject == 'L';
+}
+
+int o705_navtex_subject_name(int subject, char *out, int cap)
+{
+    return 0;
 }
 
 /* ------------------------------------------- Hellschreiber, SSTV: quiet */

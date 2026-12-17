@@ -28,6 +28,15 @@ void o705_rtty_rx_set_usos(int on) {}
 void o705_rtty_rx_push(const int16_t *x, int n) {}
 int o705_rtty_rx_read(char *out, int cap) { return 0; }
 int o705_rtty_rx_signal(void) { return 0; }
+int o705_navtex_rx_init(int rate_hz, int center_hz) { return 0; }
+int o705_navtex_rx_retune(int center_hz) { return 0; }
+void o705_navtex_rx_push(const int16_t *x, int n) {}
+int o705_navtex_rx_read(char *out, int cap) { return 0; }
+int o705_navtex_rx_state(void) { return 0; }
+int o705_navtex_rx_afc(void) { return 0; }
+void o705_navtex_rx_counts(struct o705_navtex_counts *out) {}
+int o705_navtex_msg_take(struct o705_navtex_msg *m, char *text, int cap) { return 0; }
+void navtex_rx_heard(const struct o705_navtex_msg *m, const char *text, uint32_t hz) {}
 
 /* CW, then RTTY, opened and closed: nothing kept */
 static void test_cycles(void)
