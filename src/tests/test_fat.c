@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include "host.h"
 #include "../fs/fat.c"
+#include "fat_fail.h"
 
 #define DATE 0x5B87
 
@@ -88,19 +89,6 @@ static uint32_t free_now(void)
         if (fat_count_free(&at, 100, &free))
             return 0xFFFFFFFFu;
     return free;
-}
-
-/* a card error once @name's entry in @dir is written: as its old
- * clusters are given back (host_card_fail_after) */
-static void fail_freeing(uint32_t dir, const char *name)
-{
-    char n83[11];
-    uint32_t lba;
-    int index, found;
-
-    name83(name, n83);
-    CHECK_EQ(dir_slot(dir, n83, &lba, &index, &found), 0);
-    host_card_fail_after(lba, 1);
 }
 
 static uint32_t clusters_of(uint32_t n, uint32_t bytes)
