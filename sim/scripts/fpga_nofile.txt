@@ -13,7 +13,7 @@ ui dial MAIN 4
 wait 300
 ui key MULTI_push
 wait 500
-ui dial MAIN 56
+ui dial MAIN 64
 wait 300
 ui key MULTI_push
 wait 500

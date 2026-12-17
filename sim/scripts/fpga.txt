@@ -10,7 +10,7 @@ utc 2026-12-16 16:49:00
 radio 14074000 USB
 wait 1000
 
-# SET (MENU's last tile), Function (its 2nd row), FPGA (row 15: page 4)
+# SET (MENU's last tile), Function (its 2nd row), FPGA (row 17: page 5)
 ui key MENU
 wait 300
 ui touch 425 180
@@ -19,7 +19,7 @@ ui dial MAIN 4
 wait 300
 ui key MULTI_push
 wait 500
-ui dial MAIN 56
+ui dial MAIN 64
 wait 300
 shot fpga_01_set_rows_stock.png
 
@@ -60,7 +60,7 @@ ui dial MAIN 4
 wait 300
 ui key MULTI_push
 wait 500
-ui dial MAIN 64
+ui dial MAIN 72
 wait 300
 shot fpga_06_tx_refused.png
 ui key MULTI_push
