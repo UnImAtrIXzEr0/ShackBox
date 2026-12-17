@@ -30,6 +30,7 @@
 #include "voc_cmd.h"
 #include "hotspot.h"
 #include "radio.h"
+#include "radio_region.h"
 #include "radio_ui.h"
 #include "refcal.h"
 #include "watchdog.h"
@@ -336,6 +337,29 @@ static int cmd_smeter(int argc, char **argv)
     return CMD_OK;
 }
 
+/* "region": E or J, what it was told from, and tx_guard's state (radio_region.h).
+ * Reads only; nothing private (the serial number is never read). */
+static int cmd_region(int argc, char **argv)
+{
+    char t[400];
+
+    (void)argv;
+    if (argc)
+        return CMD_USAGE;
+    radio_region_report(t, sizeof t);
+    for (char *p = t, *e; *p; p = e) {        /* a line at a time: say() takes 160 */
+        char c;
+
+        e = strchr(p, '\n');
+        e = e ? e + 1 : p + strlen(p);
+        c = *e;
+        *e = 0;
+        say("%s", p);
+        *e = c;
+    }
+    return CMD_OK;
+}
+
 /* "rds [clear]": WFM's RDS (modes/rds.c), what the station sends and how
  * the decoder does */
 static int cmd_rds(int argc, char **argv)
@@ -428,6 +452,7 @@ const struct remote_command ui_commands[] = {
       "the screen; made-up scope data; the layout file; the MENU page open; inputs as if from the panel", cmd_ui },
     { "call", "[show OFF|LINE|CARD]", 0, "the digital voice call now, or the last (drivers/call_rx.c); how it shows", cmd_call },
     { "refcal", "[start|stop|meas]", 0, "the reference's calibration; meas: a carrier near here, measured (refcal.c)", cmd_refcal },
+    { "region", "", 0, "E (export) or J (Japan) radio: the sub-CPU's version, the EEPROM tag, the destination code, the transmit lock (radio_region.c)", cmd_region },
     { "smeter", "", 0, "the S-meter: the DSP's field, stock's S value, dB over S9 (radio.c)", cmd_smeter },
     { "rds", "[clear]", 0, "WFM's RDS: the station's PI, PTY, PS name, radio text, time; the decoder's state (modes/rds.c)", cmd_rds },
     { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save (wifi/wifi.c)", cmd_wifi },
