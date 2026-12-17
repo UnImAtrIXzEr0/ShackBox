@@ -609,7 +609,10 @@ fail:
 /* Delete file @name from @dir: its entry (and the long-name parts just
  * before it in the same sector) marked free, then its chain given back.
  * Power lost in between leaves only lost clusters; a card error then,
- * E_NOTFREED (the file is gone). */
+ * E_NOTFREED (the file is gone). The entry's write failing is the error,
+ * the file kept: the change is dropped, not written later (which would
+ * leave its clusters lost), so the sector is first written of any change
+ * still waiting in it. */
 int fat_delete(uint32_t dir, const char *name)
 {
     char n83[11];
@@ -622,7 +625,7 @@ int fat_delete(uint32_t dir, const char *name)
         return r;
     if (!found)
         return E_NOFILE;
-    if ((r = read_sector(lba)))
+    if ((r = write_back()) || (r = read_sector(lba)))
         return r;
     e = sec + 32 * index;
     first = le16(e + 26) | (v.fat32 ? le16(e + 20) << 16 : 0);
@@ -630,8 +633,10 @@ int fat_delete(uint32_t dir, const char *name)
     for (int i = index - 1; i >= 0 && (sec[32 * i + 11] & 0x0F) == 0x0F; i--)
         sec[32 * i] = 0xE5;             /* its long name */
     dirty = 1;
-    if ((r = write_back()))
+    if ((r = write_back())) {
+        dirty = cache_valid = 0;        /* not deleted: the sector as the card has it */
         return r;
+    }
     if (!first)
         return free_count_unknown() ? E_NOTFREED : 0;  /* FAT32: FSInfo */
     return free_chain(first) || free_count_unknown() ? E_NOTFREED : 0;
