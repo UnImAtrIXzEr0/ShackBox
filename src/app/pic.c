@@ -246,14 +246,10 @@ static void each(const char *name, uint32_t size, int is_dir, void *ctx)
 static void look(void)
 {
     struct names *x = &b->x;
-    uint32_t size;
 
     x->n = 0;
     max_no = 0;
-    if (!ic705_dir || fat_find_in(ic705_dir, PIC_DIR, 1, &pic_dir, &size))
-        pic_dir = 0;                    /* none yet: made at the first capture */
-    else
-        fat_dir(pic_dir, each, x);
+    sdp_each(SDP_PICTURE, each, x);     /* \SHACKBOX\PICTURE, \IC-705\PICTURE: none yet is made at the first capture */
     taskENTER_CRITICAL();
     memcpy(b->list, x->f, sizeof b->list);
     st.n = x->n;
@@ -359,7 +355,6 @@ static void start_capture(void)
 {
     uint16_t date, time;
     char name[13];
-    uint32_t size;
     int r;
 
     tried = 1;                          /* once a call */
@@ -368,13 +363,15 @@ static void start_capture(void)
         return;
     }
     stamp(&date, &time, side.when, sizeof side.when);
-    if (fat_find_in(ic705_dir, PIC_DIR, 1, &pic_dir, &size) &&
-        (r = fat_mkdir(ic705_dir, PIC_DIR, date, time, &pic_dir))) {
+    if ((r = sdp_write_dir(SDP_PICTURE, date, time, &pic_dir))) {
+        char where[24];
+
         pic_dir = 0;
-        note(r, "%s not made", SDP_IN_OLD(PIC_DIR));
+        sdp_path(SDP_PICTURE, SDP_AT_WRITE, where, sizeof where);
+        note(r, "%s not made", where);
         return;
     }
-    look();                             /* the highest number, as it is now */
+    look();                             /* the highest number in either folder, as it is now */
     if (!pic_dir || max_no >= PIC_MAX_NO) {
         note(E_DIRFULL, "Data heard, not kept: no names left (RAW99999)");
         return;
@@ -580,14 +577,14 @@ static void view_failed(const char *name, const char *why, int r)
 }
 
 /* a RAW capture's sidecar as text */
-static void view_side(const char *name, uint32_t bin_bytes)
+static void view_side(uint32_t dir, const char *name, uint32_t bin_bytes)
 {
     char side_name[13];
     uint32_t cluster, size;
     int r;
 
     pic_side_name(side_name, pic_raw_number(name));
-    if (fat_find_in(pic_dir, side_name, 0, &cluster, &size) || !size) {
+    if (fat_find_in(dir, side_name, 0, &cluster, &size) || !size) {      /* beside it, where it is */
         format(b->text, sizeof b->text, "%s, %lu bytes: no %s beside it", name, (unsigned long)bin_bytes, side_name);
     } else {
         if (size > PIC_TEXT)
@@ -672,19 +669,18 @@ static void view_jpg(const char *name, uint32_t cluster, uint32_t size)
 
 static void view(const char *name)
 {
-    uint32_t cluster, size;
+    uint32_t dir, cluster, size;
 
     if (!ic705_dir) {
         view_failed(name, "no card", E_NOCARD);
         return;
     }
-    if (fat_find_in(ic705_dir, PIC_DIR, 1, &pic_dir, &size) ||
-        fat_find_in(pic_dir, name, 0, &cluster, &size)) {
+    if (sdp_find(SDP_PICTURE, name, &dir, &cluster, &size)) {
         view_failed(name, "not found", E_NOFILE);
         return;
     }
     if (pic_raw_number(name) > 0)
-        view_side(name, size);
+        view_side(dir, name, size);
     else if (pic_is_jpg(name))
         view_jpg(name, cluster, size);
     else
