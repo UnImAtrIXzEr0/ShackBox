@@ -21,6 +21,7 @@ pub mod afsk;
 pub mod ax25;
 pub mod crc;
 pub mod digi;
+pub mod freq;
 pub mod map;
 pub mod hdlc;
 pub mod json;
