@@ -318,6 +318,18 @@ mod tests {
         std::ffi::CString::new(s).unwrap()
     }
 
+    /// Outside the shared work area JT9 keeps only the last minute's
+    /// decodes and its transmitters (a program that only sends links the
+    /// transmitters alone): under 1 kB, a sliver of the receiver.
+    #[test]
+    fn only_small_state_outside_the_work_area() {
+        let results = core::mem::size_of::<GlobalResults>();
+        let tx = core::mem::size_of::<GlobalTx>();
+        let rx = core::mem::size_of::<Jt9Rx>();
+        assert!(results + tx <= 1024, "results {results} B, transmitters {tx} B");
+        assert!((results + tx) * 512 < rx, "{results} + {tx} B against the receiver's {rx} B");
+    }
+
     #[test]
     fn the_jt9_receiver_does_not_grow_the_work_area() {
         assert!(core::mem::size_of::<Jt9Rx>() <= core::mem::size_of::<WsprRx>());

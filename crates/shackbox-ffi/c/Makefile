@@ -239,7 +239,7 @@ test_cw_sidetone: test_cw_sidetone.c ../include/shackbox_cw.h $(LIB)
 
 # Linked as the firmware links (unused sections dropped): a program that
 # only sends must hold no receiver. Fails on any static of 4 kB or more.
-test_tx_only: test_tx_only.c ../include/shackbox_olivia.h $(LIB)
+test_tx_only: test_tx_only.c ../include/shackbox_olivia.h ../include/shackbox_jt65.h ../include/shackbox_jt9.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -ffunction-sections -fdata-sections -I../include \
 		test_tx_only.c -Wl,--gc-sections $(LIB) -lm -lpthread -ldl -o $@
 

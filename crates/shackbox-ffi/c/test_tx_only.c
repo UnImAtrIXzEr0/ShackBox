@@ -5,6 +5,8 @@
  * area most of a megabyte). Run here too so the samples are really used.
  *   make -C crates/shackbox-ffi/c test_tx_only_size */
 #include <stdio.h>
+#include "shackbox_jt65.h"
+#include "shackbox_jt9.h"
 #include "shackbox_olivia.h"
 
 static int fails;
@@ -25,7 +27,25 @@ int main(void)
     CHECK(sum > 0);
     CHECK(sbx_olivia_tx_active() == 0);
 
+    sum = 0;
+    CHECK(sbx_jt65_tx_start("CQ K1ABC FN20", 0, 1500) == 0);
+    while ((got = sbx_jt65_tx_next(buf, 480)) > 0)
+        for (int i = 0; i < got; i++) sum += buf[i] != 0;
+    CHECK(sum > 0);
+    CHECK(sbx_jt65_tx_busy() == 0);
+    CHECK(sbx_jt65_audio_start("CQ K1ABC FN20", 0, 12000, 14000, 8000) == 0);
+    CHECK(sbx_jt65_audio_next(buf, 480) == 480);
+
+    sum = 0;
+    CHECK(sbx_jt9_tx_start("CQ K1ABC FN20", 1500) == 0);
+    while ((got = sbx_jt9_tx_next(buf, 480)) > 0)
+        for (int i = 0; i < got; i++) sum += buf[i] != 0;
+    CHECK(sum > 0);
+    CHECK(sbx_jt9_tx_busy() == 0);
+    CHECK(sbx_jt9_audio_start("CQ K1ABC FN20", 12000, 14000, 8000) == 0);
+    CHECK(sbx_jt9_audio_next(buf, 480) == 480);
+
     if (fails) return 1;
-    printf("PASS transmit-only program: Olivia\n");
+    printf("PASS transmit-only program: Olivia, JT65, JT9\n");
     return 0;
 }
