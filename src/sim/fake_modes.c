@@ -3,12 +3,12 @@
  * run as on the radio (sim_rtos.c) and call these, so the pages show
  * what they would: FT8 / FT4 decodes each slot, WSPR spots and MarsChat
  * messages, APRS stations around the GPS's position, CW, RTTY and NAVTEX
- * text, ACARS messages (made up), and the mode detector the answer a script sets (sim_detect: the
+ * text, ACARS messages and POCSAG pages (made up), and the mode detector the answer a script sets (sim_detect: the
  * script's "detect" line; it does not look at the audio). Hellschreiber,
  * SSTV and transmitting give nothing.
  *
  * To change what is heard: the tables below (FT8_HEARD, WSPR_HEARD,
- * APRS_HEARD, CW_TEXT, RTTY_TEXT, NAVTEX_HEARD, ACARS_HEARD). The receive audio (sim_audio_sample)
+ * APRS_HEARD, CW_TEXT, RTTY_TEXT, NAVTEX_HEARD, ACARS_HEARD, POCSAG_HEARD). The receive audio (sim_audio_sample)
  * is noise with the FT8 stations' tones in it, for the waterfalls. */
 #include <math.h>
 #include <string.h>
@@ -19,6 +19,7 @@
 #include "radio.h"
 #include "shackbox_acars.h"
 #include "shackbox_aprs.h"
+#include "shackbox_pocsag.h"
 #include "shackbox_audio.h"
 #include "shackbox_cw.h"
 #include "shackbox_detect.h"
@@ -1106,4 +1107,82 @@ int sbx_acars_take(struct sbx_acars_msg *m, char *text, int cap)
     ac_i++;
     ac_next = sim_ms + 2500;
     return 1;
+}
+
+/* ------------------------------------------------------------ POCSAG */
+
+/* made-up pages (addresses no network gave out; calls N0CALL and K1ABC),
+ * a few seconds apart: alphanumeric at 1200, a numeric one at 512, a
+ * tone-only one, one with a codeword not put right, one at 2400, a long
+ * one for the reader */
+static const struct {
+    uint32_t ric;
+    int function, kind, baud, bad, fixed;
+    const char *text;
+} POCSAG_HEARD[] = {
+    { 1234565, 3, 2, 1200, 0, 0, "N0CALL: SAMPLE PAGE FOR THE SIMULATOR" },
+    { 208, 0, 1, 512, 0, 2, "555 0100" },
+    { 1234565, 1, 0, 1200, 0, 0, "" },
+    { 99001, 3, 2, 1200, 1, 3, "K1ABC DE N0CALL: NET AT 2000 UTC (MADE UP)" },
+    { 1234565, 3, 2, 2400, 0, 0, "WX: SAMPLE FORECAST TEXT, NOTHING HERE IS REAL" },
+    { 99001, 3, 2, 1200, 0, 0, "A LONGER MADE-UP PAGE: LINE ONE OF THE SIMULATOR'S TEXT\nLINE TWO, TO SEE THE READER "
+      "WRAP AND BREAK LINES; THE ADDRESSES AND CALLS ARE NOT REAL ONES" },
+};
+#define POCSAG_N ((int)(sizeof POCSAG_HEARD / sizeof POCSAG_HEARD[0]))
+
+static uint32_t pg_next, pg_batches;
+static int pg_i, pg_on, pg_baud;
+
+int sbx_pocsag_init(int rate_hz, int baud)
+{
+    if (rate_hz < 8000 || (baud != 0 && baud != 512 && baud != 1200 && baud != 2400))
+        return -1;
+    pg_i = 0;
+    pg_on = 1;
+    pg_baud = baud;
+    pg_next = sim_ms + 2500;
+    return 0;
+}
+
+void sbx_pocsag_push(const int16_t *x, int n)
+{
+}
+
+void sbx_pocsag_flush(void)
+{
+}
+
+int sbx_pocsag_read(struct sbx_pocsag_msg *m)
+{
+    int n;
+
+    while (pg_on && pg_i < POCSAG_N && pg_baud && POCSAG_HEARD[pg_i].baud != pg_baud)
+        pg_i++;                         /* not the bit rate listened for: not heard */
+    if (!pg_on || pg_i >= POCSAG_N || (int32_t)(sim_ms - pg_next) < 0)
+        return 0;
+    memset(m, 0, sizeof *m);
+    m->ric = POCSAG_HEARD[pg_i].ric;
+    m->function = POCSAG_HEARD[pg_i].function;
+    m->kind = POCSAG_HEARD[pg_i].kind;
+    m->baud = POCSAG_HEARD[pg_i].baud;
+    m->bad_codewords = POCSAG_HEARD[pg_i].bad;
+    m->fixed_bits = POCSAG_HEARD[pg_i].fixed;
+    n = (int)strlen(POCSAG_HEARD[pg_i].text);
+    if (n > SBX_POCSAG_TEXT - 1)
+        n = SBX_POCSAG_TEXT - 1;
+    memcpy(m->text, POCSAG_HEARD[pg_i].text, (size_t)n);
+    m->len = n;
+    pg_batches += 3;
+    pg_i++;
+    pg_next = sim_ms + 2500;
+    return 1;
+}
+
+void sbx_pocsag_counts(struct sbx_pocsag_counts *out)
+{
+    memset(out, 0, sizeof *out);
+    out->batches = pg_batches;
+    out->codewords = pg_batches * 16;
+    out->messages = (uint32_t)pg_i;
+    out->bad_codewords = pg_i > 3 ? 1 : 0;
 }

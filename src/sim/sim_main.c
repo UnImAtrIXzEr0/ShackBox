@@ -73,6 +73,7 @@
 #include "navtex_rx.h"
 #include "fox_card.h"
 #include "acars_rx.h"
+#include "pocsag_rx.h"
 #include "gps.h"
 #include "modes.h"
 #include "voc_cmd.h"
@@ -211,6 +212,7 @@ static void card_poll(void)
     navtex_rx_poll();
     fox_card_poll(sim_ms);
     acars_rx_poll();
+    pocsag_rx_poll();
     home_card_poll();
     dmm_poll();
     world_file_poll();
