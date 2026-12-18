@@ -1548,9 +1548,80 @@ static void rx_only_modes(void)
     CHECK(!tx_guard_rx_only());
 }
 
+/* A receive-only page (POCSAG, AIS, dPMR) has the receiver: every keying
+ * refused, TXG_RX_PAGE, in every mode and from every source; after the
+ * stronger refusals; allowed again when the page lets go; gone at a start */
+static void rx_page_hold(void)
+{
+    static const struct { uint32_t hz; int mode; } where[] = {
+        { 7030000, RADIO_CW }, { 14074000, RADIO_USB }, { 3800000, RADIO_LSB }, { 29000000, RADIO_AM },
+        { 146520000, RADIO_FM }, { 439987500, RADIO_FM }, { 439987500, RADIO_DMR },
+        { 446006250, RADIO_NXDN48 }, { 144800000, RADIO_FM },
+    };
+    int n_where = (int)(sizeof where / sizeof where[0]), n, refused;
+    char t[64];
+
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_set_enabled(1);
+    CHECK(!tx_guard_rx_page());         /* power-on: no page */
+    CHECK_EQ(refused_everywhere(TXG_RX_PAGE), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+
+    tx_guard_set_rx_page(1);
+    CHECK(tx_guard_rx_page());
+    n = refused = 0;
+    for (int s = -1; s <= TXG_SRC_N; s++)       /* an unknown source each side too */
+        for (int i = 0; i < n_where; i++)
+            for (int d = 0; d < 2; d++) {
+                int why = tx_guard_may_key(s, where[i].hz, where[i].mode, d);
+
+                n++;
+                refused += why != TXG_OK;
+                /* never let through; the page's reason unless a band or mode refusal came first */
+                CHECK(why != TXG_OK);
+            }
+    CHECK_EQ(refused, n);
+    CHECK_EQ(refused_everywhere(TXG_OK), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_RX_PAGE);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(14.074), RADIO_USB, 1), TXG_RX_PAGE);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(7.030), RADIO_CW, 0), TXG_RX_PAGE);
+    /* the note says why */
+    while (tx_guard_note(t, sizeof t))
+        ;
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BT, MHZ(146.52), RADIO_FM, 0), TXG_RX_PAGE);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\na receive-only page is open");
+    CHECK_STR(tx_guard_why_text(TXG_RX_PAGE), "a receive-only page is open");
+    /* not a latch: "tx clear" leaves it */
+    CHECK(tx_guard_latched() == TXG_OK);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_RX_PAGE);
+    /* the stronger refusals first */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_TX_OFF);
+    tx_guard_set_enabled(1);
+    tx_guard_set_rx_only(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.2), RADIO_USB, 0), TXG_RX_ONLY);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_RX_PAGE);
+    tx_guard_set_rx_only(0);
+    /* and before the band plan: out of band still says the page */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(162.025), RADIO_FM, 0), TXG_RX_PAGE);
+    /* the page closed: allowed again */
+    tx_guard_set_rx_page(0);
+    CHECK(!tx_guard_rx_page());
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(refused_everywhere(TXG_RX_PAGE), 0);
+    /* gone at the next start (not saved) */
+    tx_guard_set_rx_page(1);
+    tx_guard_init();
+    CHECK(!tx_guard_rx_page());
+}
+
 int main(void)
 {
     rx_only_modes();
+    rx_page_hold();
     console_words();
     region_hold();
     test_fpga_hold();

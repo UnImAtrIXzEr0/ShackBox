@@ -68,6 +68,7 @@
 #include "navtex_rx.h"
 #include "acars_rx.h"
 #include "emg_card.h"
+#include "pocsag_rx.h"
 #include "fox_card.h"
 #include "eebackup.h"
 #include "call_ui.h"
@@ -651,6 +652,7 @@ static void card_poll(void)
     navtex_rx_poll();                   /* MENU > DIGITAL > NAVTEX: messages to the card */
     acars_rx_poll();                    /* MENU > DIGITAL > ACARS: messages to the card */
     emg_card_poll();                    /* MENU > DIGITAL > EMERGENCY: its files, the net log (nothing until opened) */
+    pocsag_rx_poll();                   /* MENU > DIGITAL > POCSAG: pager messages to the card */
     fox_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* MENU > DIGITAL > FOX: the track (nothing until opened) */
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
     dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */

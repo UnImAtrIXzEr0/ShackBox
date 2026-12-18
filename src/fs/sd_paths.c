@@ -25,6 +25,7 @@ static const struct {
     [SDP_NAVTEX]  = { SDP_D_NAVTEX,  NAVTEX_DIR, TOP },
     [SDP_BBS]     = { SDP_D_BBS,     BBS_DIR,    TOP },
     [SDP_ACARS]   = { SDP_D_ACARS,   ACARS_DIR,  TOP },
+    [SDP_POCSAG]  = { SDP_D_POCSAG, POCSAG_DIR, TOP },
     [SDP_CONFIG]  = { SDP_D_CONFIG,  "",         TOP },
     [SDP_LOGS]    = { SDP_D_LOGS,    "",         TOP },
     [SDP_DMM]     = { SDP_D_DMM,     DMM_DIR,    SDP_LOGS },

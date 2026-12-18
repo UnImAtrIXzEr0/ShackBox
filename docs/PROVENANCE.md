@@ -498,3 +498,25 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - **The rate adapter** (packet sizes from the averaged ring fill, a
   phase accumulator) is ours, written for this.
 - **Licence:** ours, MIT.
+
+## POCSAG (`src/app/pocsag_*.c`, `src/tests/test_pocsag_*.c`, `sim/scripts/pocsag.txt`)
+
+- **The format:** ITU-R Recommendation M.584-2, *Codes and formats for
+  radio paging* (ITU, freely available): the 576-bit preamble, the sync
+  codeword 0x7CD215D8 and idle codeword 0x7A89C197, BCH(31,21) with the
+  generator x^10+x^9+x^8+x^6+x^5+x^3+1 and an even parity bit, address
+  codewords (18 address bits, the frame from the address's lowest 3 bits,
+  2 function bits), message codewords (20 bits), 7-bit alphanumeric and
+  4-bit BCD numeric text least significant bit first. Used only by the
+  host test's own page maker (`test_pocsag_rx.c`), written from the
+  Recommendation; the firmware itself decodes with shackbox-modes'
+  `crates/pocsag` (its own provenance there).
+- **DAPNET's channel, 439.9875 MHz:** the frequency the amateur paging
+  network DAPNET uses for its 70 cm transmitters, as in the project's ideas list; a
+  fact, not copied text.
+- **Fixtures:** every address, call and text in the tests and the
+  simulator is made up: addresses 208, 99001 and 1234565 (no network gave
+  them out to this project), calls N0CALL and K1ABC, numbers 555-0100 and
+  555-0199. No real page or pager is recorded here.
+- **No GPL code:** no POCSAG decoder's source (multimon-ng and the like
+  are GPL) was read.

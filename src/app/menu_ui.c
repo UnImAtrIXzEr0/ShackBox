@@ -62,6 +62,7 @@
 #include "contest_ui.h"
 #include "emg.h"
 #include "emg_ui.h"
+#include "pocsag_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
 #include "menu_ui.h"
@@ -696,6 +697,13 @@ void menu_ui_emergency(void)
         return;
     emg_by_key = 1;
     want(P_EMG);
+}
+
+/* MENU > DIGITAL > POCSAG: pager messages (receive only) */
+static void build_pocsag(void)
+{
+    pg.root = frame(0, tr(STR_MENU_POCSAG));
+    pocsag_ui_build(pg.root, BAR_H, go_back);      /* back to the DIGITAL list */
 }
 
 static void build_sat(void)
@@ -1768,6 +1776,10 @@ int menu_ui_input(const struct input_event *e)
         emg_ui_dial(e->value);          /* MULTI: the net picked */
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_POCSAG) {
+        pocsag_ui_dial(e->value);     /* MULTI: the one picked */
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_HELL) {
         hell_ui_dial(e->value);         /* MULTI: the tone, 10 Hz a step */
         return 1;
@@ -1804,6 +1816,8 @@ int menu_ui_input(const struct input_event *e)
             ;                           /* the reader first */
         else if (pg.at == P_EMG && emg_ui_back())
             ;                           /* the confirm screen: CANCEL */
+        else if (pg.at == P_POCSAG && pocsag_ui_back())
+            ;                           /* the reader first */
         else if (pg.at == P_HOTSPOT && hotspot_ui_back())
             ;                           /* the keyboard first */
         else if (pg.at == P_PIC && pic_ui_back())
@@ -1946,6 +1960,8 @@ void menu_ui_update(int dv)
             contest_ui_closed();        /* the log back to the heap */
         if (pg.at == P_EMG)
             emg_ui_closed();            /* the screen and the radio put back */
+        if (pg.at == P_POCSAG)
+            pocsag_ui_closed();    /* the decoder stopped, the radio back, keying allowed again */
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -2051,6 +2067,8 @@ void menu_ui_update(int dv)
                 build_contest();
             else if (pg.at == P_EMG)
                 build_emg();
+            else if (pg.at == P_POCSAG)
+                build_pocsag();
             else
                 build_list(pg.at);
         }
@@ -2155,5 +2173,7 @@ void menu_ui_update(int dv)
         contest_ui_update();
     if (pg.at == P_EMG)
         emg_ui_update();
+    if (pg.at == P_POCSAG)
+        pocsag_ui_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }
