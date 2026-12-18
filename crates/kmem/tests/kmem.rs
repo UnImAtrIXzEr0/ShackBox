@@ -10,7 +10,7 @@ fn ctx() -> Context<'static> {
         name: "BOB",
         class: "2A",
         section: "RI",
-        grid: "FN41",
+        grid: "EM10",
     }
 }
 
@@ -30,7 +30,7 @@ fn fields_and_cut_numbers() {
     assert_eq!(fill("TU {MYCALL} FD", Cut::ZeroNine).unwrap(), "TU N0CALL FD");
     // The call itself is never cut (N0CALL keeps its zero).
     assert_eq!(fill("{MYCALL} {CLASS} {SECT}", Cut::All).unwrap(), "N0CALL 2A RI");
-    assert_eq!(fill("{NAME} {EXCH} {GRID}", Cut::None).unwrap(), "BOB MA FN41");
+    assert_eq!(fill("{NAME} {EXCH} {GRID}", Cut::None).unwrap(), "BOB MA EM10");
     let mut out = [0u8; 64];
     let big = Context { serial: 1234, ..ctx() };
     let n = expand("{NR}", &big, Cut::All, &mut out).unwrap();
