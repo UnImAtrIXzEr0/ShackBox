@@ -47,6 +47,7 @@ static const struct {
     [SDF_DMM_CFG] = { DMM_FILE,      SDP_CONFIG, 1 },
     [SDF_SCANNER] = { SCAN_FILE,     SDP_CONFIG, 1 },
     [SDF_LAYOUT]  = { LAYOUT_FILE,   SDP_CONFIG, 1 },
+    [SDF_KEYER]   = { KEYER_FILE,    SDP_CONFIG, 0 },
     [SDF_SCANLOG] = { SCAN_LOG,      SDP_LOGS,   0 },
 };
 
