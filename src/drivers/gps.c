@@ -249,6 +249,11 @@ static void rmc(char **f, int n)
         gps.lat_e6 = angle(f[3], f[4]);
         gps.lon_e6 = angle(f[5], f[6]);
     }
+    /* speed over ground in knots (1 kn = 1852 m / 3600 s = 0.05144 cm/s a
+     * thousandth of a knot: x 1286 / 25000), course over ground in degrees
+     * true; empty while it cannot tell (standing still, no fix) */
+    gps.speed_cms = fix && f[7][0] ? (uint32_t)((uint64_t)(uint32_t)fixed(f[7], 3) * 1286u / 25000u) : 0;
+    gps.course_cdeg = fix && f[8][0] && fixed(f[8], 2) < 36000 ? (int)fixed(f[8], 2) : -1;
 }
 
 static void gga(char **f, int n)
