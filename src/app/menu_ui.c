@@ -67,6 +67,7 @@
 #include "dpmr_ui.h"
 #include "rptdir_ui.h"
 #include "vmem_ui.h"
+#include "dr_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
 #include "menu_ui.h"
@@ -731,6 +732,13 @@ static void build_ais(void)
 {
     pg.root = frame(0, tr(STR_MENU_AIS));
     ais_ui_build(pg.root, BAR_H, go_back);         /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > DR: D-STAR DR mode, FROM and TO (the PTT transmits) */
+static void build_dr(void)
+{
+    pg.root = frame(0, tr(STR_MENU_DR));
+    dr_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_sat(void)
@@ -1460,7 +1468,9 @@ const char *menu_ui_tx_missing(int mode)
 
     settings_get(&s);
     switch (mode) {
-    case RADIO_DV: case RADIO_M17: case RADIO_YSF:
+    case RADIO_DV:                      /* and a repeater route only as DR chose it (dr.h) */
+        return s.my_call[0] ? dr_ui_tx_missing(radio.hz) : tr(STR_MENU_MY_CALL);
+    case RADIO_M17: case RADIO_YSF:
         return s.my_call[0] ? 0 : tr(STR_MENU_MY_CALL);
     case RADIO_DMR:
         return s.dmr_id ? 0 : tr(STR_MENU_DMR_ID);
@@ -1847,6 +1857,10 @@ int menu_ui_input(const struct input_event *e)
         vmem_ui_dial(e->value);         /* MULTI: the memory picked */
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_DR) {
+        dr_ui_dial(e->value);
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_ACARS) {
         acars_ui_dial(e->value);        /* MULTI: the message picked */
         return 1;
@@ -2055,6 +2069,8 @@ void menu_ui_update(int dv)
             pocsag_ui_closed();    /* the decoder stopped, the radio back, keying allowed again */
         if (pg.at == P_AIS)
             ais_ui_closed();       /* the decoder stopped, the radio back, keying allowed again */
+        if (pg.at == P_DR)
+            dr_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -2170,6 +2186,8 @@ void menu_ui_update(int dv)
                 build_rptdir();
             else if (pg.at == P_VMEM)
                 build_vmem();
+            else if (pg.at == P_DR)
+                build_dr();
             else
                 build_list(pg.at);
         }
@@ -2284,5 +2302,7 @@ void menu_ui_update(int dv)
         rptdir_ui_update();
     if (pg.at == P_VMEM)
         vmem_ui_update();
+    if (pg.at == P_DR)
+        dr_ui_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }

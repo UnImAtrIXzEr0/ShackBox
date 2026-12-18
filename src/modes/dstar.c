@@ -34,6 +34,8 @@
 #include "../app/dv_set.h"
 #include "settings.h"
 #include "dv_area.h"
+#include "../app/dr.h"
+#include "shackbox_dstar.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (300 * (RATE / 1000))     /* samples: 15 frames (dstar_radio.c's) */
@@ -432,9 +434,15 @@ static void dstar_tx_start(void)
     q_rd = q_n = 0;
     {
         struct settings s;              /* who we are: SET > My Station (MY1, MY2) */
+        char ur[9], rpt1[9], rpt2[9];
 
         settings_get(&s);
-        dstar_header_make(header, s.my_call, s.my_note, "CQCQCQ", "DIRECT", "DIRECT");
+        /* the route MENU > CS / DR keep (app/dr.h): a repeater route was
+           checked before keying (menu_ui_tx_missing, dr_tx_block); one the
+           library will not make goes as simplex CQ, as before */
+        dr_fields(s.dv_ur, s.dv_r1, s.dv_r2, ur, rpt1, rpt2);
+        if (!sbx_dstar_header(s.my_call, s.my_note, ur, rpt1, rpt2, header))
+            dstar_header_make(header, s.my_call, s.my_note, "CQCQCQ", "DIRECT", "DIRECT");
     }
     for (; n < TX_LEAD; n++)
         bits[n] = (uint8_t)!(n & 1);    /* 1010... */

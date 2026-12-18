@@ -607,3 +607,17 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - **Fixtures**: made-up calls (N0CALL, K1ABC), positions (45 N, 75 W) and
   frequencies.
 - **Licence:** ours, MIT.
+## D-STAR DR page (src/app/dr.c, dr_ui.c; modes/dstar.c's header)
+
+- **Routes and the radio header** are built by ShackBox's library
+  (shackbox-modes 09c4476c, `crates/dstar_dr`, MIT; the header
+  `src/include/shackbox_dstar.h` vendored unchanged): `sbx_dstar_route`,
+  `sbx_dstar_header`. The firmware's part (the fields as MENU > CS keeps
+  them, the transmit refusal for repeater routes, the page) is ours.
+- **Facts used**: the D-STAR radio header's fields (UR, RPT1, RPT2, MY,
+  8 characters each; the gateway commands in UR's 8th character, the
+  gateway as RPT2 with G), from JARL's published D-STAR specification and
+  the stock radio's manual (the DR screen's FROM/TO layout).
+- **Not read**: no other D-STAR program's source (ircDDBGateway, MMDVM
+  and its tools, G4KLX's programs: GPL) and no other radio's firmware.
+- **Licence:** ours and the library's, MIT.

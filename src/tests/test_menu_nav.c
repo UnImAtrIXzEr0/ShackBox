@@ -132,9 +132,11 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_AIS), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_RPTDIR), 22);      /* and RPT DIR's */
     CHECK_EQ(menu_nav_back(P_RPTDIR), P_DIGI);
-    CHECK_EQ(menu_nav_back_row(P_VMEM), 23);        /* and VOICE MEM's, the last */
+    CHECK_EQ(menu_nav_back_row(P_VMEM), 23);        /* and VOICE MEM's */
     CHECK_EQ(menu_nav_back(P_VMEM), P_DIGI);
-    CHECK_EQ(MENU_DIGI_N, 24);
+    CHECK_EQ(menu_nav_back_row(P_DR), 24);      /* and DR's, the last */
+    CHECK_EQ(menu_nav_back(P_DR), P_DIGI);
+    CHECK_EQ(MENU_DIGI_N, 25);
     CHECK_EQ(menu_nav_back(P_DPMR), P_DVM);         /* dPMR: SET > DV MODES's last row */
     CHECK_EQ(menu_nav_back(P_DVM), P_SET);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
@@ -187,6 +189,8 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_RPTDIR), "RPT DIR");
     CHECK_STR(tr_id(menu_digi_modes[23].name), "VOICE MEM");
     CHECK_STR(menu_nav_name(P_VMEM), "VOICE MEM");
+    CHECK_STR(tr_id(menu_digi_modes[24].name), "DR");
+    CHECK_STR(menu_nav_name(P_DR), "DR");
 }
 
 /* SET > Function > TX Band Plan: narrowing to Japan's plan from the
