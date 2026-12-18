@@ -631,6 +631,21 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   BOOT.BIN, only a chip reset goes to stock). Wanted: LOG.TXT from that run
   (branch log-get adds a `get` command), and a low-battery warning with a
   clean power-off before brown-out.
+- Christmas start-up (Bruce, 2026-12-18, wanted now, not only on the 25th):
+  (1) DONE in the repo: a Christmas SPLASH.BMP (snow, lights, tree, "Merry
+  Christmas and 73 from ShackBox"; 480x272 16-bit made with png2bmp.py) is
+  now site/card/IC-705/SPLASH.BMP; the standard picture moved to
+  site/card/extras/SPLASH_STANDARD.BMP. Copy it to Bruce's card
+  (\SHACKBOX\SPLASH\SPLASH.BMP) at the next card load. Put the standard
+  one back after the holidays (or later: a date-based seasonal splash).
+  (2) TO BUILD: at power-up, play "MERRY CHRISTMAS 73" in Morse as a
+  sidetone through the speaker only (the cw crate's keyer timing, ~20 WPM,
+  the CW pitch, the AF level). Receive-side audio only: it must never key
+  the radio or go near the transmit path (test that tx_guard sees no
+  request). A setting SET > Display > Start-up Morse: OFF/ON plus the text
+  (default the greeting), skipped if the speaker is muted. Host test of the
+  timing; check on the radio that it does not delay start-up.
+
 - Bluetooth keyboard (added 2026-12-18, Bruce's request): type on the radio
   from a Bluetooth keyboard (FT8/PSK/RTTY/CW text, BBS and packet terminal,
   logging, the on-screen keyboard's fields). The Bluetooth module (Hosiden

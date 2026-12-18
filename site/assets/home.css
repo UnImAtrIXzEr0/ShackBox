@@ -365,3 +365,5 @@ dialog#lightbox[open] { animation: zoom .25s ease; }
 .idea.fix .tag { background: #fde4e1; color: #9b1c12; }
 :root[data-theme="dark"] .idea.fix .tag { background: #46201c; color: #ffb4a9; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .idea.fix .tag { background: #46201c; color: #ffb4a9; } }
+
+.motto{font-style:italic;opacity:.85;margin:.2em 0 .6em}
