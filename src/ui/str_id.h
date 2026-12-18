@@ -90,6 +90,7 @@ enum str_id {
     STR_MENU_SCOUT_STOPPED,
     STR_MENU_FOX,
     STR_MENU_ACARS,
+    STR_MENU_AIS,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -255,7 +256,9 @@ enum str_id {
     STR_NAV_DIGI_FOX,
     STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP,
     STR_NAV_DIGI_ACARS,
+    STR_NAV_DIGI_AIS,
     STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES,
+    STR_NAV_DIGI_AIS_SHIPS,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -1447,6 +1450,33 @@ enum str_id {
     STR_ACARS_RECEIVING,
     STR_ACARS_CARD_ERROR,
     STR_ACARS_INFO,
+    STR_AIS_CANNOT_TUNE,
+    STR_AIS_LIST,
+    STR_AIS_RADAR,
+    STR_AIS_CHAN,
+    STR_AIS_IN,
+    STR_AIS_OUT,
+    STR_AIS_SAVE,
+    STR_AIS_ON,
+    STR_AIS_OFF,
+    STR_AIS_H_MMSI,
+    STR_AIS_H_NAME,
+    STR_AIS_H_POS,
+    STR_AIS_H_COURSE,
+    STR_AIS_H_AGE,
+    STR_AIS_NOTE,
+    STR_AIS_NO_FIX,
+    STR_AIS_NONE_YET,
+    STR_AIS_STATUSES,
+    STR_AIS_FAR,
+    STR_AIS_READ_BODY,
+    STR_AIS_NOT_PATH,
+    STR_AIS_STARTING,
+    STR_AIS_REFUSED,
+    STR_AIS_NO_SAMPLES,
+    STR_AIS_COUNTS,
+    STR_AIS_CARD_ERROR,
+    STR_AIS_INFO,
     STR_N
 };
 
@@ -1536,6 +1566,7 @@ enum str_id {
 #define STR_MENU_SCOUT_STOPPED_EN "Scout stopped:\nthis page has the receiver"
 #define STR_MENU_FOX_EN "FOX"
 #define STR_MENU_ACARS_EN "ACARS"
+#define STR_MENU_AIS_EN "AIS"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -1701,7 +1732,9 @@ enum str_id {
 #define STR_NAV_DIGI_FOX_EN "FOX"
 #define STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP_EN "fox hunt: strength map; RX only"
 #define STR_NAV_DIGI_ACARS_EN "ACARS"
+#define STR_NAV_DIGI_AIS_EN "AIS"
 #define STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES_EN "airband aircraft messages; RX only"
+#define STR_NAV_DIGI_AIS_SHIPS_EN "ships' positions (161.975/162.025); RX only"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -2893,6 +2926,33 @@ enum str_id {
 #define STR_ACARS_RECEIVING_EN "  receiving..."
 #define STR_ACARS_CARD_ERROR_EN "  card error"
 #define STR_ACARS_INFO_EN "%lu.%03lu MHz AM   %d kept   %u saved%s"
+#define STR_AIS_CANNOT_TUNE_EN "AIS: needs ShackBox's DSP\nprogram, and 162 MHz\nthe radio receives"
+#define STR_AIS_LIST_EN "LIST"
+#define STR_AIS_RADAR_EN "RADAR"
+#define STR_AIS_CHAN_EN "CHAN"
+#define STR_AIS_IN_EN "IN"
+#define STR_AIS_OUT_EN "OUT"
+#define STR_AIS_SAVE_EN "SAVE"
+#define STR_AIS_ON_EN "ON"
+#define STR_AIS_OFF_EN "OFF"
+#define STR_AIS_H_MMSI_EN "MMSI"
+#define STR_AIS_H_NAME_EN "NAME"
+#define STR_AIS_H_POS_EN "POSITION"
+#define STR_AIS_H_COURSE_EN "COG SOG"
+#define STR_AIS_H_AGE_EN "AGE"
+#define STR_AIS_NOTE_EN "Receive only. AIS needs a 25 kHz channel; the DSP gives 12.5 kHz for now: near ships at best. Not for navigation."
+#define STR_AIS_NO_FIX_EN "No GPS position"
+#define STR_AIS_NONE_YET_EN "No ships yet"
+#define STR_AIS_STATUSES_EN "under way (engine)|at anchor|not under command|restricted manoeuvrability|constrained by draught|moored|aground|fishing|under way (sailing)"
+#define STR_AIS_FAR_EN "%lu.%lu km, bearing %d"
+#define STR_AIS_READ_BODY_EN "Class %c  ship type %u  %s\nPosition %s  %s\nCourse, speed (kn) %s  heading %s\nHeard %s ago, %lu messages"
+#define STR_AIS_NOT_PATH_EN "The radio left the digital receive path: CHAN tunes it"
+#define STR_AIS_STARTING_EN "Starting the decoder..."
+#define STR_AIS_REFUSED_EN "The decoder refused the rate"
+#define STR_AIS_NO_SAMPLES_EN "No discriminator samples (ShackBox's DSP program?)"
+#define STR_AIS_COUNTS_EN "bursts %lu  short %lu  card lost %lu  CPU %d.%d%%"
+#define STR_AIS_CARD_ERROR_EN "  card error"
+#define STR_AIS_INFO_EN "%lu.%03lu MHz   ships %d   messages %lu   saved %lu%s"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -2982,6 +3042,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_SCOUT_STOPPED",
     "MENU_FOX",
     "MENU_ACARS",
+    "MENU_AIS",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -3147,7 +3208,9 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_FOX",
     "NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP",
     "NAV_DIGI_ACARS",
+    "NAV_DIGI_AIS",
     "NAV_DIGI_ACARS_AIRBAND_MESSAGES",
+    "NAV_DIGI_AIS_SHIPS",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -4339,6 +4402,33 @@ static const char *const lang_key_names[STR_N] = {
     "ACARS_RECEIVING",
     "ACARS_CARD_ERROR",
     "ACARS_INFO",
+    "AIS_CANNOT_TUNE",
+    "AIS_LIST",
+    "AIS_RADAR",
+    "AIS_CHAN",
+    "AIS_IN",
+    "AIS_OUT",
+    "AIS_SAVE",
+    "AIS_ON",
+    "AIS_OFF",
+    "AIS_H_MMSI",
+    "AIS_H_NAME",
+    "AIS_H_POS",
+    "AIS_H_COURSE",
+    "AIS_H_AGE",
+    "AIS_NOTE",
+    "AIS_NO_FIX",
+    "AIS_NONE_YET",
+    "AIS_STATUSES",
+    "AIS_FAR",
+    "AIS_READ_BODY",
+    "AIS_NOT_PATH",
+    "AIS_STARTING",
+    "AIS_REFUSED",
+    "AIS_NO_SAMPLES",
+    "AIS_COUNTS",
+    "AIS_CARD_ERROR",
+    "AIS_INFO",
 };
 #endif
 
