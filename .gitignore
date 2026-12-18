@@ -40,3 +40,4 @@ crates/shackbox-ffi/c/test_kmem
 crates/shackbox-ffi/c/test_pocsag
 crates/shackbox-ffi/c/test_tz
 crates/shackbox-ffi/c/test_webptt
+crates/shackbox-ffi/c/test_civ

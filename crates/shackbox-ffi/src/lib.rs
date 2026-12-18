@@ -24,6 +24,7 @@ pub mod cw_if;
 pub mod aprsfreq_if;
 pub mod rptdir_if;
 pub mod track_if;
+pub mod civ_if;
 /// Tests that use the shared station table or the map window take this.
 #[cfg(test)]
 pub(crate) static SHARED: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -588,6 +589,7 @@ mod abi_guard {
             include_str!("ft8pick_if.rs"),
             include_str!("rptdir_if.rs"),
             include_str!("track_if.rs"),
+            include_str!("civ_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -662,6 +664,7 @@ mod abi_guard {
             include_str!("../include/shackbox_ft8pick.h"),
             include_str!("../include/shackbox_rptdir.h"),
             include_str!("../include/shackbox_track.h"),
+            include_str!("../include/shackbox_civ.h"),
         ];
         for line in hs
             .iter()

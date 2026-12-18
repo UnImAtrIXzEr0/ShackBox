@@ -54,4 +54,5 @@ jt9 = { path = "../jt9" }
 sideband = { path = "../sideband" }
 repeaters = { path = "../repeaters" }
 track = { path = "../track" }
+civ = { path = "../civ" }
 libm = "0.2"
