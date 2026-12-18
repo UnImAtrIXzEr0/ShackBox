@@ -26,6 +26,11 @@ the code that keys asks it, and that nothing else keys:
   - the receive-only ACARS page (app/acars_*: the airband, where nothing
     may transmit) names no transmit entry point, and tunes by
     radio_request() only;
+  - the receive-only POCSAG page (app/pocsag_*: pagers, on the FM channel tuned or DAPNET) names no transmit
+    entry point; it tunes by radio_request() only, on the digital modes'
+    receive path (RADIO_DMR), and only after its decoder and listener are
+    started (so every keying is already refused); closing it puts the
+    radio back before the listener is let go;
   - MENU > MEMORY's CHIRP.CSV import and export (app/chirp_csv.c,
     app/chirp_file.c, the page's CHIRP panel) never key, tune, or touch
     the transmit switch, the power cap, the band limits or the settings:
@@ -284,7 +289,8 @@ def main():
     # the PTT), and no T/R line or RF DAC
     for name in ("app/fox_log.c", "app/fox_card.c", "app/fox_ui.c", "app/fox_log.h", "app/fox_card.h",
                  "app/fox_ui.h", "app/acars_msg.c", "app/acars_rx.c", "app/acars_ui.c", "app/acars_msg.h",
-                 "app/acars_rx.h", "app/acars_ui.h"):
+                 "app/acars_rx.h", "app/acars_ui.h", "app/pocsag_msg.c", "app/pocsag_rx.c", "app/pocsag_ui.c",
+                 "app/pocsag_msg.h", "app/pocsag_rx.h", "app/pocsag_ui.h"):
         p = root / name
         ok(p.exists(), "%s is there" % name)
         if not p.exists():
@@ -531,6 +537,25 @@ def main():
     ok(m is not None, "menu: F_USB_AUDIO chosen does something")
     ok(not re.search(r"radio_tx_ask|radio_want_tx|tx_guard|tx_enable|rf_dac|tx_on|radio_request", text),
        "menu: F_USB_AUDIO only sets the value")
+
+    # -- POCSAG (receive only): tunes by radio_request() only, on the digital
+    # modes' receive path, after its listener is set; back before it is let go
+    pui = strip_comments((root / "app/pocsag_ui.c").read_text()) if (root / "app/pocsag_ui.c").exists() else ""
+    ok(re.search(r"#define\s+PATH\s+RADIO_DMR\b", pui) is not None, "pocsag_ui.c: the receive path is RADIO_DMR")
+    ok("radio_request(hz, PATH)" in body(pui, "tune"), "pocsag_ui.c tune(): radio_request() on PATH only")
+    ok(re.search(r"if\s*\(\s*!u\.listening\s*\)\s*return\s*-1\s*;", body(pui, "tune")) is not None,
+       "pocsag_ui.c tune(): never before the listener is set")
+    ok(not re.search(r"\bradio_(set|tune|restart)\s*\(", pui), "pocsag_ui.c tunes by radio_request() only")
+    bld = body(pui, "pocsag_ui_build")
+    ok(0 <= bld.find("u.listening = !pocsag_rx_want(1)") < bld.find("tune(chan_hz())"),
+       "pocsag_ui_build(): the listener (keying refused) before the radio is tuned")
+    cl = body(pui, "pocsag_ui_closed")
+    ok(0 <= cl.find("radio_request(u.was_hz, u.was_mode)") < cl.find("pocsag_rx_want(0)"),
+       "pocsag_ui_closed(): the radio back, then the listener let go")
+    prx = strip_comments((root / "app/pocsag_rx.c").read_text()) if (root / "app/pocsag_rx.c").exists() else ""
+    ok(len(re.findall(r"\bvoc_link_listen\(", prx)) == 3, "pocsag_rx.c: voc_link_listen() in pocsag_rx_want() only")
+    ok(len(re.findall(r"\bvoc_link_listen\(", body(prx, "pocsag_rx_want"))) == 3,
+       "pocsag_rx_want(): sets and lets go of the listener")
 
     # -- Open705's test FPGA: refused until the operator allows it on the screen
     ok(re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF\b.*?:\s*test_fpga\s*&&\s*!test_fpga_ok\s*\?\s*TXG_TEST_FPGA\b",

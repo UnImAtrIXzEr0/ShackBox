@@ -86,6 +86,15 @@ static void every_page_opens(void)
     }
 }
 
+/* @p's row in DIGITAL's list, -1 if it has none */
+static int digi_row(enum page p)
+{
+    for (int i = 0; i < MENU_DIGI_N; i++)
+        if (menu_digi_modes[i].page == p)
+            return i;
+    return -1;
+}
+
 /* back on a list, the row the page was opened from is picked (SET's
  * Time Set row after TIME SET, not SET's first row) */
 static void back_on_its_row(void)
@@ -107,8 +116,11 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_POTA), 14);        /* and POTA's */
     CHECK_EQ(menu_nav_back_row(P_SCOUT), 15);       /* and SCOUT's */
     CHECK_EQ(menu_nav_back_row(P_FOX), 16);         /* and FOX's */
-    CHECK_EQ(menu_nav_back_row(P_ACARS), 17);       /* and ACARS's, the last */
+    CHECK_EQ(menu_nav_back_row(P_ACARS), 17);       /* and ACARS's */
     CHECK_EQ(menu_nav_back(P_ACARS), P_DIGI);
+    CHECK(digi_row(P_POCSAG) > digi_row(P_ACARS));     /* after ACARS */
+    CHECK_EQ(menu_nav_back_row(P_POCSAG), digi_row(P_POCSAG));
+    CHECK_EQ(menu_nav_back(P_POCSAG), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
     CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
     CHECK_EQ(menu_nav_back_row(P_MEM), -1);         /* to MENU: tiles, no row */
@@ -144,6 +156,9 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_ACARS), "ACARS");
     CHECK_STR(tr_id(menu_digi_modes[16].name), "FOX");
     CHECK_STR(menu_nav_name(P_FOX), "FOX");
+    CHECK(digi_row(P_POCSAG) >= 0);
+    CHECK_STR(tr_id(menu_digi_modes[digi_row(P_POCSAG) < 0 ? 0 : digi_row(P_POCSAG)].name), "POCSAG");
+    CHECK_STR(menu_nav_name(P_POCSAG), "POCSAG");
 }
 
 /* SET > Function > TX Band Plan: narrowing to Japan's plan from the

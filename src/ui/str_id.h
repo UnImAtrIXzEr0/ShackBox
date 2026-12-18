@@ -90,6 +90,7 @@ enum str_id {
     STR_MENU_SCOUT_STOPPED,
     STR_MENU_FOX,
     STR_MENU_ACARS,
+    STR_MENU_POCSAG,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -256,6 +257,8 @@ enum str_id {
     STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP,
     STR_NAV_DIGI_ACARS,
     STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES,
+    STR_NAV_DIGI_POCSAG,
+    STR_NAV_DIGI_POCSAG_PAGER_MESSAGES,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -1447,6 +1450,34 @@ enum str_id {
     STR_ACARS_RECEIVING,
     STR_ACARS_CARD_ERROR,
     STR_ACARS_INFO,
+    STR_POCSAG_CANNOT_TUNE,
+    STR_POCSAG_LIST,
+    STR_POCSAG_READ,
+    STR_POCSAG_CHAN,
+    STR_POCSAG_BAUD,
+    STR_POCSAG_RIC,
+    STR_POCSAG_SAVE,
+    STR_POCSAG_ON,
+    STR_POCSAG_OFF,
+    STR_POCSAG_ALL,
+    STR_POCSAG_RIC_TITLE,
+    STR_POCSAG_BAD_RIC,
+    STR_POCSAG_HEADS,
+    STR_POCSAG_LEGAL,
+    STR_POCSAG_NONE_YET,
+    STR_POCSAG_READ_HEAD,
+    STR_POCSAG_READ_SUB,
+    STR_POCSAG_CLEAN,
+    STR_POCSAG_FIXED,
+    STR_POCSAG_NOT_FIXED,
+    STR_POCSAG_TONE_ONLY,
+    STR_POCSAG_NOT_PATH,
+    STR_POCSAG_STARTING,
+    STR_POCSAG_REFUSED,
+    STR_POCSAG_NO_SAMPLES,
+    STR_POCSAG_COUNTS,
+    STR_POCSAG_CARD_ERROR,
+    STR_POCSAG_INFO,
     STR_N
 };
 
@@ -1536,6 +1567,7 @@ enum str_id {
 #define STR_MENU_SCOUT_STOPPED_EN "Scout stopped:\nthis page has the receiver"
 #define STR_MENU_FOX_EN "FOX"
 #define STR_MENU_ACARS_EN "ACARS"
+#define STR_MENU_POCSAG_EN "POCSAG"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -1702,6 +1734,8 @@ enum str_id {
 #define STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP_EN "fox hunt: strength map; RX only"
 #define STR_NAV_DIGI_ACARS_EN "ACARS"
 #define STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES_EN "airband aircraft messages; RX only"
+#define STR_NAV_DIGI_POCSAG_EN "POCSAG"
+#define STR_NAV_DIGI_POCSAG_PAGER_MESSAGES_EN "pager messages (DAPNET); RX only"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -2893,6 +2927,34 @@ enum str_id {
 #define STR_ACARS_RECEIVING_EN "  receiving..."
 #define STR_ACARS_CARD_ERROR_EN "  card error"
 #define STR_ACARS_INFO_EN "%lu.%03lu MHz AM   %d kept   %u saved%s"
+#define STR_POCSAG_CANNOT_TUNE_EN "POCSAG: needs ShackBox's DSP\nprogram, and a frequency\nthe radio receives"
+#define STR_POCSAG_LIST_EN "LIST"
+#define STR_POCSAG_READ_EN "READ"
+#define STR_POCSAG_CHAN_EN "CHAN"
+#define STR_POCSAG_BAUD_EN "BAUD"
+#define STR_POCSAG_RIC_EN "RIC"
+#define STR_POCSAG_SAVE_EN "SAVE"
+#define STR_POCSAG_ON_EN "ON"
+#define STR_POCSAG_OFF_EN "OFF"
+#define STR_POCSAG_ALL_EN "ALL"
+#define STR_POCSAG_RIC_TITLE_EN "PAGER ADDRESS (RIC); empty: all"
+#define STR_POCSAG_BAD_RIC_EN "Not a pager address:\n1 to 2097151, or empty"
+#define STR_POCSAG_HEADS_EN "UTC               RIC F BAUD TEXT"
+#define STR_POCSAG_LEGAL_EN "Receive only (transmit refused here). Listening to paging is not allowed everywhere, commercial paging above all: your responsibility."
+#define STR_POCSAG_NONE_YET_EN "No pages yet"
+#define STR_POCSAG_READ_HEAD_EN "RIC %lu  function %d  %s  %u bit/s"
+#define STR_POCSAG_READ_SUB_EN "%s UTC  %lu.%04lu MHz  %s"
+#define STR_POCSAG_CLEAN_EN "no errors"
+#define STR_POCSAG_FIXED_EN "%u bits put right"
+#define STR_POCSAG_NOT_FIXED_EN "%u bad codewords: the text may be wrong"
+#define STR_POCSAG_TONE_ONLY_EN "(a tone-only page: no text)"
+#define STR_POCSAG_NOT_PATH_EN "The radio left the digital receive path: CHAN tunes it"
+#define STR_POCSAG_STARTING_EN "Starting the decoder..."
+#define STR_POCSAG_REFUSED_EN "The decoder refused the rate"
+#define STR_POCSAG_NO_SAMPLES_EN "No discriminator samples (ShackBox's DSP program?)"
+#define STR_POCSAG_COUNTS_EN "batches %lu  pages %lu  bad codewords %lu  CPU %d.%d%%"
+#define STR_POCSAG_CARD_ERROR_EN "  card error"
+#define STR_POCSAG_INFO_EN "%lu.%04lu MHz   %d kept   %lu other RIC   %u saved%s"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -2982,6 +3044,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_SCOUT_STOPPED",
     "MENU_FOX",
     "MENU_ACARS",
+    "MENU_POCSAG",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -3148,6 +3211,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP",
     "NAV_DIGI_ACARS",
     "NAV_DIGI_ACARS_AIRBAND_MESSAGES",
+    "NAV_DIGI_POCSAG",
+    "NAV_DIGI_POCSAG_PAGER_MESSAGES",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -4339,6 +4404,34 @@ static const char *const lang_key_names[STR_N] = {
     "ACARS_RECEIVING",
     "ACARS_CARD_ERROR",
     "ACARS_INFO",
+    "POCSAG_CANNOT_TUNE",
+    "POCSAG_LIST",
+    "POCSAG_READ",
+    "POCSAG_CHAN",
+    "POCSAG_BAUD",
+    "POCSAG_RIC",
+    "POCSAG_SAVE",
+    "POCSAG_ON",
+    "POCSAG_OFF",
+    "POCSAG_ALL",
+    "POCSAG_RIC_TITLE",
+    "POCSAG_BAD_RIC",
+    "POCSAG_HEADS",
+    "POCSAG_LEGAL",
+    "POCSAG_NONE_YET",
+    "POCSAG_READ_HEAD",
+    "POCSAG_READ_SUB",
+    "POCSAG_CLEAN",
+    "POCSAG_FIXED",
+    "POCSAG_NOT_FIXED",
+    "POCSAG_TONE_ONLY",
+    "POCSAG_NOT_PATH",
+    "POCSAG_STARTING",
+    "POCSAG_REFUSED",
+    "POCSAG_NO_SAMPLES",
+    "POCSAG_COUNTS",
+    "POCSAG_CARD_ERROR",
+    "POCSAG_INFO",
 };
 #endif
 
