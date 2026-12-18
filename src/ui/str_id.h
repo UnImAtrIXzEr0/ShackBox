@@ -136,6 +136,8 @@ enum str_id {
     STR_MENU_CI_V_USB,
     STR_MENU_CI_V_ADDRESS,
     STR_MENU_USB_AUDIO,
+    STR_MENU_WEB_PTT,
+    STR_MENU_WEB_PTT_NOTE,
     STR_MENU_SOFT,
     STR_MENU_SHARP,
     STR_MENU_FPGA,
@@ -1582,6 +1584,8 @@ enum str_id {
 #define STR_MENU_CI_V_USB_EN "CI-V USB"
 #define STR_MENU_CI_V_ADDRESS_EN "CI-V Address"
 #define STR_MENU_USB_AUDIO_EN "USB Audio"
+#define STR_MENU_WEB_PTT_EN "Web PTT"
+#define STR_MENU_WEB_PTT_NOTE_EN "Web PTT ON: the web page's PTT works only with Transmit ON and the console password set (WIFI.TXT), and keys the radio's own microphone"
 #define STR_MENU_SOFT_EN "SOFT"
 #define STR_MENU_SHARP_EN "SHARP"
 #define STR_MENU_FPGA_EN "FPGA"
@@ -3028,6 +3032,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_CI_V_USB",
     "MENU_CI_V_ADDRESS",
     "MENU_USB_AUDIO",
+    "MENU_WEB_PTT",
+    "MENU_WEB_PTT_NOTE",
     "MENU_SOFT",
     "MENU_SHARP",
     "MENU_FPGA",
