@@ -1,6 +1,7 @@
-/* WEFAX: HF weather fax (radiofax). Receive only on the air; the encoder
- * makes audio for tests and for an SSB audio transmit path the ShackBox
- * firmware does not have yet.
+/* WEFAX: HF weather fax (radiofax). Receive only on the air so far; the
+ * encoder makes audio (for tests and an SSB audio transmit path) or the
+ * transmitter's frequency (sbx_wefax_tx_read_freq, for the digital FREQ path:
+ * radiofax is FM, one tone at a time).
  *
  * Receive: 12 kHz audio from an SSB (USB) receiver tuned 1.9 kHz below the
  * station's published frequency (sbx_audio_add(12000, ...) feeds it), a
@@ -65,6 +66,15 @@ int      sbx_wefax_tx_start(int ioc, int lpm, uint32_t lines, uint32_t rate,
 uint32_t sbx_wefax_tx_read(int16_t *out, uint32_t n);
 /* Seconds the whole transmission takes, rounded up; 0 if refused. */
 uint32_t sbx_wefax_tx_seconds(int ioc, int lpm, uint32_t lines);
+
+/* As tx_read, but the transmitter's frequency for the digital FREQ path:
+ * Q15 of 4000 Hz, each sample the tone the audio would have (1500 Hz black
+ * to 2300 Hz white above the dial in USB; the start and stop signals as
+ * black-white alternation). Start the chart at rate 24000 for that path;
+ * use this or tx_read for a chart, not both. Up to n samples; 0 when
+ * finished. Key-down is the whole transmission (sbx_wefax_tx_seconds).
+ * NOT bench tested. */
+uint32_t sbx_wefax_tx_read_freq(int16_t *out, uint32_t n);
 
 #ifdef __cplusplus
 }

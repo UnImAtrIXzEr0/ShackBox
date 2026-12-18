@@ -2,8 +2,10 @@
  * call it: widths and times, refused settings, then an IOC 576 chart at
  * 120 LPM sent by the library with a 500 ppm fast clock and read back
  * through the same interface (slant measured, lines in order, the bar
- * upright, End from the stop tone).
+ * upright, End from the stop tone); then the same chart as the
+ * transmitter's frequency (sbx_wefax_tx_read_freq), FM-modulated here.
  *   make -C crates/shackbox-ffi/c test_wefax && ./test_wefax */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "shackbox_wefax.h"
@@ -58,6 +60,36 @@ int main(void)
     double lean = bar_last - bar_first;
     if (lean > 2 || lean < -2 || bar_first < 760 || bar_first > 780) fail++;
     if (sbx_wefax_rx_busy()) fail++;
+
+    /* The same chart as the transmitter's frequency (Q15 of 4000 Hz, the
+     * chart started at 24 kHz), FM-modulated here as the radio would, every
+     * other sample to 12 kHz, read back the same way (no clock error). */
+    static int16_t f[999];
+    if (sbx_wefax_tx_start(576, 120, H, 24000, picture) != 1) fail++;
+    starts = start_ioc = lines = bad = ends = lost = next_y = 0;
+    bar_first = bar_last = 0;
+    sbx_wefax_rx_reset();
+    double phase = 0;
+    long k = 0, m = 0;
+    int16_t lo = 32767, hi = -32768;
+    uint32_t got;
+    while ((got = sbx_wefax_tx_read_freq(f, 999)) > 0) {
+        for (uint32_t i = 0; i < got; i++, k++) {
+            if (f[i] < lo) lo = f[i];
+            if (f[i] > hi) hi = f[i];
+            phase += 2 * 3.14159265358979 * (f[i] * 4000.0 / 32768.0) / 24000.0;
+            if (k % 2 == 0) {
+                buf[m++] = (int16_t)(16000 * sin(phase));
+                if (m == 1000) { sbx_wefax_rx_push(buf, 1000); m = 0; }
+            }
+        }
+    }
+    sbx_wefax_rx_push(buf, (uint32_t)m);
+    printf("as frequency: %ld samples, %.0f..%.0f Hz; starts %d, lines %d, bad %d, ends %d lost %d\n",
+           k, lo * 4000.0 / 32768.0, hi * 4000.0 / 32768.0, starts, lines, bad, ends, lost);
+    if (k != (5 + 30 + 60 + 5 + 10) * 24000L) fail++;
+    if (lo * 4000.0 / 32768.0 < 1499.9 || hi * 4000.0 / 32768.0 > 2300.1) fail++;
+    if (starts != 1 || start_ioc != 576 || lines != H || bad || ends != 1 || lost) fail++;
     printf("%s\n", fail ? "FAIL" : "ok");
     return fail ? 1 : 0;
 }

@@ -208,7 +208,7 @@ These need no new DSP work: a hook, a page and a bench check.
 | PSK31/63/125 | `psk::Modulator` (12 kHz audio, cosine-shaped BPSK), `sbx_psk_tx_*` | Phase reversals pass through zero amplitude | SSB audio out, hook, page TX |
 | Olivia | `olivia::Modulator` (audio, overlapping Hann bursts), `sbx_olivia_tx_*` | Overlapping bursts at two frequencies beat in amplitude | As PSK |
 | Feld Hell | `hell::Modulator` (24 kHz audio, on/off keyed tone), `sbx_hell_tx_*` | On/off keyed | As PSK. [inferred] It might be sent instead as on/off carrier keying through the CW key line (pixels 8.16 ms; the queue is 1 ms), not tried |
-| WEFAX | `wefax::tx` (audio, phase-continuous FM) | It *is* constant-envelope: a frequency output like SSTV's could be added; not done (low value on amateur bands) | Frequency output or SSB audio, hook |
+| WEFAX | `wefax::tx` (audio, phase-continuous FM; frequency samples with `next_freq_q15`, `sbx_wefax_tx_read_freq`) | Constant-envelope: it can use the frequency path (output built 2026-12-18, read back by our receiver only, not bench tested) | Hook and page TX |
 | ARDOP (and Winlink over it) | `ardop` modulator (12 kHz audio, 1-8 carriers PSK/QAM), `sbx_ardop_tx_*`, ARQ | Multi-carrier | SSB audio out, PTT timing, host side. Winlink B2F not built |
 | Voice memories SEND | `voicemem` (playback only) | Audio | `app/vmem.h`: SEND locked until `TX_AUDIO_ARM_ENABLED` |
 | USB audio from a PC (WSJT-X/fldigi) | none | Audio (SHARC source 3 exists) | `radio_tx_audio_source(3)` gated off; `app/usb_audio.c` is receive-to-PC only |

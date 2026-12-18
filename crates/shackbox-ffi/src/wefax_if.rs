@@ -1,9 +1,10 @@
 //! C interface for WEFAX (HF weather fax, see `include/shackbox_wefax.h`).
 //!
 //! Receive: 12 kHz audio in, callbacks out (start, line, end). Transmit:
-//! audio samples out, the chart asked for line by line through a callback
-//! (an audio mode: it needs an SSB audio transmit path the firmware does not
-//! have). Integers and pointers only; one task.
+//! audio samples (for an SSB audio transmit path), or the transmitter's
+//! frequency samples (Open705's digital path; radiofax is FM), out, the
+//! chart asked for line by line through a callback. Integers and pointers
+//! only; one task.
 
 use core::cell::UnsafeCell;
 use core::ffi::c_int;
@@ -193,6 +194,37 @@ pub extern "C" fn sbx_wefax_tx_start(ioc: c_int, lpm: c_int, lines: u32, rate: u
     c_int::from(s.enc.start(cfg))
 }
 
+/// As `sbx_wefax_tx_read`, but frequency samples for Open705's transmit
+/// path: Q15 of 4000 Hz, each the tone the audio would have there (1500
+/// black to 2300 Hz white; the start and stop signals as black and white
+/// alternating). Start the chart at 24000 for that path. Use this or
+/// `sbx_wefax_tx_read` for a chart, not both. Samples only: nothing here
+/// keys; the firmware's transmit check decides whether they go out.
+///
+/// # Safety
+/// `out` must point to `n` writable samples.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_wefax_tx_read_freq(out: *mut i16, n: u32) -> u32 {
+    if out.is_null() {
+        return 0;
+    }
+    // SAFETY: the caller promises n samples.
+    let out = unsafe { core::slice::from_raw_parts_mut(out, n as usize) };
+    let s = st();
+    let mut img = Pic(s.pic);
+    let mut k = 0;
+    for o in out.iter_mut() {
+        match s.enc.next_freq_q15(&mut img) {
+            Some(v) => {
+                *o = v;
+                k += 1;
+            }
+            None => break,
+        }
+    }
+    k
+}
+
 /// Fill `out` with up to `n` samples; returns how many (0 when the chart is
 /// finished or none was started).
 ///
@@ -319,5 +351,49 @@ mod tests {
         assert_eq!(unsafe { sbx_wefax_tx_read(core::ptr::null_mut(), 4) }, 0);
         // SAFETY: null is refused.
         unsafe { sbx_wefax_rx_push(core::ptr::null(), 4) };
+
+        // The same chart as the transmitter's frequency (started at 24 kHz),
+        // FM-modulated here as the radio would, every other sample to 12 kHz.
+        assert_eq!(sbx_wefax_tx_start(288, 120, 100, 24_000, Some(picture)), 1);
+        for c in [&STARTS, &LINES, &ENDS] {
+            c.store(0, Relaxed);
+        }
+        sbx_wefax_rx_reset();
+        let mut f = [0i16; 999];
+        let (mut phase, mut n, mut k) = (0.0f64, 0u32, 0usize);
+        let (mut lo, mut hi) = (i16::MAX, i16::MIN);
+        loop {
+            // SAFETY: f is 999 samples.
+            let got = unsafe { sbx_wefax_tx_read_freq(f.as_mut_ptr(), 999) } as usize;
+            if got == 0 {
+                break;
+            }
+            for &q in &f[..got] {
+                lo = lo.min(q);
+                hi = hi.max(q);
+                phase += core::f64::consts::TAU * (f64::from(q) * 4000.0 / 32768.0) / 24_000.0;
+                if n % 2 == 0 {
+                    buf[k] = (16_000.0 * phase.sin()) as i16;
+                    k += 1;
+                    if k == buf.len() {
+                        // SAFETY: k samples are valid.
+                        unsafe { sbx_wefax_rx_push(buf.as_ptr(), k as u32) };
+                        k = 0;
+                    }
+                }
+                n += 1;
+            }
+        }
+        // SAFETY: k samples are valid.
+        unsafe { sbx_wefax_rx_push(buf.as_ptr(), k as u32) };
+        assert_eq!(n, 100 * 24_000);
+        // Black 1500 Hz (12288) to white 2300 Hz (18842).
+        assert_eq!((lo, hi), (12_288, 18_842));
+        // SAFETY: null is refused.
+        assert_eq!(unsafe { sbx_wefax_tx_read_freq(core::ptr::null_mut(), 4) }, 0);
+        assert_eq!(STARTS.load(Relaxed), 1);
+        assert_eq!(LINES.load(Relaxed), 100);
+        assert_eq!(ENDS.load(Relaxed), 1);
+        assert_eq!(BAD.load(Relaxed), 0);
     }
 }

@@ -1,6 +1,7 @@
 //! The encoder: a chart in, the audio of a whole transmission out (start
 //! tone, phasing, lines, stop tone, black). Phase-continuous FM, the pixel
-//! held for its share of the line.
+//! held for its share of the line. Or, for Open705's FM-modulated digital
+//! path, the same tones as the transmitter's frequency (`next_freq_q15`).
 
 use crate::{ioc_width, start_tone, Picture, CENTRE_HZ, LPM_MAX, LPM_MIN, MAX_WIDTH, SHIFT_HZ, STOP_HZ};
 
@@ -195,8 +196,9 @@ impl Encoder {
         }
     }
 
-    /// The next sample, or None when the transmission is over.
-    pub fn next_sample(&mut self, pic: &mut dyn Picture) -> Option<i16> {
+    /// The tone of the next sample, Hz, or None when the transmission is
+    /// over.
+    fn next_hz(&mut self, pic: &mut dyn Picture) -> Option<f32> {
         if !self.active || self.n >= self.end {
             self.active = false;
             return None;
@@ -204,12 +206,27 @@ impl Encoder {
         let t = self.n as f64 / self.cfg.rate;
         let lvl = self.level(t, pic);
         let black = self.cfg.centre_hz - self.cfg.shift_hz / 2.0;
-        let f = f64::from(black + lvl / 255.0 * self.cfg.shift_hz);
+        self.n += 1;
+        Some(black + lvl / 255.0 * self.cfg.shift_hz)
+    }
+
+    /// The next sample, or None when the transmission is over.
+    pub fn next_sample(&mut self, pic: &mut dyn Picture) -> Option<i16> {
+        let f = f64::from(self.next_hz(pic)?);
         self.phase += core::f64::consts::TAU * f / self.cfg.rate;
         if self.phase > core::f64::consts::TAU {
             self.phase -= core::f64::consts::TAU;
         }
-        self.n += 1;
         Some((libm::sin(self.phase) * 16_000.0) as i16)
+    }
+
+    /// The next frequency sample instead of audio: the tone the audio
+    /// sample would have, as Open705's transmitter takes it (Q15 of
+    /// 4000 Hz, 8.192 units a hertz; a config `rate` of 24000
+    /// for its 24 kHz), or None when the transmission is over. Radiofax is
+    /// frequency modulation, so this is the same signal as the audio.
+    pub fn next_freq_q15(&mut self, pic: &mut dyn Picture) -> Option<i16> {
+        let f = self.next_hz(pic)?;
+        Some(libm::roundf(f * 8.192).clamp(-32768.0, 32767.0) as i16)
     }
 }
