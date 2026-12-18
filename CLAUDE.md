@@ -740,6 +740,19 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   (default the greeting), skipped if the speaker is muted. Host test of the
   timing; check on the radio that it does not delay start-up.
 
+- More decisions (Bruce, 2026-12-18): (1) the SHARC load meter (branch
+  sharc-load: `dsp load`, read-only) goes into int16. (2) Winlink routes in
+  this order: telnet to the CMS over Wi-Fi, packet on 2 m/70 cm, ARDOP on
+  HF, then the PC's real VARA through the radio's USB audio as a transmit
+  source (locked until bench-checked); the XARA port joins when ported and
+  bench-checked. (3) Voice memories: add recording from the microphone;
+  SEND puts only microphone recordings on the air, received-audio clips
+  stay playback-only (97.113). (4) ARDOP: its own tx_guard limit may be 240
+  frames an hour, 9 s each at most, ONLY while an ARQ session the operator
+  started is running (60/h otherwise, like every automatic source); the
+  test that checks automatic sources gets an explicit, tested exception for
+  this one case, no other source changes.
+
 - Winlink in the firmware (Bruce, 2026-12-18): after the library merge
   (crates/winlink from cloud/winlink), an inbox/outbox on the card and a
   compose/read page; first over telnet to the CMS via Wi-Fi, then ARDOP and
