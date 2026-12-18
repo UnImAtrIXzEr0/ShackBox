@@ -22,6 +22,7 @@
 #include "pins.h"
 #include "regs.h"
 #include "scope_rx.h"
+#include "fpga_link.h"
 #include "call_rx.h"
 
 /* modules */
@@ -316,10 +317,10 @@ static void snap_word(uint32_t w)
     struct scope_snap *s = &scope_snap;
     unsigned tag = w >> 24;
 
-    if (tag == 0x5A) {                  /* a burst starts: from here */
+    if (tag == FPGA_LINK_SNAP_FIRST) {                  /* a burst starts: from here */
         s->n = 0;
         s->state = 2;
-    } else if (s->state != 2 || tag != 0x5B) {
+    } else if (s->state != 2 || tag != FPGA_LINK_SNAP_NEXT) {
         if (s->state == 2)              /* broken off: wait for the next */
             s->state = 1;
         return;
