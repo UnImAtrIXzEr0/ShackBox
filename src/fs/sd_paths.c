@@ -48,6 +48,7 @@ static const struct {
     [SDF_SCANNER] = { SCAN_FILE,     SDP_CONFIG, 1 },
     [SDF_LAYOUT]  = { LAYOUT_FILE,   SDP_CONFIG, 1 },
     [SDF_SCANLOG] = { SCAN_LOG,      SDP_LOGS,   0 },
+    [SDF_REPEATER] = { REPEATER_FILE, SDP_CONFIG, 1 },
 };
 
 static uint32_t ready;                  /* bit k: kind k's new folder, after sdp_start */
