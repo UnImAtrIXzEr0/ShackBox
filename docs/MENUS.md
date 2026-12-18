@@ -47,7 +47,19 @@ OFF, Beep Level, Screen Capture, **Transmit**, **Max TX Power**, PTT Lock,
 Time-Out Timer, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
 Labels on Scope, SSB Filter Shape, CW Filter Shape, **Instant Replay**,
 **CI-V USB**, **CI-V Address**, **USB Audio**, **FPGA**, **FPGA Running**,
-**TX on Test FPGA**.
+**TX on Test FPGA**, **GPS Logger**, **GPS Log Interval**, **GPS Log
+Format**.
+
+FUNCTION's **GPS Logger** row keeps the radio's GPS track on the card
+(docs/TRACK.md): a touch steps OFF (the default, and what every older
+settings file reads) and ON; saved in the settings (byte 396), so the
+logger goes on by itself after a restart, in a new file. **GPS Log
+Interval** steps Auto (a point when the radio moved 25 m or turned, a
+heartbeat every 5 minutes while parked), 1 s, 5 s, 10 s, 30 s, 60 s
+(byte 397); **GPS Log Format** GPX (the default) or CSV (byte 398). A
+change of either while ON closes the file and starts the next. The GPS
+page's **Track** row shows the logger and turns it on or off the same way.
+While ON it takes about 6 KB from the heap (none while OFF). Receive only.
 
 FUNCTION's **CI-V USB** row adds a second serial port, for PC programs
 that speak Icom's CI-V (wfview, hamlib), next to the console on the USB

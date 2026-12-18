@@ -498,3 +498,20 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - **The rate adapter** (packet sizes from the averaged ring fill, a
   phase accumulator) is ours, written for this.
 - **Licence:** ours, MIT.
+
+## GPS track logger (`src/app/track_log.c`, `src/app/track_card.c`, `src/drivers/gps.c`, docs/TRACK.md)
+
+- **The track text** (GPX 1.1, CSV) and which fixes are kept are the
+  library's (shackbox-modes `crates/track`; its PROVENANCE covers the
+  GPX 1.1 schema). The firmware only appends what it returns.
+- **RMC's speed and course**: NMEA 0183's RMC field order (speed over
+  ground in knots, course over ground in degrees true, fields 7 and 8),
+  as already used for RMC's other fields in `gps.c`; 1 knot = 1852 m an
+  hour (the definition of the nautical mile).
+- **UTC seconds from a date**: the usual era / day-of-era arithmetic for
+  days from 1970-01-01 (the proleptic Gregorian calendar), written here
+  from the calendar's rules. Test values from Python's
+  `calendar.timegm` (`src/tests/test_track.c`).
+- **Fixtures**: made-up positions (45 N, 75 W) and times; the
+  library's functions stood in for by a few lines in the test.
+- **Licence:** ours, MIT.
