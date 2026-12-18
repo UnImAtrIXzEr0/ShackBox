@@ -122,11 +122,11 @@ the code that keys asks it, and that nothing else keys:
     (menu_ui_tx_missing -> dr_ui_tx_missing -> dr_tx_block), after the
     Transmit OFF check.
   - MENU > DIGITAL > KEYER (app/kmem*.c, docs/KEYER.md): the CW keyer's
-    memories. Only kmem_send() may ask for a transmission; today it asks
-    tx_guard only (Transmit OFF first, then TXG_LOCKED: there is no CW
-    keying path), and when one exists it may ask by radio_tx_ask(...,
-    TXG_SRC_CW) and nothing else. The other keyer files name no transmit
-    entry point.
+    memories. Only kmem_send() may ask for a transmission: Transmit OFF
+    first, then by cw_key_send() once (CW's one way out, checked below:
+    Transmit OFF first there too, radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW)
+    only) and nothing else; only kmem_send() calls cw_key_send(). The
+    other keyer files name no transmit entry point.
   - the web page's PTT (app/web_ptt.c, wifi/web.c /ptt/*, docs/WEB_PTT.md)
     keys only by radio_tx_ask(WEB_PTT_ASK_S, TXG_SRC_WEB) in
     web_ptt_poll(), only when the gate (which has a key only with SET >
@@ -1009,14 +1009,15 @@ def main():
     ok(0 <= send.find("kmem_text(") < send.find("!tx_guard_enabled()") < send.find("return TXG_TX_OFF"),
        "kmem_send(): the message made first, then Transmit OFF refuses")
     asks = re.findall(entry, send)
-    ok(all(a == "radio_tx_ask" for a in asks),
-       "kmem_send() asks for a transmission by radio_tx_ask only (%s)" % ",".join(asks))
-    for m in re.finditer(r"radio_tx_ask\(([^;]*)\);", send):
-        ok(m.group(1).rstrip().endswith("TXG_SRC_CW)") or m.group(1).rstrip().endswith("TXG_SRC_CW"),
-           "kmem_send(): radio_tx_ask(..., TXG_SRC_CW): CW's key-down limit and the watchdog hold")
-    if "radio_tx_ask" not in send:
-        ok(re.search(r"return\s+tx_guard_feature\(", send) is not None,
-           "kmem_send(): with no CW keying path, refused by tx_guard_feature (locked)")
+    ok(asks == ["cw_key_send"],
+       "kmem_send() asks for a transmission by cw_key_send() once and nothing else (%s)" % ",".join(asks))
+    ok(0 <= send.find("return TXG_TX_OFF") < send.find("cw_key_send("),
+       "kmem_send(): Transmit OFF refuses before cw_key_send()")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/kmem.c", "drivers/cw_key.c", "drivers/cw_key.h"):
+            ok(not re.search(r"\bcw_key_send\s*\(", s), "%s sends CW text (kmem_send() alone may)" % rel)
+    ok(len(re.findall(r"\bcw_key_send\s*\(", kmc)) == 1, "kmem.c: cw_key_send() once, in kmem_send()")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/kmem.c", "app/kmem_ui.c", "app/kmem.h"):

@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 1815 strings, 30811 bytes (the same text kept once) */
+/* 1816 strings, 30854 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1503,7 +1503,8 @@ const char lang_en_pool[] =
     "CUT off" "\0"
     "CUT all" "\0"
     "SERIAL NUMBER" "\0"
-    "TX locked: no CW keying path in this firmware yet" "\0"
+    "TX refused: a message still going out, or KEY SPEED outside 5..40 WPM" "\0"
+    "M%d: sending at %d WPM" "\0"
     "LOAD" "\0"
     "No heap for KEYER.TXT: close other pages" "\0"
     "KEYER.TXT: %d memories read, %d lines skipped" "\0"
@@ -1665,8 +1666,8 @@ const uint16_t lang_en_at[STR_N] = {
     13847, 29398, 29421, 29438, 29447, 29464, 29499, 29522, 29567, 29595, 29642, 29657,
     29686, 29739, 29792, 29849, 29892, 29952, 29997, 30051, 30091, 30134, 30181, 30204,
     30223, 30263, 30278, 30307, 30307, 30310, 30345, 30399, 30426, 30458, 30466, 4124,
-    21112, 30474, 29952, 30488, 13115, 30538, 5459, 30543, 30584, 30630, 30646, 30696,
-    30731, 30765, 30765, 30771,
+    21112, 30474, 29952, 30488, 30558, 13115, 30581, 5459, 30586, 30627, 30673, 30689,
+    30739, 30774, 30808, 30808, 30814,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -1896,6 +1897,6 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xc7e03855, 0x233a87bb, 0x7bdbdb71, 0x44e1d9b6, 0xe007382a, 0x4e1d9dcf, 0x69265b82, 0xc024ef98,
     0xfce903d1, 0x968ae4e2, 0x67ff2150, 0xe3f77236, 0x548f6458, 0x88576c5b, 0x0acfe589, 0x92dedbd7,
     0x755668e5, 0x91a0a956, 0xbf2d1768, 0xe4d7536f, 0xdaf9b5db, 0xb56688e4, 0x366d5e58, 0x0ed86b61,
-    0xdfecbd81, 0x7f740076, 0x8a87f14e, 0xee760556, 0x1fe1d334, 0x7d194455, 0x1f85ca2e, 0x8435214c,
-    0xffc626c3, 0x8955b04e, 0x88ad421d, 0x927b66b6, 0x41c87d11, 0x511a0aff, 0x084b17dc,
+    0xdfecbd81, 0x7f740076, 0x8a87f14e, 0xc64b375a, 0xee760556, 0x1fe1d334, 0x7d194455, 0x1f85ca2e,
+    0x8435214c, 0xffc626c3, 0x8955b04e, 0x88ad421d, 0x927b66b6, 0x41c87d11, 0x511a0aff, 0x084b17dc,
 };

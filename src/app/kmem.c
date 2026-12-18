@@ -1,6 +1,7 @@
 /* CW keyer memories: see kmem.h */
 #include "kmem.h"
 #include "lib.h"
+#include "cw_key.h"
 #include "tx_guard.h"
 
 int kmem_parse(const char *text, int n, int *bad)
@@ -69,7 +70,7 @@ int kmem_text(int i, const struct sbx_kmem_ctx *c, int cut, char *out, int cap)
     return sbx_kmem_expand(i, c, cut, out, cap);
 }
 
-int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, char *out, int cap)
+int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, int wpm, int mode, char *out, int cap)
 {
     int n = kmem_text(i, c, cut, out, cap);
 
@@ -77,8 +78,7 @@ int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, char *out, int cap)
         return n;                       /* never half a message */
     if (!tx_guard_enabled())
         return TXG_TX_OFF;              /* the master switch first */
-    /* no CW keying path in this firmware yet (kmem.h): refused, and the
-       screen's note says so. Once there is one: radio_tx_ask(seconds,
-       TXG_SRC_CW) here, and nothing else. */
-    return tx_guard_feature("CW keyer");
+    /* CW's one way out (drivers/cw_key.h): Transmit OFF refused there
+       too, then radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW) only */
+    return cw_key_send(out, wpm, mode);
 }

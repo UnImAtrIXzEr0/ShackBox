@@ -10,6 +10,7 @@
 #include "menu_ui.h"
 #include "page_mem.h"
 #include "popup.h"
+#include "radio.h"
 #include "settings.h"
 #include "theme.h"
 #include "tx_guard.h"
@@ -156,7 +157,7 @@ static void on_cut(lv_event_t *e)
     d.dirty = 1;
 }
 
-/* SEND: kmem_send only (kmem.h); today always refused, the note says why */
+/* SEND: kmem_send only (kmem.h), at KEY SPEED in the radio's mode; the note says what came of it */
 static void on_send(lv_event_t *e)
 {
     static struct settings s;
@@ -166,9 +167,11 @@ static void on_send(lv_event_t *e)
 
     (void)e;
     ctx(&c, &s);
-    r = kmem_send(d.sel, &c, d.cut, t, sizeof t);
+    r = kmem_send(d.sel, &c, d.cut, s.key_wpm, radio.mode, t, sizeof t);
     if (r < 0)
         format(line, sizeof line, "M%d: %s", d.sel + 1, why_text(r));
+    else if (r == TXG_OK)
+        format(line, sizeof line, tr(STR_KMEM_SENDING), d.sel + 1, s.key_wpm);
     else if (r == TXG_TX_OFF)
         format(line, sizeof line, "%s", tr(STR_KMEM_TX_OFF));
     else if (r == TXG_LOCKED)

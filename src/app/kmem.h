@@ -4,17 +4,13 @@
  * {RST} {NR} {EXCH} {NAME} {CLASS} {SECT} {GRID}, cut numbers) kept in
  * \SHACKBOX\CONFIG\KEYER.TXT, and the one way to send one.
  *
- * Sending: kmem_send() is the only call that asks for a memory to go out,
- * and it asks tx_guard: Transmit OFF refuses first (TXG_TX_OFF). With
- * Transmit ON it is refused too, TXG_LOCKED (tx_guard_feature), because
- * this firmware has no CW keying path yet: the transmitter keys a steady
- * carrier in CW for as long as it is on (src/dsp/tx.c), and nothing turns
- * that carrier on and off per element (the KEY jack's driver, or a DSP
- * gate, is bench work still to do). When that path exists, kmem_send()
- * asks for the transmission by radio_tx_ask(seconds, TXG_SRC_CW) only, so
- * the switch, the power ceiling, the SWR trip, the time-out timer, CW's
- * key-down limit and the automatic-transmit watchdog all hold
- * (tools/test_tx_paths.py checks it keys nothing else).
+ * Sending: kmem_send() is the only call that asks for a memory to go out.
+ * Transmit OFF refuses first (TXG_TX_OFF); then the message goes to CW's
+ * one way out, cw_key_send() (drivers/cw_key.h: CW keyed per element),
+ * which asks for the transmission by radio_tx_ask(CW_KEY_ASK_S,
+ * TXG_SRC_CW) only, so the switch, the power ceiling, the SWR trip, the
+ * time-out timer, CW's key-down limit and the automatic-transmit
+ * watchdog all hold (tools/test_tx_paths.py checks it keys nothing else).
  *
  * The file's text: one memory a line, "1=CQ TEST {MYCALL} TEST" (1..8),
  * '#' comments and blank lines skipped; a memory not in the file keeps
@@ -40,10 +36,13 @@ int kmem_format(char *out, int cap);
 /* memory @i (0..7) filled in from @c, cut numbers @cut (SBX_KMEM_CUT_*)
  * into @out: its length, or the library's error (< 0) */
 int kmem_text(int i, const struct sbx_kmem_ctx *c, int cut, char *out, int cap);
-/* Send memory @i: filled in (as kmem_text) into @out, then tx_guard asked.
- * A negative answer is kmem_text's error (nothing asked); else the
- * tx_guard_why: TXG_TX_OFF with Transmit OFF, TXG_LOCKED otherwise until
- * a CW keying path exists (the screen's note says why). Never keys now. */
-int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, char *out, int cap);
+/* Send memory @i: filled in (as kmem_text) into @out, then sent at @wpm
+ * in @mode (the radio's now) by cw_key_send(). A negative answer is
+ * kmem_text's error (nothing asked); else the tx_guard_why: TXG_TX_OFF
+ * with Transmit OFF (checked first), TXG_NO_MODE outside CW and CW-R,
+ * TXG_LOCKED for a speed outside 5..40 WPM or a message still waiting or
+ * going out, TXG_OK when the transmission was asked for (tx_guard may
+ * still refuse it, and its note says why). */
+int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, int wpm, int mode, char *out, int cap);
 
 #endif

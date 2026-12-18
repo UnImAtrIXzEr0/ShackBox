@@ -5,7 +5,7 @@
  * words; the host tests run it (tests/test_cw_key.c).
  *
  * The one way CW text goes out: cw_key_send() (any task but the radio
- * task: a page, the keyer memories' kmem_send(); nothing calls it yet). It asks
+ * task: the keyer memories' kmem_send(), its only caller). It asks
  * tx_guard first (Transmit OFF refuses, TXG_TX_OFF, before anything is
  * queued), then loads the text into the idle keyer for the radio task
  * and asks for the transmission by radio_tx_ask(CW_KEY_ASK_S,

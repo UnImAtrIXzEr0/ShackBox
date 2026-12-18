@@ -2,7 +2,8 @@
 
 Eight CW messages, M1..M8, with contest fields filled in from the
 contact, for a contest or Field Day run. PC-tested only: nothing here has
-run on a radio yet, and **nothing here transmits yet** (see Transmit).
+run on a radio yet. SEND keys CW through the per-element keyer (docs/HF_TX.md),
+bench-checked only with Bruce, into a dummy load (see Transmit).
 
 ## The page
 
@@ -40,27 +41,34 @@ as skipped.
 
 ## Transmit
 
-This firmware has **no CW keying path yet**: in CW the transmitter puts
-out a steady carrier for as long as it is on (`src/dsp/tx.c`), and
-nothing turns it on and off per element (the KEY jack's driver or a DSP
-gate is bench work still to do). So SEND makes the message and asks
-tx_guard: with Transmit OFF the answer is Transmit OFF; with it ON, "TX
-locked" (`tx_guard_feature`). It never keys.
+SEND makes the message and hands it to CW's one way out,
+`cw_key_send()` (`src/drivers/cw_key.c`, docs/HF_TX.md: CW keyed per
+element through the SHARC), at SET's KEY SPEED in the radio's mode.
+Transmit OFF refuses first (in `kmem_send()`, and again in
+`cw_key_send()`); outside CW and CW-R it is "no transmit in this mode";
+a KEY SPEED outside 5..40 WPM, or a message still going out, is refused
+("TX refused"). Otherwise the transmission is asked for by
+`radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW)` and nothing else, so the
+Transmit switch, the band plan, the Max TX Power ceiling, the SWR trip,
+the time-out timer, CW's key-down limit and the automatic-transmit
+watchdog all hold; the note says "M1: sending at 20 WPM", or tx_guard's
+own note says why it refused.
 
 `kmem_send()` (`src/app/kmem.c`) is the only way a memory can go out.
-When the keying path exists it will ask by `radio_tx_ask(seconds,
-TXG_SRC_CW)` and nothing else, so the Transmit switch, the Max TX Power
-ceiling, the SWR trip, the time-out timer, CW's key-down limit and the
-automatic-transmit watchdog all hold. `tools/test_tx_paths.py` checks
-it: the keyer's files name no transmit entry point outside
-`kmem_send()`, Transmit OFF refuses there first, only `TXG_SRC_CW` may be
-asked, and nothing else calls `kmem_send()`. `tests/test_kmem.c` checks
-the file's lines and that SEND is refused with Transmit OFF and ON.
+`tools/test_tx_paths.py` checks it: the keyer's files name no transmit
+entry point outside `kmem_send()`, Transmit OFF refuses there first,
+its one way out is `cw_key_send()` (which checks Transmit first and asks
+only `radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW)`), only `kmem_send()` calls
+`cw_key_send()`, and nothing else calls `kmem_send()`.
+`tests/test_kmem.c` runs it with `cw_key.c` itself: Transmit OFF asks
+nothing and queues nothing; outside CW nothing is asked; in CW the text
+is queued and exactly one `radio_tx_ask(30, TXG_SRC_CW)` is made; a
+second SEND while the first waits, or a speed out of range, asks nothing.
 
 ## Not done
 
-- The CW keying path itself (element timing to the transmitter), and
-  with it SEND: a radio change, to be built and bench-checked first.
+- The bench check of SEND on the air (docs/HF_TX.md's CW list), with
+  Bruce, into a dummy load at 1% power.
 - Editing a memory on the radio (the on-screen keyboard has no braces
   and takes 16 characters): edit KEYER.TXT on a PC.
 - EXCH, NAME, CLASS, SECT on the page; NR counting up after a QSO (with

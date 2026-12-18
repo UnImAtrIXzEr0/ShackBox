@@ -1809,6 +1809,7 @@ enum str_id {
     STR_KMEM_TYPE_NR,
     STR_KMEM_TX_OFF,
     STR_KMEM_LOCKED,
+    STR_KMEM_SENDING,
     STR_KMEM_SEND,
     STR_KMEM_LOAD,
     STR_KMEM_SAVE,
@@ -3628,7 +3629,8 @@ enum str_id {
 #define STR_KMEM_TYPE_CALL_EN "THEIR CALL"
 #define STR_KMEM_TYPE_NR_EN "SERIAL NUMBER"
 #define STR_KMEM_TX_OFF_EN "TX: Transmit OFF (SET > Function > Transmit)"
-#define STR_KMEM_LOCKED_EN "TX locked: no CW keying path in this firmware yet"
+#define STR_KMEM_LOCKED_EN "TX refused: a message still going out, or KEY SPEED outside 5..40 WPM"
+#define STR_KMEM_SENDING_EN "M%d: sending at %d WPM"
 #define STR_KMEM_SEND_EN "SEND"
 #define STR_KMEM_LOAD_EN "LOAD"
 #define STR_KMEM_SAVE_EN "SAVE"
@@ -5449,6 +5451,7 @@ static const char *const lang_key_names[STR_N] = {
     "KMEM_TYPE_NR",
     "KMEM_TX_OFF",
     "KMEM_LOCKED",
+    "KMEM_SENDING",
     "KMEM_SEND",
     "KMEM_LOAD",
     "KMEM_SAVE",

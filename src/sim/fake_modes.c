@@ -1744,3 +1744,30 @@ int sbx_webptt_logged_in(void)
 {
     return 0;
 }
+
+/* ---- the CW keyer (shackbox_cw.h): the keyer memories' SEND goes to
+ * drivers/cw_key.c; the simulator has no transmitter, so the keyer takes
+ * the text and keys nothing */
+void sbx_cw_set_speed(int wpm, int char_wpm, int weight)
+{
+    (void)wpm, (void)char_wpm, (void)weight;
+}
+
+int sbx_cw_send(const char *text)
+{
+    return text ? (int)strlen(text) : -1;
+}
+
+void sbx_cw_abort(void)
+{
+}
+
+int sbx_cw_tick(void)
+{
+    return 0;
+}
+
+int sbx_cw_ptt(void)
+{
+    return 0;
+}
