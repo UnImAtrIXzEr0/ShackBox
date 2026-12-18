@@ -33,6 +33,7 @@
 #include "call_rx.h"
 #include "codec_info.h"
 #include "tx_guard.h"
+#include "ssb_rx.h"
 
 static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
@@ -891,7 +892,7 @@ int radio_func_ok(int func, int mode)
     case RADIO_FUNC_NOTCH:  return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_AM ||
                                    mode == RADIO_FM;
     case RADIO_FUNC_AGC:    return mode != RADIO_FM && mode != RADIO_WFM;
-    case RADIO_FUNC_FILTER: return mode != RADIO_WFM;
+    case RADIO_FUNC_FILTER: return mode != RADIO_WFM && !ssb_rx_active(mode, dsp_from_sd);
     default:                return 0;
     }
 }
@@ -943,6 +944,8 @@ volatile int radio_ssb_tbw = PASSBAND_TBW_MID;
 
 int radio_pbt_ok(int mode)
 {
+    if (ssb_rx_active(mode, dsp_from_sd))
+        return 0;                       /* DSB, ISB: fixed passbands (ssb_rx.h) */
     return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_CW || mode == RADIO_CWR ||
            mode == RADIO_RTTY;
 }
@@ -997,6 +1000,13 @@ static void filter_words(int mode, int f)
     }
     if (radio_pbt_ok(mode))
         w = passband_shift_word(w, radio_pbt[mode]);
+    if (ssb_rx_active(mode, dsp_from_sd)) {
+        /* DSB or ISB chosen (QUICK MENU): their passband and our SHARC
+           program's mode code for them in place of the sideband's
+           (ssb_rx.h; receive only: tx_guard refuses, TXG_RX_ONLY) */
+        w = ssb_rx_passband_word(mode, dsp_from_sd);
+        code = ssb_rx_code_word(mode, dsp_from_sd, code);
+    }
     if (dsp_from_sd)
         cmd(passband_shape_word(radio_shape_of(mode)));
     cmd(w);
@@ -2557,6 +2567,10 @@ static int tx_poll(void)
         LOGW("TX cut: %s", tx_guard_why_text(TXG_TX_OFF));
         tx_cut = 1;
     }
+    if (tx_guard_rx_only_mode(radio.mode) && !tx_cut) {    /* DSB or ISB chosen meanwhile */
+        LOGW("TX cut: %s", tx_guard_why_text(TXG_RX_ONLY));
+        tx_cut = 1;
+    }
     if (tx_guard_latched() == TXG_FAULT && !tx_cut) {
         LOGW("TX cut: forced off by the watchdog (no radio task heartbeat); latched: \"tx clear\"");
         tx_cut = 1;
@@ -2721,7 +2735,8 @@ void radio_poll(void)
         int mode = radio.mode, f = filter_of(mode);
 
         radio_want_passband = 0;
-        if (radio.rx && (radio_pbt_ok(mode) || mode == RADIO_AM) && f >= 0) {
+        if (radio.rx && (radio_pbt_ok(mode) || mode == RADIO_AM || mode == RADIO_LSB ||
+                         mode == RADIO_USB) && f >= 0) {
             cmd(0x01845E51);            /* muted while the DSP changes, as radio_filter() */
             filter_words(mode, f);
             cmd(audio_word(radio.squelch_open));
