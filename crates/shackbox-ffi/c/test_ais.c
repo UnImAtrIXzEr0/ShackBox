@@ -1,6 +1,7 @@
 /* Host check of the AIS C interface the way the ShackBox firmware would
  * call it: a published type 1 sentence's payload is turned into an air
- * burst here (bytes bit-reversed for HDLC order, CRC-16, stuffing,
+ * burst here (message bytes sent least significant bit first, as M.1371
+ * Annex 2 A2-3.3.7 says, CRC-16, stuffing,
  * 24-bit training sequence, flags, NRZI, Gaussian-filtered FM at 2.4 kHz
  * deviation, a 400 Hz frequency error, 5 units a Hz, 48 kHz), pushed in
  * 480-sample blocks, and read back as fields and as the same sentence.
@@ -29,14 +30,6 @@ static uint16_t crc_x25(const uint8_t *d, int n)
     return (uint16_t)~c;
 }
 
-static uint8_t rev(uint8_t b)
-{
-    uint8_t r = 0;
-    for (int k = 0; k < 8; k++)
-        r = (uint8_t)((r << 1) | ((b >> k) & 1));
-    return r;
-}
-
 int main(void)
 {
     if (sbx_ais_init(16000) != -1) return 1;
@@ -53,7 +46,7 @@ int main(void)
     }
     int n = nb / 8;
     uint8_t air[40];
-    for (int i = 0; i < n; i++) air[i] = rev(msg[i]);
+    for (int i = 0; i < n; i++) air[i] = msg[i]; /* each sent LSB first below */
     uint16_t fcs = crc_x25(air, n);
     air[n] = (uint8_t)fcs;
     air[n + 1] = (uint8_t)(fcs >> 8);
