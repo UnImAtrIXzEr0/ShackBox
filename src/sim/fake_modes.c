@@ -42,6 +42,9 @@
 #include "shackbox_wsprrx.h"
 #include "shackbox_rptdir.h"
 #include "shackbox_voicemem.h"
+#include "shackbox_dstar.h"
+#include "shackbox_kmem.h"
+#include "shackbox_webptt.h"
 #include "dig_rx.h"
 #include "psk_gen.h"
 #include "sim.h"
@@ -1546,5 +1549,198 @@ int sbx_vm_slot_first_free(void)
 uint32_t sbx_vm_slot_ms(int slot)
 {
     (void)slot;
+    return 0;
+}
+
+/* ---- D-STAR DR routes (shackbox_dstar.h): the simulator's stand-in
+ * builds the three fields the plain way (8 characters, spaces) and a
+ * header of zeros; the library's own rules are host-tested there */
+static void dstar_field(char out[9], const char *a, int module)
+{
+    int n = 0;
+
+    while (a && a[n] && n < 8)
+        n++;
+    memset(out, ' ', 8);
+    memcpy(out, a ? a : "", (size_t)n);
+    if (module)
+        out[7] = (char)module;
+    out[8] = 0;
+}
+
+int sbx_dstar_route(int kind, const char *rpt, int module, const char *arg, int arg_module,
+                    char ur[9], char rpt1[9], char rpt2[9])
+{
+    char t[9];
+
+    if (kind == SBX_DSTAR_SIMPLEX) {
+        dstar_field(ur, "CQCQCQ", 0);
+        dstar_field(rpt1, "DIRECT", 0);
+        dstar_field(rpt2, "DIRECT", 0);
+        return 1;
+    }
+    if (!rpt || !rpt[0] || !module)
+        return 0;
+    dstar_field(rpt1, rpt, module);
+    dstar_field(rpt2, rpt, 'G');
+    switch (kind) {
+    case SBX_DSTAR_LOCAL:
+        dstar_field(ur, "CQCQCQ", 0);
+        return 1;
+    case SBX_DSTAR_GATEWAY:
+        if (!arg || !arg[0] || !arg_module)
+            return 0;
+        snprintf(t, sizeof t, "/%.6s", arg);
+        dstar_field(ur, t, arg_module);
+        return 1;
+    case SBX_DSTAR_CALLSIGN:
+        if (!arg || !arg[0])
+            return 0;
+        dstar_field(ur, arg, 0);
+        return 1;
+    case SBX_DSTAR_LINK:
+        if (!arg || !arg[0] || !arg_module)
+            return 0;
+        dstar_field(ur, arg, 'L');
+        ur[6] = (char)arg_module;
+        return 1;
+    case SBX_DSTAR_COMMAND:
+        if (!arg_module)
+            return 0;
+        dstar_field(ur, "", arg_module);
+        return 1;
+    }
+    return 0;
+}
+
+int sbx_dstar_header(const char *my, const char *suffix, const char *ur, const char *rpt1,
+                     const char *rpt2, uint8_t out[41])
+{
+    (void)my, (void)suffix, (void)ur, (void)rpt1, (void)rpt2;
+    memset(out, 0, 41);
+    return 1;
+}
+
+/* ---- the CW keyer's memories (shackbox_kmem.h): eight texts kept here,
+ * the fields filled in by name; no cut numbers */
+static char km[8][65];
+
+void sbx_kmem_defaults(void)
+{
+    static const char *const d[8] = { "CQ TEST {MYCALL} TEST", "{CALL} {RST} {NR}", "TU {MYCALL}", "AGN?",
+                                      "QRZ?", "{MYCALL}", "NR?", "73" };
+
+    for (int i = 0; i < 8; i++)
+        snprintf(km[i], sizeof km[i], "%s", d[i]);
+}
+
+int sbx_kmem_set(int i, const char *text)
+{
+    if (i < 0 || i >= 8 || !text || strlen(text) > 64)
+        return -5;
+    snprintf(km[i], sizeof km[i], "%s", text);
+    return 0;
+}
+
+int sbx_kmem_get(int i, char *out, int cap)
+{
+    int n;
+
+    if (i < 0 || i >= 8 || !out || cap <= 0)
+        return -5;
+    n = snprintf(out, (size_t)cap, "%s", km[i]);
+    return n < cap ? n : -5;
+}
+
+int sbx_kmem_expand(int i, const struct sbx_kmem_ctx *c, int cut, char *out, int cap)
+{
+    static char nr[12];
+    const char *p;
+    int n = 0;
+
+    (void)cut;
+    if (i < 0 || i >= 8 || !c || !out || cap <= 0)
+        return -5;
+    snprintf(nr, sizeof nr, "%03lu", (unsigned long)c->serial);
+    for (p = km[i]; *p; ) {
+        const char *v = 0;
+        int k = 1;
+
+        if (*p == '{') {
+            static const char *const names[] = { "MYCALL", "CALL", "RST", "NR", "EXCH", "NAME", "CLASS", "SECT", "GRID" };
+            const char *vals[] = { c->mycall, c->call, c->rst, nr, c->exch, c->name, c->class_, c->section, c->grid };
+            const char *e = strchr(p, '}');
+            int f;
+
+            if (!e)
+                return -2;
+            for (f = 0; f < 9; f++)
+                if ((size_t)(e - p - 1) == strlen(names[f]) && !memcmp(p + 1, names[f], strlen(names[f])))
+                    break;
+            if (f == 9)
+                return -1;
+            v = vals[f];
+            if (!v || !v[0])
+                return -3;
+            k = (int)(e - p + 1);
+        }
+        if (v) {
+            int m = (int)strlen(v);
+
+            if (n + m >= cap)
+                return -5;
+            memcpy(out + n, v, (size_t)m);
+            n += m;
+        } else {
+            if (n + 1 >= cap)
+                return -5;
+            out[n++] = *p;
+        }
+        p += k;
+    }
+    out[n] = 0;
+    return n;
+}
+
+/* ---- the web page's PTT gate (shackbox_webptt.h): the simulator has no
+ * web page, so the gate is never keyed: no key from a password, every
+ * login and command refused, never a PTT */
+void sbx_webptt_init(const uint8_t *key32_or_null, uint32_t heartbeat_ms, uint32_t max_key_ms, uint32_t lockout_ms)
+{
+    (void)key32_or_null, (void)heartbeat_ms, (void)max_key_ms, (void)lockout_ms;
+}
+
+int sbx_webptt_key_from_password(const uint8_t *salt16, const char *password, uint8_t *key32_out)
+{
+    (void)salt16, (void)password, (void)key32_out;
+    return -1;
+}
+
+int sbx_webptt_challenge(uint32_t now_ms, const uint8_t *random16, uint8_t *challenge16_out)
+{
+    (void)now_ms, (void)random16, (void)challenge16_out;
+    return -1;
+}
+
+int sbx_webptt_login(uint32_t now_ms, const uint8_t *response32)
+{
+    (void)now_ms, (void)response32;
+    return -1;
+}
+
+int sbx_webptt_command(uint32_t now_ms, uint32_t counter, int op, const uint8_t *mac16)
+{
+    (void)now_ms, (void)counter, (void)op, (void)mac16;
+    return -1;
+}
+
+int sbx_webptt_ptt(uint32_t now_ms)
+{
+    (void)now_ms;
+    return 0;
+}
+
+int sbx_webptt_logged_in(void)
+{
     return 0;
 }
