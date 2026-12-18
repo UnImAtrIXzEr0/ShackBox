@@ -785,6 +785,17 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   nightly UI test walking every settings page. Old settings files must
   still load (new bytes default safely; transmit stays OFF). Add it to the
   site's workbench as In progress.
+- Transmit audio EQ presets, with a tribute to Bob Heil, K9EID (added
+  2026-12-18, Bruce's request): SSB/AM/FM mic EQ presets (e.g. "DX punch":
+  cut below ~300 Hz, lift the 1.5-3 kHz presence range; "Ragchew": fuller
+  lows), plus a user preset, in the TX EQ settings. Bruce calls it "Heil
+  mode": Heil is a company trademark, so the on-screen name stays neutral
+  (e.g. "Presence") unless Heil Sound gives permission; a short credit to
+  Bob Heil's work in the docs is fine. Curves are our own, not copied from
+  any product. Transmit audio only takes effect inside the existing transmit
+  path (switch, 1% cap, SWR trip, watchdog); check on the bench with the SDR
+  that the EQ does not widen the signal or splatter. Matching receive EQ
+  presets too.
 - One-tap activity presets (added 2026-12-18, Bruce's request): a preset
   such as "POTA 20 m CW", "FT8 40 m", "Winlink", "2 m APRS" or "local
   repeater" sets the frequency, mode, filter and that mode's settings at
