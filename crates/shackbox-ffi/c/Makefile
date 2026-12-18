@@ -191,20 +191,23 @@ test_tz: test_tz.c ../include/shackbox_tz.h $(LIB)
 test_webptt: test_webptt.c ../include/shackbox_webptt.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_webptt.c $(LIB) -lm -lpthread -ldl -o $@
+test_civ: test_civ.c ../include/shackbox_civ.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_civ.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_dpmr: test_dpmr.c ../include/shackbox_dpmr.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_dpmr.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_nmea: test_nmea.c ../include/shackbox_nmea.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_nmea.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_ais: test_ais.c ../include/shackbox_ais.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_ais.c $(LIB) -lm -lpthread -ldl -o $@
 
 clean:
-	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_ascope test_track test_fdnet test_kmem test_pocsag test_tz test_webptt
-test_civ: test_civ.c ../include/shackbox_civ.h $(LIB)
-		test_civ.c $(LIB) -lm -lpthread -ldl -o $@
-	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_civ
-test_dpmr: test_dpmr.c ../include/shackbox_dpmr.h $(LIB)
-		test_dpmr.c $(LIB) -lm -lpthread -ldl -o $@
-	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_dpmr
-test_nmea: test_nmea.c ../include/shackbox_nmea.h $(LIB)
-		test_nmea.c $(LIB) -lm -lpthread -ldl -o $@
-	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_nmea
-test_ais: test_ais.c ../include/shackbox_ais.h $(LIB)
-		test_ais.c $(LIB) -lm -lpthread -ldl -o $@
-	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_g3ruh test_ais
+	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_ascope test_track test_fdnet test_kmem test_pocsag test_tz test_webptt test_civ test_dpmr test_nmea test_ais
 
 .PHONY: test clean $(LIB)
