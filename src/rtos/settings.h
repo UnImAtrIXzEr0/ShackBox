@@ -222,8 +222,14 @@ struct settings {
     uint16_t scan_group_sig;
     uint8_t scan_groups_off;
     uint8_t scan_lock[25];
-    /* bytes 382..383: padding, named so files saved from now hold 0 there */
-    uint8_t pad382[2];
+    /* SET > Function > Emergency Key (app/emg.h EMG_KEY_*): CALL pressed
+     * quickly 5 (1) or 4 (2) times opens MENU > DIGITAL > EMERGENCY's
+     * confirm screen; anything else OFF, the default. Byte 382 was named
+     * padding, saved as 0; files before it (382 bytes or shorter) read 0:
+     * OFF */
+    uint8_t emg_key;
+    /* byte 383: padding, named so files saved from now hold 0 there */
+    uint8_t pad383;
     /* SET > Function > CI-V USB (app/civ_usb.h, docs/CIV.md): 1 ON, the
      * CI-V port next to the console on the USB cable; anything else OFF,
      * the default. Every file before it is 384 bytes or shorter, so the

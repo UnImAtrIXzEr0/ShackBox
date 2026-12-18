@@ -80,6 +80,7 @@
 #include "layout.h"
 #include "level_box.h"
 #include "meter.h"
+#include "emg_ui.h"
 #include "menu_ui.h"
 #include "mode_popup.h"
 #include "span_popup.h"
@@ -2197,6 +2198,10 @@ int radio_ui_input(const struct input_event *e)
 
     if (!radio_ui_shown())
         return 0;
+    /* SET > Function > Emergency Key: its key's presses go to the quick
+     * press detector, on every page (emg_ui.h); OFF, the key as ever */
+    if (emg_ui_key(e))
+        return 1;
     /* EXIT stops a replay playing first, wherever it is pressed */
     if (e->type == INPUT_KEY && e->id == KEY_EXIT && e->value && replay_playing()) {
         replay_stop();

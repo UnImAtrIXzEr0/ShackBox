@@ -91,6 +91,7 @@ enum str_id {
     STR_MENU_FOX,
     STR_MENU_ACARS,
     STR_MENU_CONTEST,
+    STR_MENU_EMERGENCY,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -137,6 +138,8 @@ enum str_id {
     STR_MENU_CI_V_USB,
     STR_MENU_CI_V_ADDRESS,
     STR_MENU_USB_AUDIO,
+    STR_MENU_EMERGENCY_KEY,
+    STR_MENU_EMERGENCY_CALL_X,
     STR_MENU_SOFT,
     STR_MENU_SHARP,
     STR_MENU_FPGA,
@@ -259,6 +262,8 @@ enum str_id {
     STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES,
     STR_NAV_DIGI_CONTEST,
     STR_NAV_DIGI_CONTEST_FIELD_DAY_LOG,
+    STR_NAV_DIGI_EMERGENCY,
+    STR_NAV_DIGI_EMERGENCY_GO_KIT,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -1542,6 +1547,68 @@ enum str_id {
     STR_CONTEST_EXPORT_FAILED,
     STR_CONTEST_EXPORTED,
     STR_CONTEST_WAITING,
+    STR_EMG_E_NO_HEADER,
+    STR_EMG_E_BAD_HEADER,
+    STR_EMG_E_LINE_TOO_LONG,
+    STR_EMG_E_FIELD_COUNT,
+    STR_EMG_E_QUOTE,
+    STR_EMG_E_NOT_PRINTABLE,
+    STR_EMG_E_BAD_NAME,
+    STR_EMG_E_DUPLICATE_NAME,
+    STR_EMG_E_BAD_FREQUENCY,
+    STR_EMG_E_BAD_MODE,
+    STR_EMG_E_BAD_TONE,
+    STR_EMG_E_TONE_NOT_ALLOWED,
+    STR_EMG_E_BAD_OFFSET,
+    STR_EMG_E_OFFSET_NOT_ALLOWED,
+    STR_EMG_E_BAD_SCHEDULE,
+    STR_EMG_E_TOO_MANY_NETS,
+    STR_EMG_E_TOO_BIG,
+    STR_EMG_E_NO_FILE,
+    STR_EMG_E_NO_CARD,
+    STR_EMG_E_CARD,
+    STR_EMG_E_OTHER,
+    STR_EMG_ERR_LINE_FIELD,
+    STR_EMG_ERR_LINE,
+    STR_EMG_ERR_FILE,
+    STR_EMG_BATT_NO_TABLE,
+    STR_EMG_BATT_CHARGING,
+    STR_EMG_BATT_AT_LEAST,
+    STR_EMG_BATT_ABOUT,
+    STR_EMG_BATT_LEARNING,
+    STR_EMG_KIND_CHECK_IN,
+    STR_EMG_KIND_CHECK_OUT,
+    STR_EMG_KIND_ROUTINE,
+    STR_EMG_KIND_WELFARE,
+    STR_EMG_KIND_PRIORITY,
+    STR_EMG_KIND_EMERGENCY,
+    STR_EMG_KIND_NOTE,
+    STR_EMG_ASK_TITLE,
+    STR_EMG_ASK_BODY,
+    STR_EMG_ASK_SECS,
+    STR_EMG_CANCEL,
+    STR_EMG_CONFIRM,
+    STR_EMG_CANNOT_TUNE,
+    STR_EMG_NO_TIME,
+    STR_EMG_BAD_CALL,
+    STR_EMG_NOT_LOGGED,
+    STR_EMG_NOT_ON_CARD,
+    STR_EMG_ENTRY_CALL,
+    STR_EMG_ENTRY_NOTE,
+    STR_EMG_NOTE,
+    STR_EMG_TUNE,
+    STR_EMG_LOG,
+    STR_EMG_KIND,
+    STR_EMG_NO_NETS,
+    STR_EMG_SCHEDULE,
+    STR_EMG_BATT_LINE,
+    STR_EMG_BATT_NONE,
+    STR_EMG_NO_CLOCK,
+    STR_EMG_CLOCK_HELD,
+    STR_EMG_CLOCK_GPS,
+    STR_EMG_STATUS,
+    STR_EMG_LOG_LINE,
+    STR_EMG_CARD_TROUBLE,
     STR_N
 };
 
@@ -1632,6 +1699,7 @@ enum str_id {
 #define STR_MENU_FOX_EN "FOX"
 #define STR_MENU_ACARS_EN "ACARS"
 #define STR_MENU_CONTEST_EN "CONTEST"
+#define STR_MENU_EMERGENCY_EN "EMERGENCY"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -1678,6 +1746,8 @@ enum str_id {
 #define STR_MENU_CI_V_USB_EN "CI-V USB"
 #define STR_MENU_CI_V_ADDRESS_EN "CI-V Address"
 #define STR_MENU_USB_AUDIO_EN "USB Audio"
+#define STR_MENU_EMERGENCY_KEY_EN "Emergency Key"
+#define STR_MENU_EMERGENCY_CALL_X_EN "CALL x%d"
 #define STR_MENU_SOFT_EN "SOFT"
 #define STR_MENU_SHARP_EN "SHARP"
 #define STR_MENU_FPGA_EN "FPGA"
@@ -1800,6 +1870,8 @@ enum str_id {
 #define STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES_EN "airband aircraft messages; RX only"
 #define STR_NAV_DIGI_CONTEST_EN "CONTEST"
 #define STR_NAV_DIGI_CONTEST_FIELD_DAY_LOG_EN "Field Day and contest log; no TX"
+#define STR_NAV_DIGI_EMERGENCY_EN "EMERGENCY"
+#define STR_NAV_DIGI_EMERGENCY_GO_KIT_EN "ARES go-kit: nets, log; RX only"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -3083,6 +3155,68 @@ enum str_id {
 #define STR_CONTEST_EXPORT_FAILED_EN "Not written: %s"
 #define STR_CONTEST_EXPORTED_EN "Written to %s: %s, %s"
 #define STR_CONTEST_WAITING_EN "%d waiting for the card (card error)"
+#define STR_EMG_E_NO_HEADER_EN "no header line"
+#define STR_EMG_E_BAD_HEADER_EN "the header is not name,freq_hz,mode,tone,offset_hz,schedule"
+#define STR_EMG_E_LINE_TOO_LONG_EN "line too long (160 at most)"
+#define STR_EMG_E_FIELD_COUNT_EN "not 6 fields"
+#define STR_EMG_E_QUOTE_EN "a double quote (no quoting)"
+#define STR_EMG_E_NOT_PRINTABLE_EN "a character that is not plain ASCII"
+#define STR_EMG_E_BAD_NAME_EN "bad name (1 to 16 characters)"
+#define STR_EMG_E_DUPLICATE_NAME_EN "the name is there already"
+#define STR_EMG_E_BAD_FREQUENCY_EN "bad frequency (whole Hz)"
+#define STR_EMG_E_BAD_MODE_EN "bad mode"
+#define STR_EMG_E_BAD_TONE_EN "bad tone (60.0 to 260.0)"
+#define STR_EMG_E_TONE_NOT_ALLOWED_EN "a tone only with FM or NFM"
+#define STR_EMG_E_BAD_OFFSET_EN "bad offset (signed whole Hz)"
+#define STR_EMG_E_OFFSET_NOT_ALLOWED_EN "no offset with AM, SSB, CW or RTTY"
+#define STR_EMG_E_BAD_SCHEDULE_EN "schedule too long (32 at most)"
+#define STR_EMG_E_TOO_MANY_NETS_EN "more than 32 nets"
+#define STR_EMG_E_TOO_BIG_EN "too big (8 KB at most)"
+#define STR_EMG_E_NO_FILE_EN "not on the card"
+#define STR_EMG_E_NO_CARD_EN "no SD card"
+#define STR_EMG_E_CARD_EN "card error"
+#define STR_EMG_E_OTHER_EN "not read"
+#define STR_EMG_ERR_LINE_FIELD_EN "%s line %u, field %u: %s"
+#define STR_EMG_ERR_LINE_EN "%s line %u: %s"
+#define STR_EMG_ERR_FILE_EN "%s: %s"
+#define STR_EMG_BATT_NO_TABLE_EN "Time left: no %s on the card"
+#define STR_EMG_BATT_CHARGING_EN "Charging"
+#define STR_EMG_BATT_AT_LEAST_EN "At least %u h %02u min left"
+#define STR_EMG_BATT_ABOUT_EN "About %u h %02u min left"
+#define STR_EMG_BATT_LEARNING_EN "Time left: measuring (15 min)"
+#define STR_EMG_KIND_CHECK_IN_EN "CHECK-IN"
+#define STR_EMG_KIND_CHECK_OUT_EN "CHECK-OUT"
+#define STR_EMG_KIND_ROUTINE_EN "ROUTINE"
+#define STR_EMG_KIND_WELFARE_EN "WELFARE"
+#define STR_EMG_KIND_PRIORITY_EN "PRIORITY"
+#define STR_EMG_KIND_EMERGENCY_EN "EMERGENCY"
+#define STR_EMG_KIND_NOTE_EN "NOTE"
+#define STR_EMG_ASK_TITLE_EN "EMERGENCY MODE?"
+#define STR_EMG_ASK_BODY_EN "Loads your nets from %s, dims the screen and starts the net log. Receive only: nothing transmits. EXIT puts it all back."
+#define STR_EMG_ASK_SECS_EN "Cancels by itself in %d s"
+#define STR_EMG_CANCEL_EN "CANCEL"
+#define STR_EMG_CONFIRM_EN "CONFIRM"
+#define STR_EMG_CANNOT_TUNE_EN "The radio cannot\nreceive that net"
+#define STR_EMG_NO_TIME_EN "No time yet:\nthe GPS has given none"
+#define STR_EMG_BAD_CALL_EN "Not a call sign:\nletters and digits"
+#define STR_EMG_NOT_LOGGED_EN "Not logged"
+#define STR_EMG_NOT_ON_CARD_EN "Logged, but not\nqueued for the card"
+#define STR_EMG_ENTRY_CALL_EN "STATION CALL"
+#define STR_EMG_ENTRY_NOTE_EN "NOTE (or none)"
+#define STR_EMG_NOTE_EN "Receive only. MULTI picks a net, its push tunes. EXIT puts all back."
+#define STR_EMG_TUNE_EN "TUNE"
+#define STR_EMG_LOG_EN "LOG"
+#define STR_EMG_KIND_EN "KIND"
+#define STR_EMG_NO_NETS_EN "No nets in the list"
+#define STR_EMG_SCHEDULE_EN "Schedule: %s"
+#define STR_EMG_BATT_LINE_EN "Battery %d.%02d V, %d.%02d A out"
+#define STR_EMG_BATT_NONE_EN "Battery: no reading"
+#define STR_EMG_NO_CLOCK_EN "no time"
+#define STR_EMG_CLOCK_HELD_EN "held"
+#define STR_EMG_CLOCK_GPS_EN "GPS"
+#define STR_EMG_STATUS_EN "%d nets  %lu.%03lu MHz  %s"
+#define STR_EMG_LOG_LINE_EN "Logged %d (card %u), last %s%s"
+#define STR_EMG_CARD_TROUBLE_EN "  card error"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -3173,6 +3307,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_FOX",
     "MENU_ACARS",
     "MENU_CONTEST",
+    "MENU_EMERGENCY",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -3219,6 +3354,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_CI_V_USB",
     "MENU_CI_V_ADDRESS",
     "MENU_USB_AUDIO",
+    "MENU_EMERGENCY_KEY",
+    "MENU_EMERGENCY_CALL_X",
     "MENU_SOFT",
     "MENU_SHARP",
     "MENU_FPGA",
@@ -3341,6 +3478,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_ACARS_AIRBAND_MESSAGES",
     "NAV_DIGI_CONTEST",
     "NAV_DIGI_CONTEST_FIELD_DAY_LOG",
+    "NAV_DIGI_EMERGENCY",
+    "NAV_DIGI_EMERGENCY_GO_KIT",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -4624,6 +4763,68 @@ static const char *const lang_key_names[STR_N] = {
     "CONTEST_EXPORT_FAILED",
     "CONTEST_EXPORTED",
     "CONTEST_WAITING",
+    "EMG_E_NO_HEADER",
+    "EMG_E_BAD_HEADER",
+    "EMG_E_LINE_TOO_LONG",
+    "EMG_E_FIELD_COUNT",
+    "EMG_E_QUOTE",
+    "EMG_E_NOT_PRINTABLE",
+    "EMG_E_BAD_NAME",
+    "EMG_E_DUPLICATE_NAME",
+    "EMG_E_BAD_FREQUENCY",
+    "EMG_E_BAD_MODE",
+    "EMG_E_BAD_TONE",
+    "EMG_E_TONE_NOT_ALLOWED",
+    "EMG_E_BAD_OFFSET",
+    "EMG_E_OFFSET_NOT_ALLOWED",
+    "EMG_E_BAD_SCHEDULE",
+    "EMG_E_TOO_MANY_NETS",
+    "EMG_E_TOO_BIG",
+    "EMG_E_NO_FILE",
+    "EMG_E_NO_CARD",
+    "EMG_E_CARD",
+    "EMG_E_OTHER",
+    "EMG_ERR_LINE_FIELD",
+    "EMG_ERR_LINE",
+    "EMG_ERR_FILE",
+    "EMG_BATT_NO_TABLE",
+    "EMG_BATT_CHARGING",
+    "EMG_BATT_AT_LEAST",
+    "EMG_BATT_ABOUT",
+    "EMG_BATT_LEARNING",
+    "EMG_KIND_CHECK_IN",
+    "EMG_KIND_CHECK_OUT",
+    "EMG_KIND_ROUTINE",
+    "EMG_KIND_WELFARE",
+    "EMG_KIND_PRIORITY",
+    "EMG_KIND_EMERGENCY",
+    "EMG_KIND_NOTE",
+    "EMG_ASK_TITLE",
+    "EMG_ASK_BODY",
+    "EMG_ASK_SECS",
+    "EMG_CANCEL",
+    "EMG_CONFIRM",
+    "EMG_CANNOT_TUNE",
+    "EMG_NO_TIME",
+    "EMG_BAD_CALL",
+    "EMG_NOT_LOGGED",
+    "EMG_NOT_ON_CARD",
+    "EMG_ENTRY_CALL",
+    "EMG_ENTRY_NOTE",
+    "EMG_NOTE",
+    "EMG_TUNE",
+    "EMG_LOG",
+    "EMG_KIND",
+    "EMG_NO_NETS",
+    "EMG_SCHEDULE",
+    "EMG_BATT_LINE",
+    "EMG_BATT_NONE",
+    "EMG_NO_CLOCK",
+    "EMG_CLOCK_HELD",
+    "EMG_CLOCK_GPS",
+    "EMG_STATUS",
+    "EMG_LOG_LINE",
+    "EMG_CARD_TROUBLE",
 };
 #endif
 
