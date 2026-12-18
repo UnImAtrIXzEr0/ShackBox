@@ -43,6 +43,31 @@ int      sbx_sstv_tx_start(int mode, uint32_t rate, void (*picture)(int y, uint8
 /* Up to n samples; 0 when finished. */
 uint32_t sbx_sstv_tx_read(int16_t *out, uint32_t n);
 
+/* Receive in memory the caller gives (from its heap while the SSTV page is
+ * open, say) instead of this library's static state: a program that
+ * receives only through these links none of the sbx_sstv_rx_* state (about
+ * 31 kB of RAM). Same receiver, same callbacks, one per area.
+ *   size: bytes needed for a receiver taking `modes` (bits as in
+ *     sbx_sstv_rx_modes): about 14 kB when they are all among M1, M2, S1,
+ *     S2, Robot 36 and 72, about 31 kB with Scottie DX or a PD mode.
+ *   init: make one in mem (len bytes, any alignment), taking `modes`, no
+ *     callbacks; 0, -1 mem is NULL, -2 len under size(modes).
+ *   modes: as sbx_sstv_rx_modes; leaves out modes the area's size does not
+ *     take (a 14 kB area never takes Scottie DX or PD).
+ *   done: mark the area unused before freeing it.
+ * With a mem not made by init (or after done) every call does nothing and
+ * returns 0. */
+uint32_t sbx_sstv_rxw_size(uint32_t modes);
+int      sbx_sstv_rxw_init(void *mem, uint32_t len, uint32_t modes);
+uint32_t sbx_sstv_rxw_modes(void *mem, uint32_t mask);
+void     sbx_sstv_rxw_set(void *mem, void (*start)(int mode),
+                          void (*line)(int y, const uint8_t *rgb),
+                          void (*end)(int lost));
+void     sbx_sstv_rxw_reset(void *mem);
+int      sbx_sstv_rxw_busy(void *mem);
+void     sbx_sstv_rxw_push(void *mem, const int16_t *x, uint32_t n);
+void     sbx_sstv_rxw_done(void *mem);
+
 /* Seconds a whole picture takes; 0 for an unknown mode. */
 uint32_t sbx_sstv_seconds(int mode);
 /* Pixels a line and lines a picture; 0 for an unknown mode. */

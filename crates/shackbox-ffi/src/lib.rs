@@ -27,6 +27,7 @@ pub(crate) static SHARED: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub mod audio_if;
 pub mod sstv_if;
+pub mod work;
 pub mod wefax_if;
 pub mod radar_if;
 pub mod sat_if;
