@@ -26,6 +26,8 @@
        ssb.c    the SSB machine: USB, LSB, CW, RTTY
        am.c     the AM machine
        nfm.c    the FM machine
+       dsb.c    the DSB machine (receive only)
+       isb.c    the ISB machine (receive only)
        agc.c    the AGC, and the IQ as a baseband sample
        filt.c   low-pass filters designed at run time, oscillators
        armlink.c the digital voice modes: the FM discriminator to the ARM,
@@ -217,6 +219,12 @@ static void pick_machine(void)
     break;
   case RX_FM: case RX_FMN:
     rx = &rx_nfm;
+    break;
+  case RX_DSB:
+    rx = &rx_dsb;
+    break;
+  case RX_ISB: case RX_ISB_U: case RX_ISB_L:
+    rx = &rx_isb;
     break;
   case RX_DSTAR: case RX_DMR: case RX_YSF: case RX_P25: case RX_M17:
   case RX_NXDN48: case RX_NXDN96:
@@ -462,7 +470,7 @@ static void play_take(int rd)
    play_audio on, the ARM's vocoders' sample. */
 static float play_out(float a, int mode)
 {
-  if (play_audio && mode >= RX_DSTAR)
+  if (play_audio && RX_LINK(mode))
     return (float)play_dbg[1] * (1.0f / 32768.0f);
   return a;
 }
@@ -556,7 +564,7 @@ int main(void)
       f.i = to_word(clamp(li));
       f.q = to_word(clamp(lq));
     }
-    a = transmitting && setup.mode >= RX_DSTAR ? 0.0f : clamp(rx->frame(&f));
+    a = transmitting && RX_LINK(setup.mode) ? 0.0f : clamp(rx->frame(&f));
     a = play_out(a, setup.mode);
     if (!transmitting)
       fcal_out = fcal_frame(&f);
