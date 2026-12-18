@@ -248,6 +248,33 @@ The two receivers are by far the biggest. They now share one work area
 (`shackbox_rxmode.h`), claimed by one receiver at a time, so their sizes no
 longer add up; the area is the size of the largest (WSPR, 911 kB).
 
+### State in memory the page lends (work areas)
+
+A static costs its RAM for as long as the firmware runs, page open or not.
+Three modules can keep their big state in memory the caller lends
+instead (`crates/shackbox-ffi/src/work.rs`): the page takes it from the
+heap when it opens and gives it back when it closes. A firmware that calls
+only these functions links none of the module's static state; the old
+functions stay and keep working on the static.
+
+| Module | Size from | Make, use, give back | Bytes (ARM) |
+|---|---|---|---|
+| SSTV receive | `sbx_sstv_rxw_size(modes)` | `sbx_sstv_rxw_init(mem, len, modes)`, then `sbx_sstv_rxw_set/reset/busy/push/modes(mem, ...)`, `sbx_sstv_rxw_done(mem)` | 14143 for Martin, Scottie S1/S2, Robot 36/72; 31103 with Scottie DX or PD |
+| Emergency | `sbx_emg_work_size()` | `sbx_emg_work_init(mem, len)`, then the `*_in(work, ...)` net list, log and ICS-213 functions, `sbx_emg_work_done(work)` | 12627 |
+| Contest and Field Day | `sbx_contest_work_size()` | `sbx_contest_work_init(mem, len)`, then the `*_in(work, ...)` functions, `sbx_contest_work_done(work)` | 63875 |
+
+`init` returns 0, -1 for a NULL `mem`, -2 when `len` is under the size
+(nothing is written then); the memory may have any alignment. A `work`
+that `init` did not make (or after `done`) is refused: the int functions
+return -9 (`SBX_EMG_BAD_WORK`, `SBX_CONTEST_BAD_WORK`), the unsigned ones
+0, the void ones do nothing. The states are made in place, never on the
+caller's stack (tests/state_stack.rs makes all three from a 16 kB stack).
+On the ARM (2026-12-17): `sbx_sstv_rxw_size` 14143 B (the small
+receiver) or 31103 B, `sbx_emg_work_size` 12627 B, `sbx_contest_work_size`
+63875 B. The statics they replace: SSTV receiver 31096 B (transmitter
+4064 B, a separate static linked only by a program that transmits),
+emergency 12620 B, contest 63872 B.
+
 Keep large state all-zero at start. A static that has any non-zero initial
 byte goes to `.data` and adds its whole size to the firmware image; the FT8
 receiver was once 398 kB of flash because the transmit modulator (which

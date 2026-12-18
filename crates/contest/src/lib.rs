@@ -18,6 +18,9 @@
 //! power in milliwatts). `no_std`, no allocation.
 #![cfg_attr(not(test), no_std)]
 
+use core::mem::MaybeUninit;
+use core::ptr::addr_of_mut;
+
 pub mod cabrillo;
 pub mod fieldday;
 
@@ -358,6 +361,31 @@ pub struct ContestLog<const N: usize> {
 impl<const N: usize> ContestLog<N> {
     pub fn new(rules: Rules) -> Self {
         ContestLog { rules, items: [Entry::default(); N], outcome: [Outcome::default(); N], len: 0, points: 0, mults: 0 }
+    }
+
+    /// Make the same log as `new` in `slot`, in place: `new` builds the
+    /// log on the stack first, and 500 contacts are about 60 kB, more than
+    /// a small task's whole stack. For a log in a static or in memory a
+    /// caller lends.
+    pub fn init_in(slot: &mut MaybeUninit<Self>, rules: Rules) -> &mut Self {
+        let p = slot.as_mut_ptr();
+        // SAFETY: p points at the slot's memory, aligned for Self; every
+        // field (each array element one by one) is written exactly once
+        // through raw pointers, so the whole value is initialised before
+        // assume_init_mut.
+        unsafe {
+            addr_of_mut!((*p).rules).write(rules);
+            let items = addr_of_mut!((*p).items).cast::<Entry>();
+            let outcome = addr_of_mut!((*p).outcome).cast::<Outcome>();
+            for i in 0..N {
+                items.add(i).write(Entry::default());
+                outcome.add(i).write(Outcome::default());
+            }
+            addr_of_mut!((*p).len).write(0);
+            addr_of_mut!((*p).points).write(0);
+            addr_of_mut!((*p).mults).write(0);
+            slot.assume_init_mut()
+        }
     }
 
     /// Start again with new rules (the log is emptied).

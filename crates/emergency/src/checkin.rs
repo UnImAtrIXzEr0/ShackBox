@@ -14,6 +14,9 @@
 //! [`LogError::Full`] is returned, so the screen can say "save and clear"
 //! instead of losing a record silently.
 
+use core::mem::MaybeUninit;
+use core::ptr::addr_of_mut;
+
 use crate::netlist::Mode;
 use crate::text::{valid_date, valid_hhmmss, Out, Text};
 use logbook::{adif, Field, Qso};
@@ -196,6 +199,25 @@ impl<const N: usize> NetLog<N> {
         NetLog {
             items: [Entry::new(); N],
             len: 0,
+        }
+    }
+
+    /// Make the same log as `new` in `slot`, in place: `new` builds it on
+    /// the stack first (64 entries are about 8 kB). For a log in memory a
+    /// caller lends.
+    pub fn init_in(slot: &mut MaybeUninit<Self>) -> &mut Self {
+        let p = slot.as_mut_ptr();
+        // SAFETY: p points at the slot's memory, aligned for Self; every
+        // field (each entry one by one) is written exactly once through raw
+        // pointers, so the whole value is initialised before
+        // assume_init_mut.
+        unsafe {
+            let items = addr_of_mut!((*p).items).cast::<Entry>();
+            for i in 0..N {
+                items.add(i).write(Entry::new());
+            }
+            addr_of_mut!((*p).len).write(0);
+            slot.assume_init_mut()
         }
     }
 

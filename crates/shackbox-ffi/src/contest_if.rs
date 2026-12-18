@@ -6,13 +6,21 @@
 //! caller's buffer. Contacts from other stations of a group arrive through
 //! `sbx_contest_merge_add` and are folded in by `sbx_contest_merge_done`.
 //! Integers and pointers only; one task.
+//!
+//! The same log can live in memory the caller gives instead of the static
+//! (see `work`): `sbx_contest_work_size`, `sbx_contest_work_init`, then the
+//! `*_in` functions (each the function of the same name, on that log), then
+//! `sbx_contest_work_done`. A program that uses only those links none of
+//! the static state.
 
 use core::cell::UnsafeCell;
-use core::ffi::{c_char, c_int, CStr};
+use core::ffi::{c_char, c_int, c_void, CStr};
 use core::mem::MaybeUninit;
 use contest::cabrillo::{self, Header};
 use contest::fieldday::{self, Bonus, Class, Source};
 use contest::{seconds, ContestLog, Entry, Kind, MergeReport, Outcome, Points, Reject, Rules, Scope};
+
+use crate::work;
 
 const CAPACITY: usize = 500;
 const BATCH: usize = 32;
@@ -33,6 +41,32 @@ struct St {
     fd: Fd,
 }
 
+/// Make the starting state in place (it is far too big for a task's stack):
+/// the Field Day rules, an empty log, class 1B at 5 W, natural power.
+///
+/// # Safety
+/// `p` points at memory for a `St`.
+unsafe fn init(p: *mut St) {
+    // SAFETY: every field written through the caller's pointer.
+    unsafe {
+        let log = core::ptr::addr_of_mut!((*p).log).cast::<MaybeUninit<ContestLog<CAPACITY>>>();
+        ContestLog::init_in(&mut *log, fieldday::rules());
+        let batch = core::ptr::addr_of_mut!((*p).batch).cast::<Entry>();
+        for i in 0..BATCH {
+            batch.add(i).write(Entry::default());
+        }
+        core::ptr::addr_of_mut!((*p).batched).write(0);
+        core::ptr::addr_of_mut!((*p).report).write(MergeReport::default());
+        core::ptr::addr_of_mut!((*p).fd).write(Fd {
+            class: Class::B,
+            transmitters: 1,
+            max_mw: 5_000,
+            source: Source::Natural,
+            bonus: [None; 19],
+        });
+    }
+}
+
 struct Global(UnsafeCell<MaybeUninit<St>>, UnsafeCell<bool>);
 // One task only.
 unsafe impl Sync for Global {}
@@ -44,16 +78,68 @@ fn st() -> &'static mut St {
     // SAFETY: single task, no re-entry.
     unsafe {
         if !*G.1.get() {
-            (*G.0.get()).write(St {
-                log: ContestLog::new(fieldday::rules()),
-                batch: [Entry::default(); BATCH],
-                batched: 0,
-                report: MergeReport::default(),
-                fd: Fd { class: Class::B, transmitters: 1, max_mw: 5_000, source: Source::Natural, bonus: [None; 19] },
-            });
+            init((*G.0.get()).as_mut_ptr());
             *G.1.get() = true;
         }
         (*G.0.get()).assume_init_mut()
+    }
+}
+
+// ------------------------------------------------- in caller memory
+
+/// What every `*_in` function returning an int gives for a `work` not made
+/// by `sbx_contest_work_init` (or after `sbx_contest_work_done`); those
+/// returning an unsigned give 0, and those returning nothing do nothing.
+pub const SBX_CONTEST_BAD_WORK: c_int = -9;
+
+const TAG: u32 = 0x434f_4e31; // "CON1"
+
+/// # Safety
+/// `w` is null or an area given to `sbx_contest_work_init`; one task.
+unsafe fn work_of<'a>(w: *mut c_void) -> Option<&'a mut St> {
+    // SAFETY: as the caller promises.
+    unsafe { work::get::<St>(w, TAG) }
+}
+
+/// Bytes of memory `sbx_contest_work_init` needs (about 62 kB on the ARM).
+#[no_mangle]
+pub extern "C" fn sbx_contest_work_size() -> u32 {
+    work::size::<St>()
+}
+
+/// Make a log in `mem` (`len` bytes, any alignment; the caller's until
+/// `sbx_contest_work_done`), as the static one starts: Field Day rules,
+/// empty, class 1B at 5 W, natural power, no bonus claims. 0, -1 `mem` is
+/// null, -2 `len` is under `sbx_contest_work_size()` (nothing written).
+///
+/// # Safety
+/// `mem` is null or `len` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_work_init(mem: *mut c_void, len: u32) -> c_int {
+    // SAFETY: the caller's memory; init writes every field in place.
+    unsafe { work::place::<St>(mem, len, TAG, |p| init(p)) }
+}
+
+/// Mark `work` unused (later calls with it are refused); the caller may then
+/// free it. The log in it is gone: write the Cabrillo or ADIF first.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_contest_work_init`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_work_done(work: *mut c_void) {
+    // SAFETY: as the caller promises.
+    unsafe { work::done::<St>(work, TAG) }
+}
+
+/// Run `f` on `work`'s log, or give `bad`.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_contest_work_init`.
+unsafe fn on<R>(work: *mut c_void, bad: R, f: impl FnOnce(&mut St) -> R) -> R {
+    // SAFETY: as the caller promises.
+    match unsafe { work_of(work) } {
+        Some(s) => f(s),
+        None => bad,
     }
 }
 
@@ -108,7 +194,11 @@ fn kind(k: u8) -> Option<Kind> {
 /// bonus claims and the merge batch kept.
 #[no_mangle]
 pub extern "C" fn sbx_contest_field_day() {
-    st().log.reset(fieldday::rules());
+    field_day(st())
+}
+
+fn field_day(s: &mut St) {
+    s.log.reset(fieldday::rules());
 }
 
 /// Rules for `sbx_contest_define`.
@@ -140,6 +230,13 @@ pub struct SbxContestRules {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_contest_define(r: *const SbxContestRules) -> c_int {
     // SAFETY: as the caller promises.
+    unsafe { define(st(), r) }
+}
+
+/// # Safety
+/// As `sbx_contest_define`.
+unsafe fn define(s: &mut St, r: *const SbxContestRules) -> c_int {
+    // SAFETY: as the caller promises.
     let Some(r) = (unsafe { r.as_ref() }) else {
         return 0;
     };
@@ -170,7 +267,7 @@ pub unsafe extern "C" fn sbx_contest_define(r: *const SbxContestRules) -> c_int 
     let name = unsafe { text(r.name) };
     match Rules::new(name, &ex[..n], dupe, points, mult) {
         Some(rules) => {
-            st().log.reset(rules);
+            s.log.reset(rules);
             1
         }
         None => 0,
@@ -186,7 +283,11 @@ pub extern "C" fn sbx_contest_clear() {
 /// Contacts in the log, dupes included.
 #[no_mangle]
 pub extern "C" fn sbx_contest_count() -> u32 {
-    st().log.len() as u32
+    count(st())
+}
+
+fn count(s: &mut St) -> u32 {
+    s.log.len() as u32
 }
 
 /// A contact for `sbx_contest_add` and `sbx_contest_merge_add`.
@@ -230,10 +331,17 @@ unsafe fn entry(q: *const SbxContestQso) -> Option<Entry> {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_contest_add(q: *const SbxContestQso) -> c_int {
     // SAFETY: as the caller promises.
+    unsafe { add(st(), q) }
+}
+
+/// # Safety
+/// As `sbx_contest_add`.
+unsafe fn add(s: &mut St, q: *const SbxContestQso) -> c_int {
+    // SAFETY: as the caller promises.
     let Some(e) = (unsafe { entry(q) }) else {
         return -7;
     };
-    match st().log.add(e.station(0)) {
+    match s.log.add(e.station(0)) {
         Ok(o) => flags(o),
         Err(r) => reject(r),
     }
@@ -247,21 +355,35 @@ pub unsafe extern "C" fn sbx_contest_add(q: *const SbxContestQso) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_contest_check(call: *const c_char, freq_hz: u32, mode: *const c_char, rcvd: *const c_char) -> c_int {
     // SAFETY: as the caller promises.
+    unsafe { check(st(), call, freq_hz, mode, rcvd) }
+}
+
+/// # Safety
+/// As `sbx_contest_check`.
+unsafe fn check(s: &mut St, call: *const c_char, freq_hz: u32, mode: *const c_char, rcvd: *const c_char) -> c_int {
+    // SAFETY: as the caller promises.
     let e = unsafe { Entry::new(text(call), 20000101, 0, freq_hz, text(mode)).exchange("", text(rcvd)) };
-    let s = st();
     c_int::from(s.log.is_dupe(&e)) | c_int::from(s.log.is_new_mult(&e)) << 2
 }
 
 /// Remove contact `i` (a wrong entry). 1 if removed.
 #[no_mangle]
 pub extern "C" fn sbx_contest_remove(i: u32) -> c_int {
-    c_int::from(st().log.remove(i as usize))
+    remove(st(), i)
+}
+
+fn remove(s: &mut St, i: u32) -> c_int {
+    c_int::from(s.log.remove(i as usize))
 }
 
 /// What contact `i` scored, as `sbx_contest_add` reports it; -6 if none.
 #[no_mangle]
 pub extern "C" fn sbx_contest_outcome(i: u32) -> c_int {
-    st().log.get(i as usize).map_or(-6, |(_, o)| flags(*o))
+    outcome(st(), i)
+}
+
+fn outcome(s: &mut St, i: u32) -> c_int {
+    s.log.get(i as usize).map_or(-6, |(_, o)| flags(*o))
 }
 
 /// A contact logged by another station of the group (its `station`
@@ -274,10 +396,16 @@ pub extern "C" fn sbx_contest_outcome(i: u32) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_contest_merge_add(q: *const SbxContestQso) -> c_int {
     // SAFETY: as the caller promises.
+    unsafe { merge_add(st(), q) }
+}
+
+/// # Safety
+/// As `sbx_contest_merge_add`.
+unsafe fn merge_add(s: &mut St, q: *const SbxContestQso) -> c_int {
+    // SAFETY: as the caller promises.
     let Some(e) = (unsafe { entry(q) }) else {
         return -7;
     };
-    let s = st();
     if let Err(r) = e.validate() {
         s.report.refused += 1;
         return reject(r);
@@ -306,7 +434,13 @@ fn flush(s: &mut St) {
 /// Each out pointer writable or null.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_contest_merge_done(added: *mut u32, repeated: *mut u32, refused: *mut u32) -> u32 {
-    let s = st();
+    // SAFETY: as the caller promises.
+    unsafe { merge_done(st(), added, repeated, refused) }
+}
+
+/// # Safety
+/// As `sbx_contest_merge_done`.
+unsafe fn merge_done(s: &mut St, added: *mut u32, repeated: *mut u32, refused: *mut u32) -> u32 {
     flush(s);
     let r = core::mem::take(&mut s.report);
     for (p, v) in [(added, r.added), (repeated, r.repeated), (refused, r.refused)] {
@@ -321,27 +455,43 @@ pub unsafe extern "C" fn sbx_contest_merge_done(added: *mut u32, repeated: *mut 
 /// Points from contacts (before multipliers).
 #[no_mangle]
 pub extern "C" fn sbx_contest_points() -> u32 {
-    st().log.qso_points()
+    points(st())
+}
+
+fn points(s: &mut St) -> u32 {
+    s.log.qso_points()
 }
 
 /// Multipliers worked.
 #[no_mangle]
 pub extern "C" fn sbx_contest_mults() -> u32 {
-    st().log.mults()
+    mults(st())
+}
+
+fn mults(s: &mut St) -> u32 {
+    s.log.mults()
 }
 
 /// The score: points times multipliers (points alone without a
 /// multiplier). For Field Day use `sbx_fd_score`.
 #[no_mangle]
 pub extern "C" fn sbx_contest_score() -> u32 {
-    st().log.score()
+    score(st())
+}
+
+fn score(s: &mut St) -> u32 {
+    s.log.score()
 }
 
 /// Contacts an hour at the pace of the last `n` (10 and 60 are usual),
 /// measured up to `date`/`time` (UTC, YYYYMMDD and HHMMSS).
 #[no_mangle]
 pub extern "C" fn sbx_contest_rate(n: u32, date: u32, time: u32) -> u32 {
-    st().log.rate(n as usize, seconds(date, time))
+    rate(st(), n, date, time)
+}
+
+fn rate(s: &mut St, n: u32, date: u32, time: u32) -> u32 {
+    s.log.rate(n as usize, seconds(date, time))
 }
 
 /// Field Day settings: transmitters 1..99, class letter 'A'..'F', the
@@ -349,13 +499,17 @@ pub extern "C" fn sbx_contest_rate(n: u32, date: u32, time: u32) -> u32 {
 /// mains nor a generator. 1 if accepted.
 #[no_mangle]
 pub extern "C" fn sbx_fd_set(transmitters: c_int, class_letter: c_int, max_mw: u32, natural: c_int) -> c_int {
+    fd_set(st(), transmitters, class_letter, max_mw, natural)
+}
+
+fn fd_set(s: &mut St, transmitters: c_int, class_letter: c_int, max_mw: u32, natural: c_int) -> c_int {
     let (Ok(t), Some(c)) = (u8::try_from(transmitters), u8::try_from(class_letter).ok().and_then(Class::from_letter)) else {
         return 0;
     };
     if !(1..=99).contains(&t) {
         return 0;
     }
-    let fd = &mut st().fd;
+    let fd = &mut s.fd;
     fd.transmitters = t;
     fd.class = c;
     fd.max_mw = max_mw;
@@ -366,8 +520,11 @@ pub extern "C" fn sbx_fd_set(transmitters: c_int, class_letter: c_int, max_mw: u
 /// The power multiplier (1, 2 or 5) for the Field Day settings.
 #[no_mangle]
 pub extern "C" fn sbx_fd_power_mult() -> u32 {
-    let fd = &st().fd;
-    fieldday::power_multiplier(fd.max_mw, fd.source)
+    fd_power_mult(st())
+}
+
+fn fd_power_mult(s: &mut St) -> u32 {
+    fieldday::power_multiplier(s.fd.max_mw, s.fd.source)
 }
 
 /// The class as sent ("3A") into `out`, NUL-terminated; its length, or 0
@@ -377,12 +534,19 @@ pub extern "C" fn sbx_fd_power_mult() -> u32 {
 /// `out` points to `cap` writable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_fd_class_text(out: *mut c_char, cap: u32) -> u32 {
+    // SAFETY: as the caller promises.
+    unsafe { fd_class_text(st(), out, cap) }
+}
+
+/// # Safety
+/// As `sbx_fd_class_text`.
+unsafe fn fd_class_text(s: &mut St, out: *mut c_char, cap: u32) -> u32 {
     if out.is_null() || cap == 0 {
         return 0;
     }
     // SAFETY: the caller promises cap bytes.
     let o = unsafe { core::slice::from_raw_parts_mut(out.cast::<u8>(), cap as usize) };
-    let fd = &st().fd;
+    let fd = &s.fd;
     match fieldday::class_text(fd.transmitters, fd.class, &mut o[..cap as usize - 1]) {
         Some(n) => {
             o[n] = 0;
@@ -403,10 +567,14 @@ pub unsafe extern "C" fn sbx_fd_class_text(out: *mut c_char, cap: u32) -> u32 {
 /// claim it), -1 for an unknown kind.
 #[no_mangle]
 pub extern "C" fn sbx_fd_bonus(kind: c_int, count: u32) -> c_int {
+    fd_bonus(st(), kind, count)
+}
+
+fn fd_bonus(s: &mut St, kind: c_int, count: u32) -> c_int {
     let Some(b) = u8::try_from(kind).ok().and_then(|k| Bonus::from_kind(k, u16::try_from(count).unwrap_or(u16::MAX))) else {
         return -1;
     };
-    let fd = &mut st().fd;
+    let fd = &mut s.fd;
     if let Some(slot) = usize::try_from(kind).ok().and_then(|k| fd.bonus.get_mut(k)) {
         *slot = Some(b);
     }
@@ -439,7 +607,10 @@ pub extern "C" fn sbx_fd_bonus_total() -> u32 {
 /// the bonus points.
 #[no_mangle]
 pub extern "C" fn sbx_fd_score() -> u32 {
-    let s = st();
+    fd_score(st())
+}
+
+fn fd_score(s: &mut St) -> u32 {
     fieldday::score(s.log.qso_points(), fieldday::power_multiplier(s.fd.max_mw, s.fd.source), bonus_total(&s.fd))
 }
 
@@ -531,10 +702,17 @@ pub unsafe extern "C" fn sbx_contest_cabrillo_header(h: *const SbxCabrilloHeader
 #[no_mangle]
 pub unsafe extern "C" fn sbx_contest_cabrillo_qso(i: u32, mycall: *const c_char, with_tx: c_int, out: *mut c_char, cap: u32) -> u32 {
     // SAFETY: as the caller promises.
+    unsafe { cabrillo_qso(st(), i, mycall, with_tx, out, cap) }
+}
+
+/// # Safety
+/// As `sbx_contest_cabrillo_qso`.
+unsafe fn cabrillo_qso(s: &mut St, i: u32, mycall: *const c_char, with_tx: c_int, out: *mut c_char, cap: u32) -> u32 {
+    // SAFETY: as the caller promises.
     let Some(o) = (unsafe { out_buf(out, cap) }) else {
         return 0;
     };
-    let Some((e, _)) = st().log.get(i as usize) else {
+    let Some((e, _)) = s.log.get(i as usize) else {
         o[0] = 0;
         return 0;
     };
@@ -557,6 +735,195 @@ pub unsafe extern "C" fn sbx_contest_cabrillo_end(out: *mut c_char, cap: u32) ->
     let last = o.len() - 1;
     let n = cabrillo::write_end(&mut o[..last]);
     finish(o, n)
+}
+
+// ------------------------------------- the same, on a log in caller memory
+//
+// Each `*_in` is the function of the same name on the log in `work` (see
+// `sbx_contest_work_init`). For a bad `work`: `SBX_CONTEST_BAD_WORK` where
+// the function returns an int, 0 where it returns an unsigned, nothing done
+// where it returns nothing.
+//
+// # Safety (every one)
+// `work` is null or an area given to `sbx_contest_work_init`; the other
+// pointers as for the function of the same name.
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_field_day_in(work: *mut c_void) {
+    unsafe { on(work, (), field_day) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_define_in(work: *mut c_void, r: *const SbxContestRules) -> c_int {
+    unsafe { on(work, SBX_CONTEST_BAD_WORK, |s| define(s, r)) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_clear_in(work: *mut c_void) {
+    unsafe { on(work, (), |s| s.log.clear()) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_count_in(work: *mut c_void) -> u32 {
+    unsafe { on(work, 0, count) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_add_in(work: *mut c_void, q: *const SbxContestQso) -> c_int {
+    unsafe { on(work, SBX_CONTEST_BAD_WORK, |s| add(s, q)) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_check_in(
+    work: *mut c_void,
+    call: *const c_char,
+    freq_hz: u32,
+    mode: *const c_char,
+    rcvd: *const c_char,
+) -> c_int {
+    unsafe { on(work, SBX_CONTEST_BAD_WORK, |s| check(s, call, freq_hz, mode, rcvd)) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_remove_in(work: *mut c_void, i: u32) -> c_int {
+    unsafe { on(work, SBX_CONTEST_BAD_WORK, |s| remove(s, i)) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_outcome_in(work: *mut c_void, i: u32) -> c_int {
+    unsafe { on(work, SBX_CONTEST_BAD_WORK, |s| outcome(s, i)) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_merge_add_in(work: *mut c_void, q: *const SbxContestQso) -> c_int {
+    unsafe { on(work, SBX_CONTEST_BAD_WORK, |s| merge_add(s, q)) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_merge_done_in(
+    work: *mut c_void,
+    added: *mut u32,
+    repeated: *mut u32,
+    refused: *mut u32,
+) -> u32 {
+    unsafe { on(work, 0, |s| merge_done(s, added, repeated, refused)) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_points_in(work: *mut c_void) -> u32 {
+    unsafe { on(work, 0, points) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_mults_in(work: *mut c_void) -> u32 {
+    unsafe { on(work, 0, mults) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_score_in(work: *mut c_void) -> u32 {
+    unsafe { on(work, 0, score) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_rate_in(work: *mut c_void, n: u32, date: u32, time: u32) -> u32 {
+    unsafe { on(work, 0, |s| rate(s, n, date, time)) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fd_set_in(
+    work: *mut c_void,
+    transmitters: c_int,
+    class_letter: c_int,
+    max_mw: u32,
+    natural: c_int,
+) -> c_int {
+    unsafe { on(work, SBX_CONTEST_BAD_WORK, |s| fd_set(s, transmitters, class_letter, max_mw, natural)) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fd_power_mult_in(work: *mut c_void) -> u32 {
+    unsafe { on(work, 0, fd_power_mult) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fd_class_text_in(work: *mut c_void, out: *mut c_char, cap: u32) -> u32 {
+    unsafe { on(work, 0, |s| fd_class_text(s, out, cap)) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fd_bonus_in(work: *mut c_void, kind: c_int, count: u32) -> c_int {
+    unsafe { on(work, SBX_CONTEST_BAD_WORK, |s| fd_bonus(s, kind, count)) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fd_bonus_clear_in(work: *mut c_void) {
+    unsafe { on(work, (), |s| s.fd.bonus = [None; 19]) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fd_bonus_total_in(work: *mut c_void) -> u32 {
+    unsafe { on(work, 0, |s| bonus_total(&s.fd)) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fd_score_in(work: *mut c_void) -> u32 {
+    unsafe { on(work, 0, fd_score) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_contest_cabrillo_qso_in(
+    work: *mut c_void,
+    i: u32,
+    mycall: *const c_char,
+    with_tx: c_int,
+    out: *mut c_char,
+    cap: u32,
+) -> u32 {
+    unsafe { on(work, 0, |s| cabrillo_qso(s, i, mycall, with_tx, out, cap)) }
 }
 
 #[cfg(test)]
@@ -711,5 +1078,116 @@ mod tests {
         assert_eq!(sbx_contest_rate(10, 20260912, 140300), 60);
         sbx_contest_clear();
         assert_eq!(sbx_contest_count(), 0);
+    }
+
+    /// The log in caller memory (never the static: the test above owns that):
+    /// too small or not made is refused, two areas are two logs, and a
+    /// Field Day runs as through the static functions.
+    #[test]
+    fn a_log_in_caller_memory() {
+        let size = sbx_contest_work_size();
+        let mut mem = vec![0u8; 2 * size as usize + 8];
+        let (lo, hi) = mem.split_at_mut(size as usize + 5);
+        let (a, b) = (lo[5..].as_mut_ptr().cast::<c_void>(), hi.as_mut_ptr().cast::<c_void>());
+        let qso = |call: &[u8], time: u32, khz: u32, mode: &[u8], rcvd: &[u8], station: u8| SbxContestQso {
+            call: c(call),
+            date: 20260627,
+            time,
+            freq_hz: khz * 1000,
+            mode: c(mode),
+            sent: c(b"1B CT\0"),
+            rcvd: c(rcvd),
+            station,
+            tx: 1,
+        };
+        let mut buf = [0 as c_char; 256];
+        // SAFETY (all below): the test's own memory, buffers and literals.
+        unsafe {
+            assert_eq!(sbx_contest_work_init(core::ptr::null_mut(), size), work::WORK_NULL);
+            assert_eq!(sbx_contest_work_init(a, size - 1), work::WORK_SMALL, "one byte short");
+            // Not made: refused, nothing done.
+            let k1 = qso(b"K1ABC\0", 180100, 14025, b"CW\0", b"3A CT\0", 0);
+            assert_eq!(sbx_contest_add_in(a, &k1), SBX_CONTEST_BAD_WORK);
+            assert_eq!(sbx_contest_count_in(a), 0);
+            assert_eq!(sbx_fd_set_in(a, 1, c_int::from(b'B'), 5_000, 1), SBX_CONTEST_BAD_WORK);
+            assert_eq!(sbx_fd_score_in(a), 0);
+            sbx_contest_clear_in(a);
+
+            assert_eq!(sbx_contest_work_init(a, size), 0);
+            assert_eq!(sbx_contest_work_init(b, size), 0);
+            // As the static log starts: Field Day, 1B, 5 W natural.
+            assert_eq!(sbx_fd_power_mult_in(a), 5);
+            assert_eq!(sbx_fd_class_text_in(a, buf.as_mut_ptr(), 256), 2);
+            assert_eq!(CStr::from_ptr(buf.as_ptr()).to_bytes(), b"1B");
+            assert_eq!(sbx_contest_add_in(a, &k1), 2 << 8);
+            assert_eq!(sbx_contest_check_in(a, c(b"K1ABC\0"), 14_030_000, c(b"CW\0"), core::ptr::null()), 1);
+            assert_eq!(sbx_contest_check_in(b, c(b"K1ABC\0"), 14_030_000, c(b"CW\0"), core::ptr::null()), 0, "b is another log");
+            assert_eq!(sbx_contest_add_in(a, &qso(b"K1ABC\0", 180300, 14030, b"CW\0", b"3A CT\0", 0)), 1, "dupe");
+            assert_eq!(sbx_contest_add_in(a, &qso(b"K1ABC\0", 181000, 14250, b"SSB\0", b"3A CT\0", 0)), 1 << 8);
+            assert_eq!(sbx_contest_outcome_in(a, 2), 1 << 8);
+            assert_eq!(sbx_contest_outcome_in(a, 9), -6);
+            assert_eq!(sbx_contest_merge_add_in(a, &qso(b"W2XYZ\0", 181500, 14074, b"FT8\0", b"2A NH\0", 2)), 0);
+            assert_eq!(sbx_contest_merge_add_in(a, &qso(b"W2XYZ\0", 181500, 14074, b"FT8\0", b"2A NH\0", 2)), 0);
+            let (mut ad, mut rp, mut rf) = (0, 0, 0);
+            assert_eq!(sbx_contest_merge_done_in(a, &mut ad, &mut rp, &mut rf), 1);
+            assert_eq!((ad, rp, rf), (1, 1, 0));
+            assert_eq!((sbx_contest_count_in(a), sbx_contest_count_in(b)), (4, 0));
+            assert_eq!(sbx_contest_points_in(a), 5);
+            assert_eq!(sbx_contest_mults_in(a), 0);
+            assert_eq!(sbx_contest_score_in(a), 5);
+            assert_eq!(sbx_contest_rate_in(b, 2, 20260627, 182000), 0);
+            assert_eq!(sbx_fd_bonus_in(a, 0, 1), 100);
+            assert_eq!(sbx_fd_bonus_in(a, 19, 1), -1);
+            assert_eq!(sbx_fd_bonus_total_in(a), 100);
+            assert_eq!(sbx_fd_score_in(a), 5 * 5 + 100);
+            assert_eq!(sbx_fd_set_in(a, 3, c_int::from(b'A'), 150_000, 0), 1);
+            assert_eq!(sbx_fd_power_mult_in(a), 1);
+            sbx_fd_bonus_clear_in(a);
+            assert_eq!(sbx_fd_bonus_total_in(a), 0);
+            let n = sbx_contest_cabrillo_qso_in(a, 0, c(b"W1BAW\0"), 0, buf.as_mut_ptr(), 256);
+            assert!(n > 0);
+            assert_eq!(
+                CStr::from_ptr(buf.as_ptr()).to_bytes(),
+                b"QSO: 14025 CW 2026-06-27 1801 W1BAW         1B CT K1ABC         3A CT\r\n"
+            );
+            assert_eq!(sbx_contest_cabrillo_qso_in(b, 0, c(b"W1BAW\0"), 0, buf.as_mut_ptr(), 256), 0);
+            assert_eq!(sbx_contest_remove_in(a, 0), 1);
+            assert_eq!(sbx_contest_count_in(a), 3);
+
+            // Other rules, then full at the static log's 500.
+            let rules = SbxContestRules {
+                name: c(b"TEST-QP\0"),
+                kinds: [0, 4, 0, 0, 0, 0],
+                fields: 2,
+                dupe_scope: 1,
+                points_cw: 3,
+                points_phone: 1,
+                points_data: 2,
+                mult_field: 1,
+                mult_scope: 1,
+            };
+            assert_eq!(sbx_contest_define_in(a, &rules), 1);
+            assert_eq!(sbx_contest_define_in(a, &SbxContestRules { fields: 7, ..rules }), 0);
+            assert_eq!(sbx_contest_count_in(a), 0);
+            let mut last = 0;
+            for i in 0..CAPACITY as u32 + 3 {
+                let call = format!("K{}AB{}\0", i % 10, (b'A' + (i / 10 % 26) as u8) as char);
+                let q = SbxContestQso { call: call.as_ptr().cast(), sent: c(b"599 CT\0"), rcvd: c(b"599 MA\0"), ..qso(b"\0", 120000, 7030, b"CW\0", b"\0", 0) };
+                last = sbx_contest_add_in(a, &q);
+            }
+            assert_eq!(last, -5, "full");
+            assert_eq!(sbx_contest_count_in(a) as usize, CAPACITY);
+            sbx_contest_clear_in(a);
+            assert_eq!(sbx_contest_count_in(a), 0);
+            sbx_contest_field_day_in(a);
+            assert_eq!(sbx_contest_add_in(a, &k1), 2 << 8);
+
+            // Done: refused again; the other area still works.
+            sbx_contest_work_done(a);
+            assert_eq!(sbx_contest_count_in(a), 0);
+            assert_eq!(sbx_contest_add_in(a, &k1), SBX_CONTEST_BAD_WORK);
+            assert_eq!(sbx_contest_add_in(b, &k1), 2 << 8);
+            sbx_contest_work_done(b);
+        }
     }
 }

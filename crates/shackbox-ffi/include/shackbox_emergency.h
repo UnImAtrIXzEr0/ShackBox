@@ -183,6 +183,38 @@ struct sbx_emg_ics213 {          /* strings NUL-terminated or NULL (empty) */
 int sbx_emg_ics213_render(const struct sbx_emg_ics213 *f, uint8_t width, int crlf,
                           char *buf, uint32_t cap, struct sbx_emg_error *err);
 
+/* ------------------------------------------------ in caller memory
+ *
+ * The net list, the net log and the form scratch (about 12.6 kB together)
+ * in memory the caller gives (from its heap while Emergency mode is on,
+ * say) instead of this library's statics: a program that uses only these
+ * links none of that static state. Each *_in is the function of the same
+ * name on the area's list, log or scratch (same limits: 32 nets, 64
+ * entries).
+ *   size: bytes init needs.
+ *   init: make an empty list and log (no call set) in mem (len bytes, any
+ *     alignment); 0, -1 mem is NULL, -2 len under size().
+ *   done: mark the area unused before freeing it (the log in it is gone:
+ *     the card file is what is kept).
+ * With a work not made by init (or after done) the int functions return
+ * SBX_EMG_BAD_WORK and the others do nothing. Activation and the battery
+ * estimate are small and stay as above. */
+#define SBX_EMG_BAD_WORK (-9)
+uint32_t sbx_emg_work_size(void);
+int  sbx_emg_work_init(void *mem, uint32_t len);
+void sbx_emg_work_done(void *work);
+int  sbx_emg_nets_load_in(void *work, const uint8_t *data, uint32_t len, struct sbx_emg_error *err);
+int  sbx_emg_nets_count_in(void *work);
+int  sbx_emg_net_get_in(void *work, uint32_t i, struct sbx_emg_net *out);
+void sbx_emg_log_set_call_in(void *work, const char *call);
+int  sbx_emg_log_add_in(void *work, const struct sbx_emg_entry *e);
+int  sbx_emg_log_count_in(void *work);
+void sbx_emg_log_clear_in(void *work);
+int  sbx_emg_log_adif_in(void *work, uint32_t i, char *buf, uint32_t cap);
+int  sbx_emg_log_text_in(void *work, uint32_t i, char *buf, uint32_t cap);
+int  sbx_emg_ics213_render_in(void *work, const struct sbx_emg_ics213 *f, uint8_t width, int crlf,
+                              char *buf, uint32_t cap, struct sbx_emg_error *err);
+
 #ifdef __cplusplus
 }
 #endif

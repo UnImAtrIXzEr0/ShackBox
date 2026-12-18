@@ -11,9 +11,16 @@
 //! (`struct sbx_emg_effects`), nothing else.
 //!
 //! Integers and pointers only (no float or double by value). One task.
+//!
+//! The net list, the net log and the form renderer's scratch (about 12.6 kB
+//! together) can live in memory the caller gives instead of statics (see
+//! `work`): `sbx_emg_work_size`, `sbx_emg_work_init`, then the `*_in`
+//! functions, then `sbx_emg_work_done`. A program that uses only those links
+//! none of the three statics.
 
 use core::cell::UnsafeCell;
-use core::ffi::{c_char, c_int, CStr};
+use core::ffi::{c_char, c_int, c_void, CStr};
+use core::mem::MaybeUninit;
 use emergency::activate::{
     Change, ConfigError, ConfirmConfig, ConfirmError, Effects, Emergency, PressConfig, State,
 };
@@ -22,6 +29,8 @@ use emergency::checkin::{self, Entry, Kind, LogError, NetLog, TimeSource};
 use emergency::ics213::{Block, Ics213, Person, Problem, RenderError, RenderOpts};
 use emergency::netlist::{ErrorKind, Mode, NetList};
 use emergency::text::Text;
+
+use crate::work;
 
 /// Nets kept from the card file.
 pub const MAX_NETS: usize = 32;
@@ -301,13 +310,20 @@ pub unsafe extern "C" fn sbx_emg_nets_load(
     len: u32,
     err: *mut SbxEmgError,
 ) -> c_int {
+    // SAFETY: the caller's promises, passed on.
+    unsafe { nets_load(nets(), data, len, err) }
+}
+
+/// # Safety
+/// As `sbx_emg_nets_load`.
+unsafe fn nets_load(list: &mut NetList<MAX_NETS>, data: *const u8, len: u32, err: *mut SbxEmgError) -> c_int {
     let bytes: &[u8] = if data.is_null() || len == 0 {
         &[]
     } else {
         // SAFETY: the caller's buffer of len bytes.
         unsafe { core::slice::from_raw_parts(data, len as usize) }
     };
-    match nets().load(bytes) {
+    match list.load(bytes) {
         Ok(n) => n as c_int,
         Err(e) => {
             if !err.is_null() {
@@ -345,7 +361,14 @@ fn padded<const M: usize>(s: &[u8]) -> [u8; M] {
 /// `out` points at a `struct sbx_emg_net`.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_emg_net_get(i: u32, out: *mut SbxEmgNet) -> c_int {
-    let Some(n) = nets().get(i as usize) else {
+    // SAFETY: the caller's promise, passed on.
+    unsafe { net_get(nets(), i, out) }
+}
+
+/// # Safety
+/// As `sbx_emg_net_get`.
+unsafe fn net_get(list: &NetList<MAX_NETS>, i: u32, out: *mut SbxEmgNet) -> c_int {
+    let Some(n) = list.get(i as usize) else {
         return -1;
     };
     if out.is_null() {
@@ -418,7 +441,13 @@ pub struct SbxEmgEntry {
 /// `call` is NUL-terminated or null.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_emg_log_set_call(call: *const c_char) {
-    let l = log();
+    // SAFETY: the caller's promise, passed on.
+    unsafe { log_set_call(log(), call) }
+}
+
+/// # Safety
+/// As `sbx_emg_log_set_call`.
+unsafe fn log_set_call(l: &mut LogState, call: *const c_char) {
     let c = unsafe { cstr(call) };
     let n = c.len().min(l.my_call.len());
     l.my_call[..n].copy_from_slice(&c[..n]);
@@ -435,6 +464,13 @@ pub unsafe extern "C" fn sbx_emg_log_set_call(call: *const c_char) {
 /// or null.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_emg_log_add(e: *const SbxEmgEntry) -> c_int {
+    // SAFETY: the caller's promise, passed on.
+    unsafe { log_add(log(), e) }
+}
+
+/// # Safety
+/// As `sbx_emg_log_add`.
+unsafe fn log_add(l: &mut LogState, e: *const SbxEmgEntry) -> c_int {
     if e.is_null() {
         return -6;
     }
@@ -463,7 +499,7 @@ pub unsafe extern "C" fn sbx_emg_log_add(e: *const SbxEmgEntry) -> c_int {
     {
         return -5;
     }
-    match log().log.add(x) {
+    match l.log.add(x) {
         Ok(n) => n as c_int,
         Err(LogError::BadDate) => -1,
         Err(LogError::BadTime) => -2,
@@ -504,7 +540,13 @@ pub unsafe extern "C" fn sbx_emg_log_adif_header(buf: *mut c_char, cap: u32) -> 
 /// `buf` holds `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_emg_log_adif(i: u32, buf: *mut c_char, cap: u32) -> c_int {
-    let l = log();
+    // SAFETY: the caller's promise, passed on.
+    unsafe { log_adif(log(), i, buf, cap) }
+}
+
+/// # Safety
+/// As `sbx_emg_log_adif`.
+unsafe fn log_adif(l: &LogState, i: u32, buf: *mut c_char, cap: u32) -> c_int {
     let Some(e) = l.log.get(i as usize) else {
         return -1;
     };
@@ -522,7 +564,13 @@ pub unsafe extern "C" fn sbx_emg_log_adif(i: u32, buf: *mut c_char, cap: u32) ->
 /// `buf` holds `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_emg_log_text(i: u32, buf: *mut c_char, cap: u32) -> c_int {
-    let l = log();
+    // SAFETY: the caller's promise, passed on.
+    unsafe { log_text(log(), i, buf, cap) }
+}
+
+/// # Safety
+/// As `sbx_emg_log_text`.
+unsafe fn log_text(l: &LogState, i: u32, buf: *mut c_char, cap: u32) -> c_int {
     let Some(e) = l.log.get(i as usize) else {
         return -1;
     };
@@ -684,6 +732,23 @@ pub unsafe extern "C" fn sbx_emg_ics213_render(
     cap: u32,
     err: *mut SbxEmgError,
 ) -> c_int {
+    // SAFETY: the caller's promises, passed on.
+    unsafe { ics213_render(form(), f, width, crlf, buf, cap, err) }
+}
+
+/// Render with `form` as the scratch (filled from `f` first).
+///
+/// # Safety
+/// As `sbx_emg_ics213_render`.
+unsafe fn ics213_render(
+    form: &mut Ics213,
+    f: *const SbxEmgIcs213,
+    width: u8,
+    crlf: c_int,
+    buf: *mut c_char,
+    cap: u32,
+    err: *mut SbxEmgError,
+) -> c_int {
     let set_err = |block: u8, kind: u8| {
         if !err.is_null() {
             // SAFETY: checked non-null; the caller's struct.
@@ -700,7 +765,6 @@ pub unsafe extern "C" fn sbx_emg_ics213_render(
     if f.is_null() || buf.is_null() {
         return -3;
     }
-    let form = form();
     // SAFETY: checked non-null; the caller's struct.
     if let Err(block) = unsafe { fill(form, &*f) } {
         set_err(block, 4);
@@ -733,6 +797,216 @@ pub unsafe extern "C" fn sbx_emg_ics213_render(
         }
         Err(RenderError::Width) => -2,
         Err(RenderError::NoRoom) => -3,
+    }
+}
+
+// ------------------------------------------------- in caller memory
+
+/// What every `*_in` function returns for a `work` not made by
+/// `sbx_emg_work_init` (or after `sbx_emg_work_done`).
+pub const SBX_EMG_BAD_WORK: c_int = -9;
+
+/// The net list, the net log and the form scratch, in the caller's memory.
+struct Work {
+    nets: NetList<MAX_NETS>,
+    log: LogState,
+    form: Ics213,
+}
+
+const TAG: u32 = 0x454d_4731; // "EMG1"
+
+/// # Safety
+/// `w` is null or an area given to `sbx_emg_work_init`; one task.
+unsafe fn work_of<'a>(w: *mut c_void) -> Option<&'a mut Work> {
+    // SAFETY: as the caller promises.
+    unsafe { work::get::<Work>(w, TAG) }
+}
+
+/// Bytes of memory `sbx_emg_work_init` needs (about 12.6 kB on the ARM).
+#[no_mangle]
+pub extern "C" fn sbx_emg_work_size() -> u32 {
+    work::size::<Work>()
+}
+
+/// Make an empty net list and net log (no call set) in `mem` (`len` bytes,
+/// any alignment; the caller's until `sbx_emg_work_done`). 0, -1 `mem` is
+/// null, -2 `len` is under `sbx_emg_work_size()` (nothing written).
+///
+/// # Safety
+/// `mem` is null or `len` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_emg_work_init(mem: *mut c_void, len: u32) -> c_int {
+    // SAFETY: the caller's memory; every field written in place (not built
+    // on the stack).
+    unsafe {
+        work::place::<Work>(mem, len, TAG, |p| {
+            core::ptr::addr_of_mut!((*p).nets).write(NetList::new());
+            let l = core::ptr::addr_of_mut!((*p).log);
+            NetLog::init_in(&mut *core::ptr::addr_of_mut!((*l).log).cast::<MaybeUninit<NetLog<LOG_CAPACITY>>>());
+            core::ptr::addr_of_mut!((*l).my_call).write([0; 13]);
+            core::ptr::addr_of_mut!((*l).my_call_len).write(0);
+            core::ptr::addr_of_mut!((*p).form).write(Ics213::EMPTY);
+        })
+    }
+}
+
+/// Mark `work` unused (later calls with it are refused); the caller may then
+/// free it.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_emg_work_init`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_emg_work_done(work: *mut c_void) {
+    // SAFETY: as the caller promises.
+    unsafe { work::done::<Work>(work, TAG) }
+}
+
+/// As `sbx_emg_nets_load`, into `work`'s list; `SBX_EMG_BAD_WORK` for a bad
+/// `work`.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_emg_work_init`; the rest as
+/// `sbx_emg_nets_load`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_emg_nets_load_in(
+    work: *mut c_void,
+    data: *const u8,
+    len: u32,
+    err: *mut SbxEmgError,
+) -> c_int {
+    // SAFETY: the caller's promises.
+    match unsafe { work_of(work) } {
+        Some(w) => unsafe { nets_load(&mut w.nets, data, len, err) },
+        None => SBX_EMG_BAD_WORK,
+    }
+}
+
+/// As `sbx_emg_nets_count`, for `work`'s list.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_emg_work_init`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_emg_nets_count_in(work: *mut c_void) -> c_int {
+    // SAFETY: the caller's promise.
+    match unsafe { work_of(work) } {
+        Some(w) => w.nets.len() as c_int,
+        None => SBX_EMG_BAD_WORK,
+    }
+}
+
+/// As `sbx_emg_net_get`, from `work`'s list.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_emg_work_init`; `out` as
+/// `sbx_emg_net_get`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_emg_net_get_in(work: *mut c_void, i: u32, out: *mut SbxEmgNet) -> c_int {
+    // SAFETY: the caller's promises.
+    match unsafe { work_of(work) } {
+        Some(w) => unsafe { net_get(&w.nets, i, out) },
+        None => SBX_EMG_BAD_WORK,
+    }
+}
+
+/// As `sbx_emg_log_set_call`, for `work`'s log.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_emg_work_init`; `call` as
+/// `sbx_emg_log_set_call`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_emg_log_set_call_in(work: *mut c_void, call: *const c_char) {
+    // SAFETY: the caller's promises.
+    if let Some(w) = unsafe { work_of(work) } {
+        unsafe { log_set_call(&mut w.log, call) }
+    }
+}
+
+/// As `sbx_emg_log_add`, to `work`'s log (`LOG_CAPACITY` entries).
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_emg_work_init`; `e` as
+/// `sbx_emg_log_add`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_emg_log_add_in(work: *mut c_void, e: *const SbxEmgEntry) -> c_int {
+    // SAFETY: the caller's promises.
+    match unsafe { work_of(work) } {
+        Some(w) => unsafe { log_add(&mut w.log, e) },
+        None => SBX_EMG_BAD_WORK,
+    }
+}
+
+/// As `sbx_emg_log_count`, for `work`'s log.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_emg_work_init`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_emg_log_count_in(work: *mut c_void) -> c_int {
+    // SAFETY: the caller's promise.
+    match unsafe { work_of(work) } {
+        Some(w) => w.log.log.len() as c_int,
+        None => SBX_EMG_BAD_WORK,
+    }
+}
+
+/// As `sbx_emg_log_clear`, for `work`'s log.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_emg_work_init`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_emg_log_clear_in(work: *mut c_void) {
+    // SAFETY: the caller's promise.
+    if let Some(w) = unsafe { work_of(work) } {
+        w.log.log.clear();
+    }
+}
+
+/// As `sbx_emg_log_adif`, from `work`'s log.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_emg_work_init`; `buf` holds
+/// `cap` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_emg_log_adif_in(work: *mut c_void, i: u32, buf: *mut c_char, cap: u32) -> c_int {
+    // SAFETY: the caller's promises.
+    match unsafe { work_of(work) } {
+        Some(w) => unsafe { log_adif(&w.log, i, buf, cap) },
+        None => SBX_EMG_BAD_WORK,
+    }
+}
+
+/// As `sbx_emg_log_text`, from `work`'s log.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_emg_work_init`; `buf` holds
+/// `cap` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_emg_log_text_in(work: *mut c_void, i: u32, buf: *mut c_char, cap: u32) -> c_int {
+    // SAFETY: the caller's promises.
+    match unsafe { work_of(work) } {
+        Some(w) => unsafe { log_text(&w.log, i, buf, cap) },
+        None => SBX_EMG_BAD_WORK,
+    }
+}
+
+/// As `sbx_emg_ics213_render`, with `work`'s scratch.
+///
+/// # Safety
+/// `work` is null or an area given to `sbx_emg_work_init`; the rest as
+/// `sbx_emg_ics213_render`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_emg_ics213_render_in(
+    work: *mut c_void,
+    f: *const SbxEmgIcs213,
+    width: u8,
+    crlf: c_int,
+    buf: *mut c_char,
+    cap: u32,
+    err: *mut SbxEmgError,
+) -> c_int {
+    // SAFETY: the caller's promises.
+    match unsafe { work_of(work) } {
+        Some(w) => unsafe { ics213_render(&mut w.form, f, width, crlf, buf, cap, err) },
+        None => SBX_EMG_BAD_WORK,
     }
 }
 
@@ -787,6 +1061,124 @@ mod tests {
             for b in bad {
                 assert!(!code.contains(b), "header code mentions {b}: {line}");
             }
+        }
+    }
+
+    fn s(b: &[u8]) -> *const c_char {
+        b.as_ptr().cast()
+    }
+
+    /// The net list, the log and the form in a caller's area: refused
+    /// cleanly when too small or not made, and giving exactly what the
+    /// static state gives (the only test here that uses the statics).
+    #[test]
+    fn the_work_area_does_what_the_statics_do() {
+        let size = sbx_emg_work_size();
+        let mut mem = vec![0u8; size as usize + 1];
+        let m = mem[1..].as_mut_ptr().cast::<c_void>();
+        let entry = |station: &'static [u8], kind: u8, text: *const c_char| SbxEmgEntry {
+            date: 20261217,
+            time: 155300,
+            freq_hz: 146_940_000,
+            source: 0,
+            mode: 0,
+            kind,
+            reserved: 0,
+            station: s(station),
+            net: s(b"TEST VHF\0"),
+            text,
+        };
+        let nets = b"name,freq_hz,mode,tone,offset_hz,schedule\nTEST VHF,146940000,FM,100.0,-600000,Sun 2000 local\nTEST HF,3940000,LSB,,,\n";
+        let mut err = SbxEmgError::default();
+        let mut buf = [0 as c_char; 1024];
+        let mut buf2 = [0 as c_char; 1024];
+        // SAFETY (all below): the test's own memory, buffers and strings.
+        unsafe {
+            assert_eq!(sbx_emg_work_init(core::ptr::null_mut(), size), work::WORK_NULL);
+            assert_eq!(sbx_emg_work_init(m, size - 1), work::WORK_SMALL, "one byte short");
+            // Not made: every call refused, nothing written.
+            assert_eq!(sbx_emg_nets_load_in(m, nets.as_ptr(), nets.len() as u32, &mut err), SBX_EMG_BAD_WORK);
+            assert_eq!(sbx_emg_nets_count_in(m), SBX_EMG_BAD_WORK);
+            assert_eq!(sbx_emg_log_add_in(m, &entry(b"K1ABC\0", 0, core::ptr::null())), SBX_EMG_BAD_WORK);
+            assert_eq!(sbx_emg_log_count_in(m), SBX_EMG_BAD_WORK);
+            assert_eq!(sbx_emg_log_text_in(m, 0, buf.as_mut_ptr(), 1024), SBX_EMG_BAD_WORK);
+            assert_eq!(sbx_emg_work_init(m, size), 0);
+            assert_eq!((sbx_emg_nets_count_in(m), sbx_emg_log_count_in(m)), (0, 0));
+
+            // Nets.
+            assert_eq!(sbx_emg_nets_load_in(m, nets.as_ptr(), nets.len() as u32, &mut err), 2);
+            assert_eq!(sbx_emg_nets_load(nets.as_ptr(), nets.len() as u32, &mut err), 2);
+            let (mut a, mut b) = (core::mem::zeroed::<SbxEmgNet>(), core::mem::zeroed::<SbxEmgNet>());
+            for i in 0..3 {
+                assert_eq!(sbx_emg_net_get_in(m, i, &mut a), sbx_emg_net_get(i, &mut b));
+                assert_eq!(a, b);
+            }
+            assert_eq!(a.freq_hz, 3_940_000);
+            let bad = b"name,freq_hz,mode,tone,offset_hz,schedule\nTEST SSB,7200000,USB,,-600000,\n";
+            assert_eq!(sbx_emg_nets_load_in(m, bad.as_ptr(), bad.len() as u32, &mut err), -1);
+            assert_eq!((err.line, err.field), (2, 5));
+            assert_eq!(sbx_emg_nets_count_in(m), 0);
+            assert_eq!(sbx_emg_nets_count(), 2, "the static list is a different one");
+
+            // Log.
+            sbx_emg_log_clear();
+            sbx_emg_log_set_call(s(b"W1BAW\0"));
+            sbx_emg_log_set_call_in(m, s(b"W1BAW\0"));
+            let e1 = entry(b"k1abc\0", 0, core::ptr::null());
+            let e2 = entry(b"N1XYZ\0", 4, s(b"Shelter 2 needs water\0"));
+            for e in [&e1, &e2] {
+                assert_eq!(sbx_emg_log_add_in(m, e), sbx_emg_log_add(e));
+            }
+            assert_eq!(sbx_emg_log_count_in(m), 2);
+            for i in 0..3 {
+                let n = sbx_emg_log_adif_in(m, i, buf.as_mut_ptr(), 1024);
+                assert_eq!(n, sbx_emg_log_adif(i, buf2.as_mut_ptr(), 1024));
+                assert_eq!(buf[..n.max(0) as usize], buf2[..n.max(0) as usize]);
+                let n = sbx_emg_log_text_in(m, i, buf.as_mut_ptr(), 1024);
+                assert_eq!(n, sbx_emg_log_text(i, buf2.as_mut_ptr(), 1024));
+                assert_eq!(buf[..n.max(0) as usize], buf2[..n.max(0) as usize]);
+            }
+            // Full at LOG_CAPACITY, as the static one.
+            let mut last = 0;
+            for _ in 0..LOG_CAPACITY + 5 {
+                last = sbx_emg_log_add_in(m, &e1);
+            }
+            assert_eq!(last, -4);
+            assert_eq!(sbx_emg_log_count_in(m), LOG_CAPACITY as c_int);
+            sbx_emg_log_clear_in(m);
+            assert_eq!(sbx_emg_log_count_in(m), 0);
+            assert_eq!(sbx_emg_log_count(), 2, "the static log is a different one");
+            sbx_emg_log_clear();
+
+            // Form.
+            let form = SbxEmgIcs213 {
+                incident: core::ptr::null(),
+                to_name: s(b"Jane Example\0"),
+                to_position: s(b"EOC Logistics Chief\0"),
+                from_name: s(b"W1BAW\0"),
+                from_position: core::ptr::null(),
+                subject: s(b"Supplies needed at Shelter 2\0"),
+                message: s(b"Need 40 cots and 200 bottles of water by 2000 local.\0"),
+                approved_name: core::ptr::null(),
+                approved_position: core::ptr::null(),
+                reply: core::ptr::null(),
+                replied_name: core::ptr::null(),
+                replied_position: core::ptr::null(),
+                date: 20261217,
+                reply_date: 0,
+                time: 1553,
+                reply_time: 0,
+            };
+            let n = sbx_emg_ics213_render_in(m, &form, 40, 1, buf.as_mut_ptr(), 1024, &mut err);
+            assert!(n > 0);
+            assert_eq!(n, sbx_emg_ics213_render(&form, 40, 1, buf2.as_mut_ptr(), 1024, &mut err));
+            assert_eq!(buf[..n as usize], buf2[..n as usize]);
+            assert_eq!(sbx_emg_ics213_render_in(m, &form, 30, 1, buf.as_mut_ptr(), 1024, &mut err), -2);
+
+            // Done: refused again.
+            sbx_emg_work_done(m);
+            assert_eq!(sbx_emg_log_count_in(m), SBX_EMG_BAD_WORK);
+            assert_eq!(sbx_emg_ics213_render_in(m, &form, 40, 1, buf.as_mut_ptr(), 1024, &mut err), SBX_EMG_BAD_WORK);
         }
     }
 }

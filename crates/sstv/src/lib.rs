@@ -41,6 +41,9 @@
 //! line (960 bytes for the 320-wide modes, 1920 for PD120 and PD180).
 #![cfg_attr(not(test), no_std)]
 
+use core::mem::MaybeUninit;
+use core::ptr::addr_of_mut;
+
 /// Width of the Martin, Scottie, Robot and PD90 pictures.
 pub const WIDTH: usize = 320;
 /// Height of the Martin pictures.
@@ -255,6 +258,13 @@ impl Mode {
             Family::Pd => self.height() / 2,
         }
     }
+    /// Frequency samples a decoder must keep for this mode: the VIS, or the
+    /// longest segment plus the room to find the sync after it.
+    fn rx_need(self) -> usize {
+        let vis = ns_to_samples(10 * BIT_NS);
+        (0..self.segments()).map(|k| ns_to_samples(self.segment(k).total_ns()) + GUARD).fold(vis, usize::max)
+    }
+
     /// The parts of segment `k`.
     fn segment(self, k: usize) -> Seg {
         let mut s = Seg::EMPTY;
@@ -583,9 +593,12 @@ pub enum Event<'a> {
     Lost,
 }
 
-/// Samples of frequency kept: the longest segment (Scottie DX, 1050.3 ms)
-/// plus room to find the next sync.
-const BUF: usize = 12_800;
+/// Samples of frequency kept by [`Decoder`]: the longest segment (Scottie
+/// DX, 1050.3 ms) plus room to find the next sync.
+pub const FULL_BUF: usize = 12_800;
+/// Samples of frequency kept by [`SmallDecoder`]: a Martin M1 segment
+/// (446.4 ms) plus room to find the next sync, as before the other modes came.
+pub const SMALL_BUF: usize = 5_600;
 const GUARD: usize = 70;
 const LOST_AFTER: u8 = 4;
 /// Samples at the end of a scan spoilt by a sync pulse right after it.
@@ -607,7 +620,65 @@ enum State {
     Image,
 }
 
-pub struct Decoder {
+/// The decoder with room for every mode (see [`SizedDecoder`]).
+pub type Decoder = SizedDecoder<FULL_BUF, MAX_WIDTH>;
+
+/// A decoder less than half the size of [`Decoder`], with room for the
+/// 320-pixel modes whose segments fit `SMALL_BUF` samples: Martin M1 and M2,
+/// Scottie S1 and S2, Robot 36 and 72. Scottie DX and the PD modes never
+/// start a picture in it.
+pub type SmallDecoder = SizedDecoder<SMALL_BUF, WIDTH>;
+
+/// The streaming decoder, keeping up to `BUF` samples of frequency and lines
+/// up to `W` pixels wide. Only a mode that fits (see `fits`) starts a
+/// picture; for those it behaves exactly as [`Decoder`].
+///
+/// The work is done by one copy of the code for every size (`Dec<dyn
+/// Bufs>`, the buffers reached through the store), so a program using two
+/// sizes does not carry the decoder twice.
+pub struct SizedDecoder<const BUF: usize, const W: usize>(Dec<Store<BUF, W>>);
+
+/// The buffers of a decoder of one size.
+struct Store<const BUF: usize, const W: usize> {
+    /// Frequency samples (Hz minus 1700) since the start of a VIS, or of the
+    /// current line in the image state.
+    buf: [i16; BUF],
+    /// The scans read so far (see `Part::Scan::slot`), and the line handed over.
+    comp: [[u8; W]; 5],
+    rgb: [[u8; 3]; W],
+}
+
+/// A store of any size, as the decoder's code sees it. `comp` is the five
+/// scan stores one after another, `width()` bytes each.
+trait Bufs {
+    fn buf(&self) -> &[i16];
+    fn buf_mut(&mut self) -> &mut [i16];
+    fn width(&self) -> usize;
+    fn comp(&mut self) -> &mut [u8];
+    fn comp_rgb(&mut self) -> (&[u8], &mut [u8]);
+}
+
+impl<const BUF: usize, const W: usize> Bufs for Store<BUF, W> {
+    fn buf(&self) -> &[i16] {
+        &self.buf
+    }
+    fn buf_mut(&mut self) -> &mut [i16] {
+        &mut self.buf
+    }
+    fn width(&self) -> usize {
+        W
+    }
+    fn comp(&mut self) -> &mut [u8] {
+        self.comp.as_flattened_mut()
+    }
+    fn comp_rgb(&mut self) -> (&[u8], &mut [u8]) {
+        (self.comp.as_flattened(), self.rgb.as_flattened_mut())
+    }
+}
+
+/// The decoder's state other than its buffers.
+#[derive(Clone, Copy)]
+struct Head {
     // Demodulator.
     c: f32,
     s: f32,
@@ -619,9 +690,7 @@ pub struct Decoder {
     last_f: f32,
     // Sequencer.
     state: State,
-    /// Frequency samples (Hz minus 1700) since the start of a VIS, or of the
-    /// current line in the image state.
-    buf: [i16; BUF],
+    /// Frequency samples in the store's `buf`.
     have: usize,
     leader_run: u32,
     sync_run: u32,
@@ -640,9 +709,23 @@ pub struct Decoder {
     /// Smoothed and previous raw frequency, for the states that look for tones.
     fa: f32,
     prev: [f32; 2],
-    /// The scans read so far (see `Part::Scan::slot`), and the line handed over.
-    comp: [[u8; MAX_WIDTH]; 5],
-    rgb: [u8; MAX_LINE_BYTES],
+}
+
+/// The decoder's state, and its buffers (`store`, last so that a
+/// `&mut Dec<Store<..>>` becomes a `&mut Dec<dyn Bufs>`).
+struct Dec<S: ?Sized> {
+    h: Head,
+    store: S,
+}
+
+/// True if `mode`'s pictures fit buffers of `buf` samples and `w` pixels.
+fn fits_in(mode: Mode, buf: usize, w: usize) -> bool {
+    mode.width() <= w && mode.rx_need() <= buf
+}
+
+/// The modes that fit, one bit per code.
+fn fitting_in(buf: usize, w: usize) -> u16 {
+    ALL_MODES.iter().filter(|m| fits_in(**m, buf, w)).fold(0, |a, m| a | 1 << (m.code() - 1))
 }
 
 /// Every mode enabled.
@@ -682,89 +765,146 @@ const fn hilbert_taps() -> [f32; 8] {
     t
 }
 
-impl Default for Decoder {
+impl<const BUF: usize, const W: usize> Default for SizedDecoder<BUF, W> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Decoder {
+impl<const BUF: usize, const W: usize> SizedDecoder<BUF, W> {
+    const HEAD: Head = Head {
+        c: 1.0,
+        s: 0.0,
+        i1: 0.0,
+        q1: 0.0,
+        hist: [0.0; HILBERT],
+        pi: 0.0,
+        pq: 0.0,
+        last_f: 0.0,
+        state: State::Search,
+        have: 0,
+        leader_run: 0,
+        sync_run: 0,
+        mode: Mode::M1,
+        enabled: ALL_MODES_MASK,
+        y: 0,
+        seg: 0,
+        cur: Seg::EMPTY,
+        cur_len: 0,
+        cur_need: 0,
+        missed: 0,
+        offset: 0.0,
+        fa: 0.0,
+        prev: [0.0; 2],
+    };
+
     pub const fn new() -> Self {
-        Decoder {
-            c: 1.0,
-            s: 0.0,
-            i1: 0.0,
-            q1: 0.0,
-            hist: [0.0; HILBERT],
-            pi: 0.0,
-            pq: 0.0,
-            last_f: 0.0,
-            state: State::Search,
-            buf: [0; BUF],
-            have: 0,
-            leader_run: 0,
-            sync_run: 0,
-            mode: Mode::M1,
-            enabled: ALL_MODES_MASK,
-            y: 0,
-            seg: 0,
-            cur: Seg::EMPTY,
-            cur_len: 0,
-            cur_need: 0,
-            missed: 0,
-            offset: 0.0,
-            fa: 0.0,
-            prev: [0.0; 2],
-            comp: [[0; MAX_WIDTH]; 5],
-            rgb: [0; MAX_LINE_BYTES],
+        SizedDecoder(Dec {
+            h: Self::HEAD,
+            store: Store { buf: [0; BUF], comp: [[0; W]; 5], rgb: [[0; 3]; W] },
+        })
+    }
+
+    /// Make a decoder in `slot` as `new` does, without building it on the
+    /// stack first (the full one is about 31 kB, more than a small task's
+    /// stack).
+    pub fn init_in(slot: &mut MaybeUninit<Self>) -> &mut Self {
+        let p = slot.as_mut_ptr();
+        // SAFETY: `p` is valid for writes; the head is written whole and the
+        // store, integers only, set to all zero bytes, as `new` makes it.
+        unsafe {
+            addr_of_mut!((*p).0.h).write(Self::HEAD);
+            addr_of_mut!((*p).0.store).write_bytes(0, 1);
+            slot.assume_init_mut()
         }
     }
 
     /// Choose the modes that may start a picture: bit `code - 1` for each
     /// (see `Mode::code`). Others' VIS codes are ignored. All by default.
+    /// Modes that do not fit this decoder (see `fits`) stay off.
     pub fn set_modes(&mut self, mask: u16) {
-        self.enabled = mask & ALL_MODES_MASK;
+        self.0.h.enabled = mask & Self::fitting();
     }
 
     pub fn modes(&self) -> u16 {
-        self.enabled
+        self.dec().modes()
     }
 
-    fn begin_segment(&mut self, k: u16) {
-        self.seg = k;
-        self.cur = self.mode.segment(usize::from(k));
-        let total = ns_to_samples(self.cur.total_ns());
-        let last = usize::from(k) + 1 >= self.mode.segments();
-        self.cur_len = total;
-        // The last has no sync after it to wait for.
-        self.cur_need = if last { total } else { total + GUARD };
+    /// True if `mode`'s pictures fit: lines at most `W` pixels, and the VIS
+    /// and every segment (with the room to find the next sync) within `BUF`
+    /// samples.
+    pub fn fits(mode: Mode) -> bool {
+        fits_in(mode, BUF, W)
+    }
+
+    /// The modes that fit, one bit per code as in `set_modes`.
+    pub fn fitting() -> u16 {
+        fitting_in(BUF, W)
     }
 
     /// Forget any picture in progress and look for a new leader.
     pub fn reset(&mut self) {
-        self.state = State::Search;
-        self.have = 0;
-        self.leader_run = 0;
-        self.sync_run = 0;
+        self.dec_mut().reset()
     }
 
     /// True while a picture is being received.
     pub fn busy(&self) -> bool {
-        matches!(self.state, State::Vis | State::FirstSync | State::Image)
+        self.dec().busy()
     }
 
     pub fn mode(&self) -> Mode {
-        self.mode
+        self.0.h.mode
     }
 
     /// The tuning error measured on the sync tone, in tenths of a Hz.
     pub fn tuning_dhz(&self) -> i32 {
-        (self.offset * 10.0) as i32
+        (self.0.h.offset * 10.0) as i32
     }
 
     /// The line the next event will be about.
     pub fn line(&self) -> u16 {
-        self.y
+        self.0.h.y
+    }
+
+    /// Feed audio at 12 kHz.
+    pub fn push<F: FnMut(Event)>(&mut self, x: &[i16], mut out: F) {
+        self.dec_mut().push(x, &mut out)
+    }
+
+    /// The state with the store of any size: the code below is shared.
+    fn dec(&self) -> &Dec<dyn Bufs> {
+        &self.0
+    }
+
+    fn dec_mut(&mut self) -> &mut Dec<dyn Bufs> {
+        &mut self.0
+    }
+}
+
+impl Dec<dyn Bufs> {
+    fn modes(&self) -> u16 {
+        self.h.enabled & fitting_in(self.store.buf().len(), self.store.width())
+    }
+
+    fn begin_segment(&mut self, k: u16) {
+        self.h.seg = k;
+        self.h.cur = self.h.mode.segment(usize::from(k));
+        let total = ns_to_samples(self.h.cur.total_ns());
+        let last = usize::from(k) + 1 >= self.h.mode.segments();
+        self.h.cur_len = total;
+        // The last has no sync after it to wait for.
+        self.h.cur_need = if last { total } else { total + GUARD };
+    }
+
+    fn reset(&mut self) {
+        self.h.state = State::Search;
+        self.h.have = 0;
+        self.h.leader_run = 0;
+        self.h.sync_run = 0;
+    }
+
+    fn busy(&self) -> bool {
+        matches!(self.h.state, State::Vis | State::FirstSync | State::Image)
     }
 
     /// Instantaneous frequency of the audio, Hz. The analytic signal is made
@@ -775,111 +915,112 @@ impl Decoder {
         const A: f32 = 0.6;
         const W: f32 = core::f32::consts::TAU * FC / RX_RATE as f32;
         let v = f32::from(x) / 32768.0;
-        self.hist.copy_within(0..HILBERT - 1, 1);
-        self.hist[0] = v;
+        self.h.hist.copy_within(0..HILBERT - 1, 1);
+        self.h.hist[0] = v;
         // hist[k] is the sample k ago. The imaginary part is the Hilbert
         // transform at the centre tap; the real part is that same sample.
         let mut h = 0.0;
         for k in (0..HILBERT).step_by(2) {
             let n = k as i32 - (HILBERT as i32 - 1) / 2;
-            h += HILBERT_TAPS[(n.unsigned_abs() as usize - 1) / 2] * if n > 0 { 1.0 } else { -1.0 } * self.hist[k];
+            h += HILBERT_TAPS[(n.unsigned_abs() as usize - 1) / 2] * if n > 0 { 1.0 } else { -1.0 } * self.h.hist[k];
         }
-        let re = self.hist[(HILBERT - 1) / 2];
+        let re = self.h.hist[(HILBERT - 1) / 2];
         // Mix down: (re + j h) * e^{-jwt}.
-        let (c, sn) = (self.c, self.s);
+        let (c, sn) = (self.h.c, self.h.s);
         let (mi, mq) = (re * c + h * sn, h * c - re * sn);
         let nc = c * libm::cosf(W) - sn * libm::sinf(W);
-        self.s = sn * libm::cosf(W) + c * libm::sinf(W);
-        self.c = nc;
-        let r = 1.5 - 0.5 * (self.c * self.c + self.s * self.s);
-        self.c *= r;
-        self.s *= r;
-        self.i1 += (mi - self.i1) * A;
-        self.q1 += (mq - self.q1) * A;
-        let (i, q) = (self.i1, self.q1);
+        self.h.s = sn * libm::cosf(W) + c * libm::sinf(W);
+        self.h.c = nc;
+        let r = 1.5 - 0.5 * (self.h.c * self.h.c + self.h.s * self.h.s);
+        self.h.c *= r;
+        self.h.s *= r;
+        self.h.i1 += (mi - self.h.i1) * A;
+        self.h.q1 += (mq - self.h.q1) * A;
+        let (i, q) = (self.h.i1, self.h.q1);
         let p = i * i + q * q;
         let f = if p < MIN_POWER * MIN_POWER {
-            self.last_f
+            self.h.last_f
         } else {
-            let re = i * self.pi + q * self.pq;
-            let im = q * self.pi - i * self.pq;
+            let re = i * self.h.pi + q * self.h.pq;
+            let im = q * self.h.pi - i * self.h.pq;
             FC + libm::atan2f(im, re) * RX_RATE as f32 / core::f32::consts::TAU
         };
-        self.pi = i;
-        self.pq = q;
-        self.last_f = f;
+        self.h.pi = i;
+        self.h.pq = q;
+        self.h.last_f = f;
         f
     }
 
-    /// Feed audio at 12 kHz.
-    pub fn push<F: FnMut(Event)>(&mut self, x: &[i16], mut out: F) {
+    fn push(&mut self, x: &[i16], out: &mut dyn FnMut(Event)) {
         for &s in x {
             let f = self.demod(s);
-            self.step(f, &mut out);
+            self.step(f, out);
         }
     }
 
     fn put(&mut self, f: f32) -> bool {
-        if self.have < BUF {
-            self.buf[self.have] = (f - FC).clamp(-1500.0, 1500.0) as i16;
-            self.have += 1;
-            true
-        } else {
-            false
+        let have = self.h.have;
+        match self.store.buf_mut().get_mut(have) {
+            Some(b) => {
+                *b = (f - FC).clamp(-1500.0, 1500.0) as i16;
+                self.h.have += 1;
+                true
+            }
+            None => false,
         }
     }
 
     fn at(&self, i: usize) -> f32 {
-        f32::from(self.buf[i]) + FC
+        f32::from(self.store.buf()[i]) + FC
     }
 
-    fn step<F: FnMut(Event)>(&mut self, f: f32, out: &mut F) {
+    fn step(&mut self, f: f32, out: &mut dyn FnMut(Event)) {
         // Noise makes the raw frequency jump by hundreds of Hz: the states that
         // look for tones use a smoothed value (a delay of about two samples).
-        self.fa += 0.25 * (f - self.fa);
+        self.h.fa += 0.25 * (f - self.h.fa);
         let fraw = f;
-        let (f_prev0, f_prev1) = (self.prev[0], self.prev[1]);
-        self.prev = [f, f_prev0];
-        let f = if matches!(self.state, State::Vis | State::Image) { f } else { self.fa };
+        let (f_prev0, f_prev1) = (self.h.prev[0], self.h.prev[1]);
+        self.h.prev = [f, f_prev0];
+        let f = if matches!(self.h.state, State::Vis | State::Image) { f } else { self.h.fa };
         let in_leader = (1800.0..2010.0).contains(&f);
         let in_sync = (1120.0..1290.0).contains(&f);
-        match self.state {
+        match self.h.state {
             State::Search => {
-                self.leader_run = if in_leader { self.leader_run + 1 } else { self.leader_run.saturating_sub(3) };
-                if self.leader_run >= ns_to_samples(150_000_000) as u32 {
-                    self.state = State::Leader;
-                    self.sync_run = 0;
+                self.h.leader_run = if in_leader { self.h.leader_run + 1 } else { self.h.leader_run.saturating_sub(3) };
+                if self.h.leader_run >= ns_to_samples(150_000_000) as u32 {
+                    self.h.state = State::Leader;
+                    self.h.sync_run = 0;
                 }
             }
             State::Leader => {
                 if in_leader {
-                    self.leader_run = (self.leader_run + 1).min(100_000);
-                    self.sync_run = 0;
+                    self.h.leader_run = (self.h.leader_run + 1).min(100_000);
+                    self.h.sync_run = 0;
                 } else if in_sync {
-                    self.sync_run += 1;
+                    self.h.sync_run += 1;
                     // The break is 10 ms; the start bit is 30 ms: past 18 ms
                     // it can only be the start bit.
-                    if self.sync_run >= ns_to_samples(18_000_000) as u32 {
-                        self.state = State::Vis;
+                    if self.h.sync_run >= ns_to_samples(18_000_000) as u32 {
+                        self.h.state = State::Vis;
                         // Keep the start bit's own samples: it began sync_run ago.
-                        self.have = 0;
-                        for _ in 0..self.sync_run {
+                        self.h.have = 0;
+                        for _ in 0..self.h.sync_run {
                             self.put(1200.0);
                         }
                     }
                 } else {
                     // Neither leader nor sync: a short glitch is forgiven.
-                    self.sync_run = self.sync_run.saturating_sub(2);
-                    self.leader_run = self.leader_run.saturating_sub(6);
-                    if self.leader_run == 0 {
-                        self.state = State::Search;
+                    self.h.sync_run = self.h.sync_run.saturating_sub(2);
+                    self.h.leader_run = self.h.leader_run.saturating_sub(6);
+                    if self.h.leader_run == 0 {
+                        self.h.state = State::Search;
                     }
                 }
             }
             State::Vis => {
                 self.put(f);
                 // Start bit and the 9 slots that follow: 10 bits of 30 ms.
-                if self.have >= ns_to_samples(10 * BIT_NS) {
+                if self.h.have >= ns_to_samples(10 * BIT_NS) {
                     self.finish_vis(out);
                 }
             }
@@ -887,12 +1028,12 @@ impl Decoder {
                 // The stop bit and the sync pulse run together at 1200 Hz;
                 // the picture's timing starts where the tone leaves it.
                 if in_sync {
-                    self.sync_run += 1;
-                    self.leader_run = 0;
+                    self.h.sync_run += 1;
+                    self.h.leader_run = 0;
                 } else if f > 1350.0 {
-                    if self.sync_run >= ns_to_samples(10_000_000) as u32 {
-                        self.state = State::Image;
-                        self.have = 0;
+                    if self.h.sync_run >= ns_to_samples(10_000_000) as u32 {
+                        self.h.state = State::Image;
+                        self.h.have = 0;
                         self.begin_segment(0);
                         // The smoothed value crossed about two samples late.
                         self.put(f_prev1);
@@ -903,8 +1044,8 @@ impl Decoder {
                     }
                 } else {
                     // Between: a glitch. Give up if it goes on.
-                    self.leader_run += 1;
-                    if self.leader_run > ns_to_samples(20_000_000) as u32 {
+                    self.h.leader_run += 1;
+                    if self.h.leader_run > ns_to_samples(20_000_000) as u32 {
                         self.reset();
                     }
                 }
@@ -915,7 +1056,7 @@ impl Decoder {
                     out(Event::Lost);
                     return;
                 }
-                if self.have >= self.cur_need {
+                if self.h.have >= self.h.cur_need {
                     self.finish_segment(out);
                 }
             }
@@ -923,10 +1064,10 @@ impl Decoder {
     }
 
     /// The ten bit slots are in `buf`; read them.
-    fn finish_vis<F: FnMut(Event)>(&mut self, out: &mut F) {
+    fn finish_vis(&mut self, out: &mut dyn FnMut(Event)) {
         let slot = ns_to_samples(BIT_NS);
         // Mean over the middle half of each slot.
-        let mean = |d: &Decoder, k: usize| -> f32 {
+        let mean = |d: &Self, k: usize| -> f32 {
             let (a, b) = (k * slot + slot / 4, k * slot + 3 * slot / 4);
             let mut s = 0.0;
             for i in a..b {
@@ -952,15 +1093,15 @@ impl Decoder {
             }
         }
         match Mode::from_vis(v) {
-            Some(mode) if ok && ones % 2 == 0 && self.enabled & (1 << (mode.code() - 1)) != 0 => {
-                self.mode = mode;
-                self.y = 0;
-                self.missed = 0;
-                self.offset = tune;
-                self.state = State::FirstSync;
-                self.sync_run = ns_to_samples(BIT_NS) as u32; // the stop bit
-                self.leader_run = 0;
-                self.have = 0;
+            Some(mode) if ok && ones % 2 == 0 && self.modes() & (1 << (mode.code() - 1)) != 0 => {
+                self.h.mode = mode;
+                self.h.y = 0;
+                self.h.missed = 0;
+                self.h.offset = tune;
+                self.h.state = State::FirstSync;
+                self.h.sync_run = ns_to_samples(BIT_NS) as u32; // the stop bit
+                self.h.leader_run = 0;
+                self.h.have = 0;
                 out(Event::Start(mode));
             }
             _ => self.reset(),
@@ -970,7 +1111,7 @@ impl Decoder {
     /// Read a scan of `n` pixels starting `start_ns` after the segment's
     /// start into store `slot`.
     fn read_scan(&mut self, start_ns: u64, ns: u64, slot: usize, n: usize) {
-        let off = self.offset;
+        let off = self.h.offset;
         for p in 0..n {
             let a = ns_to_samples(start_ns + p as u64 * ns / n as u64);
             let b = ns_to_samples(start_ns + (p as u64 + 1) * ns / n as u64);
@@ -983,37 +1124,43 @@ impl Decoder {
                 let mid = (a + b) / 2;
                 (mid.saturating_sub(1), mid + 2)
             };
-            let b2 = b2.min(self.have);
+            let b2 = b2.min(self.h.have);
             let mut s = 0.0;
             for i in a2..b2 {
                 s += self.at(i);
             }
             let f = s / b2.saturating_sub(a2).max(1) as f32 - off;
             let v = (f - F_BLACK) * 255.0 / (F_WHITE - F_BLACK);
-            if let Some(c) = self.comp.get_mut(slot).and_then(|c| c.get_mut(p)) {
-                *c = v.clamp(0.0, 255.0) as u8;
+            let w = self.store.width();
+            if slot < 5 && p < w {
+                if let Some(c) = self.store.comp().get_mut(slot * w + p) {
+                    *c = v.clamp(0.0, 255.0) as u8;
+                }
             }
         }
     }
 
     /// Hand over line `y` made from the stores: R, G, B, or Y, R-Y, B-Y.
-    fn emit<F: FnMut(Event)>(&mut self, y: u16, s: [usize; 3], ycc: bool, out: &mut F) {
-        let w = self.mode.width();
+    fn emit(&mut self, y: u16, s: [usize; 3], ycc: bool, out: &mut dyn FnMut(Event)) {
+        let cw = self.store.width();
+        let w = self.h.mode.width().min(cw);
+        self.h.y = y + 1;
+        let (comp, rgb) = self.store.comp_rgb();
         for p in 0..w {
-            let (a, b, c) = (self.comp[s[0]][p], self.comp[s[1]][p], self.comp[s[2]][p]);
+            let (a, b, c) = (comp[s[0] * cw + p], comp[s[1] * cw + p], comp[s[2] * cw + p]);
             let px = if ycc { ycc_to_rgb(a, b, c) } else { [a, b, c] };
-            self.rgb[p * 3..p * 3 + 3].copy_from_slice(&px);
+            rgb[p * 3..p * 3 + 3].copy_from_slice(&px);
         }
-        self.y = y + 1;
-        out(Event::Line { y, rgb: &self.rgb[..w * 3] });
+        out(Event::Line { y, rgb: &rgb[..w * 3] });
     }
 
     /// A whole segment (and the start of the next sync) is in `buf`: turn it
     /// into pixels, hand over the lines it completes, find the next sync.
-    fn finish_segment<F: FnMut(Event)>(&mut self, out: &mut F) {
-        let mode = self.mode;
-        let w = mode.width();
-        let cur = self.cur;
+    fn finish_segment(&mut self, out: &mut dyn FnMut(Event)) {
+        let mode = self.h.mode;
+        let cw = self.store.width();
+        let w = mode.width().min(cw);
+        let cur = self.h.cur;
         let mut at = 0u64;
         for (i, part) in cur.parts().iter().enumerate() {
             if let Part::Scan { slot, ns, .. } = *part {
@@ -1027,22 +1174,23 @@ impl Decoder {
                         let per_px = ns_to_samples(ns).max(1) as f32 / w as f32;
                         let n = (SYNC_BLUR as f32 / per_px + 0.999) as usize;
                         if n > 0 && n < w / 4 {
-                            let keep = self.comp[slot][w - 1 - n];
-                            self.comp[slot][w - n..w].fill(keep);
+                            let comp = self.store.comp();
+                            let keep = comp[slot * cw + w - 1 - n];
+                            comp[slot * cw + w - n..slot * cw + w].fill(keep);
                         }
                     }
                 }
             }
             at += part.ns();
         }
-        let k = self.seg;
+        let k = self.h.seg;
         match mode.family() {
             Family::Martin => self.emit(k, [2, 0, 1], false, out),
             Family::Scottie => {
                 if k > 0 {
                     self.emit(k - 1, [2, 0, 1], false, out);
                 }
-                self.comp.copy_within(3..5, 0);
+                self.store.comp().copy_within(3 * cw..5 * cw, 0);
             }
             Family::Robot36 => {
                 if k % 2 == 1 {
@@ -1069,11 +1217,11 @@ impl Decoder {
         // picture holds and a bright picture cannot pull the edge late. The
         // sync must also be there 12 to 40 samples before (its level tracks
         // the tuning). Means, not single samples, so noise does not hide it.
-        let off = self.offset;
-        let line = self.cur_len;
+        let off = self.h.offset;
+        let line = self.h.cur_len;
         let mut new_ref = None;
         let lo = line.saturating_sub(80).max(42);
-        let hi = (line + GUARD).min(self.have.saturating_sub(16));
+        let hi = (line + GUARD).min(self.h.have.saturating_sub(16));
         let mut best: Option<(usize, f32, f32)> = None;
         for e in lo..hi.max(lo) {
             let mut sync = 0.0;
@@ -1099,21 +1247,21 @@ impl Decoder {
         }
         if let Some((b, _, before)) = best {
             new_ref = Some(b);
-            self.missed = 0;
-            self.offset += 0.3 * ((before - F_SYNC) - self.offset);
+            self.h.missed = 0;
+            self.h.offset += 0.3 * ((before - F_SYNC) - self.h.offset);
         } else {
-            self.missed += 1;
+            self.h.missed += 1;
         }
-        if self.missed >= LOST_AFTER {
+        if self.h.missed >= LOST_AFTER {
             self.reset();
             out(Event::Lost);
             return;
         }
-        let r = new_ref.unwrap_or(line).min(self.have);
+        let r = new_ref.unwrap_or(line).min(self.h.have);
         // Keep what follows the sync's end.
-        let keep = self.have - r;
-        self.buf.copy_within(r..r + keep, 0);
-        self.have = keep;
+        let keep = self.h.have - r;
+        self.store.buf_mut().copy_within(r..r + keep, 0);
+        self.h.have = keep;
         self.begin_segment(k + 1);
     }
 }
