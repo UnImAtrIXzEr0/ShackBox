@@ -374,6 +374,7 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_DIGI]   = {   5,  0, 30,   0 },    /* no reply to wait for: the budget alone */
     [TXG_SRC_BBS]    = {  10,  5, 30,   3 },
     [TXG_SRC_CW]     = {  60,  5, 12,  60 },
+    [TXG_SRC_RTTY]   = {  31,  5, 30,   3 },    /* a line of 63 at most; radio.c asks 30 at most */
 };
 
 static int rule_of(int src)

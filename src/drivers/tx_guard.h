@@ -181,6 +181,7 @@ enum tx_guard_src {
     TXG_SRC_DIGI,                       /* APRS digipeater (not yet) */
     TXG_SRC_BBS,                        /* the packet BBS (BBS_TX_LOCKED) */
     TXG_SRC_CW,                         /* CW sent by the program: memory, beacon (not yet) */
+    TXG_SRC_RTTY,                       /* RTTY's TX line (app/rtty_tx.c) */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */

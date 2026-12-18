@@ -17,7 +17,7 @@
 /* every source there is, and two numbers that are none */
 static const int sources[] = {
     TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_ASKED, TXG_SRC_AUTO, TXG_SRC_FT8, TXG_SRC_WSPR,
-    TXG_SRC_BEACON, TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_CW, TXG_SRC_N, -1,
+    TXG_SRC_BEACON, TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_CW, TXG_SRC_RTTY, TXG_SRC_N, -1,
 };
 #define N_SOURCES (int)(sizeof sources / sizeof sources[0])
 static const char *const source_names[] = {
