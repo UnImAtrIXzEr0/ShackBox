@@ -41,6 +41,8 @@
 #define SDP_SAT_DIR     "SAT"           /* sat_trk.c, read only: */
 #define SDP_SAT_TLE     "TLE.TXT"
 #define SDP_SAT_SATS    "SATS.TXT"
+#define SDP_SAT_TLE_MAX  (48u * 1024u)  /* TLE.TXT read at most (CelesTrak's amateur set is ~20 kB) */
+#define SDP_SAT_SATS_MAX (8u * 1024u)
 
 /* ---- the files you edit: \SHACKBOX\CONFIG (enum sdp_file), moved there
  * once from \IC-705 (sdp_move); found with sdp_file_dir. SCANLOG.CSV is

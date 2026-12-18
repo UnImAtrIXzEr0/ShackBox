@@ -18,11 +18,12 @@
 #define SAT_TRK_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
 #define SAT_ROWS   7                    /* passes listed */
 #define SAT_PATH   40                   /* points of the chosen pass for the sky plot */
-#define SAT_TLE_MAX  (48 * 1024)        /* TLE.TXT read at most (CelesTrak's amateur set is ~20 kB) */
-#define SAT_SATS_MAX (8 * 1024)
+#define SAT_TLE_MAX  SDP_SAT_TLE_MAX    /* the files' limits: sd_paths.h (remote/transfer.c's put checks them too) */
+#define SAT_SATS_MAX SDP_SAT_SATS_MAX
 
 enum {
     SAT_ST_OFF,                         /* the page is closed */
