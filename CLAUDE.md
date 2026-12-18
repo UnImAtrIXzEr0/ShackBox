@@ -725,6 +725,23 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   the radio is better if one is taken) and the ShackBox Christmas splash
   (site/card/extras/SPLASH_CHRISTMAS.png). Put copies sized for each site
   in docs/launch/ with the drafts.
+- Settings pass for every mode (added 2026-12-18, Bruce's request, before
+  the beta): check that every digital mode and page has its settings on the
+  radio, saved in the settings file and read by the code (a setting nothing
+  reads counts as a bug): e.g. baud/shift/polarity (RTTY), pitch/WPM/keyer
+  (CW), speed/AFC/squelch (PSK, Hell, Olivia), callsign/SSID/path/beacon
+  rate/symbol (APRS, packet, BBS, digipeater), my call/grid, slot and offset
+  (FT8/FT4/WSPR), colour code/talkgroup/room (DMR, YSF, P25, NXDN, M17,
+  dPMR, D-STAR), groups (scanner), channels (ACARS, POCSAG, AIS), Winlink
+  call/grid/gateway (password masked, never logged), the Start-up Morse
+  OFF/ON and text, the transmit switch and power cap. First a table in
+  docs/SETTINGS.md: mode, each setting, where it is in the menu, its
+  default, whether it is saved and read, what is missing; then build the
+  missing ones in one consistent layout (each mode's page has a SET key),
+  with host tests that each setting is saved, reloaded and used, and the
+  nightly UI test walking every settings page. Old settings files must
+  still load (new bytes default safely; transmit stays OFF). Add it to the
+  site's workbench as In progress.
 - Christmas start-up (Bruce, 2026-12-18, wanted now, not only on the 25th):
   (1) DONE in the repo: a Christmas SPLASH.BMP (snow, lights, tree, "Merry
   Christmas and 73 from ShackBox"; 480x272 16-bit made with png2bmp.py) is
