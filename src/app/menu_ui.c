@@ -59,6 +59,7 @@
 #include "scout_ui.h"
 #include "fox_ui.h"
 #include "acars_ui.h"
+#include "dpmr_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
 #include "menu_ui.h"
@@ -429,7 +430,7 @@ static void on_page_no(lv_event_t *e)
 static void go_back(void)
 {
     enum page to = menu_nav_back(pg.at);
-    int row = pg.at == P_DVMODE ? pg.dv_mode : menu_nav_back_row(pg.at);
+    int row = pg.at == P_DVMODE ? pg.dv_mode : pg.at == P_DPMR ? DVMODE_N : menu_nav_back_row(pg.at);
 
     if (to == P_NONE) {
         close_all();
@@ -807,6 +808,13 @@ static void build_conn(void)
 {
     pg.root = frame(0, tr(STR_MENU_CONNECTORS));
     conn_ui_build(pg.root, BAR_H, go_back);           /* its return: back to SET */
+}
+
+/* SET > DV MODES > dPMR: calls heard (receive only) */
+static void build_dpmr(void)
+{
+    pg.root = frame(0, tr(STR_MENU_DPMR));
+    dpmr_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_dvmode(void)
@@ -1384,6 +1392,10 @@ static void list_open(int i)
         return;
     }
     if (pg.at == P_DVM) {
+        if (i == DVMODE_N) {            /* the last row: dPMR, receive only */
+            want(P_DPMR);
+            return;
+        }
         pg.dv_mode = i;
         want(P_DVMODE);
         return;
@@ -1465,7 +1477,7 @@ static void build_list(enum page p)
                        : p == P_FUNC ? tr(STR_MENU_FUNCTION) : p == P_DIGI ? tr(STR_MENU_DIGITAL)
                        : p == P_DVM ? tr(STR_MENU_DV_MODES) : p == P_MYST ? tr(STR_MENU_DV_MY_STATION) : tr(STR_MENU_SET));
     pg.n = p == P_QUICK ? (pg.dv ? Q_N : quick_ssb() ? SSBRX_ROWS : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
-           : p == P_DIGI ? MENU_DIGI_N : p == P_DVM ? DVMODE_N : p == P_MYST ? MY_N : MENU_SET_N;
+           : p == P_DIGI ? MENU_DIGI_N : p == P_DVM ? DVMODE_N + 1 : p == P_MYST ? MY_N : MENU_SET_N;
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b = ui_box(pg.root, 0, BAR_H + r * rh, w, rh);
 
@@ -1566,6 +1578,9 @@ static void list_update(void)
             } else if (pg.at == P_DIGI) {
                 name = tr_id(menu_digi_modes[i].name);
                 value = tr_id(menu_digi_modes[i].what);
+            } else if (pg.at == P_DVM && i == DVMODE_N) {
+                name = tr(STR_DVM_DPMR);
+                value = tr(STR_DVM_DPMR_WHAT);
             } else if (pg.at == P_DVM) {
                 name = dvmode_ui_name(i);
                 dvmode_ui_summary(i, t, sizeof t);
@@ -1857,6 +1872,8 @@ void menu_ui_update(int dv)
             rec_ui_closed();
         if (pg.at == P_DVMODE)
             dvmode_ui_closed();
+        if (pg.at == P_DPMR)
+            dpmr_ui_closed();           /* the radio back, the listener let go: keying allowed again */
         if (pg.at == P_CS)
             cs_ui_closed();
         if (pg.at == P_DVMEM)
@@ -1958,6 +1975,8 @@ void menu_ui_update(int dv)
                 build_rec();
             else if (pg.at == P_DVMODE)
                 build_dvmode();
+            else if (pg.at == P_DPMR)
+                build_dpmr();
             else if (pg.at == P_CS)
                 build_cs();
             else if (pg.at == P_DVMEM)
@@ -2058,6 +2077,8 @@ void menu_ui_update(int dv)
         rec_ui_update();
     if (pg.at == P_DVMODE)
         dvmode_ui_update();
+    if (pg.at == P_DPMR)
+        dpmr_ui_update();
     if (pg.at == P_CS)
         cs_ui_update();
     if (pg.at == P_DVMEM)

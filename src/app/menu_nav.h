@@ -16,7 +16,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_MEM, P_SCAN, P_FT8, P_BT, P_OTHERS, P_DISP, P_METER, P_SWR, P_SD, P_DIGI, P_CW, P_RTTY,
             P_APRS, P_MPAD, P_LOG, P_STATION, P_TONE, P_CONN, P_AUDIO, P_REC, P_DVM, P_DVMODE, P_CS,
             P_DVMEM, P_DVSET, P_DVRPT, P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_BBS, P_HELL, P_SSTV, P_HOME,
-            P_WSPR, P_MYST, P_WORLD, P_DMM, P_PSK, P_NAVTEX, P_SAT, P_POTA, P_SCOUT, P_FOX, P_ACARS, P_N };
+            P_WSPR, P_MYST, P_WORLD, P_DMM, P_PSK, P_NAVTEX, P_SAT, P_POTA, P_SCOUT, P_FOX, P_ACARS, P_DPMR, P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */
 extern const uint16_t menu_set_groups[];     /* string ids: tr_id() (lang.h) */
@@ -35,7 +35,7 @@ extern const uint16_t menu_set_groups[];     /* string ids: tr_id() (lang.h) */
 #define SET_SD 11                       /* "SD Card": its page (P_SD, sdcard_ui.c) */
 #define SET_OTHERS 12                   /* "Others": its page (P_OTHERS, others_ui.c) */
 #define SET_BATT 13                     /* "Battery": its page (P_BATT, battery_ui.c) */
-#define SET_DVM 14                      /* "DV Modes": its list (P_DVM), a page a mode (P_DVMODE) */
+#define SET_DVM 14                      /* "DV Modes": its list (P_DVM), a page a mode (P_DVMODE), dPMR last (P_DPMR) */
 #define SET_MYST 15                     /* "DV My Station": its list (P_MYST) */
 
 /* MENU > DIGITAL: the digital modes, each its page (P_NONE: not here yet) */
