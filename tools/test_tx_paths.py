@@ -687,6 +687,47 @@ def main():
         if rel not in ("app/memory_ui.c", "app/chirp_file.c"):
             ok(not re.search(r"\bchirp_file_apply\(", s), "%s applies a CHIRP import (the MEMORY page only)" % rel)
 
+    # -- SSB's COMP and the ALC's trim (dsp/txcomp.c, docs/HF_TX_SSB.md):
+    #    shaping only, never keying. COMP on the microphone's speech before
+    #    the TBW's filter and the peak limiter, the trim (at most 1) after
+    #    it, so neither raises the peak, and the power is the drive's (the
+    #    ceiling's); the 6A word from radio.c's mic_word alone, to our
+    #    SHARC program alone; the software ALC loop not run (TX_ALC_LOOP 0)
+    ssb = re.search(r"case RX_USB:\s*case RX_LSB:(.*?)break;", dsp_tx, re.S)
+    ssb = ssb.group(1) if ssb else ""
+    i_comp, i_lim, i_alc = ssb.find("txcomp_run("), ssb.find("lim_run("), ssb.find("txcomp_alc()")
+    ok(0 <= i_comp < ssb.find("lp_run(") and i_comp < i_lim < i_alc,
+       "dsp/tx.c SSB: COMP before the TBW's filter and the limiter, the ALC's trim after the limiter")
+    ok(re.search(r"if\s*\(from_mic\)\s*a\s*=\s*txcomp_run\(a\)", ssb) is not None,
+       "dsp/tx.c SSB: COMP on the microphone's audio only")
+    aud = body(dsp_tx, "audio")
+    ok(re.search(r"from_mic\s*=\s*0\s*;", aud) is not None and aud.find("from_mic = 0") < aud.find("test == 1") and
+       re.search(r"from_mic\s*=\s*!data_src\s*;", aud) is not None,
+       "dsp/tx.c audio(): from_mic only for the microphone (not the test signals, not the ARM's sound)")
+    ok(len(re.findall(r"\btxcomp_(run|alc)\(", dsp_tx)) == 3, "dsp/tx.c: COMP and the trim in SSB alone")
+    txc = strip_comments((root / "dsp/txcomp.c").read_text())
+    ok(re.search(r"if\s*\(g < 1\.0f\)\s*g\s*=\s*1\.0f;", txc) is not None and
+       re.search(r"v > 0 && v <= 32768 \? \(float\)v / 32768\.0f : 1\.0f", txc) is not None,
+       "dsp/txcomp.c: COMP's gain never under 1 (not a gate), the trim never over 1")
+    ok(re.search(r"top == 0x6A\)\s*txcomp_word\(w\)", strip_comments((root / "dsp/main.c").read_text())) is not None,
+       "dsp/main.c: the 6A word to txcomp_word")
+    mw = body(radio, "mic_word")
+    ok(re.search(r"if\s*\(dsp_from_sd\)\s*\{[^}]*cmd\(0x6A000000", mw) is not None,
+       "radio.c mic_word(): the 6A word to our SHARC program only (dsp_from_sd)")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel != "drivers/radio.c" and "sim" not in p.parts:
+            ok(not re.search(r"0x6A0[01]", s), "%s sends a 6A word (radio.c mic_word only)" % rel)
+        if rel not in ("drivers/radio.c", "app/radio_ui.c", "app/main.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bradio_comp\s*=(?!=)", s), "%s sets COMP (MULTI and the start only)" % rel)
+        if rel != "drivers/tx_alc.c":
+            ok(not re.search(r"\btx_alc_step\(", s), "%s runs the software ALC (OFF until measured)" % rel)
+    alc_h = strip_comments((root / "drivers/tx_alc.h").read_text())
+    ok(re.search(r"#define TX_ALC_LOOP 0\b", alc_h) is not None, "drivers/tx_alc.h: TX_ALC_LOOP 0")
+    alc_c = strip_comments((root / "drivers/tx_alc.c").read_text())
+    ok(not re.search(tx_words, alc_c) and not re.search(r"\bcmd\(", alc_c),
+       "drivers/tx_alc.c touches no transmit path (a step only)")
+
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 
