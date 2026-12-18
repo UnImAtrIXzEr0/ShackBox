@@ -21,6 +21,7 @@ pub mod axsw_if;
 pub mod bbs_if;
 pub mod contest_if;
 pub mod cw_if;
+pub mod cw_sidetone_if;
 pub mod aprsfreq_if;
 pub mod rptdir_if;
 pub mod track_if;
@@ -537,6 +538,7 @@ mod abi_guard {
         let srcs = [
             include_str!("lib.rs"),
             include_str!("cw_if.rs"),
+            include_str!("cw_sidetone_if.rs"),
             include_str!("skim_if.rs"),
             include_str!("ax25_if.rs"),
             include_str!("axsw_if.rs"),
