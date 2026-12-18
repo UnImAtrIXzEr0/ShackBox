@@ -76,7 +76,16 @@ sessions do the "Settings pass for every mode" in firmware/ on their own
 branches (Bruce allowed firmware edits for this task only):
 cloud/settings-voice (SSB/AM/FM/WFM and digital voice, new settings bytes
 450..599, docs/SETTINGS_VOICE.md) and cloud/settings-digital (data modes,
-bytes 600 and up, docs/SETTINGS_DIGITAL.md). This session does not build
+bytes 600 and up, docs/SETTINGS_DIGITAL.md). EVERY PAGE (Bruce, 16:00:
+"an audit of all the pages ... any settings that page would need got an
+area for it"): cloud/settings-digital also audits every non-voice page and
+system screen not named in its task: CLOCK/HamClock, SCOUT, SAT, FOX,
+instant replay, CHIRP import/export, repeater directory, GPS logger, voice
+memories, keyer memories, DV GW/hotspot, MMDVM, CI-V/USB audio, Wi-Fi/web
+page, themes and display, SD layout/logs, FPGA choice, transmit switch and
+power cap, sweep, D-STAR DR, awards/log sync, Winlink. For each: what it
+needs to be set, whether it has a place to set it, saved and read. Pages
+it cannot finish go in its doc as a list for the laptop. This session does not build
 the settings pages itself; it merges those branches (renumbering their
 settings bytes if they clash with ones taken since) and walks the pages on
 the radio.
