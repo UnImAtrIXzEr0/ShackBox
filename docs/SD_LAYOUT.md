@@ -30,7 +30,7 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
     AIS\                    AIS ship messages heard: AIS.TXT, AIS1.TXT the older part
     CONFIG\                 the files you edit on a PC: MEMORY.CSV, MPAD.CSV, DTMF.CSV,
                             CALLLOG.BIN, CHIRP.CSV, HOME.CSV, RPT.CSV, DMM.TXT,
-                            SCANNER.CSV, LAYOUT.JSN (moved from \IC-705 once)
+                            SCANNER.CSV, LAYOUT.JSN, REPEATER.CSV (moved from \IC-705 once)
     LOGS\                   SCANLOG.CSV, SCANLOG1.CSV the older part (the scanner's heard log);
                             the contest log CONTEST.TXT, older ones CONT0001.TXT ..,
                             its exports FD260627.LOG (Cabrillo) and FD260627.ADI (ADIF)
@@ -121,6 +121,7 @@ radio never writes one while you edit the other:
 | `\IC-705\DMM.TXT` | `\SHACKBOX\CONFIG\DMM.TXT` | no |
 | `\IC-705\SCANNER.CSV` | `\SHACKBOX\CONFIG\SCANNER.CSV` | no |
 | `\IC-705\LAYOUT.JSN` | `\SHACKBOX\CONFIG\LAYOUT.JSN` | no |
+| `\IC-705\REPEATER.CSV` | `\SHACKBOX\CONFIG\REPEATER.CSV` | no (the repeater directory's list: docs/RPTDIR.md) |
 
 At every start, right after the folders are made (`main.c` `card_ready`:
 `sdp_start`, then `sdp_move`, `src/fs/sd_move.c`), each of these found in

@@ -128,9 +128,11 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_POCSAG), 20);      /* and POCSAG's */
     CHECK_EQ(menu_nav_back(P_POCSAG), P_DIGI);
     CHECK(digi_row(P_AIS) > digi_row(P_ACARS));     /* AIS after ACARS */
-    CHECK_EQ(menu_nav_back_row(P_AIS), 21);         /* and AIS's, the last */
+    CHECK_EQ(menu_nav_back_row(P_AIS), 21);         /* and AIS's */
     CHECK_EQ(menu_nav_back(P_AIS), P_DIGI);
-    CHECK_EQ(MENU_DIGI_N, 22);
+    CHECK_EQ(menu_nav_back_row(P_RPTDIR), 22);      /* and RPT DIR's, the last */
+    CHECK_EQ(menu_nav_back(P_RPTDIR), P_DIGI);
+    CHECK_EQ(MENU_DIGI_N, 23);
     CHECK_EQ(menu_nav_back(P_DPMR), P_DVM);         /* dPMR: SET > DV MODES's last row */
     CHECK_EQ(menu_nav_back(P_DVM), P_SET);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
@@ -179,6 +181,8 @@ static void names(void)
     CHECK_STR(tr_id(menu_digi_modes[digi_row(P_AIS) < 0 ? 0 : digi_row(P_AIS)].name), "AIS");
     CHECK_STR(menu_nav_name(P_AIS), "AIS");
     CHECK_STR(menu_nav_name(P_DPMR), "dPMR");
+    CHECK_STR(tr_id(menu_digi_modes[22].name), "RPT DIR");
+    CHECK_STR(menu_nav_name(P_RPTDIR), "RPT DIR");
 }
 
 /* SET > Function > TX Band Plan: narrowing to Japan's plan from the

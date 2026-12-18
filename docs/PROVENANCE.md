@@ -572,4 +572,16 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   `calendar.timegm` (`src/tests/test_track.c`).
 - **Fixtures**: made-up positions (45 N, 75 W) and times; the
   library's functions stood in for by a few lines in the test.
+## Repeater directory (`src/app/rptdir.c`, `src/app/rptdir_file.c`, `src/app/rptdir_ui.c`, docs/RPTDIR.md)
+
+- **No repeater data** is in the firmware, its tests or its docs: the
+  list is the user's own file. RepeaterBook's and RadioReference's data
+  may not be redistributed, and none of it was looked at for this.
+- **The file's format, distances, bearings, filters and the nearest 16**
+  are the library's (shackbox-modes `crates/repeaters`, `docs/REPEATERS.md`).
+- **The rest** (the steps, the mode mapping onto the radio's modes, the
+  texts, the line splitter, the card job read a few sectors a turn after
+  `chirp_file.c`'s pattern, the page after ACARS's) is ours.
+- **Fixtures**: made-up repeaters (K1ABC, "Hill", "Town") and positions
+  (45 N, 75 W).
 - **Licence:** ours, MIT.

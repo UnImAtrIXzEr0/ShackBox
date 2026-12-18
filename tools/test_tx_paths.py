@@ -24,6 +24,8 @@ the code that keys asks it, and that nothing else keys:
   - the menu rows only set the value;
   - the receive-only FOX page (app/fox_*) and the GPS track logger
     (app/track_*) name no transmit entry point;
+  - the repeater directory (app/rptdir_*) names no transmit entry point
+    and tunes by radio_request() only (no shift, no tone);
   - the receive-only ACARS page (app/acars_*: the airband, where nothing
     may transmit) names no transmit entry point, and tunes by
     radio_request() only;
@@ -313,7 +315,8 @@ def main():
                  "app/pocsag_msg.h", "app/pocsag_rx.h", "app/pocsag_ui.h", "app/ais_msg.c", "app/ais_rx.c",
                  "app/ais_ui.c", "app/ais_msg.h", "app/ais_rx.h", "app/ais_ui.h", "app/dpmr_rx.c",
                  "app/dpmr_ui.c", "app/dpmr_rx.h", "app/dpmr_ui.h", "app/track_log.c", "app/track_card.c",
-                 "app/track_log.h", "app/track_card.h"):
+                 "app/track_log.h", "app/track_card.h", "app/rptdir.c", "app/rptdir.h", "app/rptdir_file.c",
+                 "app/rptdir_file.h", "app/rptdir_ui.c", "app/rptdir_ui.h"):
         p = root / name
         ok(p.exists(), "%s is there" % name)
         if not p.exists():
@@ -323,6 +326,17 @@ def main():
         bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
         ok(not bad, "%s (receive only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
+
+    # -- the repeater directory (app/rptdir_*) tunes to a repeater's
+    # output by radio_request() only, never radio_want_hz/mode, and sets
+    # no shift or tone (this firmware has neither): checked above that
+    # it names nothing that transmits
+    rd = strip_comments((root / "app/rptdir_ui.c").read_text(errors="replace"))
+    ok("radio_request(hz, mode)" in rd, "rptdir_ui.c: tunes by radio_request()")
+    for name in ("app/rptdir.c", "app/rptdir_file.c", "app/rptdir_ui.c"):
+        s2 = strip_comments((root / name).read_text(errors="replace"))
+        ok(not re.search(r"\bradio_want_(hz|mode)\s*=", s2), "%s tunes behind radio_request()" % name)
+        ok(not re.search(r"\bradio_(set|send|civ)\w*\s*\(", s2), "%s drives the radio directly" % name)
 
     # -- SCAN > SCANNER (public safety listening) is receive only: like FOX,
     # its sources name no identifier with "tx" or "ptt" in it, no T/R line

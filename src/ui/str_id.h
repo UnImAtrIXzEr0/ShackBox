@@ -97,6 +97,7 @@ enum str_id {
     STR_MENU_DPMR,
     STR_DVM_DPMR,
     STR_DVM_DPMR_WHAT,
+    STR_MENU_RPTDIR,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -278,6 +279,8 @@ enum str_id {
     STR_NAV_DIGI_POCSAG,
     STR_NAV_DIGI_POCSAG_PAGER_MESSAGES,
     STR_NAV_DIGI_AIS_SHIPS,
+    STR_NAV_DIGI_RPTDIR,
+    STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -1707,6 +1710,33 @@ enum str_id {
     STR_DPMR_NOW,
     STR_DPMR_EMERGENCY,
     STR_DPMR_NONE_YET,
+    STR_RPTDIR_HEADS,
+    STR_RPTDIR_RANGE,
+    STR_RPTDIR_BAND,
+    STR_RPTDIR_AHEAD,
+    STR_RPTDIR_RELOAD,
+    STR_RPTDIR_SAVE,
+    STR_RPTDIR_ANY,
+    STR_RPTDIR_ALL,
+    STR_RPTDIR_ON,
+    STR_RPTDIR_OFF,
+    STR_RPTDIR_FROM_GPS,
+    STR_RPTDIR_FROM_GRID,
+    STR_RPTDIR_NO_POSITION,
+    STR_RPTDIR_READING,
+    STR_RPTDIR_NO_FILE,
+    STR_RPTDIR_EMPTY,
+    STR_RPTDIR_TOO_BIG,
+    STR_RPTDIR_NO_CARD,
+    STR_RPTDIR_CARD_ERROR,
+    STR_RPTDIR_NONE,
+    STR_RPTDIR_FOUND,
+    STR_RPTDIR_PICK_FIRST,
+    STR_RPTDIR_SAVED,
+    STR_RPTDIR_MEMORY_FULL,
+    STR_RPTDIR_CANNOT_TUNE,
+    STR_RPTDIR_LISTENING,
+    STR_RPTDIR_NOTE,
     STR_N
 };
 
@@ -1803,6 +1833,7 @@ enum str_id {
 #define STR_MENU_DPMR_EN "dPMR"
 #define STR_DVM_DPMR_EN "dPMR"
 #define STR_DVM_DPMR_WHAT_EN "receive only: IDs; voice untested"
+#define STR_MENU_RPTDIR_EN "RPT DIR"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -1984,6 +2015,8 @@ enum str_id {
 #define STR_NAV_DIGI_POCSAG_EN "POCSAG"
 #define STR_NAV_DIGI_POCSAG_PAGER_MESSAGES_EN "pager messages (DAPNET); RX only"
 #define STR_NAV_DIGI_AIS_SHIPS_EN "ships' positions (161.975/162.025); RX only"
+#define STR_NAV_DIGI_RPTDIR_EN "RPT DIR"
+#define STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST_EN "nearby repeaters from your list; RX only"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -3413,6 +3446,33 @@ enum str_id {
 #define STR_DPMR_NOW_EN "%s  M %d  frames %u (CCH bad %u)%s"
 #define STR_DPMR_EMERGENCY_EN "  EMERGENCY"
 #define STR_DPMR_NONE_YET_EN "No calls yet"
+#define STR_RPTDIR_HEADS_EN "MHz     Shift  Tone  Mode Distance     Call, name"
+#define STR_RPTDIR_RANGE_EN "RANGE"
+#define STR_RPTDIR_BAND_EN "BAND"
+#define STR_RPTDIR_AHEAD_EN "AHEAD"
+#define STR_RPTDIR_RELOAD_EN "RELOAD"
+#define STR_RPTDIR_SAVE_EN "SAVE"
+#define STR_RPTDIR_ANY_EN "Any"
+#define STR_RPTDIR_ALL_EN "All"
+#define STR_RPTDIR_ON_EN "ON"
+#define STR_RPTDIR_OFF_EN "OFF"
+#define STR_RPTDIR_FROM_GPS_EN "Nearest to the GPS position"
+#define STR_RPTDIR_FROM_GRID_EN "Nearest to grid %s (no GPS fix)"
+#define STR_RPTDIR_NO_POSITION_EN "No position: no GPS fix and no grid in SET > My Station"
+#define STR_RPTDIR_READING_EN "Reading %s"
+#define STR_RPTDIR_NO_FILE_EN "No %s: put your own list there (docs/RPTDIR.md)"
+#define STR_RPTDIR_EMPTY_EN "%s is empty"
+#define STR_RPTDIR_TOO_BIG_EN "%s is too big to read"
+#define STR_RPTDIR_NO_CARD_EN "No card"
+#define STR_RPTDIR_CARD_ERROR_EN "%s could not be read"
+#define STR_RPTDIR_NONE_EN "None within the range and band (%d lines, %d not understood)"
+#define STR_RPTDIR_FOUND_EN "%d found (%d lines, %d not understood)"
+#define STR_RPTDIR_PICK_FIRST_EN "Pick a repeater first"
+#define STR_RPTDIR_SAVED_EN "Saved to MEMORY channel %d (no shift or tone)"
+#define STR_RPTDIR_MEMORY_FULL_EN "MEMORY is full"
+#define STR_RPTDIR_CANNOT_TUNE_EN "The radio cannot receive %s MHz"
+#define STR_RPTDIR_LISTENING_EN "Listening on %s %s; shift %s, tone %s are not set (receive only)"
+#define STR_RPTDIR_NOTE_EN "Receive only. Your own list: no repeater directory ships with ShackBox."
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -3509,6 +3569,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_DPMR",
     "DVM_DPMR",
     "DVM_DPMR_WHAT",
+    "MENU_RPTDIR",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -3690,6 +3751,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_POCSAG",
     "NAV_DIGI_POCSAG_PAGER_MESSAGES",
     "NAV_DIGI_AIS_SHIPS",
+    "NAV_DIGI_RPTDIR",
+    "NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -5119,6 +5182,33 @@ static const char *const lang_key_names[STR_N] = {
     "DPMR_NOW",
     "DPMR_EMERGENCY",
     "DPMR_NONE_YET",
+    "RPTDIR_HEADS",
+    "RPTDIR_RANGE",
+    "RPTDIR_BAND",
+    "RPTDIR_AHEAD",
+    "RPTDIR_RELOAD",
+    "RPTDIR_SAVE",
+    "RPTDIR_ANY",
+    "RPTDIR_ALL",
+    "RPTDIR_ON",
+    "RPTDIR_OFF",
+    "RPTDIR_FROM_GPS",
+    "RPTDIR_FROM_GRID",
+    "RPTDIR_NO_POSITION",
+    "RPTDIR_READING",
+    "RPTDIR_NO_FILE",
+    "RPTDIR_EMPTY",
+    "RPTDIR_TOO_BIG",
+    "RPTDIR_NO_CARD",
+    "RPTDIR_CARD_ERROR",
+    "RPTDIR_NONE",
+    "RPTDIR_FOUND",
+    "RPTDIR_PICK_FIRST",
+    "RPTDIR_SAVED",
+    "RPTDIR_MEMORY_FULL",
+    "RPTDIR_CANNOT_TUNE",
+    "RPTDIR_LISTENING",
+    "RPTDIR_NOTE",
 };
 #endif
 

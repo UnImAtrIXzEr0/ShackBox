@@ -66,6 +66,7 @@
 #include "rec.h"
 #include "replay.h"
 #include "rpt_file.h"
+#include "rptdir_file.h"
 #include "sdcard.h"
 #include "splash.h"
 #include "lang_card.h"
@@ -214,6 +215,7 @@ static void card_poll(void)
     scanner_file_poll(sim_ms);
     mpad_poll();
     rpt_file_poll();
+    rptdir_file_poll();
     dtmf_poll();
     sdcard_poll();
     rec_poll();

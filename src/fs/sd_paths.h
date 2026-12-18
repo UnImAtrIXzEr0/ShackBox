@@ -60,6 +60,7 @@
 #define DTMF_FILE       "DTMF.CSV"      /* dtmf.c */
 #define HOME_FILE       "HOME.CSV"      /* home.c */
 #define RPT_FILE        "RPT.CSV"       /* rpt_file.c, read only */
+#define REPEATER_FILE   "REPEATER.CSV"  /* rptdir_file.c: the repeater directory's list, yours, read only */
 #define DMM_FILE        "DMM.TXT"       /* dmm.c: HOST= and PORT=, read only */
 #define CALL_LOG_FILE   "CALLLOG.BIN"   /* call_log.c: the RX HISTORY */
 #define LAYOUT_FILE     "LAYOUT.JSN"    /* ui_cmd.c: the main screen's layout, read only */
@@ -164,6 +165,7 @@ enum sdp_file {
     SDF_SCANNER,                        /* SCANNER.CSV, CONFIG, moved */
     SDF_LAYOUT,                         /* LAYOUT.JSN, CONFIG, moved */
     SDF_SCANLOG,                        /* SCANLOG.CSV (and SCANLOG1.CSV with it), LOGS, not moved */
+    SDF_REPEATER,                       /* REPEATER.CSV, CONFIG, moved */
     SDF_FILES
 };
 
