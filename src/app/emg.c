@@ -153,19 +153,50 @@ int emg_leave(struct emg_saved *s, struct emg_look *look, uint32_t *hz, int *mod
 
 /* ------------------------------------------------------------ the net list */
 
+static void *work;                      /* the library's list and log, lent: 0 none (emg.h) */
+
+uint32_t emg_work_size(void)
+{
+    return sbx_emg_work_size();
+}
+
+int emg_work_attach(void *mem)
+{
+    if (!mem || sbx_emg_work_init(mem, sbx_emg_work_size()))
+        return -1;
+    work = mem;
+    return 0;
+}
+
+void *emg_work_detach(void)
+{
+    void *w = work;
+
+    if (w)
+        sbx_emg_work_done(w);
+    work = 0;
+    return w;
+}
+
+void *emg_work(void)
+{
+    return work;
+}
+
+
 int emg_nets_load(const uint8_t *data, uint32_t n, struct sbx_emg_error *err)
 {
     int r;
 
     if (n > EMG_NETS_MAX) {
-        sbx_emg_nets_load((const uint8_t *)"", 0, 0);   /* the list empty, as after an error */
+        sbx_emg_nets_load_in(work, (const uint8_t *)"", 0, 0);     /* the list empty, as after an error */
         if (err) {
             memset(err, 0, sizeof *err);
             err->kind = EMG_E_TOO_BIG;
         }
         return -1;
     }
-    r = sbx_emg_nets_load(data, n, err);
+    r = sbx_emg_nets_load_in(work, data, n, err);
     return r < 0 ? -1 : r;
 }
 

@@ -102,6 +102,19 @@ int emg_leave(struct emg_saved *s, struct emg_look *look, uint32_t *hz, int *mod
 /* the file's @n bytes to the library: nets (0..32), or -1 with *@err
  * (the library's, or EMG_E_TOO_BIG with line 0); the list empty then */
 int emg_nets_load(const uint8_t *data, uint32_t n, struct sbx_emg_error *err);
+
+/* The library's net list and net log (about 12.6 KB) live in an area lent
+ * from the heap while emergency mode is on (sbx_emg_work_*, the *_in
+ * functions), not in its statics: emg_ui.c takes it at CONFIRM and gives
+ * it back when the page closes. With none attached the *_in calls refuse
+ * (SBX_EMG_BAD_WORK) and emg_nets_load says -1.
+ *   size: bytes to take; attach: 0, or -1 (mem NULL or refused: not
+ *   attached, the caller frees it); detach: the area marked unused, for
+ *   vPortFree (0 if none); work: the area, or 0. */
+uint32_t emg_work_size(void);
+int emg_work_attach(void *mem);
+void *emg_work_detach(void);
+void *emg_work(void);
 /* a net's mode (the library's code) as RADIO_*, -1 none the radio has */
 int emg_radio_mode(uint8_t code);
 /* "EMNETS.CSV line 3, field 2: bad frequency" into @out */

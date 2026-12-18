@@ -390,6 +390,99 @@ int sbx_emg_log_text(uint32_t i, char *buf, uint32_t cap)
     return n >= (int)cap ? -2 : n;
 }
 
+/* ------------------------------------------------ the list and log in lent memory
+ *
+ * The page uses the library's list and log in memory it lends
+ * (sbx_emg_work_* and the *_in functions). The stand-in keeps its one
+ * list and log as above; an area made by sbx_emg_work_init stands for
+ * them (a mark in its first bytes, taken off by done), so the calls behave
+ * as the library's: a NULL or unmade area is refused. */
+#define WORK_MARK 0x57474D45u           /* "EMGW" */
+#define WORK_SIZE 64u
+
+static int made(void *work)
+{
+    uint32_t m;
+
+    if (!work)
+        return 0;
+    memcpy(&m, work, sizeof m);
+    return m == WORK_MARK;
+}
+
+uint32_t sbx_emg_work_size(void)
+{
+    return WORK_SIZE;
+}
+
+int sbx_emg_work_init(void *mem, uint32_t len)
+{
+    uint32_t m = WORK_MARK;
+
+    if (!mem)
+        return -1;
+    if (len < WORK_SIZE)
+        return -2;
+    memcpy(mem, &m, sizeof m);
+    sbx_emg_nets_load((const uint8_t *)"", 0, 0);   /* an empty list and log, no call */
+    sbx_emg_log_clear();
+    sbx_emg_log_set_call("");
+    return 0;
+}
+
+void sbx_emg_work_done(void *work)
+{
+    if (made(work))
+        memset(work, 0, sizeof(uint32_t));
+}
+
+int sbx_emg_nets_load_in(void *work, const uint8_t *data, uint32_t len, struct sbx_emg_error *err)
+{
+    return made(work) ? sbx_emg_nets_load(data, len, err) : SBX_EMG_BAD_WORK;
+}
+
+int sbx_emg_nets_count_in(void *work)
+{
+    return made(work) ? sbx_emg_nets_count() : SBX_EMG_BAD_WORK;
+}
+
+int sbx_emg_net_get_in(void *work, uint32_t i, struct sbx_emg_net *out)
+{
+    return made(work) ? sbx_emg_net_get(i, out) : SBX_EMG_BAD_WORK;
+}
+
+void sbx_emg_log_set_call_in(void *work, const char *call)
+{
+    if (made(work))
+        sbx_emg_log_set_call(call);
+}
+
+int sbx_emg_log_add_in(void *work, const struct sbx_emg_entry *e)
+{
+    return made(work) ? sbx_emg_log_add(e) : SBX_EMG_BAD_WORK;
+}
+
+int sbx_emg_log_count_in(void *work)
+{
+    return made(work) ? sbx_emg_log_count() : SBX_EMG_BAD_WORK;
+}
+
+void sbx_emg_log_clear_in(void *work)
+{
+    if (made(work))
+        sbx_emg_log_clear();
+}
+
+int sbx_emg_log_adif_in(void *work, uint32_t i, char *buf, uint32_t cap)
+{
+    return made(work) ? sbx_emg_log_adif(i, buf, cap) : SBX_EMG_BAD_WORK;
+}
+
+int sbx_emg_log_text_in(void *work, uint32_t i, char *buf, uint32_t cap)
+{
+    return made(work) ? sbx_emg_log_text(i, buf, cap) : SBX_EMG_BAD_WORK;
+}
+
 /* ------------------------------------------------------------ battery */
 
 static uint32_t bt[32];

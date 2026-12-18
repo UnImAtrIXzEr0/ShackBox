@@ -185,5 +185,10 @@ call (STATION_CALLSIGN) is SET > My Station's, else FT8's.
 ## Memory
 
 The page takes about 15 KB from the heap for the files while it is open
-and gives it back when it closes. The library's net list, log and battery
-state are its own (a few KB).
+and gives it back when it closes. At CONFIRM it also takes the library's
+net list and net log (about 12.6 KB, `sbx_emg_work_*` and the `*_in`
+functions, through `emg.c`'s `emg_work_*`) and gives that back when the
+page closes, so they are not in RAM the rest of the time. If the heap has
+not the room the page says so and holds no nets and logs nothing; EXIT
+works as ever. Activation (the quick presses) and the battery estimate are
+small and stay the library's own.

@@ -15,6 +15,7 @@
 #include "lang.h"
 #include "log.h"
 #include "menu_ui.h"
+#include "page_mem.h"
 #include "popup.h"
 #include "radio.h"
 #include "sd_paths.h"
@@ -174,14 +175,23 @@ static void enter(void)
     struct emg_look now = { display_backlight, display_saver_min }, set;
 
     settings_get(&s);
+    if (!emg_work()) {                  /* the library's list and log: the heap's while it is on */
+        void *w = page_mem_take(emg_work_size(), "emergency nets and log");
+
+        if (emg_work_attach(w)) {
+            if (w)
+                vPortFree(w);
+            lv_snprintf(u.error, sizeof u.error, "%s", HEAP_NO_ROOM);   /* no nets, nothing logged */
+        }
+    }
     emg_enter(&u.saved, &now, &set);
     display_backlight = set.backlight;  /* the gui task follows (display_ui_tick) */
     display_saver_min = set.saver_min;
     s.my_call[sizeof s.my_call - 1] = 0;
     s.ft8_call[sizeof s.ft8_call - 1] = 0;
-    sbx_emg_log_set_call(s.my_call[0] ? s.my_call : s.ft8_call);
-    sbx_emg_log_clear();                /* the card keeps every entry; RAM the session's */
-    sbx_emg_nets_load((const uint8_t *)"", 0, 0);
+    sbx_emg_log_set_call_in(emg_work(), s.my_call[0] ? s.my_call : s.ft8_call);
+    sbx_emg_log_clear_in(emg_work());   /* the card keeps every entry; RAM the session's */
+    sbx_emg_nets_load_in(emg_work(), (const uint8_t *)"", 0, 0);
     sbx_emg_batt_reset();
     u.on = 1;
     take_block();
@@ -241,7 +251,7 @@ static int tune(int i)
     struct sbx_emg_net n;
     int mode;
 
-    if (!u.on || sbx_emg_net_get((uint32_t)i, &n))
+    if (!u.on || sbx_emg_net_get_in(emg_work(), (uint32_t)i, &n))
         return -1;
     mode = emg_radio_mode(n.mode);
     if (mode < 0 || !radio_can_tune(n.freq_hz) || !radio_mode_ok(mode, n.freq_hz)) {
@@ -320,14 +330,14 @@ static void add_entry(const char *note)
     en.station = u.call;
     en.text = note && note[0] ? note : 0;
     /* on the picked net's frequency: its name and mode */
-    if (u.nets && !sbx_emg_net_get((uint32_t)u.picked, &n) && hz + 1000 > n.freq_hz && hz < n.freq_hz + 1000) {
+    if (u.nets && !sbx_emg_net_get_in(emg_work(), (uint32_t)u.picked, &n) && hz + 1000 > n.freq_hz && hz < n.freq_hz + 1000) {
         en.net = n.name;
         en.mode = n.mode;
     }
-    r = sbx_emg_log_add(&en);
+    r = sbx_emg_log_add_in(emg_work(), &en);
     if (r == -4) {                      /* RAM's 64 full: the card has them all */
-        sbx_emg_log_clear();
-        r = sbx_emg_log_add(&en);
+        sbx_emg_log_clear_in(emg_work());
+        r = sbx_emg_log_add_in(emg_work(), &en);
     }
     if (r < 0) {
         menu_ui_note(r == -3 ? tr(STR_EMG_BAD_CALL) : tr(STR_EMG_NOT_LOGGED));
@@ -337,8 +347,8 @@ static void add_entry(const char *note)
     /* to the card: the block's buffers (the heap's, while the page is open) */
     t = a = -1;
     if (u.mem) {
-        t = sbx_emg_log_text((uint32_t)(r - 1), u.mem->rec_text, EMG_REC_TEXT - 2);
-        a = sbx_emg_log_adif((uint32_t)(r - 1), u.mem->rec_adif, EMG_REC_ADIF - 2);
+        t = sbx_emg_log_text_in(emg_work(), (uint32_t)(r - 1), u.mem->rec_text, EMG_REC_TEXT - 2);
+        a = sbx_emg_log_adif_in(emg_work(), (uint32_t)(r - 1), u.mem->rec_adif, EMG_REC_ADIF - 2);
     }
     if (t > 0 && a > 0) {
         memcpy(u.mem->rec_text + t, "\r\n", 2);
@@ -441,9 +451,11 @@ static void take_files(void)
     u.loaded = 1;
     u.dirty = 1;
     memset(&err, 0, sizeof err);
-    if (u.mem->nets_r) {
+    if (!emg_work()) {
+        r = 0;                          /* no room for the list: HEAP_NO_ROOM said (enter) */
+    } else if (u.mem->nets_r) {
         err.kind = (uint8_t)u.mem->nets_r;
-        sbx_emg_nets_load((const uint8_t *)"", 0, 0);
+        sbx_emg_nets_load_in(emg_work(), (const uint8_t *)"", 0, 0);
         r = -1;
     } else {
         r = emg_nets_load(u.mem->nets, u.mem->nets_n, &err);
@@ -471,7 +483,7 @@ static void draw_rows(void)
     for (int i = 0; i < ROWS; i++) {
         int k = u.first + i;
 
-        if (k >= u.nets || sbx_emg_net_get((uint32_t)k, &n)) {
+        if (k >= u.nets || sbx_emg_net_get_in(emg_work(), (uint32_t)k, &n)) {
             lv_label_set_text(u.row_l[i], i == 0 && !u.nets ? (u.error[0] ? u.error : u.on && u.loaded
                               ? tr(STR_EMG_NO_NETS) : "") : "");
             lv_obj_set_style_text_color(u.row_l[i], ui_c(u.error[0] ? UI_AMBER : UI_DIM), 0);
@@ -483,7 +495,7 @@ static void draw_rows(void)
         lv_obj_set_style_text_color(u.row_l[i], ui_c(UI_FG), 0);
         lv_obj_set_style_bg_opa(u.row[i], k == u.picked ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     }
-    if (u.nets && !sbx_emg_net_get((uint32_t)u.picked, &n) && n.schedule[0])
+    if (u.nets && !sbx_emg_net_get_in(emg_work(), (uint32_t)u.picked, &n) && n.schedule[0])
         lv_snprintf(t, sizeof t, tr(STR_EMG_SCHEDULE), n.schedule);
     else
         t[0] = 0;
@@ -612,6 +624,12 @@ void emg_ui_closed(void)
     if (u.mem)
         emg_card_close(u.mem);          /* the rest written, the block freed */
     u.mem = 0;
+    {
+        void *w = emg_work_detach();    /* the library's list and log: back to the heap */
+
+        if (w)
+            vPortFree(w);
+    }
     if (u.on)
         LOGW("emergency mode off: the screen and the radio put back");
     u.on = 0;

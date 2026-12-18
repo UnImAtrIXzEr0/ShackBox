@@ -13,10 +13,13 @@
  * documented rules, true of both. Nothing here transmits; the transmit
  * audit (tools/test_tx_paths.py) checks the page's files name no transmit
  * entry point. */
+#include <stdlib.h>
 #include "host.h"
 #include "keys.h"
 #include "../app/emg.c"
 #include "../app/emg_card.h"
+
+#define W emg_work()                     /* the library's list and log: lent (emg.h) */
 
 int printf(const char *fmt, ...);   /* the C library is kept apart (src/Makefile) */
 
@@ -327,8 +330,8 @@ static void test_nets(void)
     int ok = 1;
 
     CHECK_EQ(load_str(good, &err), 4);
-    CHECK_EQ(sbx_emg_nets_count(), 4);
-    CHECK_EQ(sbx_emg_net_get(0, &n), 0);
+    CHECK_EQ(sbx_emg_nets_count_in(W), 4);
+    CHECK_EQ(sbx_emg_net_get_in(W, 0, &n), 0);
     CHECK_STR(n.name, "TEST VHF");
     CHECK_EQ(n.freq_hz, 146940000);
     CHECK_EQ(n.offset_hz, -600000);
@@ -338,16 +341,16 @@ static void test_nets(void)
     CHECK_EQ(emg_radio_mode(n.mode), RADIO_FM);
     emg_net_row(t, sizeof t, &n);
     CHECK_STR(t, "TEST VHF  146.940000 FM T100.0 -0.600");
-    CHECK_EQ(sbx_emg_net_get(1, &n), 0);
+    CHECK_EQ(sbx_emg_net_get_in(W, 1, &n), 0);
     CHECK_STR(n.name, "TEST SIMPLEX");                  /* spaces round a field trimmed */
     CHECK_EQ(n.freq_hz, 146550000);
     emg_net_row(t, sizeof t, &n);
     CHECK_STR(t, "TEST SIMPLEX  146.550000 FM");
-    CHECK_EQ(sbx_emg_net_get(2, &n), 0);
+    CHECK_EQ(sbx_emg_net_get_in(W, 2, &n), 0);
     CHECK_EQ(emg_radio_mode(n.mode), RADIO_LSB);
-    CHECK_EQ(sbx_emg_net_get(3, &n), 0);
+    CHECK_EQ(sbx_emg_net_get_in(W, 3, &n), 0);
     CHECK_EQ(emg_radio_mode(n.mode), RADIO_DV);
-    CHECK_EQ(sbx_emg_net_get(4, &n), -1);
+    CHECK_EQ(sbx_emg_net_get_in(W, 4, &n), -1);
 
     /* the modes, as the radio's; none past the library's list */
     CHECK_EQ(emg_radio_mode(2), RADIO_AM);
@@ -362,7 +365,7 @@ static void test_nets(void)
 
     /* a bad line: nothing loaded, the line and field said */
     CHECK_EQ(load_str("name,freq_hz,mode,tone,offset_hz,schedule\nA,146940000,FM,,,\nB,12x,FM,,,\n", &err), -1);
-    CHECK_EQ(sbx_emg_nets_count(), 0);
+    CHECK_EQ(sbx_emg_nets_count_in(W), 0);
     CHECK_EQ(err.line, 3);
     CHECK_EQ(err.field, 2);
     CHECK_EQ(err.kind, SBX_EMG_NET_E_BAD_FREQUENCY);
@@ -385,7 +388,7 @@ static void test_nets(void)
     CHECK_EQ(emg_nets_load(big, EMG_NETS_MAX + 1, &err), -1);
     CHECK_EQ(err.kind, EMG_E_TOO_BIG);
     CHECK_EQ(err.line, 0);
-    CHECK_EQ(sbx_emg_nets_count(), 0);
+    CHECK_EQ(sbx_emg_nets_count_in(W), 0);
     emg_net_error_text(t, sizeof t, &err);
     CHECK_STR(t, "EMNETS.CSV: too big (8 KB at most)");
     CHECK_EQ(emg_nets_load(big, EMG_NETS_MAX + 1, 0), -1);     /* no err: fine */
@@ -424,14 +427,14 @@ static void test_nets(void)
             memcpy(big, good, len < sizeof good - 1 ? len : sizeof good - 1);
         memset(&err, 0xAA, sizeof err);
         r = emg_nets_load(big, len, &err);
-        ok &= r >= -1 && r <= 32 && (r < 0 || r == sbx_emg_nets_count());
+        ok &= r >= -1 && r <= 32 && (r < 0 || r == sbx_emg_nets_count_in(W));
         if (r < 0) {
-            ok &= sbx_emg_nets_count() == 0;
+            ok &= sbx_emg_nets_count_in(W) == 0;
             emg_net_error_text(t, sizeof t, &err);
             ok &= strlen(t) > 0 && strlen(t) < sizeof t;
         }
         for (int i = 0; i < (r > 0 ? r : 0); i++) {
-            ok &= sbx_emg_net_get((uint32_t)i, &n) == 0;
+            ok &= sbx_emg_net_get_in(W, (uint32_t)i, &n) == 0;
             ok &= n.freq_hz >= 100000 && n.freq_hz <= 1300000000 && n.name[17] == 0 && n.schedule[33] == 0;
             emg_net_row(t, sizeof t, &n);
         }
@@ -446,7 +449,7 @@ static void test_nets(void)
             at += format(many + at, (int)sizeof many - at, "NET%d,%d,FM,,,\n", i, 146000000 + i * 15000);
         CHECK_EQ(load_str(many, &err), -1);
         CHECK_EQ(err.kind, SBX_EMG_NET_E_TOO_MANY_NETS);
-        CHECK_EQ(sbx_emg_nets_count(), 0);
+        CHECK_EQ(sbx_emg_nets_count_in(W), 0);
     }
 }
 
@@ -630,8 +633,8 @@ static void test_log(void)
     char t[256];
     int r, ok = 1;
 
-    sbx_emg_log_set_call("N0CALL");
-    sbx_emg_log_clear();
+    sbx_emg_log_set_call_in(W, "N0CALL");
+    sbx_emg_log_clear_in(W);
     memset(&e, 0, sizeof e);
     e.date = 20261217;
     e.time = 155300;
@@ -640,27 +643,68 @@ static void test_log(void)
     e.station = "N0CALL";
     e.net = "TEST VHF";
     e.text = "Shelter 2";
-    CHECK_EQ(sbx_emg_log_add(&e), 1);
-    r = sbx_emg_log_text(0, t, sizeof t);
+    CHECK_EQ(sbx_emg_log_add_in(W, &e), 1);
+    r = sbx_emg_log_text_in(W, 0, t, sizeof t);
     CHECK(r > 0 && r < (int)sizeof t && has(t, "N0CALL") && has(t, "TEST VHF") && has(t, "Shelter 2"));
-    r = sbx_emg_log_adif(0, t, sizeof t);
+    r = sbx_emg_log_adif_in(W, 0, t, sizeof t);
     CHECK(r > 0 && has(t, "<CALL:6>N0CALL") && has(t, "<EOR>"));
     r = sbx_emg_log_adif_header(t, sizeof t);
     CHECK(r > 0 && has(t, "<EOH>"));
     CHECK(r < EMG_ADIF_HEAD);                 /* fits emg_card.h's room for it */
     /* not a call sign: refused */
     e.station = "SHELTER";
-    CHECK_EQ(sbx_emg_log_add(&e), -3);
+    CHECK_EQ(sbx_emg_log_add_in(W, &e), -3);
     e.station = "N0CALL";
     /* full at 64: refused, never overwritten */
     for (int i = 1; i < 64; i++)
-        ok &= sbx_emg_log_add(&e) == i + 1;
+        ok &= sbx_emg_log_add_in(W, &e) == i + 1;
     CHECK(ok);
-    CHECK_EQ(sbx_emg_log_add(&e), -4);
-    CHECK_EQ(sbx_emg_log_count(), 64);
-    sbx_emg_log_clear();
-    CHECK_EQ(sbx_emg_log_add(&e), 1);
-    sbx_emg_log_clear();
+    CHECK_EQ(sbx_emg_log_add_in(W, &e), -4);
+    CHECK_EQ(sbx_emg_log_count_in(W), 64);
+    sbx_emg_log_clear_in(W);
+    CHECK_EQ(sbx_emg_log_add_in(W, &e), 1);
+    sbx_emg_log_clear_in(W);
+}
+
+/* the library's list and log in an area lent by the page (emg.h): none
+ * attached, every call refuses and the glue's load says -1; attached, the
+ * list is there; detached, the area is refused again (marked unused) */
+static void test_lent(void)
+{
+    static const char good[] = "name,freq_hz,mode,tone,offset_hz,schedule\nLOCAL,146520000,FM,,,\n";
+    uint32_t size = emg_work_size();
+    struct sbx_emg_entry e;
+    struct sbx_emg_net n;
+    void *a = malloc(size), *small = malloc(size);
+
+    CHECK(a != 0 && small != 0);
+    CHECK_EQ(size, sbx_emg_work_size());
+    CHECK(size > 0);
+    CHECK(emg_work() == 0);
+    CHECK_EQ(emg_work_attach(0), -1);                   /* NULL: not attached */
+    CHECK(emg_work() == 0);
+    CHECK_EQ(sbx_emg_work_init(small, size - 1), -2);   /* too small: refused */
+    CHECK_EQ(sbx_emg_nets_count_in(small), SBX_EMG_BAD_WORK);
+    CHECK_EQ(emg_nets_load((const uint8_t *)good, sizeof good - 1, 0), -1);     /* none: -1 */
+    CHECK_EQ(sbx_emg_nets_count_in(W), SBX_EMG_BAD_WORK);
+    CHECK_EQ(sbx_emg_net_get_in(W, 0, &n), SBX_EMG_BAD_WORK);
+    memset(&e, 0, sizeof e);
+    e.station = "K1ABC";
+    CHECK_EQ(sbx_emg_log_add_in(W, &e), SBX_EMG_BAD_WORK);
+    CHECK_EQ(emg_work_attach(a), 0);
+    CHECK(emg_work() == a);
+    CHECK_EQ(sbx_emg_nets_count_in(W), 0);              /* made empty */
+    CHECK_EQ(sbx_emg_log_count_in(W), 0);
+    CHECK_EQ(emg_nets_load((const uint8_t *)good, sizeof good - 1, 0), 1);
+    CHECK_EQ(sbx_emg_nets_count_in(W), 1);
+    CHECK_EQ(sbx_emg_net_get_in(W, 0, &n), 0);
+    CHECK_EQ(n.freq_hz, 146520000u);
+    CHECK(emg_work_detach() == a);
+    CHECK(emg_work() == 0);
+    CHECK(emg_work_detach() == 0);                      /* twice: nothing */
+    CHECK_EQ(sbx_emg_nets_count_in(a), SBX_EMG_BAD_WORK);       /* done: refused */
+    free(a);
+    free(small);
 }
 
 int main(void)
@@ -670,6 +714,9 @@ int main(void)
 #else
     printf("test_emg: on the simulator's stand-in (sim/fake_emg.c): no PC build of shackbox-modes with them\n");
 #endif
+    test_lent();
+    if (emg_work_attach(malloc(emg_work_size())))       /* the rest on an attached area */
+        CHECK(!"attached");
     test_setting();
     test_trigger();
     test_confirm();
