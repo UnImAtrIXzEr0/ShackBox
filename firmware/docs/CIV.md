@@ -64,11 +64,14 @@ easily.
 | 4 | 85 IN bulk | CI-V | 11 |
 | 7 | 86 IN interrupt | CI-V's notifications (never sent) | 5 |
 
-That leaves pipes 5, 8 and 9 free. A note for later: USB audio through
-USB0 (stock's "USB Audio/MOD" goes through the hub's PCM2901 instead)
-would need isochronous pipes, and only 1 and 2 can be; the console has
-them today. One audio direction plus both serial ports still fits (the
-four bulk endpoints on pipes 2-5); audio both ways and both ports do not.
+That leaves pipes 5, 8 and 9 free. USB audio through USB0 (stock's
+"USB Audio/MOD" goes through the hub's PCM2901 instead) needs an
+isochronous pipe, and only 1 and 2 can be; the console has them. SET >
+Function > USB Audio (docs/USB_AUDIO.md) takes pipe 1 for the receive
+audio and moves the console's OUT endpoint (01, unchanged for the PC) to
+pipe 5: one audio direction plus both serial ports fit (the four bulk
+endpoints on pipes 2-5); audio both ways and both ports would not, and
+the PC-to-radio direction is not offered anyway.
 
 ### How the console and the CI-V port share the cable
 
@@ -127,7 +130,7 @@ ignored. Over USB there is no bus and no echo; the rules are kept anyway.
 | 03 | read the frequency | 03 + 5 BCD bytes, least significant first (14.074 MHz: 00 40 07 14 00) |
 | 04 | read the mode and filter | 04 mode filter (filter 01..03; none, as WFM: 01) |
 | 05 + 5 bytes | set the frequency | OK; NG outside what the receiver covers (`radio_can_tune`), where the mode cannot be (`radio_mode_ok`), not BCD, or not 5 bytes |
-| 06 mode [filter] | set the mode (and FIL1..3) | OK; NG for a mode not here (RTTY-R 08, CW-R until its code is known), DV without the program, a filter not 01..03 |
+| 06 mode [filter] | set the mode (and FIL1..3) | OK; NG for a mode not here (RTTY-R 08, CW-R until its code is known), DV without the program, a filter not 01..03. In LSB/USB FIL1..3 are stock's three filters; the 5.0k and 4.0k (eSSB) are not reachable by CI-V and read back as FIL1 |
 | 00, 01 | the same as 05, 06, sent as transceive frames | no answer |
 | 07, 07 00 | VFO mode, VFO A | OK (B, A=B, exchange: NG; there is one VFO) |
 | 15 01 | squelch open? | 15 01 00/01 |

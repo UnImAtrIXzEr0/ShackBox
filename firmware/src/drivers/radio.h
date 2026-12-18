@@ -31,7 +31,7 @@ struct radio_state {
     volatile int volume;                /* AF gain 0..255 */
     volatile int bt_volume;             /* the Bluetooth headset's AF gain 0..255 */
     volatile int rf_gain;              /* RF gain 0..255, 255 full */
-    volatile int filter;                /* FIL1..3 as 0..2; -1 none (WFM) */
+    volatile int filter;                /* 0 the widest .. radio_filter_count - 1; -1 none (WFM) */
     volatile int agc;                   /* RADIO_AGC_FAST .. SLOW */
     volatile int preamp;                /* RADIO_PAMP1 .. RADIO_ATT */
     volatile int nb, nr, notch;         /* as chosen; the modes without them leave them out */
@@ -79,7 +79,10 @@ int radio_af_is_bt(void);               /* 1: the AF knob is the headset's (any 
 int radio_audio_route(void);
 void radio_rf_gain(int v);              /* RF gain 0..255 */
 /* from the task that owns RSPI3; other tasks: the radio_want_ below */
-void radio_filter(int f);               /* FIL1..3 as 0..2, kept per mode */
+#define RADIO_FILTERS 5                 /* a mode's filters at most (SSB) */
+void radio_filter(int f);               /* 0 the widest .. count-1, kept per mode */
+int radio_filter_count(int mode);       /* the filters @mode has, widest first */
+int radio_filter_ok(int mode, int f);   /* @f can be chosen (the wide SSB ones: our DSP) */
 void radio_agc(int a);                  /* RADIO_AGC_FAST .. SLOW, kept per mode */
 void radio_preamp(int p);               /* RADIO_PAMP1 .. RADIO_ATT, kept per band (HF) */
 void radio_funcs(int nb, int nr, int notch);    /* 0 off, 1 on, -1 as it is */
@@ -130,6 +133,7 @@ extern volatile int radio_want_audio;
 #define RADIO_AUDIO_NAVTEX 8192         /* NAVTEX receive (app/dig_rx.c) */
 #define RADIO_AUDIO_REPLAY 16384        /* instant replay's store, while ON (app/replay.c) */
 #define RADIO_AUDIO_ACARS 32768         /* ACARS receive (app/acars_rx.c) */
+#define RADIO_AUDIO_USB 65536           /* USB audio to the PC, while it streams (app/usb_audio.c) */
 void radio_audio_use(int who, int on);
 /* Instant replay (app/replay.h): 1 has the DSP play the ARM's sound
  * (drivers/play_tx.h) in place of the receive audio, on the speaker or
@@ -269,7 +273,7 @@ void radio_scope_span(int khz);
 void radio_scope_fix(int fix);          /* CENTER (0) or FIX (1); the RSPI3 task */
 /* the window's centre for a station at @hz, with the span and mode now */
 uint32_t radio_scope_centre(uint32_t hz);
-extern int radio_fpga_ours;              /* our FPGA runs (remote/dsp_cmd.c "fpga sharc") */
+#include "fpga_link.h"                  /* radio_fpga_ours: Open705's FPGA runs */
 int radio_scope_max_khz(void);           /* the widest span now */
 /* the app: what @mode would send that is not set ("MY CALL"), 0 nothing;
  * a transmission is refused then, and counted for the screen's note */
@@ -306,11 +310,17 @@ int radio_pbt_ok(int mode);
 int radio_shape_of(int mode);
 /* The FILTER popup's presets: each FIL1..3's width in LSB .. AM
  * (filpreset.h FILP_MODES), the preset's index + 1, 0 the stock filter
- * (settings.h fil_preset). Set, then radio_want_filter to the filter. */
+ * (settings.h fil_preset). Set, then radio_want_filter to the filter.
+ * Indexed by stock slot (radio_filter_slot): SSB's two wide filters
+ * before them have none. */
 extern volatile uint8_t radio_fil_preset[6][3];
 /* @mode's filter @f's word (20 / 21) before the HPF / LPF and PBT: the
  * preset it is set to, or stock's; 0 none */
 uint32_t radio_filter_word(int mode, int f);
+/* @mode's filter @f (0 the widest .. radio_filter_count - 1) as stock's
+ * FIL1..3 slot, 0..2: the one its preset is kept in and CI-V names it
+ * by; -1 for SSB's two wide ones (5.0k, 4.0k), and for none */
+int radio_filter_slot(int mode, int f);
 extern volatile int radio_want_passband;
 extern uint32_t radio_passband;
 /* the passband radio_passband gives, in radio frequency: Hz from the

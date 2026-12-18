@@ -26,8 +26,7 @@
 #define LINE_R 0xA03838                 /* ... past the red mark */
 #define SEG_W  2                        /* a segment of the bar, and its pitch */
 #define SEG_P  3
-#define S_BLUE 0x3C78DC                 /* the signal's segments, mid blue as stock's */
-#define DARK   0x283240                 /* a bar's unlit part */
+#define DARK   UI_METER_DARK            /* a bar's unlit part */
 
 struct mark {
     const char *text;                   /* "": a tick only */
@@ -38,32 +37,32 @@ struct scale {
     const char *tag;
     struct mark marks[8];
     int n;
-    uint32_t colour;
+    uint8_t colour;                     /* the lit segments' role (theme_set.h) */
     int red;                            /* lit past this: red (1001: never) */
 };
 
 /* the scales: the signal, then the lower ones in their order */
 static const struct scale s_scale = {
     "S", { { "1", 0 }, { "3", 125 }, { "5", 250 }, { "7", 375 }, { "9", 500 },
-           { "+20", 700 }, { "+40", 850 }, { "+60", 1000 } }, 8, S_BLUE, 501,
+           { "+20", 700 }, { "+40", 850 }, { "+60", 1000 } }, 8, UIR_METER, 501,
 };
 static const struct scale lower[UI_METER_LOWER_COUNT] = {
     [UI_METER_PO]   = { "Po", { { "0", 0 }, { "2.5", 250 }, { "5", 500 }, { "10W", 1000 } },
-                        4, UI_AMBER, 1001 },
+                        4, UIR_AMBER, 1001 },
     [UI_METER_SWR]  = { "SWR", { { "1", 0 }, { "1.5", 200 }, { "2", 333 }, { "3", 500 }, { "5", 805 } },
-                        5, UI_CYAN, 333 },
+                        5, UIR_CYAN, 333 },
     [UI_METER_ALC]  = { "ALC", { { "0", 0 }, { "", 250 }, { "", 500 }, { "MAX", 1000 } },
-                        4, UI_CYAN, 1001 },
-    [UI_METER_COMP] = { "CMP", { { "0", 0 }, { "10", 500 }, { "20dB", 1000 } }, 3, UI_CYAN, 1001 },
-    [UI_METER_VD]   = { "VD", { { "5", 0 }, { "10", 500 }, { "15V", 1000 } }, 3, UI_CYAN, 1001 },
+                        4, UIR_CYAN, 1001 },
+    [UI_METER_COMP] = { "CMP", { { "0", 0 }, { "10", 500 }, { "20dB", 1000 } }, 3, UIR_CYAN, 1001 },
+    [UI_METER_VD]   = { "VD", { { "5", 0 }, { "10", 500 }, { "15V", 1000 } }, 3, UIR_CYAN, 1001 },
     [UI_METER_ID]   = { "ID", { { "0", 0 }, { "1", 250 }, { "2", 500 }, { "3", 750 }, { "4A", 1000 } },
-                        5, UI_CYAN, 751 },
+                        5, UIR_CYAN, 751 },
 };
 
 /* the compact meter's S scale: figures to S9, ticks only past it, as stock's */
 static const struct scale s_small = {
     "S", { { "1", 0 }, { "3", 125 }, { "5", 250 }, { "7", 375 }, { "9", 500 },
-           { "", 700 }, { "", 850 }, { "", 1000 } }, 8, S_BLUE, 501,
+           { "", 700 }, { "", 850 }, { "", 1000 } }, 8, UIR_METER, 501,
 };
 
 static int last_lower = UI_METER_PO;    /* the scale shown, kept across rebuilds of the screen */
@@ -217,7 +216,7 @@ static void bar(lv_layer_t *layer, const lv_area_t *a, int y, const struct scale
 
     lv_draw_rect_dsc_init(&r);
     for (int x = x0; x + SEG_W - 1 <= x1; x += SEG_P) {
-        r.bg_color = ui_c(x > lit ? DARK : x >= red_x ? UI_RED : s->colour);
+        r.bg_color = ui_c(x > lit ? DARK : x >= red_x ? UI_RED : ui_th[s->colour]);
         box = (lv_area_t){ x, y, x + SEG_W - 1, y + BAR_H - 1 };
         lv_draw_rect(layer, &r, &box);
     }

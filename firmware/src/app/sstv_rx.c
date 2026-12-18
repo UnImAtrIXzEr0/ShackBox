@@ -29,8 +29,8 @@
  * sbx_sstv_rx_push 160 (d8-d15 saved), then Decoder::demod 80, sinf 40
  * and libm's rem_pio2_large 648 (768), or a callback's LOGI (on_end 32,
  * log_write 504, vformat 96): about 1.1 kB, 1.4 kB with the VFP's context.
- * The library's state is static (no big frame seen: its largest is 648
- * bytes); each picture's end logs what was never used. */
+ * The library's state is in the heap area lent to it (no big frame seen:
+ * its largest is 648 bytes); each picture's end logs what was never used. */
 #define STACK   2048
 #define DATE    0x5B87                  /* 2025-12-07: without the GPS's date (as rec.c) */
 #define LBA_N   512                     /* VIEW: a file of this many clusters at most */
@@ -50,6 +50,12 @@ static int seconds[3];                  /* a picture of each mode (1, 2) takes: 
  * picture; it and shackbox-modes' Martin decoder hear the audio in turn:
  * while one has a picture coming the other is not fed */
 static struct sstv_pd *pd;
+/* shackbox-modes' Martin receiver (M1 and M2, bits 0 and 1), in memory lent
+ * to it from the heap with the picture: none of it held while the page is
+ * closed */
+#define MARTIN_MODES 3u
+#define MRX_BYTES ((size_t)sbx_sstv_rxw_size(MARTIN_MODES))
+static void *mrx;
 static int martin_rx;                   /* the Martin decoder has a picture coming */
 
 static struct {
@@ -137,7 +143,7 @@ static void on_martin_start(int mode)
 static void on_pd_start(int vis)
 {
     martin_rx = 0;
-    sbx_sstv_rx_reset();
+    sbx_sstv_rxw_reset(mrx);
     on_start(vis);
 }
 
@@ -200,7 +206,7 @@ static void on_martin_end(int lost)
 
 static void on_pd_end(int lost)
 {
-    sbx_sstv_rx_reset();
+    sbx_sstv_rxw_reset(mrx);
     on_end(lost);
 }
 
@@ -209,25 +215,34 @@ static const struct sstv_pd_cb pd_cb = { on_pd_start, on_line, on_pd_end };
 /* both decoders looking for a VIS anew */
 static void decoders_reset(void)
 {
-    sbx_sstv_rx_reset();
+    sbx_sstv_rxw_reset(mrx);
     martin_rx = 0;
     if (pd)
         sstv_pd_reset(pd);
 }
 
-/* the picture's buffer and the PD receiver from the heap, once each time
- * the page opens (both, or neither) */
+/* the picture's buffer, the PD receiver and the Martin receiver's area from
+ * the heap, once each time the page opens (all three, or none: a NULL from
+ * any gives the others back, and the page says there is no room) */
 static void take_memory(void)
 {
-    if (!pic && heap_room(SSTV_BMP_BYTES + sizeof *pd) && (pic = pvPortMalloc(SSTV_BMP_BYTES)) != 0) {
-        if (!(pd = pvPortMalloc(sizeof *pd))) {
+    if (!pic && heap_room(SSTV_BMP_BYTES + sizeof *pd + MRX_BYTES) && (pic = pvPortMalloc(SSTV_BMP_BYTES)) != 0) {
+        pd = pvPortMalloc(sizeof *pd);
+        mrx = pd ? pvPortMalloc(MRX_BYTES) : 0;
+        if (!mrx || sbx_sstv_rxw_init(mrx, (uint32_t)MRX_BYTES, MARTIN_MODES)) {
+            vPortFree(mrx);
+            vPortFree(pd);
             vPortFree(pic);
+            mrx = 0;
+            pd = 0;
             pic = 0;
         } else {
+            sbx_sstv_rxw_set(mrx, on_martin_start, on_line, on_martin_end);
             sstv_pd_init(pd, &pd_cb);
             sstv_bmp_blank(pic);
-            LOGI("%u bytes of heap for the picture and %u for the PD receiver, %u left",
-                 (unsigned)SSTV_BMP_BYTES, (unsigned)sizeof *pd, (unsigned)xPortGetFreeHeapSize());
+            LOGI("%u bytes of heap for the picture, %u for the PD receiver and %u for Martin's, %u left",
+                 (unsigned)SSTV_BMP_BYTES, (unsigned)sizeof *pd, (unsigned)MRX_BYTES,
+                 (unsigned)xPortGetFreeHeapSize());
         }
     }
     taskENTER_CRITICAL();
@@ -237,8 +252,8 @@ static void take_memory(void)
     st.name[0] = 0;
     taskEXIT_CRITICAL();
     if (!pic)
-        LOGW("no heap for the picture and the PD receiver (%u bytes; %u free)",
-             (unsigned)(SSTV_BMP_BYTES + sizeof *pd), (unsigned)xPortGetFreeHeapSize());
+        LOGW("no heap for the picture and the receivers (%u bytes; %u free)",
+             (unsigned)(SSTV_BMP_BYTES + sizeof *pd + MRX_BYTES), (unsigned)xPortGetFreeHeapSize());
 }
 
 /* the page closed: the buffer back once no save waits for it */
@@ -261,7 +276,10 @@ static void give_memory(void)
     xSemaphoreGive(lock);
     vPortFree(pd);                      /* the task's own: not decoding now */
     pd = 0;
-    LOGI("the picture's and the PD receiver's heap given back");
+    sbx_sstv_rxw_done(mrx);             /* the task's own too */
+    vPortFree(mrx);
+    mrx = 0;
+    LOGI("the picture's and the receivers' heap given back");
 }
 
 static void start_decoding(void)
@@ -315,13 +333,13 @@ static int leave(void)
 }
 
 /* 12 kHz audio to the decoders: both while neither has a picture coming,
- * else the one that has (no picture, no pd: the page has no memory) */
+ * else the one that has (no picture, no pd, no mrx: the page has no memory) */
 static void push(const int16_t *x, int n)
 {
-    if (!pd)
+    if (!pd || !mrx)
         return;
     if (!sstv_pd_busy(pd))
-        sbx_sstv_rx_push(x, (uint32_t)n);
+        sbx_sstv_rxw_push(mrx, x, (uint32_t)n);
     if (!martin_rx)
         sstv_pd_push(pd, x, (uint32_t)n);
 }
@@ -334,7 +352,6 @@ static void sstv_task(void *arg)
 
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* the decoder is built hard-float */
-    sbx_sstv_rx_set(on_martin_start, on_line, on_martin_end);
     seconds[1] = (int)sbx_sstv_seconds(1);
     seconds[2] = (int)sbx_sstv_seconds(2);
     for (;;) {
@@ -435,7 +452,7 @@ void sstv_rx_on(int on)
     want.gen++;
     make = on && !task;
     taskEXIT_CRITICAL();
-    if (make && (!heap_room(HEAP_TASK(STACK) + SSTV_BMP_BYTES + sizeof(struct sstv_pd)) ||
+    if (make && (!heap_room(HEAP_TASK(STACK) + SSTV_BMP_BYTES + sizeof(struct sstv_pd) + MRX_BYTES) ||
                  xTaskCreate(sstv_task, "sstv", STACK, 0, tskIDLE_PRIORITY + 1, &task) != pdPASS)) {
         task = 0;                       /* as dig and aprs: time-sliced with ft8 */
         LOGE("no room for the decoder and its picture (%u bytes free)", (unsigned)xPortGetFreeHeapSize());

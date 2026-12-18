@@ -95,7 +95,7 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb)
     lv_obj_t *k = ui_box(p.root, KEYS_X, y, 64, h);
 
     ui_tile_style(k, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
     return k;
@@ -115,7 +115,7 @@ void mpad_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(voi
         lv_obj_t *b = ui_box(root, 2 + i / ROWS * cw, top + 2 + i % ROWS * rh, cw - 4, rh - 4);
 
         ui_tile_style(b, UI_TILE_NORMAL);
-        lv_obj_set_style_bg_color(b, ui_c(0x34445C), LV_STATE_PRESSED);
+        lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_memo, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         p.cell[i] = b;

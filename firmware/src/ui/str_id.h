@@ -90,6 +90,7 @@ enum str_id {
     STR_MENU_SCOUT_STOPPED,
     STR_MENU_FOX,
     STR_MENU_ACARS,
+    STR_MENU_CONTEST,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -135,6 +136,7 @@ enum str_id {
     STR_MENU_INSTANT_REPLAY,
     STR_MENU_CI_V_USB,
     STR_MENU_CI_V_ADDRESS,
+    STR_MENU_USB_AUDIO,
     STR_MENU_SOFT,
     STR_MENU_SHARP,
     STR_MENU_FPGA,
@@ -177,6 +179,13 @@ enum str_id {
     STR_MENU_MANUAL,
     STR_MENU_AUTO,
     STR_MENU_NOTHING_FOR_THIS_MODE,
+    STR_MENU_SSB_RX,
+    STR_MENU_ISB_LISTEN,
+    STR_MENU_ISB_BOTH,
+    STR_MENU_SSB_RX_NEEDS_DSP,
+    STR_MENU_SSB_RX_NOT_KEYED,
+    STR_MENU_SSB_RX_ONLY_SSB,
+    STR_MENU_SSB_RX_RX_ONLY,
     STR_MENU_TILE_SCOPE,
     STR_MENU_TILE_AUDIO,
     STR_MENU_TILE_VOICE,
@@ -248,6 +257,8 @@ enum str_id {
     STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP,
     STR_NAV_DIGI_ACARS,
     STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES,
+    STR_NAV_DIGI_CONTEST,
+    STR_NAV_DIGI_CONTEST_FIELD_DAY_LOG,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -371,7 +382,9 @@ enum str_id {
     STR_CONN_CI_V_OFF,
     STR_CONN_CI_V_ON,
     STR_CONN_USB_AUDIO_MOD,
-    STR_CONN_NOT_YET_NO_USB,
+    STR_CONN_USB_AUDIO_OFF,
+    STR_CONN_USB_AUDIO_ON,
+    STR_CONN_USB_AUDIO_NO_ROOM,
     STR_CONN_PHONES_LEVEL,
     STR_CONN_NOT_YET,
     STR_CONN_EXTERNAL_KEYPAD,
@@ -385,7 +398,6 @@ enum str_id {
     STR_DISP_15MIN,
     STR_DISP_30MIN,
     STR_DISP_60MIN,
-    STR_DISP_DISPLAY_TYPE,
     STR_DISP_METER_PEAK_HOLD,
     STR_DISP_OPENING_MSG,
     STR_DISP_BACKLIGHT_AT_100,
@@ -397,6 +409,27 @@ enum str_id {
     STR_DISP_ON,
     STR_DISP_NOT_YET,
     STR_DISP_NOW_PWM_LIGHT_SENSOR,
+    STR_DISP_THEME,
+    STR_DISP_EDIT,
+    STR_DISP_THEME_CARD,
+    STR_DISP_THEME_READING,
+    STR_THEME_CLASSIC,
+    STR_THEME_NIGHT,
+    STR_THEME_CONTRAST,
+    STR_THEME_PHOSPHOR,
+    STR_THEME_BAD_LINES,
+    STR_THEME_MENDED,
+    STR_THEME_NOT_USED,
+    STR_THEME_ROLE,
+    STR_THEME_SAVE,
+    STR_THEME_SAVED,
+    STR_THEME_NOT_SAVED,
+    STR_THEME_LOW_CONTRAST,
+    STR_THEME_RATIOS,
+    STR_THEME_SAMPLE,
+    STR_THEME_DIM_SAMPLE,
+    STR_THEME_EDITING,
+    STR_THEME_DIAL_HELP,
     STR_OTHERS_OPEN705,
     STR_OTHERS_RADIO_FW,
     STR_OTHERS_REGION,
@@ -1437,6 +1470,78 @@ enum str_id {
     STR_ACARS_RECEIVING,
     STR_ACARS_CARD_ERROR,
     STR_ACARS_INFO,
+    STR_CONTEST_FIELD_DAY,
+    STR_CONTEST_RST_SERIAL,
+    STR_CONTEST_RST_STATE,
+    STR_CONTEST_RST_ZONE,
+    STR_CONTEST_GRID,
+    STR_CONTEST_HINT_FD,
+    STR_CONTEST_HINT_SERIAL,
+    STR_CONTEST_HINT_STATE,
+    STR_CONTEST_HINT_ZONE,
+    STR_CONTEST_HINT_GRID,
+    STR_CONTEST_LOG,
+    STR_CONTEST_MODE,
+    STR_CONTEST_DEL,
+    STR_CONTEST_EXPORT,
+    STR_CONTEST_NEW,
+    STR_CONTEST_CALL_TITLE,
+    STR_CONTEST_MY_TITLE,
+    STR_CONTEST_MY,
+    STR_CONTEST_MY_UNSET,
+    STR_CONTEST_MY_AUTO,
+    STR_CONTEST_PWR_QRP_NATURAL,
+    STR_CONTEST_PWR_QRP,
+    STR_CONTEST_PWR_LOW,
+    STR_CONTEST_PWR_HIGH,
+    STR_CONTEST_MODE_SET,
+    STR_CONTEST_QSOS,
+    STR_CONTEST_SCORE,
+    STR_CONTEST_POINTS_FD,
+    STR_CONTEST_POINTS_MULT,
+    STR_CONTEST_POINTS,
+    STR_CONTEST_RATE,
+    STR_CONTEST_HEAD,
+    STR_CONTEST_ROW_DUPE,
+    STR_CONTEST_ROW_BAD,
+    STR_CONTEST_NO_GPS,
+    STR_CONTEST_LIVE_CALL,
+    STR_CONTEST_LIVE_DUPE,
+    STR_CONTEST_LIVE_EXCH,
+    STR_CONTEST_LIVE_MULT,
+    STR_CONTEST_LIVE_OK,
+    STR_CONTEST_LIVE_NEW,
+    STR_CONTEST_READING,
+    STR_CONTEST_READ_N,
+    STR_CONTEST_NO_CARD,
+    STR_CONTEST_NOT_READ,
+    STR_CONTEST_TOO_BIG,
+    STR_CONTEST_NO_UTC,
+    STR_CONTEST_NO_MODE,
+    STR_CONTEST_LOG_FULL,
+    STR_CONTEST_SET_MY_FIRST,
+    STR_CONTEST_NOT_A_CALL,
+    STR_CONTEST_CARD_BEHIND,
+    STR_CONTEST_BAD_EXCH,
+    STR_CONTEST_LOGGED,
+    STR_CONTEST_LOGGED_DUPE,
+    STR_CONTEST_LOGGED_BAD,
+    STR_CONTEST_MY_BAD,
+    STR_CONTEST_MY_LOCKED,
+    STR_CONTEST_MY_NONE,
+    STR_CONTEST_NOTHING,
+    STR_CONTEST_DEL_AGAIN,
+    STR_CONTEST_DELETED,
+    STR_CONTEST_NEW_AGAIN,
+    STR_CONTEST_NEW_WAIT,
+    STR_CONTEST_NEW_DONE,
+    STR_CONTEST_NEW_EMPTY,
+    STR_CONTEST_NEW_FAILED,
+    STR_CONTEST_EXPORTING,
+    STR_CONTEST_EXPORT_NO_CALL,
+    STR_CONTEST_EXPORT_FAILED,
+    STR_CONTEST_EXPORTED,
+    STR_CONTEST_WAITING,
     STR_N
 };
 
@@ -1526,6 +1631,7 @@ enum str_id {
 #define STR_MENU_SCOUT_STOPPED_EN "Scout stopped:\nthis page has the receiver"
 #define STR_MENU_FOX_EN "FOX"
 #define STR_MENU_ACARS_EN "ACARS"
+#define STR_MENU_CONTEST_EN "CONTEST"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -1571,6 +1677,7 @@ enum str_id {
 #define STR_MENU_INSTANT_REPLAY_EN "Instant Replay"
 #define STR_MENU_CI_V_USB_EN "CI-V USB"
 #define STR_MENU_CI_V_ADDRESS_EN "CI-V Address"
+#define STR_MENU_USB_AUDIO_EN "USB Audio"
 #define STR_MENU_SOFT_EN "SOFT"
 #define STR_MENU_SHARP_EN "SHARP"
 #define STR_MENU_FPGA_EN "FPGA"
@@ -1613,6 +1720,13 @@ enum str_id {
 #define STR_MENU_MANUAL_EN "Manual"
 #define STR_MENU_AUTO_EN " auto"
 #define STR_MENU_NOTHING_FOR_THIS_MODE_EN "Nothing for this mode yet"
+#define STR_MENU_SSB_RX_EN "SSB RX"
+#define STR_MENU_ISB_LISTEN_EN "ISB Listen"
+#define STR_MENU_ISB_BOTH_EN "Both"
+#define STR_MENU_SSB_RX_NEEDS_DSP_EN "DSB/ISB: needs ShackBox's\nDSP program (DSPPROG.BIN)"
+#define STR_MENU_SSB_RX_NOT_KEYED_EN "Not while transmitting"
+#define STR_MENU_SSB_RX_ONLY_SSB_EN "DSB/ISB: in LSB or USB only"
+#define STR_MENU_SSB_RX_RX_ONLY_EN "Receive only:\ntransmit is refused"
 #define STR_MENU_TILE_SCOPE_EN "SCOPE"
 #define STR_MENU_TILE_AUDIO_EN "AUDIO"
 #define STR_MENU_TILE_VOICE_EN "VOICE"
@@ -1684,6 +1798,8 @@ enum str_id {
 #define STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP_EN "fox hunt: strength map; RX only"
 #define STR_NAV_DIGI_ACARS_EN "ACARS"
 #define STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES_EN "airband aircraft messages; RX only"
+#define STR_NAV_DIGI_CONTEST_EN "CONTEST"
+#define STR_NAV_DIGI_CONTEST_FIELD_DAY_LOG_EN "Field Day and contest log; no TX"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -1807,7 +1923,9 @@ enum str_id {
 #define STR_CONN_CI_V_OFF_EN "OFF (SET > Function > CI-V USB)"
 #define STR_CONN_CI_V_ON_EN "USB, address %02Xh"
 #define STR_CONN_USB_AUDIO_MOD_EN "USB Audio/MOD"
-#define STR_CONN_NOT_YET_NO_USB_EN "not yet: no USB audio"
+#define STR_CONN_USB_AUDIO_OFF_EN "OFF (SET > Function > USB Audio)"
+#define STR_CONN_USB_AUDIO_ON_EN "receive audio to the PC, 16 kHz"
+#define STR_CONN_USB_AUDIO_NO_ROOM_EN "OFF: not enough memory"
 #define STR_CONN_PHONES_LEVEL_EN "Phones Level"
 #define STR_CONN_NOT_YET_EN "not yet"
 #define STR_CONN_EXTERNAL_KEYPAD_EN "External Keypad"
@@ -1821,7 +1939,6 @@ enum str_id {
 #define STR_DISP_15MIN_EN "15min"
 #define STR_DISP_30MIN_EN "30min"
 #define STR_DISP_60MIN_EN "60min"
-#define STR_DISP_DISPLAY_TYPE_EN "Display Type"
 #define STR_DISP_METER_PEAK_HOLD_EN "Meter Peak Hold"
 #define STR_DISP_OPENING_MSG_EN "Opening Msg."
 #define STR_DISP_BACKLIGHT_AT_100_EN "Backlight: at 100%"
@@ -1833,6 +1950,27 @@ enum str_id {
 #define STR_DISP_ON_EN "ON"
 #define STR_DISP_NOT_YET_EN "not yet"
 #define STR_DISP_NOW_PWM_LIGHT_SENSOR_EN "Now: %d%% (PWM %u), light sensor %u"
+#define STR_DISP_THEME_EN "Theme"
+#define STR_DISP_EDIT_EN "EDIT"
+#define STR_DISP_THEME_CARD_EN "%s (card)"
+#define STR_DISP_THEME_READING_EN "reading %s"
+#define STR_THEME_CLASSIC_EN "Classic"
+#define STR_THEME_NIGHT_EN "Night"
+#define STR_THEME_CONTRAST_EN "High contrast"
+#define STR_THEME_PHOSPHOR_EN "Phosphor"
+#define STR_THEME_BAD_LINES_EN "%d bad lines, first: line %d"
+#define STR_THEME_MENDED_EN "Low contrast: Classic text/TX"
+#define STR_THEME_NOT_USED_EN "%s: not used"
+#define STR_THEME_ROLE_EN "Role"
+#define STR_THEME_SAVE_EN "SAVE"
+#define STR_THEME_SAVED_EN "Saved %s"
+#define STR_THEME_NOT_SAVED_EN "Not saved"
+#define STR_THEME_LOW_CONTRAST_EN "Too little contrast: not saved"
+#define STR_THEME_RATIOS_EN "Text %d.%d:1  TX %d.%d:1"
+#define STR_THEME_SAMPLE_EN "Sample text"
+#define STR_THEME_DIM_SAMPLE_EN "Label"
+#define STR_THEME_EDITING_EN "Editing: %s"
+#define STR_THEME_DIAL_HELP_EN "MAIN: value, MULTI: role"
 #define STR_OTHERS_OPEN705_EN "Open705"
 #define STR_OTHERS_RADIO_FW_EN "Radio FW"
 #define STR_OTHERS_REGION_EN "Region"
@@ -2873,6 +3011,78 @@ enum str_id {
 #define STR_ACARS_RECEIVING_EN "  receiving..."
 #define STR_ACARS_CARD_ERROR_EN "  card error"
 #define STR_ACARS_INFO_EN "%lu.%03lu MHz AM   %d kept   %u saved%s"
+#define STR_CONTEST_FIELD_DAY_EN "FIELD DAY"
+#define STR_CONTEST_RST_SERIAL_EN "RST + SERIAL"
+#define STR_CONTEST_RST_STATE_EN "RST + STATE"
+#define STR_CONTEST_RST_ZONE_EN "RST + ZONE"
+#define STR_CONTEST_GRID_EN "GRID SQUARE"
+#define STR_CONTEST_HINT_FD_EN "CLASS SECT"
+#define STR_CONTEST_HINT_SERIAL_EN "RST SERIAL"
+#define STR_CONTEST_HINT_STATE_EN "RST STATE"
+#define STR_CONTEST_HINT_ZONE_EN "RST ZONE"
+#define STR_CONTEST_HINT_GRID_EN "GRID"
+#define STR_CONTEST_LOG_EN "LOG"
+#define STR_CONTEST_MODE_EN "MODE"
+#define STR_CONTEST_DEL_EN "DEL"
+#define STR_CONTEST_EXPORT_EN "EXPORT"
+#define STR_CONTEST_NEW_EN "NEW"
+#define STR_CONTEST_CALL_TITLE_EN "CALL EXCH"
+#define STR_CONTEST_MY_TITLE_EN "MY %s"
+#define STR_CONTEST_MY_EN "MY %s"
+#define STR_CONTEST_MY_UNSET_EN "MY: touch to set"
+#define STR_CONTEST_MY_AUTO_EN "MY: serial no."
+#define STR_CONTEST_PWR_QRP_NATURAL_EN "5W batt x5"
+#define STR_CONTEST_PWR_QRP_EN "5W mains x2"
+#define STR_CONTEST_PWR_LOW_EN "100W x2"
+#define STR_CONTEST_PWR_HIGH_EN "over 100W x1"
+#define STR_CONTEST_MODE_SET_EN "  (MODE)"
+#define STR_CONTEST_QSOS_EN "QSOs"
+#define STR_CONTEST_SCORE_EN "SCORE %u"
+#define STR_CONTEST_POINTS_FD_EN "%u pts x%u power"
+#define STR_CONTEST_POINTS_MULT_EN "%u pts x %u mults"
+#define STR_CONTEST_POINTS_EN "%u pts"
+#define STR_CONTEST_RATE_EN "10 min %u/h\n60 min %u/h"
+#define STR_CONTEST_HEAD_EN "UTC CALL BAND MODE EXCH PTS"
+#define STR_CONTEST_ROW_DUPE_EN "DUPE"
+#define STR_CONTEST_ROW_BAD_EN "BAD"
+#define STR_CONTEST_NO_GPS_EN "No UTC time (GPS)"
+#define STR_CONTEST_LIVE_CALL_EN "CALL?"
+#define STR_CONTEST_LIVE_DUPE_EN "DUPE %s %s"
+#define STR_CONTEST_LIVE_EXCH_EN "EXCH?"
+#define STR_CONTEST_LIVE_MULT_EN "NEW MULT"
+#define STR_CONTEST_LIVE_OK_EN "OK"
+#define STR_CONTEST_LIVE_NEW_EN "NEW"
+#define STR_CONTEST_READING_EN "Reading the log from the card..."
+#define STR_CONTEST_READ_N_EN "%d contacts read; %d lines skipped (cut short or damaged)"
+#define STR_CONTEST_NO_CARD_EN "No SD card: contacts are kept in RAM and written when a card is in"
+#define STR_CONTEST_NOT_READ_EN "The log on the card could not be read (card error): NEW keeps it and starts another"
+#define STR_CONTEST_TOO_BIG_EN "The log on the card is too big to read: NEW keeps it and starts another"
+#define STR_CONTEST_NO_UTC_EN "No UTC time from the GPS: not logged"
+#define STR_CONTEST_NO_MODE_EN "This mode is not logged here: MODE picks one"
+#define STR_CONTEST_LOG_FULL_EN "The log is full (500 contacts): NEW starts another"
+#define STR_CONTEST_SET_MY_FIRST_EN "Set your exchange first: touch MY"
+#define STR_CONTEST_NOT_A_CALL_EN "Not a call sign: not logged"
+#define STR_CONTEST_CARD_BEHIND_EN "The card is behind: not done, try again"
+#define STR_CONTEST_BAD_EXCH_EN "Exchange: %s"
+#define STR_CONTEST_LOGGED_EN "%s logged, %u points"
+#define STR_CONTEST_LOGGED_DUPE_EN "%s: DUPE, logged for no points"
+#define STR_CONTEST_LOGGED_BAD_EN "%s: the rules refuse the exchange; logged for no points"
+#define STR_CONTEST_MY_BAD_EN "Not your %s"
+#define STR_CONTEST_MY_LOCKED_EN "The log has contacts: NEW first to change the contest or your exchange"
+#define STR_CONTEST_MY_NONE_EN "Your serial number is sent: nothing to set"
+#define STR_CONTEST_NOTHING_EN "No contacts"
+#define STR_CONTEST_DEL_AGAIN_EN "DEL again to remove %s"
+#define STR_CONTEST_DELETED_EN "%s removed"
+#define STR_CONTEST_NEW_AGAIN_EN "NEW again: this log is kept on the card and a new one starts"
+#define STR_CONTEST_NEW_WAIT_EN "Keeping the log on the card..."
+#define STR_CONTEST_NEW_DONE_EN "The old log is kept as %s: a new log"
+#define STR_CONTEST_NEW_EMPTY_EN "A new log"
+#define STR_CONTEST_NEW_FAILED_EN "The log was not kept (card error): try again"
+#define STR_CONTEST_EXPORTING_EN "Writing Cabrillo and ADIF..."
+#define STR_CONTEST_EXPORT_NO_CALL_EN "No call sign (SET > My Station): writing without it..."
+#define STR_CONTEST_EXPORT_FAILED_EN "Not written: %s"
+#define STR_CONTEST_EXPORTED_EN "Written to %s: %s, %s"
+#define STR_CONTEST_WAITING_EN "%d waiting for the card (card error)"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -2962,6 +3172,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_SCOUT_STOPPED",
     "MENU_FOX",
     "MENU_ACARS",
+    "MENU_CONTEST",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -3007,6 +3218,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_INSTANT_REPLAY",
     "MENU_CI_V_USB",
     "MENU_CI_V_ADDRESS",
+    "MENU_USB_AUDIO",
     "MENU_SOFT",
     "MENU_SHARP",
     "MENU_FPGA",
@@ -3049,6 +3261,13 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_MANUAL",
     "MENU_AUTO",
     "MENU_NOTHING_FOR_THIS_MODE",
+    "MENU_SSB_RX",
+    "MENU_ISB_LISTEN",
+    "MENU_ISB_BOTH",
+    "MENU_SSB_RX_NEEDS_DSP",
+    "MENU_SSB_RX_NOT_KEYED",
+    "MENU_SSB_RX_ONLY_SSB",
+    "MENU_SSB_RX_RX_ONLY",
     "MENU_TILE_SCOPE",
     "MENU_TILE_AUDIO",
     "MENU_TILE_VOICE",
@@ -3120,6 +3339,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP",
     "NAV_DIGI_ACARS",
     "NAV_DIGI_ACARS_AIRBAND_MESSAGES",
+    "NAV_DIGI_CONTEST",
+    "NAV_DIGI_CONTEST_FIELD_DAY_LOG",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -3243,7 +3464,9 @@ static const char *const lang_key_names[STR_N] = {
     "CONN_CI_V_OFF",
     "CONN_CI_V_ON",
     "CONN_USB_AUDIO_MOD",
-    "CONN_NOT_YET_NO_USB",
+    "CONN_USB_AUDIO_OFF",
+    "CONN_USB_AUDIO_ON",
+    "CONN_USB_AUDIO_NO_ROOM",
     "CONN_PHONES_LEVEL",
     "CONN_NOT_YET",
     "CONN_EXTERNAL_KEYPAD",
@@ -3257,7 +3480,6 @@ static const char *const lang_key_names[STR_N] = {
     "DISP_15MIN",
     "DISP_30MIN",
     "DISP_60MIN",
-    "DISP_DISPLAY_TYPE",
     "DISP_METER_PEAK_HOLD",
     "DISP_OPENING_MSG",
     "DISP_BACKLIGHT_AT_100",
@@ -3269,6 +3491,27 @@ static const char *const lang_key_names[STR_N] = {
     "DISP_ON",
     "DISP_NOT_YET",
     "DISP_NOW_PWM_LIGHT_SENSOR",
+    "DISP_THEME",
+    "DISP_EDIT",
+    "DISP_THEME_CARD",
+    "DISP_THEME_READING",
+    "THEME_CLASSIC",
+    "THEME_NIGHT",
+    "THEME_CONTRAST",
+    "THEME_PHOSPHOR",
+    "THEME_BAD_LINES",
+    "THEME_MENDED",
+    "THEME_NOT_USED",
+    "THEME_ROLE",
+    "THEME_SAVE",
+    "THEME_SAVED",
+    "THEME_NOT_SAVED",
+    "THEME_LOW_CONTRAST",
+    "THEME_RATIOS",
+    "THEME_SAMPLE",
+    "THEME_DIM_SAMPLE",
+    "THEME_EDITING",
+    "THEME_DIAL_HELP",
     "OTHERS_OPEN705",
     "OTHERS_RADIO_FW",
     "OTHERS_REGION",
@@ -4309,6 +4552,78 @@ static const char *const lang_key_names[STR_N] = {
     "ACARS_RECEIVING",
     "ACARS_CARD_ERROR",
     "ACARS_INFO",
+    "CONTEST_FIELD_DAY",
+    "CONTEST_RST_SERIAL",
+    "CONTEST_RST_STATE",
+    "CONTEST_RST_ZONE",
+    "CONTEST_GRID",
+    "CONTEST_HINT_FD",
+    "CONTEST_HINT_SERIAL",
+    "CONTEST_HINT_STATE",
+    "CONTEST_HINT_ZONE",
+    "CONTEST_HINT_GRID",
+    "CONTEST_LOG",
+    "CONTEST_MODE",
+    "CONTEST_DEL",
+    "CONTEST_EXPORT",
+    "CONTEST_NEW",
+    "CONTEST_CALL_TITLE",
+    "CONTEST_MY_TITLE",
+    "CONTEST_MY",
+    "CONTEST_MY_UNSET",
+    "CONTEST_MY_AUTO",
+    "CONTEST_PWR_QRP_NATURAL",
+    "CONTEST_PWR_QRP",
+    "CONTEST_PWR_LOW",
+    "CONTEST_PWR_HIGH",
+    "CONTEST_MODE_SET",
+    "CONTEST_QSOS",
+    "CONTEST_SCORE",
+    "CONTEST_POINTS_FD",
+    "CONTEST_POINTS_MULT",
+    "CONTEST_POINTS",
+    "CONTEST_RATE",
+    "CONTEST_HEAD",
+    "CONTEST_ROW_DUPE",
+    "CONTEST_ROW_BAD",
+    "CONTEST_NO_GPS",
+    "CONTEST_LIVE_CALL",
+    "CONTEST_LIVE_DUPE",
+    "CONTEST_LIVE_EXCH",
+    "CONTEST_LIVE_MULT",
+    "CONTEST_LIVE_OK",
+    "CONTEST_LIVE_NEW",
+    "CONTEST_READING",
+    "CONTEST_READ_N",
+    "CONTEST_NO_CARD",
+    "CONTEST_NOT_READ",
+    "CONTEST_TOO_BIG",
+    "CONTEST_NO_UTC",
+    "CONTEST_NO_MODE",
+    "CONTEST_LOG_FULL",
+    "CONTEST_SET_MY_FIRST",
+    "CONTEST_NOT_A_CALL",
+    "CONTEST_CARD_BEHIND",
+    "CONTEST_BAD_EXCH",
+    "CONTEST_LOGGED",
+    "CONTEST_LOGGED_DUPE",
+    "CONTEST_LOGGED_BAD",
+    "CONTEST_MY_BAD",
+    "CONTEST_MY_LOCKED",
+    "CONTEST_MY_NONE",
+    "CONTEST_NOTHING",
+    "CONTEST_DEL_AGAIN",
+    "CONTEST_DELETED",
+    "CONTEST_NEW_AGAIN",
+    "CONTEST_NEW_WAIT",
+    "CONTEST_NEW_DONE",
+    "CONTEST_NEW_EMPTY",
+    "CONTEST_NEW_FAILED",
+    "CONTEST_EXPORTING",
+    "CONTEST_EXPORT_NO_CALL",
+    "CONTEST_EXPORT_FAILED",
+    "CONTEST_EXPORTED",
+    "CONTEST_WAITING",
 };
 #endif
 

@@ -221,6 +221,7 @@ python3 tools/ic705_update.py src/build/BOOT.BIN --boot          # new BOOT.BIN,
 python3 tools/ic705_update.py --shot screen.png                  # what the LCD shows
 python3 tools/ic705_update.py --load t.bin@20600000 --go 20600000
 python3 tools/ic705_update.py --cmd "md fcff770c 1" --cmd info   # any command
+python3 tools/ic705_update.py amateur.txt=SAT/TLE.TXT            # the SAT page's elements (docs/SAT.md)
 ```
 
 A file reaches the card only if its CRC-32 is right, and `BOOT.BIN` and
@@ -240,10 +241,10 @@ Any terminal program works too; `help` lists them:
 | Command | |
 |---|---|
 | `help` | this list |
-| `info` | version, USB counters, when the host came, the card, `put: big BOOT.BIN, APP.BIN streamed` (what `ic705_update.py` asks) |
+| `info` | version, USB counters, when the host came, the card, `put: big BOOT.BIN, APP.BIN streamed` and `put: SAT\TLE.TXT and SAT\SATS.TXT to their folder` (what `ic705_update.py` asks) |
 | `echo TEXT` | print `TEXT` |
 | `ls` | the files in `\IC-705` |
-| `put NAME SIZE CRC [DATE TIME]` | `SIZE` bytes after `ready` to `\IC-705\NAME`, CRC-32 in hex; over 1.5 MB (the staging area) the file goes to the card a megabyte at a time as it arrives, to clusters that become the file only if the CRC is right (`fat_stream_*`); a big `BOOT.BIN` or `APP.BIN` is checked as it arrives (its header in the first megabyte, its image CRC piece by piece) and replaces the old one, in one directory-sector write, only if all is right; a card error freeing the old file after that is `ok` plus a `warning:` line (the new file is whole; the old clusters are lost until a disk check) |
+| `put NAME SIZE CRC [DATE TIME]` | `SIZE` bytes after `ready` to `\IC-705\NAME`, CRC-32 in hex; over 1.5 MB (the staging area) the file goes to the card a megabyte at a time as it arrives, to clusters that become the file only if the CRC is right (`fat_stream_*`); a big `BOOT.BIN` or `APP.BIN` is checked as it arrives (its header in the first megabyte, its image CRC piece by piece) and replaces the old one, in one directory-sector write, only if all is right; a card error freeing the old file after that is `ok` plus a `warning:` line (the new file is whole; the old clusters are lost until a disk check). `NAME` is an 8.3 name, or one of exactly two names with a folder, `SAT\TLE.TXT` (at most 48 KB) and `SAT\SATS.TXT` (8 KB) (`/` for `\`, any case), which go to `\IC-705\SAT` (made if missing, once the CRC is right) for MENU > DIGITAL > SAT, which reads them when it next opens; any other folder, `..` or a second level is refused as a bad name, a SAT file over its limit before `ready` |
 | `rm NAME` | delete `\IC-705\NAME` (`fat_delete`); a card error freeing its clusters, `ok` plus the same `warning:` |
 | `run` | hand the radio over to `APP.BIN` (`BOOT.BIN` only) |
 | `boot` | start `BOOT.BIN` again from the card; it stays in remote mode |

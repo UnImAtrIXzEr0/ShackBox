@@ -900,6 +900,44 @@ void sbx_sstv_rx_push(const int16_t *x, uint32_t n)
 {
 }
 
+/* the lent-memory receiver (sstv_rx.c's): an area that holds nothing */
+uint32_t sbx_sstv_rxw_size(uint32_t modes)
+{
+    return 16;
+}
+
+int sbx_sstv_rxw_init(void *mem, uint32_t len, uint32_t modes)
+{
+    return !mem ? -1 : len < 16 ? -2 : 0;
+}
+
+uint32_t sbx_sstv_rxw_modes(void *mem, uint32_t mask)
+{
+    return mem ? mask & 3 : 0;
+}
+
+void sbx_sstv_rxw_set(void *mem, void (*start)(int mode), void (*line)(int y, const uint8_t *rgb),
+                      void (*end)(int lost))
+{
+}
+
+void sbx_sstv_rxw_reset(void *mem)
+{
+}
+
+int sbx_sstv_rxw_busy(void *mem)
+{
+    return 0;
+}
+
+void sbx_sstv_rxw_push(void *mem, const int16_t *x, uint32_t n)
+{
+}
+
+void sbx_sstv_rxw_done(void *mem)
+{
+}
+
 uint32_t sbx_sstv_seconds(int mode)
 {
     return 114;                         /* Scottie 1's, about */

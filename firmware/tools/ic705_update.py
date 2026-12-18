@@ -10,6 +10,9 @@ when it is. Without a computer it starts APP.BIN.
     python3 tools/ic705_update.py APP.BIN --run           new APP.BIN, then start it
     python3 tools/ic705_update.py BOOT.BIN --boot         new BOOT.BIN, then restart
     python3 tools/ic705_update.py app.bin=APP.BIN         under another name
+    python3 tools/ic705_update.py amateur.txt=SAT/TLE.TXT the SAT page's elements
+                                                          (to \\IC-705\\SAT; SAT\\TLE.TXT
+                                                          too, and SAT/SATS.TXT)
     python3 tools/ic705_update.py --ls                    the files in \\IC-705
     python3 tools/ic705_update.py --shot screen.png       what the LCD shows
     python3 tools/ic705_update.py --load t.bin@20600000 --go 20600000
@@ -59,6 +62,18 @@ APP_MIN, APP_MAX, BOOT_MAX = 0x20010200, 0x20700000, 0x20800000
 STAGE_MAX = 0x209C0000 - 0x20840000     # 1572864
 STREAMS = "put: big BOOT.BIN, APP.BIN streamed"
 PROGRAMS = {"BOOT.BIN": BOOT_MAX, "APP.BIN": APP_MAX}
+# The only names with a folder the radio's put takes, each to \IC-705\SAT
+# and up to the SAT page's limit (src/fs/sd_paths.h SDP_SAT_*_MAX,
+# remote/transfer.c in_dir); a radio whose "info" lacks SAT_PUT (an older
+# BOOT.BIN or APP.BIN) takes none
+SAT_FILES = {"SAT\\TLE.TXT": 48 * 1024, "SAT\\SATS.TXT": 8 * 1024}
+SAT_PUT = "put: SAT\\TLE.TXT and SAT\\SATS.TXT"
+
+
+def card_name(name):
+    """@name as the radio's put is given it: upper case, a slash as a
+    backslash (SAT/TLE.TXT, sat\\tle.txt: SAT\\TLE.TXT)."""
+    return name.replace("/", "\\").upper()
 
 
 CIV_INTERFACE = 2                       # the CI-V port's (src/drivers/usb_desc.h USB_CIV_IF)
@@ -218,10 +233,11 @@ def check_program(data, limit):
     return None
 
 
-def check_files(files, streams):
+def check_files(files, streams, sat=False):
     """What would make the radio refuse any of @files ((path, NAME) pairs),
     before one is sent; @streams: its put takes a BOOT.BIN or APP.BIN
-    bigger than the staging area. A list of problems, empty if none."""
+    bigger than the staging area; @sat: it takes SAT\\TLE.TXT and
+    SAT\\SATS.TXT. A list of problems, empty if none."""
     problems = []
     for path, name in files:
         try:
@@ -229,8 +245,17 @@ def check_files(files, streams):
         except OSError as e:
             problems.append("%s: %s" % (path, e.strerror or e))
             continue
-        if not good_name(name):
-            problems.append("%s: not an 8.3 name of letters, digits, _ and -" % name)
+        if name in SAT_FILES:
+            if len(data) > SAT_FILES[name]:
+                problems.append("%s (%s): %d bytes; the SAT page takes at most %d"
+                                % (name, path, len(data), SAT_FILES[name]))
+            elif not sat:
+                problems.append("%s: this radio's put writes no SAT files (its BOOT.BIN or "
+                                "APP.BIN is older): update them first, or copy it to "
+                                "\\IC-705\\SAT with a card reader" % name)
+        elif not good_name(name):
+            problems.append("%s: not an 8.3 name of letters, digits, _ and - (nor %s)"
+                            % (name, " or ".join(sorted(SAT_FILES))))
         elif name in PROGRAMS:
             why = check_program(data, PROGRAMS[name])
             if why:
@@ -363,7 +388,8 @@ def main():
 
 def args():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("files", nargs="*", help="FILE or FILE=NAME (an 8.3 name in \\IC-705)")
+    ap.add_argument("files", nargs="*", help="FILE or FILE=NAME (an 8.3 name in \\IC-705, or "
+                    "SAT\\TLE.TXT or SAT\\SATS.TXT for the SAT page)")
     ap.add_argument("--port", help="serial port or pyserial URL; found by USB ID if not given")
     ap.add_argument("--host", help="the radio's IP address: its command line over Wi-Fi, "
                     "TCP port %d" % NET_PORT)
@@ -399,10 +425,11 @@ def put_all(r, specs):
     files = []
     for f in specs:
         path, _, name = f.partition("=")
-        files.append((path, (name or os.path.basename(path)).upper()))
+        files.append((path, card_name(name or os.path.basename(path))))
     if not files:
         return
-    problems = check_files(files, STREAMS in r.command("info"))
+    info = r.command("info")
+    problems = check_files(files, STREAMS in info, SAT_PUT in info)
     if problems:
         for p in problems:
             print(p, file=sys.stderr)

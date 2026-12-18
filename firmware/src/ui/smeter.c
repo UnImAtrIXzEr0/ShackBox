@@ -88,7 +88,7 @@ static void draw(lv_event_t *e)
             arc.end_angle = A0 + (A1 - A0) * p1 / 1000 + 1;     /* no gaps */
             arc.width = pass == 0 ? ARC_W + 4 : ARC_W;
             arc.radius = pass == 0 ? R + 2 : R;
-            arc.color = lit ? arc_colour(p0) : ui_c(0x283240);
+            arc.color = lit ? arc_colour(p0) : ui_c(UI_METER_DARK);
             arc.opa = pass == 0 ? LV_OPA_20 : LV_OPA_COVER;
             lv_draw_arc(layer, &arc);
         }

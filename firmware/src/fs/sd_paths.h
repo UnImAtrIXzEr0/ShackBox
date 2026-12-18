@@ -41,6 +41,8 @@
 #define SDP_SAT_DIR     "SAT"           /* sat_trk.c, read only: */
 #define SDP_SAT_TLE     "TLE.TXT"
 #define SDP_SAT_SATS    "SATS.TXT"
+#define SDP_SAT_TLE_MAX  (48u * 1024u)  /* TLE.TXT read at most (CelesTrak's amateur set is ~20 kB) */
+#define SDP_SAT_SATS_MAX (8u * 1024u)
 
 /* ---- the files you edit: \SHACKBOX\CONFIG (enum sdp_file), moved there
  * once from \IC-705 (sdp_move); found with sdp_file_dir. SCANLOG.CSV is
@@ -77,6 +79,7 @@
 #define ACARS_DIR       "ACARS"         /* acars_rx.c: aircraft messages heard, private (SDP_ACARS) */
 #define ACARS_FILE      "ACARS.TXT"     /* acars_rx.c: the messages, appended; ACARS1.TXT the older part */
 #define ACARS_FILE_OLD  "ACARS1.TXT"
+#define CONTEST_FILE    "CONTEST.TXT"   /* contest_card.c (SDP_LOGS): the contest log, appended; CONTnnnn.TXT older logs */
 
 /* ---- \SHACKBOX: what is seen, swapped or kept, one folder a kind
  * (sd_paths.c). The folders are made at start (sdp_start); a kind is read
@@ -101,6 +104,9 @@
 #define SDP_D_DMM       "DMM"           /* in LOGS: the meter's day logs */
 #define SDP_D_POTA      "POTA"          /* in LOGS: POTA/SOTA's ADIF logs, the self-spot queue, the spot lists */
 #define SDP_D_FOX       "FOX"           /* in LOGS: fox hunts' tracks */
+#define SDP_D_THEMES    "THEMES"        /* theme_card.c: colour themes, NAME.THM (docs/THEMES.md) */
+#define SDP_THEME_EXT   "THM"           /* ... their extension */
+#define SDP_THEME_TMP   "THEME.TMP"     /* ... one being saved, renamed NAME.THM once written */
 #define SDP_MOVE_TMP    "MOVING.TMP"    /* sd_move.c: a file on its way into CONFIG */
 #define SDP_MOVED_EXT   "OLD"           /* sd_move.c: \IC-705\MEMORY.CSV, once copied, is MEMORY.OLD */
 #define SDP_PACK        "PACK.TXT"      /* a pack's manifest (pack.h) */
@@ -119,6 +125,7 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX (or its LO
     SDP_DMM,                            /* \SHACKBOX\LOGS\DMM; \IC-705\DMM */
     SDP_POTA,                           /* \SHACKBOX\LOGS\POTA; \IC-705\POTA */
     SDP_FOX,                            /* \SHACKBOX\LOGS\FOX; \IC-705\FOX */
+    SDP_THEMES,                         /* old place: \IC-705 itself (none before) */
     SDP_KINDS
 };
 

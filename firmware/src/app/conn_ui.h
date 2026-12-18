@@ -7,8 +7,8 @@
  *   USB Traffic       in 1234 B, out 56.7 kB
  *   AF Output         Speaker (AUTO)
  *                     choose it in SET > Bluetooth Set
- *   CI-V              not yet: no CI-V in Open705
- *   USB Audio/MOD     not yet: no USB audio
+ *   CI-V              OFF (SET > Function > CI-V USB)
+ *   USB Audio/MOD     OFF (SET > Function > USB Audio)
  *   Phones Level      not yet
  *   External Keypad   not yet
  *                                               [ return ]

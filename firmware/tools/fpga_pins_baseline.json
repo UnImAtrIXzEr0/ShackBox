@@ -1,0 +1,4030 @@
+{
+ "about": "made by tools/check_fpga_pins.py --update; do not edit by hand",
+ "designs": {
+  "adc_snap": {
+   "ports": {
+    "BCLK": {
+     "ball": "B3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_RXIF": {
+     "ball": "D1",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_SCIF": {
+     "ball": "G2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_WFM": {
+     "ball": "C2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DSPCK": {
+     "ball": "A5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPCS": {
+     "ball": "A4",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPR": {
+     "ball": "B5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "FRM": {
+     "ball": "A3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "MCLK": {
+     "ball": "A2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "RBT_CK": {
+     "ball": "A10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CK_IF": {
+     "ball": "B4",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_CS": {
+     "ball": "B10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CS_IF": {
+     "ball": "B7",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_DI": {
+     "ball": "A11",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_DO_IF": {
+     "ball": "D9",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3"
+    },
+    "X_R3": {
+     "ball": "R3",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R5": {
+     "ball": "R5",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R6": {
+     "ball": "R6",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R7": {
+     "ball": "R7",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T3": {
+     "ball": "T3",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T5": {
+     "ball": "T5",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T6": {
+     "ball": "T6",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T7": {
+     "ball": "T7",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T8": {
+     "ball": "T8",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T9": {
+     "ball": "T9",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "3.3"
+    }
+   },
+   "quartus_pins": [
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R3",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R5",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R6",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R7",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T3",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T5",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T6",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T7",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T8",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to BCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_RXIF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_SCIF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_WFM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPR",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FRM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to MCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DI",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DO_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T9",
+    "set_location_assignment PIN_A10 -to RBT_CK",
+    "set_location_assignment PIN_A11 -to RBT_DI",
+    "set_location_assignment PIN_A2 -to MCLK",
+    "set_location_assignment PIN_A3 -to FRM",
+    "set_location_assignment PIN_A4 -to DSPCS",
+    "set_location_assignment PIN_A5 -to DSPCK",
+    "set_location_assignment PIN_B10 -to RBT_CS",
+    "set_location_assignment PIN_B3 -to BCLK",
+    "set_location_assignment PIN_B4 -to RBT_CK_IF",
+    "set_location_assignment PIN_B5 -to DSPR",
+    "set_location_assignment PIN_B7 -to RBT_CS_IF",
+    "set_location_assignment PIN_C2 -to DFR_WFM",
+    "set_location_assignment PIN_D1 -to DFR_RXIF",
+    "set_location_assignment PIN_D9 -to RBT_DO_IF",
+    "set_location_assignment PIN_G2 -to DFR_SCIF",
+    "set_location_assignment PIN_R3 -to X_R3",
+    "set_location_assignment PIN_R5 -to X_R5",
+    "set_location_assignment PIN_R6 -to X_R6",
+    "set_location_assignment PIN_R7 -to X_R7",
+    "set_location_assignment PIN_T3 -to X_T3",
+    "set_location_assignment PIN_T5 -to X_T5",
+    "set_location_assignment PIN_T6 -to X_T6",
+    "set_location_assignment PIN_T7 -to X_T7",
+    "set_location_assignment PIN_T8 -to X_T8",
+    "set_location_assignment PIN_T9 -to X_T9"
+   ],
+   "sdc_sha256": "9029feaf2bc09255e540a117d10fcc5e28a59a3f7a5603b8f3fb758cf28d7251",
+   "tristates": [
+    "assign RBT_CK_IF = on ? RBT_CK : 1'bz;",
+    "assign RBT_CS_IF = on ? RBT_CS : 1'bz;",
+    "assign RBT_DO_IF = on ? RBT_DI : 1'bz;"
+   ]
+  },
+  "boot": {
+   "ports": {
+    "BCLK": {
+     "ball": "B3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DSPCK": {
+     "ball": "A5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPCS": {
+     "ball": "A4",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPR": {
+     "ball": "B5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "FRM": {
+     "ball": "A3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "MCLK": {
+     "ball": "A2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "RBT_CK": {
+     "ball": "A10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CK_IF": {
+     "ball": "B4",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_CS": {
+     "ball": "B10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CS_IF": {
+     "ball": "B7",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_DI": {
+     "ball": "A11",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_DO_IF": {
+     "ball": "D9",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3"
+    },
+    "X_T9": {
+     "ball": "T9",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "3.3"
+    }
+   },
+   "quartus_pins": [
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to BCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPR",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FRM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to MCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DI",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DO_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T9",
+    "set_location_assignment PIN_A10 -to RBT_CK",
+    "set_location_assignment PIN_A11 -to RBT_DI",
+    "set_location_assignment PIN_A2 -to MCLK",
+    "set_location_assignment PIN_A3 -to FRM",
+    "set_location_assignment PIN_A4 -to DSPCS",
+    "set_location_assignment PIN_A5 -to DSPCK",
+    "set_location_assignment PIN_B10 -to RBT_CS",
+    "set_location_assignment PIN_B3 -to BCLK",
+    "set_location_assignment PIN_B4 -to RBT_CK_IF",
+    "set_location_assignment PIN_B5 -to DSPR",
+    "set_location_assignment PIN_B7 -to RBT_CS_IF",
+    "set_location_assignment PIN_D9 -to RBT_DO_IF",
+    "set_location_assignment PIN_T9 -to X_T9"
+   ],
+   "sdc_sha256": "42a383d474df13d7d36a9bcd6e179c9d04db37d3714bd4f91b3c18832a91466a",
+   "tristates": [
+    "assign RBT_CK_IF = on ? RBT_CK : 1'bz;",
+    "assign RBT_CS_IF = on ? RBT_CS : 1'bz;",
+    "assign RBT_DO_IF = on ? RBT_DI : 1'bz;"
+   ]
+  },
+  "clocks": {
+   "ports": {
+    "BCLK": {
+     "ball": "B3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "FRM": {
+     "ball": "A3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "MCLK": {
+     "ball": "A2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "X_T9": {
+     "ball": "T9",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "3.3"
+    }
+   },
+   "quartus_pins": [
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to BCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FRM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to MCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T9",
+    "set_location_assignment PIN_A2 -to MCLK",
+    "set_location_assignment PIN_A3 -to FRM",
+    "set_location_assignment PIN_B3 -to BCLK",
+    "set_location_assignment PIN_T9 -to X_T9"
+   ],
+   "sdc_sha256": "7279588da1d44f1f4c6aa754092452ae1aaf2d754dff5e5bcbe5ea6fabf3215e",
+   "tristates": []
+  },
+  "dac_bits": {
+   "ports": {
+    "BCLK": {
+     "ball": "B3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_RXIF": {
+     "ball": "D1",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_SCIF": {
+     "ball": "G2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_WFM": {
+     "ball": "C2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DSPCK": {
+     "ball": "A5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPCS": {
+     "ball": "A4",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPR": {
+     "ball": "B5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "FP_CLK": {
+     "ball": "K16",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FP_STB": {
+     "ball": "K15",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FP_TXD": {
+     "ball": "L16",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FRM": {
+     "ball": "A3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "MCLK": {
+     "ball": "A2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "RBT_CK": {
+     "ball": "A10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CK_IF": {
+     "ball": "B4",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_CS": {
+     "ball": "B10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CS_IF": {
+     "ball": "B7",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_DI": {
+     "ball": "A11",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_DO_IF": {
+     "ball": "D9",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3"
+    },
+    "X_N15": {
+     "ball": "N15",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_N16": {
+     "ball": "N16",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_P16": {
+     "ball": "P16",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_R11": {
+     "ball": "R11",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_R12": {
+     "ball": "R12",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_R13": {
+     "ball": "R13",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_R16": {
+     "ball": "R16",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_R3": {
+     "ball": "R3",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R5": {
+     "ball": "R5",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R6": {
+     "ball": "R6",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R7": {
+     "ball": "R7",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T11": {
+     "ball": "T11",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_T12": {
+     "ball": "T12",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_T13": {
+     "ball": "T13",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_T14": {
+     "ball": "T14",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_T15": {
+     "ball": "T15",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_T3": {
+     "ball": "T3",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T5": {
+     "ball": "T5",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T6": {
+     "ball": "T6",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T7": {
+     "ball": "T7",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T8": {
+     "ball": "T8",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T9": {
+     "ball": "T9",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "3.3"
+    }
+   },
+   "quartus_pins": [
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R3",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R5",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R6",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R7",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T3",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T5",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T6",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T7",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T8",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to BCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_RXIF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_SCIF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_WFM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPR",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_CLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_STB",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_TXD",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FRM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to MCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DI",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DO_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_N15",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_N16",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_P16",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_R11",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_R12",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_R13",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_R16",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T11",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T12",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T13",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T14",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T15",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T9",
+    "set_location_assignment PIN_A10 -to RBT_CK",
+    "set_location_assignment PIN_A11 -to RBT_DI",
+    "set_location_assignment PIN_A2 -to MCLK",
+    "set_location_assignment PIN_A3 -to FRM",
+    "set_location_assignment PIN_A4 -to DSPCS",
+    "set_location_assignment PIN_A5 -to DSPCK",
+    "set_location_assignment PIN_B10 -to RBT_CS",
+    "set_location_assignment PIN_B3 -to BCLK",
+    "set_location_assignment PIN_B4 -to RBT_CK_IF",
+    "set_location_assignment PIN_B5 -to DSPR",
+    "set_location_assignment PIN_B7 -to RBT_CS_IF",
+    "set_location_assignment PIN_C2 -to DFR_WFM",
+    "set_location_assignment PIN_D1 -to DFR_RXIF",
+    "set_location_assignment PIN_D9 -to RBT_DO_IF",
+    "set_location_assignment PIN_G2 -to DFR_SCIF",
+    "set_location_assignment PIN_K15 -to FP_STB",
+    "set_location_assignment PIN_K16 -to FP_CLK",
+    "set_location_assignment PIN_L16 -to FP_TXD",
+    "set_location_assignment PIN_N15 -to X_N15",
+    "set_location_assignment PIN_N16 -to X_N16",
+    "set_location_assignment PIN_P16 -to X_P16",
+    "set_location_assignment PIN_R11 -to X_R11",
+    "set_location_assignment PIN_R12 -to X_R12",
+    "set_location_assignment PIN_R13 -to X_R13",
+    "set_location_assignment PIN_R16 -to X_R16",
+    "set_location_assignment PIN_R3 -to X_R3",
+    "set_location_assignment PIN_R5 -to X_R5",
+    "set_location_assignment PIN_R6 -to X_R6",
+    "set_location_assignment PIN_R7 -to X_R7",
+    "set_location_assignment PIN_T11 -to X_T11",
+    "set_location_assignment PIN_T12 -to X_T12",
+    "set_location_assignment PIN_T13 -to X_T13",
+    "set_location_assignment PIN_T14 -to X_T14",
+    "set_location_assignment PIN_T15 -to X_T15",
+    "set_location_assignment PIN_T3 -to X_T3",
+    "set_location_assignment PIN_T5 -to X_T5",
+    "set_location_assignment PIN_T6 -to X_T6",
+    "set_location_assignment PIN_T7 -to X_T7",
+    "set_location_assignment PIN_T8 -to X_T8",
+    "set_location_assignment PIN_T9 -to X_T9"
+   ],
+   "sdc_sha256": "07cf815ca1db4b6fa807d3d7af49cbda095373f6f68b3b0f323376fb8a7446a1",
+   "tristates": [
+    "assign RBT_CK_IF = on ? RBT_CK : 1'bz;",
+    "assign RBT_CS_IF = on ? RBT_CS : 1'bz;",
+    "assign RBT_DO_IF = on ? RBT_DI : 1'bz;"
+   ]
+  },
+  "hf_rx": {
+   "ports": {
+    "BCLK": {
+     "ball": "B3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_RXIF": {
+     "ball": "D1",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_SCIF": {
+     "ball": "G2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_WFM": {
+     "ball": "C2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DSPCK": {
+     "ball": "A5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPCS": {
+     "ball": "A4",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPR": {
+     "ball": "B5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "FP_CLK": {
+     "ball": "K16",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FP_STB": {
+     "ball": "K15",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FP_TXD": {
+     "ball": "L16",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FRM": {
+     "ball": "A3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "MCLK": {
+     "ball": "A2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "RBT_CK": {
+     "ball": "A10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CK_IF": {
+     "ball": "B4",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_CS": {
+     "ball": "B10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CS_IF": {
+     "ball": "B7",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_DI": {
+     "ball": "A11",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_DO_IF": {
+     "ball": "D9",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3"
+    },
+    "X_R3": {
+     "ball": "R3",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R5": {
+     "ball": "R5",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R6": {
+     "ball": "R6",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R7": {
+     "ball": "R7",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T3": {
+     "ball": "T3",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T5": {
+     "ball": "T5",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T6": {
+     "ball": "T6",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T7": {
+     "ball": "T7",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T8": {
+     "ball": "T8",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T9": {
+     "ball": "T9",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "3.3"
+    }
+   },
+   "quartus_pins": [
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R3",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R5",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R6",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R7",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T3",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T5",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T6",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T7",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T8",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to BCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_RXIF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_SCIF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_WFM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPR",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_CLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_STB",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_TXD",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FRM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to MCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DI",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DO_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T9",
+    "set_location_assignment PIN_A10 -to RBT_CK",
+    "set_location_assignment PIN_A11 -to RBT_DI",
+    "set_location_assignment PIN_A2 -to MCLK",
+    "set_location_assignment PIN_A3 -to FRM",
+    "set_location_assignment PIN_A4 -to DSPCS",
+    "set_location_assignment PIN_A5 -to DSPCK",
+    "set_location_assignment PIN_B10 -to RBT_CS",
+    "set_location_assignment PIN_B3 -to BCLK",
+    "set_location_assignment PIN_B4 -to RBT_CK_IF",
+    "set_location_assignment PIN_B5 -to DSPR",
+    "set_location_assignment PIN_B7 -to RBT_CS_IF",
+    "set_location_assignment PIN_C2 -to DFR_WFM",
+    "set_location_assignment PIN_D1 -to DFR_RXIF",
+    "set_location_assignment PIN_D9 -to RBT_DO_IF",
+    "set_location_assignment PIN_G2 -to DFR_SCIF",
+    "set_location_assignment PIN_K15 -to FP_STB",
+    "set_location_assignment PIN_K16 -to FP_CLK",
+    "set_location_assignment PIN_L16 -to FP_TXD",
+    "set_location_assignment PIN_R3 -to X_R3",
+    "set_location_assignment PIN_R5 -to X_R5",
+    "set_location_assignment PIN_R6 -to X_R6",
+    "set_location_assignment PIN_R7 -to X_R7",
+    "set_location_assignment PIN_T3 -to X_T3",
+    "set_location_assignment PIN_T5 -to X_T5",
+    "set_location_assignment PIN_T6 -to X_T6",
+    "set_location_assignment PIN_T7 -to X_T7",
+    "set_location_assignment PIN_T8 -to X_T8",
+    "set_location_assignment PIN_T9 -to X_T9"
+   ],
+   "sdc_sha256": "0aaf39fa718ed3b1dacc605dca59e3a34d08966aaef329d12335506ce16fb9ad",
+   "tristates": [
+    "assign RBT_CK_IF = on ? RBT_CK : 1'bz;",
+    "assign RBT_CS_IF = on ? RBT_CS : 1'bz;",
+    "assign RBT_DO_IF = on ? RBT_DI : 1'bz;"
+   ]
+  },
+  "listen": {
+   "ports": {
+    "DSPCK": {
+     "ball": "A5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPCS": {
+     "ball": "A4",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPR": {
+     "ball": "B5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "FP_CLK": {
+     "ball": "K16",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FP_STB": {
+     "ball": "K15",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FP_TXD": {
+     "ball": "L16",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FRM": {
+     "ball": "A3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "X_J1": {
+     "ball": "J1",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_J2": {
+     "ball": "J2",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_N1": {
+     "ball": "N1",
+     "direction": "input",
+     "table_dir": "bidir",
+     "vccio": "1.8"
+    },
+    "X_N15": {
+     "ball": "N15",
+     "direction": "input",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_N16": {
+     "ball": "N16",
+     "direction": "input",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_P1": {
+     "ball": "P1",
+     "direction": "input",
+     "table_dir": "out",
+     "vccio": "1.8"
+    },
+    "X_P16": {
+     "ball": "P16",
+     "direction": "input",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_P2": {
+     "ball": "P2",
+     "direction": "input",
+     "table_dir": "out",
+     "vccio": "1.8"
+    },
+    "X_R11": {
+     "ball": "R11",
+     "direction": "input",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_R12": {
+     "ball": "R12",
+     "direction": "input",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_R13": {
+     "ball": "R13",
+     "direction": "input",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_R16": {
+     "ball": "R16",
+     "direction": "input",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_R3": {
+     "ball": "R3",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R5": {
+     "ball": "R5",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R6": {
+     "ball": "R6",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R7": {
+     "ball": "R7",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T11": {
+     "ball": "T11",
+     "direction": "input",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_T12": {
+     "ball": "T12",
+     "direction": "input",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_T13": {
+     "ball": "T13",
+     "direction": "input",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_T14": {
+     "ball": "T14",
+     "direction": "input",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_T15": {
+     "ball": "T15",
+     "direction": "input",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_T3": {
+     "ball": "T3",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T5": {
+     "ball": "T5",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T6": {
+     "ball": "T6",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T7": {
+     "ball": "T7",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T8": {
+     "ball": "T8",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T9": {
+     "ball": "T9",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "3.3"
+    }
+   },
+   "quartus_pins": [
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_J1",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_J2",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_N1",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_P1",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_P2",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R3",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R5",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R6",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R7",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T3",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T5",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T6",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T7",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T8",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPR",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_CLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_STB",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_TXD",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FRM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_N15",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_N16",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_P16",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_R11",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_R12",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_R13",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_R16",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T11",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T12",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T13",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T14",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T15",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T9",
+    "set_location_assignment PIN_A3 -to FRM",
+    "set_location_assignment PIN_A4 -to DSPCS",
+    "set_location_assignment PIN_A5 -to DSPCK",
+    "set_location_assignment PIN_B5 -to DSPR",
+    "set_location_assignment PIN_J1 -to X_J1",
+    "set_location_assignment PIN_J2 -to X_J2",
+    "set_location_assignment PIN_K15 -to FP_STB",
+    "set_location_assignment PIN_K16 -to FP_CLK",
+    "set_location_assignment PIN_L16 -to FP_TXD",
+    "set_location_assignment PIN_N1 -to X_N1",
+    "set_location_assignment PIN_N15 -to X_N15",
+    "set_location_assignment PIN_N16 -to X_N16",
+    "set_location_assignment PIN_P1 -to X_P1",
+    "set_location_assignment PIN_P16 -to X_P16",
+    "set_location_assignment PIN_P2 -to X_P2",
+    "set_location_assignment PIN_R11 -to X_R11",
+    "set_location_assignment PIN_R12 -to X_R12",
+    "set_location_assignment PIN_R13 -to X_R13",
+    "set_location_assignment PIN_R16 -to X_R16",
+    "set_location_assignment PIN_R3 -to X_R3",
+    "set_location_assignment PIN_R5 -to X_R5",
+    "set_location_assignment PIN_R6 -to X_R6",
+    "set_location_assignment PIN_R7 -to X_R7",
+    "set_location_assignment PIN_T11 -to X_T11",
+    "set_location_assignment PIN_T12 -to X_T12",
+    "set_location_assignment PIN_T13 -to X_T13",
+    "set_location_assignment PIN_T14 -to X_T14",
+    "set_location_assignment PIN_T15 -to X_T15",
+    "set_location_assignment PIN_T3 -to X_T3",
+    "set_location_assignment PIN_T5 -to X_T5",
+    "set_location_assignment PIN_T6 -to X_T6",
+    "set_location_assignment PIN_T7 -to X_T7",
+    "set_location_assignment PIN_T8 -to X_T8",
+    "set_location_assignment PIN_T9 -to X_T9"
+   ],
+   "sdc_sha256": "fb28a36f370d98cfe0eb9cbd858b13a46f89f3cefd373b790e074318bb17e9a8",
+   "tristates": []
+  },
+  "patterns": {
+   "ports": {
+    "BCLK": {
+     "ball": "B3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_RXIF": {
+     "ball": "D1",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_SCIF": {
+     "ball": "G2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_WFM": {
+     "ball": "C2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DSPCK": {
+     "ball": "A5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPCS": {
+     "ball": "A4",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPR": {
+     "ball": "B5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "FRM": {
+     "ball": "A3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "MCLK": {
+     "ball": "A2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "RBT_CK": {
+     "ball": "A10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CK_IF": {
+     "ball": "B4",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_CS": {
+     "ball": "B10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CS_IF": {
+     "ball": "B7",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_DI": {
+     "ball": "A11",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_DO_IF": {
+     "ball": "D9",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3"
+    },
+    "X_T9": {
+     "ball": "T9",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "3.3"
+    }
+   },
+   "quartus_pins": [
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to BCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_RXIF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_SCIF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_WFM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPR",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FRM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to MCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DI",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DO_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T9",
+    "set_location_assignment PIN_A10 -to RBT_CK",
+    "set_location_assignment PIN_A11 -to RBT_DI",
+    "set_location_assignment PIN_A2 -to MCLK",
+    "set_location_assignment PIN_A3 -to FRM",
+    "set_location_assignment PIN_A4 -to DSPCS",
+    "set_location_assignment PIN_A5 -to DSPCK",
+    "set_location_assignment PIN_B10 -to RBT_CS",
+    "set_location_assignment PIN_B3 -to BCLK",
+    "set_location_assignment PIN_B4 -to RBT_CK_IF",
+    "set_location_assignment PIN_B5 -to DSPR",
+    "set_location_assignment PIN_B7 -to RBT_CS_IF",
+    "set_location_assignment PIN_C2 -to DFR_WFM",
+    "set_location_assignment PIN_D1 -to DFR_RXIF",
+    "set_location_assignment PIN_D9 -to RBT_DO_IF",
+    "set_location_assignment PIN_G2 -to DFR_SCIF",
+    "set_location_assignment PIN_T9 -to X_T9"
+   ],
+   "sdc_sha256": "2ea20c201e2d009d8a153d6c36a93f4ff6082733fbb74450cf20b28a85198b40",
+   "tristates": [
+    "assign RBT_CK_IF = on ? RBT_CK : 1'bz;",
+    "assign RBT_CS_IF = on ? RBT_CS : 1'bz;",
+    "assign RBT_DO_IF = on ? RBT_DI : 1'bz;"
+   ]
+  },
+  "rx_scope": {
+   "ports": {
+    "BCLK": {
+     "ball": "B3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_RXIF": {
+     "ball": "D1",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_SCIF": {
+     "ball": "G2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_WFM": {
+     "ball": "C2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DSPCK": {
+     "ball": "A5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPCS": {
+     "ball": "A4",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPR": {
+     "ball": "B5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "FP_CLK": {
+     "ball": "K16",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FP_STB": {
+     "ball": "K15",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FP_TXD": {
+     "ball": "L16",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FRM": {
+     "ball": "A3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "MCLK": {
+     "ball": "A2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "RBT_CK": {
+     "ball": "A10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CK_IF": {
+     "ball": "B4",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_CS": {
+     "ball": "B10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CS_IF": {
+     "ball": "B7",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_DI": {
+     "ball": "A11",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_DO_IF": {
+     "ball": "D9",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3"
+    },
+    "X_R3": {
+     "ball": "R3",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R5": {
+     "ball": "R5",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R6": {
+     "ball": "R6",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R7": {
+     "ball": "R7",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T3": {
+     "ball": "T3",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T5": {
+     "ball": "T5",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T6": {
+     "ball": "T6",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T7": {
+     "ball": "T7",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T8": {
+     "ball": "T8",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T9": {
+     "ball": "T9",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "3.3"
+    }
+   },
+   "quartus_pins": [
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R3",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R5",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R6",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R7",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T3",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T5",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T6",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T7",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T8",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to BCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_RXIF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_SCIF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_WFM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPR",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_CLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_STB",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_TXD",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FRM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to MCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DI",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DO_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T9",
+    "set_location_assignment PIN_A10 -to RBT_CK",
+    "set_location_assignment PIN_A11 -to RBT_DI",
+    "set_location_assignment PIN_A2 -to MCLK",
+    "set_location_assignment PIN_A3 -to FRM",
+    "set_location_assignment PIN_A4 -to DSPCS",
+    "set_location_assignment PIN_A5 -to DSPCK",
+    "set_location_assignment PIN_B10 -to RBT_CS",
+    "set_location_assignment PIN_B3 -to BCLK",
+    "set_location_assignment PIN_B4 -to RBT_CK_IF",
+    "set_location_assignment PIN_B5 -to DSPR",
+    "set_location_assignment PIN_B7 -to RBT_CS_IF",
+    "set_location_assignment PIN_C2 -to DFR_WFM",
+    "set_location_assignment PIN_D1 -to DFR_RXIF",
+    "set_location_assignment PIN_D9 -to RBT_DO_IF",
+    "set_location_assignment PIN_G2 -to DFR_SCIF",
+    "set_location_assignment PIN_K15 -to FP_STB",
+    "set_location_assignment PIN_K16 -to FP_CLK",
+    "set_location_assignment PIN_L16 -to FP_TXD",
+    "set_location_assignment PIN_R3 -to X_R3",
+    "set_location_assignment PIN_R5 -to X_R5",
+    "set_location_assignment PIN_R6 -to X_R6",
+    "set_location_assignment PIN_R7 -to X_R7",
+    "set_location_assignment PIN_T3 -to X_T3",
+    "set_location_assignment PIN_T5 -to X_T5",
+    "set_location_assignment PIN_T6 -to X_T6",
+    "set_location_assignment PIN_T7 -to X_T7",
+    "set_location_assignment PIN_T8 -to X_T8",
+    "set_location_assignment PIN_T9 -to X_T9"
+   ],
+   "sdc_sha256": "11ee1968d58daecae30f0567f64e55e13771852042ad12d7e8ce0bd32c46fd17",
+   "tristates": [
+    "assign RBT_CK_IF = on ? RBT_CK : 1'bz;",
+    "assign RBT_CS_IF = on ? RBT_CS : 1'bz;",
+    "assign RBT_DO_IF = on ? RBT_DI : 1'bz;"
+   ]
+  },
+  "trx": {
+   "ports": {
+    "BCLK": {
+     "ball": "B3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_RXIF": {
+     "ball": "D1",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_SCIF": {
+     "ball": "G2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_WFM": {
+     "ball": "C2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFX_TXIF": {
+     "ball": "G1",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPCK": {
+     "ball": "A5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPCS": {
+     "ball": "A4",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPR": {
+     "ball": "B5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "FP_CLK": {
+     "ball": "K16",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FP_STB": {
+     "ball": "K15",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FP_TXD": {
+     "ball": "L16",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FRM": {
+     "ball": "A3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "HF_FILS": {
+     "ball": "C16",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "MCLK": {
+     "ball": "A2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "RBT_CK": {
+     "ball": "A10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CK_IF": {
+     "ball": "B4",
+     "direction": "inout",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_CS": {
+     "ball": "B10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CS_IF": {
+     "ball": "B7",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_DI": {
+     "ball": "A11",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_DI_IF": {
+     "ball": "C9",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "RBT_DO_IF": {
+     "ball": "D9",
+     "direction": "inout",
+     "table_dir": "bidir",
+     "vccio": "3.3"
+    },
+    "SCS_ADC": {
+     "ball": "C14",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "X_N1": {
+     "ball": "N1",
+     "direction": "inout",
+     "table_dir": "bidir",
+     "vccio": "1.8"
+    },
+    "X_N15": {
+     "ball": "N15",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_N16": {
+     "ball": "N16",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_P1": {
+     "ball": "P1",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "1.8"
+    },
+    "X_P16": {
+     "ball": "P16",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_P2": {
+     "ball": "P2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "1.8"
+    },
+    "X_R11": {
+     "ball": "R11",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_R12": {
+     "ball": "R12",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_R13": {
+     "ball": "R13",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_R16": {
+     "ball": "R16",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_R3": {
+     "ball": "R3",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R5": {
+     "ball": "R5",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R6": {
+     "ball": "R6",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R7": {
+     "ball": "R7",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T11": {
+     "ball": "T11",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_T12": {
+     "ball": "T12",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_T13": {
+     "ball": "T13",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_T14": {
+     "ball": "T14",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_T15": {
+     "ball": "T15",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3"
+    },
+    "X_T3": {
+     "ball": "T3",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T5": {
+     "ball": "T5",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T6": {
+     "ball": "T6",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T7": {
+     "ball": "T7",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T8": {
+     "ball": "T8",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T9": {
+     "ball": "T9",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "3.3"
+    }
+   },
+   "quartus_pins": [
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_N1",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_P1",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_P2",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R3",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R5",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R6",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R7",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T3",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T5",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T6",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T7",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T8",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to BCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_RXIF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_SCIF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_WFM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFX_TXIF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPR",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_CLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_STB",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_TXD",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FRM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to HF_FILS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to MCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DI",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DI_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DO_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to SCS_ADC",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_N15",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_N16",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_P16",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_R11",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_R12",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_R13",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_R16",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T11",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T12",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T13",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T14",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T15",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T9",
+    "set_location_assignment PIN_A10 -to RBT_CK",
+    "set_location_assignment PIN_A11 -to RBT_DI",
+    "set_location_assignment PIN_A2 -to MCLK",
+    "set_location_assignment PIN_A3 -to FRM",
+    "set_location_assignment PIN_A4 -to DSPCS",
+    "set_location_assignment PIN_A5 -to DSPCK",
+    "set_location_assignment PIN_B10 -to RBT_CS",
+    "set_location_assignment PIN_B3 -to BCLK",
+    "set_location_assignment PIN_B4 -to RBT_CK_IF",
+    "set_location_assignment PIN_B5 -to DSPR",
+    "set_location_assignment PIN_B7 -to RBT_CS_IF",
+    "set_location_assignment PIN_C14 -to SCS_ADC",
+    "set_location_assignment PIN_C16 -to HF_FILS",
+    "set_location_assignment PIN_C2 -to DFR_WFM",
+    "set_location_assignment PIN_C9 -to RBT_DI_IF",
+    "set_location_assignment PIN_D1 -to DFR_RXIF",
+    "set_location_assignment PIN_D9 -to RBT_DO_IF",
+    "set_location_assignment PIN_G1 -to DFX_TXIF",
+    "set_location_assignment PIN_G2 -to DFR_SCIF",
+    "set_location_assignment PIN_K15 -to FP_STB",
+    "set_location_assignment PIN_K16 -to FP_CLK",
+    "set_location_assignment PIN_L16 -to FP_TXD",
+    "set_location_assignment PIN_N1 -to X_N1",
+    "set_location_assignment PIN_N15 -to X_N15",
+    "set_location_assignment PIN_N16 -to X_N16",
+    "set_location_assignment PIN_P1 -to X_P1",
+    "set_location_assignment PIN_P16 -to X_P16",
+    "set_location_assignment PIN_P2 -to X_P2",
+    "set_location_assignment PIN_R11 -to X_R11",
+    "set_location_assignment PIN_R12 -to X_R12",
+    "set_location_assignment PIN_R13 -to X_R13",
+    "set_location_assignment PIN_R16 -to X_R16",
+    "set_location_assignment PIN_R3 -to X_R3",
+    "set_location_assignment PIN_R5 -to X_R5",
+    "set_location_assignment PIN_R6 -to X_R6",
+    "set_location_assignment PIN_R7 -to X_R7",
+    "set_location_assignment PIN_T11 -to X_T11",
+    "set_location_assignment PIN_T12 -to X_T12",
+    "set_location_assignment PIN_T13 -to X_T13",
+    "set_location_assignment PIN_T14 -to X_T14",
+    "set_location_assignment PIN_T15 -to X_T15",
+    "set_location_assignment PIN_T3 -to X_T3",
+    "set_location_assignment PIN_T5 -to X_T5",
+    "set_location_assignment PIN_T6 -to X_T6",
+    "set_location_assignment PIN_T7 -to X_T7",
+    "set_location_assignment PIN_T8 -to X_T8",
+    "set_location_assignment PIN_T9 -to X_T9"
+   ],
+   "sdc_sha256": "a8c97c888549ef947d28986ab963767351f9d55a876ce9db0c8f7fe57915a712",
+   "tristates": [
+    "assign RBT_CK_IF = on ? RBT_CK : 1'bz;",
+    "assign RBT_CS_IF = on ? RBT_CS : 1'bz;",
+    "assign RBT_DO_IF = on ? RBT_DI : 1'bz;",
+    "assign X_N1 = n1_oe ? RBT_DO_IF : 1'bz;",
+    "assign RBT_DI_IF = (booted && !on) ? miso : 1'bz;"
+   ]
+  },
+  "wfm_rx": {
+   "ports": {
+    "BCLK": {
+     "ball": "B3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_RXIF": {
+     "ball": "D1",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_SCIF": {
+     "ball": "G2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DFR_WFM": {
+     "ball": "C2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "DSPCK": {
+     "ball": "A5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPCS": {
+     "ball": "A4",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "DSPR": {
+     "ball": "B5",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3?"
+    },
+    "FP_CLK": {
+     "ball": "K16",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FP_STB": {
+     "ball": "K15",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FP_TXD": {
+     "ball": "L16",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "FRM": {
+     "ball": "A3",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "MCLK": {
+     "ball": "A2",
+     "direction": "output",
+     "table_dir": "out",
+     "vccio": "3.3?"
+    },
+    "RBT_CK": {
+     "ball": "A10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CK_IF": {
+     "ball": "B4",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_CS": {
+     "ball": "B10",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_CS_IF": {
+     "ball": "B7",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3?"
+    },
+    "RBT_DI": {
+     "ball": "A11",
+     "direction": "input",
+     "table_dir": "in",
+     "vccio": "3.3"
+    },
+    "RBT_DO_IF": {
+     "ball": "D9",
+     "direction": "output",
+     "table_dir": "bidir",
+     "vccio": "3.3"
+    },
+    "X_R3": {
+     "ball": "R3",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R5": {
+     "ball": "R5",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R6": {
+     "ball": "R6",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_R7": {
+     "ball": "R7",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T3": {
+     "ball": "T3",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T5": {
+     "ball": "T5",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T6": {
+     "ball": "T6",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T7": {
+     "ball": "T7",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T8": {
+     "ball": "T8",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "1.8"
+    },
+    "X_T9": {
+     "ball": "T9",
+     "direction": "input",
+     "table_dir": "hidden",
+     "vccio": "3.3"
+    }
+   },
+   "quartus_pins": [
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R3",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R5",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R6",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_R7",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T3",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T5",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T6",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T7",
+    "set_instance_assignment -name IO_STANDARD \"1.8 V\" -to X_T8",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to BCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_RXIF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_SCIF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DFR_WFM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPCS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to DSPR",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_CLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_STB",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FP_TXD",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to FRM",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to MCLK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CK_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_CS_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DI",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to RBT_DO_IF",
+    "set_instance_assignment -name IO_STANDARD \"3.3-V LVCMOS\" -to X_T9",
+    "set_location_assignment PIN_A10 -to RBT_CK",
+    "set_location_assignment PIN_A11 -to RBT_DI",
+    "set_location_assignment PIN_A2 -to MCLK",
+    "set_location_assignment PIN_A3 -to FRM",
+    "set_location_assignment PIN_A4 -to DSPCS",
+    "set_location_assignment PIN_A5 -to DSPCK",
+    "set_location_assignment PIN_B10 -to RBT_CS",
+    "set_location_assignment PIN_B3 -to BCLK",
+    "set_location_assignment PIN_B4 -to RBT_CK_IF",
+    "set_location_assignment PIN_B5 -to DSPR",
+    "set_location_assignment PIN_B7 -to RBT_CS_IF",
+    "set_location_assignment PIN_C2 -to DFR_WFM",
+    "set_location_assignment PIN_D1 -to DFR_RXIF",
+    "set_location_assignment PIN_D9 -to RBT_DO_IF",
+    "set_location_assignment PIN_G2 -to DFR_SCIF",
+    "set_location_assignment PIN_K15 -to FP_STB",
+    "set_location_assignment PIN_K16 -to FP_CLK",
+    "set_location_assignment PIN_L16 -to FP_TXD",
+    "set_location_assignment PIN_R3 -to X_R3",
+    "set_location_assignment PIN_R5 -to X_R5",
+    "set_location_assignment PIN_R6 -to X_R6",
+    "set_location_assignment PIN_R7 -to X_R7",
+    "set_location_assignment PIN_T3 -to X_T3",
+    "set_location_assignment PIN_T5 -to X_T5",
+    "set_location_assignment PIN_T6 -to X_T6",
+    "set_location_assignment PIN_T7 -to X_T7",
+    "set_location_assignment PIN_T8 -to X_T8",
+    "set_location_assignment PIN_T9 -to X_T9"
+   ],
+   "sdc_sha256": "a637a65205c0223217ba3cb6ac8f84620db15d63e9fffdd115b6bf4ca9d9fba9",
+   "tristates": [
+    "assign RBT_CK_IF = on ? RBT_CK : 1'bz;",
+    "assign RBT_CS_IF = on ? RBT_CS : 1'bz;",
+    "assign RBT_DO_IF = on ? RBT_DI : 1'bz;"
+   ]
+  }
+ },
+ "device": "10CL025ZU256I8G",
+ "pin_table": {
+  "A1": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO8",
+   "pin": "VCCIO8",
+   "vccio": ""
+  },
+  "A10": {
+   "bank": "7",
+   "dir": "in",
+   "net": "RBT_CK",
+   "pin": "DIFFIO_T16n",
+   "vccio": "3.3"
+  },
+  "A11": {
+   "bank": "7",
+   "dir": "in",
+   "net": "RBT_DI",
+   "pin": "DIFFIO_T20n",
+   "vccio": "3.3"
+  },
+  "A12": {
+   "bank": "7",
+   "dir": "in?",
+   "net": "RBT_CK_DV",
+   "pin": "DIFFIO_T21n",
+   "vccio": "3.3"
+  },
+  "A13": {
+   "bank": "7",
+   "dir": "out?",
+   "net": "RBT_DI_DV",
+   "pin": "DIFFIO_T22n",
+   "vccio": "3.3"
+  },
+  "A14": {
+   "bank": "7",
+   "dir": "nc",
+   "net": "",
+   "pin": "PLL2_CLKOUTn",
+   "vccio": "3.3"
+  },
+  "A15": {
+   "bank": "7",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_T19n",
+   "vccio": "3.3"
+  },
+  "A16": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO7",
+   "pin": "VCCIO7",
+   "vccio": ""
+  },
+  "A2": {
+   "bank": "8",
+   "dir": "out",
+   "net": "MCLK",
+   "pin": "DIFFIO_T2n",
+   "vccio": "3.3?"
+  },
+  "A3": {
+   "bank": "8",
+   "dir": "out",
+   "net": "FRM",
+   "pin": "DIFFIO_T2p",
+   "vccio": "3.3?"
+  },
+  "A4": {
+   "bank": "8",
+   "dir": "in",
+   "net": "DSPCS",
+   "pin": "DIFFIO_T3n",
+   "vccio": "3.3?"
+  },
+  "A5": {
+   "bank": "8",
+   "dir": "in",
+   "net": "DSPCK",
+   "pin": "DIFFIO_T5n/DATA7",
+   "vccio": "3.3?"
+  },
+  "A6": {
+   "bank": "8",
+   "dir": "out",
+   "net": "DCCLK1_N",
+   "pin": "DIFFIO_T7n",
+   "vccio": "3.3?"
+  },
+  "A7": {
+   "bank": "8",
+   "dir": "in",
+   "net": "PSVS",
+   "pin": "DIFFIO_T9n",
+   "vccio": "3.3?"
+  },
+  "A8": {
+   "bank": "8",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFCLK_4n",
+   "vccio": "3.3?"
+  },
+  "A9": {
+   "bank": "7",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFCLK_5n",
+   "vccio": "3.3"
+  },
+  "B1": {
+   "bank": "1",
+   "dir": "nc",
+   "net": "",
+   "pin": "IO",
+   "vccio": "3.3?"
+  },
+  "B10": {
+   "bank": "7",
+   "dir": "in",
+   "net": "RBT_CS",
+   "pin": "DIFFIO_T16p",
+   "vccio": "3.3"
+  },
+  "B11": {
+   "bank": "7",
+   "dir": "in",
+   "net": "RBT_DO",
+   "pin": "DIFFIO_T20p",
+   "vccio": "3.3"
+  },
+  "B12": {
+   "bank": "7",
+   "dir": "out?",
+   "net": "RBT_CS_DV",
+   "pin": "DIFFIO_T21p",
+   "vccio": "3.3"
+  },
+  "B13": {
+   "bank": "7",
+   "dir": "in?",
+   "net": "RBT_DO_DV",
+   "pin": "DIFFIO_T22p",
+   "vccio": "3.3"
+  },
+  "B14": {
+   "bank": "7",
+   "dir": "nc",
+   "net": "",
+   "pin": "PLL2_CLKOUTp",
+   "vccio": "3.3"
+  },
+  "B15": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "B16": {
+   "bank": "6",
+   "dir": "nc",
+   "net": "",
+   "pin": "IO",
+   "vccio": "3.3"
+  },
+  "B2": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "B3": {
+   "bank": "8",
+   "dir": "out",
+   "net": "BCLK",
+   "pin": "IO",
+   "vccio": "3.3?"
+  },
+  "B4": {
+   "bank": "8",
+   "dir": "bidir",
+   "net": "RBT_CK_IF",
+   "pin": "DIFFIO_T3p",
+   "vccio": "3.3?"
+  },
+  "B5": {
+   "bank": "8",
+   "dir": "in",
+   "net": "DSPR",
+   "pin": "DIFFIO_T5p",
+   "vccio": "3.3?"
+  },
+  "B6": {
+   "bank": "8",
+   "dir": "out",
+   "net": "DCCLK1_P",
+   "pin": "DIFFIO_T7p",
+   "vccio": "3.3?"
+  },
+  "B7": {
+   "bank": "8",
+   "dir": "bidir",
+   "net": "RBT_CS_IF",
+   "pin": "DIFFIO_T9p/DATA4",
+   "vccio": "3.3?"
+  },
+  "B8": {
+   "bank": "8",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFCLK_4p",
+   "vccio": "3.3?"
+  },
+  "B9": {
+   "bank": "7",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFCLK_5p",
+   "vccio": "3.3"
+  },
+  "C1": {
+   "bank": "1",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_L3n/DATA1/ASDO",
+   "vccio": "3.3?"
+  },
+  "C10": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO7",
+   "pin": "VCCIO7",
+   "vccio": ""
+  },
+  "C11": {
+   "bank": "7",
+   "dir": "nc",
+   "net": "",
+   "pin": "VREFB7N0",
+   "vccio": "3.3"
+  },
+  "C12": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "C13": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO7",
+   "pin": "VCCIO7",
+   "vccio": ""
+  },
+  "C14": {
+   "bank": "7",
+   "dir": "in",
+   "net": "SCS_ADC",
+   "pin": "DIFFIO_T24n",
+   "vccio": "3.3"
+  },
+  "C15": {
+   "bank": "6",
+   "dir": "out",
+   "net": "AMS",
+   "pin": "DIFFIO_R1p",
+   "vccio": "3.3"
+  },
+  "C16": {
+   "bank": "6",
+   "dir": "out",
+   "net": "HF_FILS",
+   "pin": "DIFFIO_R1n",
+   "vccio": "3.3"
+  },
+  "C2": {
+   "bank": "1",
+   "dir": "out",
+   "net": "DFR_WFM",
+   "pin": "DIFFIO_L3p",
+   "vccio": "3.3?"
+  },
+  "C3": {
+   "bank": "8",
+   "dir": "nc",
+   "net": "",
+   "pin": "PLL3_CLKOUTn",
+   "vccio": "3.3?"
+  },
+  "C4": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO8",
+   "pin": "VCCIO8",
+   "vccio": ""
+  },
+  "C5": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "C6": {
+   "bank": "8",
+   "dir": "nc",
+   "net": "",
+   "pin": "VREFB8N0",
+   "vccio": "3.3?"
+  },
+  "C7": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO8",
+   "pin": "VCCIO8",
+   "vccio": ""
+  },
+  "C8": {
+   "bank": "8",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_T11p",
+   "vccio": "3.3?"
+  },
+  "C9": {
+   "bank": "7",
+   "dir": "out",
+   "net": "RBT_DI_IF",
+   "pin": "DIFFIO_T15n",
+   "vccio": "3.3"
+  },
+  "D1": {
+   "bank": "1",
+   "dir": "out",
+   "net": "DFR_RXIF",
+   "pin": "DIFFIO_L4n",
+   "vccio": "3.3?"
+  },
+  "D10": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "D11": {
+   "bank": "7",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_T23n",
+   "vccio": "3.3"
+  },
+  "D12": {
+   "bank": "7",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_T23p",
+   "vccio": "3.3"
+  },
+  "D13": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCD_PLL2",
+   "pin": "VCCD_PLL2",
+   "vccio": ""
+  },
+  "D14": {
+   "bank": "7",
+   "dir": "in",
+   "net": "HSK0",
+   "pin": "DIFFIO_T24p",
+   "vccio": "3.3"
+  },
+  "D15": {
+   "bank": "6",
+   "dir": "nc",
+   "net": "",
+   "pin": "IO",
+   "vccio": "3.3"
+  },
+  "D16": {
+   "bank": "6",
+   "dir": "nc",
+   "net": "",
+   "pin": "IO",
+   "vccio": "3.3"
+  },
+  "D2": {
+   "bank": "1",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_L4p/FLASH_nCE/Ncso",
+   "vccio": "3.3?"
+  },
+  "D3": {
+   "bank": "8",
+   "dir": "nc",
+   "net": "",
+   "pin": "PLL3_CLKOUTp",
+   "vccio": "3.3?"
+  },
+  "D4": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCD_PLL3",
+   "pin": "VCCD_PLL3",
+   "vccio": ""
+  },
+  "D5": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "D6": {
+   "bank": "8",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_T4n",
+   "vccio": "3.3?"
+  },
+  "D7": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "D8": {
+   "bank": "8",
+   "dir": "nc",
+   "net": "",
+   "pin": "IO",
+   "vccio": "3.3?"
+  },
+  "D9": {
+   "bank": "7",
+   "dir": "bidir",
+   "net": "RBT_DO_IF",
+   "pin": "DIFFIO_T15p",
+   "vccio": "3.3"
+  },
+  "E1": {
+   "bank": "1",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFCLK_0n",
+   "vccio": "3.3?"
+  },
+  "E10": {
+   "bank": "7",
+   "dir": "nc",
+   "net": "",
+   "pin": "RDN4",
+   "vccio": "3.3"
+  },
+  "E11": {
+   "bank": "7",
+   "dir": "nc",
+   "net": "",
+   "pin": "RUP4",
+   "vccio": "3.3"
+  },
+  "E12": {
+   "bank": "",
+   "dir": "power",
+   "net": "GNDA2",
+   "pin": "GNDA2",
+   "vccio": ""
+  },
+  "E13": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "E14": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO6",
+   "pin": "VCCIO6",
+   "vccio": ""
+  },
+  "E15": {
+   "bank": "6",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFCLK_2p",
+   "vccio": "3.3"
+  },
+  "E16": {
+   "bank": "6",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFCLK_2n",
+   "vccio": "3.3"
+  },
+  "E2": {
+   "bank": "1",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFCLK_0p",
+   "vccio": "3.3?"
+  },
+  "E3": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO1",
+   "pin": "VCCIO1",
+   "vccio": ""
+  },
+  "E4": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "E5": {
+   "bank": "",
+   "dir": "power",
+   "net": "GNDA3",
+   "pin": "GNDA3",
+   "vccio": ""
+  },
+  "E6": {
+   "bank": "8",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_T6p/DATA6",
+   "vccio": "3.3?"
+  },
+  "E7": {
+   "bank": "8",
+   "dir": "nc",
+   "net": "",
+   "pin": "DATA5",
+   "vccio": "3.3?"
+  },
+  "E8": {
+   "bank": "8",
+   "dir": "out",
+   "net": "DCCLK2_N",
+   "pin": "DIFFIO_T10n/DATA2",
+   "vccio": "3.3?"
+  },
+  "E9": {
+   "bank": "7",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_T13p",
+   "vccio": "3.3"
+  },
+  "F1": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "F10": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "F11": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "F12": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCA2",
+   "pin": "VCCA2",
+   "vccio": ""
+  },
+  "F13": {
+   "bank": "6",
+   "dir": "nc",
+   "net": "",
+   "pin": "IO",
+   "vccio": "3.3"
+  },
+  "F14": {
+   "bank": "6",
+   "dir": "nc",
+   "net": "",
+   "pin": "VREFB6N0",
+   "vccio": "3.3"
+  },
+  "F15": {
+   "bank": "6",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_R4p/CLKUSR",
+   "vccio": "3.3"
+  },
+  "F16": {
+   "bank": "6",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_R4n/nCEO",
+   "vccio": "3.3"
+  },
+  "F2": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "F3": {
+   "bank": "1",
+   "dir": "nc",
+   "net": "",
+   "pin": "VREFB1N0",
+   "vccio": "3.3?"
+  },
+  "F4": {
+   "bank": "1",
+   "dir": "out",
+   "net": "RBT_ST",
+   "pin": "nSTATUS",
+   "vccio": "3.3?"
+  },
+  "F5": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCA3",
+   "pin": "VCCA3",
+   "vccio": ""
+  },
+  "F6": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "F7": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "F8": {
+   "bank": "8",
+   "dir": "out",
+   "net": "DCCLK2_P",
+   "pin": "DIFFIO_T10p/DATA3",
+   "vccio": "3.3?"
+  },
+  "F9": {
+   "bank": "7",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_T17p",
+   "vccio": "3.3"
+  },
+  "G1": {
+   "bank": "1",
+   "dir": "in",
+   "net": "DFX_TXIF",
+   "pin": "DIFFIO_L6n",
+   "vccio": "3.3?"
+  },
+  "G10": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "G11": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "G12": {
+   "bank": "6",
+   "dir": "in",
+   "net": "1R8V",
+   "pin": "MSEL2",
+   "vccio": "3.3"
+  },
+  "G13": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "G14": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO6",
+   "pin": "VCCIO6",
+   "vccio": ""
+  },
+  "G15": {
+   "bank": "6",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_R5p/CRC_ERROR",
+   "vccio": "3.3"
+  },
+  "G16": {
+   "bank": "6",
+   "dir": "out",
+   "net": "NASBS",
+   "pin": "DIFFIO_R5n/INIT_DONE",
+   "vccio": "3.3"
+  },
+  "G2": {
+   "bank": "1",
+   "dir": "out",
+   "net": "DFR_SCIF",
+   "pin": "DIFFIO_L6p",
+   "vccio": "3.3?"
+  },
+  "G3": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO1",
+   "pin": "VCCIO1",
+   "vccio": ""
+  },
+  "G4": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "G5": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "G6": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "G7": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "G8": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "G9": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "H1": {
+   "bank": "1",
+   "dir": "in",
+   "net": "RBT_CK",
+   "pin": "DCLK",
+   "vccio": "3.3?"
+  },
+  "H10": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "H11": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "H12": {
+   "bank": "6",
+   "dir": "in",
+   "net": "GND",
+   "pin": "MSEL1",
+   "vccio": "3.3"
+  },
+  "H13": {
+   "bank": "6",
+   "dir": "in",
+   "net": "GND",
+   "pin": "MSEL0",
+   "vccio": "3.3"
+  },
+  "H14": {
+   "bank": "6",
+   "dir": "out",
+   "net": "RBT_BT",
+   "pin": "CONF_DONE",
+   "vccio": "3.3"
+  },
+  "H15": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "H16": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "H2": {
+   "bank": "1",
+   "dir": "in",
+   "net": "RBT_DI",
+   "pin": "DATA0",
+   "vccio": "3.3?"
+  },
+  "H3": {
+   "bank": "1",
+   "dir": "in",
+   "net": "FPTCK",
+   "pin": "TCK",
+   "vccio": "3.3?"
+  },
+  "H4": {
+   "bank": "1",
+   "dir": "in",
+   "net": "FPTDI",
+   "pin": "TDI",
+   "vccio": "3.3?"
+  },
+  "H5": {
+   "bank": "1",
+   "dir": "in",
+   "net": "RBT_CFG",
+   "pin": "nCONFIG",
+   "vccio": "3.3?"
+  },
+  "H6": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "H7": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "H8": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "H9": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "J1": {
+   "bank": "2",
+   "dir": "hidden",
+   "net": "?",
+   "pin": "DIFFIO_L7n",
+   "vccio": "1.8"
+  },
+  "J10": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "J11": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "J12": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "J13": {
+   "bank": "5",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_R7n",
+   "vccio": "3.3"
+  },
+  "J14": {
+   "bank": "5",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_R8n",
+   "vccio": "3.3"
+  },
+  "J15": {
+   "bank": "5",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_R9p/DEV_CLRn",
+   "vccio": "3.3"
+  },
+  "J16": {
+   "bank": "5",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_R9n/DEV_OE",
+   "vccio": "3.3"
+  },
+  "J2": {
+   "bank": "2",
+   "dir": "hidden",
+   "net": "?",
+   "pin": "DIFFIO_L7p",
+   "vccio": "1.8"
+  },
+  "J3": {
+   "bank": "1",
+   "dir": "in",
+   "net": "GND",
+   "pin": "nCE",
+   "vccio": "3.3?"
+  },
+  "J4": {
+   "bank": "1",
+   "dir": "out",
+   "net": "FPTDO",
+   "pin": "TDO",
+   "vccio": "3.3?"
+  },
+  "J5": {
+   "bank": "1",
+   "dir": "in",
+   "net": "FPTMS",
+   "pin": "TMS",
+   "vccio": "3.3?"
+  },
+  "J6": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "J7": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "J8": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "J9": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "K1": {
+   "bank": "2",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_L10n",
+   "vccio": "1.8"
+  },
+  "K10": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "K11": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "K12": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "K13": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "K14": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO5",
+   "pin": "VCCIO5",
+   "vccio": ""
+  },
+  "K15": {
+   "bank": "5",
+   "dir": "in",
+   "net": "FP_STB",
+   "pin": "DIFFIO_R10p",
+   "vccio": "3.3"
+  },
+  "K16": {
+   "bank": "5",
+   "dir": "in",
+   "net": "FP_CLK",
+   "pin": "DIFFIO_R10n",
+   "vccio": "3.3"
+  },
+  "K2": {
+   "bank": "2",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_L10p",
+   "vccio": "1.8"
+  },
+  "K3": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO2",
+   "pin": "VCCIO2",
+   "vccio": ""
+  },
+  "K4": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "K5": {
+   "bank": "2",
+   "dir": "nc",
+   "net": "",
+   "pin": "RUP1",
+   "vccio": "1.8"
+  },
+  "K6": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "K7": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "K8": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "K9": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "L1": {
+   "bank": "2",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_L11n",
+   "vccio": "1.8"
+  },
+  "L10": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "L11": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "L12": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCA4",
+   "pin": "VCCA4",
+   "vccio": ""
+  },
+  "L13": {
+   "bank": "5",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_R12p",
+   "vccio": "3.3"
+  },
+  "L14": {
+   "bank": "5",
+   "dir": "nc",
+   "net": "",
+   "pin": "VREFB5N0",
+   "vccio": "3.3"
+  },
+  "L15": {
+   "bank": "5",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_R11p",
+   "vccio": "3.3"
+  },
+  "L16": {
+   "bank": "5",
+   "dir": "in",
+   "net": "FP_TXD",
+   "pin": "DIFFIO_R11n",
+   "vccio": "3.3"
+  },
+  "L2": {
+   "bank": "2",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_L11p",
+   "vccio": "1.8"
+  },
+  "L3": {
+   "bank": "2",
+   "dir": "nc",
+   "net": "",
+   "pin": "VREFB2N0",
+   "vccio": "1.8"
+  },
+  "L4": {
+   "bank": "2",
+   "dir": "nc",
+   "net": "",
+   "pin": "RDN1",
+   "vccio": "1.8"
+  },
+  "L5": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCA1",
+   "pin": "VCCA1",
+   "vccio": ""
+  },
+  "L6": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "L7": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "IO",
+   "vccio": "1.8"
+  },
+  "L8": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_B9n",
+   "vccio": "1.8"
+  },
+  "L9": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "M1": {
+   "bank": "2",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFCLK_1n",
+   "vccio": "1.8"
+  },
+  "M10": {
+   "bank": "4",
+   "dir": "nc",
+   "net": "",
+   "pin": "RUP2",
+   "vccio": "3.3"
+  },
+  "M11": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "M12": {
+   "bank": "",
+   "dir": "power",
+   "net": "GNDA4",
+   "pin": "GNDA4",
+   "vccio": ""
+  },
+  "M13": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "M14": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO5",
+   "pin": "VCCIO5",
+   "vccio": ""
+  },
+  "M15": {
+   "bank": "5",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFCLK_3p",
+   "vccio": "3.3"
+  },
+  "M16": {
+   "bank": "5",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFCLK_3n",
+   "vccio": "3.3"
+  },
+  "M2": {
+   "bank": "2",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFCLK_1p",
+   "vccio": "1.8"
+  },
+  "M3": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO2",
+   "pin": "VCCIO2",
+   "vccio": ""
+  },
+  "M4": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "M5": {
+   "bank": "",
+   "dir": "power",
+   "net": "GNDA1",
+   "pin": "GNDA1",
+   "vccio": ""
+  },
+  "M6": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "IO",
+   "vccio": "1.8"
+  },
+  "M7": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_B5p",
+   "vccio": "1.8"
+  },
+  "M8": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_B10n",
+   "vccio": "1.8"
+  },
+  "M9": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCINT",
+   "pin": "VCCINT",
+   "vccio": ""
+  },
+  "N1": {
+   "bank": "2",
+   "dir": "bidir",
+   "net": "?",
+   "pin": "DIFFIO_L13n",
+   "vccio": "1.8"
+  },
+  "N10": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "N11": {
+   "bank": "4",
+   "dir": "nc",
+   "net": "",
+   "pin": "RDN2",
+   "vccio": "3.3"
+  },
+  "N12": {
+   "bank": "4",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_B24p",
+   "vccio": "3.3"
+  },
+  "N13": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCD_PLL4",
+   "pin": "VCCD_PLL4",
+   "vccio": ""
+  },
+  "N14": {
+   "bank": "5",
+   "dir": "nc",
+   "net": "",
+   "pin": "RUP3",
+   "vccio": "3.3"
+  },
+  "N15": {
+   "bank": "5",
+   "dir": "out",
+   "net": "?",
+   "pin": "DIFFIO_R13p",
+   "vccio": "3.3"
+  },
+  "N16": {
+   "bank": "5",
+   "dir": "out",
+   "net": "?",
+   "pin": "DIFFIO_R13n",
+   "vccio": "3.3"
+  },
+  "N2": {
+   "bank": "2",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_L13p",
+   "vccio": "1.8"
+  },
+  "N3": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_B1p",
+   "vccio": "1.8"
+  },
+  "N4": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCD_PLL1",
+   "pin": "VCCD_PLL1",
+   "vccio": ""
+  },
+  "N5": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_B4p",
+   "vccio": "1.8"
+  },
+  "N6": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_B4n",
+   "vccio": "1.8"
+  },
+  "N7": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "N8": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_B11p",
+   "vccio": "1.8"
+  },
+  "N9": {
+   "bank": "4",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_B14n",
+   "vccio": "3.3"
+  },
+  "P1": {
+   "bank": "2",
+   "dir": "out",
+   "net": "?",
+   "pin": "DIFFIO_L15n",
+   "vccio": "1.8"
+  },
+  "P10": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO4",
+   "pin": "VCCIO4",
+   "vccio": ""
+  },
+  "P11": {
+   "bank": "4",
+   "dir": "nc",
+   "net": "",
+   "pin": "VREFB4N0",
+   "vccio": "3.3"
+  },
+  "P12": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "P13": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO4",
+   "pin": "VCCIO4",
+   "vccio": ""
+  },
+  "P14": {
+   "bank": "4",
+   "dir": "nc",
+   "net": "",
+   "pin": "PLL4_CLKOUTp",
+   "vccio": "3.3"
+  },
+  "P15": {
+   "bank": "5",
+   "dir": "nc",
+   "net": "",
+   "pin": "RDN3",
+   "vccio": "3.3"
+  },
+  "P16": {
+   "bank": "5",
+   "dir": "out",
+   "net": "?",
+   "pin": "DIFFIO_R15n",
+   "vccio": "3.3"
+  },
+  "P2": {
+   "bank": "2",
+   "dir": "out",
+   "net": "?",
+   "pin": "DIFFIO_L15p",
+   "vccio": "1.8"
+  },
+  "P3": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_B1n",
+   "vccio": "1.8"
+  },
+  "P4": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO3",
+   "pin": "VCCIO3",
+   "vccio": ""
+  },
+  "P5": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "P6": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "VREFB3N0",
+   "vccio": "1.8"
+  },
+  "P7": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO3",
+   "pin": "VCCIO3",
+   "vccio": ""
+  },
+  "P8": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_B12n",
+   "vccio": "1.8"
+  },
+  "P9": {
+   "bank": "4",
+   "dir": "nc",
+   "net": "",
+   "pin": "IO",
+   "vccio": "3.3"
+  },
+  "R1": {
+   "bank": "2",
+   "dir": "nc",
+   "net": "",
+   "pin": "IO",
+   "vccio": "1.8"
+  },
+  "R10": {
+   "bank": "4",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_B16p",
+   "vccio": "3.3"
+  },
+  "R11": {
+   "bank": "4",
+   "dir": "out",
+   "net": "?",
+   "pin": "DIFFIO_B17p",
+   "vccio": "3.3"
+  },
+  "R12": {
+   "bank": "4",
+   "dir": "out",
+   "net": "?",
+   "pin": "DIFFIO_B18p",
+   "vccio": "3.3"
+  },
+  "R13": {
+   "bank": "4",
+   "dir": "out",
+   "net": "?",
+   "pin": "DIFFIO_B20p",
+   "vccio": "3.3"
+  },
+  "R14": {
+   "bank": "4",
+   "dir": "nc",
+   "net": "",
+   "pin": "PLL4_CLKOUTn",
+   "vccio": "3.3"
+  },
+  "R15": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "R16": {
+   "bank": "5",
+   "dir": "out",
+   "net": "?",
+   "pin": "DIFFIO_R15p",
+   "vccio": "3.3"
+  },
+  "R2": {
+   "bank": "",
+   "dir": "power",
+   "net": "GND",
+   "pin": "GND",
+   "vccio": ""
+  },
+  "R3": {
+   "bank": "3",
+   "dir": "hidden",
+   "net": "?",
+   "pin": "DIFFIO_B2p",
+   "vccio": "1.8"
+  },
+  "R4": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "PLL1_CLKOUTp",
+   "vccio": "1.8"
+  },
+  "R5": {
+   "bank": "3",
+   "dir": "hidden",
+   "net": "?",
+   "pin": "DIFFIO_B6p",
+   "vccio": "1.8"
+  },
+  "R6": {
+   "bank": "3",
+   "dir": "hidden",
+   "net": "?",
+   "pin": "DIFFIO_B7p",
+   "vccio": "1.8"
+  },
+  "R7": {
+   "bank": "3",
+   "dir": "hidden",
+   "net": "?",
+   "pin": "DIFFIO_B8p",
+   "vccio": "1.8"
+  },
+  "R8": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFCLK_6p",
+   "vccio": "1.8"
+  },
+  "R9": {
+   "bank": "4",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFCLK_7p",
+   "vccio": "3.3"
+  },
+  "T1": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO3",
+   "pin": "VCCIO3",
+   "vccio": ""
+  },
+  "T10": {
+   "bank": "4",
+   "dir": "nc",
+   "net": "",
+   "pin": "DIFFIO_B16n",
+   "vccio": "3.3"
+  },
+  "T11": {
+   "bank": "4",
+   "dir": "out",
+   "net": "?",
+   "pin": "DIFFIO_B17n",
+   "vccio": "3.3"
+  },
+  "T12": {
+   "bank": "4",
+   "dir": "out",
+   "net": "?",
+   "pin": "DIFFIO_B18n",
+   "vccio": "3.3"
+  },
+  "T13": {
+   "bank": "4",
+   "dir": "out",
+   "net": "?",
+   "pin": "DIFFIO_B20n",
+   "vccio": "3.3"
+  },
+  "T14": {
+   "bank": "4",
+   "dir": "out",
+   "net": "?",
+   "pin": "DIFFIO_B23p",
+   "vccio": "3.3"
+  },
+  "T15": {
+   "bank": "4",
+   "dir": "out",
+   "net": "?",
+   "pin": "DIFFIO_B23n",
+   "vccio": "3.3"
+  },
+  "T16": {
+   "bank": "",
+   "dir": "power",
+   "net": "VCCIO4",
+   "pin": "VCCIO4",
+   "vccio": ""
+  },
+  "T2": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "IO",
+   "vccio": "1.8"
+  },
+  "T3": {
+   "bank": "3",
+   "dir": "hidden",
+   "net": "?",
+   "pin": "DIFFIO_B2n",
+   "vccio": "1.8"
+  },
+  "T4": {
+   "bank": "3",
+   "dir": "nc",
+   "net": "",
+   "pin": "PLL1_CLKOUTn",
+   "vccio": "1.8"
+  },
+  "T5": {
+   "bank": "3",
+   "dir": "hidden",
+   "net": "?",
+   "pin": "DIFFIO_B6n",
+   "vccio": "1.8"
+  },
+  "T6": {
+   "bank": "3",
+   "dir": "hidden",
+   "net": "?",
+   "pin": "DIFFIO_B7n",
+   "vccio": "1.8"
+  },
+  "T7": {
+   "bank": "3",
+   "dir": "hidden",
+   "net": "?",
+   "pin": "DIFFIO_B8n",
+   "vccio": "1.8"
+  },
+  "T8": {
+   "bank": "3",
+   "dir": "hidden",
+   "net": "?",
+   "pin": "DIFFCLK_6n",
+   "vccio": "1.8"
+  },
+  "T9": {
+   "bank": "4",
+   "dir": "hidden",
+   "net": "?",
+   "pin": "DIFFCLK_7n",
+   "vccio": "3.3"
+  }
+ },
+ "quartus_global": [
+  "set_global_assignment -name CYCLONEII_CONFIGURATION_SCHEME \"PASSIVE SERIAL\"",
+  "set_global_assignment -name CYCLONEII_RESERVE_NCEO_AFTER_CONFIGURATION \"USE AS REGULAR IO\"",
+  "set_global_assignment -name DEVICE 10CL025ZU256I8G",
+  "set_global_assignment -name ENABLE_INIT_DONE_OUTPUT OFF",
+  "set_global_assignment -name FAMILY \"Cyclone 10 LP\"",
+  "set_global_assignment -name RESERVE_ALL_UNUSED_PINS_WEAK_PULLUP \"AS INPUT TRI-STATED WITH WEAK PULL-UP\"",
+  "set_global_assignment -name RESERVE_DATA0_AFTER_CONFIGURATION \"AS INPUT TRI-STATED\"",
+  "set_global_assignment -name RESERVE_DATA1_AFTER_CONFIGURATION \"AS INPUT TRI-STATED\"",
+  "set_global_assignment -name RESERVE_DCLK_AFTER_CONFIGURATION \"USE AS REGULAR IO\"",
+  "set_global_assignment -name RESERVE_FLASH_NCE_AFTER_CONFIGURATION \"AS INPUT TRI-STATED\""
+ ]
+}

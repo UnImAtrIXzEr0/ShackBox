@@ -10,24 +10,34 @@
 
 #include <stdbool.h>
 #include "lvgl.h"
+#include "theme_set.h"
 
-/* colours, 0xRRGGBB */
-#define UI_BG0      0x06090E            /* screen, bottom of its gradient */
-#define UI_BG1      0x101620            /* screen, top */
-#define UI_PANEL    0x111721            /* panels */
-#define UI_PANEL_HI 0x1B2230            /* panels, top of their gradient */
-#define UI_KEY      0x161E2A            /* soft keys and tiles */
-#define UI_KEY_HI   0x222C3C
-#define UI_EDGE     0x2C3A4C            /* panel borders */
-#define UI_EDGE_DIM 0x1E2632            /* borders of things that are off */
-#define UI_FG       0xECF0F5            /* text */
-#define UI_DIM      0x788494            /* labels, secondary text */
-#define UI_FAINT    0x404A5A            /* off, unavailable */
-#define UI_CYAN     0x40CEEC            /* on, selected */
-#define UI_AMBER    0xFFB840            /* being adjusted; the Hz digits */
-#define UI_GREEN    0x60DC8C            /* band and mode; good */
-#define UI_RED      0xF45048            /* over S9, the tuning marker, TX */
-#define UI_VIOLET   0x9678FF            /* data segments, data spots */
+/* colours, 0xRRGGBB: the theme in use (theme_set.h, docs/THEMES.md),
+ * Classic's values in the comments. Not constants: a table of them is
+ * filled where it is used, not static. */
+#define UI_BG0      (ui_th[UIR_BG0])        /* 0x06090E screen, bottom of its gradient */
+#define UI_BG1      (ui_th[UIR_BG1])        /* 0x101620 screen, top */
+#define UI_PANEL    (ui_th[UIR_PANEL])      /* 0x111721 panels */
+#define UI_PANEL_HI (ui_th[UIR_PANEL_HI])   /* 0x1B2230 panels, top of their gradient */
+#define UI_KEY      (ui_th[UIR_KEY])        /* 0x161E2A soft keys and tiles */
+#define UI_KEY_HI   (ui_th[UIR_KEY_HI])     /* 0x222C3C */
+#define UI_EDGE     (ui_th[UIR_EDGE])       /* 0x2C3A4C panel borders */
+#define UI_EDGE_DIM (ui_th[UIR_EDGE_DIM])   /* 0x1E2632 borders of things that are off */
+#define UI_FG       (ui_th[UIR_FG])         /* 0xECF0F5 text */
+#define UI_DIM      (ui_th[UIR_DIM])        /* 0x788494 labels, secondary text */
+#define UI_FAINT    (ui_th[UIR_FAINT])      /* 0x404A5A off, unavailable */
+#define UI_CYAN     (ui_th[UIR_CYAN])       /* 0x40CEEC on, selected */
+#define UI_AMBER    (ui_th[UIR_AMBER])      /* 0xFFB840 being adjusted; the Hz digits */
+#define UI_GREEN    (ui_th[UIR_GREEN])      /* 0x60DC8C band and mode; good */
+#define UI_RED      (ui_th[UIR_RED])        /* 0xF45048 over S9, the tuning marker, TX */
+#define UI_VIOLET   (ui_th[UIR_VIOLET])     /* 0x9678FF data segments, data spots */
+#define UI_SELECT   (ui_th[UIR_SELECT])     /* 0x0E6A80 a list's row picked, a choice on */
+#define UI_UNSEL    (ui_th[UIR_UNSEL])      /* 0x1C2533 a choice not on */
+#define UI_PRESSED  (ui_th[UIR_PRESSED])    /* 0x34445C a key while touched */
+#define UI_POPUP    (ui_th[UIR_POPUP])      /* 0x121824 a popup's card */
+#define UI_POPUP_HI (ui_th[UIR_POPUP_HI])   /* 0x1E2838 ... the top of its gradient */
+#define UI_METER    (ui_th[UIR_METER])      /* 0x3C78DC the bar meters' segments */
+#define UI_METER_DARK (ui_th[UIR_METER_DARK])   /* 0x283240 ... their unlit part */
 
 /* fonts (src/ui/fonts, made by tools/mkfonts.sh from Montserrat) */
 /* The text fonts are not const: a translation's card font (lang_font.h)

@@ -22,6 +22,9 @@ struct usb_stats {
     uint8_t address;
     uint16_t timeouts;          /* control data stages the host did not finish */
     uint32_t civ_rx, civ_tx;    /* the CI-V port's bytes received, sent */
+    uint32_t audio_packets;     /* USB audio: packets with samples given to the PC */
+    uint32_t audio_bytes;       /* ... their bytes */
+    uint32_t audio_starts;      /* times the PC opened the stream */
 };
 
 void usb_init(void);
@@ -52,5 +55,16 @@ int usb_civ_read(uint8_t *buf, int max);
 /* @n bytes to the PC, all (n) or none (0): no room, or not set up. DTR and
  * RTS on it are only noted: they key nothing. */
 int usb_civ_write(const void *buf, int n);
+
+/* USB audio (docs/USB_AUDIO.md): the receive audio to the PC as a USB
+ * sound card's input, next to the console (and the CI-V port). Asked for
+ * (1) or not (0, the power-on state, and BOOT.BIN's) before usb_init(),
+ * like the CI-V port. While the PC streams, usb_poll() calls @pull each
+ * time the isochronous endpoint has room for a packet: it puts at most
+ * @max bytes in @pkt (16-bit samples) and returns how many, 0 for none;
+ * it must not wait. Only to the PC: nothing is ever taken from it. */
+void usb_audio_enable(int on, int (*pull)(uint8_t *pkt, int max));
+int usb_audio_on(void);                 /* 1: running with the audio function */
+int usb_audio_streaming(void);          /* 1: and the PC has the stream open */
 
 #endif

@@ -44,6 +44,7 @@ enum tx_guard_why {
     TXG_REGION,                         /* the radio's region (E or J) not known: tx_guard_hold */
     TXG_TX_OFF,                         /* SET > Function > Transmit is OFF: tx_guard_set_enabled */
     TXG_TEST_FPGA,                      /* on Open705's test FPGA, not allowed: tx_guard_test_fpga */
+    TXG_RX_ONLY,                        /* a receive-only mode chosen (DSB, ISB): tx_guard_set_rx_only */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -254,6 +255,23 @@ enum { TXG_FPGA_STOCK, TXG_FPGA_REFUSED, TXG_FPGA_ALLOWED };
 void tx_guard_test_fpga(int running);
 int tx_guard_test_fpga_allow(int yes);
 int tx_guard_test_fpga_state(void);     /* TXG_FPGA_* */
+
+/* Receive-only modes: DSB and ISB, chosen inside LSB and USB
+ * (drivers/ssb_rx.h, docs/DSB_ISB.md), transmit nothing until a later,
+ * bench-tested change. While one is chosen every keying in LSB and USB is
+ * refused, TXG_RX_ONLY, whoever keys (the PTTs, the console, FT8 and
+ * every automatic source), after Transmit OFF, the region hold and the
+ * test FPGA; the other modes as before. The radio task cuts a
+ * transmission in LSB or USB once it is set (radio.c tx_poll).
+ *   tx_guard_set_rx_only  ssb_rx.c only: 1 before DSB or ISB is chosen,
+ *                         0 after SSB is again. 0 at power-on and
+ *                         tx_guard_init (not saved: SSB at every start)
+ *   tx_guard_rx_only      it is set
+ *   tx_guard_rx_only_mode it refuses @mode (RADIO_*): set, LSB or USB
+ * Any task (a byte). */
+void tx_guard_set_rx_only(int on);
+int tx_guard_rx_only(void);
+int tx_guard_rx_only_mode(int mode);
 
 /* The transmit owner's heartbeat. The radio task beats at every poll
  * (radio.c tx_poll, about every 10 ms, and inside tx_on); the watchdog's

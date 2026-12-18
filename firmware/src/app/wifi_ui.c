@@ -334,7 +334,7 @@ void wifi_ui_update(void)
         STR_WLAN_OFF, STR_WLAN_STARTING, STR_WLAN_ON_NO_NETWORK_CHOSEN, STR_WLAN_JOINING,
         STR_WLAN_JOINED_WAITING_FOR_AN, STR_WLAN_CONNECTED, STR_WLAN_FAILED,
     };
-    static const uint32_t colours[] = {
+    const uint32_t colours[] = {       /* the theme's: not static */
         UI_FAINT, UI_AMBER, UI_DIM, UI_AMBER, UI_AMBER, UI_GREEN, UI_RED,
     };
     char t[64];

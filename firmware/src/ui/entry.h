@@ -21,10 +21,18 @@
 
 enum ui_entry_kind { UI_ENTRY_CALL, UI_ENTRY_DIGITS };
 
-#define UI_ENTRY_MAX 16                 /* the most characters there can be */
+#define UI_ENTRY_MAX 24                 /* the most characters there can be */
 
 /* @title over it, @initial in the field, at most @max characters */
 void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initial, int max,
                    void (*done)(const char *text));
+
+/* After ui_entry_open, for the popup just opened: @watch is called with
+ * the text now and after every key, until the popup closes. What it puts
+ * into @note (@size bytes) is shown in the title's place, in *@colour
+ * (a UI_* colour; the title's cyan if left 0); an empty @note shows the
+ * title again. (MENU > DIGITAL > CONTEST: a dupe said as the call is
+ * typed.) */
+void ui_entry_watch(void (*watch)(const char *text, char *note, int size, uint32_t *colour));
 
 #endif

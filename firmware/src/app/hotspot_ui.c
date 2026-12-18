@@ -168,7 +168,7 @@ static lv_obj_t *key(int row, lv_event_cb_t cb, intptr_t id, lv_obj_t **k)
     lv_obj_t *b = ui_box(p.root, KEY_X, KEY_Y0 + row * KEY_STEP, KEY_W, KEY_H), *l;
 
     ui_tile_style(b, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(b, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, (void *)id);
     l = ui_text(b, &ui_font_semi_14, UI_FG, "");
@@ -218,7 +218,7 @@ void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_label_set_text(key(3, on_edit, KBD_HOST, 0), tr(STR_HOTSPOT_HOST));
     k = ui_box(root, KEY_X, p.h - UI_POPUP_RETURN_H - 4, UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
     ui_tile_style(k, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, on_return, LV_EVENT_CLICKED, 0);
     ui_return_icon(k);

@@ -59,6 +59,7 @@
 #include "scout_ui.h"
 #include "fox_ui.h"
 #include "acars_ui.h"
+#include "contest_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
 #include "menu_ui.h"
@@ -75,9 +76,12 @@
 #include "replay.h"
 #include "civ.h"
 #include "civ_usb.h"
+#include "usb_audio.h"
 #include "remote_task.h"
 #define LOG_TAG "menu"
 #include "log.h"
+#include "dsp.h"
+#include "ssb_rx.h"
 #include "lang.h"
 
 #define TOP      23                     /* under the status bar */
@@ -314,7 +318,7 @@ static const struct tile_def menu_tiles[2][10] = {
 
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
-       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_N };
+       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
     [F_BEEP] = STR_MENU_BEEP_LEVEL,            /* no beep sound is made */
@@ -326,7 +330,8 @@ static const uint16_t func_not_yet[] = {
  * the clock is now (the GPS's time: no clock chip of its own; timeset.h) */
 enum { T_MODE, T_OFFSET, T_ZONE, T_LOCAL, T_DATE, T_UTC, T_SYNC, T_NTP, T_N };
 
-/* the QUICK MENU's items */
+/* the QUICK MENU's items: in the digital voice modes these; in LSB and
+ * USB ssb_rx.h's rows, SSB RX (SSB, DSB, ISB) and ISB Listen */
 enum { Q_HISTORY, Q_CALL, Q_N };
 
 /* ------------------------------------------------------------ the pages */
@@ -663,6 +668,13 @@ static void build_acars(void)
     acars_ui_build(pg.root, BAR_H, go_back);  /* back to the DIGITAL list */
 }
 
+/* MENU > DIGITAL > CONTEST: Field Day and contest logging (never keys) */
+static void build_contest(void)
+{
+    pg.root = frame(0, tr(STR_MENU_CONTEST));
+    contest_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
+}
+
 static void build_sat(void)
 {
     pg.root = frame(0, tr(STR_MENU_SAT));
@@ -894,6 +906,50 @@ static const char *quick_name(int i)
     return i == Q_HISTORY ? tr(STR_MENU_RX_HISTORY) : tr(STR_MENU_CALL_DISPLAY);
 }
 
+/* the QUICK MENU in LSB and USB: DSB and ISB (ssb_rx.h, docs/DSB_ISB.md) */
+static int quick_ssb(void)
+{
+    return radio.rx && (radio.mode == RADIO_LSB || radio.mode == RADIO_USB);
+}
+
+/* its row @i: the name, the value into @t; 1 when greyed (stock's DSP
+ * program; ISB Listen outside ISB) */
+static int quick_ssb_row(int i, const char **name, char *t, int size)
+{
+    static const char *const how[SSBRX_N] = { "SSB", "DSB", "ISB" };
+    int l = ssb_rx_listen();
+
+    if (i == SSBRX_ROW_RX) {
+        *name = tr(STR_MENU_SSB_RX);
+        lv_snprintf(t, size, "%s", how[ssb_rx_how()]);
+        return !dsp_from_sd;
+    }
+    *name = tr(STR_MENU_ISB_LISTEN);
+    lv_snprintf(t, size, "%s", l == SSBRX_UPPER ? "USB" : l == SSBRX_LOWER ? "LSB" : tr(STR_MENU_ISB_BOTH));
+    return !dsp_from_sd || ssb_rx_how() != SSBRX_ISB;
+}
+
+/* a row touched: the next value; the words sent again (radio_poll) */
+static void quick_ssb_open(int i)
+{
+    if (!quick_ssb()) {
+        menu_ui_note(tr(STR_MENU_SSB_RX_ONLY_SSB));
+        return;
+    }
+    if (!dsp_from_sd) {
+        menu_ui_note(tr(STR_MENU_SSB_RX_NEEDS_DSP));
+        return;
+    }
+    if (ssb_rx_touch(i, dsp_from_sd)) {
+        menu_ui_note(tr(STR_MENU_SSB_RX_NOT_KEYED));
+        return;
+    }
+    radio_want_passband = 1;            /* radio_poll(): the filter's words, with DSB's or ISB's */
+    LOGI("SSB RX %d, ISB listen %d (QUICK)", ssb_rx_how(), ssb_rx_listen());
+    if (i == SSBRX_ROW_RX && ssb_rx_how() != SSBRX_SSB)
+        menu_ui_note(tr(STR_MENU_SSB_RX_RX_ONLY));
+}
+
 /* SET > Function > FPGA (fpga_choice.h): what runs now */
 static int fpga_running(void)
 {
@@ -1000,6 +1056,10 @@ static int func_row(int i, const char **name, char *t, int size)
     case F_CIV_ADDR:                    /* the address it answers to (civ.h) */
         *name = tr(STR_MENU_CI_V_ADDRESS);
         lv_snprintf(t, size, "%02Xh", civ_addr_of(s.civ_addr));
+        return 0;
+    case F_USB_AUDIO:                   /* the receive audio to the PC (usb_audio.h) */
+        *name = tr(STR_MENU_USB_AUDIO);
+        lv_snprintf(t, size, "%s", usb_audio_on_of(s.usb_audio) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
         *name = tr(STR_MENU_FPGA);
@@ -1142,6 +1202,12 @@ static void func_open(int i)
         settings_set(&s);
         civ_usb_addr(s.civ_addr);
         LOGI("CI-V Address %02Xh (SET > Function)", s.civ_addr);
+        break;
+    case F_USB_AUDIO:                   /* the value; the remote task attaches USB again */
+        s.usb_audio = usb_audio_on_of(s.usb_audio) ? 0 : USB_AUDIO_ON;
+        settings_set(&s);
+        usb_audio_ask(s.usb_audio == USB_AUDIO_ON);
+        LOGI("USB Audio %s (SET > Function)", s.usb_audio == USB_AUDIO_ON ? "ON" : "OFF");
         break;
     case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
         int restart, to = fpga_choice_toggle(&s.fpga_choice);
@@ -1356,6 +1422,10 @@ static void list_open(int i)
         menu_ui_note(t);
         return;
     }
+    if (!pg.dv) {                       /* LSB, USB */
+        quick_ssb_open(i);
+        return;
+    }
     if (i == Q_HISTORY) {
         close_all();
         call_ui_history_open();
@@ -1402,7 +1472,7 @@ static void build_list(enum page p)
     pg.root = frame(x, p == P_QUICK ? tr(STR_MENU_QUICK_MENU) : p == P_TIME ? tr(STR_MENU_TIME_SET)
                        : p == P_FUNC ? tr(STR_MENU_FUNCTION) : p == P_DIGI ? tr(STR_MENU_DIGITAL)
                        : p == P_DVM ? tr(STR_MENU_DV_MODES) : p == P_MYST ? tr(STR_MENU_DV_MY_STATION) : tr(STR_MENU_SET));
-    pg.n = p == P_QUICK ? (pg.dv ? Q_N : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
+    pg.n = p == P_QUICK ? (pg.dv ? Q_N : quick_ssb() ? SSBRX_ROWS : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
            : p == P_DIGI ? MENU_DIGI_N : p == P_DVM ? DVMODE_N : p == P_MYST ? MY_N : MENU_SET_N;
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b = ui_box(pg.root, 0, BAR_H + r * rh, w, rh);
@@ -1410,7 +1480,7 @@ static void build_list(enum page p)
         lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
         lv_obj_set_style_border_width(b, 1, 0);
         lv_obj_set_style_border_color(b, ui_c(UI_EDGE), 0);
-        lv_obj_set_style_bg_color(b, ui_c(0x0E6A80), 0);
+        lv_obj_set_style_bg_color(b, ui_c(UI_SELECT), 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
         pg.row[r] = b;
@@ -1507,6 +1577,9 @@ static void list_update(void)
             } else if (pg.at == P_DVM) {
                 name = dvmode_ui_name(i);
                 dvmode_ui_summary(i, t, sizeof t);
+                value = t;
+            } else if (!pg.dv) {        /* QUICK in LSB, USB */
+                grey = quick_ssb_row(i, &name, t, sizeof t);
                 value = t;
             } else {
                 name = quick_name(i);
@@ -1605,12 +1678,16 @@ int menu_ui_input(const struct input_event *e)
                 dmm_ui_dial(counts / 4);        /* the alarm limit picked */
             else if (pg.at == P_FOX)
                 fox_ui_dial(counts / 4);        /* the bearing to mark */
+            else if (pg.at == P_DISP)
+                display_ui_dial(counts / 4);    /* the theme editor: a colour */
             else if (IS_LIST(pg.at))
                 list_move(counts / 4);
         }
         counts %= 4;
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_DISP && display_ui_multi(e->value))
+        return 1;                       /* the theme editor: the role */
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_FT8) {
         ft8_ui_dial(e->value);          /* MULTI: picks a decode */
         return 1;
@@ -1822,6 +1899,8 @@ void menu_ui_update(int dv)
             fox_ui_closed();
         if (pg.at == P_ACARS)
             acars_ui_closed();          /* the decoder stopped, the radio back */
+        if (pg.at == P_CONTEST)
+            contest_ui_closed();        /* the log back to the heap */
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1923,6 +2002,8 @@ void menu_ui_update(int dv)
                 build_fox();
             else if (pg.at == P_ACARS)
                 build_acars();
+            else if (pg.at == P_CONTEST)
+                build_contest();
             else
                 build_list(pg.at);
         }
@@ -2023,5 +2104,7 @@ void menu_ui_update(int dv)
         fox_ui_update();
     if (pg.at == P_ACARS)
         acars_ui_update();
+    if (pg.at == P_CONTEST)
+        contest_ui_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }

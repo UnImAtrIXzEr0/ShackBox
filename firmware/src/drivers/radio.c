@@ -26,6 +26,7 @@
 #include "passband.h"
 #include "play_tx.h"
 #include "radio.h"
+#include "fpga_link.h"
 #include "rf.h"
 #include "scope_rx.h"
 #include "sublink.h"
@@ -33,17 +34,12 @@
 #include "call_rx.h"
 #include "codec_info.h"
 #include "tx_guard.h"
+#include "ssb_rx.h"
 
 static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
 static void scope_window(uint32_t hz);  /* below, with the scope */
 
-#define SCOPE_TOP_HZ 32256000u          /* what the ADC sees: 0 .. 64.512 MHz / 2 */
-#define SCOPE_MIX_HZ 25000000u          /* from here up the front end mixes down */
-
-/* Our FPGA on trial is running (fpga/rtl/rx_scope.sv): remote/dsp_cmd.c
- * sets it before radio_restart(), which then tells the SHARC (1A word) */
-int radio_fpga_ours;
 static int scope_force;                 /* the next window goes out anyway */
 
 
@@ -316,7 +312,7 @@ void radio_init(void)
     pins_input(5, 1u << 5);
     dsp_words();
     if (radio_fpga_ours)
-        cmd(0x1A000001u);               /* the SHARC: our FPGA's formats */
+        cmd(fpga_link_formats());       /* the SHARC: our FPGA's formats */
     rf_pins();
     rf_init();
     stock_outputs();
@@ -759,7 +755,8 @@ static void front_end(int band, uint32_t hz)
  *     020001A4 on 7.1, FM 020001A2 on 144 MHz [VM, 2026-12-15].
  *   - 00 40 dd 06: dd is the demodulator (SSB 01, CW/AM/FM 03, RTTY 09)
  *     with NB 0x40, NR 0x20, auto notch 0x10. WFM sends none.
- *   - 20 / 21: the filter's passband, FIL1..3. 22: the mode code twice and
+ *   - 20 / 21: the filter's passband, FIL1..3 (SSB: two wider before
+ *     them). 22: the mode code twice and
  *     the TX bandwidth; FM's FIL2 and FIL3 are FM-N, code 0B.
  *   - 23 carries the RF gain in byte 2 and the AGC in the low byte: the
  *     time constant's index - 1 (0.1, 0.2, 0.3, 0.5, 0.8, 1.2, 1.6, 2.0,
@@ -775,14 +772,14 @@ static const struct {
     uint8_t dem;                        /* the 00 word's demodulator bits; 0 none */
     uint8_t agc[3];                     /* 23's low byte: FAST, MID, SLOW */
     uint32_t bfo;                       /* 11 */
-    uint32_t filter[3];                 /* 20 / 21: FIL1..3; 0 none */
+    uint32_t filter[RADIO_FILTERS];     /* 20 / 21: widest first; 0 none */
     uint32_t code, code_narrow;         /* 22; FIL2 and FIL3 when they differ */
     uint32_t w42;                       /* 42; 0 none */
 } modes[RADIO_MODES] = {
     [RADIO_LSB]  = { 4, 0x01, { 0x02, 0x07, 0x0C }, 0x11000000,
-                     { 0x20C28078, 0x20C2986C, 0x20C2B060 }, 0x22010113, 0, 0x4201C222 },
+                     { 0x20C280C8, 0x20C280A0, 0x20C28078, 0x20C2986C, 0x20C2B060 }, 0x22010113, 0, 0x4201C222 },
     [RADIO_USB]  = { 4, 0x01, { 0x02, 0x07, 0x0C }, 0x11000000,
-                     { 0x20828078, 0x2082986C, 0x2082B060 }, 0x22000013, 0, 0x4201C222 },
+                     { 0x208280C8, 0x208280A0, 0x20828078, 0x2082986C, 0x2082B060 }, 0x22000013, 0, 0x4201C222 },
     [RADIO_CW]   = { 6, 0x03, { 0x00, 0x03, 0x05 }, 0x11000258,
                      { 0x2042983C, 0x2103C20A, 0x2103C205 }, 0x22020213, 0, 0x4201C222 },
     [RADIO_RTTY] = { 6, 0x09, { 0x00, 0x03, 0x05 }, 0x1100084D,
@@ -825,16 +822,45 @@ int radio_mode_ok(int mode, uint32_t hz)
 }
 
 /* Each mode keeps its filter and its AGC, as the stock firmware does; 0 is
- * "not chosen yet": FIL2 (FM: FIL1) and MID */
+ * "not chosen yet": stock's FIL2, the one before the last (FM: the widest)
+ * and MID */
 static uint8_t mode_filter[RADIO_MODES], mode_agc[RADIO_MODES];
+
+/* the filters @mode has: stock's three (DV: one), and in SSB two wider
+ * before them, 5.0 and 4.0 kHz for eSSB (issue #31), stock's 0x20 word with
+ * a higher top edge (src/dsp/main.c receiver_word: 0xC8 x 25 Hz = 5 kHz) */
+int radio_filter_count(int mode)
+{
+    int n = 0;
+
+    if (mode < 0 || mode >= RADIO_MODES)
+        return 0;
+    while (n < RADIO_FILTERS && modes[mode].filter[n])
+        n++;
+    return n;
+}
+
+/* the wide SSB filters need our DSP program (its receiver takes any width);
+ * stock's has never been seen with more than 3.6 kHz */
+int radio_filter_ok(int mode, int f)
+{
+    if (f < 0 || f >= radio_filter_count(mode))
+        return 0;
+    return dsp_from_sd || radio_filter_count(mode) - f <= 3;
+}
 
 static int filter_of(int mode)
 {
-    if (!modes[mode].filter[0])
+    int n = radio_filter_count(mode), f;
+
+    if (!n)
         return -1;                      /* WFM: no choice */
     if (RADIO_MODE_DV(mode))
-        return 0;                       /* FIL1 only */
-    return mode_filter[mode] ? mode_filter[mode] - 1 : mode == RADIO_FM ? 0 : 1;
+        return 0;                       /* the one only */
+    f = mode_filter[mode] - 1;
+    if (!mode_filter[mode] || !radio_filter_ok(mode, f))
+        f = mode == RADIO_FM ? 0 : n - 2;
+    return f;
 }
 
 int radio_mode_filter(int mode)
@@ -861,7 +887,7 @@ int radio_func_ok(int func, int mode)
     case RADIO_FUNC_NOTCH:  return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_AM ||
                                    mode == RADIO_FM;
     case RADIO_FUNC_AGC:    return mode != RADIO_FM && mode != RADIO_WFM;
-    case RADIO_FUNC_FILTER: return mode != RADIO_WFM;
+    case RADIO_FUNC_FILTER: return mode != RADIO_WFM && !ssb_rx_active(mode, dsp_from_sd);
     default:                return 0;
     }
 }
@@ -895,7 +921,7 @@ static uint32_t func_word(int mode)
         dd |= 0x20;
     if (radio.notch && radio_func_ok(RADIO_FUNC_NOTCH, mode))
         dd |= 0x10;
-    return 0x00400006 | dd << 8;
+    return fpga_link_word00(0, 0x00400006 | dd << 8);
 }
 
 /* SET > Tone Control/TBW's SSB RX HPF / LPF, Hz (0 OFF; passband.h) */
@@ -913,6 +939,8 @@ volatile int radio_ssb_tbw = PASSBAND_TBW_MID;
 
 int radio_pbt_ok(int mode)
 {
+    if (ssb_rx_active(mode, dsp_from_sd))
+        return 0;                       /* DSB, ISB: fixed passbands (ssb_rx.h) */
     return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_CW || mode == RADIO_CWR ||
            mode == RADIO_RTTY;
 }
@@ -933,21 +961,33 @@ int radio_shape_of(int mode)
  * FIL2 and FIL3; in SSB with the TBW) */
 uint32_t radio_filter_word(int mode, int f)
 {
-    int p;
+    int p, n = radio_filter_count(mode), s = radio_filter_slot(mode, f);
     uint32_t w;
 
-    if (mode < 0 || mode >= RADIO_MODES || f < 0 || f > 2)
+    if (f < 0 || f >= n)
         return 0;
-    if (mode < FILP_MODES && (p = radio_fil_preset[mode][f]) && filp_slot_ok(mode, p) &&
-        (w = filp_word(mode, p - 1, modes[mode].filter)))
+    if (s >= 0 && mode < FILP_MODES && (p = radio_fil_preset[mode][s]) && filp_slot_ok(mode, p) &&
+        (w = filp_word(mode, p - 1, &modes[mode].filter[n - 3])))
         return w;
     return modes[mode].filter[f];
+}
+
+/* the stock FIL1..3 slot (0..2) of @mode's filter @f, whose preset it
+ * keeps (radio_fil_preset, settings.h fil_preset) and CI-V names it by;
+ * -1 for SSB's two wide ones before them, and for none */
+int radio_filter_slot(int mode, int f)
+{
+    int n = radio_filter_count(mode);
+
+    if (f < 0 || f >= n)
+        return -1;
+    return n < 3 ? f : f - (n - 3) >= 0 ? f - (n - 3) : -1;
 }
 
 static void filter_words(int mode, int f)
 {
     uint32_t w = radio_filter_word(mode, f);
-    uint32_t code = f && modes[mode].code_narrow ? modes[mode].code_narrow : modes[mode].code;
+    uint32_t code = f && modes[mode].code_narrow ? modes[mode].code_narrow : modes[mode].code;  /* FM only */
 
     if (mode == RADIO_LSB || mode == RADIO_USB) {
         w = passband_word(w, radio_ssb_hpf, radio_ssb_lpf);
@@ -955,6 +995,13 @@ static void filter_words(int mode, int f)
     }
     if (radio_pbt_ok(mode))
         w = passband_shift_word(w, radio_pbt[mode]);
+    if (ssb_rx_active(mode, dsp_from_sd)) {
+        /* DSB or ISB chosen (QUICK MENU): their passband and our SHARC
+           program's mode code for them in place of the sideband's
+           (ssb_rx.h; receive only: tx_guard refuses, TXG_RX_ONLY) */
+        w = ssb_rx_passband_word(mode, dsp_from_sd);
+        code = ssb_rx_code_word(mode, dsp_from_sd, code);
+    }
     if (dsp_from_sd)
         cmd(passband_shape_word(radio_shape_of(mode)));
     cmd(w);
@@ -1110,12 +1157,12 @@ int radio_tune(uint32_t hz)
     return radio_set(hz, radio.mode);
 }
 
-/* FIL1..3 (0..2) in the mode the radio is in; each mode keeps its own */
+/* a filter (0 the widest) in the mode the radio is in; each mode keeps its own */
 void radio_filter(int f)
 {
     int mode = radio.mode;
 
-    if (!radio.rx || f < 0 || f > 2 || !radio_func_ok(RADIO_FUNC_FILTER, mode))
+    if (!radio.rx || !radio_filter_ok(mode, f) || !radio_func_ok(RADIO_FUNC_FILTER, mode))
         return;
     mode_filter[mode] = (uint8_t)(f + 1);
     cmd(0x01845E51);                    /* muted while the DSP changes */
@@ -1163,7 +1210,7 @@ int radio_restart(uint32_t hz, int mode)
 {
     dsp_words();
     if (radio_fpga_ours)
-        cmd(0x1A000001u);               /* the SHARC: our FPGA's formats */
+        cmd(fpga_link_formats());       /* the SHARC: our FPGA's formats */
     scope_force = 1;
     radio.rx = 0;                       /* radio_set: every mode word again */
     radio.smeter = -1;
@@ -1445,69 +1492,31 @@ uint32_t radio_scope_centre(uint32_t hz)
         c = hz / span * span + span / 2;
     /* Our FPGA's scope sees what the ADC sees, 0 .. 32.256 MHz: a window
      * reaching past either end is pushed back in whole, the station off its
-     * centre (CENTER too; the screen marks it, ui/scope.c). From 25 MHz up
-     * the front end mixes the band down, and the ADC sees a station at
-     * 25 170 192 Hz + its part below 1 MHz (adc_hz): the window is pushed
-     * in there, in the ADC's terms. How wide the front end's IF lets
-     * through there is to be seen on the screen. */
-    if (radio_fpga_ours && span) {
-        int64_t d = hz < SCOPE_MIX_HZ ? 0 : (int64_t)(25170192u + hz % 1000000u) - hz;
-        int64_t a = (int64_t)c + d, half = span / 2;
-
-        if (span >= SCOPE_TOP_HZ)
-            a = SCOPE_TOP_HZ / 2;
-        else if (a < half)
-            a = half;
-        else if (a > (int64_t)SCOPE_TOP_HZ - half)
-            a = (int64_t)SCOPE_TOP_HZ - half;
-        c = (uint32_t)(a - d);
-    }
+     * centre (CENTER too; the screen marks it, ui/scope.c). */
+    if (radio_fpga_ours && span)
+        c = fpga_link_scope_clamp(c, hz, span);
     return c;
 }
 
-/* Our FPGA's scope (fpga/rtl/scope_set.sv; the SHARC takes 18 and 19 too,
- * src/dsp/scope.c), our own words:
- *   16/17 hhhhhh  the window's centre as the ADC sees it, Hz, 25 bits
- *   18 ss RRRR    the decimation R: samples at 64.512 MHz / R, R chosen so
- *                 the span is at most 1 / 1.25 of that; ss the bits the
- *                 CIC drops, the top bit of R^4 less 6 (fpga/model/scope.py)
- *   19 nnnnnn     the span, 100 Hz
- * The ADC sees a station below 25 MHz where it is; from 25 MHz up at
- * 25 170 192 Hz + its part below 1 MHz (the sub-CPU's FP word, DSP.md),
- * which the window follows. */
-static uint32_t adc_hz(uint32_t hz, uint32_t tuned)
-{
-    if (tuned < SCOPE_MIX_HZ)
-        return hz;
-    return 25170192u + tuned % 1000000u + (hz - tuned);
-}
-
+/* Open705's FPGA's scope: its own words (drivers/fpga_link.h) */
 static void scope_ours_rate(int khz)
 {
-    uint32_t span = (uint32_t)khz * 1000;
-    uint32_t r = (uint32_t)(64512000ull * 4 / 5 / span), n = 0;
-    uint64_t r4;
+    uint32_t w[2];
 
-    if (r < 1)
-        r = 1;
-    if (r > 16384)
-        r = 16384;
-    r4 = (uint64_t)r * r * r * r;
-    while ((1ull << n) < r4)
-        n++;                            /* the top bit of R^4 */
-    cmd(0x18000000u | (uint32_t)(n > 6 ? n - 6 : 0) << 16 | r);
-    cmd(0x19000000u | (span / 100 & 0xFFFFFF));
+    fpga_link_scope_rate(khz, w);
+    cmd(w[0]);
+    cmd(w[1]);
 }
 
 static void scope_ours_centre(uint32_t centre, uint32_t tuned, int force)
 {
     static uint32_t sent = 0xFFFFFFFFu;
-    uint32_t a = adc_hz(centre, tuned) & 0x1FFFFFF;
+    uint32_t w = fpga_link_scope_centre(centre, tuned);
 
-    if (a == sent && !force)
+    if (w == sent && !force)
         return;
-    cmd(0x16000000u | a);               /* bit 24 of the Hz in the 17's bit 0 */
-    sent = a;
+    cmd(w);
+    sent = w;
 }
 
 /* The window: stock's 12 word (its centre less the tuned frequency); with
@@ -1541,7 +1550,7 @@ void radio_scope_fix(int fix)
  * ADC sees (radio_scope_centre). */
 int radio_scope_max_khz(void)
 {
-    return radio_fpga_ours ? (int)(SCOPE_TOP_HZ / 1000) : 1000;
+    return radio_fpga_ours ? fpga_link_scope_max_khz() : 1000;
 }
 
 void radio_scope_span(int khz)
@@ -2073,7 +2082,7 @@ static void tx_on(void)
     pin_set(5, P5_TRAS, 1);
     delay_ms(4);
     pin_set(3, P3_RXS_ALL, 0);
-    cmd(0x00000002 | dd);
+    cmd(fpga_link_word00(0, 0x00000002 | dd));
     cmd(0x45800000);
     sub_tx = 1;                         /* the sub-CPU: transmit (radio_sub_apply) */
     rf_frame(RF_FRAME40, f40);
@@ -2107,15 +2116,15 @@ static void tx_on(void)
     }
     pin_set(4, P4_SCTXS, 1);
     delay_ms(2);
-    cmd(0x00800002 | dd);
+    cmd(fpga_link_word00(1, 0x00000002 | dd));
     if (band <= HF_TOP_BAND) {
         relay_frame(rx_f24, 0x0200, 5);
-        cmd(0x00800412 | dd);
+        cmd(fpga_link_word00(1, 0x00000412 | dd));
         delay_ms(5);
         relay_frame(rx_f24, 0, 0);
     } else {
         delay_ms(5);
-        cmd(0x00800412 | dd);
+        cmd(fpga_link_word00(1, 0x00000412 | dd));
     }
     delay_ms(5);
     tx_guard_beat();
@@ -2142,12 +2151,12 @@ static void tx_off(void)
     }
     sub_tx = 0;
     delay_ms(2);
-    cmd(0x00800002 | dd);
+    cmd(fpga_link_word00(1, 0x00000002 | dd));
     cmd(0x020001A0 | group_of(radio.mode, band));
     delay_ms(5);
     pin_set(4, P4_SCTXS, 0);
     delay_ms(2);
-    cmd(0x00000006 | dd);
+    cmd(fpga_link_word00(0, 0x00000006 | dd));
     cmd(0x45800000);
     if (fm && !dsp_from_sd)
         cmd(0x58000000);                /* stock's; ours keeps its MIC GAIN (mic_word) */
@@ -2515,6 +2524,10 @@ static int tx_poll(void)
         LOGW("TX cut: %s", tx_guard_why_text(TXG_TX_OFF));
         tx_cut = 1;
     }
+    if (tx_guard_rx_only_mode(radio.mode) && !tx_cut) {    /* DSB or ISB chosen meanwhile */
+        LOGW("TX cut: %s", tx_guard_why_text(TXG_RX_ONLY));
+        tx_cut = 1;
+    }
     if (tx_guard_latched() == TXG_FAULT && !tx_cut) {
         LOGW("TX cut: forced off by the watchdog (no radio task heartbeat); latched: \"tx clear\"");
         tx_cut = 1;
@@ -2679,7 +2692,8 @@ void radio_poll(void)
         int mode = radio.mode, f = filter_of(mode);
 
         radio_want_passband = 0;
-        if (radio.rx && (radio_pbt_ok(mode) || mode == RADIO_AM) && f >= 0) {
+        if (radio.rx && (radio_pbt_ok(mode) || mode == RADIO_AM || mode == RADIO_LSB ||
+                         mode == RADIO_USB) && f >= 0) {
             cmd(0x01845E51);            /* muted while the DSP changes, as radio_filter() */
             filter_words(mode, f);
             cmd(audio_word(radio.squelch_open));

@@ -459,3 +459,42 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - **Fixtures**: the frames in the test are written by hand from the
   reference's layout.
 - **Licence:** ours, MIT.
+
+## DSB and ISB receive (`src/dsp/dsb.c`, `src/dsp/isb.c`, `src/drivers/ssb_rx.c`, docs/DSB_ISB.md)
+
+- **DSB**: the Costas loop, J. P. Costas, "Synchronous Communications",
+  Proc. IRE 44 (1956), as in textbooks (J. G. Proakis, "Digital Communications", the
+  carrier-recovery chapter);
+  a second-order loop filter (proportional and integral, the natural
+  frequency and damping of any PLL text, F. M. Gardner, "Phaselock
+  Techniques"); its error divided by a held power figure, and the DC
+  blocker: ours.
+- **ISB**: the Weaver method (D. K. Weaver, "A Third Method of
+  Generation and Detection of Single-Sideband Signals", Proc. IRE 44
+  (1956)), the same as our SSB machine (`src/dsp/ssb.c`), twice, one for
+  each side, sharing one oscillator. The filters are our own
+  (`src/dsp/filt.c`).
+- **Not read**: no other program's code: not fldigi, GNU Radio,
+  UHSDR/mcHF or any SDR program (GPL), nor the Rust DSB/ISB crate on
+  another branch (not used).
+- **Licence:** ours, MIT.
+
+## USB audio (`src/drivers/usb_desc.c`, `src/app/uac_rate.c`, `src/app/usb_audio.c`, docs/USB_AUDIO.md)
+
+- **The descriptors**: the USB Implementers Forum's "Universal Serial Bus
+  Device Class Definition for Audio Devices", release 1.0 (1998), and its
+  companions "Audio Data Formats" 1.0 and "Terminal Types" 1.0: the
+  audio control and streaming interfaces, the header, input and output
+  terminal descriptors, the general and Type I format descriptors, the
+  9-byte isochronous endpoint and its class-specific endpoint
+  descriptor, the terminal type codes (0101 USB streaming, 0201
+  microphone), the SET_CUR/GET_CUR request codes; the "Interface
+  Association Descriptor" ECN for the association. Layout facts only,
+  typed in from the specifications' tables. The RZ/A1H's pipes (which can
+  be isochronous, double buffering, PIPECFG's fields) as already used by
+  `usb.c` and docs/CIV.md.
+- **Not read**: no other USB stack's code: not the Linux gadget drivers
+  (GPL) and not TinyUSB, nor any device's descriptor dump.
+- **The rate adapter** (packet sizes from the averaged ring fill, a
+  phase accumulator) is ours, written for this.
+- **Licence:** ours, MIT.

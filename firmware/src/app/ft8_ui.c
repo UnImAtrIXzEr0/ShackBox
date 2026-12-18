@@ -32,7 +32,7 @@
 #define WF_W    (BINS * BIN_W)
 #define WF_H    36
 #define WF_MS   100                     /* a row this often */
-#define SEL_BG  0x0E6A80                /* the row picked, as MEMORY's */
+#define SEL_BG  UI_SELECT                /* the row picked, as MEMORY's */
 #define ME_BG   0x8C2226                /* a row with our call in it: red */
 #define CQ_BG   0x1B4A2B                /* a CQ: green */
 #define KM_W    50                      /* the km, right of the message */
@@ -300,7 +300,7 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name, uint32_t 
     lv_obj_t *k = ui_box(f.root, KEYS_X, y, 64, h);
 
     ui_tile_style(k, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
     if (name)
@@ -650,7 +650,7 @@ static void show(lv_obj_t *o, int on)
 /* the slot bar (or, in its place, why there is none) */
 static void slot_bar(void)
 {
-    static const uint32_t colour[] = { UI_FAINT, UI_GREEN, SB_DECODE, UI_RED };   /* FT8_BAR_* */
+    const uint32_t colour[] = { UI_FAINT, UI_GREEN, SB_DECODE, UI_RED };   /* FT8_BAR_* */
     struct ft8_rx_status s;
     struct ft8_bar b;
     int32_t utc = ft8_rx_utc_ms();

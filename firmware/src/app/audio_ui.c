@@ -294,7 +294,7 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb, intptr_t arg)
     lv_obj_t *k = ui_box(a.root, KEYS_X, y, 64, h);
 
     ui_tile_style(k, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, (void *)arg);
     return k;

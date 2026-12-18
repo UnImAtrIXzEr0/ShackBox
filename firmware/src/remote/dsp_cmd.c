@@ -339,11 +339,11 @@ static const char *const listen_ch[] = {        /* fpga/rtl/listen.sv's order */
     "N15", "N16", "P16", "R16",
     "FP_CLK", "FP_STB", "FP_TXD",
 };
-#define LISTEN_ID   0x4C530002u
+#define LISTEN_ID   FPGA_LINK_ID_LISTEN
 #define LISTEN_N    (int)(sizeof listen_ch / sizeof listen_ch[0])
 
 static int fpga_trial;                  /* our FPGA configured, from "try" to "stock" */
-#define PATTERNS_ID 0x4C530500u         /* fpga/rtl/patterns.sv's SPORT4A slot 1 */
+#define PATTERNS_ID FPGA_LINK_ID_PATTERNS         /* fpga/rtl/patterns.sv's SPORT4A slot 1 */
 
 static uint32_t gray_to_bin(uint32_t g)
 {

@@ -6,6 +6,8 @@
        ssb.c   USB, LSB, CW, RTTY: from the IQ (SPORT4A)
        am.c    AM: from the IQ
        nfm.c   FM: from the IQ
+       dsb.c   DSB: from the IQ, both sidebands coherently (receive only)
+       isb.c   ISB: from the IQ, the two sidebands apart (receive only)
        armlink.c  the digital voice modes (DMR, ...): the FM discriminator
                to the ARM, which runs their protocols
 
@@ -62,6 +64,16 @@ struct rx_setup {
 #define RX_M17    0x24
 #define RX_NXDN48 0x25
 #define RX_NXDN96 0x26
+/* A digital voice mode: its receiver is armlink.c's, its sound the ARM's */
+#define RX_LINK(mode) ((mode) >= RX_DSTAR && (mode) <= RX_NXDN96)
+/* Our own codes for the receive-only modes inside SSB (radio.c sends them
+   in LSB and USB with DSB or ISB chosen, drivers/ssb_rx.h,
+   docs/DSB_ISB.md; stock's program does not have them). The transmitter
+   makes nothing in them (tx.c's default case). */
+#define RX_DSB    0x30          /* double sideband, suppressed carrier */
+#define RX_ISB    0x31          /* independent sidebands, both heard */
+#define RX_ISB_U  0x32          /* ... the upper alone */
+#define RX_ISB_L  0x33          /* ... the lower alone */
 
 struct rx_machine {
   const char *name;
@@ -78,6 +90,10 @@ extern const struct rx_machine rx_wfm;          /* wfm.c */
 extern const struct rx_machine rx_ssb;          /* ssb.c */
 extern const struct rx_machine rx_am;           /* am.c */
 extern const struct rx_machine rx_nfm;          /* nfm.c */
+extern const struct rx_machine rx_dsb;          /* dsb.c */
+extern const struct rx_machine rx_isb;          /* isb.c: RX_ISB, RX_ISB_U, RX_ISB_L */
+/* ISB's two sides' last samples, before the AGC (isb.c) */
+void isb_side(float *upper, float *lower);
 /* the digital voice modes' (RX_DSTAR .. RX_NXDN96): rx_link, armlink.h */
 
 /* A frame's IQ as the baseband sample *x + j *y, full scale 1 */

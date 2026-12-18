@@ -232,8 +232,21 @@ struct settings {
     /* SET > Function > CI-V Address: 01..DF; 0 (files before it, a reset)
      * or anything else: A4, the IC-705's (app/civ.h civ_addr_of) */
     uint8_t civ_addr;
-    /* bytes 386..387: padding, named so files saved from now hold 0 there */
-    uint8_t pad386[2];
+    /* SET > Function > USB Audio (app/usb_audio.h, docs/USB_AUDIO.md): 1
+     * ON, the receive audio to the PC as a USB sound card; anything else
+     * OFF, the default. Every file before it is 386 bytes or shorter, so
+     * the byte is not there and reads 0: OFF; so does a reset */
+    uint8_t usb_audio;
+    /* SET > Display > Theme (ui/theme_set.h, docs/THEMES.md): 0 Classic,
+     * 1 Night, 2 High contrast, 3 Phosphor, 4 the card's theme named in
+     * theme_card; anything else Classic. Byte 387 was named padding, saved
+     * as 0; files before it are 387 bytes or shorter or have 0 there, so it
+     * reads 0: Classic */
+    uint8_t theme;
+    /* bytes 388..395: the card theme's name, \SHACKBOX\THEMES\<name>.THM,
+     * up to 8 characters (A-Z 0-9 _ -), 0-padded; for theme 4 only. Files
+     * before it are shorter: it reads empty */
+    char theme_card[8];
 };
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte

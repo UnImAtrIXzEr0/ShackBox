@@ -86,11 +86,11 @@ static void triangle(int x0, int y0, int x1, int y1, int x2, int y2)
 
 static void draw(enum icon which, const struct ui_status *s)
 {
-    static const uint32_t gps_c[] = { UI_FAINT, UI_AMBER, UI_GREEN };
-    static const uint32_t wifi_c[] = { UI_FAINT, UI_AMBER, UI_GREEN, UI_RED };
-    static const uint32_t bt_c[] = { UI_FAINT, UI_AMBER, UI_GREEN };
-    static const uint32_t usb_c[] = { UI_FAINT, UI_AMBER, UI_GREEN };
-    static const uint32_t sd_c[] = { UI_FAINT, UI_GREEN, UI_AMBER, UI_RED };
+    const uint32_t gps_c[] = { UI_FAINT, UI_AMBER, UI_GREEN };
+    const uint32_t wifi_c[] = { UI_FAINT, UI_AMBER, UI_GREEN, UI_RED };
+    const uint32_t bt_c[] = { UI_FAINT, UI_AMBER, UI_GREEN };
+    const uint32_t usb_c[] = { UI_FAINT, UI_AMBER, UI_GREEN };
+    const uint32_t sd_c[] = { UI_FAINT, UI_GREEN, UI_AMBER, UI_RED };
 
     switch (which) {
     case I_GPS:                         /* stock's satellite: two panels, the body, the dish */

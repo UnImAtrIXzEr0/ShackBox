@@ -34,7 +34,7 @@ Keys marked "not yet" or "locked" give a short note when touched. As of
 |---|---|---|---|---|
 | MENU 1 / 2 | MENU key; MENU or the dial: the other page | bottom right | radio | VOICE tile (dim, "not yet") |
 | SET | MENU > SET (either page); MENU key on QUICK | right column, bottom | MENU 1 | none: every group opens something |
-| QUICK MENU | QUICK key (again: closed) | right column | radio | in non-DV modes: one row, "not yet in this mode" |
+| QUICK MENU | QUICK key (again: closed) | right column | radio | in LSB and USB: SSB RX (SSB, DSB, ISB) and ISB Listen (Both, USB, LSB), a touch steps each, greyed without ShackBox's DSP program, refused while transmitting (docs/DSB_ISB.md); in the other non-DV modes: one row, "not yet in this mode" |
 | FUNCTION | SET > Function | right column | SET (Function row) | Beep Level, Screen Capture (greyed, "not yet") |
 | TIME SET | SET > Time Set | right column | SET (Time Set row); while editing: stops editing | NTP ("not yet"); UTC Offset Mode switches Manual / Auto (GPS) in place; UTC Offset is set with the MAIN dial in Manual only (a note in Auto); Time Zone and the clock rows are read-only (note) |
 | DV MODES | SET > DV Modes | right column | SET (DV Modes row) | |
@@ -46,8 +46,8 @@ FUNCTION's rows, top to bottom: REF Adjust, MAIN Dial Auto TS, Auto Power
 OFF, Beep Level, Screen Capture, **Transmit**, **Max TX Power**, PTT Lock,
 Time-Out Timer, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
 Labels on Scope, SSB Filter Shape, CW Filter Shape, **Instant Replay**,
-**CI-V USB**, **CI-V Address**, **FPGA**, **FPGA Running**, **TX on Test
-FPGA**.
+**CI-V USB**, **CI-V Address**, **USB Audio**, **FPGA**, **FPGA Running**,
+**TX on Test FPGA**.
 
 FUNCTION's **CI-V USB** row adds a second serial port, for PC programs
 that speak Icom's CI-V (wfview, hamlib), next to the console on the USB
@@ -59,6 +59,15 @@ moment). Saved in the settings (byte 384). **CI-V Address** steps A4h
 88h, 70h) for programs that know only those (byte 385). Receive only: the
 PC can read and tune the receiver, never key it or change a transmit
 setting.
+
+FUNCTION's **USB Audio** row makes the radio a USB sound card's input on
+the same cable: the receive audio to the PC (WSJT-X, fldigi), 16 kHz mono
+(docs/USB_AUDIO.md). A touch steps OFF (the default, and what every older
+settings file reads) and ON; the USB cable is detached and attached again
+at once, as for CI-V USB. Saved in the settings (byte 386). While ON it
+takes 4 KB from the heap (none while OFF; if the heap has not the room it
+stays OFF and SET > Connectors says so). Receive only: there is no way
+for the PC to send audio to the radio.
 
 FUNCTION's **Instant Replay** row keeps the last seconds of receive audio
 for the SPEECH key to play again or save (docs/REPLAY.md). A touch steps
@@ -187,6 +196,7 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | SCOUT | 15 | bottom right | DIGITAL (Scout runs on with the page closed); MAP opens CLOCK | receive only: FT8 band watch, the scan on the CLOCK map (docs/SCOUT.md) |
 | FOX | 16 | bottom right | DIGITAL; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
 | ACARS | 17 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only (docs/ACARS.md); positions as text, not on the map |
+| CONTEST | 18 | bottom right | DIGITAL; the keyboard closes first | logging only: no keyer, never tunes (docs/CONTEST.md); the log is on the card, read back when it opens |
 
 ## Keys on the radio's screen
 

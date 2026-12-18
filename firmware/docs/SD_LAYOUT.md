@@ -29,10 +29,13 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
     CONFIG\                 the files you edit on a PC: MEMORY.CSV, MPAD.CSV, DTMF.CSV,
                             CALLLOG.BIN, CHIRP.CSV, HOME.CSV, RPT.CSV, DMM.TXT,
                             SCANNER.CSV, LAYOUT.JSN (moved from \IC-705 once)
-    LOGS\                   SCANLOG.CSV, SCANLOG1.CSV the older part (the scanner's heard log)
+    LOGS\                   SCANLOG.CSV, SCANLOG1.CSV the older part (the scanner's heard log);
+                            the contest log CONTEST.TXT, older ones CONT0001.TXT ..,
+                            its exports FD260627.LOG (Cabrillo) and FD260627.ADI (ADIF)
         DMM\                the meter's day logs, yyyymmdd.CSV, NOTIME.CSV
         POTA\               POTA/SOTA's ADIF logs A/H<yymmdd>.ADI, SPOTQ.TXT, the spot lists
         FOX\                fox hunts' tracks, FOX0001.CSV ..
+    THEMES\                 colour themes, NAME.THM (docs/THEMES.md)
 ```
 
 FAT here has 8.3 names only (`src/fs/fat.c` reads and writes no long
@@ -72,6 +75,8 @@ Writes keep the time-outs they had.
 | POTA/SOTA logs | `\SHACKBOX\LOGS\POTA` | `\IC-705\POTA` | new, then old (the day's logs, the spot lists) | new folder; a file already in the old one (today's log, `SPOTQ.TXT`) is added to where it is, so a day is never split |
 | fox tracks | `\SHACKBOX\LOGS\FOX` | `\IC-705\FOX` | (only written) | new folder; numbers go on from the highest in either |
 | the scanner's heard log | `\SHACKBOX\LOGS` | `\IC-705` | (only written) | new folder: `SCANLOG.CSV` starts afresh there; the old `SCANLOG.CSV`, `SCANLOG1.CSV` stay in `\IC-705` for you |
+| colour themes | `\SHACKBOX\THEMES` | `\IC-705` | both listed (a name in both once), new then old | new folder: written as `THEME.TMP`, then renamed `NAME.THM` (docs/THEMES.md) |
+| the contest log | `\SHACKBOX\LOGS` | `\IC-705` | new, then old | the contest log is appended where it was found, else in the new folder; NEW renames it CONTnnnn.TXT there; exports written beside it (docs/CONTEST.md) |
 
 - **Read:** a file is looked for in the new folder first, then in the old
   place. A list (SSTV's and RECORD's pages, PICTURE's viewer, the BBS's
@@ -239,8 +244,9 @@ Phase 1 has the parser only: nothing loads a pack yet.
   a large CJK font);
 - `\SHACKBOX\ICONS\<pack>\`: the default pack and the user's, picked in a
   setting (our own drawings: no Icom or Yaesu artwork);
-- `\SHACKBOX\THEMES\`: themes from the UI editor, checked on load (sizes
-  on screen, the controls a screen must have) and the default if bad;
+- (done: `\SHACKBOX\THEMES\`, colour themes from SET > Display's
+  editor or a PC, checked on load (docs/THEMES.md); themes of sizes and
+  controls, not only colours, are still to come);
 - (done: `\SHACKBOX\CONFIG\` and `\SHACKBOX\LOGS\`, above);
 - the Wi-Fi page's file browser: list, download, edit and upload these
   files (the logs above all) without taking the card out;

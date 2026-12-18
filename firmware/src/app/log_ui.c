@@ -64,7 +64,7 @@ static lv_obj_t *key(int x, int y, int w, int h, lv_event_cb_t cb, intptr_t id, 
     lv_obj_t *k = ui_box(g.root, x, y, w, h);
 
     ui_tile_style(k, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, (void *)id);
     if (name)
@@ -135,7 +135,7 @@ void log_ui_update(void)
     if (g.show_shown != show) {
         g.show_shown = show;
         for (int i = 0; i < CALL_SHOW_N; i++)
-            lv_obj_set_style_bg_color(g.k_show[i], ui_c(i == show ? 0x0E6A80 : 0x1C2533), 0);
+            lv_obj_set_style_bg_color(g.k_show[i], ui_c(i == show ? UI_SELECT : UI_UNSEL), 0);
     }
     if (g.seq_shown != call_log_seq()) {
         g.seq_shown = call_log_seq();

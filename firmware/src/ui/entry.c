@@ -20,7 +20,9 @@ _Static_assert(LEFT + 9 * GX + KW <= W - 10, "the keys inside the card");
 static char text[UI_ENTRY_MAX + 1];
 static int len, max_len;
 static void (*done_cb)(const char *);
-static lv_obj_t *field;
+static void (*watch_cb)(const char *, char *, int, uint32_t *);
+static lv_obj_t *field, *title_lbl;
+static char title_text[40];
 
 static void show(void)
 {
@@ -33,11 +35,31 @@ static void show(void)
         b[i++] = '_';
     b[i] = 0;
     lv_label_set_text(field, b);
+    if (watch_cb && title_lbl) {
+        char note[40];
+        uint32_t colour = 0;
+
+        note[0] = 0;
+        text[len] = 0;
+        watch_cb(text, note, sizeof note, &colour);
+        lv_label_set_text(title_lbl, note[0] ? note : title_text);
+        lv_obj_set_style_text_color(title_lbl, ui_c(note[0] && colour ? colour : UI_CYAN), 0);
+    }
 }
 
 static void closed(void)
 {
     done_cb = 0;
+    watch_cb = 0;
+    title_lbl = 0;
+}
+
+void ui_entry_watch(void (*watch)(const char *text, char *note, int size, uint32_t *colour))
+{
+    if (!field || !title_lbl)
+        return;
+    watch_cb = watch;
+    show();
 }
 
 static void on_key(lv_event_t *e)
@@ -86,6 +108,9 @@ void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initi
         text[len] = initial[len];
     card = ui_popup_push(X, Y, W, H, title, closed);
     done_cb = done;
+    watch_cb = 0;
+    title_lbl = lv_obj_get_child(card, 0);  /* the title: popup.c makes it first */
+    lv_snprintf(title_text, sizeof title_text, "%s", title ? title : "");
 
     box = ui_box(card, 170, 4, W - 182, 24);
     ui_panel_style(box, 4, 0x0A0E14, 0x0A0E14, UI_EDGE);

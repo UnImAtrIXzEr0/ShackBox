@@ -2,6 +2,7 @@
  * remote_poll(), so that nothing waits:
  *
  *   put NAME SIZE CRC [DATE TIME]   SIZE bytes after "ready" to \IC-705\NAME
+ *                                   (or a file of in_dir[], below: SAT\TLE.TXT)
  *   load ADDR SIZE CRC              SIZE bytes after "ready" into RAM at ADDR
  *   shot                            "shot 480 272 RGB565 N", then N bytes
  *
@@ -31,7 +32,8 @@ static struct {
     int active;
     int to_card;                        /* put: to the card; load: RAM only */
     uint8_t *dest;
-    char name[13];
+    char name[13];                      /* "APP.BIN", or "SAT\TLE.TXT" (in_dir) */
+    int sub;                            /* put: in_dir[sub]'s file; -1: in \IC-705 itself */
     uint32_t size, crc, got, last;
     uint16_t date, time;
     int big;                            /* bigger than the staging area */
@@ -95,6 +97,43 @@ static int good_name(const char *s)
     return base >= 1 && base <= 8 && ext <= 3 && ext != 0;
 }
 
+/* The only files a put writes in a folder of \IC-705 rather than in it,
+ * each up to its size: the SAT page's (docs/SAT.md), refreshed weekly
+ * without a card reader. Any other folder, any other name in this one,
+ * "..", a second level: refused, as every name with a slash always was.
+ * The folder is made if missing, once the data are right. */
+static const struct {
+    const char *dir, *name;
+    uint32_t max;
+} in_dir[] = {
+    { SDP_SAT_DIR, SDP_SAT_TLE,  SDP_SAT_TLE_MAX },
+    { SDP_SAT_DIR, SDP_SAT_SATS, SDP_SAT_SATS_MAX },
+};
+#define N_IN_DIR ((int)(sizeof in_dir / sizeof in_dir[0]))
+
+/* @s, FOLDER\NAME or FOLDER/NAME in any case, as "FOLDER\NAME" into @out
+ * (13 bytes) if it is one of in_dir[]: its index; else -1 */
+static int in_dir_file(const char *s, char *out)
+{
+    char up[13], want[24];
+    int n;
+
+    for (n = 0; s[n]; n++) {
+        if (n == (int)sizeof up - 1)
+            return -1;                  /* longer than any of them */
+        up[n] = s[n] == '/' ? '\\' : s[n] >= 'a' && s[n] <= 'z' ? s[n] - 32 : s[n];
+    }
+    up[n] = 0;
+    for (int i = 0; i < N_IN_DIR; i++) {
+        format(want, sizeof want, "%s\\%s", in_dir[i].dir, in_dir[i].name);
+        if (same_text(up, want)) {
+            format(out, 13, "%s", want);
+            return i;
+        }
+    }
+    return -1;
+}
+
 /* a card error after the new entry (or the deletion) was written: the
  * file is right, its old clusters lost until a PC's disk check */
 static void not_freed(const char *name)
@@ -134,8 +173,13 @@ int cmd_put(int argc, char **argv)
         rx.date = parse_number(argv[3], 16, &ok3);
         rx.time = parse_number(argv[4], 16, &ok4);
     }
-    if (!good_name(argv[0]) || !ok1 || !ok2 || !ok3 || !ok4)
+    rx.sub = good_name(argv[0]) ? -1 : in_dir_file(argv[0], rx.name);
+    if ((rx.sub < 0 && !good_name(argv[0])) || !ok1 || !ok2 || !ok3 || !ok4)
         return CMD_USAGE;
+    if (rx.sub >= 0 && rx.size > in_dir[rx.sub].max) {
+        say("error: %s: %lu bytes; it takes at most %lu\n", rx.name, rx.size, in_dir[rx.sub].max);
+        return CMD_OK;
+    }
     rx.big = rx.size > STAGE_MAX;
     if (rx.stream.first)                /* a big one cancelled part way */
         fat_stream_cancel(&rx.stream);
@@ -143,9 +187,10 @@ int cmd_put(int argc, char **argv)
         say("error: card: %s\n", card_info);
         return CMD_OK;
     }
-    for (i = 0; argv[0][i]; i++)
+    for (i = 0; rx.sub < 0 && argv[0][i]; i++)
         rx.name[i] = argv[0][i] >= 'a' && argv[0][i] <= 'z' ? argv[0][i] - 32 : argv[0][i];
-    rx.name[i] = 0;
+    if (rx.sub < 0)
+        rx.name[i] = 0;
     rx.limit = !rx.big ? 0 : same_text(rx.name, SDP_BOOT) ? BOOT_MAX :
                same_text(rx.name, SDP_APP) ? APP_MAX : 0;
     rx.to_card = 1;
@@ -237,13 +282,31 @@ static void receive_done(void)
         fail("%s: %s; not written", rx.name, why);
         return;
     }
-    if ((r = fat_write(ic705_dir, rx.name, STAGE, rx.size, rx.date, rx.time)) && r != E_NOTFREED) {
+    if (rx.sub >= 0) {                  /* SAT\TLE.TXT: its folder found, or made */
+        uint32_t dir;
+
+        if ((r = fat_mkdir(ic705_dir, in_dir[rx.sub].dir, rx.date, rx.time, &dir))) {
+            fail("%s\\%s: %s; %s not written", SDP_OLD_PATH, in_dir[rx.sub].dir,
+                 r == E_UNUSABLE ? "a file has that name" : error_name(r), rx.name);
+            return;
+        }
+        r = fat_write(dir, in_dir[rx.sub].name, STAGE, rx.size, rx.date, rx.time);
+    } else {
+        r = fat_write(ic705_dir, rx.name, STAGE, rx.size, rx.date, rx.time);
+    }
+    if (r && r != E_NOTFREED) {
         fail("writing %s: %s", rx.name, error_name(r));
         return;
     }
     say("ok %s %lu bytes written\n", rx.name, rx.size);
     if (r)
         not_freed(rx.name);
+    if (rx.sub >= 0) {                  /* sat_trk.c reads the files as the page opens */
+        say("note: MENU > DIGITAL > SAT reads it the next time the page opens\n");
+        remote_event(REMOTE_DONE, "%s updated, %lu bytes; reopen SAT to use it",
+                     rx.name, rx.size);
+        return;
+    }
     remote_event(REMOTE_DONE, "%s updated, %lu bytes", rx.name, rx.size);
 }
 

@@ -177,7 +177,7 @@ static lv_obj_t *key_box(struct dig_page *p, int y, int h, lv_event_cb_t cb)
     lv_obj_t *k = ui_box(p->root, DIG_UI_KEYS_X, y, DIG_UI_KEY_W, h);
 
     ui_tile_style(k, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
     return k;
@@ -212,7 +212,7 @@ void dig_page_return(struct dig_page *p, int y)
     lv_obj_t *k = ui_box(p->root, DIG_UI_KEYS_X, y, DIG_UI_KEY_W, UI_POPUP_RETURN_H);
 
     ui_tile_style(k, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, on_return, LV_EVENT_CLICKED, p);
     ui_return_icon(k);

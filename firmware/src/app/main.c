@@ -94,6 +94,7 @@
 #include "world_file.h"
 #include "sat_trk.h"
 #include "pota_card.h"
+#include "contest_card.h"
 #include "scout_run.h"
 #include "menu_ui.h"
 #include "tx_guard.h"
@@ -101,7 +102,9 @@
 #include "fpga_choice.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 #include "sd_paths.h"
+#include "theme_card.h"
 #include "civ_usb.h"
+#include "usb_audio.h"
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
@@ -311,6 +314,7 @@ static void gui_task(void *arg)
             }
             ui_request = UI_REQ_NONE;
             if (ui_layout_state == UI_LAYOUT_WANTED) {         /* "ui reload", start-up */
+                theme_card_take();      /* the theme the settings name, read at start (theme_card.h) */
                 radio_ui_layout(ui_layout_text[0] ? ui_layout_text : 0, ui_layout_result,
                                 sizeof ui_layout_result);
                 __asm__ volatile("" ::: "memory");
@@ -361,6 +365,7 @@ static void audio_sample(int16_t s)
     autoid_rx_sample(s);                /* the scope's mode labels (SET > Function) */
     replay_sample(s);                   /* instant replay's store (SET > Function), while ON */
     acars_rx_sample(s);                 /* MENU > DIGITAL > ACARS (nothing until opened) */
+    usb_audio_sample(s);                /* SET > Function > USB Audio, while ON (usb_audio.h) */
 }
 
 static void info(void)
@@ -376,6 +381,17 @@ static void info(void)
 
         say("CI-V USB: %s, address %02X; %lu frames, %lu NG\n", on ? "ON" : "OFF", a,
             (unsigned long)frames, (unsigned long)ng);
+    }
+    {
+        struct usb_audio_info u;
+        const struct usb_stats *st = usb_stats();
+
+        usb_audio_get(&u);
+        say("USB Audio: %s%s; %lu packets, %lu samples to the PC, %lu stream starts; dropped %lu (full) "
+            "%lu (stall), %lu underruns\n", u.on ? "ON" : u.refused ? "OFF (no room)" : "OFF",
+            u.streaming ? ", streaming" : "", (unsigned long)u.packets, (unsigned long)u.samples,
+            (unsigned long)st->audio_starts, (unsigned long)u.full_drops, (unsigned long)u.stall_drops,
+            (unsigned long)u.underruns);
     }
 }
 
@@ -592,6 +608,7 @@ static void card_ready(void)
     tx_enable_load(&s);                 /* SET > Function > Transmit, Max TX Power: OFF, 1 % unless saved */
     dvmode_ui_load(&s);                 /* SET > DV Modes: the receive filters (dvmode_ui.h) */
     civ_usb_load(&s);                   /* SET > Function > CI-V USB, before usb_init() (civ_usb.h) */
+    usb_audio_load(&s);                 /* SET > Function > USB Audio, before usb_init() (usb_audio.h) */
     /* first: the dsp task waits for it. FPGATEST.BIN only when SET >
      * Function > FPGA says so (settings_load ran before this: remote_task.c) */
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);
@@ -599,7 +616,12 @@ static void card_ready(void)
     sdp_start();                        /* \SHACKBOX and its folders, where missing (sd_paths.h) */
     sdp_move();                         /* \IC-705's MEMORY.CSV and the like, once, into \SHACKBOX\CONFIG */
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
-    ui_cmd_started(lang_card_load());   /* LANG.TXT, then LAYOUT.JSN (lang_card.h) */
+    {
+        int rebuild = lang_card_load(); /* LANG.TXT (lang_card.h) */
+
+        rebuild |= theme_card_start(&s);    /* SET > Display > Theme (theme_card.h) */
+        ui_cmd_started(rebuild);        /* then LAYOUT.JSN; the screen built again if either changed it */
+    }
     call_log_load();
     wifi_file_load();
     memory_load();
@@ -616,6 +638,7 @@ static void card_poll(void)
     wifi_file_poll();
     memory_poll();
     chirp_file_poll();                  /* MENU > MEMORY: CHIRP.CSV IMPORT and EXPORT, when asked */
+    theme_card_poll();                  /* SET > Display > Theme: the card's themes, when asked */
     scanner_file_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* SCAN > SCANNER: its list and log (nothing until opened) */
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */
@@ -634,6 +657,8 @@ static void card_poll(void)
     sat_file_poll();                    /* MENU > DIGITAL > SAT: TLE.TXT, SATS.TXT as it opens */
     pota_card_poll();                   /* MENU > DIGITAL > POTA: contacts, spots, the queue */
     civ_usb_poll();                     /* the CI-V port, when ON (civ_usb.h) */
+    usb_audio_poll();                   /* USB audio: the feed while the PC streams (usb_audio.h) */
+    contest_card_poll();                /* MENU > DIGITAL > CONTEST: the log read, appended, exported */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
 }
 
