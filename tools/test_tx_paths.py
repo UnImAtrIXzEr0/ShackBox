@@ -136,6 +136,15 @@ the code that keys asks it, and that nothing else keys:
     from the gui task when the Wi-Fi task stops polling; its requests come
     after the console password check; TXG_SRC_WEB is named nowhere else
     but tx_guard, and is automatic; the menu row only sets the value.
+  - CW keyed per element (drivers/cw_key.c, docs/HF_TX.md): CW text goes
+    out by cw_key_send() only, which checks Transmit before it queues or
+    asks, and asks by radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW) only; the
+    keyer (sbx_cw_*) is run by cw_key.c alone; radio.c takes the text
+    with CW's request in tx_poll() (another's request drops it), turns the SHARC's CW gate on only
+    just before tx_on() on the way that keys (why == TXG_OK), sends the
+    keyer's runs only while keyed and not cut, cuts on a stuck key, and
+    turns the gate off only after tx_off(); the SHARC's key can be down
+    only while its transmit bit is on.
 
 Prints "test_tx_paths: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -1077,6 +1086,56 @@ def main():
     m = re.search(r"case F_WEB_PTT:(.*?)break;", fo, flags=re.S)
     ok(m is not None and not re.search(r"radio_tx_ask|radio_want_tx|tx_guard|tx_enable|rf_dac|tx_on|web_ptt_config",
                                        m.group(1)), "menu: F_WEB_PTT only sets the value")
+    # -- CW keyed per element (drivers/cw_key.c): one way in, through
+    # tx_guard; the keyer's words only while keyed
+    cwk_p = root / "drivers/cw_key.c"
+    ok(cwk_p.exists(), "drivers/cw_key.c is there")
+    cwk = strip_comments(cwk_p.read_text()) if cwk_p.exists() else ""
+    send = body(cwk, "cw_key_send")
+    ok(send != "", "cw_key.c has cw_key_send()")
+    first = re.search(r"if\s*\(([^)]*\))\s*\)?", send)
+    ok(first is not None and "!tx_guard_enabled()" in first.group(1) and
+       send.find("TXG_TX_OFF") < send.find("sbx_cw_send(") < send.find("radio_tx_ask("),
+       "cw_key_send(): Transmit OFF checked first, before the text is queued or transmit asked")
+    ok(re.findall(r"\bradio_tx_ask\(([^)]*)\)", cwk) == ["CW_KEY_ASK_S, TXG_SRC_CW"],
+       "cw_key.c asks only radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW)")
+    ok(not re.search(r"\b(radio_want_tx|rf_dac|rf_frame|pin_set|tx_on|cmd|dsp_word)\b", cwk),
+       "cw_key.c keys or writes the hardware itself")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel != "drivers/cw_key.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_cw_(tick|send|ptt|abort|set_speed|set_hang_ms)\s*\(", s),
+               "%s runs the CW keyer (cw_key.c alone may)" % rel)
+        if rel not in ("drivers/cw_key.c", "drivers/radio.c"):
+            ok(not re.search(r"\bcw_key_(take|start|poll|hold|stuck|stop)\s*\(|CW_KEY_GATE", s),
+               "%s drives CW keying (radio.c tx_poll alone may)" % rel)
+    for fn in ("cw_key_take", "cw_key_start", "cw_key_poll", "CW_KEY_STUCK", "CW_KEY_GATE_ON", "CW_KEY_GATE_OFF"):
+        n_all = len(re.findall(r"\b" + fn + r"\b", radio))
+        ok(n_all >= 1 and n_all == len(re.findall(r"\b" + fn + r"\b", tx_poll)),
+           "radio.c: %s only in tx_poll()" % fn)
+    ok(re.search(r"if\s*\(want >= 0 && !by_ptt\)\s*cw_want\s*=\s*cw_key_take\(asked_src\)", tx_poll) is not None,
+       "tx_poll(): CW's text taken with every request but the PTT's (kept only for CW's own)")
+    take = body(cwk, "cw_key_take")
+    ok(re.search(r"if\s*\(src == TXG_SRC_CW\)\s*return 1;\s*cw_key_stop\(\);", take) is not None,
+       "cw_key_take(): the text kept for TXG_SRC_CW's request only, else dropped")
+    gate_on = tx_poll.find("cmd(CW_KEY_GATE_ON)")
+    keyb = tx_poll.rfind("why == TXG_OK", 0, gate_on)
+    ok(gate_on > 0 and keyb > 0 and tx_poll.find("tx_on();", gate_on) > gate_on and
+       tx_poll.find("tx_on();", keyb) > gate_on, "tx_poll(): the CW gate on just before tx_on(), on the way that keys")
+    ok(re.search(r"if\s*\(tx_cw && !tx_cut\)\s*\{[^}]*cw_key_poll\(", tx_poll) is not None,
+       "tx_poll(): the keyer's runs only while keyed CW and not cut")
+    ok(re.search(r"if\s*\(st == CW_KEY_STUCK\)\s*\{[^}]*tx_cut\s*=\s*1", tx_poll) is not None,
+       "tx_poll(): a stuck key cuts the transmission")
+    off = tx_poll.find("tx_off();")
+    ok(off > 0 and tx_poll.find("cmd(CW_KEY_GATE_OFF)") > off, "tx_poll(): the CW gate off only after tx_off()")
+    ok(re.search(r"why\s*=\s*TXG_LOCKED;", tx_poll) is not None and
+       re.search(r"asked_src == TXG_SRC_CW && !by_ptt &&\s*\(!cw_want \|\| \(radio\.mode != RADIO_CW && radio\.mode != RADIO_CWR\)\)",
+                 tx_poll) is not None,
+       "tx_poll(): CW's request without its text, or outside CW, refused")
+    txc_p = root / "dsp/tx.c"
+    txc = strip_comments(txc_p.read_text()) if txc_p.exists() else ""
+    ok(re.search(r"key\s*=\s*on;\s*if\s*\(on && cwkey_gate\(\)", txc) is not None,
+       "dsp/tx.c: the CW key is down only while the transmit bit is on")
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
