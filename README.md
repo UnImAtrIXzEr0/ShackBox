@@ -330,8 +330,9 @@ on the air yet. Transmit is OFF by default (SET > Function > Transmit), capped a
 ### Transmit safety
 
 ShackBox adds a transmit guard (`tx_guard` in the firmware) that every keying
-path goes through: the microphone PTT, a Bluetooth headset's PTT, the console
-and FT8. It is built and covered by host tests, but **it has not yet been
+path goes through: the microphone PTT (and with it the digital voice modes),
+a Bluetooth headset's PTT, the console, FT8, the CW keyer's SEND, RTTY's TX
+line and the web page's PTT. It is built and covered by host tests, but **it has not yet been
 checked on the bench**, and its SWR readings come from the radio's own
 bridge, which needs checking against a wattmeter.
 
@@ -346,7 +347,7 @@ bridge, which needs checking against a wattmeter.
 | Time-out timer | 3 minutes by default (1 to 30 at SET > Function). Console transmit stops after 30 s and FT8 after 14 s. |
 | Heartbeat | If the radio task stops while keyed, the watchdog interrupt turns the transmitter off within about 0.4 s and latches a fault. |
 | PTT Lock at power-up | PTT Lock is on at every power-up and never saved: the microphone and Bluetooth PTT key nothing until you turn it off at SET > Function. |
-| Locked features | FT8 transmit, the SWR sweep, DTMF SEND, the BBS, the hotspot's transmit, AUTO TUNE, XFC and VOX are locked. FT8 can be unlocked only by a deliberate console command, for the bench. |
+| Locked features | FT8 transmit, the SWR sweep, DTMF SEND, the BBS, the hotspot's transmit, SSTV and PICTURE send, VOICE MEM's SEND, AUTO TUNE, XFC and VOX are locked. FT8 can be unlocked only by a deliberate console command, for the bench. |
 | PA temperature | A hook for stock's two-step protection is in place, but the temperature reading has not been found yet, so it does not act. |
 
 ### Turning transmit on (at your own risk)
