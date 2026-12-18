@@ -719,6 +719,17 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   (default the greeting), skipped if the speaker is muted. Host test of the
   timing; check on the radio that it does not delay start-up.
 
+- int16 plan (Bruce, 2026-12-18): do NOT build/test/load the final int16
+  until everything has landed: int16 base (int15 + upstream-alc + log-get +
+  install-docs), transmit phases (tx-all) and the library transmitters,
+  fixes16 (splash, start reason, low battery, layouts), docfix16, va3bpf
+  #39/#41/#43/#45, and the V/UHF cold-start fix if proven. Then one full test
+  run and TWO cards from the same build: card-beta2-int16-stock (stock
+  FPGA.BIN) and card-beta2-int16-va3bpf (VA3BPF v0.5.0 FPGATEST.BIN,
+  sha256-checked, FPGA setting starting on Open705 (test), stock FPGA.BIN
+  kept as fallback). Same receive checks on both; transmit stays off on the
+  VA3BPF-FPGA card until his FPGA's transmit path is bench-checked.
+
 - Bluetooth keyboard (added 2026-12-18, Bruce's request): type on the radio
   from a Bluetooth keyboard (FT8/PSK/RTTY/CW text, BBS and packet terminal,
   logging, the on-screen keyboard's fields). The Bluetooth module (Hosiden
