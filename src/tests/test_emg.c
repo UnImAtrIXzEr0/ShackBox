@@ -535,13 +535,17 @@ static void test_battery(void)
     for (int m = 0; m <= 10; m++)
         sbx_emg_batt_sample(1000 + (uint32_t)m * 60, (uint16_t)(800 - m * 4));
     CHECK_EQ(sbx_emg_batt_estimate(&minutes), 0);       /* 10 minutes: not yet */
-    for (int m = 11; m <= 30; m++)
+    /* an hour of it: the library keeps one sample in 225 s of its 2 h
+     * window and fits a line, so its answer settles by then (at 30
+     * minutes the library's own said 184 for 170: within its 20 %, but
+     * not near enough to check the rate's arithmetic by) */
+    for (int m = 11; m <= 60; m++)
         sbx_emg_batt_sample(1000 + (uint32_t)m * 60, (uint16_t)(800 - m * 4));
     r = sbx_emg_batt_estimate(&minutes);
-    CHECK_EQ(r, 3);                     /* 0.4 % a minute, 68 % left: about 170 min */
-    CHECK(minutes >= 160 && minutes <= 180);
+    CHECK_EQ(r, 3);                     /* 0.4 % a minute, 56 % left: about 140 min */
+    CHECK(minutes >= 130 && minutes <= 150);
     CHECK_EQ(sbx_emg_batt_estimate(0), 3);              /* minutes may be NULL */
-    sbx_emg_batt_sample(1000 + 31 * 60, 900);           /* +22 %: a charger */
+    sbx_emg_batt_sample(1000 + 61 * 60, 900);           /* +34 %: a charger */
     r = sbx_emg_batt_estimate(&minutes);
     CHECK(r == 0 || r == 1);
     sbx_emg_batt_reset();
