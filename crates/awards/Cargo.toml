@@ -1,0 +1,10 @@
+[package]
+name = "awards"
+description = "no_std award tracking and log-sync formats for ShackBox: callsign to DXCC entity from a user table, DXCC, WAS, WAZ, VUCC, IOTA, POTA and SOTA counts, ADIF export since a marker, LoTW report import, upload payloads, PC companion sync frames"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+logbook = { path = "../logbook" }
