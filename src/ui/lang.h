@@ -26,9 +26,9 @@
 /* the most text a translation may have, every string's bytes with its
  * NUL. The English is about 18 KB key by key; Japanese, 3 bytes a
  * character in UTF-8 and about half the characters, runs 1.3 to 1.8 times
- * that: 40 KB leaves room for it and for strings still to come
+ * that: 48 KB leaves room for it and for strings still to come
  * (docs/LANGUAGES.md). Under 64 KB: the table keeps 16-bit offsets. */
-#define LANG_ARENA     (40 * 1024)
+#define LANG_ARENA     (48 * 1024)
 /* the memory a translation with @text bytes of text takes: its table (an
  * offset a string) and its text; taken from the heap only when there is
  * one (app/lang_card.c), none at all with no file */
