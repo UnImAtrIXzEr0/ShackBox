@@ -50,6 +50,18 @@ compiled-out ALC: prefer his ALC/COMP over ours if they clash, and re-test
 V/UHF receive with his DSP program. #41's no-boot-while-transmitting is a
 safety fix: merge it.
 
+**OPEN705 NEWS (checked 2026-12-18 15:52 ET):** VA3BPF merged today:
+#49 CW key and keyer with BK-IN, battery and power source on the status bar
+(09:46); #51 WFM stereo, stereo headphones, stereo web audio, SHARC time
+(10:59); #53/#55 README screenshots; #57 BAND popup F-INP (typed
+frequency, 11:59); #60 DSP: AK4951 codecs picked at start as stock does
+(14:30; this may be the audio-chip fix ShackBox planned to offer him:
+compare and prefer his). Check each against beta2-next: his CW keyer
+overlaps our cw-key (0x71, a vhf-fix suspect) and keyer memories; his
+battery display overlaps our low-battery work; WFM stereo touches the DSP
+program like the V/UHF bug. Merge his where they clash, then re-test V/UHF
+receive.
+
 **CLOUD WORK STARTED 2026-12-18 09:52 ET (to avoid doing it twice):**
 cloud/tx-hooks writes docs/TX_HOOKS.md (the list) and any missing
 library-only modulators in crates/ (no firmware); cloud/xmas-morse adds
