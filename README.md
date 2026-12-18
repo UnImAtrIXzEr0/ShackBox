@@ -22,14 +22,20 @@ level.
 > made, supported or endorsed by Icom. "IC-705" is Icom's model name, used
 > here only to say which radio this runs on. Use it at your own risk.
 
-**Transmit warning.** No ShackBox build has been bench-checked for transmit
-yet. Every transmit feature added by ShackBox is locked until it has been
-tried at low power into a dummy load, with deviation and spectrum measured.
-The newest test build also has a master transmit switch (SET > Function >
-Transmit), OFF after a fresh install or a settings reset, and a Max TX
-Power ceiling of 1 % unless you raise it; both are host-tested and not yet
-tried on a radio (see [Transmit safety](#transmit-safety)).
-Read [Safety and the rules](#safety-and-the-rules) and
+**Transmit warning.** Transmit is **OFF by default**: SET > Function >
+Transmit is OFF after a fresh install and after a settings reset, and
+while it is OFF nothing keys the radio (the transmit code itself checks
+it, for every path). Next to it, **Max TX Power** is a ceiling no feature
+or knob goes above: **1 %** unless you raise it, and the build holds every
+transmission to 10 % whatever it says, until power control is checked
+with a power meter. **Bench first:** before any antenna, transmit into a
+dummy load at 1 %, with deviation and spectrum measured on an SDR or
+spectrum analyser. No ShackBox build has been bench-checked for transmit
+yet; the switch and the ceiling are host-tested and not yet tried on a
+radio, and some features (FT8 transmit, the BBS, the SWR sweep, DTMF SEND,
+SSTV send) stay locked whatever the switch says (see
+[Transmit safety](#transmit-safety)). Read
+[Safety and the rules](#safety-and-the-rules) and
 [Turning transmit on](#turning-transmit-on-at-your-own-risk) before you key up.
 
 ## Contents
