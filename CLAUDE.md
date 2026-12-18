@@ -782,6 +782,24 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   nightly UI test walking every settings page. Old settings files must
   still load (new bytes default safely; transmit stays OFF). Add it to the
   site's workbench as In progress.
+- Full-screen APRS map, weather and propagation pages (added 2026-12-18,
+  Bruce's request; prompted by BI1BIF's IC-705 firmware patch 1.10.0 adding
+  a weather forecast, shortwave propagation and a better APRS full-screen
+  map). BI1BIF's firmware has no open licence: feature ideas from its public
+  announcements only, never its code, files or screenshots copied.
+  (1) APRS map on the radio: the LVGL screen for the radar and baked street
+  map (crates/aprs radar.rs, crates/mapfile and tools/mapbake are done and
+  PC-tested; the firmware drawing, symbols, pan/zoom by touch and dial,
+  station tap for details, track trails, and the map files on the card in
+  \SHACKBOX\MAPS are not). (2) Weather forecast page: over Wi-Fi from a
+  public source whose terms allow it (e.g. the US National Weather Service
+  API for the GPS position; check terms and rate limits; outside the US,
+  another open source or none), cached on the card with its age shown;
+  offline, NOAA weather radio on 162.4-162.55 MHz is one key away. (3) HF
+  propagation page: solar flux, K/A index, band conditions by day/night,
+  from a public feed whose terms allow it (e.g. NOAA SWPC), cached, shown on
+  the CLOCK/HamClock page too; plus ShackBox's own Scout results as
+  real on-air evidence. Receive and Wi-Fi only; nothing transmits.
 - Christmas start-up (Bruce, 2026-12-18, wanted now, not only on the 25th):
   (1) DONE in the repo: a Christmas SPLASH.BMP (snow, lights, tree, "Merry
   Christmas and 73 from ShackBox"; 480x272 16-bit made with png2bmp.py) is
