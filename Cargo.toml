@@ -16,7 +16,25 @@ panic = "abort"
 
 [profile.release]
 panic = "abort"
-opt-level = 3
+# "s": the firmware's code lives in the radio's RAM with everything else
+# (APP.BIN's 6 MB), so a smaller library is free RAM: 71 KB less than
+# opt-level 3 with every crate at "s" (2026-12-18). The receivers that
+# must keep up with the audio or finish within a slot stay at 3 below.
+opt-level = "s"
 lto = true
 codegen-units = 1
 debug = true
+
+# FT8 and FT4: a slot's decode took 7.3 s of the 15 on the radio at 3; the
+# resampler that feeds them; WSPR; the mode detector and APRS, which run on
+# the receive audio all the time they are on
+[profile.release.package.ft8]
+opt-level = 3
+[profile.release.package.audio]
+opt-level = 3
+[profile.release.package.wspr]
+opt-level = 3
+[profile.release.package.detect]
+opt-level = 3
+[profile.release.package.aprs]
+opt-level = 3
