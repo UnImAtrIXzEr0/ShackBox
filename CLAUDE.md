@@ -677,6 +677,18 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   cap 1%, SWR trip, watchdog) with a test that it is blocked while OFF and
   clamped by the cap. Build and test them on the PC; each one is keyed for
   the first time only with Bruce at the bench, dummy load, SDR watching.
+- XARA decision (Bruce, 2026-12-18): PORT the XARA code. Source:
+  https://github.com/VA7DBI/fork-xara (MIT, "Copyright (c) 2026 x0rro",
+  workspace license = "MIT", v0.1.3; crates xara-phy, xara-arq, xara-host,
+  xara-ui, xara, xara-testkit). Bruce accepted the provenance doubt in the
+  research report (scratchpad xara_report.md): the clean black-box VARA
+  path is dropped. Keep x0rro's MIT notice with the ported code and record
+  it in PROVENANCE.md and LICENSES. Never enable or port XARA's
+  `registered` feature (VARA's paid speeds). Transmit stays locked until
+  the SSB audio-out bench checks (HF) / FM path bench check, and Bruce
+  decides on on-air use (97.309(a)(4) question open). Bruce should still
+  read VARA's own Terms before running VARA for interop tests.
+
 - VARA transmit through XARA, research first (added 2026-12-18, Bruce's
   request; he wants it called XARA for transmit): a VARA-compatible sender
   that can connect to a Winlink gateway, starting from XARA (x0rro, MIT,
