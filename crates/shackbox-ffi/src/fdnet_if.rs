@@ -8,6 +8,7 @@
 
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, c_void, CStr};
+use core::mem::MaybeUninit;
 use fdnet::wire::{entry, handle, status, MSG_MAX};
 use fdnet::{Contact, Error, Log, Mode, Text, What};
 
@@ -53,15 +54,33 @@ pub struct SbxFdEntry {
 /// Sends one message (C: `sbx_fdnet_send_fn`).
 pub type SendFn = Option<extern "C" fn(ctx: *mut c_void, msg: *const u8, len: c_int)>;
 
-struct Global(UnsafeCell<Log<CAP>>);
+struct Global(UnsafeCell<MaybeUninit<Log<CAP>>>, UnsafeCell<bool>);
 // One task only.
 unsafe impl Sync for Global {}
 
-static ST: Global = Global(UnsafeCell::new(Log::new(1)));
+// Built on first use, so the static is all zero (no 42 kB in .data).
+static ST: Global = Global(UnsafeCell::new(MaybeUninit::uninit()), UnsafeCell::new(false));
+
+/// The static log made afresh in place as node `me` (never on the stack:
+/// it is about 42 kB).
+fn st_make(me: u8) -> &'static mut Log<CAP> {
+    // SAFETY: single task, no re-entry; init_in writes the whole log.
+    unsafe {
+        let log = Log::init_in(&mut *ST.0.get(), me);
+        *ST.1.get() = true;
+        log
+    }
+}
 
 fn st() -> &'static mut Log<CAP> {
-    // SAFETY: single task, no re-entry.
-    unsafe { &mut *ST.0.get() }
+    // SAFETY: single task, no re-entry; the flag says init_in made it.
+    unsafe {
+        if *ST.1.get() {
+            (*ST.0.get()).assume_init_mut()
+        } else {
+            st_make(1)
+        }
+    }
 }
 
 fn err(e: Error) -> c_int {
@@ -108,7 +127,7 @@ pub extern "C" fn sbx_fdnet_init(node: c_int) -> c_int {
     if n == 0 {
         return -2;
     }
-    *st() = Log::new(n);
+    st_make(n);
     0
 }
 
