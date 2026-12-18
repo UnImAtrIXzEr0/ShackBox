@@ -42,6 +42,7 @@ Read [Safety and the rules](#safety-and-the-rules) before you key up.
   - [Digital voice and the hotspot](#digital-voice-and-the-hotspot)
   - [Winlink: ARDOP and the VARA monitor](#winlink-ardop-and-the-vara-monitor)
   - [From Open705 v0.4.0](#from-open705-v040)
+  - [HF transmit (test build)](#hf-transmit-test-build)
   - [Transmit safety](#transmit-safety)
   - [The library on its own](#the-library-on-its-own)
   - [ACARS receive](#acars-receive)
@@ -167,9 +168,9 @@ through automatically every night by the [nightly test](#tools-and-testing).
 | Page | Status | What it does |
 |---|---|---|
 | MENU > MEMORY | **ON RADIO** | 100 memory channels kept in `MEMORY.CSV` on the card. Write, clear, tune with MULTI push. |
-| MENU > MEMORY > CHIRP | **PC-TESTED** (in the firmware) | Import and export of CHIRP's generic CSV as `\IC-705\CHIRP.CSV`, with a confirm that lists the channels replaced and the rows skipped. A memory channel holds frequency, mode and name only, so offsets, tones and D-STAR calls are dropped and reported. Not yet tried with a file from a real CHIRP, or on a radio; the stock IC-705 memory CSV is not read yet (its columns are not published). See [firmware/docs/CHIRP.md](firmware/docs/CHIRP.md). |
+| MENU > MEMORY > CHIRP | **PC-TESTED** (in the test build, radio check pending) | Import and export of CHIRP's generic CSV as `\IC-705\CHIRP.CSV`, with a confirm that lists the channels replaced and the rows skipped. A memory channel holds frequency, mode and name only, so offsets, tones and D-STAR calls are dropped and reported. Not yet tried with a file from a real CHIRP, or on a radio; the stock IC-705 memory CSV is not read yet (its columns are not published). See [firmware/docs/CHIRP.md](firmware/docs/CHIRP.md). |
 | MENU > SCAN | **ON RADIO** | Program scan of the band, and memory scan. |
-| SCAN > SCANNER | **PC-TESTED** (in the firmware), **RX ONLY** | A conventional scanner for public safety, weather and other channels: your own list in `\IC-705\SCANNER.CSV` (or the memory channels), up to 8 groups, a priority channel checked every 2 s, hold, skip and lockout (kept in the settings), a carrier that stays on 60 s skipped, P25 unit and talkgroup IDs, encrypted P25 calls skipped, and a heard log (`SCANLOG.CSV`). No trunking yet. No frequency list is shipped. Scanner laws differ by state and country: see [firmware/docs/SCANNER.md](firmware/docs/SCANNER.md). |
+| SCAN > SCANNER | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | A conventional scanner for public safety, weather and other channels: your own list in `\IC-705\SCANNER.CSV` (or the memory channels), up to 8 groups, a priority channel checked every 2 s, hold, skip and lockout (kept in the settings), a carrier that stays on 60 s skipped, P25 unit and talkgroup IDs, encrypted P25 calls skipped, and a heard log (`SCANLOG.CSV`). No trunking yet. No frequency list is shipped. Scanner laws differ by state and country: see [firmware/docs/SCANNER.md](firmware/docs/SCANNER.md). |
 | MENU > MPAD | **ON RADIO** | Ten quick memos in `MPAD.CSV`. |
 | MENU > METER | **ON RADIO** | Every meter the radio reads, at once. |
 | MENU > SWR | **ON RADIO** | The SWR of the last transmission. The SWR sweep is **TX LOCKED**. |
@@ -178,7 +179,13 @@ through automatically every night by the [nightly test](#tools-and-testing).
 | MENU > DTMF | **PC-TESTED** (in the firmware) | 16 DTMF memories of up to 24 digits in `DTMF.CSV`, with an on-screen keypad. SEND is **TX LOCKED**. |
 | SET > Function | **ON RADIO** | MAIN Dial Auto TS; Auto Power OFF (off, 30 to 120 min); PTT Lock; Time-Out Timer (1 to 30 min, default 3); TX Protection (shows a latched trip); RDS; FT8 in Background; REF Adjust (from Open705). |
 | SET > Function > Transmit, Max TX Power | **PC-TESTED** (in the firmware) | The master transmit switch, OFF by default and after a settings reset, and the power ceiling, 1 % by default (1, 2, 5, 10, 25, 50, 100 %). The rows only set the values; the transmit guard checks them before any keying. See [Transmit safety](#transmit-safety). |
-| SET > Function > Instant Replay | **PC-TESTED** (in the firmware), **RX ONLY** | Keeps the last 10, 20, 30 or 60 s of receive audio (off by default). The SPEECH key plays it again; held for 1 s, it saves it to the card as a recording. Not on transmit or in digital voice modes. How it sounds on a radio is not known yet. See [firmware/docs/REPLAY.md](firmware/docs/REPLAY.md). |
+| SET > Function > Instant Replay | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | Keeps the last 10, 20, 30 or 60 s of receive audio (off by default). The SPEECH key plays it again; held for 1 s, it saves it to the card as a recording. Not on transmit or in digital voice modes. How it sounds on a radio is not known yet. See [firmware/docs/REPLAY.md](firmware/docs/REPLAY.md). |
+| SET > Function > USB Audio | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | The radio's receive audio to the PC as a second USB sound card ("ShackBox RX audio"), for WSJT-X, fldigi or a recorder. OFF by default. Nothing goes from the PC to the transmitter: the USB function has no audio output to the radio. See [firmware/docs/USB_AUDIO.md](firmware/docs/USB_AUDIO.md). |
+| SET > Function > CI-V USB | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | A second serial port on the USB cable that speaks Icom's CI-V, so wfview, WSJT-X and fldigi (hamlib's IC-705) and logging programs can read and set the frequency, mode and filter and read the S-meter. OFF by default. PTT and every command that touches transmit are answered NG. See [firmware/docs/CIV.md](firmware/docs/CIV.md). |
+| SET > Function > GPS Logger | **PC-TESTED** (in the test build, radio check pending) | The GPS track saved to `\SHACKBOX\LOGS\TRACK` as GPX 1.1 or CSV: an automatic interval (a point on moving 25 m or turning, a heartbeat while parked) or a fixed 1 to 60 s. The track is private and is never copied by the release tools. Nothing keys. See [firmware/docs/TRACK.md](firmware/docs/TRACK.md). |
+| SET > Function > Web PTT | **PC-TESTED** (in the test build, radio check pending), **TX LOCKED** | A PTT key on the radio's web page. OFF by default, and needs the console password; every command is signed so it cannot be replayed. It stops when the page lets go, when its keep-alives stop for 1.5 s, and after 30 s. It goes through the same transmit guard as every other source. Transmit is OFF by default (SET > Function > Transmit), capped at 1 % power during the beta, and checked on the bench into a dummy load first. See [firmware/docs/WEB_PTT.md](firmware/docs/WEB_PTT.md). |
+| SET > Display > Theme: Tiles | **PC-TESTED** (in the test build, radio check pending) | The Tiles card theme, and the tile style lines in theme files and the theme editor (`tile_radius`, `tile_shape` raised or flat, `list_style` lines or tiles). See [firmware/docs/THEMES.md](firmware/docs/THEMES.md). |
+| QUICK MENU > SSB RX: DSB, ISB | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | DSB (suppressed carrier, both sides demodulated together) and ISB (two programmes, one in each sideband) inside SSB, with ISB Listen: both, USB or LSB. The audio to the jack is one channel for now, so ISB is not yet in stereo. Every keying is refused while either is chosen. See [firmware/docs/DSB_ISB.md](firmware/docs/DSB_ISB.md). |
 | SET > Function > FPGA | **PC-TESTED** (in the firmware) | Chooses stock's FPGA (the default) or Open705's test FPGA (`FPGATEST.BIN`) for the next start, and shows which one is running. On the test FPGA the status bar says "TEST FPGA" and transmit is refused until you allow it on the radio, again at every start. |
 | SET > Function > TX Band Plan | **PC-TESTED** (in the firmware) | The transmit band plan's region (US or Japan). Moving to the narrower Japanese plan works from the screen; going back to the US plan only from the USB console. Locked to Japan on a J radio. |
 | SET > Function > FT8 in Background | **PC-TESTED** (new, in the firmware), **RX ONLY** | Keeps FT8 (or FT4) decoding with the FT8 page closed while the radio is in USB on an FT8 dial frequency, so the band scope and the CLOCK page still get calls. Off by default. It lets the receiver go when you tune away or open WSPR. Added on 2026-12-16; not yet checked on the radio. |
@@ -227,6 +234,14 @@ opens and gives it back when it closes (see [Memory](#memory)).
 | **SCOUT (band watch)** | **ON RADIO**, **RX ONLY** | MENU > DIGITAL > SCOUT: hops FT8's dial frequencies band by band (160 m to 2 m, 1 to 4 slots a band), decodes what it hears and puts the stations on the CLOCK map in each band's colour, with a summary per band. Runs with the page closed; not at the same time as the hotspot. Never transmits. On the radio it decoded FT8 stations on 80 m and put the frequency back when it stopped. See [firmware/docs/SCOUT.md](firmware/docs/SCOUT.md). |
 | **FOX (fox hunting)** | **ON RADIO** (page), **RX ONLY** | MENU > DIGITAL > FOX, the hound's side: about one reading a second (S-meter, the scope's level, GPS position, ATT, RF gain) drawn as coloured dots around you, a best guess from the strongest readings, bearings marked by hand and their crossings, the track saved to `\IC-705\FOX`. The page has opened on the radio; no hunt has been done with it yet. The fox (transmitter) side is not built. See [firmware/docs/FOX.md](firmware/docs/FOX.md). |
 | **ACARS** | **ON RADIO** (page), **RX ONLY** | MENU > DIGITAL > ACARS: six airband channels in AM, the message list and full text, messages that fail the check marked, positions as text only (not on the map), saved to `\SHACKBOX\ACARS`. Airband transmit is refused on every channel. The decoder reads a real public-domain recording on the PC; see [ACARS receive](#acars-receive) and [firmware/docs/ACARS.md](firmware/docs/ACARS.md). Listening is not legal everywhere. |
+| **EMERGENCY** | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | MENU > DIGITAL > EMERGENCY, or CALL pressed 4 or 5 times quickly (SET > Function > Emergency Key, OFF by default), then a confirm screen: your own net list from the card (none ships), a dimmed screen, the battery hours left, and a check-in and message log with the GPS time. It never transmits and never changes the transmit settings. See [firmware/docs/EMERGENCY_MODE.md](firmware/docs/EMERGENCY_MODE.md). |
+| **POCSAG** | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | Pager messages on an FM channel (DAPNET's 439.9875 MHz unless the radio was already in FM), at 512, 1200 or 2400 baud, listed and saved to the card. Needs ShackBox's `DSPPROG.BIN`. Not yet heard from a real pager transmitter. See [firmware/docs/POCSAG.md](firmware/docs/POCSAG.md). |
+| **AIS** | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | Ships' AIS on 161.975 or 162.025 MHz as a list and a radar around your position, saved as NMEA. **Not for navigation.** The digital receive channel is 12.5 kHz wide and AIS needs 25 kHz, so until that DSP work is done only strong, near ships may decode. Not yet tried on the air. See [firmware/docs/AIS.md](firmware/docs/AIS.md). |
+| **RPT DIR** | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | The repeaters nearest you (by GPS, else your grid square), from your own `REPEATER.CSV` in `\SHACKBOX\CONFIG`; no repeater list ships with ShackBox. In the simulator a made-up list showed no repeaters: being looked at. See [firmware/docs/RPTDIR.md](firmware/docs/RPTDIR.md). |
+| **VOICE MEM** | **PC-TESTED** (in the test build, radio check pending); SEND **TX LOCKED** | Eight clips of up to 20 s of the receive audio, recorded to the card and played through the speaker. SEND (on the air) is locked: the ARM's transmit audio is off in the build. When it opens: Transmit is OFF by default (SET > Function > Transmit), capped at 1 % power during the beta, and checked on the bench into a dummy load first. See [firmware/docs/VMEM.md](firmware/docs/VMEM.md). |
+| **KEYER** | **PC-TESTED** (in the test build, radio check pending), **TX LOCKED** | Eight CW memories (M1 to M8) from `\SHACKBOX\CONFIG\KEYER.TXT`, with fields such as their call, RST and serial number filled in; SEND keys CW through HF CW keying (below). Transmit is OFF by default (SET > Function > Transmit), capped at 1 % power during the beta, and checked on the bench into a dummy load first. In the simulator the key row runs off the right edge (to fix). See [firmware/docs/KEYER.md](firmware/docs/KEYER.md). |
+| **CONTEST** | **PC-TESTED** (in the test build, radio check pending) | Field Day and four general contest kinds: a dupe check as you type, score, QSO count and rate, Cabrillo 3.0 and ADIF to the card. Logging only: nothing on the page keys, tunes or changes the mode. Field Day's shared log over Wi-Fi is not built yet. See [firmware/docs/CONTEST.md](firmware/docs/CONTEST.md). |
+| **APRS notices and QSY** | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | On the APRS page: a frequency heard in a packet is offered for 2 minutes as a QSY key that tunes the radio when touched; messages to your call and stations within 5 km are shown. Nothing is ever done by itself, and nothing is sent (no acknowledgements). See [firmware/docs/APRS_NOTICES.md](firmware/docs/APRS_NOTICES.md). |
 | **CLOCK** | **ON RADIO**, display only | A world map (Natural Earth) with the gray line and the sun's position, UTC and local time, and the stations heard: FT8, FT4, WSPR and APRS by their locator or position, digital-voice callers by their callsign prefix (hollow dots, approximate). Also the hotspot's state and the farthest station in the last hour. No solar flux or K index: the radio has no source for them. |
 
 <p align="center">
@@ -263,6 +278,8 @@ warning at the top).
 | MENU > PICTURE | **PC-TESTED** (in the firmware), **RX ONLY** | D-STAR pictures: calls carrying fast data are kept raw on the card, with a JPEG viewer. |
 | SET > DV Set, DV Repeater Monitor Set | **PC-TESTED** (in the firmware), **RX ONLY** | Digital squelch, RX history options; listening to the repeater input. |
 | MENU > DV GW (HOTSPOT) | **PC-TESTED** (in the firmware), **RX ONLY** | A receive-only DExtra link to a D-STAR reflector over Wi-Fi; the voice plays through the radio's D-STAR receive path. A read-only dashboard at `/hotspot` on the radio's web page. Transmit to the reflector is **TX LOCKED**. |
+| MENU > DIGITAL > DR | **PC-TESTED** (in the test build, radio check pending), **TX LOCKED** | D-STAR DR, as far as this radio can do it: FROM (simplex, or a DV repeater from your `RPT.CSV`, nearest first) and TO (CQ, gateway CQ, a callsign, link, unlink, echo, info), set as UR, R1 and R2. Simplex only: repeater duplex is not built. Transmit is OFF by default (SET > Function > Transmit), capped at 1 % power during the beta, and checked on the bench into a dummy load first. See [firmware/docs/DR.md](firmware/docs/DR.md). |
+| SET > DV Modes > dPMR | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | dPMR calls heard: the calling and called IDs, the channel code, voice or data, emergency; dPMR446's 16 channels. Voice through the AMBE+2 decoder is untested. Not yet heard from a real dPMR radio. See [firmware/docs/DPMR.md](firmware/docs/DPMR.md). |
 
 ### Winlink: ARDOP and the VARA monitor
 
@@ -290,6 +307,18 @@ ShackBox is merged with Open705 v0.4.0. Its main additions, all Open705's work:
 See [Open705's README](https://github.com/va3bpf/Open705) for its full feature
 list and its own limits (no CI-V or USB audio yet, no new Bluetooth pairing,
 CW and RTTY transmit send only a carrier).
+
+### HF transmit (test build)
+
+New ways to transmit on HF, all in the newest test build and none of them
+on the air yet. Transmit is OFF by default (SET > Function > Transmit), capped at 1 % power during the beta, and checked on the bench into a dummy load first. See [firmware/docs/HF_TX.md](firmware/docs/HF_TX.md).
+
+| Feature | Status | Notes |
+|---|---|---|
+| CW keyed per element | **PC-TESTED** (in the test build, radio check pending), **TX LOCKED** | Before this, CW sent a steady carrier while keyed; now each element is keyed in the DSP. Used by the KEYER page's SEND. |
+| SSB speech compressor (COMP) | **PC-TESTED** (in the test build, radio check pending), **TX LOCKED** | COMP 0 (off) to 10 on the MULTI knob, USB and LSB microphone audio only, up to 15 dB. The software ALC loop is built but off. See [firmware/docs/HF_TX_SSB.md](firmware/docs/HF_TX_SSB.md). |
+| RTTY transmit | **PC-TESTED** (in the test build, radio check pending), **TX LOCKED** | From the RTTY page: a line of up to 63 characters sent as FSK at the page's mark, shift and baud rate, HF only. See [firmware/docs/HF_TX_RTTY.md](firmware/docs/HF_TX_RTTY.md). |
+| Power control and ALC | **IN PROGRESS** | Being merged from VA3BPF's Open705 work. Until it is checked with a power meter, power above 10 % is untested. |
 
 ### Transmit safety
 
@@ -465,7 +494,8 @@ operator against effort; MIT-compatible specifications only):
 2. PSK31/63/125: **IN PROGRESS**, in the library; PSK31/63 receive on a
    firmware page.
 3. NAVTEX (SITOR-B): **IN PROGRESS**, in the library and on a firmware page.
-4. POCSAG paging (for example DAPNET on 439.9875 MHz): **PLANNED**.
+4. POCSAG paging (for example DAPNET on 439.9875 MHz): **IN PROGRESS**, in
+   the test build, radio check pending.
 5. IL2P and FX.25 error correction on the packet and APRS stack: **IN
    PROGRESS**, in the library only.
 6. A CW skimmer, every CW signal in the passband at once: **IN PROGRESS**, in
@@ -482,19 +512,20 @@ LRPT.
 
 **Other plans:**
 
-- Emergency mode (**IN PROGRESS**: the logic is in the `emergency` crate;
-  the firmware page is on its own branch), contest logging and Field Day
-  (**IN PROGRESS**: the `contest` crate; no screens and no shared log over
-  Wi-Fi yet).
+- Emergency mode and the contest page (**IN PROGRESS**: in the test build,
+  radio check pending) and Field Day (**IN PROGRESS**: its page comes in the
+  next build; no shared log over Wi-Fi yet).
 - POTA/SOTA phase 2: spots over Wi-Fi, once POTA and SOTA allow it.
   Scanner phase 2: trunk tracking.
 - Japanese menus and card fonts (the translation table is in the firmware,
   see [firmware/docs/LANGUAGES.md](firmware/docs/LANGUAGES.md); no
   translation yet), and checks on a Japanese radio.
-- Stock features back: D-STAR DR and Terminal/AP mode, CI-V, USB audio,
-  voice memories, a GPS track logger.
-- DSB and ISB (independent sideband) transmit, and ISB receive in stereo
-  (lower sideband in one ear, upper in the other), after SSB transmit, power
+- Stock features back: D-STAR DR (simplex), CI-V, USB audio, voice
+  memories and a GPS track logger are in the test build, radio check
+  pending; D-STAR repeater duplex and Terminal/AP mode are still to come.
+- DSB and ISB (independent sideband) transmit (receive is in the test
+  build), and ISB receive in stereo (lower sideband in one ear, upper in
+  the other), after SSB transmit, power
   control and the SWR cut-off are bench-checked.
 - An FT8 A-B test: the stock firmware with WSJT-X over USB against
   ShackBox's own decoder, same band and time, counting decodes.
