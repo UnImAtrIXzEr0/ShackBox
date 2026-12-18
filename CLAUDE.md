@@ -906,6 +906,18 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   what we may change in DSPPROG first); (8) the D-STAR picture format
   (needs a capture from a stock radio by Bruce).
 
+- PC VARA keying (Bruce, 2026-12-18): the PC may key the radio through
+  CAT PTT (CI-V TX / the USB serial PTT VARA uses) for PC TX only (USB
+  audio as the transmit source, TXG_SRC_USBAUDIO). Every key-up still goes
+  through tx_guard (Transmit ON, power cap, SWR trip, watchdog, its limits)
+  and stays locked (GEN_TX_BENCH_USBAUDIO 0, TX_AUDIO_ARM_ENABLED 0) until
+  the bench checks pass; no other source may be keyed by CAT. Winlink
+  answers (Bruce): the API key is each ham's own (entered on the radio,
+  masked, never logged); the gateway list may be cached on the card; CMS
+  telnet in clear is OK; list refresh both by key and automatic (OFF by
+  default, at most daily); the catalog reply reader is forgiving and marked
+  untested until a real reply is captured.
+
 - More decisions (Bruce, 2026-12-18): (1) the SHARC load meter (branch
   sharc-load: `dsp load`, read-only) goes into int16. (2) Winlink routes in
   this order: telnet to the CMS over Wi-Fi, packet on 2 m/70 cm, ARDOP on
