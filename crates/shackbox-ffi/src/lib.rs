@@ -14,6 +14,8 @@
 //! from that task only. Call nothing here from an interrupt.
 #![cfg_attr(target_os = "none", no_std)]
 
+extern crate alloc;
+
 pub mod ant_if;
 pub mod awards_if;
 pub mod logsync_if;
@@ -29,6 +31,8 @@ pub mod rptdir_if;
 pub mod track_if;
 pub mod civ_if;
 pub mod dpmr_if;
+pub mod xara_heap;
+pub mod xara_if;
 /// Tests that use the shared station table or the map window take this.
 #[cfg(test)]
 pub(crate) static SHARED: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -606,6 +610,8 @@ mod abi_guard {
             include_str!("dpmr_if.rs"),
             include_str!("winlink_if.rs"),
             include_str!("hamclock_if.rs"),
+            include_str!("xara_if.rs"),
+            include_str!("xara_heap.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
