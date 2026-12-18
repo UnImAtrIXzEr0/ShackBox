@@ -785,6 +785,14 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   nightly UI test walking every settings page. Old settings files must
   still load (new bytes default safely; transmit stays OFF). Add it to the
   site's workbench as In progress.
+- One-tap activity presets (added 2026-12-18, Bruce's request): a preset
+  such as "POTA 20 m CW", "FT8 40 m", "Winlink", "2 m APRS" or "local
+  repeater" sets the frequency, mode, filter and that mode's settings at
+  once and opens that mode's own screen, so it is ready to use. Presets are
+  a file on the card (\SHACKBOX\CONFIG), editable on the radio and the web
+  page; a few defaults ship. With GPS, offer the nearest repeaters from the
+  repeater directory as presets. A preset only tunes and opens a page: it
+  never turns transmit on and never keys up.
 - Morse trainer and games (added 2026-12-18, Bruce's request; after the
   release): the 705 as a Morse trainer, so the Morserino-32 can stay home.
   Ideas from its public feature list only (no code): Koch lessons, random
