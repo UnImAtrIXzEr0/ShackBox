@@ -79,7 +79,10 @@ impl Call {
         }
         let full = c.full;
         let full = full.get(..c.full_len).unwrap_or(&[]);
-        if full.first() == Some(&b'/') || full.last() == Some(&b'/') || full.windows(2).any(|w| w == b"//") {
+        if full.first() == Some(&b'/')
+            || full.last() == Some(&b'/')
+            || full.windows(2).any(|w| w == b"//")
+        {
             return Err(CallError::Chars);
         }
         // The parts that say where: drop the "how" suffixes.

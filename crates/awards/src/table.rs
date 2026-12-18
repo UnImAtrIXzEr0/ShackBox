@@ -103,7 +103,8 @@ fn num(s: &[u8], max: u32) -> Option<u32> {
 }
 
 fn words(line: &[u8]) -> impl Iterator<Item = &[u8]> {
-    line.split(|b| *b == b' ' || *b == b'\t').filter(|w| !w.is_empty())
+    line.split(|b| *b == b' ' || *b == b'\t')
+        .filter(|w| !w.is_empty())
 }
 
 fn lines(text: &[u8]) -> impl Iterator<Item = &[u8]> {
@@ -117,7 +118,10 @@ fn key_token(w: &[u8]) -> Option<(&[u8], u8, u8)> {
         Some(i) => (w.get(..i)?, w.get(i + 1..)),
         None => (w, None),
     };
-    if k.is_empty() || k.len() > crate::call::MAX || !k.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'/') {
+    if k.is_empty()
+        || k.len() > crate::call::MAX
+        || !k.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'/')
+    {
         return None;
     }
     let (mut cq, mut itu) = (0, 0);
@@ -140,7 +144,8 @@ fn key_token(w: &[u8]) -> Option<(&[u8], u8, u8)> {
 }
 
 fn cmp_key<'t>(text: &'t [u8], k: &Key) -> &'t [u8] {
-    text.get(k.off as usize..k.off as usize + k.len as usize).unwrap_or(&[])
+    text.get(k.off as usize..k.off as usize + k.len as usize)
+        .unwrap_or(&[])
 }
 
 /// Compare two key texts ignoring case.
@@ -204,7 +209,8 @@ impl<'a> PrefixTable<'a> {
                     let cont = w.next();
                     let cq = w.next().and_then(|s| num(s, 40));
                     let itu = w.next().and_then(|s| num(s, 90));
-                    let (Some(dxcc), Some(cont), Some(cq), Some(itu)) = (dxcc, cont, cq, itu) else {
+                    let (Some(dxcc), Some(cont), Some(cq), Some(itu)) = (dxcc, cont, cq, itu)
+                    else {
                         return Err(err(ln, TableErrorKind::BadEntity));
                     };
                     let mut c = [0u8; 2];
@@ -220,10 +226,15 @@ impl<'a> PrefixTable<'a> {
                     let name = w.next().map_or(&[][..], |first| {
                         let start = first.as_ptr() as usize - l.as_ptr() as usize;
                         let rest = l.get(start..).unwrap_or(&[]);
-                        let end = rest.iter().rposition(|b| !b.is_ascii_whitespace()).map_or(0, |i| i + 1);
+                        let end = rest
+                            .iter()
+                            .rposition(|b| !b.is_ascii_whitespace())
+                            .map_or(0, |i| i + 1);
                         rest.get(..end.min(255)).unwrap_or(&[])
                     });
-                    let slot = entities.get_mut(ne).ok_or(err(ln, TableErrorKind::TooMany))?;
+                    let slot = entities
+                        .get_mut(ne)
+                        .ok_or(err(ln, TableErrorKind::TooMany))?;
                     *slot = Entity {
                         dxcc: dxcc as u16,
                         cq: cq as u8,
@@ -247,7 +258,8 @@ impl<'a> PrefixTable<'a> {
                             exact: first == b"C",
                             cq,
                             itu,
-                            ent: u16::try_from(ne - 1).map_err(|_| err(ln, TableErrorKind::TooMany))?,
+                            ent: u16::try_from(ne - 1)
+                                .map_err(|_| err(ln, TableErrorKind::TooMany))?,
                         };
                         longest = longest.max(k.len());
                         nk += 1;
@@ -291,7 +303,10 @@ impl<'a> PrefixTable<'a> {
     pub fn name(&self, i: usize) -> &[u8] {
         self.entities
             .get(i)
-            .and_then(|e| self.text.get(e.name_off as usize..e.name_off as usize + e.name_len as usize))
+            .and_then(|e| {
+                self.text
+                    .get(e.name_off as usize..e.name_off as usize + e.name_len as usize)
+            })
             .unwrap_or(&[])
     }
 

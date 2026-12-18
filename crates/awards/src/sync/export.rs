@@ -51,7 +51,11 @@ pub fn export(
 ) -> Result<Exported, ExportError> {
     // Duplicate numbers above the marker would make "each once" ambiguous.
     for (i, a) in log.iter().enumerate() {
-        if a.id > since && log.get(i + 1..).is_some_and(|r| r.iter().any(|b| b.id == a.id)) {
+        if a.id > since
+            && log
+                .get(i + 1..)
+                .is_some_and(|r| r.iter().any(|b| b.id == a.id))
+        {
             return Err(ExportError::DuplicateId(a.id));
         }
     }
@@ -119,7 +123,11 @@ pub fn export_adif(text: &[u8], since: u32, out: &mut [u8]) -> Result<Exported, 
             continue;
         }
         if q.id <= prev {
-            return Err(if q.id == prev { ExportError::DuplicateId(q.id) } else { ExportError::OutOfOrder(q.id) });
+            return Err(if q.id == prev {
+                ExportError::DuplicateId(q.id)
+            } else {
+                ExportError::OutOfOrder(q.id)
+            });
         }
         prev = q.id;
         if q.id <= since {

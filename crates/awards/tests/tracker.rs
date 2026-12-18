@@ -22,7 +22,10 @@ fn dxcc_worked_and_confirmed_by_band_and_mode() {
     );
     // Same entity, other band, same mode: new on the band only.
     q = qso("W2DEF", 20261201, 1300, "40M", "CW");
-    assert_eq!(a.add(&q, Some(&t)) & (NEW_DXCC | NEW_DXCC_BAND | NEW_DXCC_MODE), NEW_DXCC_BAND);
+    assert_eq!(
+        a.add(&q, Some(&t)) & (NEW_DXCC | NEW_DXCC_BAND | NEW_DXCC_MODE),
+        NEW_DXCC_BAND
+    );
     // Confirmed by LoTW: Canada on phone.
     q = qso("VE3ABC", 20261202, 1300, "20M", "SSB");
     q.qsl = QSL_LOTW;
@@ -47,14 +50,11 @@ fn dxcc_worked_and_confirmed_by_band_and_mode() {
     assert_eq!(a.count(Award::Dxcc, Slot::Band(b("80M")), false), 0);
 
     // Accepting eQSL as well (a re-count from the log).
-    let log = [
-        qso("K1ABC", 20261201, 1200, "20M", "CW"),
-        {
-            let mut q = qso("G4ABC", 20261202, 1400, "20M", "FT8");
-            q.qsl = QSL_EQSL;
-            q
-        },
-    ];
+    let log = [qso("K1ABC", 20261201, 1200, "20M", "CW"), {
+        let mut q = qso("G4ABC", 20261202, 1400, "20M", "FT8");
+        q.qsl = QSL_EQSL;
+        q
+    }];
     let mut a = Small::new();
     a.set_accept(Award::Dxcc, QSL_CARD | QSL_LOTW | QSL_EQSL);
     for q in &log {
@@ -63,7 +63,11 @@ fn dxcc_worked_and_confirmed_by_band_and_mode() {
     assert_eq!(a.count(Award::Dxcc, Slot::Mixed, true), 1);
     a.clear();
     assert_eq!(a.count(Award::Dxcc, Slot::Mixed, false), 0);
-    assert_eq!(a.accept(Award::Dxcc), QSL_CARD | QSL_LOTW | QSL_EQSL, "clear keeps settings");
+    assert_eq!(
+        a.accept(Award::Dxcc),
+        QSL_CARD | QSL_LOTW | QSL_EQSL,
+        "clear keeps settings"
+    );
     assert_eq!(a.accept(Award::Was), QSL_CARD | QSL_LOTW);
 }
 
@@ -85,7 +89,10 @@ fn needed_lists_are_the_table_less_what_is_worked() {
         v
     };
     // 7 real entities in the table (0 is not one); 2 worked, 1 confirmed.
-    assert_eq!(names(false), ["Alaska", "Hawaii", "Canada", "England", "Testland"]);
+    assert_eq!(
+        names(false),
+        ["Alaska", "Hawaii", "Canada", "England", "Testland"]
+    );
     assert_eq!(names(true).len(), 6);
     assert!(names(true).contains(&"United States".to_string()));
 }
@@ -100,8 +107,14 @@ fn was_needs_a_us_entity_and_a_state() {
         q.qsl = conf;
         q
     };
-    assert_ne!(a.add(&with_state("K1ABC", "MA", QSL_LOTW), Some(&t)) & NEW_STATE, 0);
-    assert_eq!(a.add(&with_state("W1DEF", "MA", 0), Some(&t)) & NEW_STATE, 0);
+    assert_ne!(
+        a.add(&with_state("K1ABC", "MA", QSL_LOTW), Some(&t)) & NEW_STATE,
+        0
+    );
+    assert_eq!(
+        a.add(&with_state("W1DEF", "MA", 0), Some(&t)) & NEW_STATE,
+        0
+    );
     a.add(&with_state("KL7AB", "AK", 0), Some(&t));
     a.add(&with_state("KH6XY", "hi", QSL_CARD), Some(&t));
     // Canada's ON is a province, not a state; DC and a bad code do not count.
@@ -154,7 +167,10 @@ fn vucc_counts_four_character_grids_on_6m_and_up() {
     };
     assert_ne!(a.add(&g("K1ABC", "6M", "FN42ab", 0), None) & NEW_GRID, 0);
     // Same grid, 6-character form differs: same 4-character grid.
-    assert_eq!(a.add(&g("K1DEF", "6M", "FN42xx", QSL_LOTW), None) & NEW_GRID, 0);
+    assert_eq!(
+        a.add(&g("K1DEF", "6M", "FN42xx", QSL_LOTW), None) & NEW_GRID,
+        0
+    );
     a.add(&g("K1GHI", "2M", "FN42", 0), None);
     a.add(&g("K2ABC", "6M", "FN31", 0), None);
     // HF does not count; a 2-character grid does not count.
@@ -208,7 +224,10 @@ fn relayed_contacts_and_bad_calls_count_for_nothing() {
         q.pota.set(b"K-0001");
         assert_eq!(a.add(&q, Some(&t)), NOT_COUNTED, "{prop}");
     }
-    assert_eq!(a.add(&qso("NOTACALL", 20261201, 1200, "2M", "FM"), Some(&t)), NOT_COUNTED);
+    assert_eq!(
+        a.add(&qso("NOTACALL", 20261201, 1200, "2M", "FM"), Some(&t)),
+        NOT_COUNTED
+    );
     assert_eq!(a.totals(), (0, 5));
     assert_eq!(a.count(Award::Dxcc, Slot::Mixed, false), 0);
     assert_eq!(a.count(Award::PotaHunter, Slot::Mixed, false), 0);
@@ -284,7 +303,11 @@ fn pota_hunter_and_activator() {
         a.add(&q, None);
     }
     assert_eq!(a.count(Award::PotaActivator, Slot::Mixed, false), 3);
-    assert_eq!(a.count(Award::PotaActivator, Slot::Mixed, true), 3, "parks: K-1234, K-0001, K-0002");
+    assert_eq!(
+        a.count(Award::PotaActivator, Slot::Mixed, true),
+        3,
+        "parks: K-1234, K-0001, K-0002"
+    );
     let acts: Vec<_> = a.activations(false).map(|(r, d)| (r.to_vec(), d)).collect();
     assert_eq!(acts[0], (b"K-1234".to_vec(), date));
     assert_eq!(acts.len(), 3);
@@ -302,7 +325,10 @@ fn sota_chaser_and_activator() {
     assert_eq!(a.count(Award::SotaChaser, Slot::Mixed, false), 1);
     // Four different stations; a portable form of the same call is the same station.
     let date = 20261210;
-    for (i, c) in ["K1AAA", "K1AAA/P", "K1BBB", "K1CCC", "K1DDD"].iter().enumerate() {
+    for (i, c) in ["K1AAA", "K1AAA/P", "K1BBB", "K1CCC", "K1DDD"]
+        .iter()
+        .enumerate()
+    {
         let mut q = qso(c, date, 1000 + i as u32, "2M", "FM");
         q.my_sota.set(b"W1/HA-002");
         let f = a.add(&q, None);
@@ -339,10 +365,18 @@ fn new_one_checks_without_counting() {
         park: b"K-0001,K-0002",
         summit: b"W1/HA-001",
         iota: b"NA-001",
-        ..Candidate::default()
     };
     let f = a.new_one(&c, Some(&t));
-    for bit in [NEW_DXCC, NEW_DXCC_BAND, NEW_DXCC_MODE, NEW_GRID, NEW_STATE, NEW_PARK, NEW_SUMMIT, NEW_IOTA] {
+    for bit in [
+        NEW_DXCC,
+        NEW_DXCC_BAND,
+        NEW_DXCC_MODE,
+        NEW_GRID,
+        NEW_STATE,
+        NEW_PARK,
+        NEW_SUMMIT,
+        NEW_IOTA,
+    ] {
         assert_ne!(f & bit, 0, "bit {bit}");
     }
     assert_eq!(f & NEW_ZONE, 0, "zone 5 already worked");
@@ -393,7 +427,11 @@ fn a_zeroed_tracker_is_an_empty_one() {
     a.add(&q, None);
     assert_eq!(a.count(Award::Dxcc, Slot::Mixed, false), 1);
     assert_eq!(a.count(Award::Vucc, Slot::Band(b("6M")), false), 1);
-    assert!(core::mem::size_of::<RadioAwards>() < 40_000, "{}", core::mem::size_of::<RadioAwards>());
+    assert!(
+        core::mem::size_of::<RadioAwards>() < 40_000,
+        "{}",
+        core::mem::size_of::<RadioAwards>()
+    );
 }
 
 #[test]

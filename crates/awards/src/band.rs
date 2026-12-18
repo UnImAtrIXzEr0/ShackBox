@@ -8,8 +8,8 @@ use crate::AwardQso;
 
 /// ADIF band names, longest wavelength first, then the satellite slot.
 pub const NAMES: [&str; 22] = [
-    "2190M", "630M", "160M", "80M", "60M", "40M", "30M", "20M", "17M", "15M", "12M", "10M",
-    "6M", "4M", "2M", "1.25M", "70CM", "33CM", "23CM", "13CM", "9CM", "SAT",
+    "2190M", "630M", "160M", "80M", "60M", "40M", "30M", "20M", "17M", "15M", "12M", "10M", "6M",
+    "4M", "2M", "1.25M", "70CM", "33CM", "23CM", "13CM", "9CM", "SAT",
 ];
 
 /// Number of band slots.
@@ -21,7 +21,9 @@ pub const VUCC_FIRST: usize = 12;
 
 /// The slot of an ADIF band name (any case).
 pub fn index(name: &[u8]) -> Option<usize> {
-    NAMES.iter().position(|n| name.eq_ignore_ascii_case(n.as_bytes()))
+    NAMES
+        .iter()
+        .position(|n| name.eq_ignore_ascii_case(n.as_bytes()))
 }
 
 /// The slot a contact counts on: satellite, or its band.

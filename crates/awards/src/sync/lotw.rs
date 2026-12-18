@@ -46,7 +46,11 @@ pub struct Applied {
 /// kind of mode, and times within 30 minutes?
 pub fn matches(qsl: &AwardQso, log: &AwardQso) -> bool {
     qsl.base.call == log.base.call
-        && qsl.base.band.as_bytes().eq_ignore_ascii_case(log.base.band.as_bytes())
+        && qsl
+            .base
+            .band
+            .as_bytes()
+            .eq_ignore_ascii_case(log.base.band.as_bytes())
         && mode_group(qsl.base.mode.as_bytes()) == mode_group(log.base.mode.as_bytes())
         && minutes_apart(qsl, log) <= 30
 }
@@ -110,7 +114,7 @@ pub fn apply(report: &[u8], log: &mut [AwardQso]) -> Result<Applied, LotwError> 
             .iter()
             .enumerate()
             .filter(|(_, l)| matches(qsl, l))
-            .min_by_key(|(_, l)| (l.qsl & QSL_LOTW != 0, minutes_apart(qsl, l)))
+            .min_by_key(|(_, l)| minutes_apart(qsl, l))
             .map(|(i, _)| i);
         let Some(l) = best.and_then(|i| log.get_mut(i)) else {
             a.unmatched += 1;

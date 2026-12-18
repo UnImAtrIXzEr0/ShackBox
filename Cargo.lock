@@ -291,6 +291,7 @@ dependencies = [
  "ardop",
  "ascope",
  "audio",
+ "awards",
  "ax25link",
  "bbs",
  "bpsk1200",

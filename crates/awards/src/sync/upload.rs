@@ -166,7 +166,13 @@ pub fn clublog_reply(status: u16, body: &[u8]) -> ClubLogReply {
 /// QRZ Logbook insert body for one contact; `replace` overwrites a
 /// duplicate (which can replace a confirmed record: leave it off unless
 /// the operator asked).
-pub fn qrz_insert(key: &[u8], my_call: &[u8], q: &AwardQso, replace: bool, out: &mut [u8]) -> Option<usize> {
+pub fn qrz_insert(
+    key: &[u8],
+    my_call: &[u8],
+    q: &AwardQso,
+    replace: bool,
+    out: &mut [u8],
+) -> Option<usize> {
     let mut rec = [0u8; 1024];
     let rec = record(q, my_call, &mut rec)?;
     let mut f = Form::new(out);
@@ -182,10 +188,16 @@ pub fn qrz_insert(key: &[u8], my_call: &[u8], q: &AwardQso, replace: bool, out: 
 /// QRZ's reply.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum QrzReply<'a> {
-    Inserted { logid: u64 },
-    Replaced { logid: u64 },
+    Inserted {
+        logid: u64,
+    },
+    Replaced {
+        logid: u64,
+    },
     /// Refused; the reason as QRZ gave it (still URL-encoded).
-    Failed { reason: &'a [u8] },
+    Failed {
+        reason: &'a [u8],
+    },
     Unknown,
 }
 

@@ -18,7 +18,11 @@ fn plain_calls_resolve_by_the_longest_prefix() {
     assert_eq!(dxcc(&t, "KL7AB"), Ok((6, 1, 1)));
     assert_eq!(dxcc(&t, "KH6XY"), Ok((110, 31, 61)));
     assert_eq!(dxcc(&t, "VY0AB").map(|r| r.0), Ok(1));
-    assert_eq!(dxcc(&t, "VY0AB"), Ok((1, 2, 4)), "zone override on the prefix");
+    assert_eq!(
+        dxcc(&t, "VY0AB"),
+        Ok((1, 2, 4)),
+        "zone override on the prefix"
+    );
     assert_eq!(dxcc(&t, "VY1AB"), Ok((1, 5, 9)));
     assert_eq!(dxcc(&t, "W6ABC"), Ok((291, 3, 6)));
     assert_eq!(dxcc(&t, "G4ABC"), Ok((223, 14, 27)));
@@ -59,7 +63,11 @@ fn portable_forms() {
     assert_eq!(dxcc(&t, "W6ABC/1"), Ok((291, 5, 8)));
     assert_eq!(dxcc(&t, "W1XYZ/MM"), Err(LookupError::Maritime));
     assert_eq!(dxcc(&t, "W1XYZ/AM"), Err(LookupError::Maritime));
-    assert_eq!(dxcc(&t, "4U1UN").map(|r| r.0), Ok(0), "listed but not an entity");
+    assert_eq!(
+        dxcc(&t, "4U1UN").map(|r| r.0),
+        Ok(0),
+        "listed but not an entity"
+    );
     assert_eq!(dxcc(&t, "ZZ9ZZ"), Err(LookupError::NotFound));
 }
 
@@ -83,7 +91,11 @@ fn invalid_calls_are_refused() {
         if c.is_empty() {
             assert_eq!(Call::parse(c.as_bytes()).err(), Some(e), "{c:?}");
         } else {
-            assert_eq!(t.lookup(c.as_bytes()), Err(LookupError::Invalid(e)), "{c:?}");
+            assert_eq!(
+                t.lookup(c.as_bytes()),
+                Err(LookupError::Invalid(e)),
+                "{c:?}"
+            );
         }
     }
     // Only modifiers left after the home call: fine.
@@ -125,23 +137,46 @@ fn table_names_and_counts() {
 fn load_err(text: &'static str) -> (u32, TableErrorKind) {
     let mut e = [Entity::default(); 8];
     let mut k = [Key::default(); 8];
-    let err = PrefixTable::load(text.as_bytes(), &mut e, &mut k).err().unwrap();
+    let err = PrefixTable::load(text.as_bytes(), &mut e, &mut k)
+        .err()
+        .unwrap();
     (err.line, err.kind)
 }
 
 #[test]
 fn bad_tables_say_which_line() {
     assert_eq!(load_err("P K\n"), (1, TableErrorKind::NoEntity));
-    assert_eq!(load_err("# x\nE 291 NA 5 8 X\nQ K\n"), (3, TableErrorKind::UnknownLine));
+    assert_eq!(
+        load_err("# x\nE 291 NA 5 8 X\nQ K\n"),
+        (3, TableErrorKind::UnknownLine)
+    );
     assert_eq!(load_err("E 291 XX 5 8 X\n"), (1, TableErrorKind::BadEntity));
-    assert_eq!(load_err("E 291 NA 41 8 X\n"), (1, TableErrorKind::BadEntity));
-    assert_eq!(load_err("E 291 NA 5 91 X\n"), (1, TableErrorKind::BadEntity));
+    assert_eq!(
+        load_err("E 291 NA 41 8 X\n"),
+        (1, TableErrorKind::BadEntity)
+    );
+    assert_eq!(
+        load_err("E 291 NA 5 91 X\n"),
+        (1, TableErrorKind::BadEntity)
+    );
     assert_eq!(load_err("E abc NA 5 8 X\n"), (1, TableErrorKind::BadEntity));
     assert_eq!(load_err("E 291 NA 5\n"), (1, TableErrorKind::BadEntity));
-    assert_eq!(load_err("E 291 NA 5 8 X\nP K-1\n"), (2, TableErrorKind::BadKey));
-    assert_eq!(load_err("E 291 NA 5 8 X\nP K@41\n"), (2, TableErrorKind::BadKey));
-    assert_eq!(load_err("E 291 NA 5 8 X\nP K@1,2,3\n"), (2, TableErrorKind::BadKey));
-    assert_eq!(load_err("E 291 NA 5 8 X\nP A B C D E F G H I\n"), (2, TableErrorKind::TooMany));
+    assert_eq!(
+        load_err("E 291 NA 5 8 X\nP K-1\n"),
+        (2, TableErrorKind::BadKey)
+    );
+    assert_eq!(
+        load_err("E 291 NA 5 8 X\nP K@41\n"),
+        (2, TableErrorKind::BadKey)
+    );
+    assert_eq!(
+        load_err("E 291 NA 5 8 X\nP K@1,2,3\n"),
+        (2, TableErrorKind::BadKey)
+    );
+    assert_eq!(
+        load_err("E 291 NA 5 8 X\nP A B C D E F G H I\n"),
+        (2, TableErrorKind::TooMany)
+    );
     // CR LF line ends and tabs are fine; a name may be missing.
     let mut e = [Entity::default(); 2];
     let mut k = [Key::default(); 2];
@@ -152,7 +187,8 @@ fn bad_tables_say_which_line() {
 
 #[test]
 fn the_first_of_a_repeated_prefix_wins() {
-    let t = load("E 1 NA 5 9 First\nP XX\nE 2 NA 5 9 Second\nP XX\nC XX1A\nE 3 NA 5 9 Third\nC XX1A\n");
+    let t =
+        load("E 1 NA 5 9 First\nP XX\nE 2 NA 5 9 Second\nP XX\nC XX1A\nE 3 NA 5 9 Third\nC XX1A\n");
     assert_eq!(t.lookup(b"XX2B").map(|r| r.dxcc), Ok(1));
     assert_eq!(t.lookup(b"XX1A").map(|r| r.dxcc), Ok(2));
 }
@@ -170,14 +206,18 @@ fn random_tables_and_calls_never_panic() {
     let alphabet = b"EPC #@,0123456789ANKWV/\n\r\t";
     for _ in 0..3000 {
         let len = (rnd() % 80) as usize;
-        let text: Vec<u8> = (0..len).map(|_| alphabet[(rnd() as usize) % alphabet.len()]).collect();
+        let text: Vec<u8> = (0..len)
+            .map(|_| alphabet[(rnd() as usize) % alphabet.len()])
+            .collect();
         let text: &'static [u8] = Box::leak(text.into_boxed_slice());
         let mut e = vec![Entity::default(); 16];
         let mut k = vec![Key::default(); 32];
         if let Ok(t) = PrefixTable::load(text, &mut e, &mut k) {
             for _ in 0..5 {
                 let cl = (rnd() % 14) as usize;
-                let call: Vec<u8> = (0..cl).map(|_| alphabet[(rnd() as usize) % alphabet.len()]).collect();
+                let call: Vec<u8> = (0..cl)
+                    .map(|_| alphabet[(rnd() as usize) % alphabet.len()])
+                    .collect();
                 let _ = t.lookup(&call);
             }
         }

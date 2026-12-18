@@ -185,10 +185,18 @@ impl Ref {
     pub fn new(s: &[u8]) -> Option<Ref> {
         let s = s.split(|&c| c == b'@').next().unwrap_or(&[]);
         let s = trim(s);
-        if s.is_empty() || s.len() > 16 || !s.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'-' || *c == b'/') {
+        if s.is_empty()
+            || s.len() > 16
+            || !s
+                .iter()
+                .all(|c| c.is_ascii_alphanumeric() || *c == b'-' || *c == b'/')
+        {
             return None;
         }
-        let mut r = Ref { b: [0; 16], len: s.len() as u8 };
+        let mut r = Ref {
+            b: [0; 16],
+            len: s.len() as u8,
+        };
         for (d, c) in r.b.iter_mut().zip(s) {
             *d = c.to_ascii_uppercase();
         }
@@ -201,8 +209,14 @@ impl Ref {
 }
 
 fn trim(s: &[u8]) -> &[u8] {
-    let a = s.iter().position(|b| !b.is_ascii_whitespace()).unwrap_or(s.len());
-    let e = s.iter().rposition(|b| !b.is_ascii_whitespace()).map_or(a, |i| i + 1);
+    let a = s
+        .iter()
+        .position(|b| !b.is_ascii_whitespace())
+        .unwrap_or(s.len());
+    let e = s
+        .iter()
+        .rposition(|b| !b.is_ascii_whitespace())
+        .map_or(a, |i| i + 1);
     s.get(a..e).unwrap_or(&[])
 }
 
@@ -358,8 +372,14 @@ fn fnv(parts: &[&[u8]]) -> u32 {
 /// A 4-character Maidenhead grid as a number below 32400.
 pub fn grid_index(g: &[u8]) -> Option<u16> {
     let g = g.get(..4)?;
-    let f1 = g[0].to_ascii_uppercase().checked_sub(b'A').filter(|v| *v < 18)?;
-    let f2 = g[1].to_ascii_uppercase().checked_sub(b'A').filter(|v| *v < 18)?;
+    let f1 = g[0]
+        .to_ascii_uppercase()
+        .checked_sub(b'A')
+        .filter(|v| *v < 18)?;
+    let f2 = g[1]
+        .to_ascii_uppercase()
+        .checked_sub(b'A')
+        .filter(|v| *v < 18)?;
     let d1 = g[2].checked_sub(b'0').filter(|v| *v < 10)?;
     let d2 = g[3].checked_sub(b'0').filter(|v| *v < 10)?;
     Some(((f1 as u16 * 18 + f2 as u16) * 10 + d1 as u16) * 10 + d2 as u16)
@@ -380,7 +400,9 @@ pub fn iota_index(s: &[u8]) -> Option<usize> {
         return None;
     }
     let c = [s[0].to_ascii_uppercase(), s[1].to_ascii_uppercase()];
-    let ci = [b"NA", b"SA", b"EU", b"AF", b"OC", b"AS", b"AN"].iter().position(|x| **x == c)?;
+    let ci = [b"NA", b"SA", b"EU", b"AF", b"OC", b"AS", b"AN"]
+        .iter()
+        .position(|x| **x == c)?;
     let d = s.get(3..6)?;
     if !d.iter().all(u8::is_ascii_digit) {
         return None;
@@ -411,7 +433,7 @@ pub struct Awards<const VUCC: usize, const PARKS: usize, const SUMMITS: usize, c
     skipped: u32,
 }
 
-/// The sizes used on the radio: about 30 kB.
+/// The sizes used on the radio: about 34 kB on the ARM.
 pub type RadioAwards = Awards<1024, 512, 256, 64>;
 
 /// A contact or decode to check with [`Awards::new_one`]. Empty fields
@@ -552,7 +574,11 @@ impl<const VUCC: usize, const PARKS: usize, const SUMMITS: usize, const ACTS: us
         }
         if let Some(b) = bs.filter(|b| band::vucc(*b)) {
             let c = self.conf(q, Award::Vucc);
-            let list = if q.vucc.is_empty() { q.base.grid.as_bytes() } else { q.vucc.as_bytes() };
+            let list = if q.vucc.is_empty() {
+                q.base.grid.as_bytes()
+            } else {
+                q.vucc.as_bytes()
+            };
             for g in list.split(|&x| x == b',') {
                 if let Some(gi) = grid_index(trim(g)) {
                     out |= bit(self.vucc_add(gi, b, c), NEW_GRID);
@@ -622,7 +648,9 @@ impl<const VUCC: usize, const PARKS: usize, const SUMMITS: usize, const ACTS: us
                 Slot::Band(b) => self
                     .vucc_entries()
                     .iter()
-                    .filter(|e| (**e >> 15) & 0x1f == b as u32 && (!confirmed || **e & 1 << 20 != 0))
+                    .filter(|e| {
+                        (**e >> 15) & 0x1f == b as u32 && (!confirmed || **e & 1 << 20 != 0)
+                    })
                     .count() as u32,
                 _ => 0,
             },
@@ -658,11 +686,21 @@ impl<const VUCC: usize, const PARKS: usize, const SUMMITS: usize, const ACTS: us
     /// Contacts so far toward an activation of `reference` on `date`
     /// (POTA needs 10, SOTA 4).
     pub fn activation_progress(&self, sota: bool, reference: &[u8], date: u32) -> u32 {
-        let Some(r) = Ref::new(reference) else { return 0 };
+        let Some(r) = Ref::new(reference) else {
+            return 0;
+        };
         let n = if sota {
-            self.sota_acts.items.get(..self.sota_acts.len).and_then(|s| s.iter().find(|a| a.r == r && a.date == date)).map(|a| a.n)
+            self.sota_acts
+                .items
+                .get(..self.sota_acts.len)
+                .and_then(|s| s.iter().find(|a| a.r == r && a.date == date))
+                .map(|a| a.n)
         } else {
-            self.pota_acts.items.get(..self.pota_acts.len).and_then(|s| s.iter().find(|a| a.r == r && a.date == date)).map(|a| a.n)
+            self.pota_acts
+                .items
+                .get(..self.pota_acts.len)
+                .and_then(|s| s.iter().find(|a| a.r == r && a.date == date))
+                .map(|a| a.n)
         };
         n.unwrap_or(0) as u32
     }
@@ -670,9 +708,15 @@ impl<const VUCC: usize, const PARKS: usize, const SUMMITS: usize, const ACTS: us
     /// Valid activations in order: reference and date.
     pub fn activations(&self, sota: bool) -> impl Iterator<Item = (&[u8], u32)> {
         let (p, s) = if sota {
-            (None, Some(self.sota_acts.valid().map(|a| (a.r.as_bytes(), a.date))))
+            (
+                None,
+                Some(self.sota_acts.valid().map(|a| (a.r.as_bytes(), a.date))),
+            )
         } else {
-            (Some(self.pota_acts.valid().map(|a| (a.r.as_bytes(), a.date))), None)
+            (
+                Some(self.pota_acts.valid().map(|a| (a.r.as_bytes(), a.date))),
+                None,
+            )
         };
         p.into_iter().flatten().chain(s.into_iter().flatten())
     }
@@ -680,19 +724,31 @@ impl<const VUCC: usize, const PARKS: usize, const SUMMITS: usize, const ACTS: us
     /// The `n`th entity of the table still needed for DXCC in `slot`
     /// (not worked, or not confirmed): its index in the table. Each DXCC
     /// code is listed once (its first entity).
-    pub fn dxcc_needed(&self, table: &PrefixTable<'_>, slot: Slot, confirmed: bool, n: usize) -> Option<usize> {
+    pub fn dxcc_needed(
+        &self,
+        table: &PrefixTable<'_>,
+        slot: Slot,
+        confirmed: bool,
+        n: usize,
+    ) -> Option<usize> {
         let set = self.dxcc.set(slot.index()?, confirmed)?;
         (0..table.entities())
             .filter(|&i| {
                 table.entity(i).is_some_and(|e| {
-                    e.dxcc != 0 && !set.contains(e.dxcc as usize) && table.by_dxcc(e.dxcc) == Some(i)
+                    e.dxcc != 0
+                        && !set.contains(e.dxcc as usize)
+                        && table.by_dxcc(e.dxcc) == Some(i)
                 })
             })
             .nth(n)
     }
 
     /// States still needed for WAS in `slot`.
-    pub fn was_needed(&self, slot: Slot, confirmed: bool) -> impl Iterator<Item = &'static str> + '_ {
+    pub fn was_needed(
+        &self,
+        slot: Slot,
+        confirmed: bool,
+    ) -> impl Iterator<Item = &'static str> + '_ {
         let set = slot.index().and_then(|s| self.was.set(s, confirmed));
         states::CODES
             .iter()
@@ -708,10 +764,16 @@ impl<const VUCC: usize, const PARKS: usize, const SUMMITS: usize, const ACTS: us
     }
 
     /// VUCC grids on a band slot, worked or confirmed.
-    pub fn vucc_grids(&self, band_slot: usize, confirmed: bool) -> impl Iterator<Item = [u8; 4]> + '_ {
+    pub fn vucc_grids(
+        &self,
+        band_slot: usize,
+        confirmed: bool,
+    ) -> impl Iterator<Item = [u8; 4]> + '_ {
         self.vucc_entries()
             .iter()
-            .filter(move |e| (**e >> 15) & 0x1f == band_slot as u32 && (!confirmed || **e & 1 << 20 != 0))
+            .filter(move |e| {
+                (**e >> 15) & 0x1f == band_slot as u32 && (!confirmed || **e & 1 << 20 != 0)
+            })
             .map(|e| grid_text((*e & 0x7fff) as u16))
     }
 
@@ -726,10 +788,20 @@ impl<const VUCC: usize, const PARKS: usize, const SUMMITS: usize, const ACTS: us
                     let d = r.dxcc as usize;
                     out |= bit(!self.dxcc.worked[0].contains(d), NEW_DXCC);
                     if let Some(b) = bs.filter(|b| *b < band::COUNT) {
-                        out |= bit(!self.dxcc.worked.get(4 + b).is_some_and(|s| s.contains(d)), NEW_DXCC_BAND);
+                        out |= bit(
+                            !self.dxcc.worked.get(4 + b).is_some_and(|s| s.contains(d)),
+                            NEW_DXCC_BAND,
+                        );
                     }
                     if let Some(m) = c.mode {
-                        out |= bit(!self.dxcc.worked.get(mode_slot(m)).is_some_and(|s| s.contains(d)), NEW_DXCC_MODE);
+                        out |= bit(
+                            !self
+                                .dxcc
+                                .worked
+                                .get(mode_slot(m))
+                                .is_some_and(|s| s.contains(d)),
+                            NEW_DXCC_MODE,
+                        );
                     }
                 }
                 if (1..=40).contains(&r.cq) {
@@ -742,7 +814,10 @@ impl<const VUCC: usize, const PARKS: usize, const SUMMITS: usize, const ACTS: us
         }
         if let (Some(b), Some(g)) = (bs.filter(|b| band::vucc(*b)), grid_index(c.grid)) {
             let key = g as u32 | (b as u32) << 15;
-            out |= bit(!self.vucc_entries().iter().any(|e| *e & 0xF_FFFF == key), NEW_GRID);
+            out |= bit(
+                !self.vucc_entries().iter().any(|e| *e & 0xF_FFFF == key),
+                NEW_GRID,
+            );
         }
         if let Some(i) = iota_index(c.iota) {
             out |= bit(!self.iota_worked.contains(i), NEW_IOTA);

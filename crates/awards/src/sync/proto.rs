@@ -118,7 +118,13 @@ pub enum FrameError {
 }
 
 /// Encode one frame into `out`. With `key`, the frame is authenticated.
-pub fn encode(kind: Kind, seq: u32, payload: &[u8], key: Option<&[u8; 32]>, out: &mut [u8]) -> Result<usize, FrameError> {
+pub fn encode(
+    kind: Kind,
+    seq: u32,
+    payload: &[u8],
+    key: Option<&[u8; 32]>,
+    out: &mut [u8],
+) -> Result<usize, FrameError> {
     if payload.len() > MAX_PAYLOAD {
         return Err(FrameError::TooBig);
     }
@@ -157,7 +163,11 @@ pub fn decode<'a>(buf: &'a [u8], key: Option<&[u8; 32]>) -> Result<(Frame<'a>, u
     if head.get(..4) != Some(&MAGIC[..]) || head.get(4) != Some(&VERSION) {
         return Err(FrameError::Bad);
     }
-    let kind = head.get(5).copied().and_then(Kind::from_u8).ok_or(FrameError::Bad)?;
+    let kind = head
+        .get(5)
+        .copied()
+        .and_then(Kind::from_u8)
+        .ok_or(FrameError::Bad)?;
     let flags = head.get(6).copied().unwrap_or(0xff);
     if flags > 1 {
         return Err(FrameError::Bad);
@@ -233,7 +243,13 @@ pub fn pair_proof(code: &[u8], radio_nonce: &[u8; 16], pc_nonce: &[u8; 16]) -> [
 
 /// The pairing key both sides keep (the radio in its settings, masked
 /// like a password; the PC in its own store).
-pub fn pair_key(code: &[u8], radio_id: &[u8; 8], pc_id: &[u8; 8], radio_nonce: &[u8; 16], pc_nonce: &[u8; 16]) -> [u8; 32] {
+pub fn pair_key(
+    code: &[u8],
+    radio_id: &[u8; 8],
+    pc_id: &[u8; 8],
+    radio_nonce: &[u8; 16],
+    pc_nonce: &[u8; 16],
+) -> [u8; 32] {
     hmac(code, &[b"SBX-KEY", radio_id, pc_id, radio_nonce, pc_nonce])
 }
 
@@ -430,5 +446,8 @@ pub fn parse_confirm(p: &[u8]) -> Option<impl Iterator<Item = (u32, u8)> + '_> {
     let n = *p.first()? as usize;
     let rest = p.get(1..)?;
     (rest.len() == n * 5).then_some(())?;
-    Some(rest.chunks_exact(5).map(|c| (u32::from_be_bytes([c[0], c[1], c[2], c[3]]), c[4])))
+    Some(
+        rest.chunks_exact(5)
+            .map(|c| (u32::from_be_bytes([c[0], c[1], c[2], c[3]]), c[4])),
+    )
 }

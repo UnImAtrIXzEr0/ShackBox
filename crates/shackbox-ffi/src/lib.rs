@@ -15,6 +15,8 @@
 #![cfg_attr(target_os = "none", no_std)]
 
 pub mod ant_if;
+pub mod awards_if;
+pub mod logsync_if;
 pub mod ardop_if;
 pub mod ax25_if;
 pub mod axsw_if;
@@ -544,6 +546,8 @@ mod abi_guard {
             include_str!("sb_if.rs"),
             include_str!("digi_if.rs"),
             include_str!("log_if.rs"),
+            include_str!("awards_if.rs"),
+            include_str!("logsync_if.rs"),
             include_str!("contest_if.rs"),
             include_str!("emergency_if.rs"),
             include_str!("map_if.rs"),
@@ -673,6 +677,8 @@ mod abi_guard {
             include_str!("../include/shackbox_track.h"),
             include_str!("../include/shackbox_civ.h"),
             include_str!("../include/shackbox_dpmr.h"),
+            include_str!("../include/shackbox_awards.h"),
+            include_str!("../include/shackbox_logsync.h"),
         ];
         for line in hs
             .iter()

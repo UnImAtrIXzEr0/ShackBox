@@ -133,9 +133,15 @@ pub fn apply(q: &mut AwardQso, name: &[u8], v: &[u8], st: &mut ReadState) -> boo
     } else if is("DXCC") {
         q.dxcc = u16::try_from(small(v)).unwrap_or(0);
     } else if is("CQZ") {
-        q.cqz = u8::try_from(small(v)).ok().filter(|z| (1..=40).contains(z)).unwrap_or(0);
+        q.cqz = u8::try_from(small(v))
+            .ok()
+            .filter(|z| (1..=40).contains(z))
+            .unwrap_or(0);
     } else if is("ITUZ") {
-        q.ituz = u8::try_from(small(v)).ok().filter(|z| (1..=90).contains(z)).unwrap_or(0);
+        q.ituz = u8::try_from(small(v))
+            .ok()
+            .filter(|z| (1..=90).contains(z))
+            .unwrap_or(0);
     } else if is("CONT") {
         q.cont.set_upper(v);
     } else if is("STATE") {

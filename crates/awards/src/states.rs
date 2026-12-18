@@ -16,5 +16,7 @@ pub const CODES: [&str; 50] = [
 /// The index of a state code (any case), or `None` (DC, territories,
 /// anything else).
 pub fn index(code: &[u8]) -> Option<usize> {
-    CODES.iter().position(|c| code.eq_ignore_ascii_case(c.as_bytes()))
+    CODES
+        .iter()
+        .position(|c| code.eq_ignore_ascii_case(c.as_bytes()))
 }
