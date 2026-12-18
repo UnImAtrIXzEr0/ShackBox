@@ -9,7 +9,8 @@ radio yourself it sends on the frequency shown.)
 
 ## On the card
 
-`\IC-705\SAT\` (a private folder: release and setup tools never write it):
+`\IC-705\SAT\` (a private folder: release and setup tools never write it;
+you fill it by card reader or with `ic705_update.py`, below):
 
 - `TLE.TXT` (needed, up to 48 kB): element sets in the usual three-line
   (name, line 1, line 2) or two-line form, e.g. CelesTrak's
@@ -39,6 +40,29 @@ radio yourself it sends on the frequency shown.)
   like are refused (the page does not decode them);
 - name: the rest of the line, the first 15 characters shown; without
   one, TLE.TXT's name line (else the catalogue number).
+
+### The weekly refresh, without a card reader
+
+Download CelesTrak's Amateur Radio group as TLE text:
+
+    https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=tle
+
+save it (say as `amateur.txt`; about 20 kB, under the 48 kB limit), and
+send it over the USB cable or Wi-Fi with the console's `put`:
+
+    python3 tools/ic705_update.py amateur.txt=SAT/TLE.TXT
+    python3 tools/ic705_update.py --host 192.168.1.50 amateur.txt=SAT/TLE.TXT
+    python3 tools/ic705_update.py amateur.txt=SAT/TLE.TXT my-sats.txt=SAT/SATS.TXT
+
+(`SAT\TLE.TXT` works too where the shell leaves a backslash alone, as on
+Windows.) The tool checks each file's size before sending any; the radio
+checks the CRC and only then writes the file, so a cut transfer leaves the
+old one; `\IC-705\SAT` is made if missing. Only these two names may go in
+a folder: any other folder or name is refused as before. The page reads
+the files each time it opens: if it is open, leave it and open it again.
+This needs a BOOT.BIN or APP.BIN (whichever is running) whose `info`
+lists `put: SAT\TLE.TXT and SAT\SATS.TXT`; with an older one the tool
+says so and sends nothing.
 
 There is no uplink field: the page never transmits. A line that is not
 understood is skipped and counted; past 24 entries the rest are left
