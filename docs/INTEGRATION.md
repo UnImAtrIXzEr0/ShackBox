@@ -248,6 +248,20 @@ The two receivers are by far the biggest. They now share one work area
 (`shackbox_rxmode.h`), claimed by one receiver at a time, so their sizes no
 longer add up; the area is the size of the largest (WSPR, 911 kB).
 
+Its users (2026-12-18, ARM sizes from `llvm-nm`/`nm` on the archive): FT8,
+FT4, WSPR, the VARA monitor, the mode detector, JT65, JT9 and Olivia
+receive (`SBX_RXMODE_OLIVIA`, 74 kB; until branch lib-ram-modes a 74,128 B
+static of its own in `.data`). The area itself is 910,520 B. A mode's
+transmitter is never in the area and needs no claim: the Olivia, JT65 and
+JT9 transmitters are separate statics of 396, 296 and 208 B, and the last
+JT65/JT9 decodes 580 and 516 B, so a page that only sends links no
+receiver. `make -C crates/shackbox-ffi/c test_tx_only_size` checks that:
+it links a send-only program with `--gc-sections`, as the firmware links,
+and fails on any static of 4 kB or more. What a mode still adds is its
+code, which on the radio is RAM too (APP.BIN runs from RAM): about 19 kB
+for JT65, 12.6 kB for JT9 and 10.7 kB for Olivia (archive, opt-level
+"s", before the linker drops unused functions).
+
 ### State in memory the page lends (work areas)
 
 A static costs its RAM for as long as the firmware runs, page open or not.
