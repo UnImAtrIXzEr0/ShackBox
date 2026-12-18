@@ -200,6 +200,10 @@ These stay in `\IC-705`, read and written as before:
   language packs, not to `CONFIG` first;
 - `SAT\TLE.TXT` and `SATS.TXT` (`docs/SAT.md`): read only, and refreshed
   by you from the web; they go with the packs' phase.
+- emergency mode's `EMNETS.CSV` and `EMBATT.CSV` and its net log `EMLOG.TXT`,
+  `EMLOG.ADI` (`docs/EMERGENCY_MODE.md`): the page came after phase 2 and
+  still keeps them in `\IC-705`; they go to `CONFIG` and `LOGS` with a
+  migration of their own.
 
 The console's `ls`, `put` and `rm` (and `tools/ic705_update.py`) still
 work on `\IC-705` only.

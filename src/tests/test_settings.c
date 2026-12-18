@@ -379,7 +379,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, scan_groups_off), 356);
     CHECK_EQ((int)offsetof(struct settings, scan_lock), 357);
     CHECK_EQ((int)sizeof(((struct settings *)0)->scan_lock), 25);
-    CHECK_EQ((int)offsetof(struct settings, pad382), 382);
+    CHECK_EQ((int)offsetof(struct settings, emg_key), 382);
+    CHECK_EQ((int)offsetof(struct settings, pad383), 383);
     CHECK_EQ((int)offsetof(struct settings, civ_usb), 384);
     CHECK_EQ((int)offsetof(struct settings, civ_addr), 385);
     CHECK_EQ((int)offsetof(struct settings, usb_audio), 386);
@@ -1004,7 +1005,7 @@ static void test_scanner_saved(void)
         CHECK_EQ(s.scan_lock_sig | s.scan_group_sig | s.scan_groups_off, 0);
         for (int k = 0; k < (int)sizeof s.scan_lock; k++)
             CHECK_EQ(s.scan_lock[k], 0);
-        CHECK_EQ(s.pad382[0] | s.pad382[1], 0);
+        CHECK_EQ(s.emg_key | s.pad383, 0);
         if (sizes[i] == 352)
             CHECK_EQ(s.replay_len, 0xFF);   /* the file's own, read */
     }
@@ -1029,6 +1030,44 @@ static void test_scanner_saved(void)
     CHECK_EQ(s.scan_lock[24], 0x80);
     CHECK_EQ(s.scan_lock[1] | s.scan_lock[23], 0);
     CHECK_EQ(s.replay_len | s.hw_wdt | s.fpga_choice | s.pad351, 0);
+    CHECK_EQ(s.emg_key | s.pad383, 0);
+}
+
+/* SET > Function > Emergency Key (byte 382, named padding before): every
+ * older file, even one full of 0xFF up to byte 381, reads it 0, OFF; saved
+ * and read back; nothing round it moved */
+static void test_emg_key(void)
+{
+    static const int sizes[] = { 0, 116, 316, 344, 352, 382 };
+    struct settings s;
+    uint8_t old[382];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 700 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.emg_key, 0);
+        CHECK_EQ(s.pad383, 0);
+        if (sizes[i] == 382)
+            CHECK_EQ(s.scan_lock[24], 0xFF);    /* the file's own, read */
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.emg_key, 0);             /* no file: OFF */
+    s.emg_key = 2;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.emg_key, 2);
+    CHECK_EQ(s.pad383, 0);
+    CHECK_EQ(s.scan_lock[24] | s.scan_groups_off | s.replay_len, 0);
 }
 
 /* SET > Function > CI-V USB and CI-V Address (bytes 384, 385, after the 384
@@ -1050,7 +1089,7 @@ static void test_civ_usb(void)
         settings_get(&s);
         CHECK_EQ(s.civ_usb | s.civ_addr | s.usb_audio | s.theme, 0);
         if (sizes[i] == 384)
-            CHECK_EQ(s.pad382[1], 0xFF);    /* the file's own, read */
+            CHECK_EQ(s.pad383, 0xFF);       /* the file's own, read */
     }
     make_card();
     restart();
@@ -1066,7 +1105,7 @@ static void test_civ_usb(void)
     settings_get(&s);
     CHECK_EQ(s.civ_usb, 1);
     CHECK_EQ(s.civ_addr, 0x94);
-    CHECK_EQ(s.pad382[0] | s.pad382[1] | s.usb_audio | s.theme, 0);
+    CHECK_EQ(s.emg_key | s.pad383 | s.usb_audio | s.theme, 0);
     CHECK_EQ(s.scan_lock[24] | s.replay_len | s.tx_enable | s.tx_max_pct, 0);
 }
 
@@ -1176,6 +1215,8 @@ int main(void)
     test_replay_len();
     make_card();
     test_scanner_saved();
+    make_card();
+    test_emg_key();
     make_card();
     test_civ_usb();
     test_usb_audio();

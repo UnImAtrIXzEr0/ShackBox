@@ -52,6 +52,7 @@ static void back_to_where_it_came_from(void)
     CHECK_EQ(menu_nav_back(P_POTA), P_DIGI);
     CHECK_EQ(menu_nav_back(P_SCOUT), P_DIGI);
     CHECK_EQ(menu_nav_back(P_FOX), P_DIGI);
+    CHECK_EQ(menu_nav_back(P_EMG), P_DIGI);
     CHECK_EQ(menu_nav_back(P_REF), P_FUNC);
     CHECK_EQ(menu_nav_back(P_DVMODE), P_DVM);
     {
@@ -108,9 +109,12 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_SCOUT), 15);       /* and SCOUT's */
     CHECK_EQ(menu_nav_back_row(P_FOX), 16);         /* and FOX's */
     CHECK_EQ(menu_nav_back_row(P_ACARS), 17);       /* and ACARS's */
-    CHECK_EQ(menu_nav_back_row(P_CONTEST), 18);     /* and CONTEST's, the last */
+    CHECK_EQ(menu_nav_back_row(P_CONTEST), 18);     /* and CONTEST's */
     CHECK_EQ(menu_nav_back(P_CONTEST), P_DIGI);
     CHECK_EQ(menu_nav_back(P_ACARS), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_EMG), 19);         /* and EMERGENCY's, the last */
+    CHECK_EQ(menu_nav_back(P_EMG), P_DIGI);
+    CHECK_EQ(MENU_DIGI_N, 20);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
     CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
     CHECK_EQ(menu_nav_back_row(P_MEM), -1);         /* to MENU: tiles, no row */
@@ -148,6 +152,8 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_CONTEST), "CONTEST");
     CHECK_STR(tr_id(menu_digi_modes[16].name), "FOX");
     CHECK_STR(menu_nav_name(P_FOX), "FOX");
+    CHECK_STR(tr_id(menu_digi_modes[19].name), "EMERGENCY");
+    CHECK_STR(menu_nav_name(P_EMG), "EMERGENCY");
 }
 
 /* SET > Function > TX Band Plan: narrowing to Japan's plan from the
