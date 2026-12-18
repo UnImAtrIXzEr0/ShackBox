@@ -89,6 +89,7 @@
 #include "popup.h"
 #include "radio.h"
 #include "radio_ui.h"
+#include "ssb_rx.h"
 #include "remote.h"
 #include "settings.h"
 #include "tz_clock.h"
@@ -727,6 +728,15 @@ static const char *where_text(void)
            (unsigned long)(hz / 1000000), (unsigned long)(hz / 1000 % 1000),
            (unsigned long)(hz % 1000));
     return where;
+}
+
+/* the mode's name on the screen: DSB, ISB, ISB-U, ISB-L in LSB and USB
+ * with one chosen (ssb_rx.h) */
+static const char *mode_label(int mode)
+{
+    const char *n = ssb_rx_name(mode, dsp_from_sd);
+
+    return n ? n : mode_names[mode];
 }
 
 static void mode_chosen(int mode)
@@ -1660,7 +1670,7 @@ static void get(int bind, struct ui_value *v)
     case B_RDS_PS: case B_RDS_RT:       /* WFM's RDS (modes/rds.c), unless SET > Function says OFF */
         v->text = rds_text(bind == B_RDS_PS, text, sizeof text);
         break;
-    case B_MODE_NAME: v->text = mode_names[tuned_mode()]; break;
+    case B_MODE_NAME: v->text = mode_label(tuned_mode()); break;
     case B_FREQ_TEXT: {                 /* the one-line frequency (EXPD): "438.500.00" */
         uint32_t hz = tuned();
 
@@ -1718,7 +1728,7 @@ static void get(int bind, struct ui_value *v)
     case B_FREQ:     v->num = tuned(), v->num2 = step_of(tuned_mode()); break;
     case B_BAND_MODE:
         lv_snprintf(text, sizeof text, "%s \xC2\xB7 %s", keys[radio_ui_band_key(tuned())].name,
-                    mode_names[tuned_mode()]);
+                    mode_label(tuned_mode()));
         v->text = text;
         break;
     case B_STEP: {
@@ -1731,12 +1741,21 @@ static void get(int bind, struct ui_value *v)
         v->text = text;
         break;
     }
-    case B_KEY_MODE: v->text = mode_names[tuned_mode()]; break;
+    case B_KEY_MODE: v->text = mode_label(tuned_mode()); break;
     case B_FILTER:
     case B_KEY_FILTER:
         if (!radio.rx || filter_now() < 0) {
             v->text = bind == B_FILTER ? "" : "-";      /* the chip: hidden */
             v->enabled = false;
+            break;
+        }
+        if (ssb_rx_active(radio.mode, dsp_from_sd)) {
+            /* DSB +-3 kHz, ISB 300 .. 3000 Hz each side: fixed, nothing
+             * for the FILTER key to choose (ssb_rx.h) */
+            v->text = ssb_rx_how() == SSBRX_DSB ? "6.0k" : "2x2.7k";
+            v->enabled = bind == B_FILTER;
+            if (bind == B_FILTER)
+                filter_chip_shifted(0);
             break;
         }
         /* its width: "2.4k" (the chip draws a passband before it); with

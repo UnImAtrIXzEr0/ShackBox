@@ -178,6 +178,13 @@ enum str_id {
     STR_MENU_MANUAL,
     STR_MENU_AUTO,
     STR_MENU_NOTHING_FOR_THIS_MODE,
+    STR_MENU_SSB_RX,
+    STR_MENU_ISB_LISTEN,
+    STR_MENU_ISB_BOTH,
+    STR_MENU_SSB_RX_NEEDS_DSP,
+    STR_MENU_SSB_RX_NOT_KEYED,
+    STR_MENU_SSB_RX_ONLY_SSB,
+    STR_MENU_SSB_RX_RX_ONLY,
     STR_MENU_TILE_SCOPE,
     STR_MENU_TILE_AUDIO,
     STR_MENU_TILE_VOICE,
@@ -1617,6 +1624,13 @@ enum str_id {
 #define STR_MENU_MANUAL_EN "Manual"
 #define STR_MENU_AUTO_EN " auto"
 #define STR_MENU_NOTHING_FOR_THIS_MODE_EN "Nothing for this mode yet"
+#define STR_MENU_SSB_RX_EN "SSB RX"
+#define STR_MENU_ISB_LISTEN_EN "ISB Listen"
+#define STR_MENU_ISB_BOTH_EN "Both"
+#define STR_MENU_SSB_RX_NEEDS_DSP_EN "DSB/ISB: needs ShackBox's\nDSP program (DSPPROG.BIN)"
+#define STR_MENU_SSB_RX_NOT_KEYED_EN "Not while transmitting"
+#define STR_MENU_SSB_RX_ONLY_SSB_EN "DSB/ISB: in LSB or USB only"
+#define STR_MENU_SSB_RX_RX_ONLY_EN "Receive only:\ntransmit is refused"
 #define STR_MENU_TILE_SCOPE_EN "SCOPE"
 #define STR_MENU_TILE_AUDIO_EN "AUDIO"
 #define STR_MENU_TILE_VOICE_EN "VOICE"
@@ -3056,6 +3070,13 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_MANUAL",
     "MENU_AUTO",
     "MENU_NOTHING_FOR_THIS_MODE",
+    "MENU_SSB_RX",
+    "MENU_ISB_LISTEN",
+    "MENU_ISB_BOTH",
+    "MENU_SSB_RX_NEEDS_DSP",
+    "MENU_SSB_RX_NOT_KEYED",
+    "MENU_SSB_RX_ONLY_SSB",
+    "MENU_SSB_RX_RX_ONLY",
     "MENU_TILE_SCOPE",
     "MENU_TILE_AUDIO",
     "MENU_TILE_VOICE",

@@ -16,6 +16,7 @@
 #include "play_tx.h"
 #include "radio.h"
 #include "tx_guard.h"
+#include "ssb_rx.h"
 #include "radio_ui.h"
 #include "scope_rx.h"
 #include "settings.h"
@@ -183,13 +184,15 @@ int radio_func_ok(int func, int mode)
     case RADIO_FUNC_NOTCH:  return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_AM ||
                                    mode == RADIO_FM;
     case RADIO_FUNC_AGC:    return mode != RADIO_FM && mode != RADIO_WFM;
-    case RADIO_FUNC_FILTER: return mode != RADIO_WFM;
+    case RADIO_FUNC_FILTER: return mode != RADIO_WFM && !ssb_rx_active(mode, dsp_from_sd);
     default:                return 0;
     }
 }
 
 int radio_pbt_ok(int mode)
 {
+    if (ssb_rx_active(mode, dsp_from_sd))
+        return 0;                       /* DSB, ISB: fixed passbands */
     return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_CW || mode == RADIO_CWR ||
            mode == RADIO_RTTY;
 }
