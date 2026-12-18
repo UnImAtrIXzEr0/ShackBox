@@ -460,6 +460,25 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   reference's layout.
 - **Licence:** ours, MIT.
 
+## DSB and ISB receive (`src/dsp/dsb.c`, `src/dsp/isb.c`, `src/drivers/ssb_rx.c`, docs/DSB_ISB.md)
+
+- **DSB**: the Costas loop, J. P. Costas, "Synchronous Communications",
+  Proc. IRE 44 (1956), as in textbooks (J. G. Proakis, "Digital Communications", the
+  carrier-recovery chapter);
+  a second-order loop filter (proportional and integral, the natural
+  frequency and damping of any PLL text, F. M. Gardner, "Phaselock
+  Techniques"); its error divided by a held power figure, and the DC
+  blocker: ours.
+- **ISB**: the Weaver method (D. K. Weaver, "A Third Method of
+  Generation and Detection of Single-Sideband Signals", Proc. IRE 44
+  (1956)), the same as our SSB machine (`src/dsp/ssb.c`), twice, one for
+  each side, sharing one oscillator. The filters are our own
+  (`src/dsp/filt.c`).
+- **Not read**: no other program's code: not fldigi, GNU Radio,
+  UHSDR/mcHF or any SDR program (GPL), nor the Rust DSB/ISB crate on
+  another branch (not used).
+- **Licence:** ours, MIT.
+
 ## USB audio (`src/drivers/usb_desc.c`, `src/app/uac_rate.c`, `src/app/usb_audio.c`, docs/USB_AUDIO.md)
 
 - **The descriptors**: the USB Implementers Forum's "Universal Serial Bus
