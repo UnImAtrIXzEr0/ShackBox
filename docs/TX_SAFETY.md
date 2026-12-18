@@ -5,6 +5,43 @@ Open705 transmits on HF, or above bench power on any band, this is how the
 stock firmware protects the transmitter, what Open705 does today, what is
 missing, and what to build first.
 
+**ShackBox's power limits now (2026-12-18, read from `firmware/src`):**
+this audit describes Open705 as it was on 2026-12-15, when it had no hard
+power ceiling (sections 2 and 3, item 2). ShackBox has one now. In
+`drivers/tx_guard.c/.h`, host-tested, not yet checked on the bench with a
+power meter:
+
+- **Transmit switch.** SET > Function > Transmit is OFF after a fresh
+  install or a settings reset (settings byte 344, ON only for exactly 1).
+  While it is OFF, `tx_guard_may_key` refuses every source first.
+- **Max TX Power**, SET > Function: the operator's ceiling, 1..100 % of
+  RF POWER, stepped 1, 2, 5, 10, 25, 50, 100 % on the radio
+  (`app/tx_enable.c`). **1 % by default**, at power-on and for a saved byte
+  (345) of 0 or out of range (`TX_GUARD_MAX_POWER_DEFAULT`).
+- **The build's ceiling**, `TX_GUARD_POWER_MAX_PCT` = **10 %**: the
+  radio's calibrated 10 % drive point (set at the factory to about 1 W, a
+  tenth of the 10 W point). It is raised by recompiling, one table point
+  at a time, as bench tests pass.
+- **The ceiling in force** is the lower of the two (`tx_guard_ceiling`), so
+  1 % unless the operator raises Max TX Power, and never above 10 %. The
+  RF POWER percentage is clamped to it (`tx_guard_power`, also for the
+  console's `tx power`), and the drive DAC target is held at or under the
+  ceiling's point on the band group's calibrated table
+  (`tx_guard_drive_target`), also for a drive set by hand.
+- **By hand:** `tx drive` and `tx bias` are taken only in expert mode
+  (`tx expert on`: USB console only, not saved, off at power-on); the bias
+  is held to the radio's calibration + `TX_GUARD_BIAS_MARGIN` (0x10).
+- **Slew:** the drive moves one step a poll toward its target, as stock's
+  does; down at once (`tx_guard_slew`).
+- **What 1 % is:** a point on the drive table, not measured watts. The
+  table's points (MIN, 1, 5, 10, 25, 50, 100 %, TUNE) were set at the
+  factory to a measured Po of 0.1 W .. 10 W, so 1 % is near the lowest
+  point [INF]. Whether the radio gives a low, steady output there (some
+  radios have a floor) is one of the bench checks.
+- **Not there yet:** no supply-voltage limiter (stock's battery 5 W curve,
+  4.6), and the PA temperature hook does not act (its reading has not been
+  found, 4.4). Power control above RF POWER 10 % is untested.
+
 Sources and tags, in the style of Open705's own notes:
 
 - **[FW 0x...]**: read in Icom's stock main-CPU image, E1.40 (`705E140.dat`,
@@ -236,7 +273,7 @@ partial, **A** absent.
 
 | Protection | Status | Where and how |
 |---|---|---|
-| **Power control** | p, open-loop | `tx_drive_of()` maps `radio_tx_power` % through the EEPROM power table, straight lines, MIN at 0 % [radio.c:1546-1564]. Default **10 %** [radio.c:1424]. Written to DAC 1 ch 0 in one step at key-up [radio.c:1749-1750]; **no slew** (stock ramps one step a call). The idle drive value is 0 [radio.c:570, 607]. **No voltage limiter, no battery 5 W ceiling, no hard ceiling.** The ALC loop is the hardware's only. |
+| **Power control** | p, open-loop | `tx_drive_of()` maps `radio_tx_power` % through the EEPROM power table, straight lines, MIN at 0 % [radio.c:1546-1564]. Default **10 %** [radio.c:1424]. Written to DAC 1 ch 0 in one step at key-up [radio.c:1749-1750]; **no slew** (stock ramps one step a call). The idle drive value is 0 [radio.c:570, 607]. **No voltage limiter, no battery 5 W ceiling, no hard ceiling** (Open705 on 2026-12-15; ShackBox's ceiling is at the top of this page). The ALC loop is the hardware's only. |
 | Drive by hand | risk | Console `tx drive HEX` sets **any 00..FF**, bypassing the table [remote/dsp_cmd.c:297-302]. `tx power 0..100` [dsp_cmd.c:303-309]. |
 | PA bias | p | From EEPROM per group; no group means no bias, hence no PA [radio.c:1533-1543, 1667-1677]. Console `tx bias F D` sets **any** value [dsp_cmd.c:318-327]. Bias goes off first at key-down [radio.c:1787-1788]. |
 | RF POWER on screen | misleading | MULTI's RF POWER shows `s.rf_power`, **default 100 %**, but it is **not connected** to `radio_tx_power` (still 10 %) [app/radio_ui.c:523, 549-553, 604]. If someone wires it up without care, power jumps to 10 W. |
@@ -275,7 +312,8 @@ The ranking weighs likelihood × harm (to the radio, the load or the rules).
 >   refuses every source with "transmit is off" before any other check,
 >   and turning it OFF cuts a transmission (`tx_poll`).
 > - **SET > Function > Max TX Power**, default **1 %**
->   (`TX_GUARD_MAX_POWER_DEFAULT`): a hard ceiling. `tx_guard_power`
+>   (`TX_GUARD_MAX_POWER_DEFAULT`), under the build's own 10 %
+>   (`TX_GUARD_POWER_MAX_PCT`): a hard ceiling. `tx_guard_power`
 >   clamps the RF POWER percentage to it and `tx_guard_drive_target`
 >   clamps the drive DAC value to the ceiling's drive, also for a drive
 >   set by hand; the DAC is written only from these (or 0).
@@ -297,7 +335,8 @@ The ranking weighs likelihood × harm (to the radio, the load or the rules).
    LPF is the 160 m one, so harmonics of a sub-MW carrier also go out
    unfiltered. Likely, illegal, possibly dangerous (aviation, EPIRB).
 2. **No hard power ceiling; raw drive/bias by console, including over Wi-Fi
-   without a password** (radio; rules). `tx drive FF` or `tx bias FF FF`
+   without a password** (radio; rules; Open705 on 2026-12-15: ShackBox now
+   has the ceiling and the expert-mode gate, top of this page). `tx drive FF` or `tx bias FF FF`
    from a typo, a script or a LAN client can overdrive the PA or push bias
    into thermal runaway, with no temperature cut-off behind it.
 3. **No SWR or temperature cut-off** (radio). Once HF or higher power
