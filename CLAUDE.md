@@ -649,7 +649,7 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   sending from the FT8 page, CW keyer on the KEY line, RTTY and PSK
   (modulators exist), SSTV and Hell (need SSB audio out), APRS beacon,
   digipeater and BBS on air, ARDOP and Winlink (and the Winlink login and
-  mail exchange over ARDOP/packet; VARA stays receive only, it is closed),
+  mail exchange over ARDOP/packet; VARA transmit is a separate research item below),
   antenna sweep, the fox beacon, hotspot/reflector transmit, emergency
   beacons, satellite uplinks, web PTT. Never: airband (ACARS), scanner,
   NAVTEX, AIS, POCSAG receive, 800 MHz, encrypted anything. Every hook goes
@@ -657,6 +657,20 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   cap 1%, SWR trip, watchdog) with a test that it is blocked while OFF and
   clamped by the cap. Build and test them on the PC; each one is keyed for
   the first time only with Bruce at the bench, dummy load, SDR watching.
+- VARA transmit, research first (added 2026-12-18, Bruce's request): extend
+  the VARA monitor (crates/vara, vara-by-ear's method) toward a compatible
+  VARA HF station that can connect to a Winlink gateway. VARA is closed
+  (EA5HVK), so before any code: (1) read VARA's licence/terms for any
+  reverse-engineering or interoperability clause and tell Bruce what it says;
+  (2) list what is still unknown (connect handshake, ACK/NAK and control
+  frames, the PSK/OFDM speed levels, timing, the licence-key behaviour of
+  the paid levels) and how each could be learned: only from on-air or
+  recorded signals and VARA run as a black box on Bruce's PC (never its
+  program files, never decompiled); (3) whether Part 97.309 and Winlink's
+  gateway rules allow a third-party VARA; (4) an honest size estimate.
+  Report to Bruce before building. Any transmit stays behind the transmit
+  switch, power cap, SWR trip and watchdog, and is tried first into a dummy
+  load against VARA on the PC, never against a live gateway until it works.
 - Christmas start-up (Bruce, 2026-12-18, wanted now, not only on the 25th):
   (1) DONE in the repo: a Christmas SPLASH.BMP (snow, lights, tree, "Merry
   Christmas and 73 from ShackBox"; 480x272 16-bit made with png2bmp.py) is
