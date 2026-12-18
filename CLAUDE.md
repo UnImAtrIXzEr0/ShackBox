@@ -614,6 +614,28 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Fix: V/UHF receive dead with int14's DSP program (found 2026-12-18 on
+  the radio, same antenna, on DC; retested by swapping): int14 reads
+  nothing on WFM 102.1, FM 162.55/146.52, AM 131.55 (field 000, -54 dB);
+  HF USB 14.074 normal. int13 (DSPPROG 715e28f5) on the same antenna: WFM
+  +17, FM 162.55 +14, AM +6, 146.52 -8. int14 APP + int13 DSPPROG: V/UHF
+  back. So the fault is in int14's DSPPROG.BIN (3fd2c78a, 58704 B vs
+  56704): suspects cw-key (0x71) and ssb-tx-audio (0x6A) in dsp/tx.c, or
+  the program's growth. Branch vhf-fix (agent bisecting). The radio runs
+  int14 APP/BOOT with int13 DSPPROG until fixed (CW keying and COMP
+  inactive; transmit OFF anyway).
+- Fix: the radio dropped to stock 36 min into the int14 screen self-test
+  (2026-12-18 05:17, after the FUNCTION popup, at the SCAN key); SCAN alone
+  retested fine. Battery was at ~6.8 V falling to 6.5 V on USB power only
+  (charger at 64 mA): likely a brown-out (a ShackBox crash returns to
+  BOOT.BIN, only a chip reset goes to stock). Wanted: LOG.TXT from that run
+  (branch log-get adds a `get` command), and a low-battery warning with a
+  clean power-off before brown-out.
+- Fix: start-up order (Bruce, 2026-12-18): the main screen shows, then the
+  splash, then the main screen again. Cause by reading: the gui task draws
+  the main screen at once while the remote task loads SPLASH.BMP after the
+  settings and folder work (main.c splash_load). Not yet retested on its own.
+
 - Fix: the site deploy fails (found 2026-12-17 from the chat): the
   "Site and web installer (GitHub Pages)" workflow worked at 12:21 UTC,
   then failed at 14:53 and on three later runs (15:09, its re-run, 15:2x):
