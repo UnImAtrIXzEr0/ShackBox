@@ -72,6 +72,7 @@
 #include "sstv_rx.h"
 #include "navtex_rx.h"
 #include "fox_card.h"
+#include "track_card.h"
 #include "acars_rx.h"
 #include "gps.h"
 #include "tx_guard.h"
@@ -208,6 +209,7 @@ static void card_poll(void)
     sstv_rx_poll();
     navtex_rx_poll();
     fox_card_poll(sim_ms);
+    track_card_poll(sim_ms);
     acars_rx_poll();
     home_card_poll();
     dmm_poll();
