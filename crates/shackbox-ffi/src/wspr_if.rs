@@ -67,6 +67,29 @@ pub unsafe extern "C" fn sbx_wspr_set_message(
     }
 }
 
+/// Set the 162 channel symbols to send as they are (each 0..=3), for
+/// formats carried on WSPR's channel: MarsChat's frames
+/// (`sbx_marschat_beacon_next`). 0, or -1 if one is out of range (the
+/// previous message is kept).
+///
+/// # Safety
+/// `sym` points to 162 readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_wspr_set_symbols(sym: *const u8) -> c_int {
+    if sym.is_null() {
+        return -1;
+    }
+    // SAFETY: the caller promises 162 bytes.
+    let x = unsafe { core::slice::from_raw_parts(sym, SYMBOLS) };
+    if x.iter().any(|&v| v > 3) {
+        return -1;
+    }
+    let st = st();
+    st.symbols.copy_from_slice(x);
+    st.have_message = true;
+    0
+}
+
 /// Channel symbol `i` (0..162) of the message set, 0..=3; -1 if none.
 #[no_mangle]
 pub extern "C" fn sbx_wspr_symbol(i: c_int) -> c_int {
@@ -182,6 +205,29 @@ mod tests {
         assert_eq!(calls * 3, modulator::TOTAL_SAMPLES);
         assert_eq!(sbx_wspr_symbols_sent(), SYMBOLS as c_int);
         assert_eq!(sbx_wspr_tx_pending(), 0);
+    }
+
+    #[test]
+    fn raw_symbols_are_sent_as_given() {
+        let _g = LOCK.lock().unwrap();
+        let mut b = marschat::tx::Beacon::new(b"N0CALL", 0).unwrap();
+        let sym = marschat::tx::symbols(b.next_bits().unwrap());
+        assert_eq!(unsafe { sbx_wspr_set_symbols(sym.as_ptr()) }, 0);
+        for (i, &v) in sym.iter().enumerate() {
+            assert_eq!(sbx_wspr_symbol(i as c_int), v as c_int);
+        }
+        let mut bad = sym;
+        bad[100] = 4;
+        assert_eq!(unsafe { sbx_wspr_set_symbols(bad.as_ptr()) }, -1);
+        assert_eq!(sbx_wspr_symbol(100), sym[100] as c_int, "the previous kept");
+        assert_eq!(unsafe { sbx_wspr_set_symbols(core::ptr::null()) }, -1);
+        sbx_wspr_tx_start();
+        let mut out = [0i16; 3];
+        let mut calls = 0u32;
+        while unsafe { sbx_wspr_tx_sample(0, out.as_mut_ptr()) } == 1 {
+            calls += 1;
+        }
+        assert_eq!(calls * 3, modulator::TOTAL_SAMPLES);
     }
 
     #[test]

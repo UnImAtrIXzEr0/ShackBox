@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include "modes.h"
 #include "shackbox_wspr.h"
+#include "shackbox_marschat.h"
 
 extern const struct dv_mode dv_wspr;
 
@@ -46,6 +47,44 @@ int main(void)
     if (sbx_wspr_seconds_to_start(1797299297u) > 120 ||
         (1797299297u + sbx_wspr_seconds_to_start(1797299297u)) % 120 != 1)
         return 7;
+
+    /* A MarsChat beacon through the same transmitter: each frame's symbols
+     * set as they are, and sent symbol for symbol. */
+    int frames = sbx_marschat_beacon_start("cq de n0call", 2);
+    if (frames != 3 || sbx_marschat_beacon_next_seq() != 5)
+        return 8;
+    if (sbx_marschat_beacon_start("no punctuation!", 0) != -1)
+        return 9;
+    if (sbx_marschat_beacon_start("cq de n0call", 2) != 3)
+        return 10;
+    uint8_t mc[162];
+    int sent = 0;
+    while (sbx_marschat_beacon_next(mc)) {
+        if (sbx_wspr_set_symbols(mc))
+            return 11;
+        dv_wspr.tx_start();
+        n = 0, sum = 0, got = 0;
+        while (dv_wspr.tx_sample(0, out)) {
+            for (int i = 0; i < LINK_TX_PER; i++, n++) {
+                sum += out[i];
+                if ((n + 1) % 16384 == 0) {
+                    long mean = sum / 16384;
+                    if ((int)((mean + 18) / 12) != mc[got])
+                        return 12;
+                    got++;
+                    sum = 0;
+                }
+            }
+        }
+        if (got != 162)
+            return 13;
+        sent++;
+    }
+    if (sent != 3)
+        return 14;
+    mc[0] = 4;
+    if (sbx_wspr_set_symbols(mc) != -1)
+        return 15;
     puts("PASS");
     return 0;
 }

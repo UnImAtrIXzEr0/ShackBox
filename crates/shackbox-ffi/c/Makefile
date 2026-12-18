@@ -53,7 +53,7 @@ test_host: test_host.c aprs_mode.c ../include/shackbox_aprs.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include -I$(OPEN705)/src/modes \
 		test_host.c aprs_mode.c $(LIB) -lm -lpthread -ldl -o $@
 
-test_wspr: test_wspr.c wspr_mode.c ../include/shackbox_wspr.h $(LIB)
+test_wspr: test_wspr.c wspr_mode.c ../include/shackbox_wspr.h ../include/shackbox_marschat.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include -I$(OPEN705)/src/modes \
 		test_wspr.c wspr_mode.c $(LIB) -lm -lpthread -ldl -o $@
 

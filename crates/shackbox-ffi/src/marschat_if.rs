@@ -1,4 +1,5 @@
-//! C interface for MarsChat receive (see `include/shackbox_marschat.h`).
+//! C interface for MarsChat receive, and beacon frames for transmit (see
+//! `include/shackbox_marschat.h`).
 //!
 //! MarsChat frames come out of the WSPR receiver
 //! (`sbx_wsprrx_mc_frame`, `wsprrx_if`); each is given here with its
@@ -10,6 +11,7 @@ use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int};
 use marschat::frame::{classify, from_bytes, Class};
 use marschat::monitor::{Monitor, What, STATIONS, TEXT};
+use marschat::tx::Beacon;
 
 struct Global(UnsafeCell<Monitor>);
 // One task only.
@@ -238,12 +240,107 @@ pub unsafe extern "C" fn sbx_marschat_station(i: c_int, out: *mut Station) -> c_
     0
 }
 
+// ---- beacon transmit ----------------------------------------------------------
+
+struct BeaconCell(UnsafeCell<Option<Beacon>>);
+// One task only.
+unsafe impl Sync for BeaconCell {}
+
+static BEACON: BeaconCell = BeaconCell(UnsafeCell::new(None));
+
+fn beacon() -> &'static mut Option<Beacon> {
+    // SAFETY: single task, no re-entry.
+    unsafe { &mut *BEACON.0.get() }
+}
+
+/// Make `text` (A-Z, a-z, 0-9 and space; up to 40 characters) a beacon
+/// whose first frame has sequence number `seq` (0..7). The number of
+/// frames (one a two-minute WSPR slot), or -1 if it cannot be sent (no
+/// beacon is then held). Nothing is sent here: each frame's symbols come
+/// from `sbx_marschat_beacon_next`, for the WSPR transmitter
+/// (`sbx_wspr_set_symbols`); the firmware's transmit check decides whether
+/// they go out, and the station must key its callsign in CW after them.
+///
+/// # Safety
+/// `text` is a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_marschat_beacon_start(text: *const c_char, seq: c_int) -> c_int {
+    *beacon() = None;
+    if text.is_null() || !(0..=7).contains(&seq) {
+        return -1;
+    }
+    // SAFETY: the caller promises a NUL-terminated string.
+    let t = unsafe { core::ffi::CStr::from_ptr(text) }.to_bytes();
+    match Beacon::new(t, seq as u8) {
+        Ok(b) => {
+            let n = b.frames() as c_int;
+            *beacon() = Some(b);
+            n
+        }
+        Err(_) => -1,
+    }
+}
+
+/// The next frame's 162 WSPR channel symbols (0..3) into `out`: 1, or 0
+/// when all are out or no beacon is held (`out` untouched).
+///
+/// # Safety
+/// `out` points to 162 writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_marschat_beacon_next(out: *mut u8) -> c_int {
+    if out.is_null() {
+        return 0;
+    }
+    let Some(bits) = beacon().as_mut().and_then(Beacon::next_bits) else {
+        return 0;
+    };
+    let sym = marschat::tx::symbols(bits);
+    // SAFETY: the caller promises 162 bytes.
+    unsafe { core::ptr::copy_nonoverlapping(sym.as_ptr(), out, sym.len()) };
+    1
+}
+
+/// The sequence number the station's next beacon should start from, or
+/// -1 if no beacon is held.
+#[no_mangle]
+pub extern "C" fn sbx_marschat_beacon_next_seq() -> c_int {
+    beacon().as_ref().map_or(-1, |b| c_int::from(b.next_seq()))
+}
+
 #[cfg(test)]
 pub(crate) static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_beacon_through_the_c_functions_is_heard_back() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut sym = [9u8; 162];
+        assert_eq!(unsafe { sbx_marschat_beacon_start(c"HI!".as_ptr(), 0) }, -1);
+        assert_eq!(unsafe { sbx_marschat_beacon_next(sym.as_mut_ptr()) }, 0);
+        assert_eq!(sym, [9u8; 162], "untouched");
+        assert_eq!(sbx_marschat_beacon_next_seq(), -1);
+        assert_eq!(unsafe { sbx_marschat_beacon_start(c"N0CALL".as_ptr(), 8) }, -1);
+        assert_eq!(unsafe { sbx_marschat_beacon_start(c"cq de n0call test".as_ptr(), 6) }, 4);
+        assert_eq!(sbx_marschat_beacon_next_seq(), 2);
+        // The same symbols as the library's frames, and the frames read
+        // back as the text.
+        let mut lib = Beacon::new(b"cq de n0call test", 6).unwrap();
+        let mut m = Monitor::new();
+        let mut slot = 50;
+        while unsafe { sbx_marschat_beacon_next(sym.as_mut_ptr()) } == 1 {
+            let bits = lib.next_bits().unwrap();
+            assert_eq!(sym, marschat::tx::symbols(bits));
+            let Class::MarsChat(f) = classify(bits) else { panic!("{bits:#x}") };
+            m.heard(&f, bits, 15_000, -20, 0, slot * 120);
+            slot += 2;
+        }
+        assert!(lib.next_bits().is_none());
+        assert_eq!(m.message(0).unwrap().text.as_str(), "CQ DE N0CALL TEST");
+        assert_eq!(unsafe { sbx_marschat_beacon_next(core::ptr::null_mut()) }, 0);
+    }
 
     /// "HI THERE" as two beacon frames, written here from the format.
     fn frames() -> [[u8; 7]; 2] {
