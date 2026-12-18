@@ -70,6 +70,12 @@ the code that keys asks it, and that nothing else keys:
     or USB once it is set; only radio.c's filter_words() sends their
     words, through ssb_rx.c's; ssb_rx.c names no transmit entry point,
     and the SHARC's transmitter has no case for their codes.
+  - MENU > DIGITAL > KEYER (app/kmem*.c, docs/KEYER.md): the CW keyer's
+    memories. Only kmem_send() may ask for a transmission; today it asks
+    tx_guard only (Transmit OFF first, then TXG_LOCKED: there is no CW
+    keying path), and when one exists it may ask by radio_tx_ask(...,
+    TXG_SRC_CW) and nothing else. The other keyer files name no transmit
+    entry point.
 
 Prints "test_tx_paths: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -660,6 +666,43 @@ def main():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/memory_ui.c", "app/chirp_file.c"):
             ok(not re.search(r"\bchirp_file_apply\(", s), "%s applies a CHIRP import (the MEMORY page only)" % rel)
+
+    # -- MENU > DIGITAL > KEYER: one way out, kmem_send(), through tx_guard
+    entry = (r"\b(radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_guard_set_\w+|"
+             r"tx_guard_clear|tx_guard_test_fpga_allow|tx_enable_\w+|radio_tx_hold|radio_tx_end|radio_tx_digital|"
+             r"radio_tx_audio_\w+|rf_dac|rf_frame|pin_set|tx_on|radio_tx_force_off|cw_key\w*|sbx_cw_\w+)\b")
+    for name in ("app/kmem.c", "app/kmem.h", "app/kmem_file.c", "app/kmem_file.h", "app/kmem_ui.c",
+                 "app/kmem_ui.h"):
+        q = root / name
+        ok(q.exists(), "%s is there" % name)
+        if not q.exists():
+            continue
+        s = strip_comments(q.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)
+        if name == "app/kmem.c":
+            s = s.replace(body(s, "kmem_send"), "")
+        hit = re.search(entry, s)
+        ok(hit is None, "%s names a transmit entry point (%s)" % (name, hit.group(0) if hit else ""))
+    kmc = strip_comments((root / "app/kmem.c").read_text())
+    send = body(kmc, "kmem_send")
+    ok(send != "", "kmem_send() is there")
+    ok(0 <= send.find("kmem_text(") < send.find("!tx_guard_enabled()") < send.find("return TXG_TX_OFF"),
+       "kmem_send(): the message made first, then Transmit OFF refuses")
+    asks = re.findall(entry, send)
+    ok(all(a == "radio_tx_ask" for a in asks),
+       "kmem_send() asks for a transmission by radio_tx_ask only (%s)" % ",".join(asks))
+    for m in re.finditer(r"radio_tx_ask\(([^;]*)\);", send):
+        ok(m.group(1).rstrip().endswith("TXG_SRC_CW)") or m.group(1).rstrip().endswith("TXG_SRC_CW"),
+           "kmem_send(): radio_tx_ask(..., TXG_SRC_CW): CW's key-down limit and the watchdog hold")
+    if "radio_tx_ask" not in send:
+        ok(re.search(r"return\s+tx_guard_feature\(", send) is not None,
+           "kmem_send(): with no CW keying path, refused by tx_guard_feature (locked)")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/kmem.c", "app/kmem_ui.c", "app/kmem.h"):
+            ok(not re.search(r"\bkmem_send\(", s), "%s sends a keyer memory (the KEYER page only)" % rel)
+    kui = strip_comments((root / "app/kmem_ui.c").read_text())
+    ok(re.search(r"\bsbx_kmem_expand\(", kui) is None, "kmem_ui.c makes messages through kmem.c only")
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
