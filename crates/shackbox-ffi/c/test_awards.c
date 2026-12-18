@@ -192,7 +192,10 @@ int main(void)
     CHECK(strncmp(sbx_logsync_user_agent(), "ShackBox/", 9) == 0);
 
     /* ---- pairing, a session, one frame each way */
-    uint8_t rid[8] = "RADIO001", pid[8] = "SHACKPC1", rn[16], pn[16];
+    /* Eight bytes each, no NUL (GCC 15 refuses a string literal here). */
+    uint8_t rid[8] = {'R', 'A', 'D', 'I', 'O', '0', '0', '1'};
+    uint8_t pid[8] = {'S', 'H', 'A', 'C', 'K', 'P', 'C', '1'};
+    uint8_t rn[16], pn[16];
     memset(rn, 1, 16);
     memset(pn, 2, 16);
     uint8_t proof[16], proof2[16], kr[32], kp[32], sr[32], sp[32];
