@@ -30,6 +30,7 @@ static const struct {
     [SDP_DMM]     = { SDP_D_DMM,     DMM_DIR,    SDP_LOGS },
     [SDP_POTA]    = { SDP_D_POTA,    POTA_DIR,   SDP_LOGS },
     [SDP_FOX]     = { SDP_D_FOX,     FOX_DIR,    SDP_LOGS },
+    [SDP_TRACK]   = { SDP_D_TRACK,   TRACK_DIR,  SDP_LOGS },
 };
 
 static const struct {

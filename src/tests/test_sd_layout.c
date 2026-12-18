@@ -151,7 +151,7 @@ static void all_made(void)
         SDP_D_MAPS, SDP_D_SPLASH, SDP_D_SSTV, SDP_D_RECORD, SDP_D_PICTURE, SDP_D_NAVTEX, SDP_D_BBS,
         SDP_D_ACARS, SDP_D_CONFIG, SDP_D_LOGS,
     };
-    static const char *const logs[] = { SDP_D_DMM, SDP_D_POTA, SDP_D_FOX };
+    static const char *const logs[] = { SDP_D_DMM, SDP_D_POTA, SDP_D_FOX, SDP_D_TRACK };
 
     for (unsigned i = 0; i < sizeof top / sizeof top[0]; i++)
         CHECK(folder(SDP_NEW_HOME, top[i], 0) != 0);
