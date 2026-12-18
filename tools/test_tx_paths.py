@@ -70,6 +70,13 @@ the code that keys asks it, and that nothing else keys:
     or USB once it is set; only radio.c's filter_words() sends their
     words, through ssb_rx.c's; ssb_rx.c names no transmit entry point,
     and the SHARC's transmitter has no case for their codes.
+  - MENU > DIGITAL > DR (app/dr*.c, docs/DR.md) keys nothing: its sources
+    name no transmit entry point and set no transmit setting; D-STAR is
+    keyed by the PTT as before (tx_poll, tx_guard). The route it keeps goes
+    into the header (modes/dstar.c dstar_tx_start, dr_fields), and a
+    repeater route is refused before keying in D-STAR
+    (menu_ui_tx_missing -> dr_ui_tx_missing -> dr_tx_block), after the
+    Transmit OFF check.
 
 Prints "test_tx_paths: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -660,6 +667,49 @@ def main():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/memory_ui.c", "app/chirp_file.c"):
             ok(not re.search(r"\bchirp_file_apply\(", s), "%s applies a CHIRP import (the MEMORY page only)" % rel)
+
+    # -- MENU > DIGITAL > DR: no keying of its own; the route only fills the
+    # header, and a repeater route is refused before keying (the radio has
+    # no duplex transmit: dr.h dr_tx_block)
+    entry = (r"\b(radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_guard_set_\w+|"
+             r"tx_guard_clear|tx_guard_test_fpga_allow|tx_enable_\w+|radio_tx_hold|radio_tx_end|radio_tx_digital|"
+             r"radio_tx_audio_\w+|rf_dac|rf_frame|pin_set|tx_on|radio_tx_force_off)\b")
+    for name in ("app/dr.c", "app/dr.h", "app/dr_ui.c", "app/dr_ui.h"):
+        q = root / name
+        ok(q.exists(), "%s is there" % name)
+        if not q.exists():
+            continue
+        s = strip_comments(q.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)
+        hit = re.search(entry, s)
+        ok(hit is None, "%s names a transmit entry point (%s)" % (name, hit.group(0) if hit else ""))
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/dr.c", "app/dr_ui.c"):
+            ok(not re.search(r"\bdr_access_set\(", s), "%s sets the DR repeater (the DR page only)" % rel)
+    dstar = strip_comments((root / "modes/dstar.c").read_text())
+    start = body(dstar, "dstar_tx_start")
+    ok(re.search(r"dr_fields\(s\.dv_ur,\s*s\.dv_r1,\s*s\.dv_r2,", start) is not None,
+       "dstar_tx_start(): the header's route from the saved fields (dr_fields)")
+    ok(start != "" and re.search(entry, start) is None,
+       "dstar_tx_start() asks for no transmission (the PTT keyed already)")
+    menu = strip_comments((root / "app/menu_ui.c").read_text())
+    miss = body(menu, "menu_ui_tx_missing")
+    case = re.search(r"case RADIO_DV:\s*(?:/\*.*?\*/\s*)?return([^;]*);", miss, flags=re.S)
+    ok(case is not None and "dr_ui_tx_missing(radio.hz)" in case.group(1),
+       "menu_ui_tx_missing(): D-STAR refuses a repeater route not chosen on DR (dr_ui_tx_missing)")
+    ui = strip_comments((root / "app/dr_ui.c").read_text())
+    ok("dr_tx_block(" in body(ui, "dr_ui_tx_missing"), "dr_ui_tx_missing() asks dr_tx_block()")
+    drc = strip_comments((root / "app/dr.c").read_text())
+    blk = body(drc, "dr_tx_block")
+    ok(re.search(r"if\s*\(acc\.offset_hz\)\s*return DR_TX_DUPLEX", blk) is not None,
+       "dr_tx_block(): a repeater with an input offset refused (no duplex transmit)")
+    ok(re.search(r"if\s*\(hz\s*!=\s*acc\.out_hz\)\s*return DR_TX_OFF_FREQ", blk) is not None,
+       "dr_tx_block(): only on the chosen repeater's frequency")
+    # radio_tx_check is asked after Transmit OFF: tx_guard says OFF first
+    chain2 = tx_poll[tx_poll.find("if (want >= 0)"):]
+    ok(0 <= chain2.find("!tx_guard_enabled()") < chain2.find("missing && !radio_tx.on"),
+       "tx_poll(): Transmit OFF before the D-STAR route's refusal")
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

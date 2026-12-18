@@ -51,6 +51,7 @@
  * this file gives it the values it may show, by name ("bind": "freq"),
  * and the things a tap may do ("tap": "mode"). */
 #define LOG_TAG "ui"
+#include "dr_ui.h"
 #include "FreeRTOS.h"
 #include "band_popup.h"
 #include "call_log.h"
@@ -2527,10 +2528,10 @@ void radio_ui_update(void)
         static unsigned refusals;
 
         if (radio_tx_refusals != refusals) {
-            char t[48];
+            char t[96];                 /* DR's reasons, and Japanese, need more than 48 */
 
             refusals = radio_tx_refusals;
-            if (radio_tx_refused_band)
+            if (radio_tx_refused_band || dr_ui_is_tx_text((const char *)radio_tx_refused))
                 lv_snprintf(t, sizeof t, "%s", (const char *)radio_tx_refused);
             else
                 lv_snprintf(t, sizeof t, tr(STR_RADIO_NO_SET_DV_MY), (const char *)radio_tx_refused);

@@ -1353,7 +1353,9 @@ const char *menu_ui_tx_missing(int mode)
 
     settings_get(&s);
     switch (mode) {
-    case RADIO_DV: case RADIO_M17: case RADIO_YSF:
+    case RADIO_DV:                      /* and a repeater route only as DR chose it (dr.h) */
+        return s.my_call[0] ? dr_ui_tx_missing(radio.hz) : tr(STR_MENU_MY_CALL);
+    case RADIO_M17: case RADIO_YSF:
         return s.my_call[0] ? 0 : tr(STR_MENU_MY_CALL);
     case RADIO_DMR:
         return s.dmr_id ? 0 : tr(STR_MENU_DMR_ID);

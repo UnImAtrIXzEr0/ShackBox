@@ -175,7 +175,7 @@ export TEST_SRC_psk_dec := app/psk_dec.c vocoder/vmath.c tests/host/psk_gen.c
 export TEST_SRC_dig_rx := app/psk_dec.c vocoder/vmath.c
 # test_nwp: the host driver's headers, ours (wifi/port) first
 export TEST_SRC_nwp := -Iwifi -Iwifi/port -I$(SIMPLELINK)
-export TEST_SRC_dv_area := $(filter-out modes/rds.c,$(MODES)) \
+export TEST_SRC_dv_area := $(filter-out modes/rds.c,$(MODES)) app/dr.c tests/host/dstar_lib_host.c \
                            $(addprefix vocoder/,ambe_enc.c ambe_frame.c ambe_parms.c ambe_tables.c \
                                ambe_dstar_tables.c vmath.c imbe_ana.c imbe_ana_tables.c imbe_enc.c \
                                imbe_frame.c imbe_parms.c imbe_tables.c)
