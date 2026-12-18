@@ -43,7 +43,8 @@ static const struct remote_command common[] = {
     { "info", "",                          0, "version, USB, the card",            cmd_info },
     { "echo", "TEXT",                      0, "print TEXT",                        cmd_echo },
     { "ls",   "",                          0, "the files in " SDP_OLD_PATH,        cmd_ls },
-    { "put",  "NAME SIZE CRC [DATE TIME]", 3, "a file to " SDP_OLD_PATH ": SIZE bytes after \"ready\"", cmd_put },
+    { "put",  "NAME SIZE CRC [DATE TIME]", 3, "a file to " SDP_OLD_PATH " (or " SDP_SAT_DIR "\\" SDP_SAT_TLE ", "
+      SDP_SAT_DIR "\\" SDP_SAT_SATS "): SIZE bytes after \"ready\"", cmd_put },
     { "rm",   "NAME",                      1, "delete a file from " SDP_OLD_PATH,  cmd_rm },
     { "boot", "",                          0, "start BOOT.BIN, in remote mode",    cmd_boot },
     { "shot", "",                          0, "the screen: \"shot 480 272 RGB565 N\", N bytes", cmd_shot },
@@ -279,6 +280,8 @@ static int cmd_info(int argc, char **argv)
         st->address, st->setups, st->resets, st->rx, st->tx);
     say("card: %s\n", card_info);
     say("put: big BOOT.BIN, APP.BIN streamed (checked as they arrive)\n");  /* for ic705_update.py */
+    say("put: " SDP_SAT_DIR "\\" SDP_SAT_TLE " and " SDP_SAT_DIR "\\" SDP_SAT_SATS
+        " to their folder\n");          /* for ic705_update.py too */
     if (cfg && cfg->info)
         cfg->info();
     return CMD_OK;

@@ -8,7 +8,10 @@
  * one. Then a card write error at each write after the new entry's,
  * as the old file's clusters are given back: the new file is whole and
  * the put says so, and says the old space was not freed (FAT32's FSInfo
- * write, the free count only a hint, not: nothing is); rm the same. */
+ * write, the free count only a hint, not: nothing is); rm the same.
+ * Then the SAT page's files (SAT\TLE.TXT, SAT\SATS.TXT): only those two
+ * names in only that folder, each up to its size; the folder made once the
+ * data are right; a bad CRC or a power cut leaves the old file. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -184,10 +187,11 @@ static void make_prog(uint8_t *f, uint32_t n, uint32_t load, unsigned seed)
 
 /* "put NAME SIZE CRC" with @n bytes of @d after "ready", polled to the end
  * as the console does; the CRC given is @d's unless @crc is non-zero */
-static void put(const char *name, const uint8_t *d, uint32_t n, uint32_t crc)
+static int put(const char *name, const uint8_t *d, uint32_t n, uint32_t crc)
 {
-    char nm[13], a1[16], a2[16];
+    char nm[40], a1[16], a2[16];
     char *argv[] = { nm, a1, a2 };
+    int r;
 
     format(nm, sizeof nm, "%s", name);
     format(a1, sizeof a1, "%u", n);
@@ -195,9 +199,10 @@ static void put(const char *name, const uint8_t *d, uint32_t n, uint32_t crc)
     host_text_clear();
     feed = d;
     feed_left = n;
-    cmd_put(3, argv);
+    r = cmd_put(3, argv);
     for (long i = 0; transfer_busy() && i < 100000000L; i++)
         transfer_poll();
+    return r;
 }
 
 static uint8_t file_a[BIG] __attribute__((aligned(4)));
@@ -440,9 +445,213 @@ static void test_volume(const char *file, const char *mkfs, int kbytes)
     }
 }
 
+/* ------------------------------------------- the SAT page's files */
+
+/* text of @n bytes, different for each @seed */
+static void make_text(uint8_t *f, uint32_t n, unsigned seed)
+{
+    for (uint32_t i = 0; i < n; i++)
+        f[i] = i % 70 == 69 ? '\n' : (uint8_t)('0' + (i * 7 + seed) % 43);
+}
+
+/* \IC-705\SAT\@name on the card, @n bytes, the same as @want */
+static int sat_holds(const char *name, const uint8_t *want, uint32_t n)
+{
+    uint32_t dir, cluster, size;
+
+    if (fat_find_in(ic705_dir, "SAT", 1, &dir, &size))
+        return 0;
+    if (fat_find_in(dir, name, 0, &cluster, &size) || size != n)
+        return 0;
+    if (n && fat_load(cluster, size, back, sizeof back))
+        return 0;
+    return memcmp(back, want, n) == 0;
+}
+
+/* \IC-705\SAT there (as a folder) */
+static int sat_dir_there(void)
+{
+    uint32_t dir, size;
+
+    return fat_find_in(ic705_dir, "SAT", 1, &dir, &size) == 0;
+}
+
+/* a put refused before "ready": usage (@usage) or an error, nothing
+ * taken in or written, nothing on the card changed */
+static void refused(const char *name, const uint8_t *d, uint32_t n, int usage)
+{
+    uint32_t free0 = free_now();
+    int r;
+
+    writes = 0;
+    r = put(name, d, n, 0);
+    if (usage)
+        CHECK_EQ(r, CMD_USAGE);
+    else
+        CHECK(r == CMD_OK && host_text_has("error:"));
+    CHECK(!host_text_has("ready"));
+    CHECK(!host_text_has("ok "));
+    CHECK_EQ(feed_left, n);             /* left for the command line, as any refused put */
+    CHECK_EQ(writes, 0);
+    CHECK_EQ(free_now(), free0);
+}
+
+static void test_sat(const char *file, const char *mkfs, int kbytes)
+{
+    static const char *const others[] = {
+        "SAT\\APP.BIN", "SAT\\TLE.BAK", "SAT\\TLE", "SAT\\TLE.TXT.", "SAT\\TLE.TX",
+        "BBS\\TLE.TXT", "SATS\\TLE.TXT", "SA\\TLE.TXT", "SSTV\\SATS.TXT",
+        "SAT\\..\\APP.BIN", "..\\TLE.TXT", "..\\SAT\\TLE.TXT", "SAT\\.\\TLE.TXT",
+        "SAT\\SUB\\TLE.TXT", "\\SAT\\TLE.TXT", "\\IC-705\\SAT\\TLE.TXT", "SAT\\\\TLE.TXT",
+        "SAT\\", "\\TLE.TXT", "C:\\SAT\\TLE.TXT", "SAT\\TLE.TXT ", "SAT:TLE.TXT",
+        "SAT\\TLE.TXT\\", "/SAT/TLE.TXT", "SAT/../APP.BIN",
+    };
+    uint32_t d, free0;
+
+    restart();
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+    CHECK_EQ(card_open(), 0);
+
+    /* other folders and names, traversal: refused as a bad name, and the
+     * SAT folder not made by any of them */
+    make_text(file_a, 20000, 1);
+    for (unsigned i = 0; i < sizeof others / sizeof others[0]; i++)
+        refused(others[i], file_a, 20000, 1);
+    CHECK(!sat_dir_there());
+
+    /* too big: refused before "ready", with the limit */
+    refused("SAT\\TLE.TXT", file_a, SDP_SAT_TLE_MAX + 1, 0);
+    CHECK(host_text_has("at most 49152"));
+    refused("SAT\\SATS.TXT", file_a, SDP_SAT_SATS_MAX + 1, 0);
+    CHECK(host_text_has("at most 8192"));
+    CHECK(!sat_dir_there());
+
+    /* the transfer's CRC wrong: nothing written, not even the folder */
+    free0 = free_now();
+    put("SAT\\TLE.TXT", file_a, 20000, 0x12345678);
+    CHECK(host_text_has("ready"));
+    CHECK(host_text_has("CRC"));
+    CHECK(!host_text_has("ok "));
+    CHECK_EQ(feed_left, 0);
+    CHECK(!sat_dir_there());
+    CHECK_EQ(free_now(), free0);
+
+    /* right: the folder made, the file there, and the note that the page
+     * reads it when it opens */
+    CHECK_EQ(put("SAT\\TLE.TXT", file_a, 20000, 0), CMD_OK);
+    CHECK(host_text_has("ok SAT\\TLE.TXT 20000 bytes written"));
+    CHECK(host_text_has("next time the page opens"));
+    CHECK(sat_holds("TLE.TXT", file_a, 20000));
+    CHECK(fsck(file));
+
+    /* the other one, as sat/sats.txt (slash, lower case): the same folder */
+    make_text(file_b, 3000, 2);
+    put("sat/sats.txt", file_b, 3000, 0);
+    CHECK(host_text_has("ok SAT\\SATS.TXT 3000 bytes written"));
+    CHECK(sat_holds("SATS.TXT", file_b, 3000));
+    CHECK(sat_holds("TLE.TXT", file_a, 20000));
+    CHECK(fat_find_in(ic705_dir, "SATS.TXT", 0, &d, &free0) == E_NOFILE);  /* not in \IC-705 itself */
+    CHECK(fat_find_in(ic705_dir, "TLE.TXT", 0, &d, &free0) == E_NOFILE);
+
+    /* each at its limit exactly: taken, replacing the old (its space back) */
+    free0 = free_now();
+    make_text(file_a, SDP_SAT_TLE_MAX, 3);
+    put("Sat\\Tle.Txt", file_a, SDP_SAT_TLE_MAX, 0);
+    CHECK(host_text_has("ok SAT\\TLE.TXT 49152 bytes written"));
+    CHECK(sat_holds("TLE.TXT", file_a, SDP_SAT_TLE_MAX));
+    make_text(file_b, SDP_SAT_SATS_MAX, 4);
+    put("SAT\\SATS.TXT", file_b, SDP_SAT_SATS_MAX, 0);
+    CHECK(host_text_has("ok SAT\\SATS.TXT 8192 bytes written"));
+    CHECK(sat_holds("SATS.TXT", file_b, SDP_SAT_SATS_MAX));
+    CHECK(fsck(file));
+
+    /* a bad CRC now: the old file kept whole, no clusters lost */
+    free0 = free_now();
+    make_text(bad, SDP_SAT_TLE_MAX, 5);
+    put("SAT\\TLE.TXT", bad, SDP_SAT_TLE_MAX, 0x12345678);
+    CHECK(host_text_has("CRC"));
+    CHECK(sat_holds("TLE.TXT", file_a, SDP_SAT_TLE_MAX));
+    CHECK_EQ(free_now(), free0);
+
+    /* an empty SATS.TXT is a file too */
+    put("SAT\\SATS.TXT", file_b, 0, 0);
+    CHECK(host_text_has("ok SAT\\SATS.TXT 0 bytes written"));
+    CHECK(sat_holds("SATS.TXT", file_b, 0));
+
+    /* a power cut at each write of a TLE.TXT put: the old one or the new
+     * one, never a part */
+    {
+        uint8_t *base = malloc(image_size);
+        long k, olds = 0, news = 0, broken = 0;
+        int done = 0;
+
+        make_text(bad, 30000, 6);
+        memcpy(base, image, image_size);
+        for (k = 0; !done && k < 10000; k++) {
+            memcpy(image, base, image_size);
+            restart();
+            CHECK_EQ(card_open(), 0);
+            writes = 0;
+            cut_at = k;
+            put("SAT\\TLE.TXT", bad, 30000, 0);
+            done = writes <= cut_at;
+            restart();
+            if (card_open())
+                broken++;
+            else if (sat_holds("TLE.TXT", file_a, SDP_SAT_TLE_MAX))
+                olds++;
+            else if (sat_holds("TLE.TXT", bad, 30000))
+                news++;
+            else
+                broken++;
+        }
+        printf("test_transfer: %s: a power cut at each write of a SAT\\TLE.TXT put: "
+               "old %ld, new %ld, neither %ld\n", file, olds, news, broken);
+        CHECK(done);
+        CHECK_EQ(broken, 0);
+        CHECK(olds > 0);
+        CHECK(news > 0);
+        memcpy(image, base, image_size);
+        restart();
+        free(base);
+        CHECK_EQ(card_open(), 0);
+    }
+
+    /* a file called SAT where the folder goes: an error, that file kept,
+     * nothing written in its place */
+    {
+        uint32_t c, size;
+
+        restart();
+        CHECK(make_image(file, mkfs, kbytes));
+        CHECK_EQ(fat_mount(), 0);
+        CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+        CHECK_EQ(card_open(), 0);
+        make_text(file_b, 100, 7);
+        CHECK_EQ(fat_write(ic705_dir, "SAT", file_b, 100, 0x5B87, 0), 0);
+        free0 = free_now();
+        put("SAT\\TLE.TXT", file_a, 20000, 0);
+        CHECK(host_text_has("a file has that name; SAT\\TLE.TXT not written"));
+        CHECK(!host_text_has("ok "));
+        CHECK(!sat_dir_there());
+        CHECK_EQ(fat_find_in(ic705_dir, "SAT", 0, &c, &size), 0);
+        CHECK_EQ(size, 100);
+        CHECK_EQ(free_now(), free0);
+        CHECK(fsck(file));
+    }
+    restart();
+}
+
 int main(void)
 {
     test_volume("xfer16.img", "mkfs.vfat -C -F 16", 32768);
     test_volume("xfer32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_sat("xsat16.img", "mkfs.vfat -C -F 16", 32768);
+    test_sat("xsat32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     return check_done("test_transfer");
 }
