@@ -1077,6 +1077,13 @@ enum str_id {
     STR_APRS_APRS_IS_FM_ON,
     STR_APRS_STATIONS_FRAMES_NO_GPS,
     STR_APRS_STATIONS_FRAMES,
+    STR_APRS_QSY,
+    STR_APRS_QSY_CANNOT,
+    STR_APRS_QSY_DONE,
+    STR_APRS_NOTE_MSG,
+    STR_APRS_NOTE_NEAR,
+    STR_APRS_NOTE_FREQ,
+    STR_APRS_NOTE_QSY,
     STR_WSPR_WSPR_CAN_T_TUNE,
     STR_WSPR_WSPR_MHZ_USB,
     STR_WSPR_WSPR,
@@ -2828,6 +2835,13 @@ enum str_id {
 #define STR_APRS_APRS_IS_FM_ON_EN "APRS is FM on 144.390: press TUNE"
 #define STR_APRS_STATIONS_FRAMES_NO_GPS_EN "%d stations, %lu frames; no GPS fix: no distances%s"
 #define STR_APRS_STATIONS_FRAMES_EN "%d stations, %lu frames%s"
+#define STR_APRS_QSY_EN "QSY"
+#define STR_APRS_QSY_CANNOT_EN "The radio cannot listen on %s"
+#define STR_APRS_QSY_DONE_EN "Listening on %s (receive only; any shift or tone is yours to set)"
+#define STR_APRS_NOTE_MSG_EN "Message from %s: %s"
+#define STR_APRS_NOTE_NEAR_EN "%s is near: %u.%u km"
+#define STR_APRS_NOTE_FREQ_EN "%s gives %s: touch QSY to listen"
+#define STR_APRS_NOTE_QSY_EN "%s asks for a QSY to %s: touch QSY to listen"
 #define STR_WSPR_WSPR_CAN_T_TUNE_EN "WSPR: can't tune there"
 #define STR_WSPR_WSPR_MHZ_USB_EN "WSPR: %lu.%04lu MHz USB"
 #define STR_WSPR_WSPR_EN "WSPR"
@@ -4579,6 +4593,13 @@ static const char *const lang_key_names[STR_N] = {
     "APRS_APRS_IS_FM_ON",
     "APRS_STATIONS_FRAMES_NO_GPS",
     "APRS_STATIONS_FRAMES",
+    "APRS_QSY",
+    "APRS_QSY_CANNOT",
+    "APRS_QSY_DONE",
+    "APRS_NOTE_MSG",
+    "APRS_NOTE_NEAR",
+    "APRS_NOTE_FREQ",
+    "APRS_NOTE_QSY",
     "WSPR_WSPR_CAN_T_TUNE",
     "WSPR_WSPR_MHZ_USB",
     "WSPR_WSPR",

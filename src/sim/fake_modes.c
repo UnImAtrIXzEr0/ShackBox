@@ -23,6 +23,7 @@
 #include "shackbox_dpmr.h"
 #include "shackbox_aprs.h"
 #include "shackbox_pocsag.h"
+#include "shackbox_aprsfreq.h"
 #include "shackbox_audio.h"
 #include "shackbox_cw.h"
 #include "shackbox_detect.h"
@@ -462,6 +463,14 @@ void sbx_aprs_rx_samples(const int16_t *x, int n)
 void sbx_aprs_on_frame(sbx_aprs_frame_cb cb)
 {
     aprs_cb = cb;
+}
+
+/* the APRS frequency reader (shackbox_aprsfreq.h): none found (the
+ * simulator's frames carry no frequency) */
+int sbx_aprs_freq(const char *dst, const uint8_t *info, int n, struct sbx_aprs_freq *out)
+{
+    (void)dst, (void)info, (void)n, (void)out;
+    return 0;
 }
 
 uint32_t sbx_aprs_seconds(void)

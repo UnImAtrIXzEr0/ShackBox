@@ -594,4 +594,16 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - **The rest** (the tasks' hand-over, the card jobs, the page) is ours.
 - **Fixtures**: a made-up frequency (145.500 FM) and a stand-in for the
   library that counts samples instead of coding them.
+## APRS notices and QSY (`src/app/aprs_note.c`, `src/app/aprs_ui.c`, docs/APRS_NOTICES.md)
+
+- **Frequencies in packets** are read by the library (shackbox-modes
+  `crates/aprs` `freq.rs`, after WB4APR's APRS frequency spec; its
+  PROVENANCE covers it). The firmware only offers what it returns.
+- **The message format** (":ADDRESSEE:text{id", nine characters padded
+  with spaces, "ack"/"rej" answers) is the APRS 1.0.1 spec's, as public
+  as APRS itself; the parsing here is ours.
+- **Distances**: a flat-earth approximation (0.111195 m a micro-degree,
+  the cosine by its series), written here; enough for "within 5 km".
+- **Fixtures**: made-up calls (N0CALL, K1ABC), positions (45 N, 75 W) and
+  frequencies.
 - **Licence:** ours, MIT.

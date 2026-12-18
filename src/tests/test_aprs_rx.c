@@ -10,6 +10,31 @@
 struct gps_state gps;
 static int audio_users, polls;
 
+/* the notices (aprs_note.c, its own test): taken with the page's use and
+ * given back when it goes, counted here */
+static int notes_on, note_frames;
+
+void aprs_note_begin(void)
+{
+    notes_on = 1;
+}
+
+void aprs_note_end(void)
+{
+    notes_on = 0;
+}
+
+void aprs_note_frame(const char *tnc2, int len)
+{
+    (void)tnc2, (void)len;
+    note_frames++;
+}
+
+void aprs_note_poll(uint32_t now_s)
+{
+    (void)now_s;
+}
+
 void radio_audio_use(int who, int on)
 {
     audio_users = on ? audio_users | who : audio_users & ~who;
@@ -48,8 +73,10 @@ static void test_page(void)
         aprs_rx_on(1);
         CHECK_EQ(host_tasks_run(3), 1);
         CHECK_EQ(audio_users, RADIO_AUDIO_APRS);
+        CHECK_EQ(notes_on, 1);          /* the notices while the page is open */
         aprs_rx_on(0);
         CHECK_EQ(host_tasks_run(3), 0);
+        CHECK_EQ(notes_on, 0);          /* and given back when the task ends */
         CHECK_EQ(host_heap_used, used + LOCK);
         CHECK_EQ(host_heap_blocks, blocks + 1);
         CHECK_EQ(audio_users, 0);
@@ -69,9 +96,11 @@ static void test_users(void)
     aprs_rx_use(APRS_RX_BBS, 1);
     CHECK_EQ(host_tasks_run(2), 1);
     made = host_tasks_made;
+    CHECK_EQ(notes_on, 1);
     aprs_rx_on(0);
     CHECK_EQ(host_tasks_run(2), 1);
     CHECK_EQ(audio_users, RADIO_AUDIO_APRS);
+    CHECK_EQ(notes_on, 0);              /* the BBS alone: no notices */
     aprs_rx_use(APRS_RX_BBS, 0);
     aprs_rx_on(1);
     CHECK_EQ(host_tasks_run(2), 1);

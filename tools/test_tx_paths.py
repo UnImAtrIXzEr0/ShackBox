@@ -28,6 +28,9 @@ the code that keys asks it, and that nothing else keys:
     and tunes by radio_request() only (no shift, no tone);
   - voice memories (app/vmem*) play to the speaker only: no keying
     entry point, no transmit audio (radio_tx.on read only);
+  - the APRS page and its notices (app/aprs_*) name no transmit entry
+    point; a frequency heard is tuned by radio_request() only on a touch
+    (QSY), and a message to my call is never answered;
   - the receive-only ACARS page (app/acars_*: the airband, where nothing
     may transmit) names no transmit entry point, and tunes by
     radio_request() only;
@@ -359,6 +362,30 @@ def main():
         ok(not re.search(r"\bradio_tx\s*\.\s*(?!on\b)\w+", s), "%s reads more of radio_tx than .on" % name)
         ok(not re.search(r"\bradio_tx\s*\.\s*on\s*=[^=]", s), "%s writes radio_tx.on" % name)
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
+
+    # -- the APRS page and its notices (app/aprs_rx.*, app/aprs_ui.*,
+    # app/aprs_note.*) are receive only: a message to my call is shown,
+    # never acknowledged or answered; a frequency heard is offered (QSY),
+    # tuned by radio_request() only when touched. No identifier with tx or
+    # ptt in it (the library's transmit queue, sbx_aprs_tx_*, included),
+    # and the notices tune nothing at all.
+    for name in ("app/aprs_rx.c", "app/aprs_rx.h", "app/aprs_ui.c", "app/aprs_ui.h",
+                 "app/aprs_note.c", "app/aprs_note.h"):
+        p = root / name
+        ok(p.exists(), "%s is there" % name)
+        if not p.exists():
+            continue
+        s = strip_comments(p.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)
+        bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
+        ok(not bad, "%s (APRS, receive only) names transmit: %s" % (name, ", ".join(bad)))
+        ok(not re.search(r"\bradio_want_(hz|mode)\s*=", s), "%s tunes behind radio_request()" % name)
+    an = strip_comments((root / "app/aprs_note.c").read_text(errors="replace"))
+    ok(not re.search(r"\bradio_request\s*\(", an), "aprs_note.c tunes (it may only offer)")
+    au = strip_comments((root / "app/aprs_ui.c").read_text(errors="replace"))
+    ok("radio_request(hz, a.offer.mode)" in body(au, "qsy"), "aprs_ui.c qsy(): tunes by radio_request()")
+    ok("qsy()" in body(au, "on_tune") and "qsy()" not in body(au, "notices"),
+       "aprs_ui.c: QSY only on a touch (on_tune), never as a notice comes")
 
     # -- SCAN > SCANNER (public safety listening) is receive only: like FOX,
     # its sources name no identifier with "tx" or "ptt" in it, no T/R line

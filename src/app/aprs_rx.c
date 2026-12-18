@@ -3,6 +3,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "semphr.h"
+#include "aprs_note.h"
 #include "aprs_rx.h"
 #include "gps.h"
 #include "heap_room.h"
@@ -186,6 +187,7 @@ static void frame_in(const char *tnc2, int len)
     t[n > 0 ? n : 0] = 0;
     LOGI("%s (stack: %u bytes never used)", t,
          (unsigned)(uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t)));
+    aprs_note_frame(tnc2, len);         /* copied for the notices (aprs_note.h), read at the poll */
     if (hook && hook->frame)
         hook->frame(tnc2, len);
 }
@@ -337,6 +339,10 @@ static void aprs_task(void *arg)
         if (want != users) {
             users = want;
             snap_at = 0;                /* a copy at once */
+            if (users & APRS_RX_PAGE)
+                aprs_note_begin();      /* the notices, while the page is open */
+            else
+                aprs_note_end();
             if (!!users != on) {        /* the first user, or the last gone */
                 on = !!users;
                 radio_audio_use(RADIO_AUDIO_APRS, on);
@@ -372,6 +378,7 @@ static void aprs_task(void *arg)
             positions(pos_since);
             pos_since = t;
         }
+        aprs_note_poll(now_s());        /* the frame copied, the positions: notices */
         if (!(users & APRS_RX_PAGE))
             continue;                   /* the BBS alone: no copy for the page */
         if (!snap_at || sbx_aprs_frames_ok() != frames || view_seq != seen_view ||
@@ -382,6 +389,7 @@ static void aprs_task(void *arg)
             snapshot();
         }
     }
+    aprs_note_end();
     vTaskDelete(0);                     /* the stack back to the heap (the idle task frees it) */
 }
 

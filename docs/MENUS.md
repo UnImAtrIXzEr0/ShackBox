@@ -202,7 +202,7 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | RTTY | 2 | right column | DIGITAL | |
 | PSK | 3 | right column | DIGITAL (also opened tuned by `psk_ui_open_tuned`) | |
 | WSPR | 4 | right column | DIGITAL | |
-| APRS | 5 | right column | DIGITAL | |
+| APRS | 5 | right column | DIGITAL | receive only; TUNE becomes QSY for 2 minutes when a frequency is heard (docs/APRS_NOTICES.md); messages to my call shown, never answered |
 | BBS | 6 | right column | DIGITAL | "BBS OFF" TX-locked |
 | HELL | 7 | right column | DIGITAL | TX-locked text |
 | SSTV | 8 | right column | DIGITAL; saved pictures first | "TX locked" tile |
