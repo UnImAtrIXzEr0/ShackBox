@@ -1,0 +1,15 @@
+[package]
+name = "xara-arq"
+description = "no_std port of XARA's xara-arq (x0rro, MIT): sans-IO ARQ state machines, compression and broadcast codecs of a VARA-compatible HF/FM modem"
+version = "0.1.3"
+edition = "2024"
+license = "MIT"
+authors = ["x0rro", "ShackBox port"]
+
+[dependencies]
+xara-phy = { path = "../xara-phy" }
+libm = "0.2"
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+
+[dev-dependencies]
+xara-testkit = { path = "../xara-testkit" }
