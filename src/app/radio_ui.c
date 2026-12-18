@@ -565,7 +565,7 @@ static void multi_settings(struct settings *s)
 {
     settings_get(s);
     if (!s->multi_saved) {
-        s->rf_power = 100, s->mic_gain = 50, s->comp = 5, s->monitor = 50;
+        s->rf_power = 100, s->mic_gain = 50, s->comp = 0, s->monitor = 50;    /* COMP off */
         s->key_wpm = 20, s->tpf = 0, s->cw_pitch = 600;
     }
 }
@@ -609,7 +609,7 @@ static void multi_values(void)
             break;
         case M_COMP:
             it->name = tr(STR_RADIO_COMP);
-            format(it->left, sizeof it->left, tr(STR_RADIO_OFF));
+            format(it->left, sizeof it->left, s.comp ? "" : tr(STR_RADIO_OFF));    /* 0: off */
             format(it->value, sizeof it->value, "%d", s.comp);
             it->level = s.comp * 10;
             break;
@@ -662,6 +662,7 @@ static void multi_adjust(int k, int steps)
     s.multi_saved = 1;
     settings_set(&s);
     radio_mic_gain = s.mic_gain;        /* to the DSP (radio.c, mic_word) */
+    radio_comp = s.comp;                /* and COMP with it */
     radio_tx_power = s.rf_power;        /* the drive (radio.c tx_drive_of, issue #14) */
     multi_values();
 }

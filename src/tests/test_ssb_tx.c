@@ -1,5 +1,6 @@
 /* ssb_tx: the SHARC's SSB transmitter on the host (src/dsp: tx.c;
  * txlim.c, the peak limiter; txsrc.c, the ARM's sound as a source;
+ * txcomp.c, COMP (off here: test_ssb_comp has it);
  * filt.c; cwkey.c, CW's keying, which tx.c calls), fed with tones;
  * its complex baseband measured with a windowed DFT.
  *
@@ -16,6 +17,7 @@
 #include "../dsp/txlim.c"
 #include "../dsp/txsrc.c"
 #include "../dsp/cwkey.c"
+#include "../dsp/txcomp.c"
 #include "../dsp/tx.c"
 
 /* the seams: the digital voice modes' transmitter (armlink.c) */

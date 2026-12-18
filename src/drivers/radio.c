@@ -1735,17 +1735,25 @@ int radio_tx_drive = -1;
 int radio_tx_power = 10;
 int radio_tx_level = 0x64;
 volatile int radio_mic_gain = 50;
+volatile int radio_comp;
+static int comp_sent = -1;
 
 /* The 58 word: MIC GAIN in byte 0, 0..100 % as 0..255 (stock's rounding:
  * 30 % 4D, 50 % 80), radio_tx_level in byte 2. Stock sends it in FM, and
  * 58000000 after; ours (dsp_from_sd) takes its MIC GAIN in every mode, and
- * while receiving too. */
+ * while receiving too. Ours takes SSB's COMP with it: the 6A word,
+ * 6A 00 00 LL, LL radio_comp 0 (off) ..10 (dsp/txcomp.h). */
 static void mic_word(void)
 {
     int pct = radio_mic_gain < 0 ? 0 : radio_mic_gain > 100 ? 100 : radio_mic_gain;
+    int comp = radio_comp < 0 ? 0 : radio_comp > 10 ? 10 : radio_comp;
 
     mic_sent = pct;
     cmd(0x58000000 | (uint32_t)radio_tx_level << 16 | (uint32_t)((pct * 255 + 50) / 100));
+    if (dsp_from_sd) {
+        comp_sent = comp;
+        cmd(0x6A000000 | (uint32_t)comp);
+    }
 }
 /* The PA's bias while transmitting [SM p76: PA-A unit, BIAS IC916]: DAC 2
  * channel 0 FIDV (the final, Q945) and channel 1 DIDV (the driver, Q931),
@@ -2625,8 +2633,9 @@ static int tx_poll(void)
             radio_tx.drive = d;
         }
     }
-    if (radio_mic_gain != mic_sent && (radio.mode == RADIO_FM || dsp_from_sd))
-        mic_word();                     /* MIC GAIN turned while transmitting */
+    if ((radio_mic_gain != mic_sent || (dsp_from_sd && radio_comp != comp_sent)) &&
+        (radio.mode == RADIO_FM || dsp_from_sd))
+        mic_word();                     /* MIC GAIN or COMP turned while transmitting */
     if (radio_status_on)
         status_words();                 /* what the DSP says meanwhile (radio_words) */
     if (radio_tx_end && !radio_tx_hold)
@@ -2699,8 +2708,8 @@ void radio_poll(void)
         radio_volume(v);
     if ((v = radio_want_bt_volume) >= 0 && v != radio.bt_volume)
         radio_bt_volume(v);
-    if (dsp_from_sd && radio_mic_gain != mic_sent)
-        mic_word();                     /* ours: MIC GAIN while receiving too (loopback) */
+    if (dsp_from_sd && (radio_mic_gain != mic_sent || radio_comp != comp_sent))
+        mic_word();                     /* ours: MIC GAIN, COMP while receiving too (loopback) */
     bt_audio_words();
     if (rf >= 0 && rf != radio.rf_gain)
         radio_rf_gain(rf);

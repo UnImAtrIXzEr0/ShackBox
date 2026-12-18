@@ -1,0 +1,249 @@
+/* ssb_comp: SSB's speech compressor (COMP) and the ALC's trim
+ * (src/dsp/txcomp.c) in the SHARC's SSB transmitter, on the PC: tx.c with
+ * its Weaver stage and the peak limiter (txlim.c), fed with tones, its
+ * complex baseband measured. The SHARC's other parts stay out, as in
+ * test_ssb_tx.
+ *
+ * What must hold: level 0 changes nothing; a quiet voice is brought up
+ * by at most the level's gain, towards COMP_TARGET; the peak never goes
+ * over the limiter's ceiling (COMP raises the average, not the peak), so
+ * the power ceiling (the drive DAC, tx_guard) is all that sets the power;
+ * nothing new outside the TX bandwidth; the ARM's sound and the bench's
+ * test tones are not compressed; the ALC's trim only ever lowers. */
+#include "host.h"
+#include <math.h>
+#include <stdio.h>
+#include "../dsp/filt.c"
+#include "../dsp/txlim.c"
+#include "../dsp/txsrc.c"
+#include "../dsp/cwkey.c"
+#include "../dsp/txcomp.c"
+#include "../dsp/tx.c"
+
+void link_tx_start(void) {}
+float link_tx(float mic) { return 0.0f; }
+
+#define N_RUN 48000                     /* 1 s a measurement */
+#define N_DFT 24000                     /* its last 0.5 s: 2 Hz bins */
+static double zr[N_RUN], zj[N_RUN], win[N_DFT];
+static double win_sum;
+
+static void window_make(void)
+{
+    int n;
+
+    win_sum = 0.0;
+    for (n = 0; n < N_DFT; n++) {
+        double x = 2.0 * M_PI * n / N_DFT;
+
+        win[n] = 0.35875 - 0.48829 * cos(x) + 0.14128 * cos(2 * x) - 0.01168 * cos(3 * x);
+        win_sum += win[n];
+    }
+}
+
+/* the amplitude of e^(j 2 pi f t) over the last N_DFT samples */
+static double amp(double f)
+{
+    double c = 1.0, s = 0.0, dc = cos(-2.0 * M_PI * f / 48000.0), ds = sin(-2.0 * M_PI * f / 48000.0);
+    double ar = 0.0, aj = 0.0;
+    int n, o = N_RUN - N_DFT;
+
+    for (n = 0; n < N_DFT; n++) {
+        double t;
+
+        ar += win[n] * (zr[o + n] * c - zj[o + n] * s);
+        aj += win[n] * (zr[o + n] * s + zj[o + n] * c);
+        t = c * dc - s * ds;
+        s = c * ds + s * dc;
+        c = t;
+    }
+    return sqrt(ar * ar + aj * aj) / win_sum;
+}
+
+static double db(double x)
+{
+    return 20.0 * log10(x + 1e-30);
+}
+
+/* the microphone's sample that comes out at |a| after tx.c's high-pass and
+ * MIC_GAIN: a tone of @a at @f1 (and @a at @f2, if not 0); USB, COMP
+ * @level; the transmit IF into zr, zj (the transmitter's conjugate undone);
+ * the highest |z| returned */
+static double run(int level, double a, double f1, double f2)
+{
+    double peak = 0.0;
+    int n;
+    float i0, q0;
+
+    txcomp_word(0x6A000000 | level);
+    for (n = 0; n < 2 * RAMP_N; n++)    /* the transmit bit off: the next on a fresh start */
+        tx_frame(0, RX_USB, 0.0f, &i0, &q0);
+    for (n = 0; n < N_RUN; n++) {
+        double t = n / 48000.0, m;
+        float x = (float)(a / MIC_GAIN * (sin(2 * M_PI * f1 * t) + (f2 > 0.0 ? sin(2 * M_PI * f2 * t) : 0.0)));
+        float i, q;
+
+        tx_frame(1, RX_USB, x, &i, &q);
+        zr[n] = i;
+        zj[n] = -q;
+        m = sqrt((double)i * i + (double)q * q);
+        if (n > N_RUN / 4 && m > peak)
+            peak = m;
+    }
+    return peak;
+}
+
+/* level 0: as before COMP existed; the word's levels */
+static void level_zero(void)
+{
+    double a;
+
+    txcomp_word(0x6A000000);
+    CHECK_EQ(txcomp_level(), 0);
+    CHECK(txcomp_run(0.123f) == 0.123f);
+    CHECK(txcomp_run(-0.9f) == -0.9f);
+    txcomp_word(0x6A00000B);
+    CHECK_EQ(txcomp_level(), COMP_LEVELS);
+    txcomp_word(0x6A0000FF);
+    CHECK_EQ(txcomp_level(), COMP_LEVELS);
+    run(0, 0.1, 1000.0, 0.0);
+    a = amp(1000.0);
+    printf("COMP off: a 1 kHz tone at -20 dB comes out at %.2f dB on PEAK\n", db(a / PEAK));
+    CHECK(fabs(db(a / PEAK) + 20.0) < 0.6);
+}
+
+/* A quiet tone brought up: by the level's gain at most, to COMP_TARGET
+ * at most; a loud one left alone (the limiter's ceiling as before) */
+static void gain(void)
+{
+    static const int levels[] = { 1, 5, 10 };
+    double a, peak;
+    int k;
+
+    for (k = 0; k < 3; k++) {
+        int l = levels[k];
+        double want = -20.0 + 1.5 * l;
+
+        if (want > db(COMP_TARGET))
+            want = db(COMP_TARGET);
+        run(l, 0.1, 1000.0, 0.0);
+        a = amp(1000.0);
+        printf("COMP %2d: the -20 dB tone at %.2f dB (expected %.2f)\n", l, db(a / PEAK), want);
+        CHECK(fabs(db(a / PEAK) - want) < 0.6);
+    }
+    peak = run(10, 1.0, 1000.0, 0.0);
+    a = amp(1000.0);
+    printf("COMP 10: a full-scale tone at %.2f dB, peak |z| / ceiling - 1 %+.1e\n", db(a / PEAK),
+           peak / LIM_CEIL - 1.0);
+    CHECK(fabs(db(a / PEAK)) < 0.6);
+    CHECK(peak <= LIM_CEIL * (1.0 + 1e-6));
+}
+
+/* bursts at random levels and frequencies, COMP 10: never above the
+ * ceiling */
+static void never_over(void)
+{
+    uint32_t r = 1;
+    double worst = 0.0;
+    int n, burst = 0;
+    float i, q, x = 0.0f, f = 500.0f, lvl = 0.0f;
+
+    txcomp_word(0x6A00000A);
+    tx_frame(0, RX_USB, 0.0f, &i, &q);
+    for (n = 0; n < 10 * 48000; n++) {
+        double m;
+
+        if (n >= burst) {               /* a new burst: 20..200 ms, -40..+10 dB */
+            r = r * 1103515245u + 12345u;
+            burst = n + 960 + (int)((r >> 8) % 8640);
+            lvl = (float)pow(10.0, (-40.0 + (double)((r >> 4) % 50)) / 20.0);
+            f = 300.0f + (float)((r >> 12) % 2400);
+        }
+        x = (float)(lvl / MIC_GAIN * sin(2 * M_PI * f * n / 48000.0));
+        tx_frame(1, RX_USB, x, &i, &q);
+        m = sqrt((double)i * i + (double)q * q) / LIM_CEIL - 1.0;
+        if (m > worst)
+            worst = m;
+    }
+    printf("COMP 10, random bursts -40..+10 dB: worst |z| / ceiling - 1 %+.1e\n", worst);
+    CHECK(worst <= 1e-6);
+}
+
+/* two tones in the passband, COMP 10: nothing new outside it (the
+ * Weaver filter is after COMP) */
+static void bandwidth(void)
+{
+    double ref, worst = 0.0, at = 0.0, f;
+
+    run(10, 0.05, 700.0, 1900.0);
+    ref = amp(700.0);
+    for (f = -24000.0; f < 24000.0; f += 50.0) {
+        double a;
+
+        if (f > 250.0 && f < 2750.0)
+            continue;                   /* MID's passband, 300..2700 Hz, and its edges */
+        a = amp(f);
+        if (a > worst) {
+            worst = a;
+            at = f;
+        }
+    }
+    printf("COMP 10, two tones: the worst outside 300..2700 Hz %.1f dBc at %+.0f Hz\n", db(worst / ref), at);
+    CHECK(db(worst / ref) < -50.0);
+}
+
+/* the ARM's sound (source 4) and the bench's test tone: as they were */
+static void not_compressed(void)
+{
+    double a;
+
+    txcomp_word(0x6A00000A);
+    tx_test(0x7E010000 | (int)(0.1 * 32768));      /* a 1 kHz test tone at -20 dB */
+    nco_set(&tone_a, 1000.0f);
+    run(10, 0.0, 1000.0, 0.0);
+    a = amp(1000.0);
+    printf("COMP 10, the bench's test tone at -20 dB: %.2f dB\n", db(a / PEAK));
+    CHECK(fabs(db(a / PEAK) + 20.0) < 0.6);
+    tx_test(0x7E000000);
+    tx_source(4);
+    run(10, 0.1 * MIC_GAIN, 1000.0, 0.0);           /* DATA_GAIN 1, no MIC_GAIN */
+    a = amp(1000.0);
+    printf("COMP 10, the ARM's sound at -20 dB: %.2f dB\n", db(a / PEAK));
+    CHECK(fabs(db(a / PEAK) + 20.0) < 0.6);
+    tx_source(0);
+}
+
+/* The ALC's trim: 6A 01 SSSS scales z by SSSS / 32768, never above 1 */
+static void trim_word(void)
+{
+    double a0, a;
+
+    txcomp_word(0x6A010000);
+    CHECK(txcomp_alc() == 1.0f);
+    txcomp_word(0x6A01FFFF);
+    CHECK(txcomp_alc() == 1.0f);
+    txcomp_word(0x6A018000);
+    CHECK(txcomp_alc() == 1.0f);
+    run(0, 0.1, 1000.0, 0.0);
+    a0 = amp(1000.0);
+    txcomp_word(0x6A014000);
+    CHECK(txcomp_alc() == 0.5f);
+    run(0, 0.1, 1000.0, 0.0);
+    a = amp(1000.0);
+    printf("ALC trim 0.5: %.2f dB\n", db(a / a0));
+    CHECK(fabs(db(a / a0) + 6.02) < 0.05);
+    txcomp_word(0x6A010000);
+    CHECK_EQ(txcomp_level(), 0);        /* the trim word leaves COMP's level */
+}
+
+int main(void)
+{
+    window_make();
+    level_zero();
+    gain();
+    never_over();
+    bandwidth();
+    not_compressed();
+    trim_word();
+    return check_done("test_ssb_comp");
+}
