@@ -806,6 +806,14 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   copy; the CW decoder on received audio (crates/cw); QSO practice against a
   simple bot; a falling-letters game (key each letter before it lands, it
   speeds up as you improve); scores and progress saved to the card.
+  A Morse SETTINGS page (Bruce): keyer type, speed, weight, Farnsworth,
+  pitch, tone volume, Koch lesson, word/group length, character set,
+  echo-trainer repeats and speed-up, game speed; saved in the settings file
+  and read by the code (part of the settings pass). Training files (Bruce):
+  the user's own text files (words, callsigns, QSO texts, lesson lists) in
+  \SHACKBOX\MORSE on the card, uploaded over USB `put` or the Wi-Fi page
+  as well as by card reader, picked from a list on the radio; bad or huge
+  files are refused with a message, never a crash.
   Practising with another ShackBox over Wi-Fi is a later maybe. Sound is
   speaker sidetone only (crates/cw sidetone); practice NEVER keys the radio
   (test that tx_guard sees no request). Paddle or straight key on the KEY
