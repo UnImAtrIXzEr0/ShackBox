@@ -50,6 +50,15 @@ compiled-out ALC: prefer his ALC/COMP over ours if they clash, and re-test
 V/UHF receive with his DSP program. #41's no-boot-while-transmitting is a
 safety fix: merge it.
 
+**CLOUD WORK STARTED 2026-12-18 09:52 ET (to avoid doing it twice):**
+cloud/tx-hooks writes docs/TX_HOOKS.md (the list) and any missing
+library-only modulators in crates/ (no firmware); cloud/xmas-morse adds
+the speaker-only Morse sidetone in crates/cw (sbx_cw_sidetone_*);
+cloud/launch-posts drafts docs/launch/; cloud/winlink builds crates/winlink
+(B2F login and mail over ARDOP/packet). This session keeps the transmit
+work in firmware/ (hooks, tx_guard, bench build) and skips writing those
+files itself; merge the cloud branches when they land and use their list.
+
 **DO TONIGHT, AS SOON AS YOU CAN (Bruce, 2026-12-17 08:50, before Friday's
 transmit tests and the freeze; ahead of everything else, including ideas):**
 1. Transmit switch and power cap in the test build: confirm, in the build
