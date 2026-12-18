@@ -204,7 +204,7 @@ test_nmea: test_nmea.c ../include/shackbox_nmea.h $(LIB)
 		test_nmea.c $(LIB) -lm -lpthread -ldl -o $@
 
 test_ais: test_ais.c ../include/shackbox_ais.h $(LIB)
-	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+	$(CC) -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O2 -I../include \
 		test_ais.c $(LIB) -lm -lpthread -ldl -o $@
 
 clean:
