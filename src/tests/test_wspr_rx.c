@@ -46,6 +46,24 @@ int32_t ft8_rx_utc_ms(void)
     return -1;                          /* no time: the task waits */
 }
 
+/* the feed: FT8's ring (ft8_rx.h), nothing in it */
+static int16_t feed[FT8_RX_RING_N];
+
+uint32_t ft8_rx_ring_w(void)
+{
+    return 0;
+}
+
+const int16_t *ft8_rx_ring(void)
+{
+    return feed;
+}
+
+void ft8_rx_audio(int16_t *out, int n)
+{
+    memset(out, 0, (size_t)n * sizeof *out);
+}
+
 int sbx_wsprrx_start(void)
 {
     return 0;

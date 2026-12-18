@@ -17,31 +17,21 @@
 #include "shackbox_marschat.h"
 #include "shackbox_rxmode.h"
 #include "shackbox_wsprrx.h"
-#define RING_N     (1u << 17)           /* 8.2 s of it: a slot joined 6 s late, and room */
+/* the feed: FT8's ring of it (ft8_rx.h), the same samples, 16 s of them (a
+ * slot joined 6 s late, and room); WSPR keeps no copy of its own */
+#define RING_N     FT8_RX_RING_N
 #define SLOT_N     ((uint32_t)RATE * (WSPR_SLOT_MS / 1000))
 #define STACK      (10 * 1024)          /* words: 40 kB; the decode's largest frame is 16 kB */
 #define POLL_MS    50
 #define CHUNK      64                   /* 12 kHz samples to the receiver at a time */
 
-static int16_t ring[RING_N];
-static volatile uint32_t ring_w;        /* samples written */
 static volatile int want;
 static struct wspr_spots spots;
 static struct wspr_rx_status st = { .state = WSPR_RX_OFF, .last_n = -1, .last_mc = -1, .wait_s = -1 };
 
-void wspr_rx_sample(int16_t s)
-{
-    ring[ring_w % RING_N] = s;
-    __asm__ volatile("" ::: "memory");  /* the sample in place before the count */
-    ring_w++;
-}
-
 void wspr_rx_audio(int16_t *out, int n)
 {
-    uint32_t w = ring_w;
-
-    for (int i = 0; i < n; i++)
-        out[i] = ring[(w - (uint32_t)n + (uint32_t)i) % RING_N];
+    ft8_rx_audio(out, n);
 }
 
 void wspr_rx_status(struct wspr_rx_status *out)
@@ -202,6 +192,7 @@ static int leave(void)
 static void wspr_task(void *arg)
 {
     static struct wspr_rs rs;
+    const int16_t *ring = ft8_rx_ring();
     int16_t out[CHUNK];
     uint32_t first = 0, r = 0, end = 0, slot_s = 0, dial = 0;
     int on = 0, listening = 0, decoded = 0, nout = 0, held = 0;
@@ -253,7 +244,7 @@ static void wspr_task(void *arg)
                 continue;
             decoded = 0;
             /* from the slot's first sample, back in the ring if joined late */
-            first = r = ring_w - (uint32_t)late * (RATE / 1000u);
+            first = r = ft8_rx_ring_w() - (uint32_t)late * (RATE / 1000u);
             end = first + SLOT_N;
             slot_s = (uint32_t)(utc - late) / 1000u;
             dial = radio_want_hz ? radio_want_hz : radio.hz;
@@ -268,7 +259,7 @@ static void wspr_task(void *arg)
             taskEXIT_CRITICAL();
         }
         {
-            uint32_t w = ring_w, to;
+            uint32_t w = ft8_rx_ring_w(), to;
 
             if (w - r > RING_N - RATE) {     /* the audio overran: this slot is gone */
                 listening = 0;

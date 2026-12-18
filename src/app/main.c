@@ -353,7 +353,7 @@ static void gui_task(void *arg)
 static void audio_sample(int16_t s)
 {
     web_audio_sample(s);
-    ft8_rx_sample(s);
+    ft8_rx_sample(s);                   /* FT8's ring: WSPR reads it too (ft8_rx.h) */
     dig_rx_sample(s);
     aprs_rx_sample(s);
     hell_rx_sample(s);                  /* MENU > DIGITAL > HELL */
@@ -361,7 +361,6 @@ static void audio_sample(int16_t s)
     rec_sample(s);                      /* MENU > RECORD */
     sstv_rx_sample(s);                  /* MENU > DIGITAL > SSTV */
     home_sample(s);                     /* MENU > DIGITAL > HOME: DTMF (nothing until opened) */
-    wspr_rx_sample(s);
     autoid_rx_sample(s);                /* the scope's mode labels (SET > Function) */
     replay_sample(s);                   /* instant replay's store (SET > Function), while ON */
     acars_rx_sample(s);                 /* MENU > DIGITAL > ACARS (nothing until opened) */
