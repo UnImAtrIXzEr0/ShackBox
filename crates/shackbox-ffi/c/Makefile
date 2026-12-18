@@ -3,7 +3,7 @@ OPEN705 ?= ../../../../Open705
 ROOT    := ../../..
 LIB     := $(ROOT)/target/release/libshackbox_modes.a
 
-test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_ascope test_track test_fdnet test_kmem test_pocsag test_tz test_webptt test_civ test_dpmr test_nmea test_ais test_cw_sidetone test_awards test_winlink test_ft4tx
+test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_ascope test_track test_fdnet test_kmem test_pocsag test_tz test_webptt test_civ test_dpmr test_nmea test_ais test_cw_sidetone test_awards test_winlink test_ft4tx test_wlcms
 	./test_host
 	./test_wspr
 	./test_ft8
@@ -48,6 +48,7 @@ test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx 
 	./test_awards
 	./test_winlink
 	./test_ft4tx
+	./test_wlcms
 
 $(LIB):
 	cd $(ROOT) && cargo build --release -p shackbox-ffi
@@ -224,10 +225,15 @@ test_ais: test_ais.c ../include/shackbox_ais.h $(LIB)
 		test_ais.c $(LIB) -lm -lpthread -ldl -o $@
 
 clean:
-	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_ascope test_track test_fdnet test_kmem test_pocsag test_tz test_webptt test_civ test_dpmr test_nmea test_ais test_awards test_winlink
+	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_ascope test_track test_fdnet test_kmem test_pocsag test_tz test_webptt test_civ test_dpmr test_nmea test_ais test_awards test_winlink test_wlcms
 
 .PHONY: test clean $(LIB)
 
 test_cw_sidetone: test_cw_sidetone.c ../include/shackbox_cw.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_cw_sidetone.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_wlcms: test_wlcms.c ../include/shackbox_winlink.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_wlcms.c $(LIB) -lm -lpthread -ldl -o $@
+

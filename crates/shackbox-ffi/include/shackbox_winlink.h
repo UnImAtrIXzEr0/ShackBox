@@ -146,6 +146,38 @@ int sbx_wl_read_body(const uint8_t *raw, int len, int *offset);
 int sbx_wl_read_file(const uint8_t *raw, int len, int index, char *name,
                      int name_cap, int *offset);
 
+
+/* Winlink over the internet: a TCP connection to the CMS ("telnet"), a
+ * two-line login (call sign, then the public access code CMSTelnet, not
+ * the account password), then the same B2F session as over a radio
+ * link. The account password is still only lent by the store's
+ * `password` callback when the CMS's ;PQ: challenge asks for it.
+ *   sbx_wl_set_store(&ops);
+ *   sbx_wl_config(SBX_WL_CLIENT, mycall, SBX_WLCMS_TARGET, grid, 0, 0);
+ *   connect to SBX_WLCMS_HOST:SBX_WLCMS_PORT, then sbx_wlcms_begin(NULL, ms);
+ *   each pass: sbx_wlcms_rx(...), sbx_wlcms_tx(...), sbx_wlcms_tick(...),
+ *   sbx_wl_event(...); close the socket at state 3 or 4 once tx is empty.
+ * No radio is involved: nothing here or below keys a transmitter. */
+#define SBX_WLCMS_HOST   "cms.winlink.org"
+#define SBX_WLCMS_PORT   8772
+#define SBX_WLCMS_TARGET "WL2K"
+/* access_code NULL: the CMS's public one. 0, or -1 (no session configured,
+ * or a bad code: 1..32 printable characters, no spaces). */
+int  sbx_wlcms_begin(const char *access_code, uint32_t now_ms);
+void sbx_wlcms_rx(const uint8_t *data, int len);
+int  sbx_wlcms_tx(uint8_t *out, int cap);
+void sbx_wlcms_tick(uint32_t now_ms, int link_idle);
+void sbx_wlcms_link_lost(void);
+/* 0 idle, 1 logging in, 2 mail session running (see sbx_wl_state),
+ * 3 done, 4 failed (sbx_wlcms_login_error, else sbx_wl_error) */
+int  sbx_wlcms_state(void);
+#define SBX_WLCMS_E_TIMEOUT    1   /* no prompts within 30 s */
+#define SBX_WLCMS_E_LINK_LOST  2
+#define SBX_WLCMS_E_REFUSED    3   /* a *** line: sbx_wlcms_error_text */
+#define SBX_WLCMS_E_BAD_CONFIG 4   /* the session is not a client */
+int  sbx_wlcms_login_error(void);
+int  sbx_wlcms_error_text(char *out, int cap);
+
 #ifdef __cplusplus
 }
 #endif
