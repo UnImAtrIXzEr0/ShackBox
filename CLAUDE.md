@@ -39,6 +39,17 @@ including the vhf-fix bisect of int14's DSPPROG.BIN and the brown-out/log-get
 work. Stop and report any agent that has been stuck for more than 30 minutes
 with no commit. Then carry on.
 
+**OPEN705 NEWS (checked 2026-12-18 08:52 ET):** nothing new on develop in
+the last 11 hours; last evening (12-17, 16:47-21:36 ET) VA3BPF merged #33
+eSSB filters, #39 filter width/PBT/shape, #41 (TCI receive-only on port
+40001, no remote boot/load while transmitting, WIFI.TXT buffer fix, IC-705
+memory map), #43 READMEs, #45 FM/AM filter, #47 ALC for SSB and AM plus COMP
+for SSB (bf75c78). Check which are already in beta2-next; #47 overlaps our
+ssb-tx-audio/0x6A compressor (one of the vhf-fix suspects) and our
+compiled-out ALC: prefer his ALC/COMP over ours if they clash, and re-test
+V/UHF receive with his DSP program. #41's no-boot-while-transmitting is a
+safety fix: merge it.
+
 **DO TONIGHT, AS SOON AS YOU CAN (Bruce, 2026-12-17 08:50, before Friday's
 transmit tests and the freeze; ahead of everything else, including ideas):**
 1. Transmit switch and power cap in the test build: confirm, in the build
