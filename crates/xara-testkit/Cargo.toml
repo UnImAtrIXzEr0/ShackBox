@@ -1,0 +1,11 @@
+[package]
+name = "xara-testkit"
+description = "Test-only helpers ported with XARA's tests (x0rro, MIT): JSON reader, SHA-256, hex"
+version = "0.1.3"
+edition = "2024"
+license = "MIT"
+authors = ["x0rro", "ShackBox port"]
+publish = false
+
+[dependencies]
+xara-phy = { path = "../xara-phy" }
