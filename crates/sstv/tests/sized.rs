@@ -115,3 +115,32 @@ fn a_mode_that_does_not_fit_starts_nothing() {
         assert_eq!(lines(&events(&mut small, &encode(Mode::M1))), 256, "after {}", mode.name());
     }
 }
+
+/// A decoder made in place over garbage (as in memory a task lends) works as
+/// one from `new`, from a thread with a stack smaller than the decoder.
+#[test]
+fn a_decoder_made_in_place_decodes_as_one_from_new() {
+    let x = encode(Mode::PD90);
+    let want = events(&mut Decoder::new(), &x);
+    let mut slot = Box::new(core::mem::MaybeUninit::<Decoder>::uninit());
+    // SAFETY: bytes written over the whole slot, any value.
+    unsafe { core::ptr::write_bytes(slot.as_mut_ptr().cast::<u8>(), 0xa5, core::mem::size_of::<Decoder>()) };
+    let got = std::thread::Builder::new()
+        .stack_size(16 * 1024)
+        .spawn(move || {
+            let d = Decoder::init_in(&mut slot);
+            d.set_modes(ALL_MODES_MASK);
+            // Only made on the small stack: the decoding is checked below.
+            d.busy()
+        })
+        .expect("thread")
+        .join()
+        .expect("init_in ran out of stack");
+    assert!(!got);
+    let mut slot = Box::new(core::mem::MaybeUninit::<Decoder>::uninit());
+    // SAFETY: as above.
+    unsafe { core::ptr::write_bytes(slot.as_mut_ptr().cast::<u8>(), 0x5a, core::mem::size_of::<Decoder>()) };
+    let d = Decoder::init_in(&mut slot);
+    assert_eq!(events(d, &x), want);
+    assert_eq!(lines(&want), Mode::PD90.height());
+}
