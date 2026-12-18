@@ -59,6 +59,16 @@ cloud/launch-posts drafts docs/launch/; cloud/winlink builds crates/winlink
 work in firmware/ (hooks, tx_guard, bench build) and skips writing those
 files itself; merge the cloud branches when they land and use their list.
 
+**CLOUD SETTINGS PASS STARTED 2026-12-18 15:52 ET (Bruce):** two cloud
+sessions do the "Settings pass for every mode" in firmware/ on their own
+branches (Bruce allowed firmware edits for this task only):
+cloud/settings-voice (SSB/AM/FM/WFM and digital voice, new settings bytes
+450..599, docs/SETTINGS_VOICE.md) and cloud/settings-digital (data modes,
+bytes 600 and up, docs/SETTINGS_DIGITAL.md). This session does not build
+the settings pages itself; it merges those branches (renumbering their
+settings bytes if they clash with ones taken since) and walks the pages on
+the radio.
+
 **DO TONIGHT, AS SOON AS YOU CAN (Bruce, 2026-12-17 08:50, before Friday's
 transmit tests and the freeze; ahead of everything else, including ideas):**
 1. Transmit switch and power cap in the test build: confirm, in the build
