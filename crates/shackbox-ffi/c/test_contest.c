@@ -1,10 +1,12 @@
 /* Host check of the contest C interface the way the firmware would call it:
  * a small Field Day log (class 1B, CT, 5 W on batteries) scored by hand,
  * another station's contacts merged in, bonus points, Cabrillo text; then a
- * made-up contest with a state multiplier. The structs going across are the
+ * made-up contest with a state multiplier, and a log in the caller's memory
+ * (sbx_contest_work_*, *_in). The structs going across are the
  * header's, so a layout mismatch shows up as wrong results.
  *   make -C crates/shackbox-ffi/c test_contest && ./test_contest */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "shackbox_contest.h"
 
@@ -92,6 +94,29 @@ int main(void)
     rules.mult_field = 2;
     CHECK(sbx_contest_define(&rules) == 0);
     CHECK(sbx_contest_count() == 3);
+
+    /* The log in the caller's memory: refused until made, then a Field Day
+     * log of its own (the static one above is untouched). */
+    uint32_t size = sbx_contest_work_size();
+    char *mem = malloc(size + 1);
+    if (!mem) return 1;
+    void *w = mem + 1;
+    CHECK(sbx_contest_work_init(NULL, size) == -1);
+    CHECK(sbx_contest_work_init(w, size - 1) == -2);
+    CHECK(sbx_contest_count_in(w) == 0);
+    sbx_contest_qso k = { "K1ABC", 20260627, 180100, 14025000, "CW", "1B CT", "3A CT", 0, 0 };
+    CHECK(sbx_contest_add_in(w, &k) == SBX_CONTEST_BAD_WORK);
+    CHECK(sbx_contest_work_init(w, size) == 0);
+    CHECK(sbx_fd_power_mult_in(w) == 5);
+    CHECK(sbx_contest_add_in(w, &k) == (2 << 8));
+    CHECK(sbx_contest_check_in(w, "K1ABC", 14030000, "CW", NULL) == 1);
+    CHECK(sbx_contest_count_in(w) == 1 && sbx_contest_count() == 3);
+    CHECK(sbx_fd_bonus_in(w, 0, 1) == 100 && sbx_fd_score_in(w) == 2 * 5 + 100);
+    CHECK(sbx_contest_cabrillo_qso_in(w, 0, "W1BAW", 0, buf, sizeof buf) > 0);
+    CHECK(strcmp(buf, "QSO: 14025 CW 2026-06-27 1801 W1BAW         1B CT K1ABC         3A CT\r\n") == 0);
+    sbx_contest_work_done(w);
+    CHECK(sbx_contest_count_in(w) == 0 && sbx_contest_add_in(w, &k) == SBX_CONTEST_BAD_WORK);
+    free(mem);
 
     printf("%s\n", fail ? "FAIL" : "ok");
     return fail ? 1 : 0;

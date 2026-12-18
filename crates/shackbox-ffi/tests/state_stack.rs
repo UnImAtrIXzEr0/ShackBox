@@ -47,3 +47,34 @@ fn claiming_the_receivers_work_area_fits_a_small_task_stack() {
         .expect("thread");
     assert_eq!(t.join().expect("the call ran out of stack"), vec![0; 9]);
 }
+
+/// The work areas the caller lends (SSTV receiver about 31 kB, contest log
+/// about 62 kB, emergency state about 12.6 kB) are made in place: making
+/// them from a thread whose stack is smaller than the SSTV and contest
+/// states must not overflow it.
+#[test]
+fn making_the_caller_memory_states_fits_a_small_task_stack() {
+    use shackbox_modes::contest_if::{sbx_contest_count_in, sbx_contest_work_init, sbx_contest_work_size};
+    use shackbox_modes::emergency_if::{sbx_emg_log_count_in, sbx_emg_work_init, sbx_emg_work_size};
+    use shackbox_modes::sstv_if::{sbx_sstv_rxw_busy, sbx_sstv_rxw_init, sbx_sstv_rxw_size};
+    let t = std::thread::Builder::new()
+        .stack_size(16 * 1024)
+        .spawn(|| {
+            let mut r = Vec::new();
+            let (s, c, e) = (sbx_sstv_rxw_size(0x3ff), sbx_contest_work_size(), sbx_emg_work_size());
+            let mut mem = vec![0u8; s.max(c).max(e) as usize];
+            let m = mem.as_mut_ptr().cast();
+            // SAFETY: m is that many bytes, used for one state at a time.
+            unsafe {
+                r.push(sbx_sstv_rxw_init(m, s, 0x3ff));
+                r.push(sbx_sstv_rxw_busy(m));
+                r.push(sbx_contest_work_init(m, c));
+                r.push(sbx_contest_count_in(m) as i32);
+                r.push(sbx_emg_work_init(m, e));
+                r.push(sbx_emg_log_count_in(m));
+            }
+            r
+        })
+        .expect("thread");
+    assert_eq!(t.join().expect("the call ran out of stack"), vec![0; 6]);
+}

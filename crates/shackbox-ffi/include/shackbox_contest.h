@@ -11,6 +11,8 @@
  * Field Day rules: ARRL 2026 (check the year's rules before an event).
  * Times are UTC, dates YYYYMMDD, times HHMMSS. Integers and pointers only.
  * One task; the log is not saved: write the Cabrillo or ADIF to the card.
+ * The log can live in the caller's memory instead: see sbx_contest_work_*
+ * at the end.
  */
 #ifndef SHACKBOX_CONTEST_H
 #define SHACKBOX_CONTEST_H
@@ -107,6 +109,46 @@ typedef struct {
 uint32_t sbx_contest_cabrillo_header(const sbx_cabrillo_header *h, char *out, uint32_t cap);
 uint32_t sbx_contest_cabrillo_qso(uint32_t i, const char *mycall, int with_tx, char *out, uint32_t cap);
 uint32_t sbx_contest_cabrillo_end(char *out, uint32_t cap);
+
+/* The log in memory the caller gives (from its heap while the contest page
+ * is open, say) instead of this library's static (about 62 kB): a program
+ * that uses only these links none of the static state. Each *_in is the
+ * function of the same name on the area's log (same limits: 500 contacts).
+ *   size: bytes init needs.
+ *   init: make a log in mem (len bytes, any alignment) as the static one
+ *     starts: Field Day rules, empty, 1B at 5 W natural, no bonuses;
+ *     0, -1 mem is NULL, -2 len under size().
+ *   done: mark the area unused before freeing it (write the log out first).
+ * With a work not made by init (or after done): the int functions return
+ * SBX_CONTEST_BAD_WORK, the uint32_t ones 0, the void ones do nothing.
+ * Cabrillo header and end need no log: use the functions above. */
+#define SBX_CONTEST_BAD_WORK (-9)
+uint32_t sbx_contest_work_size(void);
+int      sbx_contest_work_init(void *mem, uint32_t len);
+void     sbx_contest_work_done(void *work);
+void     sbx_contest_field_day_in(void *work);
+int      sbx_contest_define_in(void *work, const sbx_contest_rules *r);
+void     sbx_contest_clear_in(void *work);
+uint32_t sbx_contest_count_in(void *work);
+int      sbx_contest_add_in(void *work, const sbx_contest_qso *q);
+int      sbx_contest_check_in(void *work, const char *call, uint32_t freq_hz, const char *mode, const char *rcvd);
+int      sbx_contest_remove_in(void *work, uint32_t i);
+int      sbx_contest_outcome_in(void *work, uint32_t i);
+int      sbx_contest_merge_add_in(void *work, const sbx_contest_qso *q);
+uint32_t sbx_contest_merge_done_in(void *work, uint32_t *added, uint32_t *repeated, uint32_t *refused);
+uint32_t sbx_contest_points_in(void *work);
+uint32_t sbx_contest_mults_in(void *work);
+uint32_t sbx_contest_score_in(void *work);
+uint32_t sbx_contest_rate_in(void *work, uint32_t n, uint32_t date, uint32_t time);
+int      sbx_fd_set_in(void *work, int transmitters, int class_letter, uint32_t max_mw, int natural);
+uint32_t sbx_fd_power_mult_in(void *work);
+uint32_t sbx_fd_class_text_in(void *work, char *out, uint32_t cap);
+int      sbx_fd_bonus_in(void *work, int kind, uint32_t count);
+void     sbx_fd_bonus_clear_in(void *work);
+uint32_t sbx_fd_bonus_total_in(void *work);
+uint32_t sbx_fd_score_in(void *work);
+uint32_t sbx_contest_cabrillo_qso_in(void *work, uint32_t i, const char *mycall, int with_tx,
+                                     char *out, uint32_t cap);
 
 #ifdef __cplusplus
 }
