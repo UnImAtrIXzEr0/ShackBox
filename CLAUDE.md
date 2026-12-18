@@ -740,6 +740,18 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   (default the greeting), skipped if the speaker is muted. Host test of the
   timing; check on the radio that it does not delay start-up.
 
+- HamClock web page (Bruce, 2026-12-18): a full-size HamClock page on the
+  radio's Wi-Fi web server, drawn in the browser from the radio's live
+  data (decoded stations from FT8/FT4/WSPR/APRS/DV with grids, grey line,
+  own position, band/time), like the APRS web map design (web/aprsmap.html):
+  a small JSON feed from the radio, the drawing in the browser, so the
+  radio's own screen stays free. Also: solar and propagation data for the
+  CLOCK page and the web page; first check whether the radio's Wi-Fi can
+  fetch the public HTTPS feeds (e.g. NOAA SWPC) and their terms; if not,
+  the optional ESP32 companion fetches them. The live screen mirror on the
+  web page already gives screenshots. ESP32 companion (later, optional):
+  the Bluetooth keyboard bridge and a big-screen HamClock.
+
 - More decisions (Bruce, 2026-12-18): (1) the SHARC load meter (branch
   sharc-load: `dsp load`, read-only) goes into int16. (2) Winlink routes in
   this order: telnet to the CMS over Wi-Fi, packet on 2 m/70 cm, ARDOP on
