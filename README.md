@@ -29,7 +29,8 @@ The newest test build also has a master transmit switch (SET > Function >
 Transmit), OFF after a fresh install or a settings reset, and a Max TX
 Power ceiling of 1 % unless you raise it; both are host-tested and not yet
 tried on a radio (see [Transmit safety](#transmit-safety)).
-Read [Safety and the rules](#safety-and-the-rules) before you key up.
+Read [Safety and the rules](#safety-and-the-rules) and
+[Turning transmit on](#turning-transmit-on-at-your-own-risk) before you key up.
 
 ## Contents
 
@@ -341,6 +342,31 @@ bridge, which needs checking against a wattmeter.
 | PTT Lock at power-up | PTT Lock is on at every power-up and never saved: the microphone and Bluetooth PTT key nothing until you turn it off at SET > Function. |
 | Locked features | FT8 transmit, the SWR sweep, DTMF SEND, the BBS, the hotspot's transmit, AUTO TUNE, XFC and VOX are locked. FT8 can be unlocked only by a deliberate console command, for the bench. |
 | PA temperature | A hook for stock's two-step protection is in place, but the temperature reading has not been found yet, so it does not act. |
+
+### Turning transmit on (at your own risk)
+
+ShackBox is beta test firmware, provided as is with no warranty (MIT
+licence): **you transmit at your own risk.** You need an amateur licence
+and must keep to your country's bands and power limits; you are
+responsible for your signal. Power control above RF POWER 10 % has not
+been verified, and Open705's test FPGA has not yet been checked for
+harmonics and spurs against stock's.
+
+1. Test first into a **dummy load** at 1 %, with an SDR or spectrum
+   analyser (attenuated) watching. Never leave it transmitting unattended.
+2. MENU > SET > Function > **Transmit**: touch the row so it reads ON.
+3. SET > Function > **PTT Lock** (ON at every power-up): touch it to OFF
+   to use the microphone's PTT.
+4. SET > Function > **Max TX Power** starts at 1 % and steps 1, 2, 5, 10,
+   25, 50, 100 %; the build holds every transmission to 10 % whatever it
+   says. On the test FPGA, also allow SET > Function > **TX on Test FPGA**
+   (asked again at every start).
+5. To stop: Transmit back to OFF. Report anything odd with the
+   [Beta bug report](https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml) form.
+
+Transmit is OFF again after a fresh install or a settings reset. The full
+steps, and what still protects you while it is ON:
+[docs/INSTALL.md](docs/INSTALL.md#turning-transmit-on-at-your-own-risk).
 
 The audit of every keying path, with the try limits and key-down limits of
 each automatic one, is in

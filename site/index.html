@@ -369,10 +369,21 @@
         <code>705E140.dat</code>.</p>
       </div>
       <div class="sbox warn reveal">
-        <h3>Transmit is locked</h3>
-        <p>No ShackBox build has been bench-checked for transmit. ShackBox's own transmit features
-        (FT8 replies, the SWR sweep, DTMF send, the BBS, the hotspot's transmit) are locked, PTT
-        Lock is on at every power-up, and drive is held near 10%. You are the control operator.</p>
+        <h3>Transmit starts OFF</h3>
+        <p>No ShackBox build has been bench-checked for transmit. SET &gt; Function &gt; Transmit is
+        OFF after a fresh install, Max TX Power starts at 1%, and drive is held near 10% whatever
+        the settings say. Some of ShackBox's own transmit features (FT8 replies, the SWR sweep, DTMF
+        send, the BBS, the hotspot's transmit) stay locked, and PTT Lock is on at every power-up.
+        You are the control operator.</p>
+      </div>
+      <div class="sbox warn reveal">
+        <h3>Turning transmit on: at your own risk</h3>
+        <p>ShackBox is beta test firmware, as is, with no warranty (MIT licence). You need an amateur
+        licence and must keep to your country's bands and power limits. Test first into a dummy load
+        at 1%, with an SDR watching, and never leave it transmitting unattended. Then SET &gt;
+        Function &gt; Transmit: ON, and PTT Lock: OFF for the microphone. Power control above 10% is
+        not verified, and the test FPGA's harmonics and spurs are not checked yet.
+        <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md#turning-transmit-on-at-your-own-risk">The full steps</a>.</p>
       </div>
       <div class="sbox reveal">
         <h3>Back up first</h3>
@@ -436,9 +447,13 @@
       </details>
       <details>
         <summary>Can I transmit with it?</summary>
-        <p>Not with ShackBox's own transmit features yet: they are locked until each has been tried at
-        low power into a dummy load with deviation and spectrum measured. Open705 reports its
-        digital-voice transmit working into a dummy load; ShackBox builds have not been re-tested.</p>
+        <p>Only at your own risk, and only after a dummy-load test: no ShackBox build has been
+        bench-checked for transmit yet. Transmit starts OFF; you turn it on at SET &gt; Function &gt;
+        Transmit, and Max TX Power starts at 1%. Some of ShackBox's own transmit features stay locked
+        until each has been tried at low power into a dummy load with deviation and spectrum
+        measured. Open705 reports its digital-voice transmit working into a dummy load; ShackBox
+        builds have not been re-tested. See
+        <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md#turning-transmit-on-at-your-own-risk">turning transmit on</a>.</p>
       </details>
       <details>
         <summary>What does not work yet?</summary>

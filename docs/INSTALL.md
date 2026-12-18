@@ -21,8 +21,9 @@ zip. You do not need to be a programmer. Read it all once before you start.
 > [What is tested](#what-is-tested-and-what-is-not) and
 > [Release blockers](#release-blockers) at the end.
 >
-> **Transmit is locked.** No ShackBox build has been bench-checked for
-> transmit yet. See [step 9, Safety](#9-safety-and-the-rules).
+> **Transmit starts OFF.** No ShackBox build has been bench-checked for
+> transmit yet. Transmit is OFF after a fresh install, and Max TX Power is
+> 1 %. See [step 9, Safety](#9-safety-and-the-rules) before you turn it on.
 
 ![The ShackBox start screen](images/start-screen.png)
 
@@ -40,6 +41,7 @@ zip. You do not need to be a programmer. Read it all once before you start.
 - [7. Going back to stock completely](#7-going-back-to-stock-completely)
 - [8. Troubleshooting](#8-troubleshooting)
 - [9. Safety and the rules](#9-safety-and-the-rules)
+  - [Turning transmit on (at your own risk)](#turning-transmit-on-at-your-own-risk)
 - [What is tested and what is not](#what-is-tested-and-what-is-not)
 - [Release blockers](#release-blockers)
 - [Doing it by hand](#doing-it-by-hand)
@@ -380,19 +382,94 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
 
 ## 9. Safety and the rules
 
-- **Transmit is locked in this beta.** No ShackBox build has been
+- **Transmit starts OFF in this beta.** No ShackBox build has been
   bench-checked for transmit (low power into a dummy load, deviation and
-  spectrum measured). ShackBox's own transmit features (FT8 replies, the
-  SWR sweep, the BBS, the hotspot's transmit and others) are locked; PTT
-  Lock is on at every power-up (SET > Function). Drive is held at or under
-  about 10 % power. Open705 reports low-power transmit into a dummy load
-  working for its digital-voice modes; ShackBox builds have not been
-  re-tested.
+  spectrum measured). SET > Function > Transmit is OFF after a fresh
+  install and after a settings reset, and while it is OFF nothing keys
+  the radio. Max TX Power starts at 1 %, and the build holds every
+  transmission to 10 % whatever the settings say. PTT Lock is on at every
+  power-up (SET > Function). Some of ShackBox's own transmit features
+  (FT8 replies, the SWR sweep, the BBS, the hotspot's transmit and others)
+  stay locked whatever the switch says. Open705 reports low-power
+  transmit into a dummy load working for its digital-voice modes;
+  ShackBox builds have not been re-tested.
 - **If you do transmit**, you are the control operator and responsible
   for a clean, legal signal (in the US, FCC Part 97). Use a dummy load and
   low power first, and check the signal with a receiver or SDR. The
   README's "Safety and the rules" and docs/PART97.md in the source
   repository say more.
+
+### Turning transmit on (at your own risk)
+
+> **Read this first.** ShackBox is beta test firmware. It is provided as
+> is, with no warranty (MIT licence). **You transmit at your own risk.**
+> You need an amateur licence, and you must keep to your country's bands
+> and power limits. You are the control operator and responsible for your
+> signal. Power control above RF POWER 10 % has not been verified
+> (Open705's own note), so this build holds every transmission to 10 %
+> whatever the settings say. On Open705's test FPGA, harmonics and spurs
+> have not yet been checked against stock's.
+
+**Before you go on the air**
+
+- Transmit first into a **dummy load**, at the lowest power (Max TX Power
+  1 %).
+- Watch the signal with an SDR or a spectrum analyser: deviation,
+  bandwidth and spurs. Keep it attenuated, or far enough away, that its
+  front end is not overloaded.
+- Never leave the radio transmitting unattended.
+
+**How to turn it on**
+
+1. MENU > SET > Function > **Transmit**: touch the row so it reads ON.
+2. SET > Function > **PTT Lock** is ON at every power-up. Touch it to OFF
+   to use the microphone's or a Bluetooth headset's PTT.
+3. SET > Function > **Max TX Power** starts at 1 %. It is a ceiling for
+   every feature and for the RF POWER knob. Touch the row to step it: 1,
+   2, 5, 10, 25, 50, 100 %, then round to 1 % again. Above 10 % is
+   untested: the build holds it to 10 %, and the row then shows, for
+   example, "50% (10% max)".
+4. On Open705's test FPGA (SET > Function > FPGA: Open705 (test)), every
+   keying is refused until you allow it at SET > Function > **TX on Test
+   FPGA** (with a confirm). It is refused again at every start.
+
+Transmit goes back to OFF after a fresh install or a settings reset (no
+`SETTINGS.BIN` on the card, or one from an older version). Some transmit
+features stay locked in this build whatever the switch says; the README's
+feature tables mark them **TX LOCKED**.
+
+**What still protects you while it is ON**
+
+- **Band plan:** keying is refused outside an amateur band the IC-705 can
+  use (SET > Function > TX Band Plan).
+- **SWR trip:** over 3:1 the drive folds back to minimum for the rest of
+  the transmission; over 5:1 the transmitter is cut and stays off until
+  you let go of the PTT and clear it at SET > Function > TX Protection.
+- **PA protection** (Open705's): reflected power over 1 W folds the drive
+  back (over 2 W it is halved at once); PA current over 2.6 A folds it
+  back, over 3.2 A ends the transmission.
+- **Time-out timer:** 3 minutes by default (1 to 30 minutes at SET >
+  Function > Time-Out Timer).
+- **Heartbeat:** if the radio's task stops while keyed, the transmitter
+  is off within about 0.4 s.
+- **Automatic sources** (FT8, the CW keyer, RTTY, the web page's PTT)
+  have their own limits on key-down time, tries and key-ups an hour, and
+  stop after 10 minutes with no touch on the radio
+  (`firmware/docs/TX_WATCHDOG.md`).
+- When a keying is refused, the screen says why: for example "transmit is
+  off (SET > Function)", "PTT Lock is on", "high SWR (latched)", "outside
+  the amateur band" or "test FPGA, not allowed yet".
+
+**Turning it off again**
+
+SET > Function > Transmit: touch the row so it reads OFF. Turning it off
+during a transmission ends the transmission. Step Max TX Power round to
+1 % again.
+
+If anything looks wrong (the power, spurs, a refusal you did not expect,
+a transmission that did not stop), turn Transmit OFF and report it with
+the **Beta bug report** form:
+<https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml>.
 
 ## What is tested and what is not
 
@@ -405,7 +482,7 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
 | `705E141.dat` 1.41 (export radios) | **Untested: checked on a computer, not yet installed on a radio with ShackBox.** Refused unless you add `--untested`. Known by SHA-256 (`707d4010...74c6`); its bootstrap is the stock one and its `FPGA.BIN`, aux, DSP and WLAN parts are byte-identical to 1.40's, only Icom's main program differs; its `705SDB40.dat` passes the hook package check, and the web installer's files are byte-identical to `shackbox-setup`'s. Other 1.41 files are refused. |
 | `705J140.dat` 1.40 (Japanese radios) | **Never tried on a radio.** Refused unless you add `--untested` (or its old name `--japanese-untested`). With it, `shackbox-setup` builds the card on a computer (known by SHA-256; its `705SDB40.dat` differs from `705J140.dat` only at the hook's places, checked; its `FPGA.BIN` is the same as from `705E140.dat`). Other Japanese versions are refused. |
 | EEPROM backup tool | Tested against a simulated radio only. |
-| Transmit on ShackBox builds | **Not bench-checked.** Locked. |
+| Transmit on ShackBox builds | **Not bench-checked.** OFF by default, Max TX Power 1 %, held to 10 % by the build. |
 
 ## Release blockers
 
