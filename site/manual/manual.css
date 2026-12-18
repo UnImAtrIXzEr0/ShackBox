@@ -1,0 +1,31 @@
+/* The operator's manual (site/manual/index.html): long-form text on the
+   site's colours (home.css's variables). No inline styles: the CSP allows
+   only 'self' style sheets. */
+.manual { padding: 2.5rem 0 4rem; }
+.manual .wrap { max-width: 52rem; }
+.manual h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); margin: 0 0 1rem; }
+.manual h2 { margin: 3rem 0 .8rem; padding-top: 1.2rem; border-top: 2px solid var(--line); scroll-margin-top: 5rem; }
+.manual h3 { font-size: 1.3rem; margin: 2rem 0 .6rem; scroll-margin-top: 5rem; }
+.manual h4 { font-size: 1.08rem; margin: 1.6rem 0 .5rem; color: var(--accent); scroll-margin-top: 5rem; }
+.manual p, .manual li { line-height: 1.6; }
+.manual p { margin: 0 0 .9rem; }
+.manual ul, .manual ol { margin: 0 0 1rem; padding-left: 1.4rem; }
+.manual li { margin: .25rem 0; }
+.manual hr { border: 0; margin: 2rem 0 0; }
+.manual code { background: var(--bg-alt); border: 1px solid var(--line); border-radius: 4px; padding: 0 .25em; }
+.manual pre code { background: none; border: 0; padding: 0; color: inherit; }
+.manual pre { margin: 0 0 1rem; line-height: 1.45; }
+.manual .tablewrap { overflow-x: auto; margin: 0 0 1.2rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.manual table { border-collapse: collapse; width: 100%; font-size: .94rem; }
+.manual th, .manual td { text-align: left; vertical-align: top; padding: .5rem .7rem; border-bottom: 1px solid var(--line); }
+.manual th { background: var(--bg-alt); font-weight: 700; }
+.manual tr:last-child td { border-bottom: 0; }
+.manual blockquote { margin: 0 0 1rem; background: var(--warn-bg); border-left: 4px solid var(--warn-line); padding: .7rem 1rem; border-radius: 6px; }
+.manual blockquote p { margin: 0; }
+.manual img { max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); display: block; margin: .5rem 0 1.2rem; }
+.manual .note { color: var(--muted); font-size: .95rem; }
+@media print {
+  .bar, .foot, .skip, .hero { display: none; }
+  .manual h2 { break-before: page; }
+  .manual pre { white-space: pre-wrap; }
+}
