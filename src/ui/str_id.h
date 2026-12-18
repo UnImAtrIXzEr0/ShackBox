@@ -1006,6 +1006,8 @@ enum str_id {
     STR_RTTY_REV,
     STR_RTTY_UOS,
     STR_RTTY_CLEAR,
+    STR_RTTY_TX,
+    STR_RTTY_TX_LINE,
     STR_RTTY_ON,
     STR_RTTY_OFF,
     STR_RTTY_BD_MARK_HZ_SPACE,
@@ -2547,6 +2549,8 @@ enum str_id {
 #define STR_RTTY_REV_EN "REV"
 #define STR_RTTY_UOS_EN "UOS"
 #define STR_RTTY_CLEAR_EN "CLEAR"
+#define STR_RTTY_TX_EN "TX"
+#define STR_RTTY_TX_LINE_EN "RTTY TX: the line to send (OK sends, 63 at most)"
 #define STR_RTTY_ON_EN "ON"
 #define STR_RTTY_OFF_EN "OFF"
 #define STR_RTTY_BD_MARK_HZ_SPACE_EN "%s Bd    mark %d Hz    space %d Hz    %s"
@@ -4088,6 +4092,8 @@ static const char *const lang_key_names[STR_N] = {
     "RTTY_REV",
     "RTTY_UOS",
     "RTTY_CLEAR",
+    "RTTY_TX",
+    "RTTY_TX_LINE",
     "RTTY_ON",
     "RTTY_OFF",
     "RTTY_BD_MARK_HZ_SPACE",
