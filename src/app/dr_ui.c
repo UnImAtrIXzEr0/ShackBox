@@ -414,7 +414,7 @@ static void show_rows(void)
                 format(km, sizeof km, "%lu km", (unsigned long)d.km[d.view[k - 1]]);
             else
                 km[0] = 0;
-            format(t, sizeof t, "%s %-16s %s %s %s%lu.%03lu  %s", d.sel == k ? ">" : " ", r->name, r->call, f,
+            format(t, sizeof t, "%s %16s %s %s %s%lu.%03lu  %s", d.sel == k ? ">" : " ", r->name, r->call, f,
                    r->duplex < 0 ? "-" : r->duplex > 0 ? "+" : " ", off / 1000, off % 1000, km);
         } else {
             t[0] = 0;
