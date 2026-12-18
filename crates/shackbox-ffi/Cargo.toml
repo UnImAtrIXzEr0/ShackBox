@@ -58,4 +58,5 @@ repeaters = { path = "../repeaters" }
 track = { path = "../track" }
 civ = { path = "../civ" }
 dpmr = { path = "../dpmr" }
+winlink = { path = "../winlink" }
 libm = "0.2"
