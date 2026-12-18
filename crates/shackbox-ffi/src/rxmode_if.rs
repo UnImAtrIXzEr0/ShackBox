@@ -3,7 +3,8 @@
 //! FT8, FT4 and WSPR receive each need hundreds of kB (the slot's audio
 //! and spectrogram, or WSPR's two minutes of spectrogram), the VARA monitor
 //! about 235 kB (its stored frames and seed search), JT65 and JT9 about
-//! 900 and 800 kB (a minute's spectrogram), and only one runs at a time. The mode
+//! 900 and 800 kB (a minute's spectrogram), the Olivia receiver 74 kB, and
+//! only one runs at a time. The mode
 //! detector (262 kB: six seconds of audio and its transforms) shares it
 //! too: it guesses the mode of what is heard while
 //! none of the big receivers runs, and its user lets go when one is
@@ -26,7 +27,10 @@
 //! receiver is built on the stack and copied), which is a valid receiver
 //! of each kind (their fields are integers, floats, bools, an optional
 //! reference, and in the VARA monitor `repr(u8)` enums whose first variant
-//! is zero), and the FT8 and FT4 ones are then given their protocol.
+//! is zero), and the FT8 and FT4 ones are then given their protocol. The
+//! Olivia receiver has enums and options whose zero bytes are not promised
+//! to be valid, so it is made field by field in place
+//! (`olivia::rx::Receiver::init_in`), also without the stack.
 
 use core::cell::UnsafeCell;
 use core::ffi::c_int;
@@ -42,8 +46,9 @@ pub const SBX_RXMODE_VARA: c_int = 4;
 pub const SBX_RXMODE_DETECT: c_int = 5;
 pub const SBX_RXMODE_JT65: c_int = 6;
 pub const SBX_RXMODE_JT9: c_int = 7;
+pub const SBX_RXMODE_OLIVIA: c_int = 8;
 /// The last mode.
-const LAST: c_int = SBX_RXMODE_JT9;
+const LAST: c_int = SBX_RXMODE_OLIVIA;
 /// Returned by claim while another mode holds the area, and by release
 /// for a mode that does not hold it.
 pub const SBX_RXMODE_BUSY: c_int = -1;
@@ -57,6 +62,7 @@ pub(crate) type VaraRx = vara::Receiver;
 pub(crate) type Det = detect::Detector;
 pub(crate) type Jt65Rx = jt65::rx::Receiver;
 pub(crate) type Jt9Rx = jt9::rx::Receiver;
+pub(crate) type OliviaRx = olivia::rx::Receiver;
 
 /// All of them at the same address; as large and as aligned as the largest.
 #[repr(C)]
@@ -68,6 +74,7 @@ union Area {
     detect: ManuallyDrop<Det>,
     jt65: ManuallyDrop<Jt65Rx>,
     jt9: ManuallyDrop<Jt9Rx>,
+    olivia: ManuallyDrop<OliviaRx>,
 }
 
 struct Shared(UnsafeCell<MaybeUninit<Area>>);
@@ -147,7 +154,16 @@ pub(crate) fn jt9() -> Option<&'static mut Jt9Rx> {
     Some(unsafe { &mut (*area()).jt9 })
 }
 
-/// Make `mode` (FT8 1, FT4 2, WSPR 3, VARA 4, the mode detector 5, JT65 6, JT9 7) the work
+/// The Olivia receiver, while Olivia holds the area.
+pub(crate) fn olivia() -> Option<&'static mut OliviaRx> {
+    if OWNER.load(Ordering::Acquire) != SBX_RXMODE_OLIVIA as u8 {
+        return None;
+    }
+    // SAFETY: as for `ft8` (claim made it with `Receiver::init_in`).
+    Some(unsafe { &mut (*area()).olivia })
+}
+
+/// Make `mode` (FT8 1, FT4 2, WSPR 3, VARA 4, the mode detector 5, JT65 6, JT9 7, Olivia 8) the work
 /// area's user, with a new receiver. 0; -1 another mode holds it (nothing changes); -2 not a mode.
 /// Claiming the mode that already holds it returns 0 and keeps its state.
 #[no_mangle]
@@ -174,6 +190,13 @@ pub extern "C" fn sbx_rxmode_claim(mode: c_int) -> c_int {
             if let Some(rx) = ft4() {
                 rx.start_as(&ft8::ft4::FT4);
             }
+        }
+        SBX_RXMODE_OLIVIA => {
+            // SAFETY: Olivia holds the area now; its memory is at the
+            // union's start, aligned for every member, and init_in writes
+            // every field before giving it out.
+            let slot = unsafe { &mut *area().cast::<MaybeUninit<OliviaRx>>() };
+            OliviaRx::init_in(slot);
         }
         _ => {} // WSPR's, VARA's, the detector's, JT65's and JT9's zeroed receivers are their new()
     }
@@ -233,6 +256,7 @@ mod tests {
             core::mem::size_of::<Det>(),
             core::mem::size_of::<Jt65Rx>(),
             core::mem::size_of::<Jt9Rx>(),
+            core::mem::size_of::<OliviaRx>(),
         ];
         let max = *sizes.iter().max().unwrap();
         let bytes = sbx_rxmode_bytes() as usize;
@@ -277,7 +301,7 @@ mod tests {
     fn anything_but_a_mode_is_refused() {
         let _g = lock();
         free();
-        for m in [-1, 0, 8, 99, c_int::MIN] {
+        for m in [-1, 0, LAST + 1, 99, c_int::MIN] {
             assert_eq!(sbx_rxmode_claim(m), SBX_RXMODE_BAD, "{m}");
             assert_eq!(sbx_rxmode_release(m), SBX_RXMODE_BAD, "{m}");
         }

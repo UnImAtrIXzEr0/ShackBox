@@ -309,7 +309,7 @@ mod tests {
     }
 
     fn free() {
-        for m in SBX_RXMODE_FT8..=SBX_RXMODE_JT9 {
+        for m in SBX_RXMODE_FT8..=SBX_RXMODE_OLIVIA {
             sbx_rxmode_release(m);
         }
     }

@@ -7,6 +7,9 @@ use shackbox_modes::{sbx_aprs_frames_ok, sbx_aprs_on_frame, sbx_aprs_rx_start};
 
 const SMALL_STACK: usize = 64 * 1024;
 
+/// The tests that claim the receivers' work area take it in turn.
+static AREA_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn first_use_fits_a_small_task_stack() {
     let t = std::thread::Builder::new()
@@ -29,6 +32,7 @@ fn claiming_the_receivers_work_area_fits_a_small_task_stack() {
     use shackbox_modes::ft8_if::sbx_ft8_start;
     use shackbox_modes::rxmode_if::{sbx_rxmode_claim, sbx_rxmode_release};
     use shackbox_modes::wsprrx_if::sbx_wsprrx_start;
+    let _g = AREA_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let t = std::thread::Builder::new()
         .stack_size(SMALL_STACK)
         .spawn(|| {
@@ -46,6 +50,28 @@ fn claiming_the_receivers_work_area_fits_a_small_task_stack() {
         })
         .expect("thread");
     assert_eq!(t.join().expect("the call ran out of stack"), vec![0; 9]);
+}
+
+/// The Olivia receiver (74 kB, more than the small stack) is made in place
+/// in the work area by the claim, not built on the caller's stack.
+#[test]
+fn claiming_the_work_area_for_olivia_fits_a_small_task_stack() {
+    use shackbox_modes::olivia_if::{sbx_olivia_rx_init, sbx_olivia_rx_locked, sbx_olivia_rx_push};
+    use shackbox_modes::rxmode_if::{sbx_rxmode_claim, sbx_rxmode_release, SBX_RXMODE_OLIVIA};
+    let _g = AREA_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let t = std::thread::Builder::new()
+        .stack_size(SMALL_STACK)
+        .spawn(|| {
+            let mut r = vec![sbx_rxmode_claim(SBX_RXMODE_OLIVIA), sbx_olivia_rx_init(8, 500, 1500)];
+            let z = [0i16; 1200];
+            // SAFETY: z holds the 1200 samples given.
+            unsafe { sbx_olivia_rx_push(z.as_ptr(), 1200) };
+            r.push(sbx_olivia_rx_locked());
+            r.push(sbx_rxmode_release(SBX_RXMODE_OLIVIA));
+            r
+        })
+        .expect("thread");
+    assert_eq!(t.join().expect("the call ran out of stack"), vec![0; 4]);
 }
 
 /// The work areas the caller lends (SSTV receiver about 31 kB, contest log

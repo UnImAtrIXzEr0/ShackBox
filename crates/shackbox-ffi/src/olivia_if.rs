@@ -7,13 +7,17 @@
 //! firmware's transmit switch, power cap and watchdog decide that).
 //! Integers and pointers only; one task.
 //!
-//! The receiver (74 kB) is a static that starts all zero, so it sits in
-//! .bss and costs no flash.
+//! The receiver (74 kB) lives in the receivers' shared work area
+//! (`rxmode_if`): claim it with `sbx_rxmode_claim(SBX_RXMODE_OLIVIA)`
+//! first; the `sbx_olivia_rx_*` calls do nothing (and `rx_init` returns
+//! -1) unless Olivia holds it. The transmitter is its own small static
+//! (under 1 kB), apart from the receiver, so a firmware that only sends
+//! links none of the receiver.
 
+use crate::rxmode_if;
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int};
 use olivia::modulator::Modulator;
-use olivia::rx::Receiver;
 use olivia::Mode;
 
 /// Counts for a quality display (C: `struct sbx_olivia_counts`).
@@ -26,20 +30,17 @@ pub struct SbxOliviaCounts {
     pub lost: u32,
 }
 
-struct State {
-    rx: Receiver,
-    tx: Option<Modulator>,
-}
-
-struct Global(UnsafeCell<State>);
+struct GlobalTx(UnsafeCell<Option<Modulator>>);
 // One task only.
-unsafe impl Sync for Global {}
+unsafe impl Sync for GlobalTx {}
 
-static ST: Global = Global(UnsafeCell::new(State { rx: Receiver::new(), tx: None }));
+/// The transmitter: all the transmit calls touch, so they link without the
+/// receiver.
+static TX: GlobalTx = GlobalTx(UnsafeCell::new(None));
 
-fn st() -> &'static mut State {
+fn tx() -> &'static mut Option<Modulator> {
     // SAFETY: single task, no re-entry.
-    unsafe { &mut *ST.0.get() }
+    unsafe { &mut *TX.0.get() }
 }
 
 fn uint(v: c_int) -> Option<u32> {
@@ -49,13 +50,14 @@ fn uint(v: c_int) -> Option<u32> {
 /// Start (or restart) the receiver for `tones` (2..64) and
 /// `bandwidth_hz` (125..2000) with the band centred on `centre_hz` in
 /// 12 kHz audio. 0, or -1 (refused: a bad mode leaves the receiver as
-/// it was, a band that does not fit turns it off).
+/// it was, a band that does not fit turns it off; also -1 while Olivia
+/// does not hold the receivers' work area).
 #[no_mangle]
 pub extern "C" fn sbx_olivia_rx_init(tones: c_int, bandwidth_hz: c_int, centre_hz: c_int) -> c_int {
-    let (Some(m), Some(c)) = (Mode::from_c(tones, bandwidth_hz), uint(centre_hz)) else {
+    let (Some(m), Some(c), Some(rx)) = (Mode::from_c(tones, bandwidth_hz), uint(centre_hz), rxmode_if::olivia()) else {
         return -1;
     };
-    if st().rx.configure(m, c) {
+    if rx.configure(m, c) {
         0
     } else {
         -1
@@ -71,8 +73,9 @@ pub unsafe extern "C" fn sbx_olivia_rx_push(x: *const i16, n: c_int) {
     if x.is_null() || n <= 0 {
         return;
     }
+    let Some(rx) = rxmode_if::olivia() else { return };
     let x = unsafe { core::slice::from_raw_parts(x, n as usize) };
-    st().rx.push(x);
+    rx.push(x);
 }
 
 /// Copy up to `cap` decoded characters (printable ASCII and LF) out;
@@ -85,32 +88,35 @@ pub unsafe extern "C" fn sbx_olivia_rx_read(out: *mut c_char, cap: c_int) -> c_i
     if out.is_null() || cap <= 0 {
         return 0;
     }
+    let Some(rx) = rxmode_if::olivia() else { return 0 };
     let o = unsafe { core::slice::from_raw_parts_mut(out as *mut u8, cap as usize) };
-    st().rx.read(o) as c_int
+    rx.read(o) as c_int
 }
 
 /// 1 while locked on a signal, else 0.
 #[no_mangle]
 pub extern "C" fn sbx_olivia_rx_locked() -> c_int {
-    st().rx.locked() as c_int
+    rxmode_if::olivia().is_some_and(|rx| rx.locked()) as c_int
 }
 
 /// Score of the last printed block, 0..100 (about 33 is what noise
 /// gives, 100 a clean signal).
 #[no_mangle]
 pub extern "C" fn sbx_olivia_rx_quality() -> c_int {
-    (st().rx.quality() * 100.0 + 0.5).clamp(0.0, 100.0) as c_int
+    rxmode_if::olivia().map_or(0, |rx| (rx.quality() * 100.0 + 0.5).clamp(0.0, 100.0) as c_int)
 }
 
 /// The last printed block's frequency offset from the centre, tenths of
 /// a Hz (positive: the signal is above the centre).
 #[no_mangle]
 pub extern "C" fn sbx_olivia_rx_offset_dhz() -> c_int {
-    let v = st().rx.offset_hz() * 10.0;
+    let Some(rx) = rxmode_if::olivia() else { return 0 };
+    let v = rx.offset_hz() * 10.0;
     (if v < 0.0 { v - 0.5 } else { v + 0.5 }) as c_int
 }
 
-/// The counts since `rx_init`.
+/// The counts since `rx_init` (all 0 while Olivia does not hold the work
+/// area).
 ///
 /// # Safety
 /// `out` points to a `struct sbx_olivia_counts`.
@@ -119,7 +125,7 @@ pub unsafe extern "C" fn sbx_olivia_rx_counts(out: *mut SbxOliviaCounts) {
     if out.is_null() {
         return;
     }
-    let s = st().rx.stats();
+    let s = rxmode_if::olivia().map_or(Default::default(), |rx| rx.stats());
     let c = SbxOliviaCounts { blocks: s.blocks, chars: s.chars, misses: s.misses, lost: s.lost };
     unsafe { *out = c };
 }
@@ -141,7 +147,7 @@ pub extern "C" fn sbx_olivia_tx_config(
     };
     match Modulator::new(m, r, c, level.clamp(0, 32767) as i16) {
         Some(t) => {
-            st().tx = Some(t);
+            *tx() = Some(t);
             0
         }
         None => -1,
@@ -156,7 +162,7 @@ pub extern "C" fn sbx_olivia_tx_config(
 /// `text` is NUL-terminated.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_olivia_tx_send(text: *const c_char) -> c_int {
-    let Some(t) = st().tx.as_mut() else { return -1 };
+    let Some(t) = tx().as_mut() else { return -1 };
     if text.is_null() {
         return 0;
     }
@@ -167,13 +173,13 @@ pub unsafe extern "C" fn sbx_olivia_tx_send(text: *const c_char) -> c_int {
 /// Bytes still to send (CR LF counts two).
 #[no_mangle]
 pub extern "C" fn sbx_olivia_tx_queued() -> c_int {
-    st().tx.as_ref().map_or(0, |t| t.queued() as c_int)
+    tx().as_ref().map_or(0, |t| t.queued() as c_int)
 }
 
 /// Begin: blocks of the queue (NUL blocks while it is empty).
 #[no_mangle]
 pub extern "C" fn sbx_olivia_tx_start() {
-    if let Some(t) = st().tx.as_mut() {
+    if let Some(t) = tx().as_mut() {
         t.start();
     }
 }
@@ -182,7 +188,7 @@ pub extern "C" fn sbx_olivia_tx_start() {
 /// tone fades out.
 #[no_mangle]
 pub extern "C" fn sbx_olivia_tx_finish() {
-    if let Some(t) = st().tx.as_mut() {
+    if let Some(t) = tx().as_mut() {
         t.finish();
     }
 }
@@ -190,7 +196,7 @@ pub extern "C" fn sbx_olivia_tx_finish() {
 /// Stop at once and drop the queue.
 #[no_mangle]
 pub extern "C" fn sbx_olivia_tx_stop() {
-    if let Some(t) = st().tx.as_mut() {
+    if let Some(t) = tx().as_mut() {
         t.stop();
     }
 }
@@ -198,7 +204,7 @@ pub extern "C" fn sbx_olivia_tx_stop() {
 /// 1 from `tx_start` until the last tone has faded, else 0.
 #[no_mangle]
 pub extern "C" fn sbx_olivia_tx_active() -> c_int {
-    st().tx.as_ref().map_or(0, |t| t.active() as c_int)
+    tx().as_ref().map_or(0, |t| t.active() as c_int)
 }
 
 /// Fill `out` with up to `n` audio samples; returns how many (fewer than
@@ -211,7 +217,7 @@ pub unsafe extern "C" fn sbx_olivia_tx_audio(out: *mut i16, n: c_int) -> c_int {
     if out.is_null() || n <= 0 {
         return 0;
     }
-    let Some(t) = st().tx.as_mut() else { return 0 };
+    let Some(t) = tx().as_mut() else { return 0 };
     let o = unsafe { core::slice::from_raw_parts_mut(out, n as usize) };
     t.fill(o) as c_int
 }
@@ -229,7 +235,7 @@ pub unsafe extern "C" fn sbx_olivia_tx_freq(out: *mut i16, n: c_int) -> c_int {
     if out.is_null() || n <= 0 {
         return 0;
     }
-    let Some(t) = st().tx.as_mut() else { return 0 };
+    let Some(t) = tx().as_mut() else { return 0 };
     // SAFETY: the caller promises n samples.
     let o = unsafe { core::slice::from_raw_parts_mut(out, n as usize) };
     t.fill_freq(o) as c_int
@@ -238,8 +244,26 @@ pub unsafe extern "C" fn sbx_olivia_tx_freq(out: *mut i16, n: c_int) -> c_int {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
-    static LOCK: Mutex<()> = Mutex::new(());
+    use crate::rxmode_if::*;
+
+    /// The receivers' work area is shared by every module's tests: one at
+    /// a time, and Olivia holds it for the whole test.
+    struct Held {
+        _lock: std::sync::MutexGuard<'static, ()>,
+    }
+    impl Drop for Held {
+        fn drop(&mut self) {
+            sbx_rxmode_release(SBX_RXMODE_OLIVIA);
+        }
+    }
+    fn hold() -> Held {
+        let g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for m in SBX_RXMODE_FT8..=SBX_RXMODE_OLIVIA {
+            sbx_rxmode_release(m);
+        }
+        assert_eq!(sbx_rxmode_claim(SBX_RXMODE_OLIVIA), 0);
+        Held { _lock: g }
+    }
 
     fn run_tx() -> Vec<i16> {
         let mut a = vec![0i16; 12_000];
@@ -268,7 +292,7 @@ mod tests {
 
     #[test]
     fn text_through_the_c_interface() {
-        let _g = LOCK.lock().unwrap();
+        let _g = hold();
         for (tones, bw) in [(8, 500), (32, 1000), (8, 250)] {
             assert_eq!(sbx_olivia_tx_config(tones, bw, 12_000, 1530, 8000), 0);
             let msg = c"CQ DE W1BAW\nK";
@@ -295,7 +319,7 @@ mod tests {
 
     #[test]
     fn refusals_and_null_pointers() {
-        let _g = LOCK.lock().unwrap();
+        let _g = hold();
         assert_eq!(sbx_olivia_rx_init(3, 500, 1500), -1);
         assert_eq!(sbx_olivia_rx_init(8, 600, 1500), -1);
         assert_eq!(sbx_olivia_rx_init(8, 500, -1500), -1);
@@ -321,7 +345,7 @@ mod tests {
 
     #[test]
     fn text_as_the_transmitters_frequency() {
-        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = hold();
         let mut f = [7i16; 300];
         // Not at 24 kHz: no frequency output.
         assert_eq!(sbx_olivia_tx_config(8, 500, 12_000, 1500, 8000), 0);
@@ -362,5 +386,84 @@ mod tests {
         assert_eq!(sbx_olivia_rx_init(8, 500, 1500), 0);
         assert_eq!(rx_all(&a), "CQ DE K1ABC\nK");
         assert!((sbx_olivia_rx_offset_dhz() - 300).abs() <= 625 / 4 / 2 + 1, "offset {}", sbx_olivia_rx_offset_dhz());
+    }
+
+    /// The transmitter is its own small static: the transmit calls link
+    /// none of the receiver, which is in the shared work area.
+    #[test]
+    fn the_transmitter_is_small_and_apart_from_the_receiver() {
+        let tx = core::mem::size_of::<GlobalTx>();
+        let rx = core::mem::size_of::<OliviaRx>();
+        assert!(tx <= 1024, "transmitter static {tx} B");
+        assert!(tx * 64 < rx, "transmitter {tx} B against receiver {rx} B");
+        assert!(rx <= sbx_rxmode_bytes() as usize, "the receiver grows the work area");
+    }
+
+    /// Without the work area the receive calls do nothing and transmit
+    /// still works; while another mode holds it Olivia cannot use it.
+    #[test]
+    fn receive_needs_the_work_area_and_transmit_does_not() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for m in SBX_RXMODE_FT8..=SBX_RXMODE_OLIVIA {
+            sbx_rxmode_release(m);
+        }
+        assert_eq!(sbx_rxmode_claim(SBX_RXMODE_JT9), 0);
+        assert_eq!(sbx_olivia_rx_init(8, 500, 1500), -1);
+        let z = [0i16; 300];
+        let mut b = [0 as c_char; 8];
+        unsafe { sbx_olivia_rx_push(z.as_ptr(), 300) };
+        assert_eq!(unsafe { sbx_olivia_rx_read(b.as_mut_ptr(), 8) }, 0);
+        assert_eq!(sbx_olivia_rx_locked(), 0);
+        assert_eq!(sbx_olivia_rx_quality(), 0);
+        assert_eq!(sbx_olivia_rx_offset_dhz(), 0);
+        let mut c = SbxOliviaCounts { blocks: 9, chars: 9, misses: 9, lost: 9 };
+        unsafe { sbx_olivia_rx_counts(&mut c) };
+        assert_eq!(c, SbxOliviaCounts::default());
+        assert_eq!(sbx_rxmode_release(SBX_RXMODE_JT9), 0);
+
+        // Transmit with no one holding the area.
+        assert_eq!(sbx_rxmode_owner(), SBX_RXMODE_NONE);
+        assert_eq!(sbx_olivia_tx_config(8, 500, 12_000, 1530, 8000), 0);
+        assert_eq!(unsafe { sbx_olivia_tx_send(c"CQ".as_ptr()) }, 2);
+        sbx_olivia_tx_start();
+        let mut a = [0i16; 500];
+        assert_eq!(unsafe { sbx_olivia_tx_audio(a.as_mut_ptr(), 500) }, 500);
+        assert!(a.iter().any(|&v| v != 0));
+        sbx_olivia_tx_stop();
+        assert_eq!(sbx_rxmode_owner(), SBX_RXMODE_NONE);
+    }
+
+    /// A claim gives a new receiver: what an earlier claim decoded, and
+    /// another mode's bytes over the same memory, are gone.
+    #[test]
+    fn each_claim_gives_a_new_receiver() {
+        let _g = hold();
+        assert_eq!(sbx_olivia_tx_config(8, 500, 12_000, 1530, 8000), 0);
+        assert_eq!(unsafe { sbx_olivia_tx_send(c"CQ DE K1ABC\nK".as_ptr()) }, 13);
+        sbx_olivia_tx_start();
+        sbx_olivia_tx_finish();
+        let a = run_tx();
+        assert_eq!(sbx_olivia_rx_init(8, 500, 1500), 0);
+        assert_eq!(rx_all(&a), "CQ DE K1ABC\nK");
+        let mut first = SbxOliviaCounts::default();
+        unsafe { sbx_olivia_rx_counts(&mut first) };
+        assert!(first.blocks > 0);
+        assert_eq!(sbx_rxmode_release(SBX_RXMODE_OLIVIA), 0);
+
+        // JT9 makes its receiver over the same memory.
+        assert_eq!(sbx_rxmode_claim(SBX_RXMODE_JT9), 0);
+        assert_eq!(crate::jt9_if::sbx_jt9_start(300, 2400), 0);
+        assert_eq!(sbx_rxmode_release(SBX_RXMODE_JT9), 0);
+
+        assert_eq!(sbx_rxmode_claim(SBX_RXMODE_OLIVIA), 0);
+        let mut c = SbxOliviaCounts { blocks: 9, chars: 9, misses: 9, lost: 9 };
+        unsafe { sbx_olivia_rx_counts(&mut c) };
+        assert_eq!(c, SbxOliviaCounts::default(), "a new receiver");
+        assert_eq!(sbx_olivia_rx_locked(), 0);
+        assert_eq!(sbx_olivia_rx_init(8, 500, 1500), 0);
+        assert_eq!(rx_all(&a), "CQ DE K1ABC\nK");
+        let mut again = SbxOliviaCounts::default();
+        unsafe { sbx_olivia_rx_counts(&mut again) };
+        assert_eq!(again, first);
     }
 }
