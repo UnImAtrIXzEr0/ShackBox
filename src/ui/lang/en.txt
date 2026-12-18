@@ -195,6 +195,13 @@ MENU_AUTO_GPS=Auto (GPS)
 MENU_MANUAL=Manual
 MENU_AUTO= auto
 MENU_NOTHING_FOR_THIS_MODE=Nothing for this mode yet
+MENU_SSB_RX=SSB RX
+MENU_ISB_LISTEN=ISB Listen
+MENU_ISB_BOTH=Both
+MENU_SSB_RX_NEEDS_DSP=DSB/ISB: needs ShackBox's\nDSP program (DSPPROG.BIN)
+MENU_SSB_RX_NOT_KEYED=Not while transmitting
+MENU_SSB_RX_ONLY_SSB=DSB/ISB: in LSB or USB only
+MENU_SSB_RX_RX_ONLY=Receive only:\ntransmit is refused
 
 # src/app/menu_ui.c: the MENU tiles
 MENU_TILE_SCOPE=SCOPE

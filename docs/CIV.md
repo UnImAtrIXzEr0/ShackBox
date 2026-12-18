@@ -130,7 +130,7 @@ ignored. Over USB there is no bus and no echo; the rules are kept anyway.
 | 03 | read the frequency | 03 + 5 BCD bytes, least significant first (14.074 MHz: 00 40 07 14 00) |
 | 04 | read the mode and filter | 04 mode filter (filter 01..03; none, as WFM: 01) |
 | 05 + 5 bytes | set the frequency | OK; NG outside what the receiver covers (`radio_can_tune`), where the mode cannot be (`radio_mode_ok`), not BCD, or not 5 bytes |
-| 06 mode [filter] | set the mode (and FIL1..3) | OK; NG for a mode not here (RTTY-R 08, CW-R until its code is known), DV without the program, a filter not 01..03 |
+| 06 mode [filter] | set the mode (and FIL1..3) | OK; NG for a mode not here (RTTY-R 08, CW-R until its code is known), DV without the program, a filter not 01..03. In LSB/USB FIL1..3 are stock's three filters; the 5.0k and 4.0k (eSSB) are not reachable by CI-V and read back as FIL1 |
 | 00, 01 | the same as 05, 06, sent as transceive frames | no answer |
 | 07, 07 00 | VFO mode, VFO A | OK (B, A=B, exchange: NG; there is one VFO) |
 | 15 01 | squelch open? | 15 01 00/01 |

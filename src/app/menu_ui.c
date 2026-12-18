@@ -79,6 +79,8 @@
 #include "remote_task.h"
 #define LOG_TAG "menu"
 #include "log.h"
+#include "dsp.h"
+#include "ssb_rx.h"
 #include "lang.h"
 
 #define TOP      23                     /* under the status bar */
@@ -327,7 +329,8 @@ static const uint16_t func_not_yet[] = {
  * the clock is now (the GPS's time: no clock chip of its own; timeset.h) */
 enum { T_MODE, T_OFFSET, T_ZONE, T_LOCAL, T_DATE, T_UTC, T_SYNC, T_NTP, T_N };
 
-/* the QUICK MENU's items */
+/* the QUICK MENU's items: in the digital voice modes these; in LSB and
+ * USB ssb_rx.h's rows, SSB RX (SSB, DSB, ISB) and ISB Listen */
 enum { Q_HISTORY, Q_CALL, Q_N };
 
 /* ------------------------------------------------------------ the pages */
@@ -895,6 +898,50 @@ static const char *quick_name(int i)
     return i == Q_HISTORY ? tr(STR_MENU_RX_HISTORY) : tr(STR_MENU_CALL_DISPLAY);
 }
 
+/* the QUICK MENU in LSB and USB: DSB and ISB (ssb_rx.h, docs/DSB_ISB.md) */
+static int quick_ssb(void)
+{
+    return radio.rx && (radio.mode == RADIO_LSB || radio.mode == RADIO_USB);
+}
+
+/* its row @i: the name, the value into @t; 1 when greyed (stock's DSP
+ * program; ISB Listen outside ISB) */
+static int quick_ssb_row(int i, const char **name, char *t, int size)
+{
+    static const char *const how[SSBRX_N] = { "SSB", "DSB", "ISB" };
+    int l = ssb_rx_listen();
+
+    if (i == SSBRX_ROW_RX) {
+        *name = tr(STR_MENU_SSB_RX);
+        lv_snprintf(t, size, "%s", how[ssb_rx_how()]);
+        return !dsp_from_sd;
+    }
+    *name = tr(STR_MENU_ISB_LISTEN);
+    lv_snprintf(t, size, "%s", l == SSBRX_UPPER ? "USB" : l == SSBRX_LOWER ? "LSB" : tr(STR_MENU_ISB_BOTH));
+    return !dsp_from_sd || ssb_rx_how() != SSBRX_ISB;
+}
+
+/* a row touched: the next value; the words sent again (radio_poll) */
+static void quick_ssb_open(int i)
+{
+    if (!quick_ssb()) {
+        menu_ui_note(tr(STR_MENU_SSB_RX_ONLY_SSB));
+        return;
+    }
+    if (!dsp_from_sd) {
+        menu_ui_note(tr(STR_MENU_SSB_RX_NEEDS_DSP));
+        return;
+    }
+    if (ssb_rx_touch(i, dsp_from_sd)) {
+        menu_ui_note(tr(STR_MENU_SSB_RX_NOT_KEYED));
+        return;
+    }
+    radio_want_passband = 1;            /* radio_poll(): the filter's words, with DSB's or ISB's */
+    LOGI("SSB RX %d, ISB listen %d (QUICK)", ssb_rx_how(), ssb_rx_listen());
+    if (i == SSBRX_ROW_RX && ssb_rx_how() != SSBRX_SSB)
+        menu_ui_note(tr(STR_MENU_SSB_RX_RX_ONLY));
+}
+
 /* SET > Function > FPGA (fpga_choice.h): what runs now */
 static int fpga_running(void)
 {
@@ -1367,6 +1414,10 @@ static void list_open(int i)
         menu_ui_note(t);
         return;
     }
+    if (!pg.dv) {                       /* LSB, USB */
+        quick_ssb_open(i);
+        return;
+    }
     if (i == Q_HISTORY) {
         close_all();
         call_ui_history_open();
@@ -1413,7 +1464,7 @@ static void build_list(enum page p)
     pg.root = frame(x, p == P_QUICK ? tr(STR_MENU_QUICK_MENU) : p == P_TIME ? tr(STR_MENU_TIME_SET)
                        : p == P_FUNC ? tr(STR_MENU_FUNCTION) : p == P_DIGI ? tr(STR_MENU_DIGITAL)
                        : p == P_DVM ? tr(STR_MENU_DV_MODES) : p == P_MYST ? tr(STR_MENU_DV_MY_STATION) : tr(STR_MENU_SET));
-    pg.n = p == P_QUICK ? (pg.dv ? Q_N : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
+    pg.n = p == P_QUICK ? (pg.dv ? Q_N : quick_ssb() ? SSBRX_ROWS : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
            : p == P_DIGI ? MENU_DIGI_N : p == P_DVM ? DVMODE_N : p == P_MYST ? MY_N : MENU_SET_N;
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b = ui_box(pg.root, 0, BAR_H + r * rh, w, rh);
@@ -1518,6 +1569,9 @@ static void list_update(void)
             } else if (pg.at == P_DVM) {
                 name = dvmode_ui_name(i);
                 dvmode_ui_summary(i, t, sizeof t);
+                value = t;
+            } else if (!pg.dv) {        /* QUICK in LSB, USB */
+                grey = quick_ssb_row(i, &name, t, sizeof t);
                 value = t;
             } else {
                 name = quick_name(i);

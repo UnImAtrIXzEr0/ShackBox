@@ -27,6 +27,8 @@ _Static_assert(SHAPE_X + SHAPE_W <= W - 10, "SHAPE tile inside the card");
 _Static_assert(30 + 80 < PRESET_Y, "the filters' row above the presets and the return key");
 _Static_assert(14 + UI_FILTER_PRESETS * 46 + (UI_FILTER_PRESETS - 1) * PRESET_GAP <= TILES_END,
                "presets beside the return key");
+_Static_assert(14 + (UI_FILTER_MAX - 1) * 70 + 64 <= TILES_END, "narrow filter tiles too");
+_Static_assert(14 + (UI_FILTER_MAX - 1) * 70 + 64 < SHAPE_X, "narrow filter tiles left of SHAPE");
 
 static void (*chosen_cb)(int i);       /* the open popup's: a mode or a filter */
 static int max_bw;                      /* the widest filter: full tile width */
@@ -114,10 +116,10 @@ static void show_filter(int i)
 }
 
 /* the presets: the current filter's width marked; none to set without a
- * current filter */
+ * current filter, or for one before preset_from (SSB's wide ones) */
 static void show_presets(void)
 {
-    bool en = fil_cur >= 0 && fil_cur < nfil && fil[fil_cur].enabled;
+    bool en = fil_cur >= more->preset_from && fil_cur < nfil && fil[fil_cur].enabled;
 
     for (int i = 0; i < npre; i++) {
         bool cur = en && more->preset_hz[i] == fil[fil_cur].hz;
@@ -157,7 +159,7 @@ static void preset_touched(int p)
 {
     char t[12];
 
-    if (fil_cur < 0 || fil_cur >= nfil || p < 0 || p >= npre)
+    if (fil_cur < more->preset_from || fil_cur >= nfil || p < 0 || p >= npre)
         return;
     fil[fil_cur].hz = more->preset_hz[p];
     lv_obj_set_user_data(fil[fil_cur].tile, (void *)(intptr_t)fil[fil_cur].hz);    /* draw_passband's */
@@ -220,6 +222,8 @@ static void draw_passband(lv_event_t *e)
     if (!bw || !max_bw)
         return;
     lv_obj_get_coords(o, &a);
+    if (lv_area_get_width(&a) < 100)
+        slope = 3;                      /* the narrow tiles (five): a shorter skirt */
     cx = (a.x1 + a.x2) / 2;
     half = (lv_area_get_width(&a) / 2 - 10) * bw / max_bw;
     top = a.y1 + 34;
@@ -357,16 +361,16 @@ void ui_filter_popup_open(const char *title, const struct ui_filter_item *f, int
     more = tall ? m : 0;
     where_label(card, where);
 
-    /* one row of up to three, each with its passband, drawn relative to
-     * the widest */
+    /* one row, each with its passband, drawn relative to the widest:
+     * three wide tiles, or up to five narrow (SSB) */
     nfil = n < UI_FILTER_MAX ? n : UI_FILTER_MAX;
     fil_cur = current;
     for (int i = 0; i < nfil; i++)
         fil[i].hz = f[i].bw_hz;
     widest();
     for (int i = 0; i < nfil; i++) {
-        int hz = f[i].bw_hz;
-        lv_obj_t *t = tile(card, 14 + i * 118, 30, 110, 80, i | FILTER_BIT);
+        int hz = f[i].bw_hz, w = nfil > 3 ? 64 : 110;
+        lv_obj_t *t = tile(card, 14 + i * (w + (nfil > 3 ? 6 : 8)), 30, w, 80, i | FILTER_BIT);
 
         lv_obj_set_user_data(t, (void *)(intptr_t)hz);      /* draw_passband's */
         lv_obj_add_event_cb(t, draw_passband, LV_EVENT_DRAW_MAIN_END, 0);

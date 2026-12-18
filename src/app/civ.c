@@ -166,7 +166,8 @@ static int set_freq(const uint8_t *d, int n)
     return 0;
 }
 
-/* 06 / 01: the mode, and FIL1..3 if given; 0 done, -1 not */
+/* 06 / 01: the mode, and FIL1..3 if given (stock's three: in SSB the
+ * ones after the two wide); 0 done, -1 not */
 static int set_mode(const uint8_t *d, int n)
 {
     int mode, f = -1;
@@ -179,7 +180,7 @@ static int set_mode(const uint8_t *d, int n)
     if (!radio_mode_ok(mode, hz))
         return -1;
     if (n == 2 && radio_mode_filter(mode) >= 0)
-        f = d[1] - 1;
+        f = d[1] - 1 + (radio_filter_count(mode) > 3 ? radio_filter_count(mode) - 3 : 0);  /* SSB: after the two wide */
     radio_request(hz, mode);
     if (f >= 0)
         radio_want_filter = f;          /* radio_poll(): after the mode */
@@ -206,13 +207,13 @@ static void command(struct civ *c, uint8_t from, uint8_t cmd, const uint8_t *d, 
         reply(c, from, b, 6);
         return;
     case 0x04: {                        /* read the mode and filter */
-        int code = civ_mode_code(radio.mode), f = radio.filter;
+        int code = civ_mode_code(radio.mode), f = radio_filter_slot(radio.mode, radio.filter);
 
         if (n || code < 0)
             break;
         b[0] = 0x04;
         b[1] = (uint8_t)code;
-        b[2] = (uint8_t)(f >= 0 && f <= 2 ? f + 1 : 1);
+        b[2] = (uint8_t)(f >= 0 && f <= 2 ? f + 1 : 1);     /* SSB's wide ones (no slot): FIL1 */
         reply(c, from, b, 3);
         return;
     }

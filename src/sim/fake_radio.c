@@ -16,6 +16,7 @@
 #include "play_tx.h"
 #include "radio.h"
 #include "tx_guard.h"
+#include "ssb_rx.h"
 #include "radio_ui.h"
 #include "scope_rx.h"
 #include "settings.h"
@@ -119,13 +120,44 @@ static int preamp_of(int band)
     return hf_pre[band] - 1;
 }
 
+/* the filters, as radio.c's: stock's three (DV one, WFM none), in SSB two
+ * wider before them (5.0k, 4.0k: our DSP program's, which the simulator
+ * has) */
+int radio_filter_count(int mode)
+{
+    if (mode < 0 || mode >= RADIO_MODES || mode == RADIO_WFM)
+        return 0;
+    if (RADIO_MODE_DV(mode))
+        return 1;
+    return mode == RADIO_LSB || mode == RADIO_USB ? 5 : 3;
+}
+
+int radio_filter_ok(int mode, int f)
+{
+    return f >= 0 && f < radio_filter_count(mode) && (dsp_from_sd || radio_filter_count(mode) - f <= 3);
+}
+
+int radio_filter_slot(int mode, int f)
+{
+    int n = radio_filter_count(mode);
+
+    if (f < 0 || f >= n)
+        return -1;
+    return n < 3 ? f : f - (n - 3) >= 0 ? f - (n - 3) : -1;
+}
+
 static int filter_of(int mode)
 {
-    if (mode == RADIO_WFM)
+    int n = radio_filter_count(mode), f;
+
+    if (!n)
         return -1;
     if (RADIO_MODE_DV(mode))
         return 0;
-    return mode_filter[mode] ? mode_filter[mode] - 1 : mode == RADIO_FM ? 0 : 1;
+    f = mode_filter[mode] - 1;
+    if (!mode_filter[mode] || !radio_filter_ok(mode, f))
+        f = mode == RADIO_FM ? 0 : n - 2;
+    return f;
 }
 
 int radio_mode_filter(int mode)
@@ -152,13 +184,15 @@ int radio_func_ok(int func, int mode)
     case RADIO_FUNC_NOTCH:  return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_AM ||
                                    mode == RADIO_FM;
     case RADIO_FUNC_AGC:    return mode != RADIO_FM && mode != RADIO_WFM;
-    case RADIO_FUNC_FILTER: return mode != RADIO_WFM;
+    case RADIO_FUNC_FILTER: return mode != RADIO_WFM && !ssb_rx_active(mode, dsp_from_sd);
     default:                return 0;
     }
 }
 
 int radio_pbt_ok(int mode)
 {
+    if (ssb_rx_active(mode, dsp_from_sd))
+        return 0;                       /* DSB, ISB: fixed passbands */
     return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_CW || mode == RADIO_CWR ||
            mode == RADIO_RTTY;
 }
@@ -241,7 +275,7 @@ void radio_rit(int on, int hz)
 
 void radio_filter(int f)
 {
-    if (!radio.rx || f < 0 || f > 2 || !radio_func_ok(RADIO_FUNC_FILTER, radio.mode))
+    if (!radio.rx || !radio_filter_ok(radio.mode, f) || !radio_func_ok(RADIO_FUNC_FILTER, radio.mode))
         return;
     mode_filter[radio.mode] = (uint8_t)(f + 1);
     radio.filter = f;
@@ -426,28 +460,31 @@ int radio_rx_side(int *carrier, int *lower, int *bfo)
 }
 
 /* the receive passband about the shown frequency, Hz: by the mode and its
- * filter, as SSB's FIL1..3 3.0 / 2.4 / 1.8 kHz and the like */
+ * filter, as SSB's 5.0 / 4.0 / 3.0 / 2.4 / 1.8 kHz and the like */
 int radio_rx_passband(int *lo, int *hi)
 {
-    static const int ssb[3] = { 3000, 2400, 1800 }, cw[3] = { 1200, 500, 250 },
+    static const int ssb[5] = { 5000, 4000, 3000, 2400, 1800 }, cw[3] = { 1200, 500, 250 },
                      am[3] = { 9000, 6000, 3000 }, fm[3] = { 15000, 10000, 7000 };
-    int f = radio.filter < 0 || radio.filter > 2 ? 1 : radio.filter, w;
-
-    int p = 0;
+    int f, w, sl, p = 0;
 
     if (!radio.rx || radio.mode == RADIO_WFM)
         return 0;
-    if (radio.mode < FILP_MODES && filp_slot_ok(radio.mode, radio_fil_preset[radio.mode][f]))
-        p = filp_width(radio.mode, radio_fil_preset[radio.mode][f] - 1);   /* the slot's preset */
+    f = radio.filter < 0 || radio.filter >= radio_filter_count(radio.mode) ? radio_filter_count(radio.mode) - 2
+                                                                           : radio.filter;
+    sl = radio_filter_slot(radio.mode, f);
+    if (sl >= 0 && radio.mode < FILP_MODES && filp_slot_ok(radio.mode, radio_fil_preset[radio.mode][sl]))
+        p = filp_width(radio.mode, radio_fil_preset[radio.mode][sl] - 1);   /* the slot's preset */
+    if (sl < 0)
+        sl = 0;                         /* (not in CW, AM, FM: their three are slots 0..2) */
     switch (radio.mode) {
     case RADIO_USB: *lo = 300; *hi = 300 + (p ? p : ssb[f]); break;
     case RADIO_LSB: *lo = -300 - (p ? p : ssb[f]); *hi = -300; break;
     case RADIO_CW: case RADIO_CWR: case RADIO_RTTY:
-        w = p ? p : cw[f];
+        w = p ? p : cw[sl];
         *lo = -w / 2, *hi = w / 2;
         break;
-    case RADIO_AM: w = p ? p : am[f]; *lo = -w / 2, *hi = w / 2; break;
-    default:       *lo = -fm[f] / 2, *hi = fm[f] / 2; break;
+    case RADIO_AM: w = p ? p : am[sl]; *lo = -w / 2, *hi = w / 2; break;
+    default:       *lo = -fm[sl] / 2, *hi = fm[sl] / 2; break;
     }
     if (radio_pbt_ok(radio.mode)) {     /* PBT: the lane moves (the lower side the other way) */
         int s = radio.mode == RADIO_LSB || radio.mode == RADIO_RTTY ? -radio_pbt[radio.mode]

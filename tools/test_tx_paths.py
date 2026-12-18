@@ -59,7 +59,17 @@ the code that keys asks it, and that nothing else keys:
   - instant replay (app/replay.c, docs/REPLAY.md) plays through the
     receive path only: it names no transmit entry point, is refused and
     ended while transmitting, and its 6F word is sent by radio.c alone;
-    the SHARC never plays it while transmitting.
+    the SHARC never plays it while transmitting;
+  - DSB and ISB (drivers/ssb_rx.c, docs/DSB_ISB.md) are receive only:
+    tx_guard_may_key() refuses LSB and USB while one is chosen
+    (TXG_RX_ONLY), after Transmit OFF, the region hold and the test FPGA
+    and before the latches and the band plan, for every source; the
+    choice sets the refusal before it is made and clears it only after
+    SSB is again, and only ssb_rx.c (and tx_guard_init) sets it; the
+    choice is not taken while keyed; tx_poll() cuts a transmission in LSB
+    or USB once it is set; only radio.c's filter_words() sends their
+    words, through ssb_rx.c's; ssb_rx.c names no transmit entry point,
+    and the SHARC's transmitter has no case for their codes.
 
 Prints "test_tx_paths: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -573,6 +583,54 @@ def main():
        "dsp/replay.c replay_out(): never while transmitting")
     ok(re.search(r"\ba\s*=\s*replay_out\(a,\s*transmitting,", strip_comments((root / "dsp/main.c").read_text()))
        is not None, "dsp/main.c: replay_out() told whether the radio transmits")
+
+    # -- DSB and ISB: receive only (drivers/ssb_rx.h, docs/DSB_ISB.md)
+    m = re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF\b(.*?);", may_key, flags=re.S)
+    chain = m.group(1) if m else ""
+    ok(re.search(r":\s*tx_guard_rx_only_mode\(mode\)\s*\?\s*TXG_RX_ONLY\b", chain) is not None,
+       "tx_guard_may_key(): DSB/ISB chosen refuses (TXG_RX_ONLY), for every source")
+    ok(0 <= chain.find("TXG_TEST_FPGA") < chain.find("TXG_RX_ONLY") < chain.find("tx_guard_latched()"),
+       "tx_guard_may_key(): TXG_RX_ONLY after Transmit OFF, the hold and the test FPGA, before the latches")
+    ok(re.search(r"return\s+rx_only\s*&&\s*\(\s*mode\s*==\s*RADIO_LSB\s*\|\|\s*mode\s*==\s*RADIO_USB\s*\)\s*;",
+                 body(guard, "tx_guard_rx_only_mode")) is not None,
+       "tx_guard_rx_only_mode(): LSB and USB while set")
+    ok(re.search(r"static volatile uint8_t rx_only\s*;", guard) is not None
+       and re.search(r"rx_only\s*=\s*0\s*;", body(guard, "tx_guard_init")) is not None,
+       "tx_guard.c: not set at power-on (0) and tx_guard_init")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("drivers/ssb_rx.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_set_rx_only\(", s), "%s sets the DSB/ISB refusal (ssb_rx.c only)" % rel)
+            ok(not re.search(r"\brx_only\s*=", s), "%s writes rx_only" % rel)
+    sr = strip_comments((root / "drivers/ssb_rx.c").read_text())
+    st = body(sr, "ssb_rx_set")
+    i_on, i_how = st.find("tx_guard_set_rx_only(1)"), st.find("how = (uint8_t)h")
+    ok(0 <= i_on < i_how, "ssb_rx_set(): refused first (tx_guard_set_rx_only(1)), then DSB or ISB chosen")
+    i_ssb, i_off = st.find("how = SSBRX_SSB"), st.find("tx_guard_set_rx_only(0)")
+    ok(0 <= i_ssb < i_off, "ssb_rx_set(): SSB first, then allowed (tx_guard_set_rx_only(0))")
+    ok(re.search(r"tx_guard_keyed_now\(\)\)\s*return\s*-1\s*;", st) is not None,
+       "ssb_rx_set(): no change while the transmitter is keyed")
+    ok(len(re.findall(r"\bhow\s*=(?!=)", sr)) == 3, "ssb_rx.c: how written only in ssb_rx_set and ssb_rx_init")
+    ok(re.search(r"tx_guard_set_rx_only\(0\)", body(sr, "ssb_rx_init")) is not None
+       and body(sr, "ssb_rx_init").find("how = SSBRX_SSB") < body(sr, "ssb_rx_init").find("tx_guard_set_rx_only(0)"),
+       "ssb_rx_init(): SSB, then allowed")
+    ok(not re.search(r"\bradio_tx_\w+|\bradio_want_tx\b|\btx_guard_may_key\b|\brf_dac\b|\btx_on\b|\bcmd\(", sr),
+       "ssb_rx.c names a transmit entry point or sends a word")
+    ok(re.search(r"if\s*\(\s*tx_guard_rx_only_mode\(radio\.mode\)\s*&&\s*!tx_cut\s*\)\s*\{[^}]*tx_cut\s*=\s*1",
+                 tx_poll) is not None,
+       "tx_poll(): DSB/ISB chosen during a transmission in LSB/USB cuts it")
+    fw = body(radio, "filter_words")
+    ok("ssb_rx_code_word(" in fw and "ssb_rx_passband_word(" in fw, "filter_words(): DSB/ISB words through ssb_rx.c")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("drivers/radio.c", "drivers/ssb_rx.c"):
+            ok(not re.search(r"\bssb_rx_(code|passband)_word\(", s), "%s sends DSB/ISB words (radio.c only)" % rel)
+        if rel not in ("drivers/ssb_rx.c", "app/menu_ui.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bssb_rx_set\(", s), "%s chooses DSB/ISB (the QUICK MENU only)" % rel)
+    dsp_tx = strip_comments((root / "dsp/tx.c").read_text())
+    ok(not re.search(r"\bRX_DSB\b|\bRX_ISB\w*", dsp_tx), "dsp/tx.c has a case for DSB or ISB (it must make nothing)")
+    ok(re.search(r"dv\s*=\s*mode\s*>=\s*RX_DSTAR\s*&&\s*mode\s*<=\s*RX_NXDN96\s*;", dsp_tx) is not None,
+       "dsp/tx.c: the digital modes' transmitter for their codes alone (not DSB's or ISB's)")
 
     # -- CHIRP.CSV (MENU > MEMORY): import and export touch no transmit path
     #    and no setting; an imported channel goes in by memory_put() only
