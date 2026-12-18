@@ -2,6 +2,7 @@
  * ShackBox firmware would call it: log contacts, see dupes and the score,
  * strike one out, take an ENTRY heard from another node (made here by
  * hand, CRC included), and answer that node's STATUS with a REQUEST; then
+ * restart and number on from the card (sbx_fdnet_last_own / _resume);
  * the same on a log in the caller's memory (sbx_fdnet_work_*, *_in).
  *   make -C crates/shackbox-ffi/c test */
 #include <stdio.h>
@@ -110,6 +111,19 @@ int main(void)
     printf("PASS fdnet: %u entries, %u counting, %u dupe, %u struck out, %u points\n", t.entries, t.contacts,
            t.dupes, t.voided, t.points);
 
+    /* Our own entries: three contacts and the void, 1..4. A restart empties
+     * the log; given 4 from the card, the next contact is entry 5 (bytes
+     * 6..9 of its ENTRY), not 1. */
+    if (sbx_fdnet_last_own() != 4) return 14;
+    if (sbx_fdnet_init(3)) return 15;
+    if (sbx_fdnet_last_own() != 0) return 16;
+    sbx_fdnet_resume(4);
+    sbx_fdnet_resume(2);   /* never lowers it */
+    if (sbx_fdnet_log(1400, 21030, SBX_FDNET_CW, "K2XYZ", "2A", "CT", m, sizeof m) <= 0) return 17;
+    if (m[3] != 3 || m[5] != 3 || m[6] != 5 || m[7] || m[8] || m[9] || sbx_fdnet_last_own() != 5) return 18;
+    sbx_fdnet_tally(&t);
+    if (t.contacts != 1 || t.entries != 1) return 19;
+
     /* The same on a log in the caller's memory, at an odd address: refused
      * until made, then a log of its own (the static one is untouched). */
     uint32_t size = sbx_fdnet_work_size();
@@ -139,15 +153,22 @@ int main(void)
     if (tw.contacts != 2 || tw.voided != 1 || tw.points != 3 || tw.entries != 5) return 30;
     /* STATUS: this node (3) and node 7, one entry of 7 and four of ours. */
     if (sbx_fdnet_status_in(w, m, sizeof m) != 8 + 2 * 5 || m[4] != 3) return 31;
-    /* The static log still has its own five entries. */
+    /* The static log still has its own one entry. */
     sbx_fdnet_tally(&t);
-    if (t.entries != 5) return 32;
+    if (t.entries != 1) return 32;
+    /* Restart on the lent log: on from 4 again. */
+    if (sbx_fdnet_last_own_in(w) != 4 || sbx_fdnet_init_in(w, 3) || sbx_fdnet_last_own_in(w) != 0) return 34;
+    sbx_fdnet_resume_in(w, 4);
+    if (sbx_fdnet_log_in(w, 1400, 21030, SBX_FDNET_CW, "K2XYZ", "2A", "CT", m, sizeof m) <= 0 || m[6] != 5 ||
+        sbx_fdnet_last_own_in(w) != 5)
+        return 35;
     sbx_fdnet_work_done(w);
     memset(&tw, 0xAA, sizeof tw);
     sbx_fdnet_tally_in(w, &tw);
     if (sbx_fdnet_entry_in(w, 0, &en) != 0 || sbx_fdnet_log_in(w, 1300, 7040, 0, "K1ABC", "1D", "RI", m, sizeof m) !=
-        SBX_FDNET_BAD_WORK || tw.entries != 0xAAAAAAAAu)
+        SBX_FDNET_BAD_WORK || tw.entries != 0xAAAAAAAAu || sbx_fdnet_last_own_in(w) != 0)
         return 33;
+    sbx_fdnet_resume_in(w, 9);   /* refused: nothing written */
     free(mem);
     printf("PASS fdnet in caller memory: %u bytes lent\n", size);
     return 0;

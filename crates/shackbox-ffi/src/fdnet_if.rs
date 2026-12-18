@@ -341,6 +341,24 @@ pub unsafe extern "C" fn sbx_fdnet_entry(i: c_int, out: *mut SbxFdEntry) -> c_in
     unsafe { do_entry(st(), i, out) }
 }
 
+/// After a restart (`sbx_fdnet_init`), number this node's next entry above
+/// `last`: the highest number of its own entries used before, kept on the
+/// card from `sbx_fdnet_last_own`. Never lowers the number. Without it the
+/// number still goes on once a STATUS or ENTRY from the others shows this
+/// node's entries they hold.
+#[no_mangle]
+pub extern "C" fn sbx_fdnet_resume(last: u32) {
+    st().resume(last)
+}
+
+/// The highest number of this node's own entries in use (held, seen on
+/// the network or given to `sbx_fdnet_resume`); 0 if none. Keep it on the
+/// card after each contact.
+#[no_mangle]
+pub extern "C" fn sbx_fdnet_last_own() -> u32 {
+    st().last_own()
+}
+
 /// Longest message (for buffers): `SBX_FDNET_MSG_MAX`.
 pub const MSG: usize = MSG_MAX;
 
@@ -349,7 +367,8 @@ pub const MSG: usize = MSG_MAX;
 /// What the `*_in` functions returning an int give for a `work` not made by
 /// `sbx_fdnet_work_init` (or after `sbx_fdnet_work_done`), except
 /// `sbx_fdnet_entry_in`, which gives 0 (no entry) so that a loop over the
-/// entries ends; those returning nothing do nothing.
+/// entries ends; `sbx_fdnet_last_own_in` gives 0; those returning nothing
+/// do nothing.
 pub const SBX_FDNET_BAD_WORK: c_int = -9;
 
 const TAG: u32 = 0x4644_4e31; // "FDN1"
@@ -475,6 +494,20 @@ pub unsafe extern "C" fn sbx_fdnet_is_dupe_in(work: *mut c_void, khz: u32, mode:
 #[no_mangle]
 pub unsafe extern "C" fn sbx_fdnet_tally_in(work: *mut c_void, out: *mut SbxFdTally) {
     unsafe { on(work, (), |log| do_tally(log, out)) }
+}
+
+/// # Safety
+/// See above.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fdnet_resume_in(work: *mut c_void, last: u32) {
+    unsafe { on(work, (), |log| log.resume(last)) }
+}
+
+/// # Safety
+/// See above. 0 for a bad `work`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_fdnet_last_own_in(work: *mut c_void) -> u32 {
+    unsafe { on(work, 0, |log| log.last_own()) }
 }
 
 /// # Safety
