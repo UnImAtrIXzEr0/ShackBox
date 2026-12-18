@@ -794,14 +794,22 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   repeater directory as presets. A preset only tunes and opens a page: it
   never turns transmit on and never keys up.
 - Morse trainer and games (added 2026-12-18, Bruce's request; after the
-  release): the 705 as a Morse trainer, so the Morserino-32 can stay home.
-  Ideas from its public feature list only (no code): Koch lessons, random
-  letters, words and callsigns, an echo trainer (it sends, you key it
-  back), QSO practice, and a game (letters fall, key them before they
-  land). Sound is speaker sidetone only (crates/cw sidetone); practice
-  NEVER keys the radio (test that tx_guard sees no request). Paddle or
-  straight key on the KEY jack once that driver exists, touchscreen keys
-  until then.
+  release): the 705 as a full Morse trainer, close to everything the
+  Morserino-32 does, so it can stay home. Build from its PUBLIC user manual
+  and feature list only: never read or copy its firmware source (treat it as
+  GPL whatever its licence says), never use its name, logo or wording in
+  the UI, site or posts, never call ours a clone. Features: keyer (iambic
+  A/B, ultimatic, straight key; speed, weight, Farnsworth, pitch); CW
+  generator (random letters/numbers/signs, abbreviations, common words,
+  callsigns, mixed, and text files from the card); Koch lessons; echo
+  trainer (it sends, you key it back, speeds up as you get it right); head
+  copy; the CW decoder on received audio (crates/cw); QSO practice against a
+  simple bot; a falling-letters game (key each letter before it lands, it
+  speeds up as you improve); scores and progress saved to the card.
+  Practising with another ShackBox over Wi-Fi is a later maybe. Sound is
+  speaker sidetone only (crates/cw sidetone); practice NEVER keys the radio
+  (test that tx_guard sees no request). Paddle or straight key on the KEY
+  jack once that driver exists, touchscreen keys until then.
 - Full-screen APRS map, weather and propagation pages (added 2026-12-18,
   Bruce's request; prompted by BI1BIF's IC-705 firmware patch 1.10.0 adding
   a weather forecast, shortwave propagation and a better APRS full-screen
