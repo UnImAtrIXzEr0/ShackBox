@@ -639,6 +639,24 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   BOOT.BIN, only a chip reset goes to stock). Wanted: LOG.TXT from that run
   (branch log-get adds a `get` command), and a low-battery warning with a
   clean power-off before brown-out.
+- Finish the transmit hooks (added 2026-12-18, Bruce's request): every
+  mode or page that is receive-only today only because its transmit hook
+  is missing gets one, so ShackBox can send in everything it can hear
+  (where the law and the mode allow it). First a list in docs/TX_HOOKS.md:
+  each mode or page, does it transmit today, what is missing (crate
+  modulator, firmware hook, SSB audio out, HF power control, PTT), and
+  which bench check it needs. Likely items: WSPR (2 m then HF), FT8/FT4
+  sending from the FT8 page, CW keyer on the KEY line, RTTY and PSK
+  (modulators exist), SSTV and Hell (need SSB audio out), APRS beacon,
+  digipeater and BBS on air, ARDOP and Winlink (and the Winlink login and
+  mail exchange over ARDOP/packet; VARA stays receive only, it is closed),
+  antenna sweep, the fox beacon, hotspot/reflector transmit, emergency
+  beacons, satellite uplinks, web PTT. Never: airband (ACARS), scanner,
+  NAVTEX, AIS, POCSAG receive, 800 MHz, encrypted anything. Every hook goes
+  through the one transmit check (Transmit switch OFF by default, Max power
+  cap 1%, SWR trip, watchdog) with a test that it is blocked while OFF and
+  clamped by the cap. Build and test them on the PC; each one is keyed for
+  the first time only with Bruce at the bench, dummy load, SDR watching.
 - Christmas start-up (Bruce, 2026-12-18, wanted now, not only on the 25th):
   (1) DONE in the repo: a Christmas SPLASH.BMP (snow, lights, tree, "Merry
   Christmas and 73 from ShackBox"; 480x272 16-bit made with png2bmp.py) is
