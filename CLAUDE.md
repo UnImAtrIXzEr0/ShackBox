@@ -752,6 +752,14 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   web page already gives screenshots. ESP32 companion (later, optional):
   the Bluetooth keyboard bridge and a big-screen HamClock.
 
+- Automatic BBS (Bruce, 2026-12-18): its AUTO limits are settable (BBS
+  SETTINGS view and `bbs set`, each within a hard tested range, refused not
+  clamped, stored in BBS/BBS.CFG with a CRC). While AUTO is ON the BBS may
+  answer without a panel touch: a BBS-only exception to the Auto TX
+  watchdog, only inside the 97.221 segments on 6 m and up, FM. Every other
+  automatic source (the timed APRS beacon too) keeps the watchdog; AUTO is
+  OFF at every start; Transmit OFF stops everything.
+
 - More decisions (Bruce, 2026-12-18): (1) the SHARC load meter (branch
   sharc-load: `dsp load`, read-only) goes into int16. (2) Winlink routes in
   this order: telnet to the CMS over Wi-Fi, packet on 2 m/70 cm, ARDOP on
