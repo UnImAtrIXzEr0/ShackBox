@@ -60,4 +60,5 @@ track = { path = "../track" }
 civ = { path = "../civ" }
 dpmr = { path = "../dpmr" }
 winlink = { path = "../winlink" }
+hamclock = { path = "../hamclock" }
 libm = "0.2"

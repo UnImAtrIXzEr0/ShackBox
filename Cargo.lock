@@ -157,6 +157,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "hamclock"
+version = "0.1.0"
+
+[[package]]
 name = "hell"
 version = "0.1.0"
 dependencies = [
@@ -306,6 +310,7 @@ dependencies = [
  "ft8",
  "fx25",
  "g3ruh",
+ "hamclock",
  "hell",
  "il2p",
  "jt65",

@@ -83,6 +83,7 @@ pub mod sb_if;
 pub mod skim_if;
 pub mod wspr_if;
 pub mod winlink_if;
+pub mod hamclock_if;
 
 use aprs::ax25::{self, Addr, SliceWriter};
 use aprs::Aprs;
@@ -604,6 +605,7 @@ mod abi_guard {
             include_str!("civ_if.rs"),
             include_str!("dpmr_if.rs"),
             include_str!("winlink_if.rs"),
+            include_str!("hamclock_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -684,6 +686,7 @@ mod abi_guard {
             include_str!("../include/shackbox_awards.h"),
             include_str!("../include/shackbox_logsync.h"),
             include_str!("../include/shackbox_winlink.h"),
+            include_str!("../include/shackbox_hamclock.h"),
         ];
         for line in hs
             .iter()

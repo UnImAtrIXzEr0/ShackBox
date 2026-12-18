@@ -1,0 +1,9 @@
+[package]
+name = "hamclock"
+description = "no_std data side of ShackBox's HamClock web page: the heard-station list, the JSON feed for the browser, and readers for NOAA SWPC's solar and geomagnetic files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
