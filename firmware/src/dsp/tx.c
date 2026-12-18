@@ -34,7 +34,10 @@
      most its ceiling, LIM_CEIL = PEAK unless the bench word below sets
      another.
    - CW, CW-R, RTTY, RTTY-R: a carrier (key down for as long as the
-     transmit bit is on; RTTY's mark), level FM_LEVEL.
+     transmit bit is on; RTTY's mark), level FM_LEVEL. In CW and CW-R
+     with the ARM keyer's gate on (cwkey.h, the 71 words), the carrier
+     only while its key is down, each element ramped on and off as
+     below.
    - The digital voice modes: the ARM's frequency (armlink.c link_tx()),
      Hz, a sample; its phase at level FM_LEVEL.
    Every mode ramps on and off over RAMP_N samples (raised cosine), so no
@@ -59,6 +62,8 @@
 #include "filt.h"
 #include "armlink.h"
 #include "txlim.h"
+#include "cwkey.h"
+#include "txcomp.h"
 
 #define PI 3.14159265f
 #define FM_LEVEL 0.25f
@@ -74,6 +79,7 @@
    limited; multi-tone peaks above it are). */
 #define DATA_GAIN 1.0f
 static int data_src;            /* tx_source(): the ARM's sound */
+static int from_mic;            /* audio(): this sample the microphone's (COMP's) */
 static float mic1, mic_hp;      /* the high-pass's last input, output */
 
 void tx_source(int src)
@@ -169,6 +175,7 @@ static void tx_reset(int mode)
   nco_set(&down, -fa);
   nco_set(&up, fa);
   lim_reset();
+  txcomp_reset();
   pre1 = 0.0f;
   phase = 0.0f;
   dev = (mode == RX_FMN ? 2500.0f : 5000.0f) / FS;
@@ -198,6 +205,7 @@ static void fm_phase(float turns, float *zi, float *zq)
 /* the audio: the test signal, or @mic */
 static float audio(float mic)
 {
+  from_mic = 0;
   if (test == 3)
     nco_step(&tone_a);          /* the IF's tone (tx_frame) */
   if (test == 1) {
@@ -213,19 +221,26 @@ static float audio(float mic)
      40 Hz), then MIC_GAIN; the ARM's sound the same, at DATA_GAIN */
   mic_hp = mic - mic1 + 0.995f * mic_hp;
   mic1 = mic;
+  from_mic = !data_src;
   return (data_src ? DATA_GAIN : MIC_GAIN) * mic_hp;
 }
 
 void tx_frame(int on, int mode, float mic, float *si, float *sq)
 {
   float a, zi = 0.0f, zq = 0.0f, p;
+  int key;
 
   if (on && !was_on)
     tx_reset(mode);
   was_on = on;
-  /* the envelope: a raised cosine over RAMP_N samples, up while on */
-  if (on ? ramp < RAMP_N : ramp > 0) {
-    ramp += on ? 1 : -1;
+  /* the key: the transmit bit, and in CW with the keyer's gate on, the
+     keyer's key as well (cwkey.c: up with nothing queued) */
+  key = on;
+  if (on && cwkey_gate() && (mode_now == RX_CW || mode_now == RX_CWR))
+    key = cwkey_step();
+  /* the envelope: a raised cosine over RAMP_N samples, up while keyed */
+  if (key ? ramp < RAMP_N : ramp > 0) {
+    ramp += key ? 1 : -1;
     env = 0.5f - 0.5f * cos_(PI * (float)ramp / (float)RAMP_N);
     if (ramp == RAMP_N)
       env = 1.0f;               /* cos_(PI) is -1 only to 2e-5: not over 1 */
@@ -253,6 +268,8 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
     break;
   case RX_USB:
   case RX_LSB:
+    if (from_mic)
+      a = txcomp_run(a);        /* COMP: speech only, before the TBW's filter */
     nco_step(&down);
     nco_step(&up);
     zi = lp_run(&lp_i, a * down.c); /* the audio shifted down by fa */
@@ -261,6 +278,8 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
     zq = 2.0f * PEAK * (zi * up.s + zq * up.c);
     zi = 2.0f * PEAK * p;
     lim_run(&zi, &zq);          /* |z| at most the ceiling (txlim.c) */
+    zi *= txcomp_alc();         /* the ALC's trim: at most 1, so under it still */
+    zq *= txcomp_alc();
     if (mode_now == RX_LSB)
       zq = -zq;                 /* LSB: USB's conjugate */
     break;

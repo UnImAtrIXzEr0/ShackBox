@@ -134,6 +134,7 @@ extern volatile int radio_want_audio;
 #define RADIO_AUDIO_REPLAY 16384        /* instant replay's store, while ON (app/replay.c) */
 #define RADIO_AUDIO_ACARS 32768         /* ACARS receive (app/acars_rx.c) */
 #define RADIO_AUDIO_USB 65536           /* USB audio to the PC, while it streams (app/usb_audio.c) */
+#define RADIO_AUDIO_VMEM 131072         /* a voice memory being recorded (app/vmem.c) */
 void radio_audio_use(int who, int on);
 /* Instant replay (app/replay.h): 1 has the DSP play the ARM's sound
  * (drivers/play_tx.h) in place of the receive audio, on the speaker or
@@ -215,6 +216,7 @@ extern int radio_tx_level;              /* byte 2 of the FM "58" word (stock 0x6
  * [VM, 2026-12-12: 30 % 4D, 50 % 80, 76 % C2]. The headset's microphone
  * too: stock has no gain of its own for it. */
 extern volatile int radio_mic_gain;
+extern volatile int radio_comp;         /* SSB's COMP, 0 off ..10 (MULTI; radio.c mic_word) */
 /* the PA's bias, DAC 2 ch 0, 1: -1 the radio's calibration (radio.c),
  * 0..FF this instead */
 extern int radio_tx_fidv, radio_tx_didv;

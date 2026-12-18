@@ -5,6 +5,10 @@
 #include "dig_ui.h"
 #include "heap_room.h"
 #include "rtty_ui.h"
+#include "rtty_tx.h"
+#include "radio.h"
+#include "tx_guard.h"
+#include "menu_ui.h"
 #include "theme.h"
 #include "lang.h"
 
@@ -12,8 +16,8 @@
 #define STEP_HZ  10                     /* a MULTI step */
 #define SNAP     4                      /* a touch: the signal this many bins either side */
 #define SNAP_MIN10 60                   /* .. 6 dB over the floor */
-#define KEY_H    34
-#define KEY_DY   37
+#define KEY_H    28                     /* six keys over the return key */
+#define KEY_DY   31
 
 /* kept while the radio is on (not saved): as last left. 2125 Hz mark,
  * 170 Hz shift, space above: the amateur custom, in LSB */
@@ -22,6 +26,7 @@ static int mark = 2125, shift_i, baud_i, rev, usos = 1;
 static struct {
     struct dig_page p;
     lv_obj_t *mark_line, *space_line, *shift_val, *baud_val, *rev_val, *uos_val;
+    lv_obj_t *kbd_panel, *kbd_ta;       /* the TX line, while open */
     int mark_shown, space_shown, keys_shown, sig_shown;
 } r;
 
@@ -72,6 +77,57 @@ static void on_clear(lv_event_t *e)
     dig_rx_clear();
 }
 
+/* The TX line: Baudot's characters (the keyboard's own upper case, the
+ * rest refused), sent with the page's tones and speed (rtty_tx.h:
+ * Transmit OFF and the rest refuse, the note says why) */
+static void close_line(void)
+{
+    if (r.kbd_panel)
+        lv_obj_delete_async(r.kbd_panel);
+    r.kbd_panel = r.kbd_ta = 0;
+}
+
+static void on_line(lv_event_t *e)
+{
+    int why;
+
+    if (lv_event_get_code(e) == LV_EVENT_READY && r.kbd_ta) {
+        why = rtty_tx_send(lv_textarea_get_text(r.kbd_ta), baud_i, mark, dig_shift_hz[shift_i], rev,
+                           radio.hz, radio.mode);
+        if (why != TXG_OK) {
+            menu_ui_note(tx_guard_why_text(why));
+            return;                     /* the line kept: try again */
+        }
+    }
+    close_line();
+}
+
+static void on_tx(lv_event_t *e)
+{
+    lv_obj_t *kb;
+    int ph = lv_obj_get_height(r.p.root) - r.p.top - 4;
+
+    (void)e;
+    close_line();
+    r.kbd_panel = ui_box(r.p.root, 0, r.p.top, LV_HOR_RES, ph);
+    ui_panel_style(r.kbd_panel, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    lv_obj_add_flag(r.kbd_panel, LV_OBJ_FLAG_CLICKABLE);    /* touches stop here */
+    lv_obj_set_pos(ui_text(r.kbd_panel, &ui_font_semi_14, UI_DIM, tr(STR_RTTY_TX_LINE)), 10, 4);
+    r.kbd_ta = lv_textarea_create(r.kbd_panel);
+    lv_textarea_set_one_line(r.kbd_ta, true);
+    lv_textarea_set_accepted_chars(r.kbd_ta, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 /?,.-");
+    lv_textarea_set_max_length(r.kbd_ta, RTTY_TX_TEXT - 1);
+    lv_obj_set_size(r.kbd_ta, LV_HOR_RES - 20, 36);
+    lv_obj_set_pos(r.kbd_ta, 10, 24);
+    kb = lv_keyboard_create(r.kbd_panel);
+    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_UPPER);
+    lv_obj_set_size(kb, LV_HOR_RES, ph - 66);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_keyboard_set_textarea(kb, r.kbd_ta);
+    lv_obj_add_event_cb(kb, on_line, LV_EVENT_READY, 0);
+    lv_obj_add_event_cb(kb, on_line, LV_EVENT_CANCEL, 0);
+}
+
 /* a touch on the waterfall: the mark on the signal there */
 static void on_wf(lv_event_t *e)
 {
@@ -97,6 +153,7 @@ void rtty_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     dig_page_key(&r.p, top + 2 + 2 * KEY_DY, KEY_H, on_rev, tr(STR_RTTY_REV), &r.rev_val);
     dig_page_key(&r.p, top + 2 + 3 * KEY_DY, KEY_H, on_uos, tr(STR_RTTY_UOS), &r.uos_val);
     dig_page_key(&r.p, top + 2 + 4 * KEY_DY, KEY_H, on_clear, tr(STR_RTTY_CLEAR), 0);
+    dig_page_key(&r.p, top + 2 + 5 * KEY_DY, KEY_H, on_tx, tr(STR_RTTY_TX), 0);
     dig_page_return(&r.p, top + 190);
     r.mark_shown = r.space_shown = r.keys_shown = r.sig_shown = -1;
     start();
@@ -117,6 +174,7 @@ void rtty_ui_update(void)
     char t[96];
     int sig;
 
+    rtty_tx_poll();                     /* the line's transmission ended when it is out */
     if (!r.p.root)
         return;
     dig_page_update(&r.p);
@@ -145,7 +203,9 @@ void rtty_ui_update(void)
         lv_obj_set_style_text_color(r.p.info, ui_c(sig ? UI_GREEN : UI_FG), 0);
     }
     problem = dig_page_radio_problem(1);
-    if (problem)
+    if (rtty_tx_on_air())
+        lv_snprintf(t, sizeof t, "%s", tr(STR_RTTY_TX));     /* sending */
+    else if (problem)
         lv_snprintf(t, sizeof t, "%s", problem);
     else if (s.no_mem)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
@@ -170,6 +230,8 @@ void rtty_ui_dial(int steps)
 
 void rtty_ui_closed(void)
 {
+    rtty_tx_stop();                     /* nobody left to end it: now */
+    r.kbd_panel = r.kbd_ta = 0;         /* deleted with the page */
     dig_page_closed(&r.p);       /* the waterfall's pixels given back */
     dig_rx_off();
 }

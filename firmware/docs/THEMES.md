@@ -61,7 +61,8 @@ waterfall=amber
   file) under the address and undefined-behaviour checks.
 
 `sim/card/IC-705/SUNSET.THM` is an example (with one bad line and one
-unknown role, to show both).
+unknown role, to show both); `TILES.THM` is another, with a tile style
+(below).
 
 ### Roles
 
@@ -89,6 +90,55 @@ unknown role, to show both).
 
 The whole list with every value is what the editor's SAVE writes (all
 roles, so a saved file is complete).
+
+### Tile style
+
+Three more lines set the tiles' shape rather than a colour. Each one left
+out keeps Classic's, so every older theme looks as it did.
+
+| Line | Values | Classic | What |
+|---|---|---|---|
+| `tile_radius=` | `0` to `16` | `7` | the tiles' corners in pixels: soft keys, the MENU grid, popups' tiles and, with `list_style=tiles`, the lists' rows |
+| `tile_shape=` | `raised`, `flat` | `raised` | `raised` is lit from above (a gradient and a light line along the top). `flat` fills each tile with one colour (its look's `_top`), with no light line. The edge and the pressed colour work the same either way |
+| `list_style=` | `lines`, `tiles` | `lines` | the menu lists (SET, DIGITAL, FUNCTION, QUICK, TIME SET, DV pages): rows ruled off with a line, the picked one filled (`lines`), or each row its own tile in `key`, the picked one in `select`, with a gap between (`tiles`). The rows stay where they were, so a touch lands on the same row in either style |
+
+- A value out of range or misspelt (`tile_radius=40`, `tile_shape=round`,
+  `list_style=grid`) is a bad line: counted and reported like any other,
+  and that setting stays Classic's. The rest of the file is still used.
+- A theme that is not from a file (the built-in ones, the editor's copy)
+  is checked the same way: anything out of range draws as Classic.
+- Firmware from before the tile style skips the three lines as unknown
+  names, so a file that uses them still loads there, in Classic's shapes.
+- The editor keeps a theme's tile style and SAVE writes the three lines.
+  It cannot change them yet: edit the file.
+- The style is the theme's, not the page's. The pages lay out the same in
+  every theme; only the tiles' corners, their fill and the lists' rows
+  change.
+
+RAM: 3 bytes for the style in use (`ui_th_radius`, `ui_th_shape`,
+`ui_th_list`). `struct ui_theme` stays 200 bytes, because the three bytes
+fit in what was padding after `wf`.
+
+## Tiles: a clean "room" look (`TILES.THM`)
+
+`sim/card/IC-705/TILES.THM` is a second example to copy to
+`\SHACKBOX\THEMES\`. It is a clean, flat look for the digital and room
+screens (DIGITAL, DV, the hotspot): deep navy screens, white text,
+flat rounded tiles in clear blues, the lists as separate tiles
+(`tile_radius=12`, `tile_shape=flat`, `list_style=tiles`). It uses only
+our own colour choices and the radio's own widgets. No other product's
+artwork, icons, names or layout are copied.
+
+It passes the contrast rules with room to spare. The lowest ratios are:
+text 9.5 : 1 on `key_top`, transmit 5.2 : 1 on `panel_top`, and white
+text 4.5 : 1 or better on every tile look, pressed tiles included. A
+picked row's value (`accent` on `select`) is 4.5 : 1 (Classic's 3.3). Pick
+it as any card theme, with SET > Display > Theme `>` past Phosphor.
+`tools/test_sim_theme_style.py` (needs the simulator) checks three things:
+Classic still draws the same, pixel for pixel; a file whose tile style
+lines are all bad draws as Classic; and Tiles' menus do differ.
+`sim/scripts/tiles.txt` shoots the main screen, MENU > DIGITAL and the
+DV pages (CS, HOTSPOT) in Classic and then in Tiles.
 
 ## Transmit stays unmistakable
 
@@ -155,7 +205,8 @@ version lacks is fine (skipped).
 
 ## Memory
 
-About 200 bytes of RAM for the colours in use (`ui_th`), about 330 for
+About 200 bytes of RAM for the colours in use (`ui_th`; 3 more for the
+tile style), about 330 for
 the card side (the list of names and one theme read); the built-in
 themes are `const`. A file's text (4 KB) is in the heap only while it is
 read or written, and the editor's copy (about 400 bytes) only while it
@@ -165,6 +216,8 @@ is open.
 
 Written and checked in the simulator (`sim/scripts/themes.txt`) and the
 host tests (`test_themes`, `test_theme_card`, `test_settings`,
-`test_sd_layout`). Not yet run on an IC-705: how the themes look on its
-LCD (Night's brightness at night, High contrast in sun), and the time a
-theme switch takes to build the main screen again.
+`test_sd_layout`; the tile style in `test_themes` and
+`tools/test_sim_theme_style.py`, `sim/scripts/tiles.txt`). Not yet run
+on an IC-705: how the themes look on its LCD (Night's brightness at
+night, High contrast in sun, Tiles' flat blues), and the time a theme
+switch takes to build the main screen again.

@@ -25,6 +25,7 @@
 #include "tx.h"
 #include "txlim.h"
 #include "txsrc.h"
+#include "cwkey.h"
 
 #define SM_FRAMES 480           /* frames per reading: 10 ms */
 #define SM_PER_DB 5.184f        /* 103.68 per decade of amplitude [stock] */
@@ -126,6 +127,9 @@ int status_command(int w)
                    should stay 0x10000
          DB000072  the transmit source 4's state (txsrc.h: 0 off, 1
                    idle, 2 fading in, 3 live, 4 fading out) + 0x10000
+         DB000073  CW keying's counts since the last DB000073 (cwkey.h)
+                   + 0x40000000: underruns (bits 7..0), overflows
+                   (15..8), stuck keys cut (23..16); all 0 on a good run
          DB000074  rf.c's rf_rd: the last register read back (6B word)
                    (upstream's DB000070; 70..72 are the limiter's here)
          DB000075  SPORT4A's DMA index (IISP4A) + 0x40000000
@@ -142,6 +146,8 @@ int status_command(int w)
       dbg_word = (int)(lim_least() * 32768.0f) + 0x10000;
     } else if (k == 0x71) {
       dbg_word = lim_guard_hits + 0x10000;
+    } else if (k == 0x73) {
+      dbg_word = cwkey_counts() | 0x40000000;
     } else if (k == 0x75) {
       dbg_word = (REG(0x0840) & 0xFFFFF) | 0x40000000;
     } else if (k == 0x76) {

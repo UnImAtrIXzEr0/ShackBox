@@ -46,8 +46,20 @@ FUNCTION's rows, top to bottom: REF Adjust, MAIN Dial Auto TS, Auto Power
 OFF, Beep Level, Screen Capture, **Transmit**, **Max TX Power**, PTT Lock,
 Time-Out Timer, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
 Labels on Scope, SSB Filter Shape, CW Filter Shape, **Instant Replay**,
-**CI-V USB**, **CI-V Address**, **USB Audio**, **FPGA**, **FPGA Running**,
-**TX on Test FPGA**.
+**CI-V USB**, **CI-V Address**, **USB Audio**, **Web PTT**, **FPGA**,
+**FPGA Running**, **TX on Test FPGA**, **Emergency Key**, **GPS Logger**,
+**GPS Log Interval**, **GPS Log Format**.
+
+FUNCTION's **GPS Logger** row keeps the radio's GPS track on the card
+(docs/TRACK.md): a touch steps OFF (the default, and what every older
+settings file reads) and ON; saved in the settings (byte 396), so the
+logger goes on by itself after a restart, in a new file. **GPS Log
+Interval** steps Auto (a point when the radio moved 25 m or turned, a
+heartbeat every 5 minutes while parked), 1 s, 5 s, 10 s, 30 s, 60 s
+(byte 397); **GPS Log Format** GPX (the default) or CSV (byte 398). A
+change of either while ON closes the file and starts the next. The GPS
+page's **Track** row shows the logger and turns it on or off the same way.
+While ON it takes about 6 KB from the heap (none while OFF). Receive only.
 
 FUNCTION's **CI-V USB** row adds a second serial port, for PC programs
 that speak Icom's CI-V (wfview, hamlib), next to the console on the USB
@@ -68,6 +80,20 @@ at once, as for CI-V USB. Saved in the settings (byte 386). While ON it
 takes 4 KB from the heap (none while OFF; if the heap has not the room it
 stays OFF and SET > Connectors says so). Receive only: there is no way
 for the PC to send audio to the radio.
+
+FUNCTION's **Emergency Key** row: OFF (the default), CALL x5, CALL x4 and
+round; saved in the settings (byte 382, OFF in every older file). Set, the
+CALL key pressed quickly that many times opens MENU > DIGITAL >
+EMERGENCY's confirm screen from any page (docs/EMERGENCY_MODE.md); CALL's
+own presses are then taken (no "not yet" note).
+
+FUNCTION's **Web PTT** row lets the radio's web page show a PTT key
+(docs/WEB_PTT.md). A touch steps OFF (the default, and what every older
+settings file and a reset read) and ON; saved in the settings (byte 399).
+ON alone keys nothing: the page's PTT also needs Transmit ON, the console
+password set in WIFI.TXT, and a login to the gate; every keying still goes
+through tx_guard (power cap, SWR trip, time-out timer, watchdogs). The
+audio is the radio's own microphone.
 
 FUNCTION's **Instant Replay** row keeps the last seconds of receive audio
 for the SPEECH key to play again or save (docs/REPLAY.md). A touch steps
@@ -171,6 +197,7 @@ Each of these goes back to SET, landing on its own row.
 | BATTERY | SET > Battery | bottom right | SET | |
 | REF ADJUST | SET > Function > REF Adjust | bottom left | FUNCTION | |
 | DV MODE (a mode) | SET > DV Modes > a mode | right | DV MODES (its row) | |
+| dPMR | SET > DV Modes > dPMR (the last row) | right | DV MODES (its row); the radio back on the frequency and mode it had | receive only: every keying refused while open; voice untested (docs/DPMR.md) |
 
 ## MENU 2 > DIGITAL
 
@@ -183,7 +210,7 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | RTTY | 2 | right column | DIGITAL | |
 | PSK | 3 | right column | DIGITAL (also opened tuned by `psk_ui_open_tuned`) | |
 | WSPR | 4 | right column | DIGITAL | |
-| APRS | 5 | right column | DIGITAL | |
+| APRS | 5 | right column | DIGITAL | receive only; TUNE becomes QSY for 2 minutes when a frequency is heard (docs/APRS_NOTICES.md); messages to my call shown, never answered |
 | BBS | 6 | right column | DIGITAL | "BBS OFF" TX-locked |
 | HELL | 7 | right column | DIGITAL | TX-locked text |
 | SSTV | 8 | right column | DIGITAL; saved pictures first | "TX locked" tile |
@@ -197,6 +224,13 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | FOX | 16 | bottom right | DIGITAL; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
 | ACARS | 17 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only (docs/ACARS.md); positions as text, not on the map |
 | CONTEST | 18 | bottom right | DIGITAL; the keyboard closes first | logging only: no keyer, never tunes (docs/CONTEST.md); the log is on the card, read back when it opens |
+| EMERGENCY | 19 | bottom right | DIGITAL (the confirm screen: CANCEL; opened by the Emergency Key: the radio); the backlight, the screen saver and the frequency and mode put back | receive and logging only (docs/EMERGENCY_MODE.md); ICS-213 entry not yet |
+| POCSAG | 20 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open (docs/POCSAG.md) |
+| AIS | 21 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open; needs a wider DSP channel and a library fix to hear real ships (docs/AIS.md) |
+| RPT DIR | 22 | bottom right | DIGITAL; a search under way stopped | receive only (docs/RPTDIR.md): your own REPEATER.CSV; a touch tunes to the output, shift and tone shown, not set (no duplex or CTCSS yet) |
+| VOICE MEM | 23 | bottom right | DIGITAL; a recording stopped unsaved, a clip playing stopped | receive audio only, played to the speaker (docs/VMEM.md); SEND locked (no ARM transmit audio yet); no microphone recording |
+| DR | 24 | bottom right | DIGITAL; a call or reflector being typed first | sets MENU > CS's route; the PTT keys as before (through tx_guard); a repeater with an input offset is refused (no duplex transmit yet, docs/DR.md) |
+| KEYER | 25 | bottom right | DIGITAL; a call or number being typed first | SEND TX-locked: no CW keying path yet (docs/KEYER.md); memories edited in KEYER.TXT |
 
 ## Keys on the radio's screen
 
@@ -206,7 +240,8 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | SCAN, MPAD | open the SCAN and MPAD pages |
 | RIT, MULTI push, AF push, MIC UP/DN | RIT, the MULTI popup, RF/SQL, a tuning step |
 | SPEECH | instant replay (docs/REPLAY.md): let go within 1 s, plays the last seconds heard, or stops them; held 1 s, saves them to the card as a RECORD recording. A note says what came of it (OFF, nothing heard, transmitting, a digital voice mode) |
-| CALL, TWIN PBT push, MIC V/M, MIC 4th key | "not yet" note |
+| CALL | "not yet" note; with SET > Function > Emergency Key set, its quick presses open EMERGENCY's confirm screen (docs/EMERGENCY_MODE.md) |
+| TWIN PBT push, MIC V/M, MIC 4th key | "not yet" note |
 | AUTO TUNE, XFC, VOX | transmit features: refused, locked |
 
 ## Bluetooth Set's loose ends (2026-12-16)

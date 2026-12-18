@@ -19,7 +19,9 @@
  * UTC with SET > Time Set's UTC offset. The switch left of the keys
  * (green, its knob right: on) is kept in SETTINGS.BIN; HOT and COLD
  * restart the receiver; NMEA sends every sentence to the log; the last
- * key goes back. */
+ * key goes back. The Track row under the figures is the GPS Logger
+ * (track_card.h, docs/TRACK.md): its file and points, or why it waits; a
+ * touch turns it on or off, as SET > Function > GPS Logger. */
 #ifndef GPS_UI_H
 #define GPS_UI_H
 

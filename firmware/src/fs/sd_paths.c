@@ -25,12 +25,15 @@ static const struct {
     [SDP_NAVTEX]  = { SDP_D_NAVTEX,  NAVTEX_DIR, TOP },
     [SDP_BBS]     = { SDP_D_BBS,     BBS_DIR,    TOP },
     [SDP_ACARS]   = { SDP_D_ACARS,   ACARS_DIR,  TOP },
+    [SDP_POCSAG]  = { SDP_D_POCSAG, POCSAG_DIR, TOP },
+    [SDP_AIS]     = { SDP_D_AIS,     AIS_DIR,    TOP },
     [SDP_CONFIG]  = { SDP_D_CONFIG,  "",         TOP },
     [SDP_LOGS]    = { SDP_D_LOGS,    "",         TOP },
     [SDP_DMM]     = { SDP_D_DMM,     DMM_DIR,    SDP_LOGS },
     [SDP_POTA]    = { SDP_D_POTA,    POTA_DIR,   SDP_LOGS },
     [SDP_FOX]     = { SDP_D_FOX,     FOX_DIR,    SDP_LOGS },
     [SDP_THEMES]  = { SDP_D_THEMES,  "",         TOP },
+    [SDP_TRACK]   = { SDP_D_TRACK,   TRACK_DIR,  SDP_LOGS },
 };
 
 static const struct {
@@ -48,7 +51,9 @@ static const struct {
     [SDF_DMM_CFG] = { DMM_FILE,      SDP_CONFIG, 1 },
     [SDF_SCANNER] = { SCAN_FILE,     SDP_CONFIG, 1 },
     [SDF_LAYOUT]  = { LAYOUT_FILE,   SDP_CONFIG, 1 },
+    [SDF_KEYER]   = { KEYER_FILE,    SDP_CONFIG, 0 },
     [SDF_SCANLOG] = { SCAN_LOG,      SDP_LOGS,   0 },
+    [SDF_REPEATER] = { REPEATER_FILE, SDP_CONFIG, 1 },
 };
 
 static uint32_t ready;                  /* bit k: kind k's new folder, after sdp_start */

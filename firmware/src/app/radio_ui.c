@@ -51,6 +51,7 @@
  * this file gives it the values it may show, by name ("bind": "freq"),
  * and the things a tap may do ("tap": "mode"). */
 #define LOG_TAG "ui"
+#include "dr_ui.h"
 #include "FreeRTOS.h"
 #include "band_popup.h"
 #include "call_log.h"
@@ -80,6 +81,7 @@
 #include "layout.h"
 #include "level_box.h"
 #include "meter.h"
+#include "emg_ui.h"
 #include "menu_ui.h"
 #include "mode_popup.h"
 #include "span_popup.h"
@@ -563,7 +565,7 @@ static void multi_settings(struct settings *s)
 {
     settings_get(s);
     if (!s->multi_saved) {
-        s->rf_power = 100, s->mic_gain = 50, s->comp = 5, s->monitor = 50;
+        s->rf_power = 100, s->mic_gain = 50, s->comp = 0, s->monitor = 50;    /* COMP off */
         s->key_wpm = 20, s->tpf = 0, s->cw_pitch = 600;
     }
 }
@@ -607,7 +609,7 @@ static void multi_values(void)
             break;
         case M_COMP:
             it->name = tr(STR_RADIO_COMP);
-            format(it->left, sizeof it->left, tr(STR_RADIO_OFF));
+            format(it->left, sizeof it->left, s.comp ? "" : tr(STR_RADIO_OFF));    /* 0: off */
             format(it->value, sizeof it->value, "%d", s.comp);
             it->level = s.comp * 10;
             break;
@@ -660,6 +662,7 @@ static void multi_adjust(int k, int steps)
     s.multi_saved = 1;
     settings_set(&s);
     radio_mic_gain = s.mic_gain;        /* to the DSP (radio.c, mic_word) */
+    radio_comp = s.comp;                /* and COMP with it */
     radio_tx_power = s.rf_power;        /* the drive (radio.c tx_drive_of, issue #14) */
     multi_values();
 }
@@ -2197,6 +2200,10 @@ int radio_ui_input(const struct input_event *e)
 
     if (!radio_ui_shown())
         return 0;
+    /* SET > Function > Emergency Key: its key's presses go to the quick
+     * press detector, on every page (emg_ui.h); OFF, the key as ever */
+    if (emg_ui_key(e))
+        return 1;
     /* EXIT stops a replay playing first, wherever it is pressed */
     if (e->type == INPUT_KEY && e->id == KEY_EXIT && e->value && replay_playing()) {
         replay_stop();
@@ -2527,10 +2534,10 @@ void radio_ui_update(void)
         static unsigned refusals;
 
         if (radio_tx_refusals != refusals) {
-            char t[48];
+            char t[96];                 /* DR's reasons, and Japanese, need more than 48 */
 
             refusals = radio_tx_refusals;
-            if (radio_tx_refused_band)
+            if (radio_tx_refused_band || dr_ui_is_tx_text((const char *)radio_tx_refused))
                 lv_snprintf(t, sizeof t, "%s", (const char *)radio_tx_refused);
             else
                 lv_snprintf(t, sizeof t, tr(STR_RADIO_NO_SET_DV_MY), (const char *)radio_tx_refused);

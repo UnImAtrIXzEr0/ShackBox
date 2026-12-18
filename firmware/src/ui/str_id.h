@@ -91,6 +91,14 @@ enum str_id {
     STR_MENU_FOX,
     STR_MENU_ACARS,
     STR_MENU_CONTEST,
+    STR_MENU_EMERGENCY,
+    STR_MENU_POCSAG,
+    STR_MENU_AIS,
+    STR_MENU_DPMR,
+    STR_DVM_DPMR,
+    STR_DVM_DPMR_WHAT,
+    STR_MENU_RPTDIR,
+    STR_MENU_VMEM,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -137,6 +145,15 @@ enum str_id {
     STR_MENU_CI_V_USB,
     STR_MENU_CI_V_ADDRESS,
     STR_MENU_USB_AUDIO,
+    STR_MENU_EMERGENCY_KEY,
+    STR_MENU_EMERGENCY_CALL_X,
+    STR_MENU_GPS_LOGGER,
+    STR_MENU_GPS_LOG_INTERVAL,
+    STR_MENU_GPS_LOG_FORMAT,
+    STR_MENU_GPS_LOG_AUTO,
+    STR_MENU_GPS_LOG_EVERY,
+    STR_MENU_WEB_PTT,
+    STR_MENU_WEB_PTT_NOTE,
     STR_MENU_SOFT,
     STR_MENU_SHARP,
     STR_MENU_FPGA,
@@ -256,9 +273,19 @@ enum str_id {
     STR_NAV_DIGI_FOX,
     STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP,
     STR_NAV_DIGI_ACARS,
+    STR_NAV_DIGI_AIS,
     STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES,
     STR_NAV_DIGI_CONTEST,
     STR_NAV_DIGI_CONTEST_FIELD_DAY_LOG,
+    STR_NAV_DIGI_EMERGENCY,
+    STR_NAV_DIGI_EMERGENCY_GO_KIT,
+    STR_NAV_DIGI_POCSAG,
+    STR_NAV_DIGI_POCSAG_PAGER_MESSAGES,
+    STR_NAV_DIGI_AIS_SHIPS,
+    STR_NAV_DIGI_RPTDIR,
+    STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST,
+    STR_NAV_DIGI_VMEM,
+    STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -560,6 +587,16 @@ enum str_id {
     STR_GPS_2D_FIX,
     STR_GPS_3D_FIX,
     STR_GPS_M,
+    STR_GPS_TRACK,
+    STR_GPS_TRACK_OFF,
+    STR_GPS_TRACK_NO_ROOM,
+    STR_GPS_TRACK_NO_CARD,
+    STR_GPS_TRACK_GPS_OFF,
+    STR_GPS_TRACK_NO_FIX,
+    STR_GPS_TRACK_LOGGING,
+    STR_GPS_TRACK_CARD_ERROR,
+    STR_GPS_TRACK_ON_NOTE,
+    STR_GPS_TRACK_OFF_NOTE,
     STR_REF_REF_RUNNING_ALREADY,
     STR_REF_REF_NOTHING_RUNNING,
     STR_REF_RUNNING_SAVED_WHEN_DONE,
@@ -1006,6 +1043,8 @@ enum str_id {
     STR_RTTY_REV,
     STR_RTTY_UOS,
     STR_RTTY_CLEAR,
+    STR_RTTY_TX,
+    STR_RTTY_TX_LINE,
     STR_RTTY_ON,
     STR_RTTY_OFF,
     STR_RTTY_BD_MARK_HZ_SPACE,
@@ -1042,6 +1081,13 @@ enum str_id {
     STR_APRS_APRS_IS_FM_ON,
     STR_APRS_STATIONS_FRAMES_NO_GPS,
     STR_APRS_STATIONS_FRAMES,
+    STR_APRS_QSY,
+    STR_APRS_QSY_CANNOT,
+    STR_APRS_QSY_DONE,
+    STR_APRS_NOTE_MSG,
+    STR_APRS_NOTE_NEAR,
+    STR_APRS_NOTE_FREQ,
+    STR_APRS_NOTE_QSY,
     STR_WSPR_WSPR_CAN_T_TUNE,
     STR_WSPR_WSPR_MHZ_USB,
     STR_WSPR_WSPR,
@@ -1542,6 +1588,242 @@ enum str_id {
     STR_CONTEST_EXPORT_FAILED,
     STR_CONTEST_EXPORTED,
     STR_CONTEST_WAITING,
+    STR_EMG_E_NO_HEADER,
+    STR_EMG_E_BAD_HEADER,
+    STR_EMG_E_LINE_TOO_LONG,
+    STR_EMG_E_FIELD_COUNT,
+    STR_EMG_E_QUOTE,
+    STR_EMG_E_NOT_PRINTABLE,
+    STR_EMG_E_BAD_NAME,
+    STR_EMG_E_DUPLICATE_NAME,
+    STR_EMG_E_BAD_FREQUENCY,
+    STR_EMG_E_BAD_MODE,
+    STR_EMG_E_BAD_TONE,
+    STR_EMG_E_TONE_NOT_ALLOWED,
+    STR_EMG_E_BAD_OFFSET,
+    STR_EMG_E_OFFSET_NOT_ALLOWED,
+    STR_EMG_E_BAD_SCHEDULE,
+    STR_EMG_E_TOO_MANY_NETS,
+    STR_EMG_E_TOO_BIG,
+    STR_EMG_E_NO_FILE,
+    STR_EMG_E_NO_CARD,
+    STR_EMG_E_CARD,
+    STR_EMG_E_OTHER,
+    STR_EMG_ERR_LINE_FIELD,
+    STR_EMG_ERR_LINE,
+    STR_EMG_ERR_FILE,
+    STR_EMG_BATT_NO_TABLE,
+    STR_EMG_BATT_CHARGING,
+    STR_EMG_BATT_AT_LEAST,
+    STR_EMG_BATT_ABOUT,
+    STR_EMG_BATT_LEARNING,
+    STR_EMG_KIND_CHECK_IN,
+    STR_EMG_KIND_CHECK_OUT,
+    STR_EMG_KIND_ROUTINE,
+    STR_EMG_KIND_WELFARE,
+    STR_EMG_KIND_PRIORITY,
+    STR_EMG_KIND_EMERGENCY,
+    STR_EMG_KIND_NOTE,
+    STR_EMG_ASK_TITLE,
+    STR_EMG_ASK_BODY,
+    STR_EMG_ASK_SECS,
+    STR_EMG_CANCEL,
+    STR_EMG_CONFIRM,
+    STR_EMG_CANNOT_TUNE,
+    STR_EMG_NO_TIME,
+    STR_EMG_BAD_CALL,
+    STR_EMG_NOT_LOGGED,
+    STR_EMG_NOT_ON_CARD,
+    STR_EMG_ENTRY_CALL,
+    STR_EMG_ENTRY_NOTE,
+    STR_EMG_NOTE,
+    STR_EMG_TUNE,
+    STR_EMG_LOG,
+    STR_EMG_KIND,
+    STR_EMG_NO_NETS,
+    STR_EMG_SCHEDULE,
+    STR_EMG_BATT_LINE,
+    STR_EMG_BATT_NONE,
+    STR_EMG_NO_CLOCK,
+    STR_EMG_CLOCK_HELD,
+    STR_EMG_CLOCK_GPS,
+    STR_EMG_STATUS,
+    STR_EMG_LOG_LINE,
+    STR_EMG_CARD_TROUBLE,
+    STR_POCSAG_CANNOT_TUNE,
+    STR_POCSAG_LIST,
+    STR_POCSAG_READ,
+    STR_POCSAG_CHAN,
+    STR_POCSAG_BAUD,
+    STR_POCSAG_RIC,
+    STR_POCSAG_SAVE,
+    STR_POCSAG_ON,
+    STR_POCSAG_OFF,
+    STR_POCSAG_ALL,
+    STR_POCSAG_RIC_TITLE,
+    STR_POCSAG_BAD_RIC,
+    STR_POCSAG_HEADS,
+    STR_POCSAG_LEGAL,
+    STR_POCSAG_NONE_YET,
+    STR_POCSAG_READ_HEAD,
+    STR_POCSAG_READ_SUB,
+    STR_POCSAG_CLEAN,
+    STR_POCSAG_FIXED,
+    STR_POCSAG_NOT_FIXED,
+    STR_POCSAG_TONE_ONLY,
+    STR_POCSAG_NOT_PATH,
+    STR_POCSAG_STARTING,
+    STR_POCSAG_REFUSED,
+    STR_POCSAG_NO_SAMPLES,
+    STR_POCSAG_COUNTS,
+    STR_POCSAG_CARD_ERROR,
+    STR_POCSAG_INFO,
+    STR_AIS_CANNOT_TUNE,
+    STR_AIS_LIST,
+    STR_AIS_RADAR,
+    STR_AIS_CHAN,
+    STR_AIS_IN,
+    STR_AIS_OUT,
+    STR_AIS_SAVE,
+    STR_AIS_ON,
+    STR_AIS_OFF,
+    STR_AIS_H_MMSI,
+    STR_AIS_H_NAME,
+    STR_AIS_H_POS,
+    STR_AIS_H_COURSE,
+    STR_AIS_H_AGE,
+    STR_AIS_NOTE,
+    STR_AIS_NO_FIX,
+    STR_AIS_NONE_YET,
+    STR_AIS_STATUSES,
+    STR_AIS_FAR,
+    STR_AIS_READ_BODY,
+    STR_AIS_NOT_PATH,
+    STR_AIS_STARTING,
+    STR_AIS_REFUSED,
+    STR_AIS_NO_SAMPLES,
+    STR_AIS_COUNTS,
+    STR_AIS_CARD_ERROR,
+    STR_AIS_INFO,
+    STR_DPMR_CANNOT_TUNE,
+    STR_DPMR_CHAN,
+    STR_DPMR_VOICE,
+    STR_DPMR_POLARITY,
+    STR_DPMR_CLEAR,
+    STR_DPMR_FOUND,
+    STR_DPMR_ON,
+    STR_DPMR_OFF,
+    STR_DPMR_INVERTED,
+    STR_DPMR_NORMAL,
+    STR_DPMR_NOTE,
+    STR_DPMR_NOT_PATH,
+    STR_DPMR_NO_SAMPLES,
+    STR_DPMR_COUNTS,
+    STR_DPMR_INFO,
+    STR_DPMR_NO_CALL,
+    STR_DPMR_NOW,
+    STR_DPMR_EMERGENCY,
+    STR_DPMR_NONE_YET,
+    STR_RPTDIR_HEADS,
+    STR_RPTDIR_RANGE,
+    STR_RPTDIR_BAND,
+    STR_RPTDIR_AHEAD,
+    STR_RPTDIR_RELOAD,
+    STR_RPTDIR_SAVE,
+    STR_RPTDIR_ANY,
+    STR_RPTDIR_ALL,
+    STR_RPTDIR_ON,
+    STR_RPTDIR_OFF,
+    STR_RPTDIR_FROM_GPS,
+    STR_RPTDIR_FROM_GRID,
+    STR_RPTDIR_NO_POSITION,
+    STR_RPTDIR_READING,
+    STR_RPTDIR_NO_FILE,
+    STR_RPTDIR_EMPTY,
+    STR_RPTDIR_TOO_BIG,
+    STR_RPTDIR_NO_CARD,
+    STR_RPTDIR_CARD_ERROR,
+    STR_RPTDIR_NONE,
+    STR_RPTDIR_FOUND,
+    STR_RPTDIR_PICK_FIRST,
+    STR_RPTDIR_SAVED,
+    STR_RPTDIR_MEMORY_FULL,
+    STR_RPTDIR_CANNOT_TUNE,
+    STR_RPTDIR_LISTENING,
+    STR_RPTDIR_NOTE,
+    STR_VMEM_REC,
+    STR_VMEM_PLAY,
+    STR_VMEM_STOP,
+    STR_VMEM_DELETE,
+    STR_VMEM_SEND,
+    STR_VMEM_EMPTY,
+    STR_VMEM_DELETE_AGAIN,
+    STR_VMEM_SEND_LOCKED,
+    STR_VMEM_RECORDING,
+    STR_VMEM_PLAYING,
+    STR_VMEM_CARD_BUSY,
+    STR_VMEM_IDLE,
+    STR_DR_CQ,
+    STR_DR_GW_CQ,
+    STR_DR_CALL,
+    STR_DR_LINK,
+    STR_DR_UNLINK,
+    STR_DR_ECHO,
+    STR_DR_INFO,
+    STR_DR_USE,
+    STR_DR_TO,
+    STR_DR_FROM_DIRECT,
+    STR_DR_FROM_RPT,
+    STR_DR_FROM_NOW,
+    STR_DR_DIRECT_ROW,
+    STR_DR_NOT_A_ROUTE,
+    STR_DR_CANNOT_TUNE,
+    STR_DR_NEEDS_REPEATER,
+    STR_DR_TO_SET,
+    STR_DR_PICK_FAR,
+    STR_DR_TYPE_CALL,
+    STR_DR_TYPE_REFLECTOR,
+    STR_DR_NOT_A_REFLECTOR,
+    STR_DR_TX_NOT_CHOSEN,
+    STR_DR_TX_DUPLEX,
+    STR_DR_TX_OFF_FREQ,
+    STR_DR_TX_NO_HEADER,
+    STR_DR_TX_OFF,
+    STR_DR_TX_PTT,
+    STR_DR_NO_HEAP,
+    STR_DR_READ,
+    STR_DR_NONE_DV,
+    STR_DR_NO_FILE,
+    STR_DR_READING,
+    STR_DR_NOT_READ,
+    STR_DR_HEARD,
+    STR_DR_HEARD_NONE,
+    STR_MENU_DR,
+    STR_NAV_DIGI_DR,
+    STR_NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES,
+    STR_KMEM_EMPTY_FIELD,
+    STR_KMEM_NOT_SENDABLE,
+    STR_KMEM_BAD_MEMORY,
+    STR_KMEM_CUT_NONE,
+    STR_KMEM_CUT_ALL,
+    STR_KMEM_CALL,
+    STR_KMEM_TYPE_CALL,
+    STR_KMEM_TYPE_NR,
+    STR_KMEM_TX_OFF,
+    STR_KMEM_LOCKED,
+    STR_KMEM_SENDING,
+    STR_KMEM_SEND,
+    STR_KMEM_LOAD,
+    STR_KMEM_SAVE,
+    STR_KMEM_NO_HEAP,
+    STR_KMEM_READ,
+    STR_KMEM_SAVED,
+    STR_KMEM_NO_FILE,
+    STR_KMEM_BUSY,
+    STR_KMEM_CARD,
+    STR_MENU_KEYER,
+    STR_NAV_DIGI_KEYER,
+    STR_NAV_DIGI_KEYER_CW_MEMORIES,
     STR_N
 };
 
@@ -1632,6 +1914,14 @@ enum str_id {
 #define STR_MENU_FOX_EN "FOX"
 #define STR_MENU_ACARS_EN "ACARS"
 #define STR_MENU_CONTEST_EN "CONTEST"
+#define STR_MENU_EMERGENCY_EN "EMERGENCY"
+#define STR_MENU_POCSAG_EN "POCSAG"
+#define STR_MENU_AIS_EN "AIS"
+#define STR_MENU_DPMR_EN "dPMR"
+#define STR_DVM_DPMR_EN "dPMR"
+#define STR_DVM_DPMR_WHAT_EN "receive only: IDs; voice untested"
+#define STR_MENU_RPTDIR_EN "RPT DIR"
+#define STR_MENU_VMEM_EN "VOICE MEM"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -1678,6 +1968,15 @@ enum str_id {
 #define STR_MENU_CI_V_USB_EN "CI-V USB"
 #define STR_MENU_CI_V_ADDRESS_EN "CI-V Address"
 #define STR_MENU_USB_AUDIO_EN "USB Audio"
+#define STR_MENU_EMERGENCY_KEY_EN "Emergency Key"
+#define STR_MENU_EMERGENCY_CALL_X_EN "CALL x%d"
+#define STR_MENU_GPS_LOGGER_EN "GPS Logger"
+#define STR_MENU_GPS_LOG_INTERVAL_EN "GPS Log Interval"
+#define STR_MENU_GPS_LOG_FORMAT_EN "GPS Log Format"
+#define STR_MENU_GPS_LOG_AUTO_EN "Auto"
+#define STR_MENU_GPS_LOG_EVERY_EN "%d s"
+#define STR_MENU_WEB_PTT_EN "Web PTT"
+#define STR_MENU_WEB_PTT_NOTE_EN "Web PTT ON: the web page's PTT works only with Transmit ON and the console password set (WIFI.TXT), and keys the radio's own microphone"
 #define STR_MENU_SOFT_EN "SOFT"
 #define STR_MENU_SHARP_EN "SHARP"
 #define STR_MENU_FPGA_EN "FPGA"
@@ -1797,9 +2096,19 @@ enum str_id {
 #define STR_NAV_DIGI_FOX_EN "FOX"
 #define STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP_EN "fox hunt: strength map; RX only"
 #define STR_NAV_DIGI_ACARS_EN "ACARS"
+#define STR_NAV_DIGI_AIS_EN "AIS"
 #define STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES_EN "airband aircraft messages; RX only"
 #define STR_NAV_DIGI_CONTEST_EN "CONTEST"
 #define STR_NAV_DIGI_CONTEST_FIELD_DAY_LOG_EN "Field Day and contest log; no TX"
+#define STR_NAV_DIGI_EMERGENCY_EN "EMERGENCY"
+#define STR_NAV_DIGI_EMERGENCY_GO_KIT_EN "ARES go-kit: nets, log; RX only"
+#define STR_NAV_DIGI_POCSAG_EN "POCSAG"
+#define STR_NAV_DIGI_POCSAG_PAGER_MESSAGES_EN "pager messages (DAPNET); RX only"
+#define STR_NAV_DIGI_AIS_SHIPS_EN "ships' positions (161.975/162.025); RX only"
+#define STR_NAV_DIGI_RPTDIR_EN "RPT DIR"
+#define STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST_EN "nearby repeaters from your list; RX only"
+#define STR_NAV_DIGI_VMEM_EN "VOICE MEM"
+#define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive audio clips on the card"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -2101,6 +2410,16 @@ enum str_id {
 #define STR_GPS_2D_FIX_EN "2D FIX"
 #define STR_GPS_3D_FIX_EN "3D FIX"
 #define STR_GPS_M_EN "%ld m"
+#define STR_GPS_TRACK_EN "Track"
+#define STR_GPS_TRACK_OFF_EN "OFF  (touch: ON)"
+#define STR_GPS_TRACK_NO_ROOM_EN "no room: OFF, then ON again"
+#define STR_GPS_TRACK_NO_CARD_EN "ON, no SD card"
+#define STR_GPS_TRACK_GPS_OFF_EN "ON, the GPS is off"
+#define STR_GPS_TRACK_NO_FIX_EN "ON, waiting for a fix"
+#define STR_GPS_TRACK_LOGGING_EN "%s  %lu points"
+#define STR_GPS_TRACK_CARD_ERROR_EN "%s  %lu points, card error"
+#define STR_GPS_TRACK_ON_NOTE_EN "GPS Logger ON"
+#define STR_GPS_TRACK_OFF_NOTE_EN "GPS Logger OFF: the file closed"
 #define STR_REF_REF_RUNNING_ALREADY_EN "REF: running already"
 #define STR_REF_REF_NOTHING_RUNNING_EN "REF: nothing running"
 #define STR_REF_RUNNING_SAVED_WHEN_DONE_EN "Running: saved when done"
@@ -2547,6 +2866,8 @@ enum str_id {
 #define STR_RTTY_REV_EN "REV"
 #define STR_RTTY_UOS_EN "UOS"
 #define STR_RTTY_CLEAR_EN "CLEAR"
+#define STR_RTTY_TX_EN "TX"
+#define STR_RTTY_TX_LINE_EN "RTTY TX: the line to send (OK sends, 63 at most)"
 #define STR_RTTY_ON_EN "ON"
 #define STR_RTTY_OFF_EN "OFF"
 #define STR_RTTY_BD_MARK_HZ_SPACE_EN "%s Bd    mark %d Hz    space %d Hz    %s"
@@ -2583,6 +2904,13 @@ enum str_id {
 #define STR_APRS_APRS_IS_FM_ON_EN "APRS is FM on 144.390: press TUNE"
 #define STR_APRS_STATIONS_FRAMES_NO_GPS_EN "%d stations, %lu frames; no GPS fix: no distances%s"
 #define STR_APRS_STATIONS_FRAMES_EN "%d stations, %lu frames%s"
+#define STR_APRS_QSY_EN "QSY"
+#define STR_APRS_QSY_CANNOT_EN "The radio cannot listen on %s"
+#define STR_APRS_QSY_DONE_EN "Listening on %s (receive only; any shift or tone is yours to set)"
+#define STR_APRS_NOTE_MSG_EN "Message from %s: %s"
+#define STR_APRS_NOTE_NEAR_EN "%s is near: %u.%u km"
+#define STR_APRS_NOTE_FREQ_EN "%s gives %s: touch QSY to listen"
+#define STR_APRS_NOTE_QSY_EN "%s asks for a QSY to %s: touch QSY to listen"
 #define STR_WSPR_WSPR_CAN_T_TUNE_EN "WSPR: can't tune there"
 #define STR_WSPR_WSPR_MHZ_USB_EN "WSPR: %lu.%04lu MHz USB"
 #define STR_WSPR_WSPR_EN "WSPR"
@@ -3083,6 +3411,242 @@ enum str_id {
 #define STR_CONTEST_EXPORT_FAILED_EN "Not written: %s"
 #define STR_CONTEST_EXPORTED_EN "Written to %s: %s, %s"
 #define STR_CONTEST_WAITING_EN "%d waiting for the card (card error)"
+#define STR_EMG_E_NO_HEADER_EN "no header line"
+#define STR_EMG_E_BAD_HEADER_EN "the header is not name,freq_hz,mode,tone,offset_hz,schedule"
+#define STR_EMG_E_LINE_TOO_LONG_EN "line too long (160 at most)"
+#define STR_EMG_E_FIELD_COUNT_EN "not 6 fields"
+#define STR_EMG_E_QUOTE_EN "a double quote (no quoting)"
+#define STR_EMG_E_NOT_PRINTABLE_EN "a character that is not plain ASCII"
+#define STR_EMG_E_BAD_NAME_EN "bad name (1 to 16 characters)"
+#define STR_EMG_E_DUPLICATE_NAME_EN "the name is there already"
+#define STR_EMG_E_BAD_FREQUENCY_EN "bad frequency (whole Hz)"
+#define STR_EMG_E_BAD_MODE_EN "bad mode"
+#define STR_EMG_E_BAD_TONE_EN "bad tone (60.0 to 260.0)"
+#define STR_EMG_E_TONE_NOT_ALLOWED_EN "a tone only with FM or NFM"
+#define STR_EMG_E_BAD_OFFSET_EN "bad offset (signed whole Hz)"
+#define STR_EMG_E_OFFSET_NOT_ALLOWED_EN "no offset with AM, SSB, CW or RTTY"
+#define STR_EMG_E_BAD_SCHEDULE_EN "schedule too long (32 at most)"
+#define STR_EMG_E_TOO_MANY_NETS_EN "more than 32 nets"
+#define STR_EMG_E_TOO_BIG_EN "too big (8 KB at most)"
+#define STR_EMG_E_NO_FILE_EN "not on the card"
+#define STR_EMG_E_NO_CARD_EN "no SD card"
+#define STR_EMG_E_CARD_EN "card error"
+#define STR_EMG_E_OTHER_EN "not read"
+#define STR_EMG_ERR_LINE_FIELD_EN "%s line %u, field %u: %s"
+#define STR_EMG_ERR_LINE_EN "%s line %u: %s"
+#define STR_EMG_ERR_FILE_EN "%s: %s"
+#define STR_EMG_BATT_NO_TABLE_EN "Time left: no %s on the card"
+#define STR_EMG_BATT_CHARGING_EN "Charging"
+#define STR_EMG_BATT_AT_LEAST_EN "At least %u h %02u min left"
+#define STR_EMG_BATT_ABOUT_EN "About %u h %02u min left"
+#define STR_EMG_BATT_LEARNING_EN "Time left: measuring (15 min)"
+#define STR_EMG_KIND_CHECK_IN_EN "CHECK-IN"
+#define STR_EMG_KIND_CHECK_OUT_EN "CHECK-OUT"
+#define STR_EMG_KIND_ROUTINE_EN "ROUTINE"
+#define STR_EMG_KIND_WELFARE_EN "WELFARE"
+#define STR_EMG_KIND_PRIORITY_EN "PRIORITY"
+#define STR_EMG_KIND_EMERGENCY_EN "EMERGENCY"
+#define STR_EMG_KIND_NOTE_EN "NOTE"
+#define STR_EMG_ASK_TITLE_EN "EMERGENCY MODE?"
+#define STR_EMG_ASK_BODY_EN "Loads your nets from %s, dims the screen and starts the net log. Receive only: nothing transmits. EXIT puts it all back."
+#define STR_EMG_ASK_SECS_EN "Cancels by itself in %d s"
+#define STR_EMG_CANCEL_EN "CANCEL"
+#define STR_EMG_CONFIRM_EN "CONFIRM"
+#define STR_EMG_CANNOT_TUNE_EN "The radio cannot\nreceive that net"
+#define STR_EMG_NO_TIME_EN "No time yet:\nthe GPS has given none"
+#define STR_EMG_BAD_CALL_EN "Not a call sign:\nletters and digits"
+#define STR_EMG_NOT_LOGGED_EN "Not logged"
+#define STR_EMG_NOT_ON_CARD_EN "Logged, but not\nqueued for the card"
+#define STR_EMG_ENTRY_CALL_EN "STATION CALL"
+#define STR_EMG_ENTRY_NOTE_EN "NOTE (or none)"
+#define STR_EMG_NOTE_EN "Receive only. MULTI picks a net, its push tunes. EXIT puts all back."
+#define STR_EMG_TUNE_EN "TUNE"
+#define STR_EMG_LOG_EN "LOG"
+#define STR_EMG_KIND_EN "KIND"
+#define STR_EMG_NO_NETS_EN "No nets in the list"
+#define STR_EMG_SCHEDULE_EN "Schedule: %s"
+#define STR_EMG_BATT_LINE_EN "Battery %d.%02d V, %d.%02d A out"
+#define STR_EMG_BATT_NONE_EN "Battery: no reading"
+#define STR_EMG_NO_CLOCK_EN "no time"
+#define STR_EMG_CLOCK_HELD_EN "held"
+#define STR_EMG_CLOCK_GPS_EN "GPS"
+#define STR_EMG_STATUS_EN "%d nets  %lu.%03lu MHz  %s"
+#define STR_EMG_LOG_LINE_EN "Logged %d (card %u), last %s%s"
+#define STR_EMG_CARD_TROUBLE_EN "  card error"
+#define STR_POCSAG_CANNOT_TUNE_EN "POCSAG: needs ShackBox's DSP\nprogram, and a frequency\nthe radio receives"
+#define STR_POCSAG_LIST_EN "LIST"
+#define STR_POCSAG_READ_EN "READ"
+#define STR_POCSAG_CHAN_EN "CHAN"
+#define STR_POCSAG_BAUD_EN "BAUD"
+#define STR_POCSAG_RIC_EN "RIC"
+#define STR_POCSAG_SAVE_EN "SAVE"
+#define STR_POCSAG_ON_EN "ON"
+#define STR_POCSAG_OFF_EN "OFF"
+#define STR_POCSAG_ALL_EN "ALL"
+#define STR_POCSAG_RIC_TITLE_EN "PAGER ADDRESS (RIC); empty: all"
+#define STR_POCSAG_BAD_RIC_EN "Not a pager address:\n1 to 2097151, or empty"
+#define STR_POCSAG_HEADS_EN "UTC               RIC F BAUD TEXT"
+#define STR_POCSAG_LEGAL_EN "Receive only (transmit refused here). Listening to paging is not allowed everywhere, commercial paging above all: your responsibility."
+#define STR_POCSAG_NONE_YET_EN "No pages yet"
+#define STR_POCSAG_READ_HEAD_EN "RIC %lu  function %d  %s  %u bit/s"
+#define STR_POCSAG_READ_SUB_EN "%s UTC  %lu.%04lu MHz  %s"
+#define STR_POCSAG_CLEAN_EN "no errors"
+#define STR_POCSAG_FIXED_EN "%u bits put right"
+#define STR_POCSAG_NOT_FIXED_EN "%u bad codewords: the text may be wrong"
+#define STR_POCSAG_TONE_ONLY_EN "(a tone-only page: no text)"
+#define STR_POCSAG_NOT_PATH_EN "The radio left the digital receive path: CHAN tunes it"
+#define STR_POCSAG_STARTING_EN "Starting the decoder..."
+#define STR_POCSAG_REFUSED_EN "The decoder refused the rate"
+#define STR_POCSAG_NO_SAMPLES_EN "No discriminator samples (ShackBox's DSP program?)"
+#define STR_POCSAG_COUNTS_EN "batches %lu  pages %lu  bad codewords %lu  CPU %d.%d%%"
+#define STR_POCSAG_CARD_ERROR_EN "  card error"
+#define STR_POCSAG_INFO_EN "%lu.%04lu MHz   %d kept   %lu other RIC   %u saved%s"
+#define STR_AIS_CANNOT_TUNE_EN "AIS: needs ShackBox's DSP\nprogram, and 162 MHz\nthe radio receives"
+#define STR_AIS_LIST_EN "LIST"
+#define STR_AIS_RADAR_EN "RADAR"
+#define STR_AIS_CHAN_EN "CHAN"
+#define STR_AIS_IN_EN "IN"
+#define STR_AIS_OUT_EN "OUT"
+#define STR_AIS_SAVE_EN "SAVE"
+#define STR_AIS_ON_EN "ON"
+#define STR_AIS_OFF_EN "OFF"
+#define STR_AIS_H_MMSI_EN "MMSI"
+#define STR_AIS_H_NAME_EN "NAME"
+#define STR_AIS_H_POS_EN "POSITION"
+#define STR_AIS_H_COURSE_EN "COG SOG"
+#define STR_AIS_H_AGE_EN "AGE"
+#define STR_AIS_NOTE_EN "Receive only. AIS needs a 25 kHz channel; the DSP gives 12.5 kHz for now: near ships at best. Not for navigation."
+#define STR_AIS_NO_FIX_EN "No GPS position"
+#define STR_AIS_NONE_YET_EN "No ships yet"
+#define STR_AIS_STATUSES_EN "under way (engine)|at anchor|not under command|restricted manoeuvrability|constrained by draught|moored|aground|fishing|under way (sailing)"
+#define STR_AIS_FAR_EN "%lu.%lu km, bearing %d"
+#define STR_AIS_READ_BODY_EN "Class %c  ship type %u  %s\nPosition %s  %s\nCourse, speed (kn) %s  heading %s\nHeard %s ago, %lu messages"
+#define STR_AIS_NOT_PATH_EN "The radio left the digital receive path: CHAN tunes it"
+#define STR_AIS_STARTING_EN "Starting the decoder..."
+#define STR_AIS_REFUSED_EN "The decoder refused the rate"
+#define STR_AIS_NO_SAMPLES_EN "No discriminator samples (ShackBox's DSP program?)"
+#define STR_AIS_COUNTS_EN "bursts %lu  short %lu  card lost %lu  CPU %d.%d%%"
+#define STR_AIS_CARD_ERROR_EN "  card error"
+#define STR_AIS_INFO_EN "%lu.%03lu MHz   ships %d   messages %lu   saved %lu%s"
+#define STR_DPMR_CANNOT_TUNE_EN "dPMR: needs ShackBox's DSP\nprogram, and a frequency\nthe radio receives"
+#define STR_DPMR_CHAN_EN "CH"
+#define STR_DPMR_VOICE_EN "VOICE"
+#define STR_DPMR_POLARITY_EN "POL"
+#define STR_DPMR_CLEAR_EN "CLEAR"
+#define STR_DPMR_FOUND_EN "found"
+#define STR_DPMR_ON_EN "ON"
+#define STR_DPMR_OFF_EN "OFF"
+#define STR_DPMR_INVERTED_EN "INV"
+#define STR_DPMR_NORMAL_EN "NORM"
+#define STR_DPMR_NOTE_EN "Receive only. dPMR voice through the AMBE+2 decoder is untested: never heard from a real dPMR radio."
+#define STR_DPMR_NOT_PATH_EN "The radio left the 6.25 kHz digital receive path: CH tunes it"
+#define STR_DPMR_NO_SAMPLES_EN "No discriminator samples (ShackBox's DSP program?)"
+#define STR_DPMR_COUNTS_EN "headers %lu  frames %lu  CCH bad %lu  fixed %lu  bad %lu  voice %lu"
+#define STR_DPMR_INFO_EN "%lu.%06lu MHz  dPMR  CC heard %s, this channel's %d"
+#define STR_DPMR_NO_CALL_EN "No call now"
+#define STR_DPMR_NOW_EN "%s  M %d  frames %u (CCH bad %u)%s"
+#define STR_DPMR_EMERGENCY_EN "  EMERGENCY"
+#define STR_DPMR_NONE_YET_EN "No calls yet"
+#define STR_RPTDIR_HEADS_EN "MHz     Shift  Tone  Mode Distance     Call, name"
+#define STR_RPTDIR_RANGE_EN "RANGE"
+#define STR_RPTDIR_BAND_EN "BAND"
+#define STR_RPTDIR_AHEAD_EN "AHEAD"
+#define STR_RPTDIR_RELOAD_EN "RELOAD"
+#define STR_RPTDIR_SAVE_EN "SAVE"
+#define STR_RPTDIR_ANY_EN "Any"
+#define STR_RPTDIR_ALL_EN "All"
+#define STR_RPTDIR_ON_EN "ON"
+#define STR_RPTDIR_OFF_EN "OFF"
+#define STR_RPTDIR_FROM_GPS_EN "Nearest to the GPS position"
+#define STR_RPTDIR_FROM_GRID_EN "Nearest to grid %s (no GPS fix)"
+#define STR_RPTDIR_NO_POSITION_EN "No position: no GPS fix and no grid in SET > My Station"
+#define STR_RPTDIR_READING_EN "Reading %s"
+#define STR_RPTDIR_NO_FILE_EN "No %s: put your own list there (docs/RPTDIR.md)"
+#define STR_RPTDIR_EMPTY_EN "%s is empty"
+#define STR_RPTDIR_TOO_BIG_EN "%s is too big to read"
+#define STR_RPTDIR_NO_CARD_EN "No card"
+#define STR_RPTDIR_CARD_ERROR_EN "%s could not be read"
+#define STR_RPTDIR_NONE_EN "None within the range and band (%d lines, %d not understood)"
+#define STR_RPTDIR_FOUND_EN "%d found (%d lines, %d not understood)"
+#define STR_RPTDIR_PICK_FIRST_EN "Pick a repeater first"
+#define STR_RPTDIR_SAVED_EN "Saved to MEMORY channel %d (no shift or tone)"
+#define STR_RPTDIR_MEMORY_FULL_EN "MEMORY is full"
+#define STR_RPTDIR_CANNOT_TUNE_EN "The radio cannot receive %s MHz"
+#define STR_RPTDIR_LISTENING_EN "Listening on %s %s; shift %s, tone %s are not set (receive only)"
+#define STR_RPTDIR_NOTE_EN "Receive only. Your own list: no repeater directory ships with ShackBox."
+#define STR_VMEM_REC_EN "REC"
+#define STR_VMEM_PLAY_EN "PLAY"
+#define STR_VMEM_STOP_EN "STOP"
+#define STR_VMEM_DELETE_EN "DELETE"
+#define STR_VMEM_SEND_EN "SEND"
+#define STR_VMEM_EMPTY_EN "(empty)"
+#define STR_VMEM_DELETE_AGAIN_EN "Touch DELETE again to delete it"
+#define STR_VMEM_SEND_LOCKED_EN "SEND is locked: the transmit audio from the radio's own sound is not enabled yet"
+#define STR_VMEM_RECORDING_EN "Recording %d: %s (%d s at most)"
+#define STR_VMEM_PLAYING_EN "Playing %d: %s of %s"
+#define STR_VMEM_CARD_BUSY_EN "The card..."
+#define STR_VMEM_IDLE_EN "Pick a memory: REC records what you hear"
+#define STR_DR_CQ_EN "CQ"
+#define STR_DR_GW_CQ_EN "GW CQ"
+#define STR_DR_CALL_EN "CALL"
+#define STR_DR_LINK_EN "LINK"
+#define STR_DR_UNLINK_EN "UNLINK"
+#define STR_DR_ECHO_EN "ECHO"
+#define STR_DR_INFO_EN "INFO"
+#define STR_DR_USE_EN "USE"
+#define STR_DR_TO_EN "TO"
+#define STR_DR_FROM_DIRECT_EN "FROM: DIRECT (simplex)"
+#define STR_DR_FROM_RPT_EN "FROM: %s  %s MHz"
+#define STR_DR_FROM_NOW_EN "FROM  %s"
+#define STR_DR_DIRECT_ROW_EN "DIRECT (simplex)"
+#define STR_DR_NOT_A_ROUTE_EN "Not a route the D-STAR rules allow"
+#define STR_DR_CANNOT_TUNE_EN "Cannot receive %s here"
+#define STR_DR_NEEDS_REPEATER_EN "This TO needs a repeater FROM: pick one, USE"
+#define STR_DR_TO_SET_EN "TO set (MENU > CS shows it)"
+#define STR_DR_PICK_FAR_EN "GW CQ: pick the far repeater in the list first"
+#define STR_DR_TYPE_CALL_EN "CALL SIGN (TO)"
+#define STR_DR_TYPE_REFLECTOR_EN "REFLECTOR + MODULE (REF001C)"
+#define STR_DR_NOT_A_REFLECTOR_EN "Not a reflector: 3-6 letters/digits, then the module"
+#define STR_DR_TX_NOT_CHOSEN_EN "TX: repeater route not chosen on DR (offset unknown)"
+#define STR_DR_TX_DUPLEX_EN "TX: repeater input offset: duplex transmit not built yet"
+#define STR_DR_TX_OFF_FREQ_EN "TX: not on the chosen repeater's frequency"
+#define STR_DR_TX_NO_HEADER_EN "TX: no D-STAR header for this route (check MY call, R1, UR)"
+#define STR_DR_TX_OFF_EN "TX: Transmit OFF (SET > Function > Transmit)"
+#define STR_DR_TX_PTT_EN "TX: the PTT sends this route (Transmit ON, power cap)"
+#define STR_DR_NO_HEAP_EN "No heap for the list: close other pages"
+#define STR_DR_READ_EN "RPT.CSV: %d DV repeaters, %d lines skipped"
+#define STR_DR_NONE_DV_EN "RPT.CSV: no DV repeater (%d), %d lines skipped"
+#define STR_DR_NO_FILE_EN "No RPT.CSV on the card"
+#define STR_DR_READING_EN "Reading RPT.CSV..."
+#define STR_DR_NOT_READ_EN "RPT.CSV not read (card, size or memory)"
+#define STR_DR_HEARD_EN "RX  %s  via %s"
+#define STR_DR_HEARD_NONE_EN "RX  no D-STAR call heard yet"
+#define STR_MENU_DR_EN "DR"
+#define STR_NAV_DIGI_DR_EN "DR"
+#define STR_NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES_EN "D-STAR DR: FROM/TO repeater routes"
+#define STR_KMEM_EMPTY_FIELD_EN "a field it needs is empty (CALL, or SET > My Station)"
+#define STR_KMEM_NOT_SENDABLE_EN "a character CW cannot send"
+#define STR_KMEM_BAD_MEMORY_EN "not a memory the keyer can make"
+#define STR_KMEM_CUT_NONE_EN "CUT off"
+#define STR_KMEM_CUT_ALL_EN "CUT all"
+#define STR_KMEM_CALL_EN "CALL"
+#define STR_KMEM_TYPE_CALL_EN "THEIR CALL"
+#define STR_KMEM_TYPE_NR_EN "SERIAL NUMBER"
+#define STR_KMEM_TX_OFF_EN "TX: Transmit OFF (SET > Function > Transmit)"
+#define STR_KMEM_LOCKED_EN "TX refused: a message still going out, or KEY SPEED outside 5..40 WPM"
+#define STR_KMEM_SENDING_EN "M%d: sending at %d WPM"
+#define STR_KMEM_SEND_EN "SEND"
+#define STR_KMEM_LOAD_EN "LOAD"
+#define STR_KMEM_SAVE_EN "SAVE"
+#define STR_KMEM_NO_HEAP_EN "No heap for KEYER.TXT: close other pages"
+#define STR_KMEM_READ_EN "KEYER.TXT: %d memories read, %d lines skipped"
+#define STR_KMEM_SAVED_EN "KEYER.TXT saved"
+#define STR_KMEM_NO_FILE_EN "No KEYER.TXT: the defaults (SAVE writes them out)"
+#define STR_KMEM_BUSY_EN "KEYER.TXT: waiting for the card..."
+#define STR_KMEM_CARD_EN "KEYER.TXT: card error, or too big"
+#define STR_MENU_KEYER_EN "KEYER"
+#define STR_NAV_DIGI_KEYER_EN "KEYER"
+#define STR_NAV_DIGI_KEYER_CW_MEMORIES_EN "CW keyer memories M1-M8, contest fields"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -3173,6 +3737,14 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_FOX",
     "MENU_ACARS",
     "MENU_CONTEST",
+    "MENU_EMERGENCY",
+    "MENU_POCSAG",
+    "MENU_AIS",
+    "MENU_DPMR",
+    "DVM_DPMR",
+    "DVM_DPMR_WHAT",
+    "MENU_RPTDIR",
+    "MENU_VMEM",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -3219,6 +3791,15 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_CI_V_USB",
     "MENU_CI_V_ADDRESS",
     "MENU_USB_AUDIO",
+    "MENU_EMERGENCY_KEY",
+    "MENU_EMERGENCY_CALL_X",
+    "MENU_GPS_LOGGER",
+    "MENU_GPS_LOG_INTERVAL",
+    "MENU_GPS_LOG_FORMAT",
+    "MENU_GPS_LOG_AUTO",
+    "MENU_GPS_LOG_EVERY",
+    "MENU_WEB_PTT",
+    "MENU_WEB_PTT_NOTE",
     "MENU_SOFT",
     "MENU_SHARP",
     "MENU_FPGA",
@@ -3338,9 +3919,19 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_FOX",
     "NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP",
     "NAV_DIGI_ACARS",
+    "NAV_DIGI_AIS",
     "NAV_DIGI_ACARS_AIRBAND_MESSAGES",
     "NAV_DIGI_CONTEST",
     "NAV_DIGI_CONTEST_FIELD_DAY_LOG",
+    "NAV_DIGI_EMERGENCY",
+    "NAV_DIGI_EMERGENCY_GO_KIT",
+    "NAV_DIGI_POCSAG",
+    "NAV_DIGI_POCSAG_PAGER_MESSAGES",
+    "NAV_DIGI_AIS_SHIPS",
+    "NAV_DIGI_RPTDIR",
+    "NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST",
+    "NAV_DIGI_VMEM",
+    "NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -3642,6 +4233,16 @@ static const char *const lang_key_names[STR_N] = {
     "GPS_2D_FIX",
     "GPS_3D_FIX",
     "GPS_M",
+    "GPS_TRACK",
+    "GPS_TRACK_OFF",
+    "GPS_TRACK_NO_ROOM",
+    "GPS_TRACK_NO_CARD",
+    "GPS_TRACK_GPS_OFF",
+    "GPS_TRACK_NO_FIX",
+    "GPS_TRACK_LOGGING",
+    "GPS_TRACK_CARD_ERROR",
+    "GPS_TRACK_ON_NOTE",
+    "GPS_TRACK_OFF_NOTE",
     "REF_REF_RUNNING_ALREADY",
     "REF_REF_NOTHING_RUNNING",
     "REF_RUNNING_SAVED_WHEN_DONE",
@@ -4088,6 +4689,8 @@ static const char *const lang_key_names[STR_N] = {
     "RTTY_REV",
     "RTTY_UOS",
     "RTTY_CLEAR",
+    "RTTY_TX",
+    "RTTY_TX_LINE",
     "RTTY_ON",
     "RTTY_OFF",
     "RTTY_BD_MARK_HZ_SPACE",
@@ -4124,6 +4727,13 @@ static const char *const lang_key_names[STR_N] = {
     "APRS_APRS_IS_FM_ON",
     "APRS_STATIONS_FRAMES_NO_GPS",
     "APRS_STATIONS_FRAMES",
+    "APRS_QSY",
+    "APRS_QSY_CANNOT",
+    "APRS_QSY_DONE",
+    "APRS_NOTE_MSG",
+    "APRS_NOTE_NEAR",
+    "APRS_NOTE_FREQ",
+    "APRS_NOTE_QSY",
     "WSPR_WSPR_CAN_T_TUNE",
     "WSPR_WSPR_MHZ_USB",
     "WSPR_WSPR",
@@ -4624,6 +5234,242 @@ static const char *const lang_key_names[STR_N] = {
     "CONTEST_EXPORT_FAILED",
     "CONTEST_EXPORTED",
     "CONTEST_WAITING",
+    "EMG_E_NO_HEADER",
+    "EMG_E_BAD_HEADER",
+    "EMG_E_LINE_TOO_LONG",
+    "EMG_E_FIELD_COUNT",
+    "EMG_E_QUOTE",
+    "EMG_E_NOT_PRINTABLE",
+    "EMG_E_BAD_NAME",
+    "EMG_E_DUPLICATE_NAME",
+    "EMG_E_BAD_FREQUENCY",
+    "EMG_E_BAD_MODE",
+    "EMG_E_BAD_TONE",
+    "EMG_E_TONE_NOT_ALLOWED",
+    "EMG_E_BAD_OFFSET",
+    "EMG_E_OFFSET_NOT_ALLOWED",
+    "EMG_E_BAD_SCHEDULE",
+    "EMG_E_TOO_MANY_NETS",
+    "EMG_E_TOO_BIG",
+    "EMG_E_NO_FILE",
+    "EMG_E_NO_CARD",
+    "EMG_E_CARD",
+    "EMG_E_OTHER",
+    "EMG_ERR_LINE_FIELD",
+    "EMG_ERR_LINE",
+    "EMG_ERR_FILE",
+    "EMG_BATT_NO_TABLE",
+    "EMG_BATT_CHARGING",
+    "EMG_BATT_AT_LEAST",
+    "EMG_BATT_ABOUT",
+    "EMG_BATT_LEARNING",
+    "EMG_KIND_CHECK_IN",
+    "EMG_KIND_CHECK_OUT",
+    "EMG_KIND_ROUTINE",
+    "EMG_KIND_WELFARE",
+    "EMG_KIND_PRIORITY",
+    "EMG_KIND_EMERGENCY",
+    "EMG_KIND_NOTE",
+    "EMG_ASK_TITLE",
+    "EMG_ASK_BODY",
+    "EMG_ASK_SECS",
+    "EMG_CANCEL",
+    "EMG_CONFIRM",
+    "EMG_CANNOT_TUNE",
+    "EMG_NO_TIME",
+    "EMG_BAD_CALL",
+    "EMG_NOT_LOGGED",
+    "EMG_NOT_ON_CARD",
+    "EMG_ENTRY_CALL",
+    "EMG_ENTRY_NOTE",
+    "EMG_NOTE",
+    "EMG_TUNE",
+    "EMG_LOG",
+    "EMG_KIND",
+    "EMG_NO_NETS",
+    "EMG_SCHEDULE",
+    "EMG_BATT_LINE",
+    "EMG_BATT_NONE",
+    "EMG_NO_CLOCK",
+    "EMG_CLOCK_HELD",
+    "EMG_CLOCK_GPS",
+    "EMG_STATUS",
+    "EMG_LOG_LINE",
+    "EMG_CARD_TROUBLE",
+    "POCSAG_CANNOT_TUNE",
+    "POCSAG_LIST",
+    "POCSAG_READ",
+    "POCSAG_CHAN",
+    "POCSAG_BAUD",
+    "POCSAG_RIC",
+    "POCSAG_SAVE",
+    "POCSAG_ON",
+    "POCSAG_OFF",
+    "POCSAG_ALL",
+    "POCSAG_RIC_TITLE",
+    "POCSAG_BAD_RIC",
+    "POCSAG_HEADS",
+    "POCSAG_LEGAL",
+    "POCSAG_NONE_YET",
+    "POCSAG_READ_HEAD",
+    "POCSAG_READ_SUB",
+    "POCSAG_CLEAN",
+    "POCSAG_FIXED",
+    "POCSAG_NOT_FIXED",
+    "POCSAG_TONE_ONLY",
+    "POCSAG_NOT_PATH",
+    "POCSAG_STARTING",
+    "POCSAG_REFUSED",
+    "POCSAG_NO_SAMPLES",
+    "POCSAG_COUNTS",
+    "POCSAG_CARD_ERROR",
+    "POCSAG_INFO",
+    "AIS_CANNOT_TUNE",
+    "AIS_LIST",
+    "AIS_RADAR",
+    "AIS_CHAN",
+    "AIS_IN",
+    "AIS_OUT",
+    "AIS_SAVE",
+    "AIS_ON",
+    "AIS_OFF",
+    "AIS_H_MMSI",
+    "AIS_H_NAME",
+    "AIS_H_POS",
+    "AIS_H_COURSE",
+    "AIS_H_AGE",
+    "AIS_NOTE",
+    "AIS_NO_FIX",
+    "AIS_NONE_YET",
+    "AIS_STATUSES",
+    "AIS_FAR",
+    "AIS_READ_BODY",
+    "AIS_NOT_PATH",
+    "AIS_STARTING",
+    "AIS_REFUSED",
+    "AIS_NO_SAMPLES",
+    "AIS_COUNTS",
+    "AIS_CARD_ERROR",
+    "AIS_INFO",
+    "DPMR_CANNOT_TUNE",
+    "DPMR_CHAN",
+    "DPMR_VOICE",
+    "DPMR_POLARITY",
+    "DPMR_CLEAR",
+    "DPMR_FOUND",
+    "DPMR_ON",
+    "DPMR_OFF",
+    "DPMR_INVERTED",
+    "DPMR_NORMAL",
+    "DPMR_NOTE",
+    "DPMR_NOT_PATH",
+    "DPMR_NO_SAMPLES",
+    "DPMR_COUNTS",
+    "DPMR_INFO",
+    "DPMR_NO_CALL",
+    "DPMR_NOW",
+    "DPMR_EMERGENCY",
+    "DPMR_NONE_YET",
+    "RPTDIR_HEADS",
+    "RPTDIR_RANGE",
+    "RPTDIR_BAND",
+    "RPTDIR_AHEAD",
+    "RPTDIR_RELOAD",
+    "RPTDIR_SAVE",
+    "RPTDIR_ANY",
+    "RPTDIR_ALL",
+    "RPTDIR_ON",
+    "RPTDIR_OFF",
+    "RPTDIR_FROM_GPS",
+    "RPTDIR_FROM_GRID",
+    "RPTDIR_NO_POSITION",
+    "RPTDIR_READING",
+    "RPTDIR_NO_FILE",
+    "RPTDIR_EMPTY",
+    "RPTDIR_TOO_BIG",
+    "RPTDIR_NO_CARD",
+    "RPTDIR_CARD_ERROR",
+    "RPTDIR_NONE",
+    "RPTDIR_FOUND",
+    "RPTDIR_PICK_FIRST",
+    "RPTDIR_SAVED",
+    "RPTDIR_MEMORY_FULL",
+    "RPTDIR_CANNOT_TUNE",
+    "RPTDIR_LISTENING",
+    "RPTDIR_NOTE",
+    "VMEM_REC",
+    "VMEM_PLAY",
+    "VMEM_STOP",
+    "VMEM_DELETE",
+    "VMEM_SEND",
+    "VMEM_EMPTY",
+    "VMEM_DELETE_AGAIN",
+    "VMEM_SEND_LOCKED",
+    "VMEM_RECORDING",
+    "VMEM_PLAYING",
+    "VMEM_CARD_BUSY",
+    "VMEM_IDLE",
+    "DR_CQ",
+    "DR_GW_CQ",
+    "DR_CALL",
+    "DR_LINK",
+    "DR_UNLINK",
+    "DR_ECHO",
+    "DR_INFO",
+    "DR_USE",
+    "DR_TO",
+    "DR_FROM_DIRECT",
+    "DR_FROM_RPT",
+    "DR_FROM_NOW",
+    "DR_DIRECT_ROW",
+    "DR_NOT_A_ROUTE",
+    "DR_CANNOT_TUNE",
+    "DR_NEEDS_REPEATER",
+    "DR_TO_SET",
+    "DR_PICK_FAR",
+    "DR_TYPE_CALL",
+    "DR_TYPE_REFLECTOR",
+    "DR_NOT_A_REFLECTOR",
+    "DR_TX_NOT_CHOSEN",
+    "DR_TX_DUPLEX",
+    "DR_TX_OFF_FREQ",
+    "DR_TX_NO_HEADER",
+    "DR_TX_OFF",
+    "DR_TX_PTT",
+    "DR_NO_HEAP",
+    "DR_READ",
+    "DR_NONE_DV",
+    "DR_NO_FILE",
+    "DR_READING",
+    "DR_NOT_READ",
+    "DR_HEARD",
+    "DR_HEARD_NONE",
+    "MENU_DR",
+    "NAV_DIGI_DR",
+    "NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES",
+    "KMEM_EMPTY_FIELD",
+    "KMEM_NOT_SENDABLE",
+    "KMEM_BAD_MEMORY",
+    "KMEM_CUT_NONE",
+    "KMEM_CUT_ALL",
+    "KMEM_CALL",
+    "KMEM_TYPE_CALL",
+    "KMEM_TYPE_NR",
+    "KMEM_TX_OFF",
+    "KMEM_LOCKED",
+    "KMEM_SENDING",
+    "KMEM_SEND",
+    "KMEM_LOAD",
+    "KMEM_SAVE",
+    "KMEM_NO_HEAP",
+    "KMEM_READ",
+    "KMEM_SAVED",
+    "KMEM_NO_FILE",
+    "KMEM_BUSY",
+    "KMEM_CARD",
+    "MENU_KEYER",
+    "NAV_DIGI_KEYER",
+    "NAV_DIGI_KEYER_CW_MEMORIES",
 };
 #endif
 

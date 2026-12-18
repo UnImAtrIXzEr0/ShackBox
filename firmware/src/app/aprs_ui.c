@@ -1,6 +1,9 @@
 /* The APRS page: see aprs_ui.h */
 #include <string.h>
+#include "aprs_note.h"
 #include "aprs_rx.h"
+#include "FreeRTOS.h"
+#include "task.h"
 #include "aprs_ui.h"
 #include "heap_room.h"
 #include "menu_ui.h"
@@ -19,13 +22,14 @@
 #define DOT     6
 #define SEL_BG  UI_SELECT                /* the row picked, as MEMORY's */
 #define SCALE0  500u                    /* m a pixel at the start: 50 km to the window's top */
+#define OFFER_MS 120000                 /* a frequency heard is offered (QSY) this long */
 
 static struct aprs_snap snap;           /* the receiver's copy, drawn */
 static uint32_t scale = SCALE0;         /* kept from one opening to the next */
 static int radar_on;                    /* the view: kept too */
 
 static struct {
-    lv_obj_t *root, *freq, *mode, *status, *view_key;
+    lv_obj_t *root, *freq, *mode, *status, *view_key, *tune_key;
     lv_obj_t *list, *row[ROWS], *call[ROWS], *sym[ROWS], *dist[ROWS], *brg[ROWS], *age[ROWS];
     lv_obj_t *cmt[ROWS], *path[ROWS];
     lv_obj_t *radar, *none, *north, *ring[APRS_RINGS], *ring_l[APRS_RINGS];
@@ -36,6 +40,9 @@ static struct {
     int no_mem;                         /* aprs_rx_no_mem(), as shown */
     int first;                          /* the list's row at the top */
     char sel[APRS_CALL];                /* the station picked ("" none) */
+    uint32_t note_seq;                  /* the newest notice shown */
+    struct aprs_notice offer;           /* a frequency offered: QSY (kind AN_NONE: none) */
+    uint32_t offer_at;
 } a;
 
 static uint32_t tuned_hz(void)
@@ -81,9 +88,46 @@ static void zoom(int steps)
     aprs_rx_view(RADAR_W, RADAR_H, scale);
 }
 
+static uint32_t ms_now(void)
+{
+    return (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+}
+
+static void set_offer(int on)
+{
+    if (!on)
+        a.offer.kind = AN_NONE;
+    lv_label_set_text(lv_obj_get_child(a.tune_key, 0), on ? tr(STR_APRS_QSY) : tr(STR_APRS_TUNE));
+    lv_obj_set_style_text_color(lv_obj_get_child(a.tune_key, 0), ui_c(on ? UI_AMBER : UI_FG), 0);
+}
+
+/* QSY: the frequency offered, listened to (receive tuning only), when the
+ * operator touches it; never by itself */
+static void qsy(void)
+{
+    uint32_t hz = a.offer.khz * 1000u;
+    char f[40], t[96];
+
+    aprs_note_freq_text(f, sizeof f, &a.offer);
+    if (a.offer.khz > UINT32_MAX / 1000 || !radio_can_tune(hz) || !radio_mode_ok(a.offer.mode, hz)) {
+        lv_snprintf(t, sizeof t, tr(STR_APRS_QSY_CANNOT), f);
+        menu_ui_note(t);
+        set_offer(0);
+        return;
+    }
+    radio_request(hz, a.offer.mode);
+    lv_snprintf(t, sizeof t, tr(STR_APRS_QSY_DONE), f);
+    menu_ui_note(t);
+    set_offer(0);
+}
+
 static void on_tune(lv_event_t *e)
 {
     (void)e;
+    if (a.offer.kind == AN_FREQ) {
+        qsy();
+        return;
+    }
     if (!radio_can_tune(APRS_HZ) || !radio_mode_ok(RADIO_FM, APRS_HZ)) {
         menu_ui_note(tr(STR_APRS_APRS_144_390_MHZ));
         return;
@@ -244,7 +288,12 @@ void aprs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     a.view_key = key(top + 2, 36, on_view, tr(STR_APRS_RADAR));
     key(top + 42, 36, on_in, tr(STR_APRS_IN));
     key(top + 82, 36, on_out, tr(STR_APRS_OUT));
-    key(top + 122, 36, on_tune, tr(STR_APRS_TUNE));
+    a.tune_key = key(top + 122, 36, on_tune, tr(STR_APRS_TUNE));
+    {
+        struct aprs_notice n;
+
+        a.note_seq = aprs_note_latest(&n);    /* the notices from now on */
+    }
     ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0));
     show_view();
     aprs_rx_view(RADAR_W, RADAR_H, scale);
@@ -358,6 +407,37 @@ static void draw_status(void)
     lv_label_set_text(a.status, t);
 }
 
+/* a new notice: said on the screen; a frequency offered on the QSY key */
+static void notices(void)
+{
+    struct aprs_notice n;
+    char t[128], f[40];
+
+    if (a.offer.kind == AN_FREQ && ms_now() - a.offer_at >= OFFER_MS)
+        set_offer(0);
+    if (aprs_note_latest(&n) == a.note_seq)
+        return;
+    a.note_seq = n.seq;
+    if (n.kind == AN_MSG) {
+        lv_snprintf(t, sizeof t, tr(STR_APRS_NOTE_MSG), n.call, n.text);
+    } else if (n.kind == AN_NEAR) {
+        lv_snprintf(t, sizeof t, tr(STR_APRS_NOTE_NEAR), n.call, (unsigned)(n.dist_m / 1000),
+                    (unsigned)(n.dist_m % 1000 / 100));
+    } else if (n.kind == AN_FREQ) {
+        aprs_note_freq_text(f, sizeof f, &n);
+        if (n.qsy)                      /* tr() takes a name, not a value */
+            lv_snprintf(t, sizeof t, tr(STR_APRS_NOTE_QSY), n.call, f);
+        else
+            lv_snprintf(t, sizeof t, tr(STR_APRS_NOTE_FREQ), n.call, f);
+        a.offer = n;
+        a.offer_at = ms_now();
+        set_offer(1);
+    } else {
+        return;
+    }
+    menu_ui_note(t);
+}
+
 void aprs_ui_update(void)
 {
     char t[24];
@@ -365,6 +445,7 @@ void aprs_ui_update(void)
 
     if (!a.root)
         return;
+    notices();
     if (tuned_hz() != a.hz_shown) {
         uint32_t hz = a.hz_shown = tuned_hz();
 

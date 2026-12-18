@@ -17,6 +17,8 @@
 #include "menu_ui.h"
 #include "popup.h"
 #include "settings.h"
+#include "track_card.h"
+#include "track_log.h"
 #include "tz_clock.h"
 #include "theme.h"
 #include "lang.h"
@@ -35,6 +37,7 @@ static struct {
     lv_obj_t *root, *sky, *bars, *chip, *chip_text;
     lv_obj_t *grid, *sats, *pos, *alt, *hdop, *utc, *local;
     lv_obj_t *k_on, *track, *knob, *k_log;
+    lv_obj_t *log_row, *log_val;        /* the GPS Logger (track_card.h): its state; a touch turns it */
     void (*exit)(void);
     unsigned cycle;                     /* gps.cycle shown */
     /* the satellites drawn: a copy taken at the update, as LVGL draws an
@@ -42,6 +45,7 @@ static struct {
     struct gps_sat sat[GPS_SATS];
     int n_sat;
     int on, raw;                        /* the keys' looks shown */
+    struct track_status log;            /* the logger's state shown */
 } g;
 
 /* how well it is heard: red under 20 dB-Hz, amber to 30, green to 40,
@@ -233,6 +237,18 @@ static void on_key(lv_event_t *e)
     }
 }
 
+/* the Track row: the GPS Logger ON or OFF, as SET > Function's row */
+static void on_log(lv_event_t *e)
+{
+    struct settings s;
+
+    (void)e;
+    settings_get(&s);
+    s.track_on = track_on_of(s.track_on) ? 0 : 1;
+    settings_set(&s);
+    menu_ui_note(s.track_on ? tr(STR_GPS_TRACK_ON_NOTE) : tr(STR_GPS_TRACK_OFF_NOTE));
+}
+
 static lv_obj_t *key(int i, int y, const char *name, lv_obj_t **text)
 {
     lv_obj_t *k = ui_box(g.root, 6 + i * 94, y, 88, KEY_H), *l;
@@ -291,7 +307,20 @@ void gps_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     g.utc = field(COL_X, top + 68, "UTC", &ui_font_semi_14, UI_FG);
     g.local = field(COL2_X, top + 68, "Local", &ui_font_semi_14, UI_AMBER);
 
-    g.bars = ui_box(root, COL_X - 4, top + 92, BARS * BAR_W, ky - top - 96);
+    /* the GPS Logger: a row of its own, touched to turn it on or off */
+    g.log_row = ui_box(root, COL_X - 4, top + 88, LV_HOR_RES - COL_X - 2, 20);
+    lv_obj_add_flag(g.log_row, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(g.log_row, on_log, LV_EVENT_CLICKED, 0);
+    {
+        lv_obj_t *l = ui_text(g.log_row, &ui_font_semi_12, UI_DIM, tr(STR_GPS_TRACK));
+
+        lv_obj_set_pos(l, 4, 3);
+        g.log_val = ui_text(g.log_row, &ui_font_semi_14, UI_FG, "");
+        lv_obj_set_pos(g.log_val, VAL_DX + 4, 0);
+    }
+    g.log.state = -1;                           /* shown at the first update */
+
+    g.bars = ui_box(root, COL_X - 4, top + 112, BARS * BAR_W, ky - top - 116);
     lv_obj_add_event_cb(g.bars, on_bars_draw, LV_EVENT_DRAW_MAIN_END, 0);
 
     /* GPS on / off: a switch on its own (no key round it), green with its
@@ -336,6 +365,38 @@ static void degrees(char *t, int size, int32_t v, char plus, char minus)
                 (unsigned long)(m % 1000000 / 10), v < 0 ? minus : plus);
 }
 
+/* the Track row, when the logger's state changed */
+static void show_log(void)
+{
+    struct track_status s;
+    struct settings set;
+    char t[48];
+    uint32_t colour = UI_FG;
+
+    track_status(&s);
+    settings_get(&set);
+    if (!track_on_of(set.track_on))
+        s.state = TRACK_OFF;            /* turned off: the remote task follows within TRACK_SETTING_MS */
+    if (s.state == g.log.state && s.points == g.log.points && s.error == g.log.error &&
+        !memcmp(s.name, g.log.name, sizeof s.name))
+        return;
+    g.log = s;
+    switch (s.state) {
+    case TRACK_OFF:     lv_snprintf(t, sizeof t, "%s", tr(STR_GPS_TRACK_OFF)); colour = UI_DIM; break;
+    case TRACK_NO_ROOM: lv_snprintf(t, sizeof t, "%s", tr(STR_GPS_TRACK_NO_ROOM)); colour = UI_AMBER; break;
+    case TRACK_NO_CARD: lv_snprintf(t, sizeof t, "%s", tr(STR_GPS_TRACK_NO_CARD)); colour = UI_AMBER; break;
+    case TRACK_GPS_OFF: lv_snprintf(t, sizeof t, "%s", tr(STR_GPS_TRACK_GPS_OFF)); colour = UI_AMBER; break;
+    case TRACK_NO_FIX:  lv_snprintf(t, sizeof t, "%s", tr(STR_GPS_TRACK_NO_FIX)); colour = UI_AMBER; break;
+    default:
+        lv_snprintf(t, sizeof t, s.error ? tr(STR_GPS_TRACK_CARD_ERROR) : tr(STR_GPS_TRACK_LOGGING),
+                    s.name[0] ? s.name : "-", (unsigned long)s.points);
+        colour = s.error ? UI_AMBER : UI_GREEN;
+        break;
+    }
+    lv_label_set_text(g.log_val, t);
+    lv_obj_set_style_text_color(g.log_val, ui_c(colour), 0);
+}
+
 void gps_ui_update(void)
 {
     char t[16], u[16];
@@ -353,6 +414,7 @@ void gps_ui_update(void)
         g.raw = gps.raw;
         ui_tile_style(g.k_log, g.raw ? UI_TILE_CYAN : UI_TILE_NORMAL);
     }
+    show_log();
     if (gps.cycle == g.cycle)
         return;
     taskENTER_CRITICAL();

@@ -498,3 +498,145 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - **The rate adapter** (packet sizes from the averaged ring fill, a
   phase accumulator) is ours, written for this.
 - **Licence:** ours, MIT.
+
+## POCSAG (`src/app/pocsag_*.c`, `src/tests/test_pocsag_*.c`, `sim/scripts/pocsag.txt`)
+
+- **The format:** ITU-R Recommendation M.584-2, *Codes and formats for
+  radio paging* (ITU, freely available): the 576-bit preamble, the sync
+  codeword 0x7CD215D8 and idle codeword 0x7A89C197, BCH(31,21) with the
+  generator x^10+x^9+x^8+x^6+x^5+x^3+1 and an even parity bit, address
+  codewords (18 address bits, the frame from the address's lowest 3 bits,
+  2 function bits), message codewords (20 bits), 7-bit alphanumeric and
+  4-bit BCD numeric text least significant bit first. Used only by the
+  host test's own page maker (`test_pocsag_rx.c`), written from the
+  Recommendation; the firmware itself decodes with shackbox-modes'
+  `crates/pocsag` (its own provenance there).
+- **DAPNET's channel, 439.9875 MHz:** the frequency the amateur paging
+  network DAPNET uses for its 70 cm transmitters, as in the project's ideas list; a
+  fact, not copied text.
+- **Fixtures:** every address, call and text in the tests and the
+  simulator is made up: addresses 208, 99001 and 1234565 (no network gave
+  them out to this project), calls N0CALL and K1ABC, numbers 555-0100 and
+  555-0199. No real page or pager is recorded here.
+- **No GPL code:** no POCSAG decoder's source (multimon-ng and the like
+  are GPL) was read.
+## AIS (`src/app/ais_*.c`, `src/tests/test_ais_*.c`, `sim/scripts/ais.txt`)
+
+- **The format:** ITU-R Recommendation M.1371-1, *Technical
+  characteristics for a universal shipborne automatic identification
+  system* (ITU, freely available; read from itu.int for the bit order):
+  section 3.3.7's bit order (bytes from the top of a message's table, each
+  output least significant bit first), the training sequence, HDLC flags,
+  bit stuffing and FCS (ISO/IEC 3309), NRZI, GMSK of BT 0.4 at 9600 bit/s,
+  the channels 161.975 and 162.025 MHz, and the fields of messages 1, 3, 5,
+  18 and 24 (units: 1/10000 minute, 1/10 knot, 1/10 degree; 1023, 3600,
+  511 not available; the navigational status words). Used by the host
+  test's own burst maker (`test_ais_rx.c`) and the ship table; the
+  firmware decodes with shackbox-modes' `crates/ais`.
+- **A minute of latitude is 1852 m** (the nautical mile, by definition);
+  the cosine by its Taylor series (`ais_msg.c`), checked against 0, 45, 60
+  and 90 degrees.
+- **Fixtures:** every MMSI, name, call and position is made up: MMSIs
+  with the country digits 100 and 101, which no country has (no real
+  ship); names SAMPLE CARGO, SIM YACHT, MADE UP FISHER, N0CALL TEST
+  VESSEL, SAMPLE YACHT; calls N0CALL and K1ABC; positions on open sea
+  (around 50 N, 4 W, and off-shore points in the tests). No real ship or
+  recording is here.
+- **No GPL code:** no AIS decoder's source (AIS-catcher, gnuais, rtl-ais
+  and the like) was read.
+## dPMR (`src/app/dpmr_*.c`, `src/tests/test_dpmr_rx.c`, `sim/scripts/dpmr.txt`)
+
+- **The format:** ETSI TS 102 658 (dPMR) and TS 102 490 (dPMR446), freely
+  available from ETSI: the communications mode field (0 voice, 1 voice
+  and slow data, 2 and up data) as this page reads it, AMBE+2 voice at
+  3600 bit/s in four 72-bit blocks a payload frame, and dPMR446's 16
+  channels 6.25 kHz apart from 446.103125 MHz. The decoding itself is
+  shackbox-modes' `crates/dpmr` (its provenance there); none of it was
+  checked against a real dPMR radio or recording.
+- **Fixtures:** every ID is made up (1234567, 7654321, 1000001, 2000002,
+  4242 and the like); no real radio's ID is here.
+- **No GPL code:** no dPMR or digital voice decoder's source (DSD,
+  OP25 and the like) was read.
+## GPS track logger (`src/app/track_log.c`, `src/app/track_card.c`, `src/drivers/gps.c`, docs/TRACK.md)
+
+- **The track text** (GPX 1.1, CSV) and which fixes are kept are the
+  library's (shackbox-modes `crates/track`; its PROVENANCE covers the
+  GPX 1.1 schema). The firmware only appends what it returns.
+- **RMC's speed and course**: NMEA 0183's RMC field order (speed over
+  ground in knots, course over ground in degrees true, fields 7 and 8),
+  as already used for RMC's other fields in `gps.c`; 1 knot = 1852 m an
+  hour (the definition of the nautical mile).
+- **UTC seconds from a date**: the usual era / day-of-era arithmetic for
+  days from 1970-01-01 (the proleptic Gregorian calendar), written here
+  from the calendar's rules. Test values from Python's
+  `calendar.timegm` (`src/tests/test_track.c`).
+- **Fixtures**: made-up positions (45 N, 75 W) and times; the
+  library's functions stood in for by a few lines in the test.
+## Repeater directory (`src/app/rptdir.c`, `src/app/rptdir_file.c`, `src/app/rptdir_ui.c`, docs/RPTDIR.md)
+
+- **No repeater data** is in the firmware, its tests or its docs: the
+  list is the user's own file. RepeaterBook's and RadioReference's data
+  may not be redistributed, and none of it was looked at for this.
+- **The file's format, distances, bearings, filters and the nearest 16**
+  are the library's (shackbox-modes `crates/repeaters`, `docs/REPEATERS.md`).
+- **The rest** (the steps, the mode mapping onto the radio's modes, the
+  texts, the line splitter, the card job read a few sectors a turn after
+  `chirp_file.c`'s pattern, the page after ACARS's) is ours.
+- **Fixtures**: made-up repeaters (K1ABC, "Hill", "Town") and positions
+  (45 N, 75 W).
+## Voice memories (`src/app/vmem.c`, `src/app/vmem_card.c`, `src/app/vmem_ui.c`, docs/VMEM.md)
+
+- **The record format and its IMA ADPCM coding** are the library's
+  (shackbox-modes `crates/voicemem`; its PROVENANCE covers IMA ADPCM).
+- **16 to 8 kHz and 8 to 48 kHz** are instant replay's filters
+  (`replay_buf.c`, already in PROVENANCE); playing in place of the receive
+  audio is instant replay's way (`replay.c`, the 6F word), followed here.
+- **The rest** (the tasks' hand-over, the card jobs, the page) is ours.
+- **Fixtures**: a made-up frequency (145.500 FM) and a stand-in for the
+  library that counts samples instead of coding them.
+## APRS notices and QSY (`src/app/aprs_note.c`, `src/app/aprs_ui.c`, docs/APRS_NOTICES.md)
+
+- **Frequencies in packets** are read by the library (shackbox-modes
+  `crates/aprs` `freq.rs`, after WB4APR's APRS frequency spec; its
+  PROVENANCE covers it). The firmware only offers what it returns.
+- **The message format** (":ADDRESSEE:text{id", nine characters padded
+  with spaces, "ack"/"rej" answers) is the APRS 1.0.1 spec's, as public
+  as APRS itself; the parsing here is ours.
+- **Distances**: a flat-earth approximation (0.111195 m a micro-degree,
+  the cosine by its series), written here; enough for "within 5 km".
+- **Fixtures**: made-up calls (N0CALL, K1ABC), positions (45 N, 75 W) and
+  frequencies.
+- **Licence:** ours, MIT.
+## D-STAR DR page (src/app/dr.c, dr_ui.c; modes/dstar.c's header)
+
+- **Routes and the radio header** are built by ShackBox's library
+  (shackbox-modes 09c4476c, `crates/dstar_dr`, MIT; the header
+  `src/include/shackbox_dstar.h` vendored unchanged): `sbx_dstar_route`,
+  `sbx_dstar_header`. The firmware's part (the fields as MENU > CS keeps
+  them, the transmit refusal for repeater routes, the page) is ours.
+- **Facts used**: the D-STAR radio header's fields (UR, RPT1, RPT2, MY,
+  8 characters each; the gateway commands in UR's 8th character, the
+  gateway as RPT2 with G), from JARL's published D-STAR specification and
+  the stock radio's manual (the DR screen's FROM/TO layout).
+- **Not read**: no other D-STAR program's source (ircDDBGateway, MMDVM
+  and its tools, G4KLX's programs: GPL) and no other radio's firmware.
+- **Licence:** ours and the library's, MIT.
+## CW keyer memories (src/app/kmem.c, kmem_file.c, kmem_ui.c)
+
+- **Templates, fields and cut numbers** are the library's (shackbox-modes
+  09c4476c, `crates/kmem`, MIT; the header `src/include/shackbox_kmem.h`
+  vendored unchanged): `sbx_kmem_defaults`, `sbx_kmem_set`,
+  `sbx_kmem_get`, `sbx_kmem_expand`. KEYER.TXT's line format, the page and
+  the send path through tx_guard are ours.
+- **Facts used**: the cut-number letters (0 as T, 9 as N, and the full
+  set) are common contest practice, as the library documents.
+- **Not read**: no other keyer's or logger's source (hamlib, fldigi, N1MM's
+  files, other GPL programs).
+- **Licence:** ours and the library's, MIT.
+## Web PTT page script (`src/wifi/web_page.html`, the PTT part)
+
+- **Source:** shackbox-modes `web/webptt.js` (MIT, ShackBox's own code),
+  copied in shortened form: SHA-256 written from FIPS 180-4 (its round
+  constants are the standard's), HMAC from RFC 2104, and the gate's key,
+  login and command formats from shackbox-modes `crates/webptt`.
+- **Licence:** MIT (ShackBox). No other project's code.

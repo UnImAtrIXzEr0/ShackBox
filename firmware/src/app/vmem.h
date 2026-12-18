@@ -1,0 +1,103 @@
+/* Voice memories (vmem.c, vmem_card.c, docs/VMEM.md): up to 8 short clips
+ * of the receive audio, recorded to the card (VMEM1.SBV .. VMEM8.SBV where
+ * recordings go, sd_paths.h SDP_RECORD) and played again through the
+ * speaker. The record format and the IMA ADPCM coding are the library's
+ * (shackbox_voicemem.h: 8 kHz, 4000 bytes a second, a CRC).
+ *
+ * Nothing here transmits. Sending a clip on the air needs the ARM's
+ * transmit audio (radio.h radio_tx_audio_source), which is off at compile
+ * time (TX_AUDIO_ARM_ENABLED 0) until its bench checks pass: the page
+ * shows SEND as locked (docs/VMEM.md).
+ *
+ * Who does what:
+ *   - the GUI task (the page) lends the memory when the page opens
+ *     (vmem_open, page_mem_take: about 81 KB, a clip's room) and asks
+ *     (vmem_ask); vmem_close asks for it back;
+ *   - the radio task (main.c dsp_task) records (vmem_sample, the 16 kHz
+ *     receive audio, to 8 kHz by instant replay's filter, replay_dec_put), plays (vmem_poll every
+ *     10 ms: 8 kHz up to 48 kHz, replay_up6, play_audio_put, in place of
+ *     the receive audio as instant replay does: radio_replay_audio) and is
+ *     the only task that calls the library; it gives the memory back;
+ *   - the remote task (vmem_card_poll) reads and writes the files.
+ * A clip is held whole in the memory while it is recorded or played; the
+ * card is written once a clip, when it ends. */
+#ifndef VMEM_H
+#define VMEM_H
+
+#include <stdint.h>
+#include "replay_buf.h"
+#include "shackbox_voicemem.h"
+
+#define VMEM_RATE     8000
+#define VMEM_SECONDS  20                /* the longest clip */
+#define VMEM_CHUNK    80                /* 10 ms at 8 kHz */
+#define VMEM_DATA     (VMEM_SECONDS * VMEM_RATE / 2 + 1)        /* ADPCM bytes, the last half byte too */
+/* the clip's room: the header and the data, in whole sectors (fat_load) */
+#define VMEM_CLIP     ((SBX_VM_HEADER + VMEM_DATA + 511) / 512 * 512)
+
+/* what the page asks (vmem_ask) */
+enum { VMW_NONE, VMW_REC, VMW_STOP, VMW_PLAY, VMW_DELETE };
+
+/* where it is */
+enum {
+    VM_NONE,                            /* no memory: the page closed, or refused */
+    VM_START,                           /* the slots being read */
+    VM_IDLE,
+    VM_REC,
+    VM_SAVING,
+    VM_LOADING,
+    VM_PLAY,
+};
+
+struct vmem_status {
+    int state;                          /* VM_* */
+    int slot;                           /* recorded, saved, loaded or played */
+    uint32_t ms[SBX_VM_SLOTS];          /* each slot's length; 0 free */
+    char what[SBX_VM_SLOTS][13];        /* each slot's name (the frequency and mode recorded) */
+    uint32_t rec_ms, play_ms, play_total_ms;
+    char note[64];                      /* what the last action came to */
+    unsigned note_seq;                  /* moves on with each note */
+};
+
+/* the GUI task. vmem_open: 0, or -1 no memory (the page says so) or the
+ * last page's not yet given back. vmem_ask: @what (VMW_*) for slot @slot;
+ * taken up at the radio task's next poll. vmem_close: recording or playing
+ * stopped (a recording not saved), the memory given back by the radio
+ * task once the card is done with it. */
+int vmem_open(void);
+void vmem_ask(int what, int slot);
+void vmem_close(void);
+void vmem_status(struct vmem_status *out);      /* any task */
+
+/* the radio task */
+void vmem_sample(int16_t s);            /* a 16 kHz sample of the receive audio */
+void vmem_poll(void);                   /* every 10 ms */
+
+/* the remote task, between transfers (vmem_card.c) */
+void vmem_card_poll(void);
+
+/* ---- between vmem.c and vmem_card.c (and the tests) */
+enum { CJ_NONE, CJ_SCAN, CJ_SAVE, CJ_LOAD, CJ_DELETE, CJ_DONE };
+
+struct vmem_mem {
+    uint8_t clip[VMEM_CLIP] __attribute__((aligned(4)));   /* header, then data */
+    uint32_t clip_n;                    /* bytes in it */
+    uint8_t hdr[SBX_VM_SLOTS][SBX_VM_HEADER];   /* each file's header, as read */
+    uint8_t have[SBX_VM_SLOTS];         /* a file there, its header read */
+    char names[SBX_VM_SLOTS][13];       /* VMEM1.SBV .. (sbx_vm_slot_file) */
+    int16_t pcm[VMEM_CHUNK];
+    int16_t s48[VMEM_CHUNK * REPLAY_UP];
+    struct replay_dec dec;              /* 16 to 8 kHz (recording) */
+    struct replay_up up;                /* 8 to 48 kHz (playing) */
+    int npcm;                           /* in pcm[] (recording) */
+    uint32_t pos;                       /* playing: the next data byte */
+    int draining, drain_polls;
+};
+
+/* the card's job: set by the radio task (CJ_SCAN .. CJ_DELETE, with
+ * vmem_card_slot), CJ_DONE and vmem_card_result (0 or an E_ code) by the
+ * remote task */
+extern struct vmem_mem *volatile vmem_m;
+extern volatile int vmem_card_job, vmem_card_slot, vmem_card_result;
+
+#endif

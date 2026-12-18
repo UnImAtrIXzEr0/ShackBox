@@ -34,6 +34,7 @@
 #include "call_rx.h"
 #include "codec_info.h"
 #include "tx_guard.h"
+#include "cw_key.h"
 #include "ssb_rx.h"
 
 static void cmd(uint32_t w);            /* below, with the status words */
@@ -1734,17 +1735,25 @@ int radio_tx_drive = -1;
 int radio_tx_power = 10;
 int radio_tx_level = 0x64;
 volatile int radio_mic_gain = 50;
+volatile int radio_comp;
+static int comp_sent = -1;
 
 /* The 58 word: MIC GAIN in byte 0, 0..100 % as 0..255 (stock's rounding:
  * 30 % 4D, 50 % 80), radio_tx_level in byte 2. Stock sends it in FM, and
  * 58000000 after; ours (dsp_from_sd) takes its MIC GAIN in every mode, and
- * while receiving too. */
+ * while receiving too. Ours takes SSB's COMP with it: the 6A word,
+ * 6A 00 00 LL, LL radio_comp 0 (off) ..10 (dsp/txcomp.h). */
 static void mic_word(void)
 {
     int pct = radio_mic_gain < 0 ? 0 : radio_mic_gain > 100 ? 100 : radio_mic_gain;
+    int comp = radio_comp < 0 ? 0 : radio_comp > 10 ? 10 : radio_comp;
 
     mic_sent = pct;
     cmd(0x58000000 | (uint32_t)radio_tx_level << 16 | (uint32_t)((pct * 255 + 50) / 100));
+    if (dsp_from_sd) {
+        comp_sent = comp;
+        cmd(0x6A000000 | (uint32_t)comp);
+    }
 }
 /* The PA's bias while transmitting [SM p76: PA-A unit, BIAS IC916]: DAC 2
  * channel 0 FIDV (the final, Q945) and channel 1 DIDV (the driver, Q931),
@@ -1979,6 +1988,8 @@ static int tx_digital;                  /* radio_tx_digital as it was at key-up 
 static int tx_cut;                      /* a safeguard (tx_guard.h) ends it now, no tail */
 static volatile int tx_ever;            /* keyed at least once since the start */
 static int tx_open;                     /* keyed by PTT: no end of its own */
+static int tx_cw;                       /* keyed CW (cw_key.h): the keyer ends it */
+static uint32_t tx_ms;                  /* ms, counted by tx_poll (for the keyer) */
 static uint32_t tot_at, tot_frac;       /* the time-out timer's last poll (ticks), and the rest */
 #define TX_TAIL_MAX_MS 800              /* its time at most (P25: up to two LDUs, 360 ms, and a TDU) */
 volatile int radio_want_dsp_flash;      /* 1: boot the SHARC from its flash (stock's program) */
@@ -2396,6 +2407,7 @@ static int tx_poll(void)
     int ptt = ptt_poll(now);
     uint8_t protect_drive;
     static int by_ptt;
+    int cw_want = 0;
 
     tx_guard_ptt(ptt_down);
     tx_guard_beat();                    /* the transmit owner is alive (tx_guard_watch) */
@@ -2412,6 +2424,7 @@ static int tx_poll(void)
         clk_at = now;
         clk_frac = d % TICKS_PER_MS;
         tx_guard_clock(d / TICKS_PER_MS);
+        tx_ms += d / TICKS_PER_MS;
     }
 
     if (ptt == 1 && want < 0 && !radio_tx.on) {
@@ -2426,6 +2439,11 @@ static int tx_poll(void)
         ptt_src = -1;
         LOGI("PTT released");
     }
+
+    /* CW's request comes with its text (cw_key_send): taken with it,
+       keyed or refused, so a refused one never goes out later */
+    if (want >= 0 && !by_ptt)
+        cw_want = cw_key_take(asked_src);
 
     if (radio_want_dsp_flash && !radio_tx.on) {
         radio_want_dsp_flash = 0;
@@ -2460,6 +2478,9 @@ static int tx_poll(void)
             radio_tx_refusals++;
             why = TXG_LOCKED;
             LOGW("TX refused: no %s (SET > DV My Station)", missing);
+        } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_CW && !by_ptt &&
+                   (!cw_want || (radio.mode != RADIO_CW && radio.mode != RADIO_CWR))) {
+            why = TXG_LOCKED;           /* keyed CW: its text, in CW or CW-R only (cw_key_send) */
         } else if (want > 0 && !radio_tx.on && radio.rx) {
             why = tx_guard_may_key(!by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
                                    radio.hz, radio.mode, radio_tx_digital);
@@ -2487,7 +2508,14 @@ static int tx_poll(void)
             tx_guard_keyed(1);
             tot_at = ticks();
             tot_frac = 0;
+            if (cw_want)
+                cmd(CW_KEY_GATE_ON);    /* the SHARC's CW keyed by our words, before the transmit bit */
             tx_on();
+            if (cw_want) {              /* the keyer from now (tx_on took its time) */
+                cw_key_start(tx_ms + (ticks() - now) / TICKS_PER_MS);
+                tx_cw = 1;
+                cw_want = 0;
+            }
             radio_tx.band = radio.band;     /* for its meters afterwards (the SWR page) */
             radio_tx.hz = radio.hz;
             radio_tx.ms_on = 0;         /* tx_protect: a new one */
@@ -2499,6 +2527,8 @@ static int tx_poll(void)
             tx_open = 0;
         }
     }
+    if (cw_want)
+        cw_key_stop();                  /* not keyed: its text dropped */
     if (!radio_tx.on) {
         static uint32_t vd_at;
 
@@ -2526,6 +2556,10 @@ static int tx_poll(void)
     }
     if (tx_guard_rx_only_mode(radio.mode) && !tx_cut) {    /* DSB or ISB chosen meanwhile */
         LOGW("TX cut: %s", tx_guard_why_text(TXG_RX_ONLY));
+        tx_cut = 1;
+    }
+    if (tx_guard_rx_page() && !tx_cut) {   /* a receive-only page opened meanwhile */
+        LOGW("TX cut: %s", tx_guard_why_text(TXG_RX_PAGE));
         tx_cut = 1;
     }
     if (tx_guard_latched() == TXG_FAULT && !tx_cut) {
@@ -2567,6 +2601,21 @@ static int tx_poll(void)
        stop on the PA's current */
     if (tx_protect(&protect_drive) && !tx_cut)
         tx_cut = 1;
+    if (tx_cw && !tx_cut) {
+        /* keyed CW (cw_key.h): the keyer's runs to the SHARC, the lead
+           ahead; on while it holds; a key stuck down cuts it */
+        uint32_t cw_w[CW_KEY_WORDS];
+        int n, st = cw_key_poll(tx_ms, cw_w, &n);
+
+        for (int i = 0; i < n; i++)
+            cmd(cw_w[i]);
+        if (st == CW_KEY_STUCK) {
+            LOGW("TX cut: CW key stuck down");
+            tx_cut = 1;
+        } else {
+            radio_tx.until = st == CW_KEY_HOLD ? now + 1000u * TICKS_PER_MS : now;
+        }
+    }
     if (tx_cut) {                       /* a guard stopped it: no tail */
         radio_tx.until = now;
         radio_tx_hold = 0;
@@ -2584,8 +2633,9 @@ static int tx_poll(void)
             radio_tx.drive = d;
         }
     }
-    if (radio_mic_gain != mic_sent && (radio.mode == RADIO_FM || dsp_from_sd))
-        mic_word();                     /* MIC GAIN turned while transmitting */
+    if ((radio_mic_gain != mic_sent || (dsp_from_sd && radio_comp != comp_sent)) &&
+        (radio.mode == RADIO_FM || dsp_from_sd))
+        mic_word();                     /* MIC GAIN or COMP turned while transmitting */
     if (radio_status_on)
         status_words();                 /* what the DSP says meanwhile (radio_words) */
     if (radio_tx_end && !radio_tx_hold)
@@ -2604,6 +2654,11 @@ static int tx_poll(void)
     tx_off();
     radio_tx.on = 0;
     tx_guard_keyed(0);
+    if (tx_cw) {                        /* after the transmit bit is off: CW steady again */
+        cmd(CW_KEY_GATE_OFF);
+        cw_key_stop();
+        tx_cw = 0;
+    }
     radio_tx_fold = RADIO_FOLD_NONE;
     radio_tx_swr = -1;
     radio_tx.ms = (now - radio_tx.t0) / TICKS_PER_MS;
@@ -2653,8 +2708,8 @@ void radio_poll(void)
         radio_volume(v);
     if ((v = radio_want_bt_volume) >= 0 && v != radio.bt_volume)
         radio_bt_volume(v);
-    if (dsp_from_sd && radio_mic_gain != mic_sent)
-        mic_word();                     /* ours: MIC GAIN while receiving too (loopback) */
+    if (dsp_from_sd && (radio_mic_gain != mic_sent || radio_comp != comp_sent))
+        mic_word();                     /* ours: MIC GAIN, COMP while receiving too (loopback) */
     bt_audio_words();
     if (rf >= 0 && rf != radio.rf_gain)
         radio_rf_gain(rf);

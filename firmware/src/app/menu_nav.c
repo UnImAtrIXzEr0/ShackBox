@@ -9,7 +9,7 @@ const uint16_t menu_set_groups[MENU_SET_N] = {
     STR_NAV_SET_TONE_CONTROL_TBW, STR_NAV_SET_FUNCTION, STR_NAV_SET_MY_STATION, STR_NAV_SET_DV_SET, STR_NAV_SET_DV_REPEATER_MONITOR_SET,
     STR_NAV_SET_QSO_RX_LOG, STR_NAV_SET_CONNECTORS, STR_NAV_SET_DISPLAY, STR_NAV_SET_TIME_SET, STR_NAV_SET_BLUETOOTH_SET, STR_NAV_SET_WLAN_SET, STR_NAV_SET_SD_CARD, STR_NAV_SET_OTHERS,
     STR_NAV_SET_BATTERY,                          /* not stock's: charging while on, what the charger measures */
-    STR_NAV_SET_DV_MODES,                         /* not stock's: DMR, YSF, P25, NXDN, M17 (P_DVM) */
+    STR_NAV_SET_DV_MODES,                         /* not stock's: DMR, YSF, P25, NXDN, M17, dPMR (P_DVM) */
     /* not stock's: upstream's "My Station" (the DV modes' call sign and
      * IDs, P_MYST); stock's "My Station" above is ours (P_STATION) */
     STR_NAV_SET_DV_MY_STATION,
@@ -35,6 +35,13 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_FOX, STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP, P_FOX },
     { STR_NAV_DIGI_ACARS, STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES, P_ACARS },
     { STR_NAV_DIGI_CONTEST, STR_NAV_DIGI_CONTEST_FIELD_DAY_LOG, P_CONTEST },
+    { STR_NAV_DIGI_EMERGENCY, STR_NAV_DIGI_EMERGENCY_GO_KIT, P_EMG },
+    { STR_NAV_DIGI_POCSAG, STR_NAV_DIGI_POCSAG_PAGER_MESSAGES, P_POCSAG },
+    { STR_NAV_DIGI_AIS, STR_NAV_DIGI_AIS_SHIPS, P_AIS },
+    { STR_NAV_DIGI_RPTDIR, STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST, P_RPTDIR },
+    { STR_NAV_DIGI_VMEM, STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD, P_VMEM },
+    { STR_NAV_DIGI_DR, STR_NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES, P_DR },
+    { STR_NAV_DIGI_KEYER, STR_NAV_DIGI_KEYER_CW_MEMORIES, P_KEYER },
 };
 
 /* SET's groups and what each opens */
@@ -85,6 +92,7 @@ enum page menu_nav_back(enum page p)
     case P_REF:
         return P_FUNC;
     case P_DVMODE:
+    case P_DPMR:                        /* dPMR: receive only, the last row */
         return P_DVM;
     default:                            /* MENU's two pages, QUICK MENU: closed */
         return P_NONE;
@@ -142,7 +150,9 @@ const char *menu_nav_name(enum page p)
         [P_PIC] = "PICTURE", [P_HOTSPOT] = "HOTSPOT", [P_BBS] = "BBS", [P_HELL] = "HELL",
         [P_SSTV] = "SSTV", [P_HOME] = "HOME", [P_WSPR] = "WSPR", [P_MYST] = "DV MY STATION",
         [P_WORLD] = "CLOCK", [P_DMM] = "DMM", [P_PSK] = "PSK", [P_NAVTEX] = "NAVTEX", [P_SAT] = "SAT", [P_POTA] = "POTA", [P_SCOUT] = "SCOUT",
-        [P_FOX] = "FOX", [P_ACARS] = "ACARS", [P_CONTEST] = "CONTEST",
+        [P_FOX] = "FOX", [P_ACARS] = "ACARS", [P_CONTEST] = "CONTEST", [P_EMG] = "EMERGENCY",
+        [P_POCSAG] = "POCSAG", [P_AIS] = "AIS", [P_DPMR] = "dPMR", [P_RPTDIR] = "RPT DIR",
+        [P_VMEM] = "VOICE MEM", [P_DR] = "DR", [P_KEYER] = "KEYER",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

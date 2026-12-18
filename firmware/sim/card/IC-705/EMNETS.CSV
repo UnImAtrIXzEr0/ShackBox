@@ -1,0 +1,10 @@
+# MENU > DIGITAL > EMERGENCY's nets for the simulator (docs/EMERGENCY_MODE.md).
+# Made-up nets: not any group's frequencies.
+name,freq_hz,mode,tone,offset_hz,schedule
+TEST VHF,146940000,FM,100.0,-600000,Sun 2000 local
+TEST SIMPLEX,146550000,FM,,,
+TEST UHF,444100000,FM,131.8,+5000000,
+TEST HF,3940000,LSB,,,Daily 1800 local
+TEST 40M,7240000,LSB,,,Sat 0900 local
+TEST DV,145670000,DV,,-600000,
+TEST PKT,145010000,PKT,,,Winlink

@@ -1,0 +1,7 @@
+# The battery table for the simulator (docs/EMERGENCY_MODE.md): made up,
+# not a real battery's figures.
+mv,percent
+6600,0
+7000,20
+7400,80
+8200,100

@@ -1,0 +1,144 @@
+# The Tiles card theme (docs/THEMES.md "Tiles") next to Classic: the main
+# screen, MENU > DIGITAL and the DV pages (the main screen in DV, MENU >
+# CS, MENU > DV GW) in Classic, then the same in Tiles, picked with
+# SET > Display > Theme (> past the built-in ones to the card's TILES).
+#
+#   src/build/sim/shackbox-sim sim/scripts/tiles.txt
+#
+# The card's themes are listed in the card's order: with sim/card as it
+# is, SUNSET then TILES, so > five times from Classic reaches TILES.
+
+utc 2026-12-16 16:49:00
+radio 7072400 USB
+scope 1000 FIX
+ui demo
+wait 1500
+
+# ---- Classic
+shot tl01_classic_main.png
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+shot tl02_classic_digital.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 500
+radio 145500000 DV
+wait 1500
+shot tl03_classic_main_dv.png
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 144 92
+wait 500
+shot tl04_classic_cs.png
+ui key EXIT
+wait 300
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 426 92
+wait 500
+shot tl05_classic_hotspot.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+radio 7072400 USB
+wait 500
+
+# ---- SET > Display > Theme: > to the card's TILES
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 28
+wait 300
+ui key MULTI_push
+wait 500
+ui touch 384 168
+wait 300
+ui touch 384 168
+wait 300
+ui touch 384 168
+wait 300
+ui touch 384 168
+wait 1000
+ui touch 384 168
+wait 1000
+shot tl06_tiles_display.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 1000
+
+# ---- Tiles
+shot tl07_tiles_main.png
+ui key MENU
+wait 300
+shot tl08_tiles_menu.png
+ui touch 287 247
+wait 300
+ui touch 331 180
+wait 300
+shot tl09_tiles_digital.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 500
+radio 145500000 DV
+wait 1500
+shot tl10_tiles_main_dv.png
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 144 92
+wait 500
+shot tl11_tiles_cs.png
+ui key EXIT
+wait 300
+ui key MENU
+wait 300
+ui touch 287 247
+wait 300
+ui touch 426 92
+wait 500
+shot tl12_tiles_hotspot.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+
+# ---- back to Classic (< five times), so the settings are as they were
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 28
+wait 300
+ui key MULTI_push
+wait 500
+ui touch 170 166
+wait 1000
+ui touch 170 166
+wait 1000
+ui touch 170 166
+wait 300
+ui touch 170 166
+wait 300
+ui touch 170 166
+wait 300
+shot tl13_back_classic_display.png

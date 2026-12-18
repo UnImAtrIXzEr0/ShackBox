@@ -26,15 +26,19 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
     NAVTEX\                 NAVTEX messages, OA01.TXT ..
     BBS\                    the BBS's mail, MSG00001.TXT ..
     ACARS\                  ACARS messages heard: ACARS.TXT, ACARS1.TXT the older part
+    POCSAG\                 POCSAG paging heard: POCSAG.TXT, POCSAG1.TXT the older part
+    AIS\                    AIS ship messages heard: AIS.TXT, AIS1.TXT the older part
     CONFIG\                 the files you edit on a PC: MEMORY.CSV, MPAD.CSV, DTMF.CSV,
                             CALLLOG.BIN, CHIRP.CSV, HOME.CSV, RPT.CSV, DMM.TXT,
-                            SCANNER.CSV, LAYOUT.JSN (moved from \IC-705 once)
+                            SCANNER.CSV, LAYOUT.JSN, REPEATER.CSV (moved from \IC-705 once);
+                            KEYER.TXT (the CW keyer's memories, new here)
     LOGS\                   SCANLOG.CSV, SCANLOG1.CSV the older part (the scanner's heard log);
                             the contest log CONTEST.TXT, older ones CONT0001.TXT ..,
                             its exports FD260627.LOG (Cabrillo) and FD260627.ADI (ADIF)
         DMM\                the meter's day logs, yyyymmdd.CSV, NOTIME.CSV
         POTA\               POTA/SOTA's ADIF logs A/H<yymmdd>.ADI, SPOTQ.TXT, the spot lists
         FOX\                fox hunts' tracks, FOX0001.CSV ..
+        TRACK\              the GPS track log, TRK0001.GPX or TRK0001.CSV ..
     THEMES\                 colour themes, NAME.THM (docs/THEMES.md)
 ```
 
@@ -71,9 +75,12 @@ Writes keep the time-outs they had.
 | NAVTEX messages | `\SHACKBOX\NAVTEX` | `\IC-705\NAVTEX` | (only written) | new folder; a name either folder has is not used again |
 | BBS mail | `\SHACKBOX\BBS` | `\IC-705\BBS` | both read | new folder; a message is rewritten where it is |
 | ACARS messages | `\SHACKBOX\ACARS` | `\IC-705\ACARS` | (only written) | new folder: appended to ACARS.TXT; past 256 KB it becomes ACARS1.TXT (docs/ACARS.md) |
+| POCSAG paging | `\SHACKBOX\POCSAG` | `\IC-705\POCSAG` | (only written) | new folder: appended to POCSAG.TXT; past 256 KB it becomes POCSAG1.TXT (docs/POCSAG.md) |
+| AIS ship messages | `\SHACKBOX\AIS` | `\IC-705\AIS` | (only written) | new folder: appended to AIS.TXT; past 256 KB it becomes AIS1.TXT (docs/AIS.md) |
 | the meter's logs | `\SHACKBOX\LOGS\DMM` | `\IC-705\DMM` | (only written) | new folder; a day's file already in the old one (the day of the update) gets a new one in the new folder |
 | POTA/SOTA logs | `\SHACKBOX\LOGS\POTA` | `\IC-705\POTA` | new, then old (the day's logs, the spot lists) | new folder; a file already in the old one (today's log, `SPOTQ.TXT`) is added to where it is, so a day is never split |
 | fox tracks | `\SHACKBOX\LOGS\FOX` | `\IC-705\FOX` | (only written) | new folder; numbers go on from the highest in either |
+| GPS track log | `\SHACKBOX\LOGS\TRACK` | `\IC-705\TRACK` | the newest file's last bytes, once a start (a GPX file left open is closed) | new folder; numbers go on from the highest in either (docs/TRACK.md) |
 | the scanner's heard log | `\SHACKBOX\LOGS` | `\IC-705` | (only written) | new folder: `SCANLOG.CSV` starts afresh there; the old `SCANLOG.CSV`, `SCANLOG1.CSV` stay in `\IC-705` for you |
 | colour themes | `\SHACKBOX\THEMES` | `\IC-705` | both listed (a name in both once), new then old | new folder: written as `THEME.TMP`, then renamed `NAME.THM` (docs/THEMES.md) |
 | the contest log | `\SHACKBOX\LOGS` | `\IC-705` | new, then old | the contest log is appended where it was found, else in the new folder; NEW renames it CONTnnnn.TXT there; exports written beside it (docs/CONTEST.md) |
@@ -115,6 +122,7 @@ radio never writes one while you edit the other:
 | `\IC-705\DMM.TXT` | `\SHACKBOX\CONFIG\DMM.TXT` | no |
 | `\IC-705\SCANNER.CSV` | `\SHACKBOX\CONFIG\SCANNER.CSV` | no |
 | `\IC-705\LAYOUT.JSN` | `\SHACKBOX\CONFIG\LAYOUT.JSN` | no |
+| `\IC-705\REPEATER.CSV` | `\SHACKBOX\CONFIG\REPEATER.CSV` | no (the repeater directory's list: docs/RPTDIR.md) |
 
 At every start, right after the folders are made (`main.c` `card_ready`:
 `sdp_start`, then `sdp_move`, `src/fs/sd_move.c`), each of these found in
@@ -200,6 +208,10 @@ These stay in `\IC-705`, read and written as before:
   language packs, not to `CONFIG` first;
 - `SAT\TLE.TXT` and `SATS.TXT` (`docs/SAT.md`): read only, and refreshed
   by you from the web; they go with the packs' phase.
+- emergency mode's `EMNETS.CSV` and `EMBATT.CSV` and its net log `EMLOG.TXT`,
+  `EMLOG.ADI` (`docs/EMERGENCY_MODE.md`): the page came after phase 2 and
+  still keeps them in `\IC-705`; they go to `CONFIG` and `LOGS` with a
+  migration of their own.
 
 The console's `ls`, `put` and `rm` (and `tools/ic705_update.py`) still
 work on `\IC-705` only.

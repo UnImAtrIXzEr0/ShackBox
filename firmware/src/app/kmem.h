@@ -1,0 +1,48 @@
+/* CW keyer memories (kmem.c), MENU > DIGITAL > KEYER (kmem_ui.c), and a
+ * small C API for other pages (the contest page later): the eight
+ * templates of the library (shackbox_kmem.h, sbx_kmem_*: {MYCALL} {CALL}
+ * {RST} {NR} {EXCH} {NAME} {CLASS} {SECT} {GRID}, cut numbers) kept in
+ * \SHACKBOX\CONFIG\KEYER.TXT, and the one way to send one.
+ *
+ * Sending: kmem_send() is the only call that asks for a memory to go out.
+ * Transmit OFF refuses first (TXG_TX_OFF); then the message goes to CW's
+ * one way out, cw_key_send() (drivers/cw_key.h: CW keyed per element),
+ * which asks for the transmission by radio_tx_ask(CW_KEY_ASK_S,
+ * TXG_SRC_CW) only, so the switch, the power ceiling, the SWR trip, the
+ * time-out timer, CW's key-down limit and the automatic-transmit
+ * watchdog all hold (tools/test_tx_paths.py checks it keys nothing else).
+ *
+ * The file's text: one memory a line, "1=CQ TEST {MYCALL} TEST" (1..8),
+ * '#' comments and blank lines skipped; a memory not in the file keeps
+ * the library's default. kmem.c has no card, screen or OS
+ * (tests/test_kmem.c). */
+#ifndef KMEM_H
+#define KMEM_H
+
+#include "shackbox_kmem.h"
+
+#define KMEM_N    8                     /* M1..M8 */
+#define KMEM_LEN  64                    /* a template's bytes, its NUL counted */
+#define KMEM_TEXT_MAX (KMEM_N * (KMEM_LEN + 4) + 128)   /* the file at most */
+
+/* the file's text (@n bytes) into the memories: how many lines were
+ * taken; *@bad the lines refused (not "N=", N out of range, or a
+ * template the library refuses) */
+int kmem_parse(const char *text, int n, int *bad);
+/* the memories as the file's text into @out (@cap): its length, -1 if it
+ * does not fit */
+int kmem_format(char *out, int cap);
+
+/* memory @i (0..7) filled in from @c, cut numbers @cut (SBX_KMEM_CUT_*)
+ * into @out: its length, or the library's error (< 0) */
+int kmem_text(int i, const struct sbx_kmem_ctx *c, int cut, char *out, int cap);
+/* Send memory @i: filled in (as kmem_text) into @out, then sent at @wpm
+ * in @mode (the radio's now) by cw_key_send(). A negative answer is
+ * kmem_text's error (nothing asked); else the tx_guard_why: TXG_TX_OFF
+ * with Transmit OFF (checked first), TXG_NO_MODE outside CW and CW-R,
+ * TXG_LOCKED for a speed outside 5..40 WPM or a message still waiting or
+ * going out, TXG_OK when the transmission was asked for (tx_guard may
+ * still refuse it, and its note says why). */
+int kmem_send(int i, const struct sbx_kmem_ctx *c, int cut, int wpm, int mode, char *out, int cap);
+
+#endif

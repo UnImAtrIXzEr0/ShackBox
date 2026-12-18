@@ -49,6 +49,7 @@
 #include "scope.h"
 #include "rf.h"
 #include "tx.h"
+#include "txcomp.h"
 #include "status.h"
 #include "armlink.h"
 #include "fcal.h"
@@ -56,6 +57,7 @@
 #include "rds.h"
 #include "filt.h"
 #include "replay.h"
+#include "cwkey.h"
 
 /* Read by tools/sharc/test_dsp_boot.py through the build's symbol dump:
    keep their names. */
@@ -358,7 +360,9 @@ static void command(int w)
   else if (top == 0x7C) {       /* stream the microphone to the ARM */
     probe = w & 0xFFFF;
     probe_slot = (w >> 16) & (PROBE_WFM ? 3 : 1);
-  } else if (top == 0x7E)
+  } else if (top == 0x6A)
+    txcomp_word(w);             /* ours: SSB's COMP, the ALC's trim (txcomp.h) */
+  else if (top == 0x7E)
     tx_test(w);                 /* ours: the transmit test signal (tx.c) */
   else if (top == 0x7D)
     tx_tone(w);                 /* and its tone */
@@ -374,6 +378,8 @@ static void command(int w)
     rf_read(w);                 /* ours, debugging: a register read back (rf.h) */
   else if (top == 0x6F)
     replay_word(w);             /* ours: instant replay (replay.h) */
+  else if (top == 0x71)
+    cwkey_word(w);              /* ours: CW keying (cwkey.h) */
   else if (top == 0x00) {
     transmitting = (w >> 23) & 1;
     rf_txrx(w);

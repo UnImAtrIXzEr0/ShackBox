@@ -73,7 +73,9 @@ enum ui_tile_look {
     UI_TILE_AMBER,                      /* being adjusted */
     UI_TILE_OFF,                        /* not available: flatter, darker */
 };
-#define UI_TILE_RADIUS 7
+#define UI_TILE_RADIUS (ui_th_radius)   /* the theme's tile_radius: Classic 7 */
+/* The theme's tile_shape: raised as above (Classic), or flat: one colour
+ * (the look's _top), no light line; the edge and pressed colour as raised */
 void ui_tile_style(lv_obj_t *o, enum ui_tile_look look);
 
 #endif

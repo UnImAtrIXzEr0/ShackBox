@@ -60,6 +60,15 @@
 #include "fox_ui.h"
 #include "acars_ui.h"
 #include "contest_ui.h"
+#include "emg.h"
+#include "emg_ui.h"
+#include "pocsag_ui.h"
+#include "ais_ui.h"
+#include "dpmr_ui.h"
+#include "rptdir_ui.h"
+#include "vmem_ui.h"
+#include "dr_ui.h"
+#include "kmem_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
 #include "menu_ui.h"
@@ -74,9 +83,11 @@
 #include "dsp_files.h"
 #include "fpga_choice.h"
 #include "replay.h"
+#include "track_log.h"
 #include "civ.h"
 #include "civ_usb.h"
 #include "usb_audio.h"
+#include "web_ptt.h"
 #include "remote_task.h"
 #define LOG_TAG "menu"
 #include "log.h"
@@ -318,7 +329,8 @@ static const struct tile_def menu_tiles[2][10] = {
 
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
-       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_N };
+       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_EMG_KEY,
+       F_TRACK, F_TRACK_IV, F_TRACK_FMT, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
     [F_BEEP] = STR_MENU_BEEP_LEVEL,            /* no beep sound is made */
@@ -430,7 +442,7 @@ static void on_page_no(lv_event_t *e)
 static void go_back(void)
 {
     enum page to = menu_nav_back(pg.at);
-    int row = pg.at == P_DVMODE ? pg.dv_mode : menu_nav_back_row(pg.at);
+    int row = pg.at == P_DVMODE ? pg.dv_mode : pg.at == P_DPMR ? DVMODE_N : menu_nav_back_row(pg.at);
 
     if (to == P_NONE) {
         close_all();
@@ -661,6 +673,20 @@ static void build_fox(void)
     fox_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
 }
 
+/* MENU > DIGITAL > RPT DIR: the nearest repeaters from your list (receive only) */
+static void build_rptdir(void)
+{
+    pg.root = frame(0, tr(STR_MENU_RPTDIR));
+    rptdir_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > VOICE MEM: clips of the receive audio on the card (nothing transmits) */
+static void build_vmem(void)
+{
+    pg.root = frame(0, tr(STR_MENU_VMEM));
+    vmem_ui_build(pg.root, BAR_H, go_back);     /* back to the DIGITAL list */
+}
+
 /* MENU > DIGITAL > ACARS: aircraft messages on the airband (receive only) */
 static void build_acars(void)
 {
@@ -673,6 +699,55 @@ static void build_contest(void)
 {
     pg.root = frame(0, tr(STR_MENU_CONTEST));
     contest_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > EMERGENCY: the go-kit page (receive and logging
+ * only); its confirm screen first. Opened by the quick presses
+ * (menu_ui_emergency), its CANCEL closes the menu instead of going back to
+ * the DIGITAL list. */
+static int emg_by_key;
+
+static void build_emg(void)
+{
+    pg.root = frame(0, tr(STR_MENU_EMERGENCY));
+    emg_ui_build(pg.root, BAR_H, go_back, close_all, emg_by_key);
+    emg_by_key = 0;
+}
+
+void menu_ui_emergency(void)
+{
+    if (pg.at == P_EMG || pg.want == P_EMG)
+        return;
+    emg_by_key = 1;
+    want(P_EMG);
+}
+
+/* MENU > DIGITAL > POCSAG: pager messages (receive only) */
+static void build_pocsag(void)
+{
+    pg.root = frame(0, tr(STR_MENU_POCSAG));
+    pocsag_ui_build(pg.root, BAR_H, go_back);      /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > AIS: ships heard (receive only) */
+static void build_ais(void)
+{
+    pg.root = frame(0, tr(STR_MENU_AIS));
+    ais_ui_build(pg.root, BAR_H, go_back);         /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > DR: D-STAR DR mode, FROM and TO (the PTT transmits) */
+static void build_dr(void)
+{
+    pg.root = frame(0, tr(STR_MENU_DR));
+    dr_ui_build(pg.root, BAR_H, go_back);
+}
+
+/* MENU > DIGITAL > KEYER: the CW keyer's memories (SEND locked: no CW keying path yet) */
+static void build_kmem(void)
+{
+    pg.root = frame(0, tr(STR_MENU_KEYER));
+    kmem_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_sat(void)
@@ -815,6 +890,13 @@ static void build_conn(void)
 {
     pg.root = frame(0, tr(STR_MENU_CONNECTORS));
     conn_ui_build(pg.root, BAR_H, go_back);           /* its return: back to SET */
+}
+
+/* SET > DV MODES > dPMR: calls heard (receive only) */
+static void build_dpmr(void)
+{
+    pg.root = frame(0, tr(STR_MENU_DPMR));
+    dpmr_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_dvmode(void)
@@ -1061,6 +1143,17 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_USB_AUDIO);
         lv_snprintf(t, size, "%s", usb_audio_on_of(s.usb_audio) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
+    case F_EMG_KEY:                     /* CALL pressed quickly: EMERGENCY's confirm screen (emg.h) */
+        *name = tr(STR_MENU_EMERGENCY_KEY);
+        if (emg_presses_of(s.emg_key))
+            lv_snprintf(t, size, tr(STR_MENU_EMERGENCY_CALL_X), emg_presses_of(s.emg_key));
+        else
+            lv_snprintf(t, size, "%s", tr(STR_MENU_OFF));
+        return 0;
+    case F_WEB_PTT:                     /* the web page's PTT may ask for transmit (web_ptt.h) */
+        *name = tr(STR_MENU_WEB_PTT);
+        lv_snprintf(t, size, "%s", web_ptt_on_of(s.web_ptt) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
         *name = tr(STR_MENU_FPGA);
         lv_snprintf(t, size, "%s", fpga_choice_name(fpga_choice_decode(s.fpga_choice)));
@@ -1077,6 +1170,21 @@ static int func_row(int i, const char **name, char *t, int size)
         case TXG_FPGA_REFUSED: lv_snprintf(t, size, tr(STR_MENU_REFUSED)); return 0;
         default:               lv_snprintf(t, size, "-"); return 1;     /* stock's runs */
         }
+    case F_TRACK:                       /* the GPS track to the card (track_card.h) */
+        *name = tr(STR_MENU_GPS_LOGGER);
+        lv_snprintf(t, size, "%s", track_on_of(s.track_on) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
+    case F_TRACK_IV:                    /* Auto, or every 1 .. 60 s (track_log.h) */
+        *name = tr(STR_MENU_GPS_LOG_INTERVAL);
+        if (track_interval_of(s.track_iv))
+            lv_snprintf(t, size, tr(STR_MENU_GPS_LOG_EVERY), track_interval_of(s.track_iv));
+        else
+            lv_snprintf(t, size, "%s", tr(STR_MENU_GPS_LOG_AUTO));
+        return 0;
+    case F_TRACK_FMT:                   /* GPX or CSV */
+        *name = tr(STR_MENU_GPS_LOG_FORMAT);
+        lv_snprintf(t, size, "%s", track_gpx_of(s.track_fmt) ? "GPX" : "CSV");
+        return 0;
     default:
         *name = i < F_N ? tr_id(func_not_yet[i]) : "";
         lv_snprintf(t, size, tr(STR_MENU_NOT_YET_2));
@@ -1209,6 +1317,18 @@ static void func_open(int i)
         usb_audio_ask(s.usb_audio == USB_AUDIO_ON);
         LOGI("USB Audio %s (SET > Function)", s.usb_audio == USB_AUDIO_ON ? "ON" : "OFF");
         break;
+    case F_EMG_KEY:                     /* OFF, CALL x5, CALL x4 */
+        s.emg_key = emg_key_next(s.emg_key);
+        settings_set(&s);
+        LOGI("Emergency Key: CALL x%d (0: OFF) (SET > Function)", emg_presses_of(s.emg_key));
+        break;
+    case F_WEB_PTT:                     /* the value only: the Wi-Fi task reads it (web_ptt_config) */
+        s.web_ptt = web_ptt_on_of(s.web_ptt) ? 0 : WEB_PTT_ON;
+        settings_set(&s);
+        LOGW("Web PTT %s (SET > Function)", s.web_ptt == WEB_PTT_ON ? "ON" : "OFF");
+        if (s.web_ptt == WEB_PTT_ON)
+            menu_ui_note(tr(STR_MENU_WEB_PTT_NOTE));
+        break;
     case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
         int restart, to = fpga_choice_toggle(&s.fpga_choice);
         const char *say = fpga_choice_prompt(to, fpga_running(), dsp_files_ours_present(), &restart);
@@ -1243,6 +1363,21 @@ static void func_open(int i)
             menu_ui_note(tr(STR_MENU_TX_ON_TEST_FPGA_5));
             break;
         }
+        break;
+    case F_TRACK:                       /* the value; the remote task starts or ends the file */
+        s.track_on = track_on_of(s.track_on) ? 0 : 1;
+        settings_set(&s);
+        LOGI("GPS Logger %s (SET > Function)", s.track_on ? "ON" : "OFF");
+        break;
+    case F_TRACK_IV:                    /* a change while ON starts a new file */
+        s.track_iv = (uint8_t)track_next_interval(s.track_iv);
+        settings_set(&s);
+        LOGI("GPS Log Interval %d s (0: Auto) (SET > Function)", track_interval_of(s.track_iv));
+        break;
+    case F_TRACK_FMT:
+        s.track_fmt = track_gpx_of(s.track_fmt) ? 1 : 0;
+        settings_set(&s);
+        LOGI("GPS Log Format %s (SET > Function)", s.track_fmt ? "CSV" : "GPX");
         break;
     default:
         if (i < F_N) {
@@ -1353,7 +1488,9 @@ const char *menu_ui_tx_missing(int mode)
 
     settings_get(&s);
     switch (mode) {
-    case RADIO_DV: case RADIO_M17: case RADIO_YSF:
+    case RADIO_DV:                      /* and a repeater route only as DR chose it (dr.h) */
+        return s.my_call[0] ? dr_ui_tx_missing(radio.hz) : tr(STR_MENU_MY_CALL);
+    case RADIO_M17: case RADIO_YSF:
         return s.my_call[0] ? 0 : tr(STR_MENU_MY_CALL);
     case RADIO_DMR:
         return s.dmr_id ? 0 : tr(STR_MENU_DMR_ID);
@@ -1392,6 +1529,10 @@ static void list_open(int i)
         return;
     }
     if (pg.at == P_DVM) {
+        if (i == DVMODE_N) {            /* the last row: dPMR, receive only */
+            want(P_DPMR);
+            return;
+        }
         pg.dv_mode = i;
         want(P_DVMODE);
         return;
@@ -1473,14 +1614,25 @@ static void build_list(enum page p)
                        : p == P_FUNC ? tr(STR_MENU_FUNCTION) : p == P_DIGI ? tr(STR_MENU_DIGITAL)
                        : p == P_DVM ? tr(STR_MENU_DV_MODES) : p == P_MYST ? tr(STR_MENU_DV_MY_STATION) : tr(STR_MENU_SET));
     pg.n = p == P_QUICK ? (pg.dv ? Q_N : quick_ssb() ? SSBRX_ROWS : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
-           : p == P_DIGI ? MENU_DIGI_N : p == P_DVM ? DVMODE_N : p == P_MYST ? MY_N : MENU_SET_N;
+           : p == P_DIGI ? MENU_DIGI_N : p == P_DVM ? DVMODE_N + 1 : p == P_MYST ? MY_N : MENU_SET_N;
     for (int r = 0; r < ROWS; r++) {
-        lv_obj_t *b = ui_box(pg.root, 0, BAR_H + r * rh, w, rh);
+        lv_obj_t *b;
 
-        lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
-        lv_obj_set_style_border_width(b, 1, 0);
-        lv_obj_set_style_border_color(b, ui_c(UI_EDGE), 0);
-        lv_obj_set_style_bg_color(b, ui_c(UI_SELECT), 0);
+        if (ui_th_list == UI_LIST_TILES) {      /* the theme's list_style: each row a tile, a gap between */
+            b = ui_box(pg.root, 4, BAR_H + r * rh + 2, w - 8, rh - 4);
+            lv_obj_set_style_radius(b, UI_TILE_RADIUS, 0);
+            lv_obj_set_style_border_width(b, 1, 0);
+            lv_obj_set_style_border_color(b, ui_c(UI_EDGE), 0);
+            lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+            lv_obj_set_style_bg_color(b, ui_c(UI_KEY), 0);
+            lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+        } else {                                /* Classic: rows ruled off */
+            b = ui_box(pg.root, 0, BAR_H + r * rh, w, rh);
+            lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
+            lv_obj_set_style_border_width(b, 1, 0);
+            lv_obj_set_style_border_color(b, ui_c(UI_EDGE), 0);
+            lv_obj_set_style_bg_color(b, ui_c(UI_SELECT), 0);
+        }
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
         pg.row[r] = b;
@@ -1574,6 +1726,9 @@ static void list_update(void)
             } else if (pg.at == P_DIGI) {
                 name = tr_id(menu_digi_modes[i].name);
                 value = tr_id(menu_digi_modes[i].what);
+            } else if (pg.at == P_DVM && i == DVMODE_N) {
+                name = tr(STR_DVM_DPMR);
+                value = tr(STR_DVM_DPMR_WHAT);
             } else if (pg.at == P_DVM) {
                 name = dvmode_ui_name(i);
                 dvmode_ui_summary(i, t, sizeof t);
@@ -1594,7 +1749,15 @@ static void list_update(void)
         lv_label_set_text(pg.row_value[r], value);
         editing = pg.at == P_TIME && pg.edit && i == T_OFFSET;
         lv_obj_set_style_text_color(pg.row_value[r], ui_c(grey ? UI_FAINT : editing ? UI_AMBER : UI_CYAN), 0);
-        lv_obj_set_style_bg_opa(pg.row[r], i == pg.sel && i < pg.n ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        if (ui_th_list == UI_LIST_TILES) {      /* a tile a row: the picked one in the select colour */
+            lv_obj_set_style_bg_color(pg.row[r], ui_c(i == pg.sel && i < pg.n ? UI_SELECT : UI_KEY), 0);
+            if (i < pg.n || *name)              /* rows past the list's end: no empty tiles */
+                lv_obj_remove_flag(pg.row[r], LV_OBJ_FLAG_HIDDEN);
+            else
+                lv_obj_add_flag(pg.row[r], LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_set_style_bg_opa(pg.row[r], i == pg.sel && i < pg.n ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        }
     }
     if (pages < 1)
         pages = 1;
@@ -1725,8 +1888,36 @@ int menu_ui_input(const struct input_event *e)
         fox_ui_zoom(e->value);          /* MULTI: the map's range */
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_RPTDIR) {
+        rptdir_ui_dial(e->value);       /* MULTI: the repeater picked */
+        return 1;
+    }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_VMEM) {
+        vmem_ui_dial(e->value);         /* MULTI: the memory picked */
+        return 1;
+    }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_DR) {
+        dr_ui_dial(e->value);
+        return 1;
+    }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_KEYER) {
+        kmem_ui_dial(e->value);
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_ACARS) {
         acars_ui_dial(e->value);        /* MULTI: the message picked */
+        return 1;
+    }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_EMG) {
+        emg_ui_dial(e->value);          /* MULTI: the net picked */
+        return 1;
+    }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_POCSAG) {
+        pocsag_ui_dial(e->value);     /* MULTI: the one picked */
+        return 1;
+    }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_AIS) {
+        ais_ui_dial(e->value);        /* MULTI: the one picked */
         return 1;
     }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_HELL) {
@@ -1763,6 +1954,12 @@ int menu_ui_input(const struct input_event *e)
             ;                           /* the messages or the filter first */
         else if (pg.at == P_ACARS && acars_ui_back())
             ;                           /* the reader first */
+        else if (pg.at == P_EMG && emg_ui_back())
+            ;                           /* the confirm screen: CANCEL */
+        else if (pg.at == P_POCSAG && pocsag_ui_back())
+            ;                           /* the reader first */
+        else if (pg.at == P_AIS && ais_ui_back())
+            ;                           /* the reader first */
         else if (pg.at == P_HOTSPOT && hotspot_ui_back())
             ;                           /* the keyboard first */
         else if (pg.at == P_PIC && pic_ui_back())
@@ -1790,6 +1987,8 @@ int menu_ui_input(const struct input_event *e)
             ft8_ui_push();              /* answer the decode picked */
         else if (pg.at == P_BBS)
             bbs_ui_push();              /* the message picked opened */
+        else if (pg.at == P_EMG)
+            emg_ui_push();              /* the net picked tuned */
         return 1;
     default:
         return 0;                       /* the others go on to the main screen */
@@ -1869,6 +2068,8 @@ void menu_ui_update(int dv)
             rec_ui_closed();
         if (pg.at == P_DVMODE)
             dvmode_ui_closed();
+        if (pg.at == P_DPMR)
+            dpmr_ui_closed();           /* the radio back, the listener let go: keying allowed again */
         if (pg.at == P_CS)
             cs_ui_closed();
         if (pg.at == P_DVMEM)
@@ -1897,10 +2098,24 @@ void menu_ui_update(int dv)
             scout_ui_closed();
         if (pg.at == P_FOX)
             fox_ui_closed();
+        if (pg.at == P_RPTDIR)
+            rptdir_ui_closed();         /* the search stopped, its memory back */
+        if (pg.at == P_VMEM)
+            vmem_ui_closed();           /* stopped, the memory back */
         if (pg.at == P_ACARS)
             acars_ui_closed();          /* the decoder stopped, the radio back */
         if (pg.at == P_CONTEST)
             contest_ui_closed();        /* the log back to the heap */
+        if (pg.at == P_EMG)
+            emg_ui_closed();            /* the screen and the radio put back */
+        if (pg.at == P_POCSAG)
+            pocsag_ui_closed();    /* the decoder stopped, the radio back, keying allowed again */
+        if (pg.at == P_AIS)
+            ais_ui_closed();       /* the decoder stopped, the radio back, keying allowed again */
+        if (pg.at == P_DR)
+            dr_ui_closed();
+        if (pg.at == P_KEYER)
+            kmem_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1972,6 +2187,8 @@ void menu_ui_update(int dv)
                 build_rec();
             else if (pg.at == P_DVMODE)
                 build_dvmode();
+            else if (pg.at == P_DPMR)
+                build_dpmr();
             else if (pg.at == P_CS)
                 build_cs();
             else if (pg.at == P_DVMEM)
@@ -2004,6 +2221,20 @@ void menu_ui_update(int dv)
                 build_acars();
             else if (pg.at == P_CONTEST)
                 build_contest();
+            else if (pg.at == P_EMG)
+                build_emg();
+            else if (pg.at == P_POCSAG)
+                build_pocsag();
+            else if (pg.at == P_AIS)
+                build_ais();
+            else if (pg.at == P_RPTDIR)
+                build_rptdir();
+            else if (pg.at == P_VMEM)
+                build_vmem();
+            else if (pg.at == P_DR)
+                build_dr();
+            else if (pg.at == P_KEYER)
+                build_kmem();
             else
                 build_list(pg.at);
         }
@@ -2074,6 +2305,8 @@ void menu_ui_update(int dv)
         rec_ui_update();
     if (pg.at == P_DVMODE)
         dvmode_ui_update();
+    if (pg.at == P_DPMR)
+        dpmr_ui_update();
     if (pg.at == P_CS)
         cs_ui_update();
     if (pg.at == P_DVMEM)
@@ -2106,5 +2339,19 @@ void menu_ui_update(int dv)
         acars_ui_update();
     if (pg.at == P_CONTEST)
         contest_ui_update();
+    if (pg.at == P_EMG)
+        emg_ui_update();
+    if (pg.at == P_POCSAG)
+        pocsag_ui_update();
+    if (pg.at == P_AIS)
+        ais_ui_update();
+    if (pg.at == P_RPTDIR)
+        rptdir_ui_update();
+    if (pg.at == P_VMEM)
+        vmem_ui_update();
+    if (pg.at == P_DR)
+        dr_ui_update();
+    if (pg.at == P_KEYER)
+        kmem_ui_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }

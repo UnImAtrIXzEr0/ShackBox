@@ -19,7 +19,7 @@
 #define LOG_TAG "ft8"
 
 #define RATE       16000                /* the feed (radio_want_audio: 48 kHz / 3) */
-#define RING_N     (1u << 18)           /* 16 s of it: a slot's decode must take less */
+#define RING_N     FT8_RX_RING_N        /* 16 s of it: a slot's decode must take less */
 /* a decode longer than two thirds of a slot (FT8 10 s, FT4 5 s): the next
  * one in one round (finish_fast) */
 #define FAST_MS(slot_ms) ((uint32_t)(slot_ms) * 2 / 3)
@@ -337,6 +337,16 @@ void ft8_rx_audio(int16_t *out, int n)
 
     for (int i = 0; i < n; i++)
         out[i] = ring[(w - (uint32_t)n + (uint32_t)i) % RING_N];
+}
+
+uint32_t ft8_rx_ring_w(void)
+{
+    return ring_w;
+}
+
+const int16_t *ft8_rx_ring(void)
+{
+    return ring;
 }
 
 int ft8_rx_background(void)

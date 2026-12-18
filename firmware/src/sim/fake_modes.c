@@ -3,22 +3,27 @@
  * run as on the radio (sim_rtos.c) and call these, so the pages show
  * what they would: FT8 / FT4 decodes each slot, WSPR spots and MarsChat
  * messages, APRS stations around the GPS's position, CW, RTTY and NAVTEX
- * text, ACARS messages (made up), and the mode detector the answer a script sets (sim_detect: the
+ * text, ACARS messages, POCSAG pages, AIS ships and dPMR calls (made up), and the mode detector the answer a script sets (sim_detect: the
  * script's "detect" line; it does not look at the audio). Hellschreiber,
  * SSTV and transmitting give nothing.
  *
  * To change what is heard: the tables below (FT8_HEARD, WSPR_HEARD,
- * APRS_HEARD, CW_TEXT, RTTY_TEXT, NAVTEX_HEARD, ACARS_HEARD). The receive audio (sim_audio_sample)
+ * APRS_HEARD, CW_TEXT, RTTY_TEXT, NAVTEX_HEARD, ACARS_HEARD, POCSAG_HEARD, AIS_HEARD). The receive audio (sim_audio_sample)
  * is noise with the FT8 stations' tones in it, for the waterfalls. */
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "FreeRTOS.h"
 #include "gps.h"
 #include "radio.h"
 #include "shackbox_acars.h"
+#include "shackbox_ais.h"
+#include "shackbox_dpmr.h"
 #include "shackbox_aprs.h"
+#include "shackbox_pocsag.h"
+#include "shackbox_aprsfreq.h"
 #include "shackbox_audio.h"
 #include "shackbox_cw.h"
 #include "shackbox_detect.h"
@@ -33,7 +38,13 @@
 #include "shackbox_rtty.h"
 #include "shackbox_rxmode.h"
 #include "shackbox_sstv.h"
+#include "shackbox_track.h"
 #include "shackbox_wsprrx.h"
+#include "shackbox_rptdir.h"
+#include "shackbox_voicemem.h"
+#include "shackbox_dstar.h"
+#include "shackbox_kmem.h"
+#include "shackbox_webptt.h"
 #include "dig_rx.h"
 #include "psk_gen.h"
 #include "sim.h"
@@ -455,6 +466,14 @@ void sbx_aprs_rx_samples(const int16_t *x, int n)
 void sbx_aprs_on_frame(sbx_aprs_frame_cb cb)
 {
     aprs_cb = cb;
+}
+
+/* the APRS frequency reader (shackbox_aprsfreq.h): none found (the
+ * simulator's frames carry no frequency) */
+int sbx_aprs_freq(const char *dst, const uint8_t *info, int n, struct sbx_aprs_freq *out)
+{
+    (void)dst, (void)info, (void)n, (void)out;
+    return 0;
 }
 
 uint32_t sbx_aprs_seconds(void)
@@ -1106,4 +1125,676 @@ int sbx_acars_take(struct sbx_acars_msg *m, char *text, int cap)
     ac_i++;
     ac_next = sim_ms + 2500;
     return 1;
+}
+
+/* ------------------------------------------------------------ POCSAG */
+
+/* made-up pages (addresses no network gave out; calls N0CALL and K1ABC),
+ * a few seconds apart: alphanumeric at 1200, a numeric one at 512, a
+ * tone-only one, one with a codeword not put right, one at 2400, a long
+ * one for the reader */
+static const struct {
+    uint32_t ric;
+    int function, kind, baud, bad, fixed;
+    const char *text;
+} POCSAG_HEARD[] = {
+    { 1234565, 3, 2, 1200, 0, 0, "N0CALL: SAMPLE PAGE FOR THE SIMULATOR" },
+    { 208, 0, 1, 512, 0, 2, "555 0100" },
+    { 1234565, 1, 0, 1200, 0, 0, "" },
+    { 99001, 3, 2, 1200, 1, 3, "K1ABC DE N0CALL: NET AT 2000 UTC (MADE UP)" },
+    { 1234565, 3, 2, 2400, 0, 0, "WX: SAMPLE FORECAST TEXT, NOTHING HERE IS REAL" },
+    { 99001, 3, 2, 1200, 0, 0, "A LONGER MADE-UP PAGE: LINE ONE OF THE SIMULATOR'S TEXT\nLINE TWO, TO SEE THE READER "
+      "WRAP AND BREAK LINES; THE ADDRESSES AND CALLS ARE NOT REAL ONES" },
+};
+#define POCSAG_N ((int)(sizeof POCSAG_HEARD / sizeof POCSAG_HEARD[0]))
+
+static uint32_t pg_next, pg_batches;
+static int pg_i, pg_on, pg_baud;
+
+int sbx_pocsag_init(int rate_hz, int baud)
+{
+    if (rate_hz < 8000 || (baud != 0 && baud != 512 && baud != 1200 && baud != 2400))
+        return -1;
+    pg_i = 0;
+    pg_on = 1;
+    pg_baud = baud;
+    pg_next = sim_ms + 2500;
+    return 0;
+}
+
+void sbx_pocsag_push(const int16_t *x, int n)
+{
+}
+
+void sbx_pocsag_flush(void)
+{
+}
+
+int sbx_pocsag_read(struct sbx_pocsag_msg *m)
+{
+    int n;
+
+    while (pg_on && pg_i < POCSAG_N && pg_baud && POCSAG_HEARD[pg_i].baud != pg_baud)
+        pg_i++;                         /* not the bit rate listened for: not heard */
+    if (!pg_on || pg_i >= POCSAG_N || (int32_t)(sim_ms - pg_next) < 0)
+        return 0;
+    memset(m, 0, sizeof *m);
+    m->ric = POCSAG_HEARD[pg_i].ric;
+    m->function = POCSAG_HEARD[pg_i].function;
+    m->kind = POCSAG_HEARD[pg_i].kind;
+    m->baud = POCSAG_HEARD[pg_i].baud;
+    m->bad_codewords = POCSAG_HEARD[pg_i].bad;
+    m->fixed_bits = POCSAG_HEARD[pg_i].fixed;
+    n = (int)strlen(POCSAG_HEARD[pg_i].text);
+    if (n > SBX_POCSAG_TEXT - 1)
+        n = SBX_POCSAG_TEXT - 1;
+    memcpy(m->text, POCSAG_HEARD[pg_i].text, (size_t)n);
+    m->len = n;
+    pg_batches += 3;
+    pg_i++;
+    pg_next = sim_ms + 2500;
+    return 1;
+}
+
+void sbx_pocsag_counts(struct sbx_pocsag_counts *out)
+{
+    memset(out, 0, sizeof *out);
+    out->batches = pg_batches;
+    out->codewords = pg_batches * 16;
+    out->messages = (uint32_t)pg_i;
+    out->bad_codewords = pg_i > 3 ? 1 : 0;
+}
+
+/* ------------------------------------------------------------ AIS */
+
+/* made-up ships (MMSIs with country digits no country has, 100 and 101;
+ * names and calls made up), placed by offsets in metres east and north of
+ * the GPS's position, a few seconds apart: class A position reports and
+ * their voyage data, a class B yacht, one with no position yet */
+static const struct {
+    uint32_t mmsi;
+    int type, part, status, east, north, sog, cog, ship_type;
+    const char *name, *call;
+} AIS_HEARD[] = {
+    { 100000001, 1, 0, 0, 3200, 4100, 123, 2345, 0, "", "" },
+    { 100000001, 5, 0, 0, 0, 0, 0, 0, 70, "SAMPLE CARGO", "N0CALL" },
+    { 101000002, 18, 0, 15, -2100, -1500, 55, 900, 0, "", "" },
+    { 101000002, 24, 0, 15, 0, 0, 0, 0, 0, "SIM YACHT", "" },
+    { 100000003, 1, 0, 5, -900, 2600, 0, 3600, 0, "", "" },
+    { 100000004, 3, 0, 7, 5200, -3300, 41, 1800, 0, "", "" },
+    { 100000004, 5, 0, 0, 0, 0, 0, 0, 30, "MADE UP FISHER", "K1ABC" },
+    { 100000005, 5, 0, 0, 0, 0, 0, 0, 60, "NO POSITION YET", "" },
+};
+#define AIS_N ((int)(sizeof AIS_HEARD / sizeof AIS_HEARD[0]))
+
+static uint32_t ais_next, ais_frames;
+static int ais_i, ais_on;
+
+int sbx_ais_init(int rate_hz)
+{
+    if (rate_hz < 24000)
+        return -1;
+    ais_i = 0;
+    ais_on = 1;
+    ais_next = sim_ms + 1500;
+    return 0;
+}
+
+void sbx_ais_reset(void)
+{
+}
+
+void sbx_ais_push(const int16_t *x, int n)
+{
+}
+
+int sbx_ais_waiting(void)
+{
+    return ais_on && ais_i < AIS_N && (int32_t)(sim_ms - ais_next) >= 0;
+}
+
+int sbx_ais_read(struct sbx_ais_msg *m, char *nmea, int cap, int channel, int seq)
+{
+    int32_t lat0 = (int32_t)((int64_t)gps.lat_e6 * 6 / 10), lon0 = (int32_t)((int64_t)gps.lon_e6 * 6 / 10);
+
+    if (!sbx_ais_waiting())
+        return 0;
+    memset(m, 0, sizeof *m);
+    m->type = AIS_HEARD[ais_i].type;
+    m->mmsi = AIS_HEARD[ais_i].mmsi;
+    m->part = AIS_HEARD[ais_i].part;
+    m->status = AIS_HEARD[ais_i].status;
+    m->sog = AIS_HEARD[ais_i].sog;
+    m->cog = AIS_HEARD[ais_i].cog;
+    m->heading = 511;
+    m->ship_type = AIS_HEARD[ais_i].ship_type;
+    if (m->type == 1 || m->type == 3 || m->type == 18) {
+        m->has_pos = 1;                 /* metres to 1/10000 minute: 1852 m a minute (east: at about 50 degrees) */
+        m->lat = lat0 + AIS_HEARD[ais_i].north * 10000 / 1852;
+        m->lon = lon0 + AIS_HEARD[ais_i].east * 10000 / 1190;
+    }
+    snprintf(m->name, sizeof m->name, "%s", AIS_HEARD[ais_i].name);
+    snprintf(m->callsign, sizeof m->callsign, "%s", AIS_HEARD[ais_i].call);
+    if (nmea && cap > 0)                /* not a real sentence: the simulator's mark */
+        snprintf(nmea, (size_t)cap, "!AIVDM,1,1,%d,%c,SIMULATOR-%09lu,0*00\r\n", seq, channel == 'B' ? 'B' : 'A',
+                 (unsigned long)m->mmsi);
+    ais_frames++;
+    ais_i++;
+    ais_next = sim_ms + 1500;
+    return 1;
+}
+
+void sbx_ais_counts(struct sbx_ais_counts *out)
+{
+    memset(out, 0, sizeof *out);
+    out->frames = ais_frames;
+}
+
+/* ------------------------------------------------------------ dPMR */
+
+/* made-up calls (IDs made up), from the decoder's start: a voice call
+ * with an END, a data call, and an emergency voice call left open, its
+ * frames every 80 ms */
+static const struct {
+    uint32_t at_ms, end_ms, calling, called;
+    int mode, cc, emergency;
+} DPMR_HEARD[] = {
+    { 1500, 4500, 1234567, 7654321, 0, 12, 0 },
+    { 6000, 7000, 1000001, 2000002, 2, 12, 0 },
+    { 8500, 60000, 4242, 7654321, 0, 12, 1 },
+};
+#define DPMR_N ((int)(sizeof DPMR_HEARD / sizeof DPMR_HEARD[0]))
+
+static uint32_t dp_t0, dp_next, dp_frames, dp_headers;
+static int dp_i, dp_on, dp_in;          /* the call, in it (its header sent) */
+
+int sbx_dpmr_init(void)
+{
+    dp_t0 = sim_ms;
+    dp_i = dp_in = 0;
+    dp_on = 1;
+    return 0;
+}
+
+void sbx_dpmr_set_invert(int on)
+{
+}
+
+void sbx_dpmr_push(const int16_t *x, int n)
+{
+}
+
+int sbx_dpmr_read(struct sbx_dpmr_event *e)
+{
+    uint32_t t = sim_ms - dp_t0;
+
+    if (!dp_on || dp_i >= DPMR_N || t < DPMR_HEARD[dp_i].at_ms)
+        return 0;
+    memset(e, 0, sizeof *e);
+    e->cc = DPMR_HEARD[dp_i].cc;
+    e->mode = DPMR_HEARD[dp_i].mode;
+    e->emergency = DPMR_HEARD[dp_i].emergency;
+    e->crc_ok = 1;
+    if (!dp_in) {
+        e->kind = SBX_DPMR_HEADER;
+        e->calling = DPMR_HEARD[dp_i].calling;
+        e->called = DPMR_HEARD[dp_i].called;
+        e->copies_ok = 2;
+        dp_in = 1;
+        dp_next = t;
+        dp_headers++;
+        return 1;
+    }
+    if (t >= DPMR_HEARD[dp_i].end_ms) {
+        e->kind = SBX_DPMR_END;
+        dp_in = 0;
+        dp_i++;
+        return 1;
+    }
+    if (t < dp_next)
+        return 0;
+    e->kind = SBX_DPMR_FRAME;           /* TCH all zero: silence to the vocoder */
+    e->frame = (int32_t)(dp_frames & 3);
+    dp_next = t + 80;
+    dp_frames++;
+    return 1;
+}
+
+void sbx_dpmr_counts(struct sbx_dpmr_counts *out)
+{
+    memset(out, 0, sizeof *out);
+    out->headers = dp_headers;
+    out->frames = dp_frames;
+}
+
+int sbx_dpmr_cc_for_freq(uint32_t hz, int raster_6k25)
+{
+    return hz ? (int)((hz / (raster_6k25 ? 6250u : 12500u)) % 64) : -1;    /* the simulator's stand-in */
+}
+
+/* ---- the GPS track logger (shackbox_track.h): every fix 25 m on, or
+ * 300 s on, kept (with min_dist 0 every later one); a short GPX or CSV
+ * line, the shapes the library's are */
+static int trk_min = -1, trk_any;
+static uint32_t trk_t;
+static int32_t trk_lat, trk_lon;
+
+void sbx_track_init(int min_dist_m, int max_gap_s, int turn_deg, int segment_gap_s)
+{
+    (void)max_gap_s, (void)turn_deg, (void)segment_gap_s;
+    trk_min = min_dist_m;
+    trk_any = 0;
+}
+
+static int trk_put(uint8_t *out, int cap, const char *t)
+{
+    int n = (int)strlen(t);
+
+    if (!out || n > cap)
+        return -1;
+    memcpy(out, t, (size_t)n);
+    return n;
+}
+
+int sbx_track_begin(int gpx, const char *name, uint8_t *out, int cap)
+{
+    (void)name;
+    return trk_put(out, cap, gpx ? "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"ShackBox\">\n"
+                                   "<trk><name>ShackBox track</name>\n<trkseg>\n"
+                                 : "time_utc,lat,lon,alt_m,speed_kmh,course_deg\n");
+}
+
+int sbx_track_offer(uint32_t t, int32_t lat_e7, int32_t lon_e7, int has_alt, int32_t alt_dm, uint32_t speed_cms,
+                    int course_cdeg, int gpx, uint8_t *out, int cap)
+{
+    char line[160];
+    int32_t dl = lat_e7 - trk_lat, dn = lon_e7 - trk_lon;
+
+    (void)has_alt, (void)alt_dm, (void)speed_cms, (void)course_cdeg;
+    if (trk_any && t <= trk_t)
+        return 0;
+    if (trk_any && trk_min != 0 && labs(dl) < 2250 && labs(dn) < 3200 && t - trk_t < 300)
+        return 0;
+    trk_any = 1;
+    trk_t = t;
+    trk_lat = lat_e7;
+    trk_lon = lon_e7;
+    if (gpx)
+        snprintf(line, sizeof line, "<trkpt lat=\"%d.%07d\" lon=\"%s%d.%07d\"><time>%u</time></trkpt>\n",
+                 (int)(lat_e7 / 10000000), (int)labs(lat_e7 % 10000000), lon_e7 < 0 ? "-" : "",
+                 (int)labs(lon_e7 / 10000000), (int)labs(lon_e7 % 10000000), (unsigned)t);
+    else
+        snprintf(line, sizeof line, "%u,%d,%d,,,\n", (unsigned)t, (int)lat_e7, (int)lon_e7);
+    return trk_put(out, cap, line);
+}
+
+int sbx_track_end(int gpx, uint8_t *out, int cap)
+{
+    return gpx ? trk_put(out, cap, "</trkseg>\n</trk>\n</gpx>\n") : 0;
+}
+
+void sbx_track_counts(uint32_t *offered, uint32_t *kept)
+{
+    if (offered)
+        *offered = 0;
+    if (kept)
+        *kept = 0;
+}
+
+/* ---- the repeater directory (shackbox_rptdir.h): the lines counted, none
+ * kept (the simulator has no card; docs/RPTDIR.md) */
+static int rd_lines;
+
+int sbx_rptdir_begin(int32_t lat_e7, int32_t lon_e7, uint32_t max_km, uint32_t band_mask, uint32_t mode_mask,
+                     int course_deg, int cone_deg)
+{
+    (void)lat_e7, (void)lon_e7, (void)max_km, (void)band_mask, (void)mode_mask, (void)course_deg, (void)cone_deg;
+    rd_lines = 0;
+    return 0;
+}
+
+void sbx_rptdir_line(const char *line, int n)
+{
+    (void)line, (void)n;
+    rd_lines++;
+}
+
+int sbx_rptdir_count(void)
+{
+    return 0;
+}
+
+int sbx_rptdir_get(int i, struct sbx_rpt *out)
+{
+    (void)i, (void)out;
+    return -1;
+}
+
+void sbx_rptdir_stats(int *lines, int *errors)
+{
+    *lines = rd_lines;
+    *errors = 0;
+}
+
+/* ---- voice memories (shackbox_voicemem.h): no clip is ever made in the
+ * simulator (it has no card); the page shows its eight empty memories */
+int sbx_vm_rec_begin(const char *name, int mode, int rate, uint32_t max_samples)
+{
+    (void)name, (void)mode, (void)rate, (void)max_samples;
+    return 0;
+}
+
+int sbx_vm_rec_push(const int16_t *pcm, int n, uint8_t *out, int cap, int *taken)
+{
+    (void)pcm, (void)n, (void)out, (void)cap, (void)taken;
+    return -1;
+}
+
+int sbx_vm_rec_full(void)
+{
+    return 0;
+}
+
+int sbx_vm_rec_finish(uint8_t *tail, uint8_t header[SBX_VM_HEADER])
+{
+    (void)tail, (void)header;
+    return -1;
+}
+
+int sbx_vm_play_begin(const uint8_t header[SBX_VM_HEADER])
+{
+    (void)header;
+    return -1;
+}
+
+int sbx_vm_play_push(const uint8_t *data, int n, int *taken, int16_t *pcm, int cap)
+{
+    (void)data, (void)n, (void)taken, (void)pcm, (void)cap;
+    return -1;
+}
+
+uint32_t sbx_vm_play_samples(void)
+{
+    return 0;
+}
+
+int sbx_vm_play_rate(void)
+{
+    return 8000;
+}
+
+int sbx_vm_play_finish(void)
+{
+    return -7;
+}
+
+int sbx_vm_slot_file(int slot, char name[13])
+{
+    (void)slot;
+    name[0] = 0;                        /* no file: the simulator has no card */
+    return 0;
+}
+
+int sbx_vm_slot_set(int slot, const uint8_t header[SBX_VM_HEADER])
+{
+    (void)slot, (void)header;
+    return 0;
+}
+
+int sbx_vm_slot_first_free(void)
+{
+    return 0;
+}
+
+uint32_t sbx_vm_slot_ms(int slot)
+{
+    (void)slot;
+    return 0;
+}
+
+/* ---- D-STAR DR routes (shackbox_dstar.h): the simulator's stand-in
+ * builds the three fields the plain way (8 characters, spaces) and a
+ * header of zeros; the library's own rules are host-tested there */
+static void dstar_field(char out[9], const char *a, int module)
+{
+    int n = 0;
+
+    while (a && a[n] && n < 8)
+        n++;
+    memset(out, ' ', 8);
+    memcpy(out, a ? a : "", (size_t)n);
+    if (module)
+        out[7] = (char)module;
+    out[8] = 0;
+}
+
+int sbx_dstar_route(int kind, const char *rpt, int module, const char *arg, int arg_module,
+                    char ur[9], char rpt1[9], char rpt2[9])
+{
+    char t[9];
+
+    if (kind == SBX_DSTAR_SIMPLEX) {
+        dstar_field(ur, "CQCQCQ", 0);
+        dstar_field(rpt1, "DIRECT", 0);
+        dstar_field(rpt2, "DIRECT", 0);
+        return 1;
+    }
+    if (!rpt || !rpt[0] || !module)
+        return 0;
+    dstar_field(rpt1, rpt, module);
+    dstar_field(rpt2, rpt, 'G');
+    switch (kind) {
+    case SBX_DSTAR_LOCAL:
+        dstar_field(ur, "CQCQCQ", 0);
+        return 1;
+    case SBX_DSTAR_GATEWAY:
+        if (!arg || !arg[0] || !arg_module)
+            return 0;
+        snprintf(t, sizeof t, "/%.6s", arg);
+        dstar_field(ur, t, arg_module);
+        return 1;
+    case SBX_DSTAR_CALLSIGN:
+        if (!arg || !arg[0])
+            return 0;
+        dstar_field(ur, arg, 0);
+        return 1;
+    case SBX_DSTAR_LINK:
+        if (!arg || !arg[0] || !arg_module)
+            return 0;
+        dstar_field(ur, arg, 'L');
+        ur[6] = (char)arg_module;
+        return 1;
+    case SBX_DSTAR_COMMAND:
+        if (!arg_module)
+            return 0;
+        dstar_field(ur, "", arg_module);
+        return 1;
+    }
+    return 0;
+}
+
+int sbx_dstar_header(const char *my, const char *suffix, const char *ur, const char *rpt1,
+                     const char *rpt2, uint8_t out[41])
+{
+    (void)my, (void)suffix, (void)ur, (void)rpt1, (void)rpt2;
+    memset(out, 0, 41);
+    return 1;
+}
+
+/* ---- the CW keyer's memories (shackbox_kmem.h): eight texts kept here,
+ * the fields filled in by name; no cut numbers */
+static char km[8][65];
+
+void sbx_kmem_defaults(void)
+{
+    static const char *const d[8] = { "CQ TEST {MYCALL} TEST", "{CALL} {RST} {NR}", "TU {MYCALL}", "AGN?",
+                                      "QRZ?", "{MYCALL}", "NR?", "73" };
+
+    for (int i = 0; i < 8; i++)
+        snprintf(km[i], sizeof km[i], "%s", d[i]);
+}
+
+int sbx_kmem_set(int i, const char *text)
+{
+    if (i < 0 || i >= 8 || !text || strlen(text) > 64)
+        return -5;
+    snprintf(km[i], sizeof km[i], "%s", text);
+    return 0;
+}
+
+int sbx_kmem_get(int i, char *out, int cap)
+{
+    int n;
+
+    if (i < 0 || i >= 8 || !out || cap <= 0)
+        return -5;
+    n = snprintf(out, (size_t)cap, "%s", km[i]);
+    return n < cap ? n : -5;
+}
+
+int sbx_kmem_expand(int i, const struct sbx_kmem_ctx *c, int cut, char *out, int cap)
+{
+    static char nr[12];
+    const char *p;
+    int n = 0;
+
+    (void)cut;
+    if (i < 0 || i >= 8 || !c || !out || cap <= 0)
+        return -5;
+    snprintf(nr, sizeof nr, "%03lu", (unsigned long)c->serial);
+    for (p = km[i]; *p; ) {
+        const char *v = 0;
+        int k = 1;
+
+        if (*p == '{') {
+            static const char *const names[] = { "MYCALL", "CALL", "RST", "NR", "EXCH", "NAME", "CLASS", "SECT", "GRID" };
+            const char *vals[] = { c->mycall, c->call, c->rst, nr, c->exch, c->name, c->class_, c->section, c->grid };
+            const char *e = strchr(p, '}');
+            int f;
+
+            if (!e)
+                return -2;
+            for (f = 0; f < 9; f++)
+                if ((size_t)(e - p - 1) == strlen(names[f]) && !memcmp(p + 1, names[f], strlen(names[f])))
+                    break;
+            if (f == 9)
+                return -1;
+            v = vals[f];
+            if (!v || !v[0])
+                return -3;
+            k = (int)(e - p + 1);
+        }
+        if (v) {
+            int m = (int)strlen(v);
+
+            if (n + m >= cap)
+                return -5;
+            memcpy(out + n, v, (size_t)m);
+            n += m;
+        } else {
+            if (n + 1 >= cap)
+                return -5;
+            out[n++] = *p;
+        }
+        p += k;
+    }
+    out[n] = 0;
+    return n;
+}
+
+/* ---- the web page's PTT gate (shackbox_webptt.h): the simulator has no
+ * web page, so the gate is never keyed: no key from a password, every
+ * login and command refused, never a PTT */
+void sbx_webptt_init(const uint8_t *key32_or_null, uint32_t heartbeat_ms, uint32_t max_key_ms, uint32_t lockout_ms)
+{
+    (void)key32_or_null, (void)heartbeat_ms, (void)max_key_ms, (void)lockout_ms;
+}
+
+int sbx_webptt_key_from_password(const uint8_t *salt16, const char *password, uint8_t *key32_out)
+{
+    (void)salt16, (void)password, (void)key32_out;
+    return -1;
+}
+
+int sbx_webptt_challenge(uint32_t now_ms, const uint8_t *random16, uint8_t *challenge16_out)
+{
+    (void)now_ms, (void)random16, (void)challenge16_out;
+    return -1;
+}
+
+int sbx_webptt_login(uint32_t now_ms, const uint8_t *response32)
+{
+    (void)now_ms, (void)response32;
+    return -1;
+}
+
+int sbx_webptt_command(uint32_t now_ms, uint32_t counter, int op, const uint8_t *mac16)
+{
+    (void)now_ms, (void)counter, (void)op, (void)mac16;
+    return -1;
+}
+
+int sbx_webptt_ptt(uint32_t now_ms)
+{
+    (void)now_ms;
+    return 0;
+}
+
+int sbx_webptt_logged_in(void)
+{
+    return 0;
+}
+
+/* ---- the CW keyer (shackbox_cw.h): the keyer memories' SEND goes to
+ * drivers/cw_key.c; the simulator has no transmitter, so the keyer takes
+ * the text and keys nothing */
+void sbx_cw_set_speed(int wpm, int char_wpm, int weight)
+{
+    (void)wpm, (void)char_wpm, (void)weight;
+}
+
+int sbx_cw_send(const char *text)
+{
+    return text ? (int)strlen(text) : -1;
+}
+
+void sbx_cw_abort(void)
+{
+}
+
+int sbx_cw_tick(void)
+{
+    return 0;
+}
+
+int sbx_cw_ptt(void)
+{
+    return 0;
+}
+
+/* ---- RTTY's transmitter (shackbox_rtty.h sbx_rtty_tx_*): the simulator
+ * has no transmitter, so the line is taken and nothing is sent */
+int sbx_rtty_tx_config(int baud_code, int mark_hz, int shift_hz, int reverse)
+{
+    (void)baud_code, (void)mark_hz, (void)shift_hz, (void)reverse;
+    return 0;
+}
+
+int sbx_rtty_tx_send(const char *text)
+{
+    return text ? (int)strlen(text) : 0;
+}
+
+void sbx_rtty_tx_start(void)
+{
+}
+
+int sbx_rtty_tx_sample(int16_t mic, int16_t *out3)
+{
+    (void)mic, (void)out3;
+    return 0;
+}
+
+void sbx_rtty_tx_stop(void)
+{
 }

@@ -94,15 +94,15 @@ ICOM_SHA256 = {
 PRIVATE_NAMES = [
     r"EEPR70[56]\.BIN", r"EEPROM\.TXT", r"EECHECK\.TXT", r"[AB]\d{6}\.BIN", r"SETTINGS\.(BIN|BAK)",
     r"SETBAK\.BIN", r"WIFI\.TXT", r".*\.LOG", r"LOG\d?\.TXT", r".*\.ADIF?", r"CALLLOG\.BIN",
-    r"(MEMORY|MPAD|DTMF|RPT|HOME|CHIRP|SCANNER|SCANLOG1?)\.CSV",
+    r"(MEMORY|MPAD|DTMF|RPT|HOME|CHIRP|SCANNER|SCANLOG1?|REPEATER)\.CSV",
     # \IC-705's copies once moved into \SHACKBOX\CONFIG (docs/SD_LAYOUT.md), and one on its way
-    r"(MEMORY|MPAD|DTMF|RPT|HOME|CHIRP|SCANNER|CALLLOG|DMM|LAYOUT)\.OLD", r"MOVING\.TMP",
+    r"(MEMORY|MPAD|DTMF|RPT|HOME|CHIRP|SCANNER|CALLLOG|DMM|LAYOUT|REPEATER)\.OLD", r"MOVING\.TMP",
 ]
 # SAT: the satellites the operator follows (TLE.TXT, SATS.TXT); RECORD: \SHACKBOX\RECORD,
 # where recordings go now; CONFIG: \SHACKBOX\CONFIG, the files you edit (MEMORY.CSV and
 # the like); LOGS: \SHACKBOX\LOGS, the logs (docs/SD_LAYOUT.md); the other new folders
 # have the old names
-PRIVATE_DIRS = {"DMM", "REC", "RECORD", "BBS", "SSTV", "NAVTEX", "ACARS", "POTA", "FOX", "PICTURE", "LOG", "LOGS", "SAT",
+PRIVATE_DIRS = {"DMM", "REC", "RECORD", "BBS", "SSTV", "NAVTEX", "ACARS", "POTA", "FOX", "TRACK", "PICTURE", "LOG", "LOGS", "SAT",
                 "CONFIG"}
 
 VERSION = re.compile(r"\d+\.\d+\.\d+([-+.][0-9A-Za-z.]+)?")

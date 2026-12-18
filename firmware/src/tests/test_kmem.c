@@ -1,0 +1,214 @@
+/* kmem.c: KEYER.TXT's lines into the memories and back, and the send
+ * path, run with drivers/cw_key.c itself: nothing is queued or asked
+ * while Transmit is OFF (tx_guard says so first); with it ON the text goes
+ * to CW's keyer and the transmission is asked for by radio_tx_ask(
+ * CW_KEY_ASK_S, TXG_SRC_CW) once, and by nothing else. The libraries
+ * (sbx_kmem_*, sbx_cw_*) are stand-ins here: the kmem one keeps the text
+ * and fills {CALL} only, the keyer one records what it was given; their
+ * own tests cover their rules (test_cw_key the keying).
+ * Made-up calls only (N0CALL, K1ABC). */
+#include "host.h"
+#include "lib.h"
+#include "radio.h"
+#include "../drivers/tx_guard.c"
+#include "../drivers/cw_key.c"
+#include "../app/kmem.c"
+
+/* radio.c's request, recorded */
+static int asked_s, asked_src = -1, asks;
+
+void radio_tx_ask(int seconds, int src)
+{
+    asked_s = seconds;
+    asked_src = src;
+    asks++;
+}
+
+/* the keyer's stand-in: what it was given */
+static char cw_text[CW_KEY_TEXT];
+static int cw_sends, cw_wpm;
+
+void sbx_cw_set_speed(int wpm, int char_wpm, int weight)
+{
+    cw_wpm = wpm;
+    (void)char_wpm, (void)weight;
+}
+
+int sbx_cw_send(const char *text)
+{
+    format(cw_text, sizeof cw_text, "%s", text);
+    cw_sends++;
+    return (int)strlen(text);
+}
+
+void sbx_cw_abort(void) {}
+int sbx_cw_tick(void) { return 0; }
+int sbx_cw_ptt(void) { return 0; }
+
+/* @w in @s, or 0 (no strstr in lib.h) */
+static const char *find(const char *s, const char *w)
+{
+    int n = (int)strlen(w);
+
+    for (; *s; s++)
+        if (!memcmp(s, w, (unsigned)n))
+            return s;
+    return 0;
+}
+
+static char mem[KMEM_N][KMEM_LEN];
+static int expand_calls;
+
+int sbx_kmem_set(int i, const char *text)
+{
+    if (i < 0 || i >= KMEM_N || strlen(text) >= KMEM_LEN)
+        return -5;
+    if (strchr(text, '{') && !find(text, "{CALL}") && !find(text, "{MYCALL}"))
+        return -1;                      /* an unknown field */
+    format(mem[i], KMEM_LEN, "%s", text);
+    return 0;
+}
+
+int sbx_kmem_get(int i, char *out, int cap)
+{
+    if (i < 0 || i >= KMEM_N)
+        return -5;
+    format(out, cap, "%s", mem[i]);
+    return (int)strlen(out);
+}
+
+int sbx_kmem_expand(int i, const struct sbx_kmem_ctx *ctx, int cut, char *out, int cap)
+{
+    const char *f = find(mem[i], "{CALL}");
+
+    expand_calls++;
+    if (f && (!ctx->call || !ctx->call[0]))
+        return -3;                      /* an empty field */
+    if (f)
+        format(out, cap, "%s%s", ctx->call, f + 6), memmove(out + (f - mem[i]), out, strlen(out) + 1),
+            memcpy(out, mem[i], (unsigned)(f - mem[i]));  /* no %.*s in lib.c */
+    else
+        format(out, cap, "%s", mem[i]);
+    return (int)strlen(out);
+}
+
+
+static void test_parse(void)
+{
+    static const char t[] = "# a comment\r\n1=CQ TEST {MYCALL}\n3=TU {CALL}  \n\n9=NO\nX=NO\n2={BAD}\n8=73";
+    int bad = 0;
+
+    memset(mem, 0, sizeof mem);
+    CHECK_EQ(kmem_parse(t, (int)sizeof t - 1, &bad), 3);
+    CHECK_EQ(bad, 3);                   /* 9=, X=, the unknown field */
+    CHECK_STR(mem[0], "CQ TEST {MYCALL}");
+    CHECK_STR(mem[2], "TU {CALL}");     /* the spaces at the end gone */
+    CHECK_STR(mem[7], "73");            /* the last line, no end */
+    CHECK_STR(mem[1], "");              /* refused: kept as it was */
+    CHECK_EQ(kmem_parse("", 0, &bad), 0);
+    CHECK_EQ(bad, 0);
+    {
+        char longline[200];
+
+        memset(longline, 'E', sizeof longline);
+        longline[0] = '4';
+        longline[1] = '=';
+        CHECK_EQ(kmem_parse(longline, (int)sizeof longline, &bad), 0);
+        CHECK_EQ(bad, 1);
+    }
+}
+
+static void test_format(void)
+{
+    char out[KMEM_TEXT_MAX];
+    int bad, n;
+
+    memset(mem, 0, sizeof mem);
+    sbx_kmem_set(0, "CQ FD {MYCALL}");
+    sbx_kmem_set(5, "{CALL} 5NN");
+    n = kmem_format(out, sizeof out);
+    CHECK(n > 0);
+    CHECK(find(out, "\n1=CQ FD {MYCALL}\n") != 0);
+    CHECK(find(out, "\n6={CALL} 5NN\n") != 0);
+    CHECK(find(out, "\n8=\n") != 0);
+    /* read back: the same memories */
+    memset(mem, 0, sizeof mem);
+    CHECK_EQ(kmem_parse(out, n, &bad), KMEM_N);
+    CHECK_EQ(bad, 0);
+    CHECK_STR(mem[0], "CQ FD {MYCALL}");
+    CHECK_STR(mem[5], "{CALL} 5NN");
+    CHECK_EQ(kmem_format(out, 20), -1);         /* too small: no half file */
+    /* the largest memories fit in KEYER.TXT's room */
+    for (int i = 0; i < KMEM_N; i++) {
+        char t[KMEM_LEN];
+
+        memset(t, 'T', sizeof t - 1);
+        t[sizeof t - 1] = 0;
+        CHECK_EQ(sbx_kmem_set(i, t), 0);
+    }
+    CHECK(kmem_format(out, sizeof out) > 0);
+}
+
+static void test_send(void)
+{
+    struct sbx_kmem_ctx c = { .mycall = "N0CALL", .call = "K1ABC", .rst = "599", .serial = 1 };
+    char out[KMEM_LEN * 2];
+
+    memset(mem, 0, sizeof mem);
+    sbx_kmem_set(0, "TU {CALL}");
+    tx_guard_init();                    /* power-on: Transmit OFF */
+    cw_key_stop();
+    asks = cw_sends = 0;
+
+    /* OFF: refused by tx_guard's switch, the text made (shown), nothing
+     * queued, nothing asked, in CW or not */
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_CW, out, sizeof out), TXG_TX_OFF);
+    CHECK_STR(out, "TU K1ABC");
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_USB, out, sizeof out), TXG_TX_OFF);
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(cw_sends, 0);
+
+    /* ON, outside CW: no transmit in this mode, nothing asked */
+    tx_guard_set_enabled(TXG_ENABLE_ON);
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_USB, out, sizeof out), TXG_NO_MODE);
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(cw_sends, 0);
+    /* a KEY SPEED out of cw_key's range: refused, nothing asked */
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 48, RADIO_CW, out, sizeof out), TXG_LOCKED);
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 4, RADIO_CW, out, sizeof out), TXG_LOCKED);
+    CHECK_EQ(asks, 0);
+
+    /* ON, in CW: the text to the keyer, then one radio_tx_ask, CW's */
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_CW, out, sizeof out), TXG_OK);
+    CHECK_STR(cw_text, "TU K1ABC");
+    CHECK_EQ(cw_wpm, 20);
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(asked_src, TXG_SRC_CW);
+    CHECK_EQ(asked_s, CW_KEY_ASK_S);
+    /* a second SEND while the first waits for the radio task: refused */
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_CWR, out, sizeof out), TXG_LOCKED);
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(cw_sends, 1);
+    cw_key_stop();                      /* the radio task dropped it */
+
+    /* a message that cannot be made asks nothing */
+    c.call = "";
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_CW, out, sizeof out), -3);
+    CHECK_EQ(kmem_send(KMEM_N, &c, SBX_KMEM_CUT_NONE, 20, RADIO_CW, out, sizeof out), -5);
+    CHECK_EQ(kmem_send(-1, &c, SBX_KMEM_CUT_NONE, 20, RADIO_CW, out, sizeof out), -5);
+    CHECK_EQ(asks, 1);
+    /* OFF again: OFF is the answer, whatever else, and nothing asked */
+    c.call = "K1ABC";
+    tx_guard_set_enabled(0);
+    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_ALL, 20, RADIO_CW, out, sizeof out), TXG_TX_OFF);
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(cw_sends, 1);
+}
+
+int main(void)
+{
+    test_parse();
+    test_format();
+    test_send();
+    return check_done("test_kmem");
+}

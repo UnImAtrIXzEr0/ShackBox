@@ -52,6 +52,7 @@ static void back_to_where_it_came_from(void)
     CHECK_EQ(menu_nav_back(P_POTA), P_DIGI);
     CHECK_EQ(menu_nav_back(P_SCOUT), P_DIGI);
     CHECK_EQ(menu_nav_back(P_FOX), P_DIGI);
+    CHECK_EQ(menu_nav_back(P_EMG), P_DIGI);
     CHECK_EQ(menu_nav_back(P_REF), P_FUNC);
     CHECK_EQ(menu_nav_back(P_DVMODE), P_DVM);
     {
@@ -65,13 +66,14 @@ static void back_to_where_it_came_from(void)
     }
 }
 
-/* every page is opened from somewhere: a SET group, a DIGITAL row, or a
- * MENU tile (these, in menu_ui.c's menu_tiles), or it is a list itself */
+/* every page is opened from somewhere: a SET group, a DIGITAL row, a MENU
+ * tile or a DV MODES row (these, in menu_ui.c), or it is a list itself */
 static void every_page_opens(void)
 {
     static const enum page tiles[] = { P_MENU1, P_MENU2, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM, P_SCAN,
                                        P_METER, P_SWR, P_MPAD, P_AUDIO, P_REC, P_CS, P_DVMEM, P_REPLY,
-                                       P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE };
+                                       P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE,
+                                       P_DPMR };        /* DV MODES's last row (menu_ui.c) */
 
     for (int p = P_NONE + 1; p < P_N; p++) {
         int found = 0;
@@ -84,6 +86,15 @@ static void every_page_opens(void)
             found |= (int)menu_digi_modes[i].page == p;
         CHECK(found);
     }
+}
+
+/* @p's row in DIGITAL's list, -1 if it has none */
+static int digi_row(enum page p)
+{
+    for (int i = 0; i < MENU_DIGI_N; i++)
+        if (menu_digi_modes[i].page == p)
+            return i;
+    return -1;
 }
 
 /* back on a list, the row the page was opened from is picked (SET's
@@ -108,9 +119,28 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_SCOUT), 15);       /* and SCOUT's */
     CHECK_EQ(menu_nav_back_row(P_FOX), 16);         /* and FOX's */
     CHECK_EQ(menu_nav_back_row(P_ACARS), 17);       /* and ACARS's */
-    CHECK_EQ(menu_nav_back_row(P_CONTEST), 18);     /* and CONTEST's, the last */
+    CHECK_EQ(menu_nav_back_row(P_CONTEST), 18);     /* and CONTEST's */
     CHECK_EQ(menu_nav_back(P_CONTEST), P_DIGI);
     CHECK_EQ(menu_nav_back(P_ACARS), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_EMG), 19);         /* and EMERGENCY's */
+    CHECK_EQ(menu_nav_back(P_EMG), P_DIGI);
+    CHECK(digi_row(P_POCSAG) > digi_row(P_ACARS));     /* after ACARS */
+    CHECK_EQ(menu_nav_back_row(P_POCSAG), 20);      /* and POCSAG's */
+    CHECK_EQ(menu_nav_back(P_POCSAG), P_DIGI);
+    CHECK(digi_row(P_AIS) > digi_row(P_ACARS));     /* AIS after ACARS */
+    CHECK_EQ(menu_nav_back_row(P_AIS), 21);         /* and AIS's */
+    CHECK_EQ(menu_nav_back(P_AIS), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_RPTDIR), 22);      /* and RPT DIR's */
+    CHECK_EQ(menu_nav_back(P_RPTDIR), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_VMEM), 23);        /* and VOICE MEM's */
+    CHECK_EQ(menu_nav_back(P_VMEM), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_DR), 24);      /* and DR's */
+    CHECK_EQ(menu_nav_back(P_DR), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_KEYER), 25);   /* and KEYER's, the last */
+    CHECK_EQ(menu_nav_back(P_KEYER), P_DIGI);
+    CHECK_EQ(MENU_DIGI_N, 26);
+    CHECK_EQ(menu_nav_back(P_DPMR), P_DVM);         /* dPMR: SET > DV MODES's last row */
+    CHECK_EQ(menu_nav_back(P_DVM), P_SET);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
     CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
     CHECK_EQ(menu_nav_back_row(P_MEM), -1);         /* to MENU: tiles, no row */
@@ -148,6 +178,23 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_CONTEST), "CONTEST");
     CHECK_STR(tr_id(menu_digi_modes[16].name), "FOX");
     CHECK_STR(menu_nav_name(P_FOX), "FOX");
+    CHECK_STR(tr_id(menu_digi_modes[19].name), "EMERGENCY");
+    CHECK_STR(menu_nav_name(P_EMG), "EMERGENCY");
+    CHECK(digi_row(P_POCSAG) >= 0);
+    CHECK_STR(tr_id(menu_digi_modes[digi_row(P_POCSAG) < 0 ? 0 : digi_row(P_POCSAG)].name), "POCSAG");
+    CHECK_STR(menu_nav_name(P_POCSAG), "POCSAG");
+    CHECK(digi_row(P_AIS) >= 0);
+    CHECK_STR(tr_id(menu_digi_modes[digi_row(P_AIS) < 0 ? 0 : digi_row(P_AIS)].name), "AIS");
+    CHECK_STR(menu_nav_name(P_AIS), "AIS");
+    CHECK_STR(menu_nav_name(P_DPMR), "dPMR");
+    CHECK_STR(tr_id(menu_digi_modes[22].name), "RPT DIR");
+    CHECK_STR(menu_nav_name(P_RPTDIR), "RPT DIR");
+    CHECK_STR(tr_id(menu_digi_modes[23].name), "VOICE MEM");
+    CHECK_STR(menu_nav_name(P_VMEM), "VOICE MEM");
+    CHECK_STR(tr_id(menu_digi_modes[24].name), "DR");
+    CHECK_STR(menu_nav_name(P_DR), "DR");
+    CHECK_STR(tr_id(menu_digi_modes[25].name), "KEYER");
+    CHECK_STR(menu_nav_name(P_KEYER), "KEYER");
 }
 
 /* SET > Function > TX Band Plan: narrowing to Japan's plan from the

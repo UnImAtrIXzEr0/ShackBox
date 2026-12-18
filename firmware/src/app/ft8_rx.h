@@ -52,6 +52,13 @@ void ft8_rx_status(struct ft8_rx_status *out);
 int32_t ft8_rx_utc_ms(void);
 /* the newest @n samples of the 16 kHz feed, oldest first (the waterfall) */
 void ft8_rx_audio(int16_t *out, int n);
+/* The feed as it came, its last 16 s: sample i (of ft8_rx_ring_w() written
+ * so far, every one from the start) is ft8_rx_ring()[i % FT8_RX_RING_N].
+ * WSPR (wspr_rx.c) reads its slots from here too: one copy of the feed in
+ * RAM, not two (256 kB). */
+#define FT8_RX_RING_N (1u << 18)
+uint32_t ft8_rx_ring_w(void);
+const int16_t *ft8_rx_ring(void);
 uint32_t ft8_rx_seq(void);              /* decodes so far (ft8_slot.h's lines) */
 int ft8_rx_line(uint32_t i, struct ft8_line *out);   /* decode @i: 0, or -1 */
 

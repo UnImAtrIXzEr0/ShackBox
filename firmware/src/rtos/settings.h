@@ -222,8 +222,14 @@ struct settings {
     uint16_t scan_group_sig;
     uint8_t scan_groups_off;
     uint8_t scan_lock[25];
-    /* bytes 382..383: padding, named so files saved from now hold 0 there */
-    uint8_t pad382[2];
+    /* SET > Function > Emergency Key (app/emg.h EMG_KEY_*): CALL pressed
+     * quickly 5 (1) or 4 (2) times opens MENU > DIGITAL > EMERGENCY's
+     * confirm screen; anything else OFF, the default. Byte 382 was named
+     * padding, saved as 0; files before it (382 bytes or shorter) read 0:
+     * OFF */
+    uint8_t emg_key;
+    /* byte 383: padding, named so files saved from now hold 0 there */
+    uint8_t pad383;
     /* SET > Function > CI-V USB (app/civ_usb.h, docs/CIV.md): 1 ON, the
      * CI-V port next to the console on the USB cable; anything else OFF,
      * the default. Every file before it is 384 bytes or shorter, so the
@@ -247,6 +253,25 @@ struct settings {
      * up to 8 characters (A-Z 0-9 _ -), 0-padded; for theme 4 only. Files
      * before it are shorter: it reads empty */
     char theme_card[8];
+    /* SET > Function > GPS Logger (app/track_log.h, docs/TRACK.md): 1 ON,
+     * the GPS track kept on the card; anything else OFF, the default.
+     * Every file before it is 396 bytes or shorter, so the byte is not
+     * there and reads 0: OFF; so does a reset */
+    uint8_t track_on;
+    /* SET > Function > GPS Log Interval: 0 Auto (a point when the radio
+     * moved or turned, a heartbeat while parked), 1..5 every 1, 5, 10, 30
+     * or 60 s (TRACK_INTERVALS); anything else Auto */
+    uint8_t track_iv;
+    /* SET > Function > GPS Log Format: 1 CSV; anything else GPX, the
+     * default */
+    uint8_t track_fmt;
+    /* SET > Function > Web PTT (app/web_ptt.h, docs/WEB_PTT.md): exactly
+     * WEB_PTT_ON (1) lets the web page's PTT ask for transmit (still behind
+     * Transmit, the console password and the gate); anything else OFF, the
+     * default. Byte 399 was named padding, saved as 0; every file before
+     * it is 399 bytes or shorter or holds 0 there, so it reads 0: OFF; so
+     * does a reset */
+    uint8_t web_ptt;
 };
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte

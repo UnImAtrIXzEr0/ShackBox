@@ -379,14 +379,19 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, scan_groups_off), 356);
     CHECK_EQ((int)offsetof(struct settings, scan_lock), 357);
     CHECK_EQ((int)sizeof(((struct settings *)0)->scan_lock), 25);
-    CHECK_EQ((int)offsetof(struct settings, pad382), 382);
+    CHECK_EQ((int)offsetof(struct settings, emg_key), 382);
+    CHECK_EQ((int)offsetof(struct settings, pad383), 383);
     CHECK_EQ((int)offsetof(struct settings, civ_usb), 384);
     CHECK_EQ((int)offsetof(struct settings, civ_addr), 385);
     CHECK_EQ((int)offsetof(struct settings, usb_audio), 386);
     CHECK_EQ((int)offsetof(struct settings, theme), 387);
     CHECK_EQ((int)offsetof(struct settings, theme_card), 388);
     CHECK_EQ((int)sizeof(((struct settings *)0)->theme_card), 8);
-    CHECK_EQ((int)sizeof(struct settings), 396);
+    CHECK_EQ((int)offsetof(struct settings, track_on), 396);
+    CHECK_EQ((int)offsetof(struct settings, track_iv), 397);
+    CHECK_EQ((int)offsetof(struct settings, track_fmt), 398);
+    CHECK_EQ((int)offsetof(struct settings, web_ptt), 399);
+    CHECK_EQ((int)sizeof(struct settings), 400);
     {
         uint8_t old[280];
         struct settings s;
@@ -1004,7 +1009,7 @@ static void test_scanner_saved(void)
         CHECK_EQ(s.scan_lock_sig | s.scan_group_sig | s.scan_groups_off, 0);
         for (int k = 0; k < (int)sizeof s.scan_lock; k++)
             CHECK_EQ(s.scan_lock[k], 0);
-        CHECK_EQ(s.pad382[0] | s.pad382[1], 0);
+        CHECK_EQ(s.emg_key | s.pad383, 0);
         if (sizes[i] == 352)
             CHECK_EQ(s.replay_len, 0xFF);   /* the file's own, read */
     }
@@ -1029,6 +1034,44 @@ static void test_scanner_saved(void)
     CHECK_EQ(s.scan_lock[24], 0x80);
     CHECK_EQ(s.scan_lock[1] | s.scan_lock[23], 0);
     CHECK_EQ(s.replay_len | s.hw_wdt | s.fpga_choice | s.pad351, 0);
+    CHECK_EQ(s.emg_key | s.pad383, 0);
+}
+
+/* SET > Function > Emergency Key (byte 382, named padding before): every
+ * older file, even one full of 0xFF up to byte 381, reads it 0, OFF; saved
+ * and read back; nothing round it moved */
+static void test_emg_key(void)
+{
+    static const int sizes[] = { 0, 116, 316, 344, 352, 382 };
+    struct settings s;
+    uint8_t old[382];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 700 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.emg_key, 0);
+        CHECK_EQ(s.pad383, 0);
+        if (sizes[i] == 382)
+            CHECK_EQ(s.scan_lock[24], 0xFF);    /* the file's own, read */
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.emg_key, 0);             /* no file: OFF */
+    s.emg_key = 2;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.emg_key, 2);
+    CHECK_EQ(s.pad383, 0);
+    CHECK_EQ(s.scan_lock[24] | s.scan_groups_off | s.replay_len, 0);
 }
 
 /* SET > Function > CI-V USB and CI-V Address (bytes 384, 385, after the 384
@@ -1050,7 +1093,7 @@ static void test_civ_usb(void)
         settings_get(&s);
         CHECK_EQ(s.civ_usb | s.civ_addr | s.usb_audio | s.theme, 0);
         if (sizes[i] == 384)
-            CHECK_EQ(s.pad382[1], 0xFF);    /* the file's own, read */
+            CHECK_EQ(s.pad383, 0xFF);       /* the file's own, read */
     }
     make_card();
     restart();
@@ -1066,7 +1109,7 @@ static void test_civ_usb(void)
     settings_get(&s);
     CHECK_EQ(s.civ_usb, 1);
     CHECK_EQ(s.civ_addr, 0x94);
-    CHECK_EQ(s.pad382[0] | s.pad382[1] | s.usb_audio | s.theme, 0);
+    CHECK_EQ(s.emg_key | s.pad383 | s.usb_audio | s.theme, 0);
     CHECK_EQ(s.scan_lock[24] | s.replay_len | s.tx_enable | s.tx_max_pct, 0);
 }
 
@@ -1154,6 +1197,96 @@ static void test_theme(void)
     CHECK_EQ(s.usb_audio | s.civ_usb | s.civ_addr, 0);
 }
 
+/* SET > Function > GPS Logger, Interval, Format (bytes 396..398, after the
+ * 396 of every file before them, the theme's the last): an older file, even
+ * one full of 0xFF, reads them 0: OFF, Auto, GPX; saved and read back;
+ * nothing round them moved */
+static void test_track(void)
+{
+    static const int sizes[] = { 0, 344, 386, 388, 396 };
+    struct settings s;
+    uint8_t old[396];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 940 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.track_on | s.track_iv | s.track_fmt | s.web_ptt, 0);
+        if (sizes[i] >= 388)
+            CHECK_EQ(s.usb_audio, 0xFF);    /* the file's own, read */
+        if (sizes[i] == 396)
+            CHECK_EQ((uint8_t)s.theme_card[7], 0xFF);   /* the file's own, read */
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.track_on | s.track_iv | s.track_fmt, 0);
+    s.track_on = 1;
+    s.track_iv = 3;
+    s.track_fmt = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.track_on, 1);
+    CHECK_EQ(s.track_iv, 3);
+    CHECK_EQ(s.track_fmt, 1);
+    CHECK_EQ(s.web_ptt | s.theme | s.theme_card[7], 0);
+    CHECK_EQ(s.usb_audio | s.civ_usb | s.replay_len | s.tx_enable | s.tx_max_pct, 0);
+}
+
+/* SET > Function > Web PTT (byte 399, where the GPS Logger's version had
+ * its padding): every older file, even one full of 0xFF, reads it 0: OFF;
+ * so does one of the GPS Logger's version (400 bytes, its padding at 399
+ * saved as 0), and a reset; saved
+ * and read back; nothing round it moved */
+static void test_web_ptt(void)
+{
+    static const int sizes[] = { 0, 116, 344, 386, 388, 396, 399 };
+    struct settings s;
+    uint8_t old[400];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 1000 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.web_ptt, 0);
+        if (sizes[i] == 399)
+            CHECK_EQ(s.track_fmt, 0xFF);    /* the file's own, read */
+    }
+    memset(old, 0xFF, sizeof old);      /* a 400-byte file of the GPS Logger's version: its padding 0 */
+    old[399] = 0;
+    put_file("SETTINGS.BIN", 1100, old, 400, 1);
+    put_file("SETTINGS.BAK", 0, "", 0, 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.web_ptt, 0);
+    CHECK_EQ(s.track_on, 0xFF);         /* the file's own, read */
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.web_ptt, 0);
+    s.web_ptt = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.web_ptt, 1);
+    CHECK_EQ(s.track_on | s.track_iv | s.track_fmt | s.theme | s.theme_card[7], 0);
+    CHECK_EQ(s.usb_audio | s.civ_usb | s.tx_enable | s.tx_max_pct, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -1177,9 +1310,15 @@ int main(void)
     make_card();
     test_scanner_saved();
     make_card();
+    test_emg_key();
+    make_card();
     test_civ_usb();
     test_usb_audio();
     make_card();
     test_theme();
+    make_card();
+    test_track();
+    make_card();
+    test_web_ptt();
     return check_done("test_settings");
 }

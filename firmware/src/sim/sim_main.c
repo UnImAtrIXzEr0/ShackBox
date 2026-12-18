@@ -66,14 +66,22 @@
 #include "rec.h"
 #include "replay.h"
 #include "rpt_file.h"
+#include "rptdir_file.h"
+#include "vmem.h"
 #include "sdcard.h"
 #include "splash.h"
 #include "lang_card.h"
 #include "sstv_rx.h"
 #include "navtex_rx.h"
 #include "fox_card.h"
+#include "track_card.h"
 #include "acars_rx.h"
+#include "emg_card.h"
+#include "pocsag_rx.h"
+#include "ais_rx.h"
 #include "gps.h"
+#include "modes.h"
+#include "voc_cmd.h"
 #include "tx_guard.h"
 #include "tx_enable.h"
 #include "dsp_files.h"
@@ -208,6 +216,8 @@ static void card_poll(void)
     scanner_file_poll(sim_ms);
     mpad_poll();
     rpt_file_poll();
+    rptdir_file_poll();
+    vmem_card_poll();
     dtmf_poll();
     sdcard_poll();
     rec_poll();
@@ -216,7 +226,11 @@ static void card_poll(void)
     sstv_rx_poll();
     navtex_rx_poll();
     fox_card_poll(sim_ms);
+    track_card_poll(sim_ms);
     acars_rx_poll();
+    emg_card_poll();
+    pocsag_rx_poll();
+    ais_rx_poll();
     home_card_poll();
     dmm_poll();
     world_file_poll();
@@ -237,10 +251,10 @@ static void audio_sample(int16_t s)
     audio_ui_sample(s);
     rec_sample(s);
     sstv_rx_sample(s);
-    home_sample(s);
-    wspr_rx_sample(s);
+    home_sample(s);                     /* WSPR reads FT8's ring (ft8_rx.h) */
     autoid_rx_sample(s);
     replay_sample(s);
+    vmem_sample(s);
 }
 
 /* app/main.c's show_input(), without the debugging screen */
@@ -318,11 +332,36 @@ void sim_step(void)
         sim_radio_poll();
         settings_get(&set);
         replay_poll(set.replay_len);    /* as main.c's dsp_task */
+        vmem_poll();
     }
     if (sim_ms % 20 == 0)
         card_poll();
     if (sim_ms % 100 == 0)
         tenth();
+    {   /* a receive-only page's listener in a digital voice mode: the
+           discriminator at 24 kHz (120 samples in 5 ms), noise of about
+           1 kHz RMS (5 units a Hz), as the vocoders' task would hand it */
+        static const struct dv_listen *started;     /* its receiver started, as voc_cmd.c's listen_run() does */
+        const struct dv_listen *l = voc_link_listener();
+
+        if (!l)
+            started = 0;
+        if (l && RADIO_MODE_DV(radio.mode)) {
+            static uint32_t seed = 12345;
+            int16_t x[120];
+
+            if (l != started) {
+                started = l;
+                l->rx_start();
+            }
+
+            for (int i = 0; i < 120; i++) {
+                seed = seed * 1103515245u + 12345u;
+                x[i] = (int16_t)((int32_t)(seed >> 16 & 0x3FFF) - 0x2000);
+            }
+            l->rx_samples(x, 120);
+        }
+    }
     if (sim_audio_on()) {               /* 16 kHz: 80 samples in 5 ms */
         int32_t utc = ft8_rx_utc_ms();
 

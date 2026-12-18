@@ -26,7 +26,8 @@
 #include "shackbox_marschat.h"
 #include "wspr_slot.h"
 
-void wspr_rx_sample(int16_t s);         /* the radio task: a sample of the feed */
+/* The feed is read from FT8's ring of it (ft8_rx_ring, ft8_rx.h), which
+ * keeps every sample whether FT8 is on or not */
 void wspr_rx_on(int on);                /* decode from the next slot; or stop */
 /* 1: turned on (the page open), whether or not the work area is had yet:
  * FT8 in background (ft8_bg.h) gives way to it */

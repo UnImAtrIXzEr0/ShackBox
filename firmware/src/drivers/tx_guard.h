@@ -45,6 +45,7 @@ enum tx_guard_why {
     TXG_TX_OFF,                         /* SET > Function > Transmit is OFF: tx_guard_set_enabled */
     TXG_TEST_FPGA,                      /* on Open705's test FPGA, not allowed: tx_guard_test_fpga */
     TXG_RX_ONLY,                        /* a receive-only mode chosen (DSB, ISB): tx_guard_set_rx_only */
+    TXG_RX_PAGE,                        /* a receive-only page has the receiver: tx_guard_set_rx_page */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -181,6 +182,8 @@ enum tx_guard_src {
     TXG_SRC_DIGI,                       /* APRS digipeater (not yet) */
     TXG_SRC_BBS,                        /* the packet BBS (BBS_TX_LOCKED) */
     TXG_SRC_CW,                         /* CW sent by the program: memory, beacon (not yet) */
+    TXG_SRC_WEB,                        /* the web page's PTT (app/web_ptt.c): remote, so held as automatic */
+    TXG_SRC_RTTY,                       /* RTTY's TX line (app/rtty_tx.c) */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
@@ -272,6 +275,22 @@ int tx_guard_test_fpga_state(void);     /* TXG_FPGA_* */
 void tx_guard_set_rx_only(int on);
 int tx_guard_rx_only(void);
 int tx_guard_rx_only_mode(int mode);
+
+/* Receive-only pages (MENU > DIGITAL > POCSAG, AIS; SET > DV Modes >
+ * dPMR): while one has the receiver, every keying is refused,
+ * TXG_RX_PAGE, in every mode, whoever keys (the PTTs, the console, FT8
+ * and every automatic source), after Transmit OFF, the region hold, the
+ * test FPGA and DSB/ISB. The radio task cuts a transmission once it is
+ * set (radio.c tx_poll).
+ *   tx_guard_set_rx_page  app/voc_cmd.c voc_link_listen only: 1 before a
+ *                         page's discriminator listener is set, 0 after
+ *                         it is let go (the page: before it tunes the
+ *                         radio, after it has put it back). 0 at
+ *                         power-on and tx_guard_init (not saved)
+ *   tx_guard_rx_page      it is set
+ * Any task (a byte). */
+void tx_guard_set_rx_page(int on);
+int tx_guard_rx_page(void);
 
 /* The transmit owner's heartbeat. The radio task beats at every poll
  * (radio.c tx_poll, about every 10 ms, and inside tx_on); the watchdog's
@@ -379,8 +398,13 @@ int tx_guard_set_expert(int on, int local);
  * transmitter, unlocks a transmit mode or writes raw values to the sub-CPU
  * ("on", "unlock", "sub", "subcmd", "flash", "drive", "bias", "level",
  * "power", "ref") needs the USB console (local = 1): nobody on Wi-Fi or
- * Bluetooth can key the radio. Stopping and reading ("off", "lock", "guard",
- * "st", "clear", ...) work from any link. 1 = yes. */
+ * Bluetooth can key the radio through the console. Stopping and reading
+ * ("off", "lock", "guard", "st", "clear", ...) work from any link. 1 = yes.
+ * The one way to key from Wi-Fi is the web page's PTT (app/web_ptt.h,
+ * TXG_SRC_WEB), not a console word: only with Transmit ON, SET > Function >
+ * Web PTT ON (OFF by default), the console password set, and the page
+ * logged in to the gate with signed commands and a heartbeat; held here as
+ * an automatic source. */
 int tx_guard_console_ok(const char *word, int local);
 int tx_guard_expert(void);
 

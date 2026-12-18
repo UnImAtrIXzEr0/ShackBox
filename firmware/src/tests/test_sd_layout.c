@@ -149,9 +149,9 @@ static void all_made(void)
 {
     static const char *const top[] = {
         SDP_D_MAPS, SDP_D_SPLASH, SDP_D_SSTV, SDP_D_RECORD, SDP_D_PICTURE, SDP_D_NAVTEX, SDP_D_BBS,
-        SDP_D_ACARS, SDP_D_CONFIG, SDP_D_LOGS, SDP_D_THEMES,
+        SDP_D_ACARS, SDP_D_POCSAG, SDP_D_AIS, SDP_D_CONFIG, SDP_D_LOGS, SDP_D_THEMES,
     };
-    static const char *const logs[] = { SDP_D_DMM, SDP_D_POTA, SDP_D_FOX };
+    static const char *const logs[] = { SDP_D_DMM, SDP_D_POTA, SDP_D_FOX, SDP_D_TRACK };
 
     for (unsigned i = 0; i < sizeof top / sizeof top[0]; i++)
         CHECK(folder(SDP_NEW_HOME, top[i], 0) != 0);
@@ -364,6 +364,7 @@ static int same(uint32_t dir, const char *name, uint32_t n, int seed)
 static void restart(void)
 {
     cache_valid = 0;
+    hint = 2;                           /* fat.c's free-cluster search starts over, as at a power-on */
     CHECK_EQ(fat_mount(), 0);
     ready = 0;
     file_new = 0;

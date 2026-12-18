@@ -56,6 +56,8 @@
 #include "memory.h"
 #include "mpad.h"
 #include "rpt_file.h"
+#include "rptdir_file.h"
+#include "kmem_file.h"
 #include "dtmf.h"
 #include "sdcard.h"
 #include "splash.h"
@@ -63,11 +65,17 @@
 #include "audio_ui.h"
 #include "rec.h"
 #include "replay.h"
+#include "vmem.h"
 #include "pic.h"
 #include "sstv_rx.h"
 #include "navtex_rx.h"
 #include "acars_rx.h"
+#include "emg_card.h"
+#include "pocsag_rx.h"
+#include "ais_rx.h"
+#include "web_ptt.h"
 #include "fox_card.h"
+#include "track_card.h"
 #include "eebackup.h"
 #include "call_ui.h"
 #include "dsp_files.h"
@@ -266,6 +274,8 @@ static void gui_task(void *arg)
             display_ui_tick();          /* the backlight, as SET > Display says */
             scout_run_poll();           /* Scout's hops and decodes, its page open or not (scout_run.h) */
             splash_poll();              /* the start screen, read from the card: shown, then gone */
+            /* the web page's PTT: stopped when the Wi-Fi task stops polling (web_ptt.h) */
+            web_ptt_watch(xTaskGetTickCount() * portTICK_PERIOD_MS);
             if (radio_tx.on || !apo_min)    /* never while transmitting; counted from when set */
                 apo_last = now_ms();
             else if (apo_due(apo_min, apo_last, now_ms()) && !apo_off) {
@@ -353,7 +363,7 @@ static void gui_task(void *arg)
 static void audio_sample(int16_t s)
 {
     web_audio_sample(s);
-    ft8_rx_sample(s);
+    ft8_rx_sample(s);                   /* FT8's ring: WSPR reads it too (ft8_rx.h) */
     dig_rx_sample(s);
     aprs_rx_sample(s);
     hell_rx_sample(s);                  /* MENU > DIGITAL > HELL */
@@ -361,11 +371,11 @@ static void audio_sample(int16_t s)
     rec_sample(s);                      /* MENU > RECORD */
     sstv_rx_sample(s);                  /* MENU > DIGITAL > SSTV */
     home_sample(s);                     /* MENU > DIGITAL > HOME: DTMF (nothing until opened) */
-    wspr_rx_sample(s);
     autoid_rx_sample(s);                /* the scope's mode labels (SET > Function) */
     replay_sample(s);                   /* instant replay's store (SET > Function), while ON */
     acars_rx_sample(s);                 /* MENU > DIGITAL > ACARS (nothing until opened) */
     usb_audio_sample(s);                /* SET > Function > USB Audio, while ON (usb_audio.h) */
+    vmem_sample(s);                     /* MENU > DIGITAL > VOICE MEM, recording */
 }
 
 static void info(void)
@@ -414,6 +424,7 @@ void app_switch_off(void)
         dtmf_flush();                   /* ... or a DTMF channel */
         rec_flush();                    /* a recording: ended and kept */
         pic_flush();                    /* a D-STAR capture: the same */
+        track_card_flush();             /* the GPS track: written, its file closed */
         log_write(LOG_INFO, "power", "switching off");
         log_card_save_all(2000);        /* the log's last lines (log_card.h) */
     }
@@ -436,6 +447,7 @@ void app_leaving(void)
     dtmf_flush();
     rec_flush();
     pic_flush();
+    track_card_flush();
     log_card_save_all(2000);            /* the log's last lines (log_card.h) */
 }
 
@@ -538,6 +550,7 @@ static void dsp_task(void *arg)
         radio_volume(s.rx_saved ? s.af : 0x36);
         radio_bt_volume(s.bt_af);       /* the headset's (stock's 0x33 if none saved) */
         radio_mic_gain = s.multi_saved ? s.mic_gain : 50;
+        radio_comp = s.multi_saved ? s.comp : 0;   /* COMP off unless turned */
         radio_tx_power = s.multi_saved ? s.rf_power : 100;  /* RF POWER as the MULTI popup shows it */
         if (s.rx_saved) {
             radio.rf_gain = s.rf;       /* goes out with radio_set() */
@@ -559,6 +572,7 @@ static void dsp_task(void *arg)
              * after the last change (settings_poll) */
             settings_get(&s);
             replay_poll(s.replay_len);  /* instant replay: its store as set, its playback fed */
+            vmem_poll();                /* voice memories: recorded, played (while the page is open) */
             if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
                              s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||
@@ -642,6 +656,9 @@ static void card_poll(void)
     scanner_file_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* SCAN > SCANNER: its list and log (nothing until opened) */
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */
+    rptdir_file_poll();                 /* MENU > DIGITAL > RPT DIR: REPEATER.CSV, when asked */
+    vmem_card_poll();                   /* MENU > DIGITAL > VOICE MEM: its files, when asked */
+    kmem_file_poll();                   /* MENU > DIGITAL > KEYER: KEYER.TXT, when asked */
     dtmf_poll();
     sdcard_poll();                      /* SET > SD Card's jobs */
     rec_poll();                         /* MENU > RECORD: the recording to the card */
@@ -650,7 +667,11 @@ static void card_poll(void)
     sstv_rx_poll();                     /* MENU > DIGITAL > SSTV: pictures to and from the card */
     navtex_rx_poll();                   /* MENU > DIGITAL > NAVTEX: messages to the card */
     acars_rx_poll();                    /* MENU > DIGITAL > ACARS: messages to the card */
+    emg_card_poll();                    /* MENU > DIGITAL > EMERGENCY: its files, the net log (nothing until opened) */
+    pocsag_rx_poll();                   /* MENU > DIGITAL > POCSAG: pager messages to the card */
+    ais_rx_poll();                      /* MENU > DIGITAL > AIS: ships heard to the card */
     fox_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* MENU > DIGITAL > FOX: the track (nothing until opened) */
+    track_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS); /* SET > Function > GPS Logger: the track (nothing while OFF) */
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
     dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */
     world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */
