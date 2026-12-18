@@ -1200,6 +1200,17 @@ Licensing and release:
   rules, prefix lookup, ADIF fields, upload file formats) are PC-testable
   and can go to a cloud session; pages and network code go to the firmware.
   Add to shackbox.app as Planned now; Added only after it runs on a radio.
+  PC companion (Bruce, 2026-12-18): a small ShackBox program on the shack
+  PC (Windows first, then Mac/Linux) that the radio finds on the home Wi-Fi.
+  When the radio comes back in range after operating out, it syncs on its
+  own: new contacts since the last sync go to the PC (ADIF, each contact
+  once, resumable if the link drops), and the PC does the uploads (LoTW
+  signing through the operator's own TQSL, so the certificate never leaves
+  the PC; Club Log, QRZ, eQSL and the rest), then sends confirmations and
+  award counts back to the radio. The radio only offers its log to a PC it
+  has been paired with (a one-time code shown on the radio), never to any
+  machine on the network; sync on/off is a radio setting, OFF by default.
+  Direct uploads from the radio stay as the fallback when there is no PC.
 - ACARS receive (added 2026-12-17, Bruce's request): aircraft text
   messages on VHF airband (131.550, 131.725, 130.025, 129.125 MHz and
   others by region), 2400 bit/s MSK on AM, so it decodes from the AM audio
