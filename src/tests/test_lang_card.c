@@ -273,7 +273,8 @@ int main(void)
     CHECK_EQ(load(), 1);
     CHECK_EQ(heap_live, 1);
     CHECK_EQ(last_size, LANG_MEM(sizeof "Test" + sizeof "SETTE"));
-    CHECK(last_size < 3 * 1024);
+    CHECK(last_size < LANG_MEM(0) + 64);         /* the table and the few bytes of text: never the arena */
+    CHECK(LANG_MEM(0) < LANG_ARENA / 8);        /* the table: a small part of what the static arena was */
     CHECK_STR(tr(STR_MENU_TILE_SET), "SETTE");
     CHECK_STR(tr(STR_LANG_NAME), "Test");
     CHECK_EQ(warnings, 1);              /* NO_SUCH: one line skipped, said once */
