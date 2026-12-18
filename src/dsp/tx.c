@@ -59,6 +59,7 @@
 #include "filt.h"
 #include "armlink.h"
 #include "txlim.h"
+#include "txcomp.h"
 
 #define PI 3.14159265f
 #define FM_LEVEL 0.25f
@@ -74,6 +75,7 @@
    limited; multi-tone peaks above it are). */
 #define DATA_GAIN 1.0f
 static int data_src;            /* tx_source(): the ARM's sound */
+static int from_mic;            /* audio(): this sample the microphone's (COMP's) */
 static float mic1, mic_hp;      /* the high-pass's last input, output */
 
 void tx_source(int src)
@@ -169,6 +171,7 @@ static void tx_reset(int mode)
   nco_set(&down, -fa);
   nco_set(&up, fa);
   lim_reset();
+  txcomp_reset();
   pre1 = 0.0f;
   phase = 0.0f;
   dev = (mode == RX_FMN ? 2500.0f : 5000.0f) / FS;
@@ -198,6 +201,7 @@ static void fm_phase(float turns, float *zi, float *zq)
 /* the audio: the test signal, or @mic */
 static float audio(float mic)
 {
+  from_mic = 0;
   if (test == 3)
     nco_step(&tone_a);          /* the IF's tone (tx_frame) */
   if (test == 1) {
@@ -213,6 +217,7 @@ static float audio(float mic)
      40 Hz), then MIC_GAIN; the ARM's sound the same, at DATA_GAIN */
   mic_hp = mic - mic1 + 0.995f * mic_hp;
   mic1 = mic;
+  from_mic = !data_src;
   return (data_src ? DATA_GAIN : MIC_GAIN) * mic_hp;
 }
 
@@ -253,6 +258,8 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
     break;
   case RX_USB:
   case RX_LSB:
+    if (from_mic)
+      a = txcomp_run(a);        /* COMP: speech only, before the TBW's filter */
     nco_step(&down);
     nco_step(&up);
     zi = lp_run(&lp_i, a * down.c); /* the audio shifted down by fa */
@@ -261,6 +268,8 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
     zq = 2.0f * PEAK * (zi * up.s + zq * up.c);
     zi = 2.0f * PEAK * p;
     lim_run(&zi, &zq);          /* |z| at most the ceiling (txlim.c) */
+    zi *= txcomp_alc();         /* the ALC's trim: at most 1, so under it still */
+    zq *= txcomp_alc();
     if (mode_now == RX_LSB)
       zq = -zq;                 /* LSB: USB's conjugate */
     break;
