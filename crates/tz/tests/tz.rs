@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used)]
 use tz::file::{Error, Source, Table};
 use tz::rules::{civil_from_days, days_from_civil, last_sunday, nth_sunday, offset_at, transitions, weekday};
 use tz::{Rule, Zone};
