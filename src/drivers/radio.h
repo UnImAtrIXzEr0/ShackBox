@@ -134,6 +134,7 @@ extern volatile int radio_want_audio;
 #define RADIO_AUDIO_REPLAY 16384        /* instant replay's store, while ON (app/replay.c) */
 #define RADIO_AUDIO_ACARS 32768         /* ACARS receive (app/acars_rx.c) */
 #define RADIO_AUDIO_USB 65536           /* USB audio to the PC, while it streams (app/usb_audio.c) */
+#define RADIO_AUDIO_VMEM 131072         /* a voice memory being recorded (app/vmem.c) */
 void radio_audio_use(int who, int on);
 /* Instant replay (app/replay.h): 1 has the DSP play the ARM's sound
  * (drivers/play_tx.h) in place of the receive audio, on the speaker or

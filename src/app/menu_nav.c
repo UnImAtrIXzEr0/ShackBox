@@ -39,6 +39,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_POCSAG, STR_NAV_DIGI_POCSAG_PAGER_MESSAGES, P_POCSAG },
     { STR_NAV_DIGI_AIS, STR_NAV_DIGI_AIS_SHIPS, P_AIS },
     { STR_NAV_DIGI_RPTDIR, STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST, P_RPTDIR },
+    { STR_NAV_DIGI_VMEM, STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD, P_VMEM },
 };
 
 /* SET's groups and what each opens */
@@ -149,6 +150,7 @@ const char *menu_nav_name(enum page p)
         [P_WORLD] = "CLOCK", [P_DMM] = "DMM", [P_PSK] = "PSK", [P_NAVTEX] = "NAVTEX", [P_SAT] = "SAT", [P_POTA] = "POTA", [P_SCOUT] = "SCOUT",
         [P_FOX] = "FOX", [P_ACARS] = "ACARS", [P_CONTEST] = "CONTEST", [P_EMG] = "EMERGENCY",
         [P_POCSAG] = "POCSAG", [P_AIS] = "AIS", [P_DPMR] = "dPMR", [P_RPTDIR] = "RPT DIR",
+        [P_VMEM] = "VOICE MEM",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

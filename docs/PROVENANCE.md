@@ -584,4 +584,14 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   `chirp_file.c`'s pattern, the page after ACARS's) is ours.
 - **Fixtures**: made-up repeaters (K1ABC, "Hill", "Town") and positions
   (45 N, 75 W).
+## Voice memories (`src/app/vmem.c`, `src/app/vmem_card.c`, `src/app/vmem_ui.c`, docs/VMEM.md)
+
+- **The record format and its IMA ADPCM coding** are the library's
+  (shackbox-modes `crates/voicemem`; its PROVENANCE covers IMA ADPCM).
+- **16 to 8 kHz and 8 to 48 kHz** are instant replay's filters
+  (`replay_buf.c`, already in PROVENANCE); playing in place of the receive
+  audio is instant replay's way (`replay.c`, the 6F word), followed here.
+- **The rest** (the tasks' hand-over, the card jobs, the page) is ours.
+- **Fixtures**: a made-up frequency (145.500 FM) and a stand-in for the
+  library that counts samples instead of coding them.
 - **Licence:** ours, MIT.

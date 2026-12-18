@@ -67,6 +67,7 @@
 #include "replay.h"
 #include "rpt_file.h"
 #include "rptdir_file.h"
+#include "vmem.h"
 #include "sdcard.h"
 #include "splash.h"
 #include "lang_card.h"
@@ -216,6 +217,7 @@ static void card_poll(void)
     mpad_poll();
     rpt_file_poll();
     rptdir_file_poll();
+    vmem_card_poll();
     dtmf_poll();
     sdcard_poll();
     rec_poll();
@@ -252,6 +254,7 @@ static void audio_sample(int16_t s)
     home_sample(s);                     /* WSPR reads FT8's ring (ft8_rx.h) */
     autoid_rx_sample(s);
     replay_sample(s);
+    vmem_sample(s);
 }
 
 /* app/main.c's show_input(), without the debugging screen */
@@ -329,6 +332,7 @@ void sim_step(void)
         sim_radio_poll();
         settings_get(&set);
         replay_poll(set.replay_len);    /* as main.c's dsp_task */
+        vmem_poll();
     }
     if (sim_ms % 20 == 0)
         card_poll();

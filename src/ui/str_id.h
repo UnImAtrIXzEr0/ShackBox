@@ -98,6 +98,7 @@ enum str_id {
     STR_DVM_DPMR,
     STR_DVM_DPMR_WHAT,
     STR_MENU_RPTDIR,
+    STR_MENU_VMEM,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -281,6 +282,8 @@ enum str_id {
     STR_NAV_DIGI_AIS_SHIPS,
     STR_NAV_DIGI_RPTDIR,
     STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST,
+    STR_NAV_DIGI_VMEM,
+    STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -1737,6 +1740,18 @@ enum str_id {
     STR_RPTDIR_CANNOT_TUNE,
     STR_RPTDIR_LISTENING,
     STR_RPTDIR_NOTE,
+    STR_VMEM_REC,
+    STR_VMEM_PLAY,
+    STR_VMEM_STOP,
+    STR_VMEM_DELETE,
+    STR_VMEM_SEND,
+    STR_VMEM_EMPTY,
+    STR_VMEM_DELETE_AGAIN,
+    STR_VMEM_SEND_LOCKED,
+    STR_VMEM_RECORDING,
+    STR_VMEM_PLAYING,
+    STR_VMEM_CARD_BUSY,
+    STR_VMEM_IDLE,
     STR_N
 };
 
@@ -1834,6 +1849,7 @@ enum str_id {
 #define STR_DVM_DPMR_EN "dPMR"
 #define STR_DVM_DPMR_WHAT_EN "receive only: IDs; voice untested"
 #define STR_MENU_RPTDIR_EN "RPT DIR"
+#define STR_MENU_VMEM_EN "VOICE MEM"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -2017,6 +2033,8 @@ enum str_id {
 #define STR_NAV_DIGI_AIS_SHIPS_EN "ships' positions (161.975/162.025); RX only"
 #define STR_NAV_DIGI_RPTDIR_EN "RPT DIR"
 #define STR_NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST_EN "nearby repeaters from your list; RX only"
+#define STR_NAV_DIGI_VMEM_EN "VOICE MEM"
+#define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive audio clips on the card"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -3473,6 +3491,18 @@ enum str_id {
 #define STR_RPTDIR_CANNOT_TUNE_EN "The radio cannot receive %s MHz"
 #define STR_RPTDIR_LISTENING_EN "Listening on %s %s; shift %s, tone %s are not set (receive only)"
 #define STR_RPTDIR_NOTE_EN "Receive only. Your own list: no repeater directory ships with ShackBox."
+#define STR_VMEM_REC_EN "REC"
+#define STR_VMEM_PLAY_EN "PLAY"
+#define STR_VMEM_STOP_EN "STOP"
+#define STR_VMEM_DELETE_EN "DELETE"
+#define STR_VMEM_SEND_EN "SEND"
+#define STR_VMEM_EMPTY_EN "(empty)"
+#define STR_VMEM_DELETE_AGAIN_EN "Touch DELETE again to delete it"
+#define STR_VMEM_SEND_LOCKED_EN "SEND is locked: the transmit audio from the radio's own sound is not enabled yet"
+#define STR_VMEM_RECORDING_EN "Recording %d: %s (%d s at most)"
+#define STR_VMEM_PLAYING_EN "Playing %d: %s of %s"
+#define STR_VMEM_CARD_BUSY_EN "The card..."
+#define STR_VMEM_IDLE_EN "Pick a memory: REC records what you hear"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -3570,6 +3600,7 @@ static const char *const lang_key_names[STR_N] = {
     "DVM_DPMR",
     "DVM_DPMR_WHAT",
     "MENU_RPTDIR",
+    "MENU_VMEM",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -3753,6 +3784,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_AIS_SHIPS",
     "NAV_DIGI_RPTDIR",
     "NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST",
+    "NAV_DIGI_VMEM",
+    "NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -5209,6 +5242,18 @@ static const char *const lang_key_names[STR_N] = {
     "RPTDIR_CANNOT_TUNE",
     "RPTDIR_LISTENING",
     "RPTDIR_NOTE",
+    "VMEM_REC",
+    "VMEM_PLAY",
+    "VMEM_STOP",
+    "VMEM_DELETE",
+    "VMEM_SEND",
+    "VMEM_EMPTY",
+    "VMEM_DELETE_AGAIN",
+    "VMEM_SEND_LOCKED",
+    "VMEM_RECORDING",
+    "VMEM_PLAYING",
+    "VMEM_CARD_BUSY",
+    "VMEM_IDLE",
 };
 #endif
 
