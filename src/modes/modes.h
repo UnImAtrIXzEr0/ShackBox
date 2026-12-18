@@ -38,6 +38,16 @@ struct dv_mode {
     void (*tx_stop)(void);
 };
 
+/* A receive-only listener on the discriminator (app/voc_cmd.h
+ * voc_link_listen): what a receive-only page (POCSAG, AIS, dPMR) gives the
+ * vocoders' task in place of a mode's receiver. No transmitter: while one
+ * is set nothing is transmitted through the link. */
+struct dv_listen {
+    const char *name;
+    void (*rx_start)(void);
+    void (*rx_samples)(const int16_t *x, int n);       /* the discriminator */
+};
+
 /* A voice frame received, to the vocoder (codec as drivers/call_rx.h's
  * CI_FRAME: 1 AMBE+2, 2 D-STAR's AMBE, 3 IMBE, 4 Codec 2: 8 bytes, then
  * 1 to play it, 0 silence) */

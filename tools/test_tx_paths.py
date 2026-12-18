@@ -70,6 +70,17 @@ the code that keys asks it, and that nothing else keys:
     or USB once it is set; only radio.c's filter_words() sends their
     words, through ssb_rx.c's; ssb_rx.c names no transmit entry point,
     and the SHARC's transmitter has no case for their codes.
+  - receive-only pages' discriminator listener (app/voc_cmd.c
+    voc_link_listen, modes.h struct dv_listen; POCSAG, AIS, dPMR):
+    setting one refuses every keying (tx_guard_set_rx_page, TXG_RX_PAGE)
+    before the listener is set and allows it only after it is let go,
+    and only voc_link_listen sets that refusal; tx_guard_may_key()
+    refuses for every source after Transmit OFF, the hold, the test FPGA
+    and DSB/ISB and before the latches; tx_poll() cuts a transmission
+    once it is set; while a listener is set the vocoders' task runs no
+    mode's transmitter (listen_run() names no tx_start, tx_sample or
+    play_tx_put, drops the transmit audio, and link_run() returns after
+    it before any mode is chosen).
 
 Prints "test_tx_paths: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -660,6 +671,40 @@ def main():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/memory_ui.c", "app/chirp_file.c"):
             ok(not re.search(r"\bchirp_file_apply\(", s), "%s applies a CHIRP import (the MEMORY page only)" % rel)
+
+    # -- receive-only pages' discriminator listener (app/voc_cmd.c, modes.h struct dv_listen)
+    m = re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF\b(.*?);", body(guard, "tx_guard_may_key"), flags=re.S)
+    chain = m.group(1) if m else ""
+    ok(re.search(r":\s*rx_page\s*\?\s*TXG_RX_PAGE\b", chain) is not None,
+       "tx_guard_may_key(): a receive-only page refuses (TXG_RX_PAGE), for every source")
+    ok(0 <= chain.find("TXG_RX_ONLY") < chain.find("TXG_RX_PAGE") < chain.find("tx_guard_latched()"),
+       "tx_guard_may_key(): TXG_RX_PAGE after Transmit OFF, the hold, the test FPGA and DSB/ISB, before the latches")
+    ok(re.search(r"static volatile uint8_t rx_page\s*;", guard) is not None
+       and re.search(r"rx_page\s*=\s*0\s*;", body(guard, "tx_guard_init")) is not None,
+       "tx_guard.c: rx_page not set at power-on (0) and tx_guard_init")
+    ok(re.search(r"if\s*\(\s*tx_guard_rx_page\(\)\s*&&\s*!tx_cut\s*\)\s*\{[^}]*tx_cut\s*=\s*1",
+                 body(radio, "tx_poll")) is not None,
+       "tx_poll(): a receive-only page opened cuts a transmission")
+    voc = strip_comments((root / "app/voc_cmd.c").read_text())
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/voc_cmd.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_set_rx_page\(", s), "%s sets the receive-only page refusal (voc_cmd.c only)" % rel)
+            ok(not re.search(r"\brx_page\s*=", s), "%s writes rx_page" % rel)
+    ll = body(voc, "voc_link_listen")
+    i_on, i_set, i_off = ll.find("tx_guard_set_rx_page(1)"), ll.find("listen_want = l"), ll.find("tx_guard_set_rx_page(0)")
+    ok(0 <= i_on < i_set < i_off, "voc_link_listen(): refused first, then the listener; let go, then allowed")
+    ok(len(re.findall(r"\btx_guard_set_rx_page\(", voc)) == 2, "voc_cmd.c: tx_guard_set_rx_page() only in voc_link_listen()")
+    ok(len(re.findall(r"\blisten_want\s*=(?!=)", voc)) == 1, "voc_cmd.c: the listener set only in voc_link_listen()")
+    lr = body(voc, "listen_run")
+    ok(lr != "", "voc_cmd.c has listen_run()")
+    ok(not re.search(r"\b(tx_start|tx_sample|tx_stop|play_tx_put|play_audio_start)\b|radio_tx_hold\s*=\s*1", lr),
+       "listen_run() (a receive-only page's listener) runs no transmitter")
+    ok("ring_mic.rd = ring_mic.wr" in lr, "listen_run(): the transmit audio dropped")
+    lk = body(voc, "link_run")
+    i_l, i_m = lk.find("if (listen_run())"), lk.find("mode_of(radio.mode)")
+    ok(0 <= i_l < i_m and re.search(r"if\s*\(listen_run\(\)\)\s*return\s*;", lk) is not None,
+       "link_run(): a listener set, back before any mode (or its transmitter) is chosen")
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

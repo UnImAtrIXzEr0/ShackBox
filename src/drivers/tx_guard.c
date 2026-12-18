@@ -21,6 +21,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_TX_OFF] = "transmit is off (SET > Function)",
     [TXG_TEST_FPGA] = "test FPGA, not allowed yet",
     [TXG_RX_ONLY] = "mode is receive only (DSB/ISB)",
+    [TXG_RX_PAGE] = "a receive-only page is open",
 };
 
 const char *tx_guard_why_text(int why)
@@ -535,6 +536,19 @@ int tx_guard_rx_only_mode(int mode)
     return rx_only && (mode == RADIO_LSB || mode == RADIO_USB);
 }
 
+/* a receive-only page has the receiver: everything refused. 0 at power-on (.bss) and tx_guard_init */
+static volatile uint8_t rx_page;
+
+void tx_guard_set_rx_page(int on)
+{
+    rx_page = on != 0;
+}
+
+int tx_guard_rx_page(void)
+{
+    return rx_page;
+}
+
 int tx_guard_test_fpga_allow(int yes)
 {
     if (!yes) {
@@ -604,6 +618,7 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
               : hold != TXG_HOLD_NONE ? TXG_REGION
               : test_fpga && !test_fpga_ok ? TXG_TEST_FPGA
               : tx_guard_rx_only_mode(mode) ? TXG_RX_ONLY       /* DSB, ISB: receive only */
+              : rx_page ? TXG_RX_PAGE                           /* POCSAG, AIS, dPMR: receive only */
               : (src == TXG_SRC_MIC || src == TXG_SRC_BT) && ptt_lock ? TXG_PTT_LOCK : tx_guard_latched();
 
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src))
@@ -889,6 +904,7 @@ void tx_guard_init(void)
     max_pct = TX_GUARD_MAX_POWER_DEFAULT;
     test_fpga = test_fpga_ok = 0;
     rx_only = 0;
+    rx_page = 0;
     note.seq = note.shown = 0;
     note.text[0] = 0;
 }
