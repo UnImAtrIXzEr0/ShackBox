@@ -69,6 +69,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "civ"
+version = "0.1.0"
+
+[[package]]
 name = "contest"
 version = "0.1.0"
 dependencies = [
@@ -93,6 +97,13 @@ dependencies = [
  "libm",
  "rtty",
  "wspr",
+]
+
+[[package]]
+name = "dpmr"
+version = "0.1.0"
+dependencies = [
+ "libm",
 ]
 
 [[package]]
@@ -216,6 +227,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nmea"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "olivia"
 version = "0.1.0"
 dependencies = [
@@ -269,9 +287,11 @@ dependencies = [
  "ax25link",
  "bbs",
  "bpsk1200",
+ "civ",
  "contest",
  "cw",
  "detect",
+ "dpmr",
  "dstar-dr",
  "emergency",
  "fdnet",
@@ -288,6 +308,7 @@ dependencies = [
  "mapfile",
  "marschat",
  "navtex",
+ "nmea",
  "olivia",
  "pocsag",
  "psk",
