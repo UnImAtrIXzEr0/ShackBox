@@ -1,0 +1,10 @@
+[package]
+name = "track"
+description = "no_std GPS track logger for ShackBox: which fixes to keep, and GPX / CSV text for the card"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"

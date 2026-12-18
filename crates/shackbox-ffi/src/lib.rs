@@ -23,6 +23,7 @@ pub mod contest_if;
 pub mod cw_if;
 pub mod aprsfreq_if;
 pub mod rptdir_if;
+pub mod track_if;
 /// Tests that use the shared station table or the map window take this.
 #[cfg(test)]
 pub(crate) static SHARED: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -59,6 +60,11 @@ pub mod psk_if;
 pub mod g3ruh_if;
 pub mod bpsk1200_if;
 pub mod ascope_if;
+pub mod fdnet_if;
+pub mod kmem_if;
+pub mod pocsag_if;
+pub mod tz_if;
+pub mod webptt_if;
 pub mod olivia_if;
 pub mod navtex_if;
 pub mod acars_if;
@@ -549,6 +555,11 @@ mod abi_guard {
             include_str!("g3ruh_if.rs"),
             include_str!("bpsk1200_if.rs"),
             include_str!("ascope_if.rs"),
+            include_str!("fdnet_if.rs"),
+            include_str!("kmem_if.rs"),
+            include_str!("pocsag_if.rs"),
+            include_str!("tz_if.rs"),
+            include_str!("webptt_if.rs"),
             include_str!("olivia_if.rs"),
             include_str!("navtex_if.rs"),
             include_str!("acars_if.rs"),
@@ -576,6 +587,7 @@ mod abi_guard {
             include_str!("aprsfreq_if.rs"),
             include_str!("ft8pick_if.rs"),
             include_str!("rptdir_if.rs"),
+            include_str!("track_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -620,6 +632,11 @@ mod abi_guard {
             include_str!("../include/shackbox_g3ruh.h"),
             include_str!("../include/shackbox_bpsk1200.h"),
             include_str!("../include/shackbox_ascope.h"),
+            include_str!("../include/shackbox_fdnet.h"),
+            include_str!("../include/shackbox_kmem.h"),
+            include_str!("../include/shackbox_pocsag.h"),
+            include_str!("../include/shackbox_tz.h"),
+            include_str!("../include/shackbox_webptt.h"),
             include_str!("../include/shackbox_olivia.h"),
             include_str!("../include/shackbox_navtex.h"),
             include_str!("../include/shackbox_acars.h"),
@@ -644,6 +661,7 @@ mod abi_guard {
             include_str!("../include/shackbox_aprsfreq.h"),
             include_str!("../include/shackbox_ft8pick.h"),
             include_str!("../include/shackbox_rptdir.h"),
+            include_str!("../include/shackbox_track.h"),
         ];
         for line in hs
             .iter()

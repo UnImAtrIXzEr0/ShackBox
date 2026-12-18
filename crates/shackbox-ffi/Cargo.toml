@@ -29,6 +29,11 @@ psk = { path = "../psk" }
 g3ruh = { path = "../g3ruh" }
 bpsk1200 = { path = "../bpsk1200" }
 ascope = { path = "../ascope" }
+fdnet = { path = "../fdnet" }
+kmem = { path = "../kmem" }
+pocsag = { path = "../pocsag" }
+tz = { path = "../tz" }
+webptt = { path = "../webptt" }
 olivia = { path = "../olivia" }
 navtex = { path = "../navtex" }
 acars = { path = "../acars" }
@@ -48,4 +53,5 @@ jt65 = { path = "../jt65" }
 jt9 = { path = "../jt9" }
 sideband = { path = "../sideband" }
 repeaters = { path = "../repeaters" }
+track = { path = "../track" }
 libm = "0.2"

@@ -102,6 +102,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fdnet"
+version = "0.1.0"
+dependencies = [
+ "logbook",
+]
+
+[[package]]
 name = "ft8"
 version = "0.1.0"
 dependencies = [
@@ -154,6 +161,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kmem"
+version = "0.1.0"
+dependencies = [
+ "cw",
+]
+
+[[package]]
 name = "libm"
 version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -199,6 +213,10 @@ version = "0.1.0"
 dependencies = [
  "libm",
 ]
+
+[[package]]
+name = "pocsag"
+version = "0.1.0"
 
 [[package]]
 name = "psk"
@@ -247,6 +265,7 @@ dependencies = [
  "detect",
  "dstar-dr",
  "emergency",
+ "fdnet",
  "ft8",
  "fx25",
  "g3ruh",
@@ -254,12 +273,14 @@ dependencies = [
  "il2p",
  "jt65",
  "jt9",
+ "kmem",
  "libm",
  "logbook",
  "mapfile",
  "marschat",
  "navtex",
  "olivia",
+ "pocsag",
  "psk",
  "repeaters",
  "rtty",
@@ -267,8 +288,11 @@ dependencies = [
  "sideband",
  "skimmer",
  "sstv",
+ "track",
+ "tz",
  "vara",
  "voicemem",
+ "webptt",
  "wefax",
  "wspr",
 ]
@@ -296,6 +320,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "track"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "tz"
+version = "0.1.0"
+
+[[package]]
 name = "vara"
 version = "0.1.0"
 dependencies = [
@@ -304,6 +339,10 @@ dependencies = [
 
 [[package]]
 name = "voicemem"
+version = "0.1.0"
+
+[[package]]
+name = "webptt"
 version = "0.1.0"
 
 [[package]]
