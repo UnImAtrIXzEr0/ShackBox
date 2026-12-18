@@ -1,0 +1,13 @@
+:Product: Daily Solar Data            daily-solar-indices.txt
+:Issued: 0225 UT 18 Dec 2026
+#
+#  Made-up sample for ShackBox's tests, laid out as SWPC describes this file.
+#
+#                         Sunspot       Stanford GOES
+#           Radio  SESC     Area          Solar  X-Ray  ------ Flares ------
+#           Flux  Sunspot  10E-6   New     Mean  Bkgd    X-Ray      Optical
+#  Date     10.7cm Number  Hemis. Regions Field  Flux   C  M  X  S  1  2  3
+#---------------------------------------------------------------------------
+2026 12 15  101     55      120      1    -999      *   1  0  0  2  0  0  0
+2026 12 16   97     41       80      0    -999      *   0  0  0  0  0  0  0
+2026 12 17   92     37       60      0    -999      *   0  0  0  0  0  0  0

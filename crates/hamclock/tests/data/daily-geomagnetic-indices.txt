@@ -1,0 +1,11 @@
+:Product: Daily Geomagnetic Data          daily-geomagnetic-indices.txt
+:Issued: 0230 UT 18 Dec 2026
+#
+#  Made-up sample for ShackBox's tests, laid out as SWPC describes this file.
+#
+#                Middle Latitude        High Latitude            Estimated
+#              - Fredericksburg -     ---- College ----      --- Planetary ---
+#  Date        A     K-indices        A     K-indices        A     K-indices
+2026 12 16     6  2 2 1 1 2 2 1 2     9  1 1 2 3 3 2 1 1     7   2.00  1.67  1.33  1.33  2.00  2.33  1.00  1.67
+2026 12 17     4  2 1 1 1 1 2 0 2     4  0 0 1 2 3 2 0 1     5   1.67  1.33  1.33  1.33  1.33  1.67  0.33  2.67
+2026 12 18    -1  1 1 2 0 1-1-1-1    -1  1 0 1 0 1-1-1-1    -1   0.33  1.00  1.67  3.67  0.33 -1.00 -1.00 -1.00
