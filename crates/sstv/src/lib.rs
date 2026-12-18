@@ -547,8 +547,9 @@ impl Encoder {
         None
     }
 
-    /// The next audio sample, or `None` when the picture is done.
-    pub fn next_sample(&mut self, img: &mut impl Image) -> Option<i16> {
+    /// The tone of the next sample, Hz, moving on by one sample; `None`
+    /// when the picture is done.
+    fn step(&mut self, img: &mut impl Image) -> Option<f32> {
         let t = self.n * 1_000_000_000 / u64::from(self.rate);
         let f = self.tone(t, img)?;
         self.n += 1;
@@ -556,7 +557,31 @@ impl Encoder {
         if self.phase > core::f64::consts::TAU {
             self.phase -= core::f64::consts::TAU;
         }
+        Some(f)
+    }
+
+    /// The next audio sample, or `None` when the picture is done.
+    pub fn next_sample(&mut self, img: &mut impl Image) -> Option<i16> {
+        self.step(img)?;
         Some((8000.0 * libm::sin(self.phase)) as i16)
+    }
+
+    /// The next sample as a frequency for Open705's transmit path, or
+    /// `None` when the picture is done: Q15 of 4000 Hz (8.192 units a
+    /// hertz), the tone the audio would have at this sample (1100 to
+    /// 2300 Hz, so 9011 to 18842 units). Start the picture at 24000, the
+    /// rate the SHARC's digital-mode FM modulator takes. SSTV is
+    /// constant-envelope FM, so in USB a carrier at dial + this frequency
+    /// is the same signal as the audio tone: no SSB audio path is needed.
+    ///
+    /// Use either this or [`Encoder::next_sample`] for a picture, not both
+    /// (each moves on by a sample). Samples only: nothing here keys a
+    /// radio; the firmware's transmit check (Transmit OFF by default, the
+    /// power ceiling, the SWR trip, the watchdog) decides whether they go
+    /// out. Not tried on a radio or against another SSTV program.
+    pub fn next_freq_q15(&mut self, img: &mut impl Image) -> Option<i16> {
+        let f = self.step(img)?;
+        Some(libm::roundf(f * (32_768.0 / 4_000.0)) as i16)
     }
 
     /// Seconds sent so far.

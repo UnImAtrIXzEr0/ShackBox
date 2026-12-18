@@ -145,12 +145,12 @@ pub extern "C" fn sbx_cw_rx_wpm() -> c_int {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::sync::Mutex;
 
     // The state is a single global: run these one at a time.
-    static LOCK: Mutex<()> = Mutex::new(());
+    pub(crate) static LOCK: Mutex<()> = Mutex::new(());
     static HEARD: Mutex<String> = Mutex::new(String::new());
 
     unsafe extern "C" fn collect(t: *const c_char) {

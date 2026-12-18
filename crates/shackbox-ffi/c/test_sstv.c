@@ -103,6 +103,21 @@ int main(void)
     printf("PD120: starts %d (mode %d), lines %d, bad %d, ends %d lost %d\n", starts, start_mode, lines, bad, ends, lost);
     if (starts != 1 || start_mode != 9 || lines != 496 || bad != 0 || ends != 1 || lost) fail++;
     fail += work_area();
+    {   /* the frequency output for the radio's path: as long as the audio, 1100..2300 Hz */
+        static int16_t buf[1000];
+        uint32_t k, nf = 0, na = 0;
+        int range = 0;
+        if (!sbx_sstv_tx_start(1, 24000, w_picture)) fail++;
+        while ((k = sbx_sstv_tx_read_freq(buf, 1000)) > 0) {
+            for (uint32_t i = 0; i < k; i++)
+                if (buf[i] < 9011 || buf[i] > 18842) range++;
+            nf += k;
+        }
+        if (!sbx_sstv_tx_start(1, 24000, w_picture)) fail++;
+        while ((k = sbx_sstv_tx_read(buf, 1000)) > 0) na += k;
+        printf("M1 for the radio: %u frequency samples (%u audio), %d out of range\n", nf, na, range);
+        if (nf != na || nf < 24000u * 110 || range) fail++;
+    }
     printf("%s\n", fail ? "FAIL" : "ok");
     return fail ? 1 : 0;
 }

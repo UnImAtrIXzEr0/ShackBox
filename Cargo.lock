@@ -50,6 +50,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "awards"
+version = "0.1.0"
+dependencies = [
+ "logbook",
+]
+
+[[package]]
 name = "ax25link"
 version = "0.1.0"
 dependencies = [
@@ -284,6 +291,7 @@ dependencies = [
  "ardop",
  "ascope",
  "audio",
+ "awards",
  "ax25link",
  "bbs",
  "bpsk1200",
@@ -324,6 +332,7 @@ dependencies = [
  "voicemem",
  "webptt",
  "wefax",
+ "winlink",
  "wspr",
 ]
 
@@ -380,6 +389,15 @@ name = "wefax"
 version = "0.1.0"
 dependencies = [
  "libm",
+]
+
+[[package]]
+name = "winlink"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "ardop",
+ "ax25link",
 ]
 
 [[package]]

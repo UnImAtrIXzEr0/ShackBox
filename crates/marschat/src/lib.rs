@@ -17,10 +17,13 @@
 //! Written from "MarsChat On-Air Protocol Specification" v1.0 (30 August
 //! 2026, m0nka/mcHF `doc/MarsChat_Protocol_Specification_v1.md`, GPLv3; see
 //! docs/PROVENANCE.md and docs/MARSCHAT.md). Only the document was read, no
-//! mcHF code. Receive only: there is no transmitter here, and MarsChat
-//! frames carry no callsign (the sender keys its call in CW after the data),
-//! so a station is known here only by its audio frequency and the slots it
-//! sends in.
+//! mcHF code. MarsChat frames carry no callsign (the sender keys its call
+//! in CW after the data), so a station is known here only by its audio
+//! frequency and the slots it sends in.
+//!
+//! - [`tx`]: beacons (text to anyone) to frames and WSPR symbols, for a
+//!   transmitter; it keys nothing itself, and the chat's acknowledged
+//!   two-way exchange is not built.
 //!
 //! Not decoded, on purpose: the punctuation characters (codes 38 to 59),
 //! the phrase table and the four extra Cyrillic letters are lists in the
@@ -34,6 +37,7 @@
 pub mod frame;
 pub mod monitor;
 pub mod text;
+pub mod tx;
 
 pub use frame::{classify, Class, Frame, Kind};
 pub use monitor::Monitor;

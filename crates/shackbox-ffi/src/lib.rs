@@ -15,12 +15,15 @@
 #![cfg_attr(target_os = "none", no_std)]
 
 pub mod ant_if;
+pub mod awards_if;
+pub mod logsync_if;
 pub mod ardop_if;
 pub mod ax25_if;
 pub mod axsw_if;
 pub mod bbs_if;
 pub mod contest_if;
 pub mod cw_if;
+pub mod cw_sidetone_if;
 pub mod aprsfreq_if;
 pub mod rptdir_if;
 pub mod track_if;
@@ -79,6 +82,7 @@ pub mod jt9_if;
 pub mod sb_if;
 pub mod skim_if;
 pub mod wspr_if;
+pub mod winlink_if;
 
 use aprs::ax25::{self, Addr, SliceWriter};
 use aprs::Aprs;
@@ -537,6 +541,7 @@ mod abi_guard {
         let srcs = [
             include_str!("lib.rs"),
             include_str!("cw_if.rs"),
+            include_str!("cw_sidetone_if.rs"),
             include_str!("skim_if.rs"),
             include_str!("ax25_if.rs"),
             include_str!("axsw_if.rs"),
@@ -544,6 +549,8 @@ mod abi_guard {
             include_str!("sb_if.rs"),
             include_str!("digi_if.rs"),
             include_str!("log_if.rs"),
+            include_str!("awards_if.rs"),
+            include_str!("logsync_if.rs"),
             include_str!("contest_if.rs"),
             include_str!("emergency_if.rs"),
             include_str!("map_if.rs"),
@@ -596,6 +603,7 @@ mod abi_guard {
             include_str!("track_if.rs"),
             include_str!("civ_if.rs"),
             include_str!("dpmr_if.rs"),
+            include_str!("winlink_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -673,6 +681,9 @@ mod abi_guard {
             include_str!("../include/shackbox_track.h"),
             include_str!("../include/shackbox_civ.h"),
             include_str!("../include/shackbox_dpmr.h"),
+            include_str!("../include/shackbox_awards.h"),
+            include_str!("../include/shackbox_logsync.h"),
+            include_str!("../include/shackbox_winlink.h"),
         ];
         for line in hs
             .iter()

@@ -20,6 +20,7 @@ vara = { path = "../vara" }
 ft8 = { path = "../ft8" }
 ax25link = { path = "../ax25link" }
 logbook = { path = "../logbook" }
+awards = { path = "../awards" }
 contest = { path = "../contest" }
 emergency = { path = "../emergency" }
 antenna = { path = "../antenna" }
@@ -58,4 +59,5 @@ repeaters = { path = "../repeaters" }
 track = { path = "../track" }
 civ = { path = "../civ" }
 dpmr = { path = "../dpmr" }
+winlink = { path = "../winlink" }
 libm = "0.2"
