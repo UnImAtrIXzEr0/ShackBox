@@ -229,6 +229,36 @@ pub unsafe extern "C" fn sbx_sstv_tx_read(out: *mut i16, n: u32) -> u32 {
     k
 }
 
+/// As `sbx_sstv_tx_read`, but frequency samples for Open705's transmit
+/// path: Q15 of 4000 Hz, each the tone the audio would have there (1100
+/// to 2300 Hz). Start the picture at 24000 for that path. Use this or
+/// `sbx_sstv_tx_read` for a picture, not both. Samples only: nothing here
+/// keys; the firmware's transmit check decides whether they go out.
+///
+/// # Safety
+/// `out` must point to `n` writable samples.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_sstv_tx_read_freq(out: *mut i16, n: u32) -> u32 {
+    if out.is_null() {
+        return 0;
+    }
+    // SAFETY: the caller promises n samples.
+    let out = unsafe { core::slice::from_raw_parts_mut(out, n as usize) };
+    let s = tx();
+    let mut img = Pic(s.pic);
+    let mut k = 0;
+    for o in out.iter_mut() {
+        match s.enc.next_freq_q15(&mut img) {
+            Some(v) => {
+                *o = v;
+                k += 1;
+            }
+            None => break,
+        }
+    }
+    k
+}
+
 /// Seconds of a whole picture in `mode` (0 for an unknown mode).
 #[no_mangle]
 pub extern "C" fn sbx_sstv_seconds(mode: c_int) -> u32 {
@@ -510,6 +540,42 @@ mod tests {
         send(6);
         assert_eq!(R36.load(Relaxed), 1 + 240 * 2 + 4, "start, 240 good lines, end");
         assert_eq!(sbx_sstv_rx_modes(0b11), 0b11);
+
+        // The frequency output for the radio's path: the library's own
+        // samples, the whole picture, as many as the audio's.
+        assert_eq!(sbx_sstv_tx_start(1, 24_000, Some(picture)), 1);
+        let mut enc = Encoder::new();
+        assert!(enc.start(Mode::M1, 24_000));
+        let mut img = Pic(Some(picture));
+        let (mut n_freq, mut same) = (0usize, true);
+        loop {
+            // SAFETY: buf is 512 samples.
+            let n = unsafe { sbx_sstv_tx_read_freq(buf.as_mut_ptr(), 512) } as usize;
+            if n == 0 {
+                break;
+            }
+            for &v in &buf[..n] {
+                same &= enc.next_freq_q15(&mut img) == Some(v);
+                // 1100..2300 Hz at 8.192 units a hertz.
+                same &= (9_011..=18_842).contains(&v);
+            }
+            n_freq += n;
+        }
+        assert!(same, "the C output differs from the library's, or is out of range");
+        assert!(enc.next_freq_q15(&mut img).is_none());
+        assert_eq!(sbx_sstv_tx_start(1, 24_000, Some(picture)), 1);
+        let mut n_audio = 0usize;
+        loop {
+            // SAFETY: buf is 512 samples.
+            let n = unsafe { sbx_sstv_tx_read(buf.as_mut_ptr(), 512) } as usize;
+            if n == 0 {
+                break;
+            }
+            n_audio += n;
+        }
+        assert_eq!(n_freq, n_audio);
+        // SAFETY: null is refused.
+        assert_eq!(unsafe { sbx_sstv_tx_read_freq(core::ptr::null_mut(), 4) }, 0);
     }
 
     static R36: AtomicU32 = AtomicU32::new(0);
