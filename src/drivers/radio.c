@@ -2528,6 +2528,10 @@ static int tx_poll(void)
         LOGW("TX cut: %s", tx_guard_why_text(TXG_RX_ONLY));
         tx_cut = 1;
     }
+    if (tx_guard_rx_page() && !tx_cut) {   /* a receive-only page opened meanwhile */
+        LOGW("TX cut: %s", tx_guard_why_text(TXG_RX_PAGE));
+        tx_cut = 1;
+    }
     if (tx_guard_latched() == TXG_FAULT && !tx_cut) {
         LOGW("TX cut: forced off by the watchdog (no radio task heartbeat); latched: \"tx clear\"");
         tx_cut = 1;

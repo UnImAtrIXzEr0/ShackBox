@@ -45,6 +45,7 @@ enum tx_guard_why {
     TXG_TX_OFF,                         /* SET > Function > Transmit is OFF: tx_guard_set_enabled */
     TXG_TEST_FPGA,                      /* on Open705's test FPGA, not allowed: tx_guard_test_fpga */
     TXG_RX_ONLY,                        /* a receive-only mode chosen (DSB, ISB): tx_guard_set_rx_only */
+    TXG_RX_PAGE,                        /* a receive-only page has the receiver: tx_guard_set_rx_page */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -272,6 +273,22 @@ int tx_guard_test_fpga_state(void);     /* TXG_FPGA_* */
 void tx_guard_set_rx_only(int on);
 int tx_guard_rx_only(void);
 int tx_guard_rx_only_mode(int mode);
+
+/* Receive-only pages (MENU > DIGITAL > POCSAG, AIS; SET > DV Modes >
+ * dPMR): while one has the receiver, every keying is refused,
+ * TXG_RX_PAGE, in every mode, whoever keys (the PTTs, the console, FT8
+ * and every automatic source), after Transmit OFF, the region hold, the
+ * test FPGA and DSB/ISB. The radio task cuts a transmission once it is
+ * set (radio.c tx_poll).
+ *   tx_guard_set_rx_page  app/voc_cmd.c voc_link_listen only: 1 before a
+ *                         page's discriminator listener is set, 0 after
+ *                         it is let go (the page: before it tunes the
+ *                         radio, after it has put it back). 0 at
+ *                         power-on and tx_guard_init (not saved)
+ *   tx_guard_rx_page      it is set
+ * Any task (a byte). */
+void tx_guard_set_rx_page(int on);
+int tx_guard_rx_page(void);
 
 /* The transmit owner's heartbeat. The radio task beats at every poll
  * (radio.c tx_poll, about every 10 ms, and inside tx_on); the watchdog's
