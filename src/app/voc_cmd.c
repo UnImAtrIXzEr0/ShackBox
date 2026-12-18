@@ -185,6 +185,11 @@ void voc_link_listen(const struct dv_listen *l)
         tx_guard_set_rx_page(0);        /* the listener gone first, then allowed */
 }
 
+const struct dv_listen *voc_link_listener(void)
+{
+    return listen_want;
+}
+
 /* this task, a listener set: the discriminator to it, and nothing to the
  * transmitter (the transmit audio, if any, dropped: no mode's tx_start,
  * tx_sample or play_tx_put here). 1 if it ran, 0 if there is none. */
