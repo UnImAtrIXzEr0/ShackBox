@@ -15,9 +15,11 @@
 //!    frequency error within the training sequence, and a run of equal
 //!    levels, up to six bits after stuffing, does not drag it); NRZI
 //!    decoding; `aprs::hdlc` (flags, unstuffing, CRC-16 as HDLC).
-//! 4. HDLC sends each byte least significant bit first and AIS numbers its
-//!    message bits most significant first, so each byte is reversed
-//!    before [`Message::decode`]. A burst found by two phases is kept once.
+//! 4. M.1371 (Annex 2, A2-3.3.7) groups the message table's bits, most
+//!    significant first, into bytes and outputs each byte least
+//!    significant bit first, the order in which `aprs::hdlc` assembles
+//!    bytes: its bytes are the message bytes as they are, for
+//!    [`Message::decode`]. A burst found by two phases is kept once.
 //!
 //! The shared `g3ruh::slicer` (Gardner timing loop) was tried first: on
 //! clean synthetic bursts it lost up to one burst in four at some rates
@@ -270,7 +272,7 @@ impl Receiver {
         let mut r = Received { msg: Message::default(), len: 0, bytes: [0; MSG_MAX] };
         let len = n.min(MSG_MAX);
         for (d, s) in r.bytes.iter_mut().zip(src.iter()).take(len) {
-            *d = s.reverse_bits();
+            *d = *s;
         }
         r.len = len;
         // The same burst from a neighbouring phase ends within a bit or two.

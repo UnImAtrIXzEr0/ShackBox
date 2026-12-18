@@ -37,8 +37,9 @@ rules differ by country; the user docs must say so.
     64-bit DC average, cubic interpolation to exactly 4 points a bit,
     then four decoders side by side, one per fixed bit timing, each with
     its own decision threshold (half-way between the averages of high and
-    low points), NRZI decoding and `aprs::hdlc`; HDLC bytes are bit
-    reversed to the message's order; a burst found by two timings is kept
+    low points), NRZI decoding and `aprs::hdlc`; HDLC bytes are the message
+    bytes as they are (this branch first reversed them: wrong, fixed
+    2026-12-17, see below); a burst found by two timings is kept
     once; an 8-message queue with dropped and short counts. 3808 bytes.
 - `crates/shackbox-ffi`: `src/ais_if.rs`, `include/shackbox_ais.h`
   (`sbx_ais_init/reset/push/waiting/read/counts`; `sbx_ais_read` fills a
@@ -56,7 +57,7 @@ rules differ by country; the user docs must say so.
   builds (`sbx_ais_*` and `sbx_g3ruh_*` in the library).
 - `make -C crates/shackbox-ffi/c test` (with a clone of Open705): all 14
   C host tests pass; `test_ais` turns the published type 1 sentence into
-  an air burst in C (bit reversal, CRC, stuffing, training sequence,
+  an air burst in C (bytes least significant bit first, CRC, stuffing, training sequence,
   NRZI, Gaussian-filtered FM, 400 Hz frequency error, 48 kHz), and reads
   back MMSI 477553000 at 47.58283 N 122.34583 W and the same sentence,
   character for character.
@@ -123,10 +124,18 @@ tests. `crates/g3ruh` is unchanged by this branch.
 
 ## What was NOT tested or done
 
-- No real AIS recording or radio; the on-air bit order (HDLC
-  least-significant-bit first, reversed to the message order) and the CRC
-  position are from M.1371 as remembered, confirmed only in that the
-  NMEA side matches published sentences.
+- No real AIS recording or radio. The on-air bit order was first taken
+  from M.1371 as remembered and got wrong: the receiver reversed each
+  HDLC byte, and the test air maker did the same, so the tests passed
+  while a real burst would have passed its CRC and decoded to the wrong
+  type, MMSI and position. Fixed 2026-12-17 (branch ais-bitorder) after
+  reading M.1371-6 Annex 2 A2-3.3.7: the message table's bits, most
+  significant first, are grouped into bytes and each byte is sent least
+  significant bit first, which is the order HDLC assembles bytes in, so
+  no reversal. `tests/onair.rs` holds one burst derived bit by bit from
+  the Recommendation (`tests/data/onair_type1.py`), not from the crate,
+  and checks that the test air maker sends the same bits. Still not
+  checked against a real recording.
 - `aprs::hdlc` takes frames of at least 17 bytes (with CRC) that end on
   a byte boundary: AIS messages under 120 bits (types 16, 20 and some
   15) are dropped by it; not changed here (that file is shared with APRS).

@@ -1,6 +1,7 @@
 //! Test-only AIS makers: message bits from field values (written from the
 //! M.1371 field tables, separately from the decoder), and air signals:
-//! bytes bit-reversed for HDLC order, CRC-16, stuffing, training sequence
+//! message bytes sent least significant bit first (M.1371 Annex 2
+//! A2-3.3.7), CRC-16, stuffing, training sequence
 //! and flags, NRZI, GMSK (BT 0.4, 2.4 kHz deviation) as discriminator
 //! samples with a frequency error, clock error and white noise.
 #![allow(dead_code)]
@@ -100,9 +101,10 @@ pub fn type5(mmsi: u32, imo: u32, call: &str, name: &str, dest: &str) -> Vec<u8>
     w.bytes()
 }
 
-/// Air bits for one message: training sequence, flag, data (each byte
-/// least significant bit first) and CRC with stuffing, flag, then a few
-/// idle bits.
+/// Air bits for one message: training sequence, flag, data (the message
+/// bytes, most significant bit first from the top of the field table,
+/// each byte sent least significant bit first: M.1371 Annex 2 A2-3.3.7)
+/// and CRC with stuffing, flag.
 pub fn air_bits(msg: &[u8]) -> Vec<u8> {
     let mut bits = Vec::new();
     for k in 0..24 {
@@ -114,7 +116,7 @@ pub fn air_bits(msg: &[u8]) -> Vec<u8> {
         }
     };
     flag(&mut bits);
-    let mut air: Vec<u8> = msg.iter().map(|b| b.reverse_bits()).collect();
+    let mut air: Vec<u8> = msg.to_vec();
     let fcs = crc16_x25(&air);
     air.extend_from_slice(&fcs.to_le_bytes());
     let mut ones = 0;
