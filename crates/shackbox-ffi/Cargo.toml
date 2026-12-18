@@ -49,6 +49,7 @@ ardop = { path = "../ardop" }
 sat = { path = "../sat" }
 dstar-dr = { path = "../dstar-dr" }
 voicemem = { path = "../voicemem" }
+nmea = { path = "../nmea" }
 jt65 = { path = "../jt65" }
 jt9 = { path = "../jt9" }
 sideband = { path = "../sideband" }
