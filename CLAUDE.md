@@ -31,6 +31,14 @@ with a card reader. (3) Report in one line: loaded or not,
 UI test passed/failed counts, anything broken (broken items go on the list
 as Fix: per the rule above). Then carry on with the DO TONIGHT list.
 
+**STATUS CHECK (Bruce, 2026-12-18 07:50):** Bruce has had agents running on
+the laptop for almost 2 hours and has seen nothing pushed since 06:03. Within
+5 minutes of reading this, push a short status to this file (one line per
+running agent or branch: what it is doing, how far, what is blocking, ETA),
+including the vhf-fix bisect of int14's DSPPROG.BIN and the brown-out/log-get
+work. Stop and report any agent that has been stuck for more than 30 minutes
+with no commit. Then carry on.
+
 **DO TONIGHT, AS SOON AS YOU CAN (Bruce, 2026-12-17 08:50, before Friday's
 transmit tests and the freeze; ahead of everything else, including ideas):**
 1. Transmit switch and power cap in the test build: confirm, in the build
