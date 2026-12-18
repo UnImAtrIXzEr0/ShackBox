@@ -648,6 +648,22 @@ checks, 0 failed; RAM 122280 B free): card C:\open705\card-beta2-int8
 (3e64fca; 209581 checks, 0 failed): card C:\open705\card-beta2-int10
 (APP d509d4c1, BOOT ed17de80). 1.41 never installed on a radio yet.
 Then sat-page merged (f2d5653; 209805 checks, 0 failed; RAM 121864 B free):
+- **int14 (2026-12-18), card-beta2-int14, NOT ON A RADIO YET (load this one
+  next)**: int13 + RAM plan (WSPR reads FT8's ring, 256 KB; library built at
+  opt-level "s" with ft8/audio/wspr/detect/aprs at 3, about 40 KB) +
+  Emergency + POCSAG (DIGITAL row 20), AIS (21), dPMR (SET > DV MODES),
+  GPS logger (settings 396..398), repeater directory (22), voice memories
+  (23), APRS QSY/notices, D-STAR DR (24), keyer memories (25; SEND keys CW
+  through cw_key_send), web PTT (settings byte 399, OFF), HF CW element
+  keying (SHARC 0x71), SSB compressor (0x6A; ALC loop compiled out), RTTY
+  transmit (TXG_SRC_RTTY, HF only), Tiles theme. 690022 checks, 0 failed;
+  131612 B RAM free. Library d73ade47 (AIS bit-order fix; Field Day lent
+  memory came after, in cbb3378d). APP.BIN 81300371, BOOT.BIN ec9e1bf4,
+  DSPPROG 3fd2c78a. Field Day page left out (waits to use the lent-memory
+  API). Seen only in the simulator: KEYER's key row runs off the right
+  edge; RPT DIR lists no repeaters from a made-up REPEATER.CSV; ui/meter.c
+  reads one byte past the "S" tag (older than int14). Everything that keys
+  is for the bench with Bruce only (dummy load, 1%); see HF_TX*.md.
 - **int13 (2026-12-17 ~22:45 ET), card-beta2-int13s, ON BRUCE'S RADIO**: int12 +
   USB audio (OFF default), fpga_link (every ARM FPGA word in one module),
   DSB/ISB receive inside SSB (QUICK menu; DSPPROG.BIN changed) with Open705
