@@ -5,7 +5,9 @@
 //! the newest values in it; [`Solar::merge`] keeps the newer of two.
 //!
 //! Every value carries the UTC time it is for (seconds since 1970), so the
-//! page can say how old it is. Nothing here fetches anything.
+//! page can say how old it is. A reader returns `None` for a file that is
+//! not its kind, is broken, or holds no value it can use. Nothing here
+//! fetches anything.
 
 use crate::jscan::{Elems, Members, Val};
 use crate::time;
@@ -131,7 +133,7 @@ pub fn kp_json(text: &[u8]) -> Option<Solar> {
     if it.failed {
         return None;
     }
-    Some(Solar { kp_x100: best, ..Solar::new() })
+    best.map(|b| Solar { kp_x100: Some(b), ..Solar::new() })
 }
 
 /// `json/f107_cm_flux.json`: the newest 10.7 cm flux (objects with
@@ -155,7 +157,7 @@ pub fn f107_json(text: &[u8]) -> Option<Solar> {
     if it.failed {
         return None;
     }
-    Some(Solar { sfi_x10: best, ..Solar::new() })
+    best.map(|b| Solar { sfi_x10: Some(b), ..Solar::new() })
 }
 
 /// `json/goes/primary/xrays-6-hour.json` (and the 1-day / 3-day files):
@@ -177,7 +179,7 @@ pub fn xray_json(text: &[u8]) -> Option<Solar> {
     if it.failed {
         return None;
     }
-    Some(Solar { xray: best, ..Solar::new() })
+    best.map(|b| Solar { xray: Some(b), ..Solar::new() })
 }
 
 /// Splits a text line into fields at white space, and also before a `-`
@@ -251,7 +253,7 @@ pub fn daily_solar_txt(text: &[u8]) -> Option<Solar> {
             pick_newest(&mut s.ssn, v, t);
         }
     }
-    Some(s)
+    (!s.is_empty()).then_some(s)
 }
 
 /// `text/daily-geomagnetic-indices.txt`: the newest planetary A and Kp
@@ -277,7 +279,7 @@ pub fn daily_geomag_txt(text: &[u8]) -> Option<Solar> {
             }
         }
     }
-    Some(s)
+    (!s.is_empty()).then_some(s)
 }
 
 #[cfg(test)]

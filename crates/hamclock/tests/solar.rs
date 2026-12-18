@@ -32,7 +32,7 @@ fn flux_newest_of_the_day() {
     assert_eq!(s.sfi_x10, Some(At { v: 910, t: t(2026, 12, 17, 22, 0) }));
     // Another frequency's row is not taken.
     let other = br#"[{"time_tag":"2026-12-18T00:00:00","frequency":1415,"flux":50.0}]"#;
-    assert_eq!(f107_json(other).unwrap().sfi_x10, None);
+    assert!(f107_json(other).is_none());
 }
 
 #[test]
@@ -73,9 +73,10 @@ fn wrong_or_broken_files_are_refused_not_misread() {
     // Each reader given another file's text.
     assert!(daily_solar_txt(KP_OBJ).is_none());
     assert!(daily_geomag_txt(DSI).is_none());
-    assert_eq!(kp_json(F107).unwrap().kp_x100, None);
+    assert!(kp_json(F107).is_none());
     assert!(kp_json(DSI).is_none());
-    assert_eq!(xray_json(KP_OBJ).unwrap().xray, None);
+    assert!(xray_json(KP_OBJ).is_none());
+    assert!(daily_solar_txt(b"#\n:x\n\n").is_none(), "no data line");
     // Every cut of the JSON files is refused or gives only values present in
     // the whole file; never a panic.
     let whole = [kp_json(KP_OBJ), f107_json(F107), xray_json(XRAY)];
