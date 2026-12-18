@@ -332,6 +332,7 @@ dependencies = [
  "voicemem",
  "webptt",
  "wefax",
+ "winlink",
  "wspr",
 ]
 
@@ -388,6 +389,15 @@ name = "wefax"
 version = "0.1.0"
 dependencies = [
  "libm",
+]
+
+[[package]]
+name = "winlink"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "ardop",
+ "ax25link",
 ]
 
 [[package]]
