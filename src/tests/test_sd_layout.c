@@ -364,6 +364,7 @@ static int same(uint32_t dir, const char *name, uint32_t n, int seed)
 static void restart(void)
 {
     cache_valid = 0;
+    hint = 2;                           /* fat.c's free-cluster search starts over, as at a power-on */
     CHECK_EQ(fat_mount(), 0);
     ready = 0;
     file_new = 0;
