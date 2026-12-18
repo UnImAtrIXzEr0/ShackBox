@@ -59,6 +59,7 @@
 #include "scout_ui.h"
 #include "fox_ui.h"
 #include "acars_ui.h"
+#include "rptdir_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
 #include "menu_ui.h"
@@ -658,6 +659,13 @@ static void build_fox(void)
 {
     pg.root = frame(0, tr(STR_MENU_FOX));
     fox_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > RPT DIR: the nearest repeaters from your list (receive only) */
+static void build_rptdir(void)
+{
+    pg.root = frame(0, tr(STR_MENU_RPTDIR));
+    rptdir_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > ACARS: aircraft messages on the airband (receive only) */
@@ -1713,6 +1721,10 @@ int menu_ui_input(const struct input_event *e)
         fox_ui_zoom(e->value);          /* MULTI: the map's range */
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_RPTDIR) {
+        rptdir_ui_dial(e->value);       /* MULTI: the repeater picked */
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_ACARS) {
         acars_ui_dial(e->value);        /* MULTI: the message picked */
         return 1;
@@ -1885,6 +1897,8 @@ void menu_ui_update(int dv)
             scout_ui_closed();
         if (pg.at == P_FOX)
             fox_ui_closed();
+        if (pg.at == P_RPTDIR)
+            rptdir_ui_closed();         /* the search stopped, its memory back */
         if (pg.at == P_ACARS)
             acars_ui_closed();          /* the decoder stopped, the radio back */
         pg.root = 0;
@@ -1988,6 +2002,8 @@ void menu_ui_update(int dv)
                 build_fox();
             else if (pg.at == P_ACARS)
                 build_acars();
+            else if (pg.at == P_RPTDIR)
+                build_rptdir();
             else
                 build_list(pg.at);
         }
@@ -2088,5 +2104,7 @@ void menu_ui_update(int dv)
         fox_ui_update();
     if (pg.at == P_ACARS)
         acars_ui_update();
+    if (pg.at == P_RPTDIR)
+        rptdir_ui_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }
