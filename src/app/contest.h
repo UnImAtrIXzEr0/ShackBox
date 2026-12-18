@@ -52,7 +52,7 @@ struct contest_preset {
     char code[3];                       /* "FD": the journal's setup line, the export's names */
     uint16_t name;                      /* the screen's name (str_id.h) */
     uint16_t rcvd_hint;                 /* what they send, as a hint ("CLASS SECTION") */
-    sbx_contest_rules rules;            /* Field Day: sbx_contest_field_day()'s, the same */
+    sbx_contest_rules rules;            /* Field Day: sbx_contest_field_day_in()'s, the same */
     uint8_t my_kind;                    /* our part set once: SBX_K_*, CONTEST_MY_NONE */
     uint8_t rst;                        /* an RST first, sent and received */
     uint8_t serial;                     /* we send our serial number */
@@ -64,7 +64,7 @@ const struct contest_preset *contest_preset(int i);
 int contest_preset_of(const char *code);
 
 /* Field Day's power: the highest output used and where it came from
- * (the multiplier: shackbox_contest.h sbx_fd_set) */
+ * (the multiplier: shackbox_contest.h sbx_fd_set_in) */
 enum { CONTEST_PWR_QRP_NATURAL, CONTEST_PWR_QRP, CONTEST_PWR_LOW, CONTEST_PWR_HIGH, CONTEST_PWRS };
 uint32_t contest_power_mw(int pwr);     /* 5 W, 5 W, 100 W, 1500 W */
 int contest_power_natural(int pwr);     /* 1: batteries, solar ... */

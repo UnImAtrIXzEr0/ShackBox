@@ -8,7 +8,7 @@
 static const struct contest_preset presets[CONTEST_PRESETS] = {
     /* ARRL Field Day, as crates/contest/src/fieldday.rs has it: class and
      * section, each station once per band and kind of mode, CW 2, phone 1,
-     * data 2, no multiplier but the power's (sbx_fd_set) */
+     * data 2, no multiplier but the power's (sbx_fd_set_in) */
     [CONTEST_FD] = { "FD", STR_CONTEST_FIELD_DAY, STR_CONTEST_HINT_FD,
                      { "ARRL-FD", { SBX_K_CLASS, SBX_K_SECTION }, 2, SBX_SCOPE_BAND_MODE, 2, 1, 2, -1, 0 },
                      SBX_K_CLASS, 0, 0 },

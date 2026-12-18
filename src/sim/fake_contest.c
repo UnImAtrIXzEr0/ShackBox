@@ -334,3 +334,161 @@ uint32_t sbx_contest_cabrillo_end(char *out, uint32_t cap)
     strcpy(out, "END-OF-LOG:\r\n");
     return 13;
 }
+
+/* ------------------------------------------------ the log in lent memory
+ *
+ * The page uses the library's log in memory it lends (sbx_contest_work_*
+ * and the *_in functions). The stand-in keeps its one log as above; an
+ * area made by sbx_contest_work_init stands for it (a mark in its first
+ * bytes, taken off by done), so the calls behave as the library's: a NULL
+ * or unmade area is refused. */
+#define WORK_MARK 0x57544E43u           /* "CNTW" */
+#define WORK_SIZE 64u
+
+static int made(void *work)
+{
+    uint32_t m;
+
+    if (!work)
+        return 0;
+    memcpy(&m, work, sizeof m);
+    return m == WORK_MARK;
+}
+
+uint32_t sbx_contest_work_size(void)
+{
+    return WORK_SIZE;
+}
+
+int sbx_contest_work_init(void *mem, uint32_t len)
+{
+    uint32_t m = WORK_MARK;
+
+    if (!mem)
+        return -1;
+    if (len < WORK_SIZE)
+        return -2;
+    memcpy(mem, &m, sizeof m);
+    sbx_contest_field_day();            /* Field Day, empty, 1B at 5 W natural, no bonuses */
+    sbx_fd_set(1, 'B', 5000, 1);
+    return 0;
+}
+
+void sbx_contest_work_done(void *work)
+{
+    if (made(work))
+        memset(work, 0, sizeof(uint32_t));
+}
+
+void sbx_contest_field_day_in(void *work)
+{
+    if (made(work))
+        sbx_contest_field_day();
+}
+
+int sbx_contest_define_in(void *work, const sbx_contest_rules *r)
+{
+    return made(work) ? sbx_contest_define(r) : SBX_CONTEST_BAD_WORK;
+}
+
+void sbx_contest_clear_in(void *work)
+{
+    if (made(work))
+        sbx_contest_clear();
+}
+
+uint32_t sbx_contest_count_in(void *work)
+{
+    return made(work) ? sbx_contest_count() : 0;
+}
+
+int sbx_contest_add_in(void *work, const sbx_contest_qso *q)
+{
+    return made(work) ? sbx_contest_add(q) : SBX_CONTEST_BAD_WORK;
+}
+
+int sbx_contest_check_in(void *work, const char *call, uint32_t freq_hz, const char *mode, const char *rcvd)
+{
+    return made(work) ? sbx_contest_check(call, freq_hz, mode, rcvd) : SBX_CONTEST_BAD_WORK;
+}
+
+int sbx_contest_remove_in(void *work, uint32_t i)
+{
+    return made(work) ? sbx_contest_remove(i) : SBX_CONTEST_BAD_WORK;
+}
+
+int sbx_contest_outcome_in(void *work, uint32_t i)
+{
+    return made(work) ? sbx_contest_outcome(i) : SBX_CONTEST_BAD_WORK;
+}
+
+int sbx_contest_merge_add_in(void *work, const sbx_contest_qso *q)
+{
+    return made(work) ? sbx_contest_merge_add(q) : SBX_CONTEST_BAD_WORK;
+}
+
+uint32_t sbx_contest_merge_done_in(void *work, uint32_t *added, uint32_t *repeated, uint32_t *refused)
+{
+    return made(work) ? sbx_contest_merge_done(added, repeated, refused) : 0;
+}
+
+uint32_t sbx_contest_points_in(void *work)
+{
+    return made(work) ? sbx_contest_points() : 0;
+}
+
+uint32_t sbx_contest_mults_in(void *work)
+{
+    return made(work) ? sbx_contest_mults() : 0;
+}
+
+uint32_t sbx_contest_score_in(void *work)
+{
+    return made(work) ? sbx_contest_score() : 0;
+}
+
+uint32_t sbx_contest_rate_in(void *work, uint32_t n, uint32_t date, uint32_t time)
+{
+    return made(work) ? sbx_contest_rate(n, date, time) : 0;
+}
+
+int sbx_fd_set_in(void *work, int transmitters, int class_letter, uint32_t max_mw, int natural)
+{
+    return made(work) ? sbx_fd_set(transmitters, class_letter, max_mw, natural) : SBX_CONTEST_BAD_WORK;
+}
+
+uint32_t sbx_fd_power_mult_in(void *work)
+{
+    return made(work) ? sbx_fd_power_mult() : 0;
+}
+
+uint32_t sbx_fd_class_text_in(void *work, char *out, uint32_t cap)
+{
+    return made(work) ? sbx_fd_class_text(out, cap) : 0;
+}
+
+int sbx_fd_bonus_in(void *work, int kind, uint32_t count)
+{
+    return made(work) ? sbx_fd_bonus(kind, count) : SBX_CONTEST_BAD_WORK;
+}
+
+void sbx_fd_bonus_clear_in(void *work)
+{
+    if (made(work))
+        sbx_fd_bonus_clear();
+}
+
+uint32_t sbx_fd_bonus_total_in(void *work)
+{
+    return made(work) ? sbx_fd_bonus_total() : 0;
+}
+
+uint32_t sbx_fd_score_in(void *work)
+{
+    return made(work) ? sbx_fd_score() : 0;
+}
+
+uint32_t sbx_contest_cabrillo_qso_in(void *work, uint32_t i, const char *mycall, int with_tx, char *out, uint32_t cap)
+{
+    return made(work) ? sbx_contest_cabrillo_qso(i, mycall, with_tx, out, cap) : 0;
+}

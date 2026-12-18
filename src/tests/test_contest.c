@@ -25,6 +25,7 @@
  *
  * Calls are made up (K1ABC, N0CALL style); the Field Day sections are the
  * crate's test's. */
+#include <stdlib.h>
 #include <stdio.h>
 #include "host.h"
 #include "lib.h"
@@ -34,6 +35,8 @@
 #include "lang.h"
 #include "pota.h"
 #include "radio.h"
+
+#define W contest_lib_work()       /* the engine's log the page lent */
 
 static uint32_t seed = 12345;
 
@@ -884,7 +887,7 @@ static void export_parts(void)
         CHECK(sbx_contest_cabrillo_header(&h, t, sizeof t) > 0);
         append(whole[0], t);
         for (int i = 0; i < bk.n; i++) {
-            CHECK(sbx_contest_cabrillo_qso((uint32_t)i, "N0CALL", 0, t, sizeof t) > 0);
+            CHECK(sbx_contest_cabrillo_qso_in(W, (uint32_t)i, "N0CALL", 0, t, sizeof t) > 0);
             append(whole[0], t);
         }
         sbx_contest_cabrillo_end(t, sizeof t);
@@ -975,30 +978,30 @@ static void with_library(void)
     CHECK_EQ(r.lines, 12);
     CHECK_EQ(bk.n, 11);
     contest_lib_load(&bk);
-    CHECK_EQ(sbx_contest_count(), 11);
+    CHECK_EQ(sbx_contest_count_in(W), 11);
     for (unsigned i = 0; i < sizeof hand / sizeof hand[0]; i++) {
-        int o = sbx_contest_outcome(i);
+        int o = sbx_contest_outcome_in(W, i);
 
         CHECK_EQ(o >> 8, hand[i].pts);
         CHECK_EQ(o & 1, hand[i].dupe);
         CHECK_EQ(o >> 1 & 1, hand[i].bad);
         CHECK_EQ(o & 4, 0);                     /* Field Day has no multipliers */
     }
-    CHECK_EQ(sbx_contest_points(), 13);
-    CHECK_EQ(sbx_fd_power_mult(), 5);           /* 5 W on batteries */
+    CHECK_EQ(sbx_contest_points_in(W), 13);
+    CHECK_EQ(sbx_fd_power_mult_in(W), 5);           /* 5 W on batteries */
     CHECK_EQ(contest_lib_score(&bk), 13 * 5);   /* no bonus claimed (not on the page) */
     /* the crate's Cabrillo lines, character by character */
-    CHECK(sbx_contest_cabrillo_qso(0, "N0CALL", 0, t, sizeof t) > 0);
+    CHECK(sbx_contest_cabrillo_qso_in(W, 0, "N0CALL", 0, t, sizeof t) > 0);
     CHECK_STR(t, "QSO: 14025 CW 2026-06-27 1801 N0CALL        1B CT K1ABC         3A CT\r\n");
-    sbx_contest_cabrillo_qso(2, "N0CALL", 0, t, sizeof t);
+    sbx_contest_cabrillo_qso_in(W, 2, "N0CALL", 0, t, sizeof t);
     CHECK_STR(t, "QSO:  7030 CW 2026-06-27 1805 N0CALL        1B CT K1ABC         3A CT\r\n");
-    sbx_contest_cabrillo_qso(3, "N0CALL", 0, t, sizeof t);
+    sbx_contest_cabrillo_qso_in(W, 3, "N0CALL", 0, t, sizeof t);
     CHECK_STR(t, "QSO: 14250 PH 2026-06-27 1810 N0CALL        1B CT K1ABC         3A CT\r\n");
-    sbx_contest_cabrillo_qso(4, "N0CALL", 0, t, sizeof t);
+    sbx_contest_cabrillo_qso_in(W, 4, "N0CALL", 0, t, sizeof t);
     CHECK_STR(t, "QSO: 14074 DG 2026-06-27 1815 N0CALL        1B CT W2XYZ         1D ENY\r\n");
-    sbx_contest_cabrillo_qso(5, "N0CALL", 0, t, sizeof t);
+    sbx_contest_cabrillo_qso_in(W, 5, "N0CALL", 0, t, sizeof t);
     CHECK_STR(t, "QSO: 14080 RY 2026-06-27 1820 N0CALL        1B CT W2XYZ         1D ENY\r\n");
-    sbx_contest_cabrillo_qso(6, "N0CALL", 0, t, sizeof t);
+    sbx_contest_cabrillo_qso_in(W, 6, "N0CALL", 0, t, sizeof t);
     CHECK_STR(t, "QSO:   144 FM 2026-06-27 1825 N0CALL        1B CT N3QQ          2E EPA\r\n");
     /* the export's header: the contest, our call, our section, the score */
     {
@@ -1015,23 +1018,23 @@ static void with_library(void)
         CHECK(find(out, "CREATED-BY: ShackBox\r\n") && find(out, "END-OF-LOG:\r\n"));
     }
     /* the live check as a call is typed */
-    CHECK_EQ(sbx_contest_check("K1ABC", 7031000, "CW", 0) & 1, 1);
-    CHECK_EQ(sbx_contest_check("K1ABC", 21025000, "CW", 0) & 1, 0);
-    CHECK_EQ(sbx_contest_check("K1ABC", 7200000, "SSB", 0) & 1, 0);
-    CHECK_EQ(sbx_contest_check("W2XYZ", 14070000, "PSK31", 0) & 1, 1);     /* data is one mode */
-    CHECK_EQ(sbx_contest_check("K4BAD", 14035000, "CW", 0) & 1, 1);
+    CHECK_EQ(sbx_contest_check_in(W, "K1ABC", 7031000, "CW", 0) & 1, 1);
+    CHECK_EQ(sbx_contest_check_in(W, "K1ABC", 21025000, "CW", 0) & 1, 0);
+    CHECK_EQ(sbx_contest_check_in(W, "K1ABC", 7200000, "SSB", 0) & 1, 0);
+    CHECK_EQ(sbx_contest_check_in(W, "W2XYZ", 14070000, "PSK31", 0) & 1, 1);     /* data is one mode */
+    CHECK_EQ(sbx_contest_check_in(W, "K4BAD", 14035000, "CW", 0) & 1, 1);
     /* DEL of the first: a removal line; read back, the dupe now counts */
     contest_line_del(line, sizeof line, &bk.q[0]);
     append(text, line);
     contest_load(&bk, text, (int)strlen(text), &r);
     CHECK_EQ(bk.n, 10);
     contest_lib_load(&bk);
-    CHECK_EQ(sbx_contest_points(), 13);         /* 14030 CW is no longer a dupe */
-    CHECK_EQ(sbx_contest_outcome(0) >> 8, 2);
+    CHECK_EQ(sbx_contest_points_in(W), 13);         /* 14030 CW is no longer a dupe */
+    CHECK_EQ(sbx_contest_outcome_in(W, 0) >> 8, 2);
     /* power: 100 W, x2 */
     bk.set.power = CONTEST_PWR_LOW;
     contest_lib_power(&bk);
-    CHECK_EQ(sbx_fd_power_mult(), 2);
+    CHECK_EQ(sbx_fd_power_mult_in(W), 2);
     CHECK_EQ(contest_lib_score(&bk), 26);
 
     /* RST + STATE, scored by hand: CW 2, phone 1, data 2, a state once */
@@ -1056,24 +1059,71 @@ static void with_library(void)
             struct contest_qso q = qso(qp[i].call, 140000 + i * 100, qp[i].khz, qp[i].mode, qp[i].rcvd);
 
             contest_sent(&bk, q.mode, 0, q.sent, sizeof q.sent);
-            CHECK_EQ(sbx_contest_check(q.call, q.hz, q.mode, q.rcvd) & 1, qp[i].dupe);
+            CHECK_EQ(sbx_contest_check_in(W, q.call, q.hz, q.mode, q.rcvd) & 1, qp[i].dupe);
             contest_book_add(&bk, &q);
             k = contest_lib_add(&bk, bk.n - 1);
             CHECK_EQ(k >> 8, qp[i].pts);
             CHECK_EQ(k & 1, qp[i].dupe);
             CHECK_EQ(k >> 2 & 1, qp[i].mult);
         }
-        CHECK_EQ(sbx_contest_points(), 7);
-        CHECK_EQ(sbx_contest_mults(), 2);
+        CHECK_EQ(sbx_contest_points_in(W), 7);
+        CHECK_EQ(sbx_contest_mults_in(W), 2);
         CHECK_EQ(contest_lib_score(&bk), 14);
-        sbx_contest_cabrillo_qso(0, "N0CALL", 0, t, sizeof t);
+        sbx_contest_cabrillo_qso_in(W, 0, "N0CALL", 0, t, sizeof t);
         CHECK_STR(t, "QSO: 14030 CW 2026-06-27 1400 N0CALL        599 CT W1AA          599 MA\r\n");
     }
 }
 #endif
 
+/* the engine's log in memory the page lends (contest_lib.h): a NULL or
+ * short area refused and nothing attached; with none attached an add is
+ * refused, the score reads 0 and a load does nothing; attached (at any
+ * alignment) it is the work the page's calls use; detached, the area is
+ * handed back marked unused (the library refuses it after) */
+static void lent(void)
+{
+    uint32_t n = contest_lib_size();
+    uint8_t *m = malloc(n + 1);
+    struct contest_qso q = qso("K1ABC", 180100, 14025, "CW", "3A CT");
+
+    CHECK(n > 0 && m != 0);
+    CHECK(contest_lib_detach() == 0);
+    CHECK_EQ(contest_lib_attach(0, n), -1);
+    CHECK_EQ(contest_lib_attach(m, n - 1), -2);
+    CHECK(contest_lib_work() == 0);
+    contest_book_clear(&bk);
+    strcpy(bk.set.my_exch, "1B CT");
+    CHECK_EQ(contest_book_add(&bk, &q), 0);
+    CHECK_EQ(contest_lib_add(&bk, 0), SBX_CONTEST_BAD_WORK);
+    CHECK_EQ(contest_lib_score(&bk), 0);
+    contest_lib_load(&bk);
+    CHECK(contest_lib_work() == 0);
+    CHECK_EQ(contest_lib_attach(m + 1, n), 0);
+    CHECK(contest_lib_work() == m + 1);
+    CHECK(contest_lib_add(&bk, 0) >= 0);
+    CHECK_EQ(sbx_contest_count_in(W), 1);
+    CHECK(contest_lib_detach() == m + 1);
+    CHECK(contest_lib_work() == 0);
+    CHECK_EQ(sbx_contest_count_in(m + 1), 0);
+    CHECK_EQ(sbx_contest_add_in(m + 1, &(sbx_contest_qso){ .call = "K1ABC", .date = 20260627, .time = 180200,
+                                                          .freq_hz = 14025000, .mode = "CW" }),
+             SBX_CONTEST_BAD_WORK);
+    free(m);
+}
+
+/* the rest as the page has it: an area attached for the whole test */
+static void attach(void)
+{
+    static uint8_t *m;
+
+    m = malloc(contest_lib_size());
+    CHECK_EQ(contest_lib_attach(m, contest_lib_size()), 0);
+}
+
 int main(void)
 {
+    lent();
+    attach();
     presets();
     kinds();
     exchanges();

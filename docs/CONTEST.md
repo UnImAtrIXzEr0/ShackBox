@@ -130,12 +130,13 @@ general logbook.
 
 The page's copy of the log (about 38 kB) is taken from the heap when the
 page opens and given back when it closes. The log file is read into a
-block of its own size (64 kB at most) only while it is read. The library's
-contest log is static: 63,872 bytes of the program's RAM, always.
-
-**The firmware with this page does not fit in RAM yet.** Before this page
-can go on a radio, either the library's log must move into memory that
-the page lends it while open, or the RAM must be found elsewhere.
+block of its own size (64 kB at most) only while it is read. The
+library's contest log (sbx_contest_work_size(), about 62 kB) is taken from
+the heap too, with the book, and given back when the page closes: the page
+uses only the library's lent-memory functions (sbx_contest_work_* and the
+*_in calls, src/app/contest_lib.c), so the library's static log is not
+linked and costs no RAM while the page is closed. If the heap has not the
+room for both, the page says so and does nothing.
 
 ## Not built yet
 

@@ -12,6 +12,7 @@
 #include "heap_room.h"
 #include "lang.h"
 #include "menu_ui.h"
+#include "page_mem.h"
 #include "popup.h"
 #include "pota.h"                       /* pota_band */
 #include "radio.h"
@@ -143,7 +144,7 @@ static void live(const char *call, const char *exch, char *note, int size, uint3
     }
     contest_rcvd_fill(p, mode, exch, rcvd, sizeof rcvd);
     chk = exch[0] ? contest_exch_check(p, rcvd, 0) : CONTEST_EX_EMPTY;
-    r = mode[0] ? sbx_contest_check(call, radio.hz, mode, chk == CONTEST_EX_OK ? rcvd : 0) : 0;
+    r = mode[0] ? sbx_contest_check_in(contest_lib_work(), call, radio.hz, mode, chk == CONTEST_EX_OK ? rcvd : 0) : 0;
     if (r > 0 && (r & 1)) {
         lv_snprintf(note, size, tr(STR_CONTEST_LIVE_DUPE), pota_band(radio.hz), mode);
         *colour = UI_RED;
@@ -349,7 +350,7 @@ static void on_del(void)
         return;
     }
     lv_snprintf(t, sizeof t, tr(STR_CONTEST_DELETED), q->call);
-    sbx_contest_remove((uint32_t)(b->n - 1));
+    sbx_contest_remove_in(contest_lib_work(), (uint32_t)(b->n - 1));
     contest_book_remove(b, b->n - 1);
     say(t);
 }
@@ -515,6 +516,25 @@ static lv_obj_t *text(lv_obj_t *parent, int x, int y, int w, const lv_font_t *f,
     return l;
 }
 
+
+/* the engine's log from the heap with the book (contest_lib.h): 0, or -1
+ * no room or refused (the book given back too: the page has neither) */
+static int engine_open(void)
+{
+    uint32_t n = contest_lib_size();
+    void *m;
+
+    if (contest_lib_work())
+        return 0;
+    m = page_mem_take(n, "contest engine");
+    if (!m || contest_lib_attach(m, n)) {
+        vPortFree(m);
+        contest_card_close();
+        return -1;
+    }
+    return 0;
+}
+
 void contest_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     static const uint16_t names[K_N] = { STR_CONTEST_LOG, STR_CONTEST_MODE, STR_CONTEST_DEL, STR_CONTEST_EXPORT,
@@ -585,7 +605,7 @@ void contest_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     u.note = text(root, 6, LV_VER_RES - 46, DIG_UI_KEYS_X - 12, &ui_font_semi_12, UI_AMBER);
     lv_label_set_long_mode(u.note, LV_LABEL_LONG_WRAP);
     u.built = 1;
-    if (contest_card_open()) {          /* no room: a note, the keys do nothing */
+    if (contest_card_open() || engine_open()) {      /* no room: a note, the keys do nothing */
         u.no_room = 1;
         lv_snprintf(u.note_text, sizeof u.note_text, "%s", HEAP_NO_ROOM);
     } else {
@@ -602,6 +622,7 @@ void contest_ui_closed(void)
     u.root = 0;
     u.xrun = 0;                         /* an export not finished: left as far as it got */
     contest_card_close();               /* the book back to the heap */
+    vPortFree(contest_lib_detach());    /* and the engine's log */
 }
 
 /* ------------------------------------------------------------ the export */
@@ -652,7 +673,7 @@ static void draw(const struct contest_book *b, uint32_t date, uint32_t time)
 {
     const struct contest_preset *p = contest_preset(b->set.preset);
     const char *mode = cur_mode();
-    uint32_t per10, per60, pts = sbx_contest_points();
+    uint32_t per10, per60, pts = sbx_contest_points_in(contest_lib_work());
     char t[96];
     int shown = 0;
 
@@ -681,9 +702,9 @@ static void draw(const struct contest_book *b, uint32_t date, uint32_t time)
     lv_snprintf(t, sizeof t, tr(STR_CONTEST_SCORE), (unsigned)contest_lib_score(b));
     lv_label_set_text(u.score, t);
     if (b->set.preset == CONTEST_FD)
-        lv_snprintf(t, sizeof t, tr(STR_CONTEST_POINTS_FD), (unsigned)pts, (unsigned)sbx_fd_power_mult());
+        lv_snprintf(t, sizeof t, tr(STR_CONTEST_POINTS_FD), (unsigned)pts, (unsigned)sbx_fd_power_mult_in(contest_lib_work()));
     else if (p->rules.mult_field >= 0)
-        lv_snprintf(t, sizeof t, tr(STR_CONTEST_POINTS_MULT), (unsigned)pts, (unsigned)sbx_contest_mults());
+        lv_snprintf(t, sizeof t, tr(STR_CONTEST_POINTS_MULT), (unsigned)pts, (unsigned)sbx_contest_mults_in(contest_lib_work()));
     else
         lv_snprintf(t, sizeof t, tr(STR_CONTEST_POINTS), (unsigned)pts);
     lv_label_set_text(u.points, t);
@@ -694,7 +715,7 @@ static void draw(const struct contest_book *b, uint32_t date, uint32_t time)
     lv_label_set_text(u.rate, t);
     for (int i = b->n - 1; i >= 0 && shown < RECENT; i--, shown++) {
         const struct contest_qso *q = &b->q[i];
-        int o = sbx_contest_outcome((uint32_t)i);
+        int o = sbx_contest_outcome_in(contest_lib_work(), (uint32_t)i);
         char pts_t[8];
 
         if (o >= 0 && (o & 1))

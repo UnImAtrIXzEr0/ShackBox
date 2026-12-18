@@ -3,6 +3,37 @@
 #include "lib.h"
 #include "shackbox_contest.h"
 
+static void *work;                      /* the engine's log, lent by the page; 0 none */
+
+uint32_t contest_lib_size(void)
+{
+    return sbx_contest_work_size();
+}
+
+int contest_lib_attach(void *mem, uint32_t len)
+{
+    int r = sbx_contest_work_init(mem, len);
+
+    if (!r)
+        work = mem;
+    return r;
+}
+
+void *contest_lib_detach(void)
+{
+    void *w = work;
+
+    if (w)
+        sbx_contest_work_done(w);
+    work = 0;
+    return w;
+}
+
+void *contest_lib_work(void)
+{
+    return work;
+}
+
 static void lib_qso(const struct contest_qso *q, sbx_contest_qso *x)
 {
     memset(x, 0, sizeof *x);
@@ -20,7 +51,7 @@ void contest_lib_power(const struct contest_book *b)
     int n, letter;
 
     if (b->set.preset == CONTEST_FD && contest_fd_class(b->set.my_exch, &n, &letter))
-        sbx_fd_set(n, letter, contest_power_mw(b->set.power), contest_power_natural(b->set.power));
+        sbx_fd_set_in(work, n, letter, contest_power_mw(b->set.power), contest_power_natural(b->set.power));
 }
 
 void contest_lib_load(const struct contest_book *b)
@@ -28,9 +59,9 @@ void contest_lib_load(const struct contest_book *b)
     const struct contest_preset *p = contest_preset(b->set.preset);
 
     if (b->set.preset == CONTEST_FD || !p)
-        sbx_contest_field_day();
+        sbx_contest_field_day_in(work);
     else
-        sbx_contest_define(&p->rules);
+        sbx_contest_define_in(work, &p->rules);
     contest_lib_power(b);
     for (int i = 0; i < b->n; i++)
         contest_lib_add(b, i);
@@ -43,12 +74,12 @@ int contest_lib_add(const struct contest_book *b, int i)
     if (i < 0 || i >= b->n)
         return -7;
     lib_qso(&b->q[i], &x);
-    return sbx_contest_add(&x);
+    return sbx_contest_add_in(work, &x);
 }
 
 uint32_t contest_lib_score(const struct contest_book *b)
 {
-    return b->set.preset == CONTEST_FD ? sbx_fd_score() : sbx_contest_score();
+    return b->set.preset == CONTEST_FD ? sbx_fd_score_in(work) : sbx_contest_score_in(work);
 }
 
 void contest_export_start(struct contest_export *x)
@@ -93,7 +124,8 @@ int contest_export_next(struct contest_export *x, const struct contest_book *b, 
         if (x->first && !(n = cabrillo_header(b, my_call, out, cap)))
             return -1;
         for (; x->i < b->n; x->i++) {
-            if (!(w = (int)sbx_contest_cabrillo_qso((uint32_t)x->i, my_call, 0, out + n, (uint32_t)(cap - n))))
+            if (!(w = (int)sbx_contest_cabrillo_qso_in(work, (uint32_t)x->i, my_call, 0, out + n,
+                                                       (uint32_t)(cap - n))))
                 break;                  /* no room left in this part */
             n += w;
         }
