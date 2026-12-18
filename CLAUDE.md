@@ -788,9 +788,12 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 - Transmit audio EQ presets, with a tribute to Bob Heil, K9EID (added
   2026-12-18, Bruce's request): SSB/AM/FM mic EQ presets (e.g. "DX punch":
   cut below ~300 Hz, lift the 1.5-3 kHz presence range; "Ragchew": fuller
-  lows), plus a user preset, in the TX EQ settings. Bruce calls it "Heil
-  mode": Heil is a company trademark, so the on-screen name stays neutral
-  (e.g. "Presence") unless Heil Sound gives permission; a short credit to
+  lows), plus a user preset, in the TX EQ settings. Bruce (2026-12-18): the
+  punchy preset is named "K9EID" after Bob Heil's call sign (not "Heil",
+  the company trademark). Before release, Bruce asks Bob Heil whether he is
+  happy with it (a courtesy: it should not look like an endorsement); if
+  not, rename it "Presence". Tune the presets to sit with VA3BPF's new
+  filter work (Open705 #33 eSSB, #39 width/PBT/shape, #47 ALC/COMP); a short credit to
   Bob Heil's work in the docs is fine. Curves are our own, not copied from
   any product. Transmit audio only takes effect inside the existing transmit
   path (switch, 1% cap, SWR trip, watchdog); check on the bench with the SDR
