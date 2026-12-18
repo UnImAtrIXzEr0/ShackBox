@@ -1114,6 +1114,13 @@ APRS_AUDIO_LOST=, audio lost %lu
 APRS_APRS_IS_FM_ON=APRS is FM on 144.390: press TUNE
 APRS_STATIONS_FRAMES_NO_GPS=%d stations, %lu frames; no GPS fix: no distances%s
 APRS_STATIONS_FRAMES=%d stations, %lu frames%s
+APRS_QSY=QSY
+APRS_QSY_CANNOT=The radio cannot listen on %s
+APRS_QSY_DONE=Listening on %s (receive only; any shift or tone is yours to set)
+APRS_NOTE_MSG=Message from %s: %s
+APRS_NOTE_NEAR=%s is near: %u.%u km
+APRS_NOTE_FREQ=%s gives %s: touch QSY to listen
+APRS_NOTE_QSY=%s asks for a QSY to %s: touch QSY to listen
 
 # src/app/wspr_ui.c
 WSPR_WSPR_CAN_T_TUNE=WSPR: can't tune there
