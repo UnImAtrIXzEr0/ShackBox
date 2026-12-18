@@ -1771,3 +1771,30 @@ int sbx_cw_ptt(void)
 {
     return 0;
 }
+
+/* ---- RTTY's transmitter (shackbox_rtty.h sbx_rtty_tx_*): the simulator
+ * has no transmitter, so the line is taken and nothing is sent */
+int sbx_rtty_tx_config(int baud_code, int mark_hz, int shift_hz, int reverse)
+{
+    (void)baud_code, (void)mark_hz, (void)shift_hz, (void)reverse;
+    return 0;
+}
+
+int sbx_rtty_tx_send(const char *text)
+{
+    return text ? (int)strlen(text) : 0;
+}
+
+void sbx_rtty_tx_start(void)
+{
+}
+
+int sbx_rtty_tx_sample(int16_t mic, int16_t *out3)
+{
+    (void)mic, (void)out3;
+    return 0;
+}
+
+void sbx_rtty_tx_stop(void)
+{
+}
