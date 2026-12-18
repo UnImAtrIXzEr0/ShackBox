@@ -674,6 +674,16 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   Report to Bruce before building. Any transmit stays behind the transmit
   switch, power cap, SWR trip and watchdog, and is tried first into a dummy
   load against VARA on the PC, never against a live gateway until it works.
+- Beta release posts (added 2026-12-18, Bruce's request): draft the open
+  beta announcement for X/Twitter, Facebook and LinkedIn (one version each,
+  sized for each site), saved in docs/launch/ for Bruce to post himself.
+  Taglines Bruce liked: "Take the training wheels off your 705" and "Built
+  for the end of the world, tested on a back road in Rhode Island." Say
+  plainly: free open beta, based on VA3BPF's Open705 (credit him), transmit
+  starts OFF with a 1% power cap, back up first (EEPROM guide), hold POWER
+  for stock, link shackbox.app and the beta bug report form. Only features
+  that ran on a radio are named as working; the rest as "coming". Check
+  every link loads before marking the drafts ready. Never post: Bruce posts.
 - Christmas start-up (Bruce, 2026-12-18, wanted now, not only on the 25th):
   (1) DONE in the repo: a Christmas SPLASH.BMP (snow, lights, tree, "Merry
   Christmas and 73 from ShackBox"; 480x272 16-bit made with png2bmp.py) is
