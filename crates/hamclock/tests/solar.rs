@@ -113,3 +113,25 @@ fn wrong_or_broken_files_are_refused_not_misread() {
         }
     }
 }
+
+/// Real SWPC files, read in place: `HAMCLOCK_SWPC_DIR=dir cargo test -p
+/// hamclock -- --ignored` with the five files under their SWPC names in
+/// `dir` (not in the repository). Each must read and give sane values.
+#[test]
+#[ignore]
+fn real_swpc_files() {
+    let dir = std::env::var("HAMCLOCK_SWPC_DIR").expect("HAMCLOCK_SWPC_DIR");
+    let read = |n: &str| std::fs::read(std::path::Path::new(&dir).join(n)).unwrap();
+    let kp = kp_json(&read("noaa-planetary-k-index.json")).expect("k index").kp_x100.unwrap();
+    let sfi = f107_json(&read("f107_cm_flux.json")).expect("flux").sfi_x10.unwrap();
+    let x = xray_json(&read("xrays-6-hour.json")).expect("x-ray").xray.unwrap();
+    let d = daily_solar_txt(&read("daily-solar-indices.txt")).expect("daily solar");
+    let g = daily_geomag_txt(&read("daily-geomagnetic-indices.txt")).expect("daily geomagnetic");
+    assert!(kp.v <= 900 && (500..=4000).contains(&sfi.v));
+    assert!(b"ABCMX".contains(&x.v.letter));
+    let (ds, dn, ga, gk) = (d.sfi_x10.unwrap(), d.ssn.unwrap(), g.a.unwrap(), g.kp_x100.unwrap());
+    println!(
+        "Kp {} at {}, SFI {} at {}, X-ray {}{}.{} at {}, daily SFI {} SSN {} at {}, A {} at {}, Kp {} at {}",
+        kp.v, kp.t, sfi.v, sfi.t, x.v.letter as char, x.v.tenths / 10, x.v.tenths % 10, x.t, ds.v, dn.v, ds.t, ga.v, ga.t, gk.v, gk.t
+    );
+}
