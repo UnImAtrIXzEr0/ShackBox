@@ -46,7 +46,7 @@ FUNCTION's rows, top to bottom: REF Adjust, MAIN Dial Auto TS, Auto Power
 OFF, Beep Level, Screen Capture, **Transmit**, **Max TX Power**, PTT Lock,
 Time-Out Timer, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
 Labels on Scope, SSB Filter Shape, CW Filter Shape, **Instant Replay**,
-**CI-V USB**, **CI-V Address**, **USB Audio**, **FPGA**, **FPGA Running**,
+**CI-V USB**, **CI-V Address**, **USB Audio**, **Web PTT**, **FPGA**, **FPGA Running**,
 **TX on Test FPGA**.
 
 FUNCTION's **CI-V USB** row adds a second serial port, for PC programs
@@ -68,6 +68,14 @@ at once, as for CI-V USB. Saved in the settings (byte 386). While ON it
 takes 4 KB from the heap (none while OFF; if the heap has not the room it
 stays OFF and SET > Connectors says so). Receive only: there is no way
 for the PC to send audio to the radio.
+
+FUNCTION's **Web PTT** row lets the radio's web page show a PTT key
+(docs/WEB_PTT.md). A touch steps OFF (the default, and what every older
+settings file and a reset read) and ON; saved in the settings (byte 388).
+ON alone keys nothing: the page's PTT also needs Transmit ON, the console
+password set in WIFI.TXT, and a login to the gate; every keying still goes
+through tx_guard (power cap, SWR trip, time-out timer, watchdogs). The
+audio is the radio's own microphone.
 
 FUNCTION's **Instant Replay** row keeps the last seconds of receive audio
 for the SPEECH key to play again or save (docs/REPLAY.md). A touch steps

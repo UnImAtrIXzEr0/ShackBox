@@ -1,0 +1,81 @@
+# Web PTT: the PTT key on the radio's web page
+
+The radio's web page (`http://<radio>/`, the network console's page) can
+show a **PTT** key under AUDIO. Held down, it asks the radio to transmit;
+let go, it stops. It is OFF by default and nothing about it goes round the
+transmit safeguards.
+
+## What has to be true for it to key
+
+1. **SET > Function > Transmit** is ON (OFF by default; tx_guard refuses
+   every source while it is OFF, this one included).
+2. **SET > Function > Web PTT** is ON (OFF by default, and after a reset or
+   with a settings file from before it; saved in byte 388).
+3. The console password is set (`CONSOLE_PASSWORD` in `WIFI.TXT`). With no
+   password the gate has no key: the page never shows the key and every
+   login is refused.
+4. The page logs in to the gate (shackbox-modes `crates/webptt`): the radio
+   gives a random salt and a challenge; the page answers with
+   HMAC-SHA256 under a key made from the password and the salt (the radio
+   keeps that key, not the password); then every command (keep-alive,
+   PTT on, PTT off, log out) carries a rising counter and a MAC, so a
+   captured command cannot be replayed or forged.
+5. Every keying is `radio_tx_ask(30, TXG_SRC_WEB)`, so `radio.c tx_poll`
+   asks `tx_guard_may_key` like every other source: the power ceiling
+   (SET > Function > Max TX Power, 1 % by default), the band plan, the SWR
+   trip, the time-out timer and the PA protection all hold.
+
+## When it stops
+
+- The page lets go (PTT off), or its keep-alives (every 400 ms) stop for
+  1.5 s: the page closed, the network lost, the browser hidden.
+- 30 s after PTT on, whatever the page does (the gate's limit, and
+  tx_guard's 31 s for this source); press again to go on.
+- Web PTT turned OFF, the console password changed, the web server stopped
+  or the Wi-Fi module lost: stopped at once, and the page must log in again.
+- The Wi-Fi task stops serving for 2 s (a stuck network call): the gui task
+  stops the transmission (`web_ptt_watch`), and nothing is asked again
+  until the page lets go and presses again.
+
+## Held as automatic
+
+`TXG_SRC_WEB` is a source of its own after the operator's own (mic, Bluetooth,
+console), so tx_guard treats it as automatic (docs/TX_WATCHDOG.md): nobody
+touching the radio itself for the watchdog's minutes (10 by default) refuses
+it, and so do 10 key-ups in a row without a touch on the radio, or 60 in an
+hour. That is on purpose for now: the operator is expected to be near the
+radio. Changing it is Bruce's call after bench tests.
+
+## Limits, said plainly
+
+- **The audio is the radio's own microphone.** Nothing is sent from the
+  browser: the page cannot talk through the radio.
+- **Nothing is encrypted.** The page is plain HTTP, and the existing page
+  already sends the console password as `p=` with each request (as before
+  this feature); anyone on the same Wi-Fi who sees that can log in. The gate
+  stops replays and forged commands, not an eavesdropper with the password.
+  Anyone on the Wi-Fi can also end a session by asking for a new challenge
+  (that only ever unkeys).
+- **Random salt and challenges** come from the Wi-Fi module's true random
+  number generator (TI SimpleLink `SL_NETUTIL_TRUE_RANDOM`). If it gives
+  none, web PTT stays unavailable (no weaker fallback).
+- Not tested on a radio or on the bench. The gate's crypto is tested in
+  shackbox-modes against published vectors; the firmware's glue in
+  `src/tests/test_web_ptt.c` (with a stand-in gate) and the transmit-path
+  audit in `tools/test_tx_paths.py`.
+
+## To check on the radio (Bruce, dummy load, 1 %)
+
+1. Web PTT OFF: the page shows no PTT key; `POST /ptt/hello` answers
+   `{"on":0}`.
+2. Web PTT ON, no console password: still no key.
+3. Web PTT ON, password set, Transmit OFF: the key shows; holding it gives
+   the "transmit is off" note on the radio and no RF.
+4. Transmit ON, 1 %, dummy load: holding it keys (TX LED on the page),
+   letting go unkeys at once.
+5. Close the browser tab while holding: unkeys within about 1.5 s.
+6. Pull the Wi-Fi (turn the access point off) while holding: unkeys within
+   about 1.5 s.
+7. Hold past 30 s: unkeys at 30 s; a new press keys again.
+8. Leave the radio untouched 10 minutes: the page's PTT is refused ("no
+   operator: touch a key") until a key on the radio is touched.
