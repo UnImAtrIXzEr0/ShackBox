@@ -1,4 +1,5 @@
-//! FT4: the contest mode beside FT8. Receive only here.
+//! FT4: the contest mode beside FT8. Receive, and a frequency-path
+//! transmitter ([`Modulator`]) that keys nothing itself.
 //!
 //! From Franke, Somerville and Taylor, "The FT4 and FT8 Communication
 //! Protocols", QEX July/August 2020 (sections 4 and 5, Tables 3 and 4,
@@ -143,6 +144,156 @@ impl Default for Receiver {
     fn default() -> Self {
         Self::new()
     }
+}
+
+// ---- transmit ---------------------------------------------------------------
+
+/// Frequency samples in an FT4 symbol at Open705's 24 kHz transmit rate
+/// (576 at 12 kHz).
+pub const TX_SAMPLES_PER_SYMBOL: u32 = 2 * SYMBOL_SAMPLES as u32;
+/// Frequency samples in a transmission (5.04 s at 24 kHz). A multiple of
+/// 3, so a transmission ends on a whole call of `LINK_TX_PER` samples.
+pub const TX_TOTAL_SAMPLES: u32 = SYMBOLS as u32 * TX_SAMPLES_PER_SYMBOL;
+
+/// Table steps per symbol: 1152 / 64 = 18 samples a step.
+const TX_STEPS: usize = 64;
+const TX_STEP_SAMPLES: u32 = TX_SAMPLES_PER_SYMBOL / TX_STEPS as u32;
+const TX_TABLE: usize = 3 * TX_STEPS + 1;
+/// The paper's bandwidth-time product for FT4's frequency pulses.
+const TX_BT: f32 = 1.0;
+
+/// Tone `k` (0..=3) above the lowest, Q15 of 4000 Hz: 20.833 Hz is
+/// 512/3 = 170.67 units, rounded to the nearest unit (under 0.05 Hz off).
+pub const fn tone_q15(k: u32) -> i32 {
+    ((k * 512 + 1) / 3) as i32
+}
+
+/// FT4's transmitter for Open705's frequency path: the 105 channel symbols
+/// ([`symbols`]) to frequency samples at 24 kHz, Q15 of 4000 Hz (8.192
+/// units a hertz), as the SHARC's digital-mode FM modulator takes them
+/// (in USB that is a carrier at dial + the frequency: the same signal as
+/// an FT4 audio tone).
+///
+/// The frequency is the sum of Gaussian-smoothed pulses with BT = 1, as
+/// the paper describes (each pulse spans three symbols; ends repeat the
+/// end tones), so it is continuous-phase 4-GFSK. The paper's raised-cosine
+/// *amplitude* ramp over the first and last symbol cannot be made on this
+/// path (it sets frequency, not level): the transmitter's own keying ramp
+/// is all there is, which is one thing the bench check must look at.
+///
+/// Samples only: nothing here keys a radio. Whether they ever go out is
+/// the firmware's transmit check (SET > Function > Transmit, OFF by
+/// default; the power ceiling, 1 % by default; the SWR trip; the
+/// watchdog). Not checked against a real FT4 receiver or on the air.
+#[derive(Clone, Debug)]
+pub struct Modulator {
+    symbols: [u8; SYMBOLS],
+    pos: u32,
+    offset_q15: i32,
+    /// The Gaussian pulse, Q15, over -1.5..1.5 symbols.
+    pulse: [i32; TX_TABLE],
+    built: bool,
+}
+
+impl Modulator {
+    pub const fn new() -> Self {
+        Modulator {
+            symbols: [0; SYMBOLS],
+            pos: TX_TOTAL_SAMPLES, // finished until `start`
+            offset_q15: 0,
+            pulse: [0; TX_TABLE],
+            built: false,
+        }
+    }
+
+    /// Frequency of the lowest tone above the dial frequency, in Hz
+    /// (0..=3000 less the 63 Hz the four tones span).
+    pub fn set_offset_hz(&mut self, hz: i32) {
+        self.offset_q15 = hz.clamp(0, 3000 - 63) * 8192 / 1000;
+    }
+
+    fn build(&mut self) {
+        if self.built {
+            return;
+        }
+        // g(t) = (erf(c (t + 1/2)) - erf(c (t - 1/2))) / 2, c = pi sqrt(2/ln2) BT
+        let c = core::f32::consts::PI * libm::sqrtf(2.0 / core::f32::consts::LN_2) * TX_BT;
+        for (i, p) in self.pulse.iter_mut().enumerate() {
+            let t = i as f32 / TX_STEPS as f32 - 1.5;
+            let g = 0.5 * (libm::erff(c * (t + 0.5)) - libm::erff(c * (t - 0.5)));
+            *p = libm::roundf(g * 32768.0) as i32;
+        }
+        self.built = true;
+    }
+
+    /// Begin a transmission of `symbols` (from [`symbols`]) from the first.
+    pub fn start(&mut self, symbols: &[u8; SYMBOLS]) {
+        self.build();
+        self.symbols = *symbols;
+        self.pos = 0;
+    }
+
+    /// Stop now: no more samples.
+    pub fn abort(&mut self) {
+        self.pos = TX_TOTAL_SAMPLES;
+    }
+
+    /// Still has samples to give.
+    pub fn busy(&self) -> bool {
+        self.pos < TX_TOTAL_SAMPLES
+    }
+
+    /// Symbols finished so far (0..=105).
+    pub fn symbols_sent(&self) -> usize {
+        (self.pos / TX_SAMPLES_PER_SYMBOL) as usize
+    }
+
+    fn tone_at(&self, i: i32) -> i32 {
+        let j = i.clamp(0, SYMBOLS as i32 - 1) as usize;
+        let s = self.symbols.get(j).copied().unwrap_or(0);
+        tone_q15(u32::from(s & 3))
+    }
+
+    fn weight(&self, idx: usize, frac: i32) -> i32 {
+        let a = self.pulse.get(idx).copied().unwrap_or(0);
+        let b = self.pulse.get(idx + 1).copied().unwrap_or(0);
+        (a * (TX_STEP_SAMPLES as i32 - frac) + b * frac) / TX_STEP_SAMPLES as i32
+    }
+
+    /// The next frequency sample, or `None` when the transmission is done.
+    pub fn next_sample(&mut self) -> Option<i16> {
+        if self.pos >= TX_TOTAL_SAMPLES {
+            return None;
+        }
+        let i = (self.pos / TX_SAMPLES_PER_SYMBOL) as i32;
+        let s = self.pos % TX_SAMPLES_PER_SYMBOL;
+        self.pos += 1;
+        let step = (s / TX_STEP_SAMPLES) as usize;
+        let frac = (s % TX_STEP_SAMPLES) as i32;
+        let mut acc = 0i32;
+        // The pulse centred on symbol i+d, at the time of this sample.
+        for d in -1i32..=1 {
+            let idx = step + TX_STEPS * (1 - d) as usize;
+            acc += self.weight(idx, frac) * self.tone_at(i + d);
+        }
+        // The three weights sum to 32768 up to the table's rounding.
+        Some((self.offset_q15 + ((acc + 16384) >> 15)) as i16)
+    }
+}
+
+impl Default for Modulator {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Milliseconds from `ms` until the next FT4 cycle starts, 0 when one
+/// starts now. `ms` is any millisecond count whose zero is a cycle start:
+/// the milliseconds of the UTC minute or of the UTC day (both whole
+/// numbers of 7.5 s cycles). Transmission starts 0.5 s into the cycle
+/// (assumed as FT8's: see the module notes); the caller adds that.
+pub const fn ms_to_cycle(ms: u32) -> u32 {
+    (SLOT_MS - ms % SLOT_MS) % SLOT_MS
 }
 
 #[cfg(test)]
