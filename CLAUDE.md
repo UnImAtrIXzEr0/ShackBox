@@ -688,6 +688,11 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   of transmit working and in a release by Christmas, as a Christmas present
   to 705 owners. Only claim transmit is in the release if the bench tests
   (dummy load, 1%) passed and Bruce says so; otherwise "transmit coming".
+  Two pictures with each post (Bruce): the 3D scope main screen
+  (docs/images/main-screen-3d-scope.png; a fresh photo or screenshot from
+  the radio is better if one is taken) and the ShackBox Christmas splash
+  (site/card/extras/SPLASH_CHRISTMAS.png). Put copies sized for each site
+  in docs/launch/ with the drafts.
 - Christmas start-up (Bruce, 2026-12-18, wanted now, not only on the 25th):
   (1) DONE in the repo: a Christmas SPLASH.BMP (snow, lights, tree, "Merry
   Christmas and 73 from ShackBox"; 480x272 16-bit made with png2bmp.py) is
