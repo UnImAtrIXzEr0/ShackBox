@@ -38,3 +38,4 @@ crates/shackbox-ffi/c/test_track
 crates/shackbox-ffi/c/test_fdnet
 crates/shackbox-ffi/c/test_kmem
 crates/shackbox-ffi/c/test_pocsag
+crates/shackbox-ffi/c/test_tz

@@ -32,6 +32,7 @@ ascope = { path = "../ascope" }
 fdnet = { path = "../fdnet" }
 kmem = { path = "../kmem" }
 pocsag = { path = "../pocsag" }
+tz = { path = "../tz" }
 olivia = { path = "../olivia" }
 navtex = { path = "../navtex" }
 acars = { path = "../acars" }
