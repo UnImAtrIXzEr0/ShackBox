@@ -392,9 +392,13 @@ safety:
 - **TEST FPGA** (amber) while the radio runs on Open705's test FPGA design
   (SET > Function > FPGA). Transmit is refused there until you allow it.
 
+![SET > Function, with the amber TEST FPGA tag in the status bar](../site/manual/img/function-test-fpga.png)
+
 When the scanner runs with its page closed, a chip at the top says SCANNER
 (or the channel's name on a signal); touch it, or press any key, to stop
 the scanner.
+
+![The SCANNER chip on the main screen while the scanner runs](../site/manual/img/scanner-chip.png)
 
 ### The frequency, mode and filter
 
@@ -432,6 +436,7 @@ the scanner.
 Pressing EXIT again and again always ends on the main screen, in four
 presses at most.
 
+![The main screen, the band scope in its 3D view](../site/manual/img/main-3d-scope.png)
 
 ### The band scope
 
@@ -450,6 +455,8 @@ hold EXPD/SET to step to the next view:
 The span key steps the scope's width; its popup (SPAN) sets the WIDTH with
 MULTI, CENTER or FIX, and START, STOP or FULL for a fixed range. REF (the
 reference level) and the grid's dB per division are set with MULTI.
+
+![The MULTI popup over the main screen](../site/manual/img/multi-popup.png)
 
 The FT8 and FT4 decodes are written over their signals on the scope while
 the radio sits on the FT8 page's dial frequency in USB (CQs green, calls to
@@ -494,6 +501,8 @@ for the file.
 screens, white text, rounded tiles and each list row its own tile. Copy
 `TILES.THM` to `\SHACKBOX\THEMES\` and pick it with `>` past Phosphor.
 
+![The main screen in the Tiles theme](../site/manual/img/tiles-main.png)
+
 Status: the four built-in themes and the editor came in int13; the Tiles
 theme and the tile style are new in int14. **In the test build, radio check
 pending.**
@@ -521,6 +530,7 @@ MENU again, for the other page.
 - **MENU 2:** DV MEMORY, CS, CD, DV A-RPLY, DV GW, PICTURE, GPS, DTMF,
   DIGITAL, SET.
 
+![MENU, page 2](../site/manual/img/menu-page2.png)
 
 The VOICE tile is dimmed ("not yet"). Every page has a return key (usually
 bottom right or in the right column); EXIT does the same. Paths below are
@@ -532,6 +542,8 @@ MENU > SET (on either MENU page) lists, in order: Tone Control/TBW,
 Function, My Station, DV Set, DV Repeater Monitor Set, QSO/RX Log,
 Connectors, Display, Time Set, Bluetooth Set, WLAN Set, SD Card, Others,
 Battery, DV Modes, DV My Station. Each goes back to SET on its own row.
+
+![MENU > SET, the first of its groups](../site/manual/img/set-list.png)
 
 ShackBox saves its settings to `\IC-705\SETTINGS.BIN` (and `SETTINGS.BAK`,
 written in turn) when the radio switches off, not at every change. Pulling
@@ -622,6 +634,8 @@ LCD Backlight (a level, or AUTO from the light sensor), Screen Saver (OFF,
 at start; OFF leaves it out), Meter Peak Hold, and **Theme** with EDIT (see
 [Themes](#themes)). Status: **Tested on the radio** (earlier test build);
 themes: In the test build, radio check pending.
+
+![SET > Display](../site/manual/img/set-display.png)
 
 #### SET > Time Set
 
@@ -719,6 +733,8 @@ IC-705, so this uses CHIRP's generic CSV (File > Export to CSV in CHIRP).
 See [CHIRP.CSV](#chirpcsv) for the columns. Status: **In the test build,
 radio check pending** (not yet tried with a file from a real CHIRP).
 
+![MEMORY > CHIRP: what IMPORT would do, before anything is written](../site/manual/img/chirp-import.png)
+
 #### SCAN
 
 MENU > SCAN, or the SCAN key: PROGRAM SCAN and MEMORY SCAN, with HOLD, SCAN
@@ -753,6 +769,8 @@ No frequencies ship with ShackBox: you write your own list. Trunked systems
 are not followed yet. Check the law where you are (see
 [Band and legal notes](#band-and-legal-notes)). Status: **In the test
 build, radio check pending**.
+
+![SCAN > SCANNER receiving a made-up channel](../site/manual/img/scanner-receiving.png)
 
 #### MPAD
 
@@ -864,6 +882,7 @@ DIR, VOICE MEM, DR, KEYER. Each row has a one-line note on what it does.
 Each page goes back to DIGITAL on its own row, except CLOCK, which goes
 straight back to the main screen.
 
+![MENU 2 > DIGITAL](../site/manual/img/digital-list.png)
 
 Most digital pages decode the receive audio as the speaker gets it, before
 the volume knob: **the squelch must be open** (SQL to 0 for SSB work). Many
@@ -981,7 +1000,6 @@ After a SCOUT scan, its squares are drawn by band. The map is `WORLD.MAP`
 return key goes straight back to the main screen. Status: **Tested on the
 radio**.
 
-
 #### DMM
 
 DIGITAL > DMM: a Bluetooth multimeter's reading through a small Wi-Fi
@@ -1022,6 +1040,8 @@ logged. There is no uplink and no transmit. Status: **Tested on the radio**
 (the pass list and Doppler from real elements; no real pass heard yet,
 TRACK during a pass not yet checked).
 
+![SAT: the passes and the sky plot](../site/manual/img/sat-passes.png)
+
 #### POTA
 
 DIGITAL > POTA: Parks on the Air and Summits on the Air, both sides of the
@@ -1046,6 +1066,8 @@ No network code yet: spots over Wi-Fi and sending self-spots are a later
 phase (POTA's permission first; SOTA's terms need their approval). Status:
 **Tested on the radio** (the page opens with sensible data).
 
+![POTA, activator side, before a park is typed](../site/manual/img/pota-activator.png)
+
 #### SCOUT
 
 DIGITAL > SCOUT: which bands are open, and to where, receive only. The
@@ -1063,6 +1085,8 @@ the CLOCK map in each band's colour.
 
 It needs the GPS's time. Status: **Tested on the radio** (decoded FT8
 stations on 80 m and gave the frequency back).
+
+![SCOUT after a scan (made-up stations)](../site/manual/img/scout-scanned.png)
 
 #### FOX
 
@@ -1127,6 +1151,8 @@ it never tunes or keys).
 The log is `\SHACKBOX\LOGS\CONTEST.TXT`, appended a line at a time and read
 back when the page opens; 500 contacts a log. Status: **In the test build,
 radio check pending**. (The networked Field Day page is not in int14.)
+
+![CONTEST with three made-up Field Day contacts](../site/manual/img/contest-logged.png)
 
 #### EMERGENCY
 
@@ -1310,6 +1336,8 @@ Keeps the last seconds of receive audio, for the call sign you just missed.
 
 Status: **In the test build, radio check pending** (how it sounds on the
 radio is not yet checked).
+
+![SET > Function > Instant Replay set to 30 s](../site/manual/img/replay-row.png)
 
 ### GPS logger
 
