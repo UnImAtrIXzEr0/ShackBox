@@ -67,6 +67,7 @@
 #include "sstv_rx.h"
 #include "navtex_rx.h"
 #include "acars_rx.h"
+#include "web_ptt.h"
 #include "fox_card.h"
 #include "eebackup.h"
 #include "call_ui.h"
@@ -264,6 +265,8 @@ static void gui_task(void *arg)
             display_ui_tick();          /* the backlight, as SET > Display says */
             scout_run_poll();           /* Scout's hops and decodes, its page open or not (scout_run.h) */
             splash_poll();              /* the start screen, read from the card: shown, then gone */
+            /* the web page's PTT: stopped when the Wi-Fi task stops polling (web_ptt.h) */
+            web_ptt_watch(xTaskGetTickCount() * portTICK_PERIOD_MS);
             if (radio_tx.on || !apo_min)    /* never while transmitting; counted from when set */
                 apo_last = now_ms();
             else if (apo_due(apo_min, apo_last, now_ms()) && !apo_off) {

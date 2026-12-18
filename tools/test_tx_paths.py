@@ -69,7 +69,16 @@ the code that keys asks it, and that nothing else keys:
     choice is not taken while keyed; tx_poll() cuts a transmission in LSB
     or USB once it is set; only radio.c's filter_words() sends their
     words, through ssb_rx.c's; ssb_rx.c names no transmit entry point,
-    and the SHARC's transmitter has no case for their codes.
+    and the SHARC's transmitter has no case for their codes;
+  - the web page's PTT (app/web_ptt.c, wifi/web.c /ptt/*, docs/WEB_PTT.md)
+    keys only by radio_tx_ask(WEB_PTT_ASK_S, TXG_SRC_WEB) in
+    web_ptt_poll(), only when the gate (which has a key only with SET >
+    Function > Web PTT ON and a console password) says so and the page
+    let go since it was last stopped; it stops (radio_tx_ask(0, ...)) when
+    the gate drops, the server stops, the setting or password changes, and
+    from the gui task when the Wi-Fi task stops polling; its requests come
+    after the console password check; TXG_SRC_WEB is named nowhere else
+    but tx_guard, and is automatic; the menu row only sets the value.
 
 Prints "test_tx_paths: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -660,6 +669,67 @@ def main():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/memory_ui.c", "app/chirp_file.c"):
             ok(not re.search(r"\bchirp_file_apply\(", s), "%s applies a CHIRP import (the MEMORY page only)" % rel)
+
+
+    # -- the web page's PTT (app/web_ptt.c, docs/WEB_PTT.md): keys only by
+    # radio_tx_ask(WEB_PTT_ASK_S, TXG_SRC_WEB), once, in web_ptt_poll(),
+    # when the gate says so (keyed_gate: Web PTT ON and a password) and the
+    # page let go since it was stopped; stops with radio_tx_ask(0, ...)
+    wp_p = root / "app/web_ptt.c"
+    ok(wp_p.exists(), "app/web_ptt.c is there")
+    wp = strip_comments(wp_p.read_text()) if wp_p.exists() else ""
+    asks = re.findall(r"\bradio_tx_ask\(([^;]*)\)\s*;", wp)
+    ok(sorted(a.strip() for a in asks) == ["0, TXG_SRC_WEB", "0, TXG_SRC_WEB", "WEB_PTT_ASK_S, TXG_SRC_WEB"],
+       "web_ptt.c: radio_tx_ask(WEB_PTT_ASK_S, TXG_SRC_WEB) once, else only stops (got %s)" % asks)
+    m = re.search(r"#define\s+WEB_PTT_ASK_S\s+(\d+)", (root / "app/web_ptt.h").read_text() if (root / "app/web_ptt.h").exists() else "")
+    ok(m is not None and 0 < int(m.group(1)) <= 30, "web_ptt.h: WEB_PTT_ASK_S 1..30 s")
+    wpoll = body(wp, "web_ptt_poll")
+    ok(re.search(r"want\s*=\s*keyed_gate\s*&&\s*sbx_webptt_ptt\(now_ms\)\s*==\s*1\s*;", wpoll) is not None,
+       "web_ptt_poll(): wants transmit only with a keyed gate saying so")
+    ok(re.search(r"if\s*\(\s*want\s*&&\s*!asked\s*&&\s*!need_release\s*\)\s*\{[^}]*radio_tx_ask\(WEB_PTT_ASK_S, TXG_SRC_WEB\)",
+                 wpoll) is not None, "web_ptt_poll(): asks only under want, not asked yet, and let go since a stop")
+    ok(re.search(r"else if\s*\(\s*!want\s*&&\s*asked\s*\)\s*\{\s*stop\(", wpoll) is not None,
+       "web_ptt_poll(): stops what it asked once the gate drops (heartbeat lost, let go)")
+    wcfg = body(wp, "web_ptt_config")
+    ok(len(re.findall(r"\bkeyed_gate\s*=\s*1\s*;", wp)) == 1 and
+       re.search(r"if\s*\(\s*on\s*&&\s*password\s*&&\s*password\[0\][^{]*\{[^}]*keyed_gate\s*=\s*1", wcfg) is not None,
+       "web_ptt_config(): the gate keyed only with Web PTT ON and a console password")
+    ok(re.search(r"stop\(", wcfg) is not None and wcfg.find("stop(") < wcfg.find("keyed_gate = 1"),
+       "web_ptt_config(): a change stops what was asked before the gate is keyed again")
+    ok("stop(" in body(wp, "web_ptt_drop"), "web_ptt_drop(): stops what was asked")
+    ok(re.search(r"radio_tx_ask\(0, TXG_SRC_WEB\)", body(wp, "web_ptt_watch")) is not None,
+       "web_ptt_watch(): stops when the Wi-Fi task stops polling")
+    ok(not re.search(r"\b(radio_want_tx|tx_guard_\w+|tx_enable_\w+|rf_dac|rf_frame|pin_set|tx_on|radio_sub_\w+|"
+                     r"settings_\w+)\s*\(|\bradio_want_tx\b", wp),
+       "web_ptt.c names no other transmit entry point, the switch, the cap or the settings")
+    web_c = strip_comments((root / "wifi/web.c").read_text())
+    ok(not re.search(r"\bradio_tx_ask\b|\bradio_want_tx\b|\btx_guard_\w+\s*\(", web_c), "wifi/web.c keys nothing itself")
+    srv = body(web_c, "serve")
+    i_pw, i_ptt = srv.find("strcmp(pass, password)"), srv.find('"/ptt/"')
+    ok(0 <= i_pw < i_ptt, "web.c serve(): /ptt/ only after the console password check")
+    ok(re.search(r"web_ptt_config\(web_ptt_on_of\(s\.web_ptt\),\s*password\)", body(web_c, "web_config")) is not None,
+       "web.c web_config(): the gate configured from SET > Function > Web PTT and the console password")
+    ok("web_ptt_poll(" in body(web_c, "web_send"), "web.c web_send(): web_ptt_poll() every serving turn")
+    ok("web_ptt_drop()" in body(web_c, "web_stop") and "web_ptt_drop()" in body(web_c, "web_lost"),
+       "web.c: the server stopped or the module lost drops the web PTT")
+    ok(re.search(r"\bweb_ptt_watch\(", strip_comments((root / "app/main.c").read_text())) is not None,
+       "main.c: the gui task watches the Wi-Fi task's polling (web_ptt_watch)")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/web_ptt.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\bTXG_SRC_WEB\b", s), "%s names TXG_SRC_WEB (web_ptt.c only)" % rel)
+        if rel not in ("wifi/web.c", "app/web_ptt.c"):
+            ok(not re.search(r"\bweb_ptt_(config|cmd|login|hello|poll|drop)\s*\(", s),
+               "%s drives the web PTT gate (the Wi-Fi task's web.c only)" % rel)
+    hdr = strip_comments((root / "drivers/tx_guard.h").read_text())
+    srcs = re.search(r"enum tx_guard_src\s*\{(.*?)\}", hdr, flags=re.S)
+    names = re.findall(r"\b(TXG_SRC_\w+)", srcs.group(1)) if srcs else []
+    ok("TXG_SRC_WEB" in names and names.index("TXG_SRC_WEB") > names.index("TXG_SRC_ASKED"),
+       "tx_guard.h: TXG_SRC_WEB after the operator's own sources (held as automatic)")
+    ok(re.search(r"\[TXG_SRC_WEB\]\s*=\s*\{", guard) is not None, "tx_guard.c: TXG_SRC_WEB has its own rule")
+    m = re.search(r"case F_WEB_PTT:(.*?)break;", fo, flags=re.S)
+    ok(m is not None and not re.search(r"radio_tx_ask|radio_want_tx|tx_guard|tx_enable|rf_dac|tx_on|web_ptt_config",
+                                       m.group(1)), "menu: F_WEB_PTT only sets the value")
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
