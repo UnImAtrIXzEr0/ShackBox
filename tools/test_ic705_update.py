@@ -6,7 +6,10 @@ checked before any is sent, so that a radio that would refuse one (an
 older BOOT.BIN or APP.BIN, whose put took at most 1572864 bytes of a
 BOOT.BIN or APP.BIN; a file with a bad header) is left as it was. Found
 loading beta.2 (APP.BIN 1698496 bytes): DSPPROG.BIN, WORLD.MAP and
-BOOT.BIN were written, then APP.BIN was refused.
+BOOT.BIN were written, then APP.BIN was refused. The SAT page's files go
+as FILE=SAT\\TLE.TXT and FILE=SAT\\SATS.TXT, size-checked first; any other
+name with a folder is refused before anything is sent, as is a SAT file to
+a radio whose "info" does not list them.
 
     python3 tools/test_ic705_update.py
 
@@ -55,8 +58,9 @@ class FakeConsole:
     a new radio (its put takes a big BOOT.BIN or APP.BIN); else an older
     one, which refuses them as beta.2's did."""
 
-    def __init__(self, streams):
+    def __init__(self, streams, sat=False):
         self.streams = streams
+        self.sat = sat                  # its put takes SAT\TLE.TXT and SAT\SATS.TXT
         self.out = bytearray(b"\r\nIC-705 SD boot test\r\n" + U.PROMPT)
         self.line = b""
         self.taking = None              # put under way: [name, bytes left, data]
@@ -72,9 +76,18 @@ class FakeConsole:
             text = b"IC-705 SD boot test\r\nUSB address 5\r\ncard: SDHC, FAT32\r\n"
             if self.streams:
                 text += b"put: big BOOT.BIN, APP.BIN streamed (checked as they arrive)\r\n"
+            if self.sat:
+                text += b"put: SAT\\TLE.TXT and SAT\\SATS.TXT to their folder\r\n"
             return text
         if words and words[0] == "put":
             name, size = words[1], int(words[2])
+            if "\\" in name or "/" in name:     # transfer.c: only these, each to its limit
+                limits = {"SAT\\TLE.TXT": 49152, "SAT\\SATS.TXT": 8192} if self.sat else {}
+                if name not in limits:
+                    return b"usage: put NAME SIZE CRC [DATE TIME]\r\n"
+                if size > limits[name]:
+                    return b"error: %s: %d bytes; it takes at most %d\r\n" % (
+                        name.encode(), size, limits[name])
             if not self.streams and size > STAGE_MAX and name in ("BOOT.BIN", "APP.BIN"):
                 return b"error: at most %d bytes\r\n" % STAGE_MAX
             self.taking = [name, size, bytearray()]
@@ -115,9 +128,9 @@ class FakeConsole:
         pass
 
 
-def radio(streams):
+def radio(streams, sat=False):
     r = U.Radio.__new__(U.Radio)
-    r.s = FakeConsole(streams)
+    r.s = FakeConsole(streams, sat)
     r.buf = b""
     return r
 
@@ -132,10 +145,10 @@ def program(path, size, load=0x20100000, damage=None):
     Path(path).write_bytes(data)
 
 
-def send(streams, specs):
+def send(streams, specs, sat=False):
     """The tool run with @specs on a fake radio, as from the command line:
     (what it wrote, the exit or None, what it printed)"""
-    r = radio(streams)
+    r = radio(streams, sat)
     a = types.SimpleNamespace(port="socket://fake", password=None, files=specs, load=[], ls=False,
                               cmd=[], go=None, shot=None, restart=False, run=False, boot=False,
                               timeout=10, wait=1)
@@ -236,6 +249,44 @@ def main():
         ok(card == {} and "NONE.BIN" in err, "a missing file: nothing written (%r)" % err)
         card, stop, err = send(True, [dsp, wmap + "=TOOLONGNAME.MAP"])
         ok(card == {} and "8.3" in err, "a bad name: nothing written (%r)" % err)
+
+        # the SAT page's files: FILE=SAT\TLE.TXT (or SAT/TLE.TXT, any case)
+        tle = os.path.join(d, "amateur.txt")
+        Path(tle).write_bytes(b"ISS (ZARYA)\r\n1 25544U ...\r\n2 25544 ...\r\n" * 300)
+        sats = os.path.join(d, "sats.txt")
+        Path(sats).write_bytes(b"25544 145.800 FM ISS\n")
+        card, stop, err = send(True, [tle + "=SAT\\TLE.TXT", sats + "=sat/sats.txt"], sat=True)
+        ok(stop is None, "SAT files: no stop (%r %r)" % (stop, err))
+        ok(sorted(card) == ["SAT\\SATS.TXT", "SAT\\TLE.TXT"], "both, as SAT\\NAME: %s" % sorted(card))
+        ok(card.get("SAT\\TLE.TXT") == Path(tle).read_bytes(), "TLE.TXT byte for byte")
+        card, stop, err = send(True, [tle + "=Sat/Tle.Txt"], sat=True)
+        ok(sorted(card) == ["SAT\\TLE.TXT"], "SAT/TLE.TXT in any case: %s" % sorted(card))
+
+        # at the limits exactly: sent; one byte over: nothing sent, not
+        # even the files before it
+        Path(tle).write_bytes(b"x" * 49152)
+        Path(sats).write_bytes(b"x" * 8192)
+        card, stop, err = send(True, [tle + "=SAT\\TLE.TXT", sats + "=SAT\\SATS.TXT"], sat=True)
+        ok(stop is None and len(card) == 2, "at the limits: both sent (%r %r)" % (stop, err))
+        for path, name, limit in ((tle, "SAT\\TLE.TXT", 49152), (sats, "SAT\\SATS.TXT", 8192)):
+            Path(path).write_bytes(b"x" * (limit + 1))
+            card, stop, err = send(True, [dsp, path + "=" + name], sat=True)
+            ok(card == {} and stop is not None and "at most %d" % limit in err,
+               "%s one byte too big: nothing written (%r %r)" % (name, card, err))
+            Path(path).write_bytes(b"x" * 100)
+
+        # other folders and names, traversal: refused before anything goes
+        for name in ("SAT\\APP.BIN", "BBS\\TLE.TXT", "SAT\\..\\APP.BIN", "..\\TLE.TXT",
+                     "SAT\\SUB\\TLE.TXT", "\\SAT\\TLE.TXT", "SAT\\", "SAT/../TLE.TXT"):
+            card, stop, err = send(True, [dsp, tle + "=" + name], sat=True)
+            ok(card == {} and stop is not None and "8.3" in err,
+               "%s refused, nothing written (%r %r)" % (name, card, err))
+
+        # a radio whose put takes no SAT files: nothing sent, and why
+        card, stop, err = send(True, [dsp, tle + "=SAT\\TLE.TXT"], sat=False)
+        ok(card == {} and stop is not None and "writes no SAT files" in err,
+           "an older radio: SAT\\TLE.TXT not sent (%r %r)" % (card, err))
+        ok(U.card_name("sat/tle.txt") == "SAT\\TLE.TXT", "card_name")
 
         # the check itself, against the radio's (card.c check_header)
         data = Path(app).read_bytes()
