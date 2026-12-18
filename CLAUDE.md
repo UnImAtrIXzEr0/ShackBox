@@ -50,6 +50,18 @@ compiled-out ALC: prefer his ALC/COMP over ours if they clash, and re-test
 V/UHF receive with his DSP program. #41's no-boot-while-transmitting is a
 safety fix: merge it.
 
+**OPEN705 NEWS (checked 2026-12-18 15:52 ET):** VA3BPF merged today:
+#49 CW key and keyer with BK-IN, battery and power source on the status bar
+(09:46); #51 WFM stereo, stereo headphones, stereo web audio, SHARC time
+(10:59); #53/#55 README screenshots; #57 BAND popup F-INP (typed
+frequency, 11:59); #60 DSP: AK4951 codecs picked at start as stock does
+(14:30; this may be the audio-chip fix ShackBox planned to offer him:
+compare and prefer his). Check each against beta2-next: his CW keyer
+overlaps our cw-key (0x71, a vhf-fix suspect) and keyer memories; his
+battery display overlaps our low-battery work; WFM stereo touches the DSP
+program like the V/UHF bug. Merge his where they clash, then re-test V/UHF
+receive.
+
 **CLOUD WORK STARTED 2026-12-18 09:52 ET (to avoid doing it twice):**
 cloud/tx-hooks writes docs/TX_HOOKS.md (the list) and any missing
 library-only modulators in crates/ (no firmware); cloud/xmas-morse adds
@@ -58,6 +70,30 @@ cloud/launch-posts drafts docs/launch/; cloud/winlink builds crates/winlink
 (B2F login and mail over ARDOP/packet). This session keeps the transmit
 work in firmware/ (hooks, tx_guard, bench build) and skips writing those
 files itself; merge the cloud branches when they land and use their list.
+
+**CLOUD SETTINGS PASS STARTED 2026-12-18 15:52 ET (Bruce):** two cloud
+sessions do the "Settings pass for every mode" in firmware/ on their own
+branches (Bruce allowed firmware edits for this task only):
+cloud/settings-voice (SSB/AM/FM/WFM and digital voice, new settings bytes
+450..599, docs/SETTINGS_VOICE.md) and cloud/settings-digital (data modes,
+bytes 600 and up, docs/SETTINGS_DIGITAL.md). EVERY PAGE (Bruce, 16:00:
+"an audit of all the pages ... any settings that page would need got an
+area for it"): cloud/settings-digital also audits every non-voice page and
+system screen not named in its task: CLOCK/HamClock, SCOUT, SAT, FOX,
+instant replay, CHIRP import/export, repeater directory, GPS logger, voice
+memories, keyer memories, DV GW/hotspot, MMDVM, CI-V/USB audio, Wi-Fi/web
+page, themes and display, SD layout/logs, FPGA choice, transmit switch and
+power cap, sweep, D-STAR DR, awards/log sync, Winlink. For each: what it
+needs to be set, whether it has a place to set it, saved and read. Pages
+it cannot finish go in its doc as a list for the laptop. MMDVM/hotspot
+needs a full set (Bruce, 16:00, "a whole bunch"): mode on/off per DV mode,
+RX/TX frequencies and offset, colour code and DMR ID, YSF/P25/NXDN/M17
+network IDs and rooms, talkgroups/static groups, network server, port and
+password (masked, never logged), callsign and location, timeouts, relay
+on/off (RF relay stays receive-only), Wi-Fi network choice. This session does not build
+the settings pages itself; it merges those branches (renumbering their
+settings bytes if they clash with ones taken since) and walks the pages on
+the radio.
 
 **DO TONIGHT, AS SOON AS YOU CAN (Bruce, 2026-12-17 08:50, before Friday's
 transmit tests and the freeze; ahead of everything else, including ideas):**
@@ -725,6 +761,45 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   the radio is better if one is taken) and the ShackBox Christmas splash
   (site/card/extras/SPLASH_CHRISTMAS.png). Put copies sized for each site
   in docs/launch/ with the drafts.
+- Settings pass for every mode (added 2026-12-18, Bruce's request, before
+  the beta): check that every digital mode and page has its settings on the
+  radio, saved in the settings file and read by the code (a setting nothing
+  reads counts as a bug): e.g. baud/shift/polarity (RTTY), pitch/WPM/keyer
+  (CW), speed/AFC/squelch (PSK, Hell, Olivia), callsign/SSID/path/beacon
+  rate/symbol (APRS, packet, BBS, digipeater), my call/grid, slot and offset
+  (FT8/FT4/WSPR), colour code/talkgroup/room (DMR, YSF, P25, NXDN, M17,
+  dPMR, D-STAR), groups (scanner), channels (ACARS, POCSAG, AIS), Winlink
+  call/grid/gateway (password masked, never logged), the Start-up Morse
+  OFF/ON and text, the transmit switch and power cap. Voice modes too
+  (Bruce, 2026-12-18: "voice and digital"): SSB/AM/FM/WFM and the digital
+  voice modes: filter widths, AGC, NB/NR, notch, mic gain, compressor,
+  ALC, VOX, monitor, CTCSS/DCS tones, repeater offset/duplex, squelch,
+  RX/TX EQ, DV call routing and the vocoder options. First a table in
+  docs/SETTINGS.md: mode, each setting, where it is in the menu, its
+  default, whether it is saved and read, what is missing; then build the
+  missing ones in one consistent layout (each mode's page has a SET key),
+  with host tests that each setting is saved, reloaded and used, and the
+  nightly UI test walking every settings page. Old settings files must
+  still load (new bytes default safely; transmit stays OFF). Add it to the
+  site's workbench as In progress.
+- Full-screen APRS map, weather and propagation pages (added 2026-12-18,
+  Bruce's request; prompted by BI1BIF's IC-705 firmware patch 1.10.0 adding
+  a weather forecast, shortwave propagation and a better APRS full-screen
+  map). BI1BIF's firmware has no open licence: feature ideas from its public
+  announcements only, never its code, files or screenshots copied.
+  (1) APRS map on the radio: the LVGL screen for the radar and baked street
+  map (crates/aprs radar.rs, crates/mapfile and tools/mapbake are done and
+  PC-tested; the firmware drawing, symbols, pan/zoom by touch and dial,
+  station tap for details, track trails, and the map files on the card in
+  \SHACKBOX\MAPS are not). (2) Weather forecast page: over Wi-Fi from a
+  public source whose terms allow it (e.g. the US National Weather Service
+  API for the GPS position; check terms and rate limits; outside the US,
+  another open source or none), cached on the card with its age shown;
+  offline, NOAA weather radio on 162.4-162.55 MHz is one key away. (3) HF
+  propagation page: solar flux, K/A index, band conditions by day/night,
+  from a public feed whose terms allow it (e.g. NOAA SWPC), cached, shown on
+  the CLOCK/HamClock page too; plus ShackBox's own Scout results as
+  real on-air evidence. Receive and Wi-Fi only; nothing transmits.
 - Christmas start-up (Bruce, 2026-12-18, wanted now, not only on the 25th):
   (1) DONE in the repo: a Christmas SPLASH.BMP (snow, lights, tree, "Merry
   Christmas and 73 from ShackBox"; 480x272 16-bit made with png2bmp.py) is
