@@ -130,7 +130,7 @@ static lv_obj_t *key(int x, int y, int w, int k, const char *name)
     lv_obj_t *o = ui_box(h.root, x, y, w, KEY_H);
 
     ui_tile_style(o, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(o, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(o, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(o, on_key, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)k);
     if (k == K_HI || k == K_LO)
@@ -262,7 +262,7 @@ void dmm_ui_build(lv_obj_t *root, int top, void (*exit)(void))
                              UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
 
         ui_tile_style(r, UI_TILE_NORMAL);
-        lv_obj_set_style_bg_color(r, ui_c(0x34445C), LV_STATE_PRESSED);
+        lv_obj_set_style_bg_color(r, ui_c(UI_PRESSED), LV_STATE_PRESSED);
         lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(r, on_return, LV_EVENT_CLICKED, 0);
         ui_return_icon(r);

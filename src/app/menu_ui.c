@@ -1472,7 +1472,7 @@ static void build_list(enum page p)
         lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
         lv_obj_set_style_border_width(b, 1, 0);
         lv_obj_set_style_border_color(b, ui_c(UI_EDGE), 0);
-        lv_obj_set_style_bg_color(b, ui_c(0x0E6A80), 0);
+        lv_obj_set_style_bg_color(b, ui_c(UI_SELECT), 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
         pg.row[r] = b;
@@ -1670,12 +1670,16 @@ int menu_ui_input(const struct input_event *e)
                 dmm_ui_dial(counts / 4);        /* the alarm limit picked */
             else if (pg.at == P_FOX)
                 fox_ui_dial(counts / 4);        /* the bearing to mark */
+            else if (pg.at == P_DISP)
+                display_ui_dial(counts / 4);    /* the theme editor: a colour */
             else if (IS_LIST(pg.at))
                 list_move(counts / 4);
         }
         counts %= 4;
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_DISP && display_ui_multi(e->value))
+        return 1;                       /* the theme editor: the role */
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_FT8) {
         ft8_ui_dial(e->value);          /* MULTI: picks a decode */
         return 1;

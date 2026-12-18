@@ -101,6 +101,7 @@
 #include "fpga_choice.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 #include "sd_paths.h"
+#include "theme_card.h"
 #include "civ_usb.h"
 #include "usb_audio.h"
 
@@ -312,6 +313,7 @@ static void gui_task(void *arg)
             }
             ui_request = UI_REQ_NONE;
             if (ui_layout_state == UI_LAYOUT_WANTED) {         /* "ui reload", start-up */
+                theme_card_take();      /* the theme the settings name, read at start (theme_card.h) */
                 radio_ui_layout(ui_layout_text[0] ? ui_layout_text : 0, ui_layout_result,
                                 sizeof ui_layout_result);
                 __asm__ volatile("" ::: "memory");
@@ -613,7 +615,12 @@ static void card_ready(void)
     sdp_start();                        /* \SHACKBOX and its folders, where missing (sd_paths.h) */
     sdp_move();                         /* \IC-705's MEMORY.CSV and the like, once, into \SHACKBOX\CONFIG */
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
-    ui_cmd_started(lang_card_load());   /* LANG.TXT, then LAYOUT.JSN (lang_card.h) */
+    {
+        int rebuild = lang_card_load(); /* LANG.TXT (lang_card.h) */
+
+        rebuild |= theme_card_start(&s);    /* SET > Display > Theme (theme_card.h) */
+        ui_cmd_started(rebuild);        /* then LAYOUT.JSN; the screen built again if either changed it */
+    }
     call_log_load();
     wifi_file_load();
     memory_load();
@@ -630,6 +637,7 @@ static void card_poll(void)
     wifi_file_poll();
     memory_poll();
     chirp_file_poll();                  /* MENU > MEMORY: CHIRP.CSV IMPORT and EXPORT, when asked */
+    theme_card_poll();                  /* SET > Display > Theme: the card's themes, when asked */
     scanner_file_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* SCAN > SCANNER: its list and log (nothing until opened) */
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */

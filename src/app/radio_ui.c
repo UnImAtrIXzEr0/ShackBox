@@ -2638,7 +2638,7 @@ void radio_ui_update(void)
     else
         aid_poll();                     /* no scope to label: the detector told so */
     if (scope && demo) {
-        static const struct ui_spot spots[] = {
+        const struct ui_spot spots[] = {
             { 0, "DEMO", UI_AMBER, 0, 0 },
         };
         struct ui_spot sp = spots[0];

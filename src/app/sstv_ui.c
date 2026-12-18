@@ -150,7 +150,7 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb)
 
     ui_tile_style(k, cb ? UI_TILE_NORMAL : UI_TILE_OFF);
     if (cb) {
-        lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+        lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
         lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
     }
@@ -310,7 +310,7 @@ static const char *radio_problem(void)
 void sstv_ui_update(void)
 {
     static const uint16_t state_name[] = { STR_SSTV_WAITING, STR_SSTV_RECEIVING, STR_SSTV_DONE, STR_SSTV_LOST, STR_SSTV_SAVED_FILE };
-    static const uint32_t state_colour[] = { UI_DIM, UI_GREEN, UI_CYAN, UI_AMBER, UI_CYAN };
+    const uint32_t state_colour[] = { UI_DIM, UI_GREEN, UI_CYAN, UI_AMBER, UI_CYAN };
     const char *problem;
     char t[96];
     int x, st, rows;

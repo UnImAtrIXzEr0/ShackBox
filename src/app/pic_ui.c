@@ -14,7 +14,7 @@
 #define ROW_Y    82
 #define ROW_H    26
 #define LIST_W   (KEYS_X - 6)
-#define SEL_BG   0x0E6A80               /* the row picked, as RECORD's */
+#define SEL_BG   UI_SELECT               /* the row picked, as RECORD's */
 
 static struct {
     lv_obj_t *root, *state, *what, *note, *view_text, *cap_text;
@@ -159,7 +159,7 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb)
 
     ui_tile_style(k, cb ? UI_TILE_NORMAL : UI_TILE_OFF);
     if (cb) {
-        lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+        lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
         lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
     }

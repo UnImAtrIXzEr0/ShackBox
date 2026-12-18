@@ -319,7 +319,7 @@ void world_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     k = ui_box(root, LV_HOR_RES - 6 - UI_POPUP_RETURN_W + 30, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
                UI_POPUP_RETURN_W - 30, UI_POPUP_RETURN_H);
     ui_tile_style(k, UI_TILE_NORMAL);
-    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, on_return, LV_EVENT_CLICKED, 0);
     ui_return_icon(k);

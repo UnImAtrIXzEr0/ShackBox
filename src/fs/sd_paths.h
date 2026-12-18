@@ -101,6 +101,9 @@
 #define SDP_D_DMM       "DMM"           /* in LOGS: the meter's day logs */
 #define SDP_D_POTA      "POTA"          /* in LOGS: POTA/SOTA's ADIF logs, the self-spot queue, the spot lists */
 #define SDP_D_FOX       "FOX"           /* in LOGS: fox hunts' tracks */
+#define SDP_D_THEMES    "THEMES"        /* theme_card.c: colour themes, NAME.THM (docs/THEMES.md) */
+#define SDP_THEME_EXT   "THM"           /* ... their extension */
+#define SDP_THEME_TMP   "THEME.TMP"     /* ... one being saved, renamed NAME.THM once written */
 #define SDP_MOVE_TMP    "MOVING.TMP"    /* sd_move.c: a file on its way into CONFIG */
 #define SDP_MOVED_EXT   "OLD"           /* sd_move.c: \IC-705\MEMORY.CSV, once copied, is MEMORY.OLD */
 #define SDP_PACK        "PACK.TXT"      /* a pack's manifest (pack.h) */
@@ -119,6 +122,7 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX (or its LO
     SDP_DMM,                            /* \SHACKBOX\LOGS\DMM; \IC-705\DMM */
     SDP_POTA,                           /* \SHACKBOX\LOGS\POTA; \IC-705\POTA */
     SDP_FOX,                            /* \SHACKBOX\LOGS\FOX; \IC-705\FOX */
+    SDP_THEMES,                         /* old place: \IC-705 itself (none before) */
     SDP_KINDS
 };
 

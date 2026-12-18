@@ -67,17 +67,16 @@ static void draw_tile_light(lv_event_t *e)
 
 void ui_tile_style(lv_obj_t *o, enum ui_tile_look look)
 {
-    static const struct { uint32_t top, bottom, light, edge, pressed; } looks[] = {
-        [UI_TILE_NORMAL] = { 0x4A566C, 0x161C26, 0x7C8AA2, 0x020408, 0x5C6A84 },
-        [UI_TILE_CYAN]   = { 0x4CA8F0, 0x144C9C, 0xA8D8FF, 0x04183C, 0x70BCF8 },
-        [UI_TILE_AMBER]  = { 0xC88A28, 0x5C3C08, 0xFFD890, 0x2C1C04, 0xDCA040 },
-        [UI_TILE_OFF]    = { 0x262E3A, 0x12161E, 0x343C4A, 0x020408, 0x262E3A },
+    static const uint8_t first[] = {   /* each look's five roles (theme_set.h UIT_*) */
+        [UI_TILE_NORMAL] = UIR_TILE, [UI_TILE_CYAN] = UIR_TILE_ON,
+        [UI_TILE_AMBER] = UIR_TILE_ADJ, [UI_TILE_OFF] = UIR_TILE_OFF,
     };
+    const uint32_t *c = &ui_th[first[look]];
 
-    ui_panel_style(o, UI_TILE_RADIUS, looks[look].bottom, looks[look].top, looks[look].edge);
-    lv_obj_set_style_bg_color(o, ui_c(looks[look].pressed), LV_STATE_PRESSED);
-    lv_obj_set_style_bg_grad_color(o, ui_c(looks[look].bottom), LV_STATE_PRESSED);
+    ui_panel_style(o, UI_TILE_RADIUS, c[UIT_BOTTOM], c[UIT_TOP], c[UIT_EDGE]);
+    lv_obj_set_style_bg_color(o, ui_c(c[UIT_PRESSED]), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_grad_color(o, ui_c(c[UIT_BOTTOM]), LV_STATE_PRESSED);
     lv_obj_remove_event_cb(o, draw_tile_light);        /* restyled: the new colour */
     lv_obj_add_event_cb(o, draw_tile_light, LV_EVENT_DRAW_MAIN_END,
-                        (void *)(uintptr_t)looks[look].light);
+                        (void *)(uintptr_t)c[UIT_LIGHT]);
 }

@@ -395,7 +395,6 @@ enum str_id {
     STR_DISP_15MIN,
     STR_DISP_30MIN,
     STR_DISP_60MIN,
-    STR_DISP_DISPLAY_TYPE,
     STR_DISP_METER_PEAK_HOLD,
     STR_DISP_OPENING_MSG,
     STR_DISP_BACKLIGHT_AT_100,
@@ -407,6 +406,27 @@ enum str_id {
     STR_DISP_ON,
     STR_DISP_NOT_YET,
     STR_DISP_NOW_PWM_LIGHT_SENSOR,
+    STR_DISP_THEME,
+    STR_DISP_EDIT,
+    STR_DISP_THEME_CARD,
+    STR_DISP_THEME_READING,
+    STR_THEME_CLASSIC,
+    STR_THEME_NIGHT,
+    STR_THEME_CONTRAST,
+    STR_THEME_PHOSPHOR,
+    STR_THEME_BAD_LINES,
+    STR_THEME_MENDED,
+    STR_THEME_NOT_USED,
+    STR_THEME_ROLE,
+    STR_THEME_SAVE,
+    STR_THEME_SAVED,
+    STR_THEME_NOT_SAVED,
+    STR_THEME_LOW_CONTRAST,
+    STR_THEME_RATIOS,
+    STR_THEME_SAMPLE,
+    STR_THEME_DIM_SAMPLE,
+    STR_THEME_EDITING,
+    STR_THEME_DIAL_HELP,
     STR_OTHERS_OPEN705,
     STR_OTHERS_RADIO_FW,
     STR_OTHERS_REGION,
@@ -1841,7 +1861,6 @@ enum str_id {
 #define STR_DISP_15MIN_EN "15min"
 #define STR_DISP_30MIN_EN "30min"
 #define STR_DISP_60MIN_EN "60min"
-#define STR_DISP_DISPLAY_TYPE_EN "Display Type"
 #define STR_DISP_METER_PEAK_HOLD_EN "Meter Peak Hold"
 #define STR_DISP_OPENING_MSG_EN "Opening Msg."
 #define STR_DISP_BACKLIGHT_AT_100_EN "Backlight: at 100%"
@@ -1853,6 +1872,27 @@ enum str_id {
 #define STR_DISP_ON_EN "ON"
 #define STR_DISP_NOT_YET_EN "not yet"
 #define STR_DISP_NOW_PWM_LIGHT_SENSOR_EN "Now: %d%% (PWM %u), light sensor %u"
+#define STR_DISP_THEME_EN "Theme"
+#define STR_DISP_EDIT_EN "EDIT"
+#define STR_DISP_THEME_CARD_EN "%s (card)"
+#define STR_DISP_THEME_READING_EN "reading %s"
+#define STR_THEME_CLASSIC_EN "Classic"
+#define STR_THEME_NIGHT_EN "Night"
+#define STR_THEME_CONTRAST_EN "High contrast"
+#define STR_THEME_PHOSPHOR_EN "Phosphor"
+#define STR_THEME_BAD_LINES_EN "%d bad lines, first: line %d"
+#define STR_THEME_MENDED_EN "Low contrast: Classic text/TX"
+#define STR_THEME_NOT_USED_EN "%s: not used"
+#define STR_THEME_ROLE_EN "Role"
+#define STR_THEME_SAVE_EN "SAVE"
+#define STR_THEME_SAVED_EN "Saved %s"
+#define STR_THEME_NOT_SAVED_EN "Not saved"
+#define STR_THEME_LOW_CONTRAST_EN "Too little contrast: not saved"
+#define STR_THEME_RATIOS_EN "Text %d.%d:1  TX %d.%d:1"
+#define STR_THEME_SAMPLE_EN "Sample text"
+#define STR_THEME_DIM_SAMPLE_EN "Label"
+#define STR_THEME_EDITING_EN "Editing: %s"
+#define STR_THEME_DIAL_HELP_EN "MAIN: value, MULTI: role"
 #define STR_OTHERS_OPEN705_EN "Open705"
 #define STR_OTHERS_RADIO_FW_EN "Radio FW"
 #define STR_OTHERS_REGION_EN "Region"
@@ -3287,7 +3327,6 @@ static const char *const lang_key_names[STR_N] = {
     "DISP_15MIN",
     "DISP_30MIN",
     "DISP_60MIN",
-    "DISP_DISPLAY_TYPE",
     "DISP_METER_PEAK_HOLD",
     "DISP_OPENING_MSG",
     "DISP_BACKLIGHT_AT_100",
@@ -3299,6 +3338,27 @@ static const char *const lang_key_names[STR_N] = {
     "DISP_ON",
     "DISP_NOT_YET",
     "DISP_NOW_PWM_LIGHT_SENSOR",
+    "DISP_THEME",
+    "DISP_EDIT",
+    "DISP_THEME_CARD",
+    "DISP_THEME_READING",
+    "THEME_CLASSIC",
+    "THEME_NIGHT",
+    "THEME_CONTRAST",
+    "THEME_PHOSPHOR",
+    "THEME_BAD_LINES",
+    "THEME_MENDED",
+    "THEME_NOT_USED",
+    "THEME_ROLE",
+    "THEME_SAVE",
+    "THEME_SAVED",
+    "THEME_NOT_SAVED",
+    "THEME_LOW_CONTRAST",
+    "THEME_RATIOS",
+    "THEME_SAMPLE",
+    "THEME_DIM_SAMPLE",
+    "THEME_EDITING",
+    "THEME_DIAL_HELP",
     "OTHERS_OPEN705",
     "OTHERS_RADIO_FW",
     "OTHERS_REGION",
