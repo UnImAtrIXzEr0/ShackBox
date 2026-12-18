@@ -63,6 +63,7 @@
 #include "audio_ui.h"
 #include "rec.h"
 #include "replay.h"
+#include "vmem.h"
 #include "pic.h"
 #include "sstv_rx.h"
 #include "navtex_rx.h"
@@ -363,6 +364,7 @@ static void audio_sample(int16_t s)
     replay_sample(s);                   /* instant replay's store (SET > Function), while ON */
     acars_rx_sample(s);                 /* MENU > DIGITAL > ACARS (nothing until opened) */
     usb_audio_sample(s);                /* SET > Function > USB Audio, while ON (usb_audio.h) */
+    vmem_sample(s);                     /* MENU > DIGITAL > VOICE MEM, recording */
 }
 
 static void info(void)
@@ -556,6 +558,7 @@ static void dsp_task(void *arg)
              * after the last change (settings_poll) */
             settings_get(&s);
             replay_poll(s.replay_len);  /* instant replay: its store as set, its playback fed */
+            vmem_poll();                /* voice memories: recorded, played (while the page is open) */
             if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
                              s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||
@@ -633,6 +636,7 @@ static void card_poll(void)
     scanner_file_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* SCAN > SCANNER: its list and log (nothing until opened) */
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */
+    vmem_card_poll();                   /* MENU > DIGITAL > VOICE MEM: its files, when asked */
     dtmf_poll();
     sdcard_poll();                      /* SET > SD Card's jobs */
     rec_poll();                         /* MENU > RECORD: the recording to the card */
