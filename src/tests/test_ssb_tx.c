@@ -1,7 +1,7 @@
 /* ssb_tx: the SHARC's SSB transmitter on the host (src/dsp: tx.c;
  * txlim.c, the peak limiter; txsrc.c, the ARM's sound as a source;
- * filt.c), fed with tones; its complex baseband measured with a
- * windowed DFT.
+ * filt.c; cwkey.c, CW's keying, which tx.c calls), fed with tones;
+ * its complex baseband measured with a windowed DFT.
  *
  * The SHARC parts stay out: tx.c's only outside calls are armlink.c's
  * transmitter for the digital voice modes (link_tx_start, link_tx),
@@ -15,6 +15,7 @@
 #include "../dsp/filt.c"
 #include "../dsp/txlim.c"
 #include "../dsp/txsrc.c"
+#include "../dsp/cwkey.c"
 #include "../dsp/tx.c"
 
 /* the seams: the digital voice modes' transmitter (armlink.c) */
