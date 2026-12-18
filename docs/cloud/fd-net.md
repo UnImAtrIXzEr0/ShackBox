@@ -72,6 +72,25 @@ reordered; each node sends STATUS now and then):
 - `tally()` of 2000 entries: about 4 ms on the PC (it is about n^2 / 2
   comparisons; not measured on the ARM, expect several times longer).
 
+## Later changes (2026-12-18, local session)
+
+- The log can live in memory the caller lends: `sbx_fdnet_work_size()`
+  (42139 B on the ARM), `sbx_fdnet_work_init`, `sbx_fdnet_init_in`, the
+  `*_in` functions, `sbx_fdnet_work_done` (as contest and emergency). The
+  static log is now all-zero `.bss` built on first use (it was 42 128 B of
+  `.data`) and `sbx_fdnet_init` makes it in place (it built 42 kB on the
+  stack and overflowed a 16 kB one).
+- Restart: a node's next entry is no longer numbered 1 after a restart
+  (the others dropped those as repeats, so the logs never agreed again).
+  The number goes above the highest own entry seen in the others' STATUS
+  or ENTRY, or given by `sbx_fdnet_resume(last)` (keep
+  `sbx_fdnet_last_own()` on the card). Own entries logged before the older
+  ones come back count at once and reach the others once the gap fills.
+  Not handled: if no node holds the older entries (every radio restarted)
+  and the card gives only the number, entries above the gap stay on this
+  radio; restore the number only with its entries, or when the others hold
+  them. A forged STATUS can raise the number (no security, as below).
+
 ## What was NOT tested or done
 
 - No Wi-Fi, no radios, no real network; the firmware side (UDP socket,

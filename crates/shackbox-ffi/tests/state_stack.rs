@@ -78,3 +78,43 @@ fn making_the_caller_memory_states_fits_a_small_task_stack() {
         .expect("thread");
     assert_eq!(t.join().expect("the call ran out of stack"), vec![0; 6]);
 }
+
+/// The Field Day network log (about 42 kB) is made in place by
+/// `sbx_fdnet_init`, never built on the caller's stack first.
+#[test]
+fn starting_the_field_day_network_log_fits_a_small_task_stack() {
+    use shackbox_modes::fdnet_if::{sbx_fdnet_init, sbx_fdnet_status};
+    let t = std::thread::Builder::new()
+        .stack_size(16 * 1024)
+        .spawn(|| {
+            let mut m = [0u8; 96];
+            let r = sbx_fdnet_init(5);
+            // SAFETY: m is 96 bytes.
+            (r, unsafe { sbx_fdnet_status(m.as_mut_ptr(), 96) }, m[4])
+        })
+        .expect("thread");
+    assert_eq!(t.join().expect("the call ran out of stack"), (0, 8, 5));
+}
+
+/// The Field Day network log in memory the caller lends (about 42 kB) is
+/// made in place, and remade in place for another node.
+#[test]
+fn making_the_field_day_network_log_in_caller_memory_fits_a_small_task_stack() {
+    use shackbox_modes::fdnet_if::{sbx_fdnet_init_in, sbx_fdnet_status_in, sbx_fdnet_work_init, sbx_fdnet_work_size};
+    let t = std::thread::Builder::new()
+        .stack_size(16 * 1024)
+        .spawn(|| {
+            let size = sbx_fdnet_work_size();
+            let mut mem = vec![0u8; size as usize];
+            let w = mem.as_mut_ptr().cast();
+            let mut m = [0u8; 96];
+            // SAFETY: w is size bytes, m is 96.
+            unsafe {
+                let a = sbx_fdnet_work_init(w, size);
+                let b = sbx_fdnet_init_in(w, 9);
+                (a, b, sbx_fdnet_status_in(w, m.as_mut_ptr(), 96), m[4])
+            }
+        })
+        .expect("thread");
+    assert_eq!(t.join().expect("the call ran out of stack"), (0, 0, 8, 9));
+}

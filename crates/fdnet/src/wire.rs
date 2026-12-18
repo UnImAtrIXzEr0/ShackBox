@@ -230,6 +230,11 @@ pub fn handle<const N: usize>(log: &mut Log<N>, b: &[u8], send: &mut dyn FnMut(&
                 return;
             }
             for &(node, theirs) in nodes.iter().take(n) {
+                if node == me {
+                    // This node's own entries the others hold (after a
+                    // restart): number new ones above them.
+                    log.resume(theirs);
+                }
                 let ours = log.have(node);
                 if theirs > ours && node != 0 {
                     let count = (theirs - ours).min(REQ_MAX as u32) as u8;
