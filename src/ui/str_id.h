@@ -90,6 +90,7 @@ enum str_id {
     STR_MENU_SCOUT_STOPPED,
     STR_MENU_FOX,
     STR_MENU_ACARS,
+    STR_MENU_VMEM,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -256,6 +257,8 @@ enum str_id {
     STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP,
     STR_NAV_DIGI_ACARS,
     STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES,
+    STR_NAV_DIGI_VMEM,
+    STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -1447,6 +1450,18 @@ enum str_id {
     STR_ACARS_RECEIVING,
     STR_ACARS_CARD_ERROR,
     STR_ACARS_INFO,
+    STR_VMEM_REC,
+    STR_VMEM_PLAY,
+    STR_VMEM_STOP,
+    STR_VMEM_DELETE,
+    STR_VMEM_SEND,
+    STR_VMEM_EMPTY,
+    STR_VMEM_DELETE_AGAIN,
+    STR_VMEM_SEND_LOCKED,
+    STR_VMEM_RECORDING,
+    STR_VMEM_PLAYING,
+    STR_VMEM_CARD_BUSY,
+    STR_VMEM_IDLE,
     STR_N
 };
 
@@ -1536,6 +1551,7 @@ enum str_id {
 #define STR_MENU_SCOUT_STOPPED_EN "Scout stopped:\nthis page has the receiver"
 #define STR_MENU_FOX_EN "FOX"
 #define STR_MENU_ACARS_EN "ACARS"
+#define STR_MENU_VMEM_EN "VOICE MEM"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -1702,6 +1718,8 @@ enum str_id {
 #define STR_NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP_EN "fox hunt: strength map; RX only"
 #define STR_NAV_DIGI_ACARS_EN "ACARS"
 #define STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES_EN "airband aircraft messages; RX only"
+#define STR_NAV_DIGI_VMEM_EN "VOICE MEM"
+#define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive audio clips on the card"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -2893,6 +2911,18 @@ enum str_id {
 #define STR_ACARS_RECEIVING_EN "  receiving..."
 #define STR_ACARS_CARD_ERROR_EN "  card error"
 #define STR_ACARS_INFO_EN "%lu.%03lu MHz AM   %d kept   %u saved%s"
+#define STR_VMEM_REC_EN "REC"
+#define STR_VMEM_PLAY_EN "PLAY"
+#define STR_VMEM_STOP_EN "STOP"
+#define STR_VMEM_DELETE_EN "DELETE"
+#define STR_VMEM_SEND_EN "SEND"
+#define STR_VMEM_EMPTY_EN "(empty)"
+#define STR_VMEM_DELETE_AGAIN_EN "Touch DELETE again to delete it"
+#define STR_VMEM_SEND_LOCKED_EN "SEND is locked: the transmit audio from the radio's own sound is not enabled yet"
+#define STR_VMEM_RECORDING_EN "Recording %d: %s (%d s at most)"
+#define STR_VMEM_PLAYING_EN "Playing %d: %s of %s"
+#define STR_VMEM_CARD_BUSY_EN "The card..."
+#define STR_VMEM_IDLE_EN "Pick a memory: REC records what you hear"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -2982,6 +3012,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_SCOUT_STOPPED",
     "MENU_FOX",
     "MENU_ACARS",
+    "MENU_VMEM",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -3148,6 +3179,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_FOX_FOX_HUNT_STRENGTH_MAP",
     "NAV_DIGI_ACARS",
     "NAV_DIGI_ACARS_AIRBAND_MESSAGES",
+    "NAV_DIGI_VMEM",
+    "NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -4339,6 +4372,18 @@ static const char *const lang_key_names[STR_N] = {
     "ACARS_RECEIVING",
     "ACARS_CARD_ERROR",
     "ACARS_INFO",
+    "VMEM_REC",
+    "VMEM_PLAY",
+    "VMEM_STOP",
+    "VMEM_DELETE",
+    "VMEM_SEND",
+    "VMEM_EMPTY",
+    "VMEM_DELETE_AGAIN",
+    "VMEM_SEND_LOCKED",
+    "VMEM_RECORDING",
+    "VMEM_PLAYING",
+    "VMEM_CARD_BUSY",
+    "VMEM_IDLE",
 };
 #endif
 
