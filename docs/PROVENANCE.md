@@ -520,3 +520,27 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   555-0199. No real page or pager is recorded here.
 - **No GPL code:** no POCSAG decoder's source (multimon-ng and the like
   are GPL) was read.
+## AIS (`src/app/ais_*.c`, `src/tests/test_ais_*.c`, `sim/scripts/ais.txt`)
+
+- **The format:** ITU-R Recommendation M.1371-1, *Technical
+  characteristics for a universal shipborne automatic identification
+  system* (ITU, freely available; read from itu.int for the bit order):
+  section 3.3.7's bit order (bytes from the top of a message's table, each
+  output least significant bit first), the training sequence, HDLC flags,
+  bit stuffing and FCS (ISO/IEC 3309), NRZI, GMSK of BT 0.4 at 9600 bit/s,
+  the channels 161.975 and 162.025 MHz, and the fields of messages 1, 3, 5,
+  18 and 24 (units: 1/10000 minute, 1/10 knot, 1/10 degree; 1023, 3600,
+  511 not available; the navigational status words). Used by the host
+  test's own burst maker (`test_ais_rx.c`) and the ship table; the
+  firmware decodes with shackbox-modes' `crates/ais`.
+- **A minute of latitude is 1852 m** (the nautical mile, by definition);
+  the cosine by its Taylor series (`ais_msg.c`), checked against 0, 45, 60
+  and 90 degrees.
+- **Fixtures:** every MMSI, name, call and position is made up: MMSIs
+  with the country digits 100 and 101, which no country has (no real
+  ship); names SAMPLE CARGO, SIM YACHT, MADE UP FISHER, N0CALL TEST
+  VESSEL, SAMPLE YACHT; calls N0CALL and K1ABC; positions on open sea
+  (around 50 N, 4 W, and off-shore points in the tests). No real ship or
+  recording is here.
+- **No GPL code:** no AIS decoder's source (AIS-catcher, gnuais, rtl-ais
+  and the like) was read.

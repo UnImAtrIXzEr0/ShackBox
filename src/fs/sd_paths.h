@@ -87,6 +87,9 @@
 #define POCSAG_DIR      "POCSAG"        /* pocsag_rx.c: pages heard, private (SDP_POCSAG) */
 #define POCSAG_FILE     "POCSAG.TXT"    /* pocsag_rx.c: appended; POCSAG1.TXT the older part */
 #define POCSAG_FILE_OLD "POCSAG1.TXT"
+#define AIS_DIR         "AIS"           /* ais_rx.c: ship messages heard as NMEA (SDP_AIS) */
+#define AIS_FILE        "AIS.TXT"       /* ais_rx.c: appended; AIS1.TXT the older part */
+#define AIS_FILE_OLD    "AIS1.TXT"
 
 /* ---- \SHACKBOX: what is seen, swapped or kept, one folder a kind
  * (sd_paths.c). The folders are made at start (sdp_start); a kind is read
@@ -107,6 +110,7 @@
 #define SDP_D_BBS       "BBS"
 #define SDP_D_ACARS     "ACARS"
 #define SDP_D_POCSAG    "POCSAG"
+#define SDP_D_AIS       "AIS"
 #define SDP_D_CONFIG    "CONFIG"        /* the files you edit on a PC (enum sdp_file) */
 #define SDP_D_LOGS      "LOGS"          /* the logs: SCANLOG.CSV, and the folders below */
 #define SDP_D_DMM       "DMM"           /* in LOGS: the meter's day logs */
@@ -129,6 +133,7 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX (or its LO
     SDP_BBS,                            /* \IC-705\BBS */
     SDP_ACARS,                          /* \IC-705\ACARS */
     SDP_POCSAG,                         /* \IC-705\POCSAG */
+    SDP_AIS,                            /* \IC-705\AIS */
     SDP_CONFIG,                         /* \IC-705 itself: the files of enum sdp_file */
     SDP_LOGS,                           /* \IC-705 itself */
     SDP_DMM,                            /* \SHACKBOX\LOGS\DMM; \IC-705\DMM */

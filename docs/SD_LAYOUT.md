@@ -27,6 +27,7 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
     BBS\                    the BBS's mail, MSG00001.TXT ..
     ACARS\                  ACARS messages heard: ACARS.TXT, ACARS1.TXT the older part
     POCSAG\                 POCSAG paging heard: POCSAG.TXT, POCSAG1.TXT the older part
+    AIS\                    AIS ship messages heard: AIS.TXT, AIS1.TXT the older part
     CONFIG\                 the files you edit on a PC: MEMORY.CSV, MPAD.CSV, DTMF.CSV,
                             CALLLOG.BIN, CHIRP.CSV, HOME.CSV, RPT.CSV, DMM.TXT,
                             SCANNER.CSV, LAYOUT.JSN (moved from \IC-705 once)
@@ -73,6 +74,7 @@ Writes keep the time-outs they had.
 | BBS mail | `\SHACKBOX\BBS` | `\IC-705\BBS` | both read | new folder; a message is rewritten where it is |
 | ACARS messages | `\SHACKBOX\ACARS` | `\IC-705\ACARS` | (only written) | new folder: appended to ACARS.TXT; past 256 KB it becomes ACARS1.TXT (docs/ACARS.md) |
 | POCSAG paging | `\SHACKBOX\POCSAG` | `\IC-705\POCSAG` | (only written) | new folder: appended to POCSAG.TXT; past 256 KB it becomes POCSAG1.TXT (docs/POCSAG.md) |
+| AIS ship messages | `\SHACKBOX\AIS` | `\IC-705\AIS` | (only written) | new folder: appended to AIS.TXT; past 256 KB it becomes AIS1.TXT (docs/AIS.md) |
 | the meter's logs | `\SHACKBOX\LOGS\DMM` | `\IC-705\DMM` | (only written) | new folder; a day's file already in the old one (the day of the update) gets a new one in the new folder |
 | POTA/SOTA logs | `\SHACKBOX\LOGS\POTA` | `\IC-705\POTA` | new, then old (the day's logs, the spot lists) | new folder; a file already in the old one (today's log, `SPOTQ.TXT`) is added to where it is, so a day is never split |
 | fox tracks | `\SHACKBOX\LOGS\FOX` | `\IC-705\FOX` | (only written) | new folder; numbers go on from the highest in either |

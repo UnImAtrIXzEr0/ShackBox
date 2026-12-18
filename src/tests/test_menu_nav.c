@@ -124,9 +124,12 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_EMG), 19);         /* and EMERGENCY's */
     CHECK_EQ(menu_nav_back(P_EMG), P_DIGI);
     CHECK(digi_row(P_POCSAG) > digi_row(P_ACARS));     /* after ACARS */
-    CHECK_EQ(menu_nav_back_row(P_POCSAG), 20);      /* and POCSAG's, the last */
+    CHECK_EQ(menu_nav_back_row(P_POCSAG), 20);      /* and POCSAG's */
     CHECK_EQ(menu_nav_back(P_POCSAG), P_DIGI);
-    CHECK_EQ(MENU_DIGI_N, 21);
+    CHECK(digi_row(P_AIS) > digi_row(P_ACARS));     /* AIS after ACARS */
+    CHECK_EQ(menu_nav_back_row(P_AIS), 21);         /* and AIS's, the last */
+    CHECK_EQ(menu_nav_back(P_AIS), P_DIGI);
+    CHECK_EQ(MENU_DIGI_N, 22);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
     CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
     CHECK_EQ(menu_nav_back_row(P_MEM), -1);         /* to MENU: tiles, no row */
@@ -169,6 +172,9 @@ static void names(void)
     CHECK(digi_row(P_POCSAG) >= 0);
     CHECK_STR(tr_id(menu_digi_modes[digi_row(P_POCSAG) < 0 ? 0 : digi_row(P_POCSAG)].name), "POCSAG");
     CHECK_STR(menu_nav_name(P_POCSAG), "POCSAG");
+    CHECK(digi_row(P_AIS) >= 0);
+    CHECK_STR(tr_id(menu_digi_modes[digi_row(P_AIS) < 0 ? 0 : digi_row(P_AIS)].name), "AIS");
+    CHECK_STR(menu_nav_name(P_AIS), "AIS");
 }
 
 /* SET > Function > TX Band Plan: narrowing to Japan's plan from the

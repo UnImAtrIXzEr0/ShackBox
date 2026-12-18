@@ -3,12 +3,12 @@
  * run as on the radio (sim_rtos.c) and call these, so the pages show
  * what they would: FT8 / FT4 decodes each slot, WSPR spots and MarsChat
  * messages, APRS stations around the GPS's position, CW, RTTY and NAVTEX
- * text, ACARS messages and POCSAG pages (made up), and the mode detector the answer a script sets (sim_detect: the
+ * text, ACARS messages, POCSAG pages and AIS ships (made up), and the mode detector the answer a script sets (sim_detect: the
  * script's "detect" line; it does not look at the audio). Hellschreiber,
  * SSTV and transmitting give nothing.
  *
  * To change what is heard: the tables below (FT8_HEARD, WSPR_HEARD,
- * APRS_HEARD, CW_TEXT, RTTY_TEXT, NAVTEX_HEARD, ACARS_HEARD, POCSAG_HEARD). The receive audio (sim_audio_sample)
+ * APRS_HEARD, CW_TEXT, RTTY_TEXT, NAVTEX_HEARD, ACARS_HEARD, POCSAG_HEARD, AIS_HEARD). The receive audio (sim_audio_sample)
  * is noise with the FT8 stations' tones in it, for the waterfalls. */
 #include <math.h>
 #include <string.h>
@@ -18,6 +18,7 @@
 #include "gps.h"
 #include "radio.h"
 #include "shackbox_acars.h"
+#include "shackbox_ais.h"
 #include "shackbox_aprs.h"
 #include "shackbox_pocsag.h"
 #include "shackbox_audio.h"
@@ -1185,4 +1186,89 @@ void sbx_pocsag_counts(struct sbx_pocsag_counts *out)
     out->codewords = pg_batches * 16;
     out->messages = (uint32_t)pg_i;
     out->bad_codewords = pg_i > 3 ? 1 : 0;
+}
+
+/* ------------------------------------------------------------ AIS */
+
+/* made-up ships (MMSIs with country digits no country has, 100 and 101;
+ * names and calls made up), placed by offsets in metres east and north of
+ * the GPS's position, a few seconds apart: class A position reports and
+ * their voyage data, a class B yacht, one with no position yet */
+static const struct {
+    uint32_t mmsi;
+    int type, part, status, east, north, sog, cog, ship_type;
+    const char *name, *call;
+} AIS_HEARD[] = {
+    { 100000001, 1, 0, 0, 3200, 4100, 123, 2345, 0, "", "" },
+    { 100000001, 5, 0, 0, 0, 0, 0, 0, 70, "SAMPLE CARGO", "N0CALL" },
+    { 101000002, 18, 0, 15, -2100, -1500, 55, 900, 0, "", "" },
+    { 101000002, 24, 0, 15, 0, 0, 0, 0, 0, "SIM YACHT", "" },
+    { 100000003, 1, 0, 5, -900, 2600, 0, 3600, 0, "", "" },
+    { 100000004, 3, 0, 7, 5200, -3300, 41, 1800, 0, "", "" },
+    { 100000004, 5, 0, 0, 0, 0, 0, 0, 30, "MADE UP FISHER", "K1ABC" },
+    { 100000005, 5, 0, 0, 0, 0, 0, 0, 60, "NO POSITION YET", "" },
+};
+#define AIS_N ((int)(sizeof AIS_HEARD / sizeof AIS_HEARD[0]))
+
+static uint32_t ais_next, ais_frames;
+static int ais_i, ais_on;
+
+int sbx_ais_init(int rate_hz)
+{
+    if (rate_hz < 24000)
+        return -1;
+    ais_i = 0;
+    ais_on = 1;
+    ais_next = sim_ms + 1500;
+    return 0;
+}
+
+void sbx_ais_reset(void)
+{
+}
+
+void sbx_ais_push(const int16_t *x, int n)
+{
+}
+
+int sbx_ais_waiting(void)
+{
+    return ais_on && ais_i < AIS_N && (int32_t)(sim_ms - ais_next) >= 0;
+}
+
+int sbx_ais_read(struct sbx_ais_msg *m, char *nmea, int cap, int channel, int seq)
+{
+    int32_t lat0 = (int32_t)((int64_t)gps.lat_e6 * 6 / 10), lon0 = (int32_t)((int64_t)gps.lon_e6 * 6 / 10);
+
+    if (!sbx_ais_waiting())
+        return 0;
+    memset(m, 0, sizeof *m);
+    m->type = AIS_HEARD[ais_i].type;
+    m->mmsi = AIS_HEARD[ais_i].mmsi;
+    m->part = AIS_HEARD[ais_i].part;
+    m->status = AIS_HEARD[ais_i].status;
+    m->sog = AIS_HEARD[ais_i].sog;
+    m->cog = AIS_HEARD[ais_i].cog;
+    m->heading = 511;
+    m->ship_type = AIS_HEARD[ais_i].ship_type;
+    if (m->type == 1 || m->type == 3 || m->type == 18) {
+        m->has_pos = 1;                 /* metres to 1/10000 minute: 1852 m a minute (east: at about 50 degrees) */
+        m->lat = lat0 + AIS_HEARD[ais_i].north * 10000 / 1852;
+        m->lon = lon0 + AIS_HEARD[ais_i].east * 10000 / 1190;
+    }
+    snprintf(m->name, sizeof m->name, "%s", AIS_HEARD[ais_i].name);
+    snprintf(m->callsign, sizeof m->callsign, "%s", AIS_HEARD[ais_i].call);
+    if (nmea && cap > 0)                /* not a real sentence: the simulator's mark */
+        snprintf(nmea, (size_t)cap, "!AIVDM,1,1,%d,%c,SIMULATOR-%09lu,0*00\r\n", seq, channel == 'B' ? 'B' : 'A',
+                 (unsigned long)m->mmsi);
+    ais_frames++;
+    ais_i++;
+    ais_next = sim_ms + 1500;
+    return 1;
+}
+
+void sbx_ais_counts(struct sbx_ais_counts *out)
+{
+    memset(out, 0, sizeof *out);
+    out->frames = ais_frames;
 }

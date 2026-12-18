@@ -37,6 +37,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_CONTEST, STR_NAV_DIGI_CONTEST_FIELD_DAY_LOG, P_CONTEST },
     { STR_NAV_DIGI_EMERGENCY, STR_NAV_DIGI_EMERGENCY_GO_KIT, P_EMG },
     { STR_NAV_DIGI_POCSAG, STR_NAV_DIGI_POCSAG_PAGER_MESSAGES, P_POCSAG },
+    { STR_NAV_DIGI_AIS, STR_NAV_DIGI_AIS_SHIPS, P_AIS },
 };
 
 /* SET's groups and what each opens */
@@ -145,7 +146,7 @@ const char *menu_nav_name(enum page p)
         [P_SSTV] = "SSTV", [P_HOME] = "HOME", [P_WSPR] = "WSPR", [P_MYST] = "DV MY STATION",
         [P_WORLD] = "CLOCK", [P_DMM] = "DMM", [P_PSK] = "PSK", [P_NAVTEX] = "NAVTEX", [P_SAT] = "SAT", [P_POTA] = "POTA", [P_SCOUT] = "SCOUT",
         [P_FOX] = "FOX", [P_ACARS] = "ACARS", [P_CONTEST] = "CONTEST", [P_EMG] = "EMERGENCY",
-        [P_POCSAG] = "POCSAG",
+        [P_POCSAG] = "POCSAG", [P_AIS] = "AIS",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

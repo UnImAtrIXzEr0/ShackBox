@@ -75,6 +75,7 @@
 #include "acars_rx.h"
 #include "emg_card.h"
 #include "pocsag_rx.h"
+#include "ais_rx.h"
 #include "gps.h"
 #include "modes.h"
 #include "voc_cmd.h"
@@ -223,6 +224,7 @@ static void card_poll(void)
     acars_rx_poll();
     emg_card_poll();
     pocsag_rx_poll();
+    ais_rx_poll();
     home_card_poll();
     dmm_poll();
     world_file_poll();
