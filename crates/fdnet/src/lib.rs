@@ -21,6 +21,13 @@
 //! contacts, by time, then node, then number, counts; the others are
 //! dupes), every node shows the same dupes and the same score.
 //!
+//! A node that restarts must not number its entries from 1 again (the
+//! others hold those numbers and would drop the new ones as repeats). Its
+//! next number goes above the highest of its own seen in a STATUS or ENTRY
+//! from the others, or given by the caller (`Log::resume`, from the card;
+//! `Log::last_own` is the number to keep there). Own entries logged before
+//! the older ones come back are held ahead of the gap and count at once.
+//!
 //! The rules are ARRL Field Day's: a station once per band per mode
 //! (phone, CW, digital); phone 1 point, CW and digital 2 (the power
 //! multiplier and bonuses: `contest::fieldday`). Messages carry a CRC;
@@ -166,6 +173,10 @@ pub struct Log<const N: usize> {
     /// Nodes known and how many of each one's entries are held.
     nodes: [(u8, u32); MAX_NODES],
     n_nodes: usize,
+    /// The highest number of this node's own entries known to be in use
+    /// (held here, seen on the network, or given by `resume`): the next own
+    /// entry is numbered above it.
+    own_used: u32,
     /// Entries that could not be kept because the log was full.
     pub refused: u32,
 }
@@ -186,7 +197,16 @@ pub struct Tally {
 impl<const N: usize> Log<N> {
     /// The log of node `me` (1..255).
     pub const fn new(me: u8) -> Self {
-        Log { me, entries: [None; N], dead: [false; N], n: 0, nodes: [(0, 0); MAX_NODES], n_nodes: 0, refused: 0 }
+        Log {
+            me,
+            entries: [None; N],
+            dead: [false; N],
+            n: 0,
+            nodes: [(0, 0); MAX_NODES],
+            n_nodes: 0,
+            own_used: 0,
+            refused: 0,
+        }
     }
 
     /// Make the same log as `new` in `slot`, in place: `new` builds the log
@@ -210,6 +230,7 @@ impl<const N: usize> Log<N> {
             addr_of_mut!((*p).n).write(0);
             addr_of_mut!((*p).nodes).write([(0, 0); MAX_NODES]);
             addr_of_mut!((*p).n_nodes).write(0);
+            addr_of_mut!((*p).own_used).write(0);
             addr_of_mut!((*p).refused).write(0);
             slot.assume_init_mut()
         }
@@ -257,9 +278,25 @@ impl<const N: usize> Log<N> {
         Ok(i)
     }
 
-    /// Take an entry if it is the next one of its node. True if it was new
-    /// and kept.
-    pub fn take(&mut self, e: Entry) -> Result<bool, Error> {
+    /// The next own entry is numbered above `last` (and above every own
+    /// entry held or seen): after a restart, give the highest number of
+    /// this node's own entries used before (from the card, say), so a new
+    /// contact does not take a number the others already hold. Never
+    /// lowers the number. Own entries of the network are also seen by
+    /// themselves: a STATUS or ENTRY showing more of this node's entries
+    /// than held raises it the same way.
+    pub fn resume(&mut self, last: u32) {
+        self.own_used = self.own_used.max(last);
+    }
+
+    /// The highest number of this node's own entries in use (held, seen on
+    /// the network or given to `resume`); 0 if none. Keep it (on the card)
+    /// to give to `resume` after a restart.
+    pub fn last_own(&self) -> u32 {
+        self.own_used.max(self.have(self.me))
+    }
+
+    fn check(e: &Entry) -> Result<(), Error> {
         if e.node == 0 || e.seq == 0 {
             return Err(Error::Invalid);
         }
@@ -268,11 +305,41 @@ impl<const N: usize> Log<N> {
                 return Err(Error::Invalid);
             }
         }
+        Ok(())
+    }
+
+    /// Take an entry if it is the next one of its node. True if it was new
+    /// and kept.
+    pub fn take(&mut self, e: Entry) -> Result<bool, Error> {
+        Self::check(&e)?;
         let i = self.slot(e.node)?;
         let have = self.nodes.get(i).map_or(0, |n| n.1);
-        if e.seq != have + 1 {
+        if e.seq != have.saturating_add(1) {
+            if e.node == self.me {
+                // One of this node's own numbers in use on the network.
+                self.resume(e.seq);
+            }
             return Ok(false);
         }
+        self.keep(e)?;
+        // This node's own entries logged after a restart may be held
+        // already, ahead of the older ones coming back from the network:
+        // count past them.
+        let mut held = e.seq;
+        if e.node == self.me {
+            while let Some(next) = held.checked_add(1).filter(|&k| self.index_of(e.node, k).is_some()) {
+                held = next;
+            }
+        }
+        if let Some(s) = self.nodes.get_mut(i) {
+            s.1 = held;
+        }
+        Ok(true)
+    }
+
+    /// Store an entry (its order already checked) and mark what it strikes
+    /// out or what struck it out.
+    fn keep(&mut self, e: Entry) -> Result<(), Error> {
         let Some(dst) = self.entries.get_mut(self.n) else {
             self.refused = self.refused.saturating_add(1);
             return Err(Error::Full);
@@ -295,15 +362,23 @@ impl<const N: usize> Log<N> {
             *d = dead_now;
         }
         self.n += 1;
-        if let Some(s) = self.nodes.get_mut(i) {
-            s.1 = e.seq;
-        }
-        Ok(true)
+        Ok(())
     }
 
     fn add_own(&mut self, what: What) -> Result<Entry, Error> {
-        let e = Entry { node: self.me, seq: self.have(self.me) + 1, what };
-        self.take(e)?;
+        let have = self.have(self.me);
+        let seq = self.last_own().checked_add(1).ok_or(Error::Invalid)?;
+        let e = Entry { node: self.me, seq, what };
+        if seq == have.saturating_add(1) {
+            self.take(e)?;
+        } else {
+            // Numbers below are in use but not held yet (they come back
+            // from the network): keep this one now, held ahead of them.
+            Self::check(&e)?;
+            self.slot(self.me)?;
+            self.keep(e)?;
+            self.resume(seq);
+        }
         Ok(e)
     }
 
