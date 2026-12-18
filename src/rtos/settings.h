@@ -237,8 +237,23 @@ struct settings {
      * OFF, the default. Every file before it is 386 bytes or shorter, so
      * the byte is not there and reads 0: OFF; so does a reset */
     uint8_t usb_audio;
-    /* byte 387: padding, named so files saved from now hold 0 there */
-    uint8_t pad387[1];
+    /* bytes 387..395: padding, named so files saved from now hold 0 there
+     * (kept for SET > Display > Theme, on its own branch) */
+    uint8_t pad387[9];
+    /* SET > Function > GPS Logger (app/track_log.h, docs/TRACK.md): 1 ON,
+     * the GPS track kept on the card; anything else OFF, the default.
+     * Every file before it is 388 bytes or shorter, so the byte is not
+     * there and reads 0: OFF; so does a reset */
+    uint8_t track_on;
+    /* SET > Function > GPS Log Interval: 0 Auto (a point when the radio
+     * moved or turned, a heartbeat while parked), 1..5 every 1, 5, 10, 30
+     * or 60 s (TRACK_INTERVALS); anything else Auto */
+    uint8_t track_iv;
+    /* SET > Function > GPS Log Format: 1 CSV; anything else GPX, the
+     * default */
+    uint8_t track_fmt;
+    /* byte 399: padding, named so files saved from now hold 0 there */
+    uint8_t pad399;
 };
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte
