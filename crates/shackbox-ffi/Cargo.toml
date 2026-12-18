@@ -55,4 +55,5 @@ sideband = { path = "../sideband" }
 repeaters = { path = "../repeaters" }
 track = { path = "../track" }
 civ = { path = "../civ" }
+dpmr = { path = "../dpmr" }
 libm = "0.2"
