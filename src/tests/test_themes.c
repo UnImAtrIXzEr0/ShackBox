@@ -71,6 +71,16 @@ static void classic_is_before(void)
     }
     CHECK_EQ(ui_themes[UI_THEME_CLASSIC].wf, UI_WF_BLUE);
     CHECK_EQ(ui_th_wf, UI_WF_BLUE);
+    /* the tiles' shape before themes had one: theme.h's radius 7, raised
+     * tiles, the lists' rows ruled off; every built-in theme keeps it */
+    for (int t = 0; t < UI_THEMES_BUILT_IN; t++) {
+        CHECK_EQ(ui_themes[t].radius, 7);
+        CHECK_EQ(ui_themes[t].shape, UI_SHAPE_RAISED);
+        CHECK_EQ(ui_themes[t].list, UI_LIST_LINES);
+    }
+    CHECK_EQ(ui_th_radius, 7);
+    CHECK_EQ(ui_th_shape, UI_SHAPE_RAISED);
+    CHECK_EQ(ui_th_list, UI_LIST_LINES);
     CHECK_EQ(n, 6);
     for (int i = 0; i < 6; i++) {
         CHECK_EQ(s[i].at, old[i].at);
@@ -216,6 +226,60 @@ static void good_files(void)
     }
 }
 
+/* the tile style: good values used; a bad value is a bad line and leaves
+ * Classic's (the rest of the file still used); old firmware's way of
+ * skipping them (an unknown name) is checked by the "sparkle" lines */
+static void tile_style(void)
+{
+    CHECK_EQ(parse("text=#FFFFFF\nTile_Radius = 12 # rounder\ntile_shape=FLAT\nlist_style=tiles\n"), 0);
+    CHECK_EQ(res.set, 4);
+    CHECK_EQ(res.bad + res.unknown, 0);
+    CHECK_EQ(th.radius, 12);
+    CHECK_EQ(th.shape, UI_SHAPE_FLAT);
+    CHECK_EQ(th.list, UI_LIST_TILES);
+    CHECK_EQ(parse("tile_radius=0\ntile_shape=raised\nlist_style=lines\n"), 0);
+    CHECK_EQ(th.radius, 0);                       /* square corners are a choice */
+    CHECK_EQ(parse("tile_radius=16\n"), 0);
+    CHECK_EQ(th.radius, UI_TILE_RADIUS_MAX);
+
+    /* bad values: each line bad, each style Classic's, the colour used */
+    CHECK_EQ(parse("tile_radius=17\ntile_radius=-1\ntile_radius=99\ntile_radius=007\ntile_radius=1x\n"
+                   "tile_radius=\ntile_shape=round\ntile_shape=#123456\nlist_style=grid\n"
+                   "list_style=tiles junk\naccent=#00FF80\n"), 0);
+    CHECK_EQ(res.bad, 10);
+    CHECK_EQ(res.first_bad, 1);
+    CHECK_EQ(res.set, 1);
+    CHECK_EQ(th.c[UIR_CYAN], 0x00FF80);
+    CHECK_EQ(th.radius, ui_themes[UI_THEME_CLASSIC].radius);
+    CHECK_EQ(th.shape, ui_themes[UI_THEME_CLASSIC].shape);
+    CHECK_EQ(th.list, ui_themes[UI_THEME_CLASSIC].list);
+    /* nothing but bad style lines: not a theme, Classic whole */
+    CHECK_EQ(parse("tile_radius=40\nlist_style=grid\n"), -1);
+    CHECK(!memcmp(&th, &ui_themes[UI_THEME_CLASSIC], sizeof th));
+    /* a later bad value leaves the earlier good one */
+    CHECK_EQ(parse("tile_radius=10\ntile_radius=50\n"), 0);
+    CHECK_EQ(th.radius, 10);
+    CHECK_EQ(res.bad, 1);
+
+    /* out of range in a theme (not from a file): Classic's, nothing "fixed" */
+    {
+        struct ui_theme t = ui_themes[UI_THEME_PHOSPHOR];
+
+        t.radius = 200;
+        t.shape = 7;
+        t.list = 9;
+        CHECK_EQ(ui_theme_check(&t), 0);
+        CHECK_EQ(t.radius, 7);
+        CHECK_EQ(t.shape, UI_SHAPE_RAISED);
+        CHECK_EQ(t.list, UI_LIST_LINES);
+        CHECK(!memcmp(&t, &ui_themes[UI_THEME_PHOSPHOR], sizeof t));
+    }
+    CHECK_STR(ui_shape_name(UI_SHAPE_FLAT), "flat");
+    CHECK_STR(ui_shape_name(99), "raised");
+    CHECK_STR(ui_list_name(UI_LIST_TILES), "tiles");
+    CHECK_STR(ui_list_name(-1), "lines");
+}
+
 static void not_themes(void)
 {
     static char big[UI_THM_MAX + 2];
@@ -301,12 +365,38 @@ static void round_trip(void)
         CHECK(len > 0 && len < UI_THM_MAX);
         CHECK_EQ((int)strlen(out), len);
         CHECK_EQ(ui_thm_parse(out, len, &th, &res), 0);
-        CHECK_EQ(res.set, UI_ROLES + 1);
+        CHECK_EQ(res.set, UI_ROLES + 1 + 3);    /* every role, the waterfall, the tile style's three */
         CHECK_EQ(res.bad + res.unknown + res.fixed, 0);
         CHECK(!memcmp(&th, &ui_themes[n], sizeof th));
         /* too small: -1, the output still a string */
         CHECK_EQ(ui_thm_write(&ui_themes[n], ui_theme_key(n), out, len), -1);
         CHECK_EQ((int)strlen(out) < len, 1);
+    }
+    /* a tile style other than Classic's, written and read back */
+    {
+        static const char want12[] = "\r\ntile_radius=12\r\ntile_shape=flat\r\nlist_style=tiles\r\n",
+                          want3[] = "\r\ntile_radius=3\r\n";
+        struct ui_theme t = ui_themes[UI_THEME_NIGHT];
+        int len;
+
+        t.radius = 12;
+        t.shape = UI_SHAPE_FLAT;
+        t.list = UI_LIST_TILES;
+        len = ui_thm_write(&t, "x", out, sizeof out);
+        CHECK(len > (int)sizeof want12 && !memcmp(out + len - (sizeof want12 - 1), want12, sizeof want12 - 1));
+        CHECK_EQ(ui_thm_parse(out, len, &th, &res), 0);
+        CHECK(!memcmp(&th, &t, sizeof th));
+        t.radius = 3;
+        len = ui_thm_write(&t, "x", out, sizeof out);
+        {
+            int found = 0;
+
+            for (int i = 0; i + (int)sizeof want3 - 1 <= len; i++)
+                found |= !memcmp(out + i, want3, sizeof want3 - 1);
+            CHECK(found);
+        }
+        CHECK_EQ(ui_thm_parse(out, len, &th, &res), 0);
+        CHECK_EQ(th.radius, 3);
     }
     CHECK_EQ(ui_thm_write(&ui_themes[0], 0, out, 0), -1);
 }
@@ -362,6 +452,7 @@ static void fuzz(void)
             ok++;
             CHECK(passes(&th));
             CHECK(th.wf < UI_WF_N);
+            CHECK(th.radius <= UI_TILE_RADIUS_MAX && th.shape < UI_SHAPE_N && th.list < UI_LIST_N);
             CHECK(res.bad >= 0 && res.first_bad >= 0 && res.first_bad <= n);
         } else {
             refused++;
@@ -377,13 +468,36 @@ static void use(void)
 {
     struct ui_theme t = ui_themes[UI_THEME_NIGHT];
 
+    struct ui_theme got;
+
     t.wf = 200;                         /* out of range: blue */
+    t.radius = 99;                      /* ... Classic's style */
+    t.shape = 5;
+    t.list = 5;
     ui_theme_use(&t);
     CHECK_EQ(ui_th[UIR_FG], ui_themes[UI_THEME_NIGHT].c[UIR_FG]);
     CHECK_EQ(ui_th_wf, UI_WF_BLUE);
+    CHECK_EQ(ui_th_radius, 7);
+    CHECK_EQ(ui_th_shape, UI_SHAPE_RAISED);
+    CHECK_EQ(ui_th_list, UI_LIST_LINES);
+    t = ui_themes[UI_THEME_CONTRAST];
+    t.radius = 0;
+    t.shape = UI_SHAPE_FLAT;
+    t.list = UI_LIST_TILES;
+    ui_theme_use(&t);
+    CHECK_EQ(ui_th_radius, 0);
+    CHECK_EQ(ui_th_shape, UI_SHAPE_FLAT);
+    CHECK_EQ(ui_th_list, UI_LIST_TILES);
+    ui_theme_get(&got);                 /* the theme in use, whole */
+    CHECK(!memcmp(&got, &t, sizeof got));
     ui_theme_use(&ui_themes[UI_THEME_CLASSIC]);
     for (int i = 0; i < UI_ROLES; i++)
         CHECK_EQ(ui_th[i], before[i]);
+    CHECK_EQ(ui_th_radius, 7);
+    CHECK_EQ(ui_th_shape, UI_SHAPE_RAISED);
+    CHECK_EQ(ui_th_list, UI_LIST_LINES);
+    ui_theme_get(&got);
+    CHECK(!memcmp(&got, &ui_themes[UI_THEME_CLASSIC], sizeof got));
 }
 
 int main(void)
@@ -392,6 +506,7 @@ int main(void)
     built_in_contrast();
     integer_contrast();
     good_files();
+    tile_style();
     not_themes();
     contrast_mended();
     names();

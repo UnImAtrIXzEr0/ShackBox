@@ -1616,12 +1616,23 @@ static void build_list(enum page p)
     pg.n = p == P_QUICK ? (pg.dv ? Q_N : quick_ssb() ? SSBRX_ROWS : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
            : p == P_DIGI ? MENU_DIGI_N : p == P_DVM ? DVMODE_N + 1 : p == P_MYST ? MY_N : MENU_SET_N;
     for (int r = 0; r < ROWS; r++) {
-        lv_obj_t *b = ui_box(pg.root, 0, BAR_H + r * rh, w, rh);
+        lv_obj_t *b;
 
-        lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
-        lv_obj_set_style_border_width(b, 1, 0);
-        lv_obj_set_style_border_color(b, ui_c(UI_EDGE), 0);
-        lv_obj_set_style_bg_color(b, ui_c(UI_SELECT), 0);
+        if (ui_th_list == UI_LIST_TILES) {      /* the theme's list_style: each row a tile, a gap between */
+            b = ui_box(pg.root, 4, BAR_H + r * rh + 2, w - 8, rh - 4);
+            lv_obj_set_style_radius(b, UI_TILE_RADIUS, 0);
+            lv_obj_set_style_border_width(b, 1, 0);
+            lv_obj_set_style_border_color(b, ui_c(UI_EDGE), 0);
+            lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+            lv_obj_set_style_bg_color(b, ui_c(UI_KEY), 0);
+            lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+        } else {                                /* Classic: rows ruled off */
+            b = ui_box(pg.root, 0, BAR_H + r * rh, w, rh);
+            lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
+            lv_obj_set_style_border_width(b, 1, 0);
+            lv_obj_set_style_border_color(b, ui_c(UI_EDGE), 0);
+            lv_obj_set_style_bg_color(b, ui_c(UI_SELECT), 0);
+        }
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
         pg.row[r] = b;
@@ -1738,7 +1749,15 @@ static void list_update(void)
         lv_label_set_text(pg.row_value[r], value);
         editing = pg.at == P_TIME && pg.edit && i == T_OFFSET;
         lv_obj_set_style_text_color(pg.row_value[r], ui_c(grey ? UI_FAINT : editing ? UI_AMBER : UI_CYAN), 0);
-        lv_obj_set_style_bg_opa(pg.row[r], i == pg.sel && i < pg.n ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        if (ui_th_list == UI_LIST_TILES) {      /* a tile a row: the picked one in the select colour */
+            lv_obj_set_style_bg_color(pg.row[r], ui_c(i == pg.sel && i < pg.n ? UI_SELECT : UI_KEY), 0);
+            if (i < pg.n || *name)              /* rows past the list's end: no empty tiles */
+                lv_obj_remove_flag(pg.row[r], LV_OBJ_FLAG_HIDDEN);
+            else
+                lv_obj_add_flag(pg.row[r], LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_set_style_bg_opa(pg.row[r], i == pg.sel && i < pg.n ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        }
     }
     if (pages < 1)
         pages = 1;

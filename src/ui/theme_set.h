@@ -41,9 +41,19 @@ enum { UIT_TOP, UIT_BOTTOM, UIT_LIGHT, UIT_EDGE, UIT_PRESSED };   /* a tile look
 
 enum ui_wf { UI_WF_BLUE, UI_WF_AMBER, UI_WF_GREEN, UI_WF_GREY, UI_WF_N };   /* waterfall palettes */
 
+/* the tiles' shape (docs/THEMES.md "Tile style"): not colours, so not in
+ * c[]; each with Classic's value as the default */
+#define UI_TILE_RADIUS_CLASSIC 7        /* tile_radius: the tiles' corners, px */
+#define UI_TILE_RADIUS_MAX     16       /* ... at most (a bigger value is a bad line) */
+enum ui_shape { UI_SHAPE_RAISED, UI_SHAPE_FLAT, UI_SHAPE_N };  /* tile_shape: lit from above, or one colour */
+enum ui_list { UI_LIST_LINES, UI_LIST_TILES, UI_LIST_N };      /* list_style: the menu lists' rows */
+
 struct ui_theme {
     uint32_t c[UI_ROLES];               /* 0xRRGGBB a role */
     uint8_t wf;                         /* enum ui_wf */
+    uint8_t radius;                     /* 0..UI_TILE_RADIUS_MAX */
+    uint8_t shape;                      /* enum ui_shape */
+    uint8_t list;                       /* enum ui_list */
 };
 
 /* the built-in themes, SET > Display > Theme's first choices (settings
@@ -58,12 +68,17 @@ const char *ui_theme_key(int n);        /* "classic", "night" .. (the log; Engli
  * waterfall; Classic until ui_theme_use() */
 extern uint32_t ui_th[UI_ROLES];
 extern uint8_t ui_th_wf;
+extern uint8_t ui_th_radius, ui_th_shape, ui_th_list;  /* its tile style, always in range */
 void ui_theme_use(const struct ui_theme *t);
+/* the theme in use, whole (the editor starts from it) */
+void ui_theme_get(struct ui_theme *t);
 
 /* a role's name in a .THM file ("text", "tx", "tile_on_top"); 0 past the end */
 const char *ui_role_name(int role);
 int ui_role_find(const char *name, int len);    /* -1 if none */
 const char *ui_wf_name(int wf);         /* "blue" .. */
+const char *ui_shape_name(int shape);   /* "raised", "flat" */
+const char *ui_list_name(int list);     /* "lines", "tiles" */
 
 /* a waterfall palette's stops: level 0..255 -> 0xRRGGBB, @n of them */
 struct ui_wf_stop { uint8_t at; uint32_t c; };
@@ -81,12 +96,15 @@ int ui_contrast(uint32_t a, uint32_t b);    /* x100, >= 100 */
 #define UI_FIX_TX   2                   /* transmit's red: Classic's */
 /* @t made safe: the text readable, transmit unmistakable (the minimums
  * above) on each background role, else those roles Classic's (which
- * always pass); 0 if nothing changed, else UI_FIX_* */
+ * always pass); 0 if nothing changed, else UI_FIX_*. A waterfall or tile
+ * style out of range is put back to Classic's without a UI_FIX_* */
 int ui_theme_check(struct ui_theme *t);
 
-/* ---- a .THM file: text, one "role=#RRGGBB" a line ("waterfall=amber"
- * too), '#' lines comments, blank lines skipped, CRLF or LF, a UTF-8 BOM
- * skipped, spaces round names and values dropped, names in any case.
+/* ---- a .THM file: text, one "role=#RRGGBB" a line ("waterfall=amber",
+ * "tile_radius=12", "tile_shape=flat", "list_style=tiles" too; a value out
+ * of range is a bad line and Classic's stays), '#' lines comments,
+ * blank lines skipped, CRLF or LF, a UTF-8 BOM skipped, spaces round
+ * names and values dropped, names in any case.
  * Roles not named keep Classic's; unknown names are skipped (a later
  * version may add roles); anything else is a bad line, counted and its
  * first line number kept. Never reads past @len; allocates nothing. */

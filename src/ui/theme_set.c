@@ -4,6 +4,8 @@
 /* ------------------------------------------------------------ the themes */
 
 #define TILES(t0, t1, t2, t3, t4)  t0, t1, t2, t3, t4
+/* the tile style every built-in theme has: Classic's shapes */
+#define CLASSIC_STYLE  UI_TILE_RADIUS_CLASSIC, UI_SHAPE_RAISED, UI_LIST_LINES
 
 /* Classic: the radio's look before themes, colour for colour (theme.h's
  * values, the tiles' table in theme.c, the pages' picked-row blue
@@ -19,7 +21,7 @@ const struct ui_theme ui_themes[UI_THEMES_BUILT_IN] = {
         TILES(0x262E3A, 0x12161E, 0x343C4A, 0x020408, 0x262E3A),
         0x3C78DC, 0x283240,
         0x000000, 0x4A5058, 0x404040, 0xCDCDDE, 0xF4F4FF, 0xFF7028,
-    }, UI_WF_BLUE },
+    }, UI_WF_BLUE, CLASSIC_STYLE },
     /* Night: dim reds and ambers on black for eyes used to the dark; no
      * blue or white light. Transmit stays the one pure, bright red. */
     [UI_THEME_NIGHT] = { {
@@ -32,7 +34,7 @@ const struct ui_theme ui_themes[UI_THEMES_BUILT_IN] = {
         TILES(0x1C0A08, 0x0C0404, 0x2A100C, 0x000000, 0x1C0A08),
         0xB04018, 0x240A06,
         0x000000, 0x3A1610, 0x2A0C06, 0xA04820, 0xE07030, 0xFFA040,
-    }, UI_WF_AMBER },
+    }, UI_WF_AMBER, CLASSIC_STYLE },
     /* High contrast: white, yellow and pure colours on black, hard white
      * edges, for sunlight */
     [UI_THEME_CONTRAST] = { {
@@ -45,7 +47,7 @@ const struct ui_theme ui_themes[UI_THEMES_BUILT_IN] = {
         TILES(0x181818, 0x080808, 0x303030, 0x606060, 0x181818),
         0x00C0FF, 0x303030,
         0x000000, 0xC0C0C0, 0x606060, 0xFFFFFF, 0xFFFFFF, 0xFFFF00,
-    }, UI_WF_GREY },
+    }, UI_WF_GREY, CLASSIC_STYLE },
     /* Phosphor: greens on black, as an old terminal */
     [UI_THEME_PHOSPHOR] = { {
         0x000400, 0x041008, 0x061208, 0x0C1E10, 0x081A0C, 0x102814, 0x1E5028, 0x123018,
@@ -57,7 +59,7 @@ const struct ui_theme ui_themes[UI_THEMES_BUILT_IN] = {
         TILES(0x142A18, 0x081208, 0x1C3A20, 0x000400, 0x142A18),
         0x40D060, 0x103018,
         0x000000, 0x2A5A34, 0x183A20, 0x70E080, 0xC0FFC0, 0xE0FF60,
-    }, UI_WF_GREEN },
+    }, UI_WF_GREEN, CLASSIC_STYLE },
 };
 
 static const char *const theme_keys[UI_THEMES_BUILT_IN] = { "classic", "night", "contrast", "phosphor" };
@@ -79,12 +81,23 @@ uint32_t ui_th[UI_ROLES] = {
     0x000000, 0x4A5058, 0x404040, 0xCDCDDE, 0xF4F4FF, 0xFF7028,
 };
 uint8_t ui_th_wf = UI_WF_BLUE;
+uint8_t ui_th_radius = UI_TILE_RADIUS_CLASSIC, ui_th_shape = UI_SHAPE_RAISED, ui_th_list = UI_LIST_LINES;
 
 void ui_theme_use(const struct ui_theme *t)
 {
     for (int i = 0; i < UI_ROLES; i++)
         ui_th[i] = t->c[i] & 0xFFFFFF;
     ui_th_wf = t->wf < UI_WF_N ? t->wf : UI_WF_BLUE;
+    ui_th_radius = t->radius <= UI_TILE_RADIUS_MAX ? t->radius : UI_TILE_RADIUS_CLASSIC;
+    ui_th_shape = t->shape < UI_SHAPE_N ? t->shape : UI_SHAPE_RAISED;
+    ui_th_list = t->list < UI_LIST_N ? t->list : UI_LIST_LINES;
+}
+
+void ui_theme_get(struct ui_theme *t)
+{
+    *t = (struct ui_theme){ .wf = ui_th_wf, .radius = ui_th_radius, .shape = ui_th_shape, .list = ui_th_list };
+    for (int i = 0; i < UI_ROLES; i++)
+        t->c[i] = ui_th[i];
 }
 
 /* ------------------------------------------------------------ names */
@@ -102,6 +115,18 @@ static const char *const role_names[UI_ROLES] = {
 };
 
 static const char *const wf_names[UI_WF_N] = { "blue", "amber", "green", "grey" };
+static const char *const shape_names[UI_SHAPE_N] = { "raised", "flat" };
+static const char *const list_names[UI_LIST_N] = { "lines", "tiles" };
+
+const char *ui_shape_name(int shape)
+{
+    return shape_names[shape >= 0 && shape < UI_SHAPE_N ? shape : UI_SHAPE_RAISED];
+}
+
+const char *ui_list_name(int list)
+{
+    return list_names[list >= 0 && list < UI_LIST_N ? list : UI_LIST_LINES];
+}
 
 const char *ui_role_name(int role)
 {
@@ -137,12 +162,18 @@ int ui_role_find(const char *name, int len)
     return -1;
 }
 
-static int wf_find(const char *name, int len)
+/* @name among @names' @n: its number, -1 if none */
+static int word_find(const char *name, int len, const char *const *names, int n)
 {
-    for (int i = 0; i < UI_WF_N; i++)
-        if (same(name, len, wf_names[i]))
+    for (int i = 0; i < n; i++)
+        if (same(name, len, names[i]))
             return i;
     return -1;
+}
+
+static int wf_find(const char *name, int len)
+{
+    return word_find(name, len, wf_names, UI_WF_N);
 }
 
 /* ------------------------------------------------------------ the waterfall */
@@ -264,6 +295,12 @@ int ui_theme_check(struct ui_theme *t)
 
     if (t->wf >= UI_WF_N)
         t->wf = UI_WF_BLUE;
+    if (t->radius > UI_TILE_RADIUS_MAX)
+        t->radius = UI_TILE_RADIUS_CLASSIC;
+    if (t->shape >= UI_SHAPE_N)
+        t->shape = UI_SHAPE_RAISED;
+    if (t->list >= UI_LIST_N)
+        t->list = UI_LIST_LINES;
     if (!text_ok(t)) {
         classic(t, backgrounds, sizeof backgrounds);
         fixed |= UI_FIX_TEXT;
@@ -336,6 +373,34 @@ static int one_line(const char *s, int n, struct ui_theme *t)
         if (w < 0)
             return -1;
         t->wf = (uint8_t)w;
+        return 1;
+    }
+    if (same(s + a, b - a, "tile_radius")) {    /* 0..UI_TILE_RADIUS_MAX, decimal */
+        int r = 0;
+
+        if (v1 - v0 > 2)
+            return -1;
+        for (int i = v0; i < v1; i++) {
+            if (s[i] < '0' || s[i] > '9')
+                return -1;
+            r = r * 10 + (s[i] - '0');
+        }
+        if (r > UI_TILE_RADIUS_MAX)
+            return -1;
+        t->radius = (uint8_t)r;
+        return 1;
+    }
+    if (same(s + a, b - a, "tile_shape") || same(s + a, b - a, "list_style")) {
+        int shape = same(s + a, b - a, "tile_shape"),
+            w = shape ? word_find(s + v0, v1 - v0, shape_names, UI_SHAPE_N)
+                      : word_find(s + v0, v1 - v0, list_names, UI_LIST_N);
+
+        if (w < 0)
+            return -1;
+        if (shape)
+            t->shape = (uint8_t)w;
+        else
+            t->list = (uint8_t)w;
         return 1;
     }
     if (v1 - v0 != 7 || s[v0] != '#')
@@ -435,6 +500,21 @@ int ui_thm_write(const struct ui_theme *t, const char *title, char *out, int siz
     if (!put(out, size, &at, "waterfall=") || !put(out, size, &at, ui_wf_name(t->wf)) ||
         !put(out, size, &at, "\r\n"))
         return -1;
+    {
+        int r = t->radius <= UI_TILE_RADIUS_MAX ? t->radius : UI_TILE_RADIUS_CLASSIC;
+        char v[3];
+        int k = 0;
+
+        if (r >= 10)
+            v[k++] = (char)('0' + r / 10);
+        v[k++] = (char)('0' + r % 10);
+        v[k] = 0;
+        if (!put(out, size, &at, "tile_radius=") || !put(out, size, &at, v) ||
+            !put(out, size, &at, "\r\ntile_shape=") || !put(out, size, &at, ui_shape_name(t->shape)) ||
+            !put(out, size, &at, "\r\nlist_style=") || !put(out, size, &at, ui_list_name(t->list)) ||
+            !put(out, size, &at, "\r\n"))
+            return -1;
+    }
     out[at] = 0;
     return at;
 }

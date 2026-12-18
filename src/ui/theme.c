@@ -58,7 +58,7 @@ static void draw_tile_light(lv_event_t *e)
     lv_area_increase(&a, -1, -1);
     lv_draw_rect_dsc_init(&d);
     d.bg_opa = LV_OPA_TRANSP;
-    d.radius = lv_obj_get_style_radius(o, 0) - 1;
+    d.radius = lv_obj_get_style_radius(o, 0) > 0 ? lv_obj_get_style_radius(o, 0) - 1 : 0;   /* tile_radius 0: square */
     d.border_width = 1;
     d.border_side = LV_BORDER_SIDE_TOP;
     d.border_color = ui_c((uint32_t)(uintptr_t)lv_event_get_user_data(e));
@@ -72,11 +72,14 @@ void ui_tile_style(lv_obj_t *o, enum ui_tile_look look)
         [UI_TILE_AMBER] = UIR_TILE_ADJ, [UI_TILE_OFF] = UIR_TILE_OFF,
     };
     const uint32_t *c = &ui_th[first[look]];
+    int flat = ui_th_shape == UI_SHAPE_FLAT;
+    uint32_t bottom = flat ? c[UIT_TOP] : c[UIT_BOTTOM];
 
-    ui_panel_style(o, UI_TILE_RADIUS, c[UIT_BOTTOM], c[UIT_TOP], c[UIT_EDGE]);
+    ui_panel_style(o, UI_TILE_RADIUS, bottom, c[UIT_TOP], c[UIT_EDGE]);
     lv_obj_set_style_bg_color(o, ui_c(c[UIT_PRESSED]), LV_STATE_PRESSED);
-    lv_obj_set_style_bg_grad_color(o, ui_c(c[UIT_BOTTOM]), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_grad_color(o, ui_c(flat ? c[UIT_PRESSED] : c[UIT_BOTTOM]), LV_STATE_PRESSED);
     lv_obj_remove_event_cb(o, draw_tile_light);        /* restyled: the new colour */
-    lv_obj_add_event_cb(o, draw_tile_light, LV_EVENT_DRAW_MAIN_END,
-                        (void *)(uintptr_t)c[UIT_LIGHT]);
+    if (!flat)
+        lv_obj_add_event_cb(o, draw_tile_light, LV_EVENT_DRAW_MAIN_END,
+                            (void *)(uintptr_t)c[UIT_LIGHT]);
 }

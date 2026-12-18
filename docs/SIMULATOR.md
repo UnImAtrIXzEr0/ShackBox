@@ -75,6 +75,11 @@ channel down, the role stepped on, SAVE) and back to Classic.
 screen, the made-up nets of `sim/card/IC-705/EMNETS.CSV`, a net tuned, a
 check-in logged, the radio given back 7.074 USB; then the Emergency Key set
 to CALL x5 and five quick CALL presses (docs/EMERGENCY_MODE.md).
+`sim/scripts/tiles.txt` shoots the main screen, MENU > DIGITAL and the
+DV pages (the main screen in DV, CS, HOTSPOT) in Classic, then picks the
+card's `TILES.THM` (docs/THEMES.md "Tiles") and shoots them again, then
+goes back to Classic. `python3 tools/test_sim_theme_style.py` checks the
+tile style: Classic unchanged, bad style lines draw as Classic.
 
 `sim/scripts/scout.txt` runs MENU > DIGITAL > SCOUT for five minutes of
 the radio's time and shoots the page, the CLOCK map with the scan's
