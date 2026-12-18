@@ -50,6 +50,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "awards"
+version = "0.1.0"
+dependencies = [
+ "logbook",
+]
+
+[[package]]
 name = "ax25link"
 version = "0.1.0"
 dependencies = [
