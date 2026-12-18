@@ -292,6 +292,7 @@ dependencies = [
  "tz",
  "vara",
  "voicemem",
+ "webptt",
  "wefax",
  "wspr",
 ]
@@ -338,6 +339,10 @@ dependencies = [
 
 [[package]]
 name = "voicemem"
+version = "0.1.0"
+
+[[package]]
+name = "webptt"
 version = "0.1.0"
 
 [[package]]

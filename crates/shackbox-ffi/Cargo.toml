@@ -33,6 +33,7 @@ fdnet = { path = "../fdnet" }
 kmem = { path = "../kmem" }
 pocsag = { path = "../pocsag" }
 tz = { path = "../tz" }
+webptt = { path = "../webptt" }
 olivia = { path = "../olivia" }
 navtex = { path = "../navtex" }
 acars = { path = "../acars" }
