@@ -239,6 +239,14 @@ struct settings {
     uint8_t usb_audio;
     /* byte 387: padding, named so files saved from now hold 0 there */
     uint8_t pad387[1];
+    /* SET > Function > Web PTT (app/web_ptt.h, docs/WEB_PTT.md): exactly
+     * WEB_PTT_ON (1) lets the web page's PTT ask for transmit (still behind
+     * Transmit, the console password and the gate); anything else OFF, the
+     * default. Every file before it is 388 bytes or shorter, so the byte
+     * is not there and reads 0: OFF; so does a reset */
+    uint8_t web_ptt;
+    /* bytes 389..391: padding, named so files saved from now hold 0 there */
+    uint8_t pad389[3];
 };
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte

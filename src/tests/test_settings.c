@@ -384,7 +384,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, civ_addr), 385);
     CHECK_EQ((int)offsetof(struct settings, usb_audio), 386);
     CHECK_EQ((int)offsetof(struct settings, pad387), 387);
-    CHECK_EQ((int)sizeof(struct settings), 388);
+    CHECK_EQ((int)offsetof(struct settings, web_ptt), 388);
+    CHECK_EQ((int)offsetof(struct settings, pad389), 389);
+    CHECK_EQ((int)sizeof(struct settings), 392);
     {
         uint8_t old[280];
         struct settings s;
@@ -1104,6 +1106,42 @@ static void test_usb_audio(void)
     CHECK_EQ(s.civ_usb | s.civ_addr | s.replay_len | s.tx_enable | s.tx_max_pct, 0);
 }
 
+/* SET > Function > Web PTT (byte 388, after the 388 of every file before
+ * it): an older file, even one full of 0xFF, reads it 0: OFF; a reset too;
+ * saved and read back; nothing round it moved */
+static void test_web_ptt(void)
+{
+    static const int sizes[] = { 0, 116, 344, 386, 388 };
+    struct settings s;
+    uint8_t old[388];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 740 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.web_ptt | s.pad389[0] | s.pad389[1] | s.pad389[2], 0);
+        if (sizes[i] == 388)
+            CHECK_EQ(s.pad387[0], 0xFF);    /* the file's own, read */
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.web_ptt, 0);
+    s.web_ptt = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.web_ptt, 1);
+    CHECK_EQ(s.pad389[0] | s.pad389[1] | s.pad389[2], 0);
+    CHECK_EQ(s.usb_audio | s.civ_usb | s.tx_enable | s.tx_max_pct, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -1129,5 +1167,7 @@ int main(void)
     make_card();
     test_civ_usb();
     test_usb_audio();
+    make_card();
+    test_web_ptt();
     return check_done("test_settings");
 }
