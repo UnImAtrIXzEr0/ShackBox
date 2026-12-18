@@ -790,9 +790,11 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   cut below ~300 Hz, lift the 1.5-3 kHz presence range; "Ragchew": fuller
   lows), plus a user preset, in the TX EQ settings. Bruce (2026-12-18): the
   punchy preset is named "K9EID" after Bob Heil's call sign (not "Heil",
-  the company trademark). Before release, Bruce asks Bob Heil whether he is
-  happy with it (a courtesy: it should not look like an endorsement); if
-  not, rename it "Presence". Tune the presets to sit with VA3BPF's new
+  the company trademark). Bob Heil became a Silent Key on 2024-02-28,
+  so it is a memorial: the site and docs say "In memory of Bob Heil,
+  K9EID", and the button stays "K9EID" (not his full name, which is also
+  the company's name). Before release Bruce sends a courtesy note to Heil
+  Sound; if they object, rename it "Presence". Tune the presets to sit with VA3BPF's new
   filter work (Open705 #33 eSSB, #39 width/PBT/shape, #47 ALC/COMP); a short credit to
   Bob Heil's work in the docs is fine. Curves are our own, not copied from
   any product. Transmit audio only takes effect inside the existing transmit
