@@ -215,6 +215,7 @@ extern int radio_tx_level;              /* byte 2 of the FM "58" word (stock 0x6
  * [VM, 2026-12-12: 30 % 4D, 50 % 80, 76 % C2]. The headset's microphone
  * too: stock has no gain of its own for it. */
 extern volatile int radio_mic_gain;
+extern volatile int radio_comp;         /* SSB's COMP, 0 off ..10 (MULTI; radio.c mic_word) */
 /* the PA's bias, DAC 2 ch 0, 1: -1 the radio's calibration (radio.c),
  * 0..FF this instead */
 extern int radio_tx_fidv, radio_tx_didv;
