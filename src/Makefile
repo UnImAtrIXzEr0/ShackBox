@@ -54,7 +54,7 @@ LDLIBS := -Wl,--gc-sections -lgcc
 LIB     := lib/lib.c lib/draw.c lib/log.c lib/log_card.c lib/mmu.c lib/json.c lib/mmu_off.S
 DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/power.c drivers/sublink.c \
            drivers/keys.c drivers/dials.c drivers/adc.c drivers/touch.c \
-           drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c \
+           drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/fpga_link.c \
            drivers/scope_rx.c drivers/call_rx.c drivers/bt.c drivers/gps.c \
            drivers/play_tx.c drivers/passband.c drivers/filpreset.c drivers/codec_info.c drivers/tx_guard.c \
            drivers/fpga_test.c drivers/wdt.c
@@ -169,7 +169,7 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS := lib log log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv scanner acars_msg acars_rx lang_font civ usb_desc
+TESTS := lib log log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect tx_guard tx_guard_jp tx_enable radio_region wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice fpga_link dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv scanner acars_msg acars_rx lang_font civ usb_desc
 # a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
 export TEST_SRC_psk_dec := app/psk_dec.c vocoder/vmath.c tests/host/psk_gen.c
 export TEST_SRC_dig_rx := app/psk_dec.c vocoder/vmath.c
@@ -235,6 +235,8 @@ test:
 	[ $$s -le 1 ] || echo "test_tx_paths: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_sd_paths.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_sd_paths: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_fpga_link.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_fpga_link: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_lang.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_lang.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_lang_font.py; s=$$?; \

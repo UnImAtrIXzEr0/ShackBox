@@ -26,6 +26,7 @@
 #include "passband.h"
 #include "play_tx.h"
 #include "radio.h"
+#include "fpga_link.h"
 #include "rf.h"
 #include "scope_rx.h"
 #include "sublink.h"
@@ -38,12 +39,6 @@ static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
 static void scope_window(uint32_t hz);  /* below, with the scope */
 
-#define SCOPE_TOP_HZ 32256000u          /* what the ADC sees: 0 .. 64.512 MHz / 2 */
-#define SCOPE_MIX_HZ 25000000u          /* from here up the front end mixes down */
-
-/* Our FPGA on trial is running (fpga/rtl/rx_scope.sv): remote/dsp_cmd.c
- * sets it before radio_restart(), which then tells the SHARC (1A word) */
-int radio_fpga_ours;
 static int scope_force;                 /* the next window goes out anyway */
 
 
@@ -316,7 +311,7 @@ void radio_init(void)
     pins_input(5, 1u << 5);
     dsp_words();
     if (radio_fpga_ours)
-        cmd(0x1A000001u);               /* the SHARC: our FPGA's formats */
+        cmd(fpga_link_formats());       /* the SHARC: our FPGA's formats */
     rf_pins();
     rf_init();
     stock_outputs();
@@ -895,7 +890,7 @@ static uint32_t func_word(int mode)
         dd |= 0x20;
     if (radio.notch && radio_func_ok(RADIO_FUNC_NOTCH, mode))
         dd |= 0x10;
-    return 0x00400006 | dd << 8;
+    return fpga_link_word00(0, 0x00400006 | dd << 8);
 }
 
 /* SET > Tone Control/TBW's SSB RX HPF / LPF, Hz (0 OFF; passband.h) */
@@ -1163,7 +1158,7 @@ int radio_restart(uint32_t hz, int mode)
 {
     dsp_words();
     if (radio_fpga_ours)
-        cmd(0x1A000001u);               /* the SHARC: our FPGA's formats */
+        cmd(fpga_link_formats());       /* the SHARC: our FPGA's formats */
     scope_force = 1;
     radio.rx = 0;                       /* radio_set: every mode word again */
     radio.smeter = -1;
@@ -1445,69 +1440,31 @@ uint32_t radio_scope_centre(uint32_t hz)
         c = hz / span * span + span / 2;
     /* Our FPGA's scope sees what the ADC sees, 0 .. 32.256 MHz: a window
      * reaching past either end is pushed back in whole, the station off its
-     * centre (CENTER too; the screen marks it, ui/scope.c). From 25 MHz up
-     * the front end mixes the band down, and the ADC sees a station at
-     * 25 170 192 Hz + its part below 1 MHz (adc_hz): the window is pushed
-     * in there, in the ADC's terms. How wide the front end's IF lets
-     * through there is to be seen on the screen. */
-    if (radio_fpga_ours && span) {
-        int64_t d = hz < SCOPE_MIX_HZ ? 0 : (int64_t)(25170192u + hz % 1000000u) - hz;
-        int64_t a = (int64_t)c + d, half = span / 2;
-
-        if (span >= SCOPE_TOP_HZ)
-            a = SCOPE_TOP_HZ / 2;
-        else if (a < half)
-            a = half;
-        else if (a > (int64_t)SCOPE_TOP_HZ - half)
-            a = (int64_t)SCOPE_TOP_HZ - half;
-        c = (uint32_t)(a - d);
-    }
+     * centre (CENTER too; the screen marks it, ui/scope.c). */
+    if (radio_fpga_ours && span)
+        c = fpga_link_scope_clamp(c, hz, span);
     return c;
 }
 
-/* Our FPGA's scope (fpga/rtl/scope_set.sv; the SHARC takes 18 and 19 too,
- * src/dsp/scope.c), our own words:
- *   16/17 hhhhhh  the window's centre as the ADC sees it, Hz, 25 bits
- *   18 ss RRRR    the decimation R: samples at 64.512 MHz / R, R chosen so
- *                 the span is at most 1 / 1.25 of that; ss the bits the
- *                 CIC drops, the top bit of R^4 less 6 (fpga/model/scope.py)
- *   19 nnnnnn     the span, 100 Hz
- * The ADC sees a station below 25 MHz where it is; from 25 MHz up at
- * 25 170 192 Hz + its part below 1 MHz (the sub-CPU's FP word, DSP.md),
- * which the window follows. */
-static uint32_t adc_hz(uint32_t hz, uint32_t tuned)
-{
-    if (tuned < SCOPE_MIX_HZ)
-        return hz;
-    return 25170192u + tuned % 1000000u + (hz - tuned);
-}
-
+/* Open705's FPGA's scope: its own words (drivers/fpga_link.h) */
 static void scope_ours_rate(int khz)
 {
-    uint32_t span = (uint32_t)khz * 1000;
-    uint32_t r = (uint32_t)(64512000ull * 4 / 5 / span), n = 0;
-    uint64_t r4;
+    uint32_t w[2];
 
-    if (r < 1)
-        r = 1;
-    if (r > 16384)
-        r = 16384;
-    r4 = (uint64_t)r * r * r * r;
-    while ((1ull << n) < r4)
-        n++;                            /* the top bit of R^4 */
-    cmd(0x18000000u | (uint32_t)(n > 6 ? n - 6 : 0) << 16 | r);
-    cmd(0x19000000u | (span / 100 & 0xFFFFFF));
+    fpga_link_scope_rate(khz, w);
+    cmd(w[0]);
+    cmd(w[1]);
 }
 
 static void scope_ours_centre(uint32_t centre, uint32_t tuned, int force)
 {
     static uint32_t sent = 0xFFFFFFFFu;
-    uint32_t a = adc_hz(centre, tuned) & 0x1FFFFFF;
+    uint32_t w = fpga_link_scope_centre(centre, tuned);
 
-    if (a == sent && !force)
+    if (w == sent && !force)
         return;
-    cmd(0x16000000u | a);               /* bit 24 of the Hz in the 17's bit 0 */
-    sent = a;
+    cmd(w);
+    sent = w;
 }
 
 /* The window: stock's 12 word (its centre less the tuned frequency); with
@@ -1541,7 +1498,7 @@ void radio_scope_fix(int fix)
  * ADC sees (radio_scope_centre). */
 int radio_scope_max_khz(void)
 {
-    return radio_fpga_ours ? (int)(SCOPE_TOP_HZ / 1000) : 1000;
+    return radio_fpga_ours ? fpga_link_scope_max_khz() : 1000;
 }
 
 void radio_scope_span(int khz)
@@ -2073,7 +2030,7 @@ static void tx_on(void)
     pin_set(5, P5_TRAS, 1);
     delay_ms(4);
     pin_set(3, P3_RXS_ALL, 0);
-    cmd(0x00000002 | dd);
+    cmd(fpga_link_word00(0, 0x00000002 | dd));
     cmd(0x45800000);
     sub_tx = 1;                         /* the sub-CPU: transmit (radio_sub_apply) */
     rf_frame(RF_FRAME40, f40);
@@ -2107,15 +2064,15 @@ static void tx_on(void)
     }
     pin_set(4, P4_SCTXS, 1);
     delay_ms(2);
-    cmd(0x00800002 | dd);
+    cmd(fpga_link_word00(1, 0x00000002 | dd));
     if (band <= HF_TOP_BAND) {
         relay_frame(rx_f24, 0x0200, 5);
-        cmd(0x00800412 | dd);
+        cmd(fpga_link_word00(1, 0x00000412 | dd));
         delay_ms(5);
         relay_frame(rx_f24, 0, 0);
     } else {
         delay_ms(5);
-        cmd(0x00800412 | dd);
+        cmd(fpga_link_word00(1, 0x00000412 | dd));
     }
     delay_ms(5);
     tx_guard_beat();
@@ -2142,12 +2099,12 @@ static void tx_off(void)
     }
     sub_tx = 0;
     delay_ms(2);
-    cmd(0x00800002 | dd);
+    cmd(fpga_link_word00(1, 0x00000002 | dd));
     cmd(0x020001A0 | group_of(radio.mode, band));
     delay_ms(5);
     pin_set(4, P4_SCTXS, 0);
     delay_ms(2);
-    cmd(0x00000006 | dd);
+    cmd(fpga_link_word00(0, 0x00000006 | dd));
     cmd(0x45800000);
     if (fm && !dsp_from_sd)
         cmd(0x58000000);                /* stock's; ours keeps its MIC GAIN (mic_word) */

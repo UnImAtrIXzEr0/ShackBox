@@ -269,7 +269,7 @@ void radio_scope_span(int khz);
 void radio_scope_fix(int fix);          /* CENTER (0) or FIX (1); the RSPI3 task */
 /* the window's centre for a station at @hz, with the span and mode now */
 uint32_t radio_scope_centre(uint32_t hz);
-extern int radio_fpga_ours;              /* our FPGA runs (remote/dsp_cmd.c "fpga sharc") */
+#include "fpga_link.h"                  /* radio_fpga_ours: Open705's FPGA runs */
 int radio_scope_max_khz(void);           /* the widest span now */
 /* the app: what @mode would send that is not set ("MY CALL"), 0 nothing;
  * a transmission is refused then, and counted for the screen's note */
