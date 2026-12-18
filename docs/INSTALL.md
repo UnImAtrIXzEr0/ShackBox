@@ -40,6 +40,7 @@ zip. You do not need to be a programmer. Read it all once before you start.
 - [6. Updating later](#6-updating-later)
 - [7. Going back to stock completely](#7-going-back-to-stock-completely)
 - [8. Troubleshooting](#8-troubleshooting)
+  - [Recovering from a crash or hang](#recovering-from-a-crash-or-hang)
 - [9. Safety and the rules](#9-safety-and-the-rules)
   - [Turning transmit on (at your own risk)](#turning-transmit-on-at-your-own-risk)
 - [What is tested and what is not](#what-is-tested-and-what-is-not)
@@ -334,7 +335,7 @@ card reader.
 | Still only stock after a cold start | Check the card: `\IC-705\BOOT.BIN` at the top level of a FAT32 card (run `shackbox-setup` again; it checks the card and re-reads every file). Then try the **diagnostic hook** (below). || `shackbox-setup` says the card is exFAT or NTFS | Format it FAT32, best in the radio: MENU > SET > SD Card > Format (stock firmware). Cards over 32 GB: use a 32 GB or smaller card. |
 | `shackbox-setup` refuses the package | Use `705E140.dat` or `705E141.dat` straight from Icom's download (not changed). For `705E141.dat` (1.41) add `--untested`: it is accepted as untested, not yet installed on a radio with ShackBox. A damaged download: download it again. Another version: wait for a ShackBox release that lists it. |
 | "read back differs" or card errors | The card may be failing or was pulled out. Format it, or use another card. |
-| ShackBox crashes or hangs | It goes back to its boot stage by itself and shows why on the screen. Switch on holding POWER for stock. Report it (below). |
+| ShackBox crashes or hangs | It goes back to its boot stage by itself and shows why on the screen. Switch on holding POWER for stock. See [Recovering from a crash or hang](#recovering-from-a-crash-or-hang), and report it (below). |
 | ShackBox does not switch off | Hold POWER for 1 s; if that fails, take the battery off. |
 | Settings look wrong | ShackBox keeps its own settings on the card (`\IC-705\SETTINGS.BIN`); the stock settings are untouched. |
 | The radio does not start at all, with or without card or POWER held | The bootstrap is damaged (power cut during step 3). Only a flash programmer on the opened radio with a full backup can fix it: Open705's docs/install.md, "If the radio does not start". This has not happened or been tried so far. |
@@ -369,7 +370,85 @@ in step 3. Then, at each switch-on:
 The codes come from `firmware/hook/README.md` (Open705's hook). Install
 `705SDB40.dat` again afterwards.
 
-**Where the logs are.** ShackBox writes its log to its console: on the web
+### Recovering from a crash or hang
+
+**What you may see**
+
+- The screen is frozen, and the keys and POWER do nothing.
+- ShackBox's boot screen with the reason it stopped. After most crashes
+  ShackBox goes back to its boot stage (`BOOT.BIN`) by itself and shows
+  why. Take a photo of that screen.
+- Icom's own screen appears by itself. A restart of the chip (for
+  example the hardware watchdog, which is off unless you turned it on)
+  starts Icom's firmware, because the hook starts ShackBox only after a
+  switch-on with POWER.
+- ShackBox will not start again after a hang: a tap of POWER starts
+  Icom's firmware, or nothing.
+- With the diagnostic hook installed: an LED code
+  ([the codes](#the-diagnostic-hook-and-its-led-codes)).
+
+**What to do**
+
+1. **Remove all power.** Unplug the USB cable and the DC supply, take the
+   battery off, and wait about 30 seconds. (Only this clears a part that
+   stays powered while the radio is "off".)
+2. **Save the evidence before anything else.** Take the card out and copy
+   `\IC-705\LOG.TXT` (and `LOG1.TXT` to `LOG3.TXT`, the older ones) to your
+   computer. ShackBox writes its log to the card as it runs, and after a
+   crash its boot stage saves what was still in memory first, so the log
+   keeps what led up to it. A battery pull loses only the last few
+   seconds.
+3. **Put the card and the battery back, and tap POWER.** ShackBox starts.
+4. **If ShackBox still will not start:**
+   - Hold POWER for about half a second at switch-on: Icom's firmware
+     starts. Check that the radio itself works.
+   - Power down fully again, then take the card out and push it back in
+     firmly.
+   - Check `BOOT.BIN`, `APP.BIN` and `DSPPROG.BIN` in `\IC-705\` against
+     the release (`SHA256SUMS.txt`, or run `shackbox-setup` again, which
+     re-reads every file), or copy them again from the release.
+   - Install the diagnostic hook and read its LED code
+     ([the codes](#the-diagnostic-hook-and-its-led-codes)).
+
+**If the settings look reset or wrong**
+
+ShackBox keeps two copies of its settings on the card, `SETTINGS.BIN` and
+`SETTINGS.BAK`, written in turn. At start it reads both and uses the
+newer good one; if neither is good, it starts with the defaults
+(Transmit OFF, Max TX Power 1 %). It saves the settings only when it
+switches off normally, so a crash or a battery pull loses the changes
+made since the last switch-off, not the file. To restore:
+
+- **SET > SD Card > Load copy**, if you made one with **Save copy**
+  (`\IC-705\SETBAK.BIN`). Then switch off and on.
+- Or, with the radio off, copy `SETTINGS.BIN` and `SETTINGS.BAK` back to
+  `\IC-705\` from your own copy of the card.
+
+**Report it**
+
+Use the **Beta bug report** form:
+<https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml>.
+Say which build, what you were doing and what you saw, and add the photo.
+**Read the log before you attach it, and remove anything private:** the
+log can hold your Wi-Fi network name and IP addresses, and may hold call
+signs, grid squares or places you would rather not publish. Remove serial
+numbers too. **Never attach `WIFI.TXT`, the EEPROM files (`EEPR705.BIN`,
+`EEPR706.BIN` and their dated copies) or a settings backup.**
+
+**Last resort: back to stock for good**
+
+Under Icom's firmware: MENU > SET > SD Card > Firmware Update, and choose
+your own Icom package (`705E140.dat` or `705E141.dat`; `shackbox-setup` put
+a copy in `\IC-705\Firmware\`) or a newer official one. It writes the stock
+bootstrap back and the hook is gone. ShackBox never changed your
+calibration or Icom's settings. Keep the EEPROM backups made at the first
+start (`EEPR705.BIN`, `EEPR706.BIN` and the dated copies) safe and
+private: they are your radio's own calibration.
+
+### Where the logs are
+
+ShackBox writes its log to the card as it runs (`\IC-705\LOG.TXT`, and
+`LOG1.TXT` to `LOG3.TXT` before it) and to its console: on the web
 page (`http://ic705.local/`, console under the front panel) or the USB
 serial port (`python3 tools/ic705_update.py --cmd "log on"`, or any serial
 terminal). After a crash, the reason is on the radio's screen. When you
