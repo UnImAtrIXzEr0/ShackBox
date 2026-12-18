@@ -57,6 +57,7 @@
 #include "mpad.h"
 #include "rpt_file.h"
 #include "rptdir_file.h"
+#include "kmem_file.h"
 #include "dtmf.h"
 #include "sdcard.h"
 #include "splash.h"
@@ -653,6 +654,7 @@ static void card_poll(void)
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */
     rptdir_file_poll();                 /* MENU > DIGITAL > RPT DIR: REPEATER.CSV, when asked */
     vmem_card_poll();                   /* MENU > DIGITAL > VOICE MEM: its files, when asked */
+    kmem_file_poll();                   /* MENU > DIGITAL > KEYER: KEYER.TXT, when asked */
     dtmf_poll();
     sdcard_poll();                      /* SET > SD Card's jobs */
     rec_poll();                         /* MENU > RECORD: the recording to the card */

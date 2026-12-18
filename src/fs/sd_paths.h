@@ -64,6 +64,7 @@
 #define DMM_FILE        "DMM.TXT"       /* dmm.c: HOST= and PORT=, read only */
 #define CALL_LOG_FILE   "CALLLOG.BIN"   /* call_log.c: the RX HISTORY */
 #define LAYOUT_FILE     "LAYOUT.JSN"    /* ui_cmd.c: the main screen's layout, read only */
+#define KEYER_FILE      "KEYER.TXT"     /* kmem_file.c: the CW keyer's memories */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
  * the logs' folders (DMM, POTA, FOX, TRACK) are in \SHACKBOX\LOGS */
@@ -164,6 +165,7 @@ enum sdp_file {
     SDF_DMM_CFG,                        /* DMM.TXT, CONFIG, moved */
     SDF_SCANNER,                        /* SCANNER.CSV, CONFIG, moved */
     SDF_LAYOUT,                         /* LAYOUT.JSN, CONFIG, moved */
+    SDF_KEYER,                          /* KEYER.TXT, CONFIG, new (never in \\IC-705) */
     SDF_SCANLOG,                        /* SCANLOG.CSV (and SCANLOG1.CSV with it), LOGS, not moved */
     SDF_REPEATER,                       /* REPEATER.CSV, CONFIG, moved */
     SDF_FILES

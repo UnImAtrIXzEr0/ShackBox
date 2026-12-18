@@ -68,6 +68,7 @@
 #include "rptdir_ui.h"
 #include "vmem_ui.h"
 #include "dr_ui.h"
+#include "kmem_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
 #include "menu_ui.h"
@@ -739,6 +740,13 @@ static void build_dr(void)
 {
     pg.root = frame(0, tr(STR_MENU_DR));
     dr_ui_build(pg.root, BAR_H, go_back);
+}
+
+/* MENU > DIGITAL > KEYER: the CW keyer's memories (SEND locked: no CW keying path yet) */
+static void build_kmem(void)
+{
+    pg.root = frame(0, tr(STR_MENU_KEYER));
+    kmem_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_sat(void)
@@ -1861,6 +1869,10 @@ int menu_ui_input(const struct input_event *e)
         dr_ui_dial(e->value);
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_KEYER) {
+        kmem_ui_dial(e->value);
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_ACARS) {
         acars_ui_dial(e->value);        /* MULTI: the message picked */
         return 1;
@@ -2071,6 +2083,8 @@ void menu_ui_update(int dv)
             ais_ui_closed();       /* the decoder stopped, the radio back, keying allowed again */
         if (pg.at == P_DR)
             dr_ui_closed();
+        if (pg.at == P_KEYER)
+            kmem_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -2188,6 +2202,8 @@ void menu_ui_update(int dv)
                 build_vmem();
             else if (pg.at == P_DR)
                 build_dr();
+            else if (pg.at == P_KEYER)
+                build_kmem();
             else
                 build_list(pg.at);
         }
@@ -2304,5 +2320,7 @@ void menu_ui_update(int dv)
         vmem_ui_update();
     if (pg.at == P_DR)
         dr_ui_update();
+    if (pg.at == P_KEYER)
+        kmem_ui_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }

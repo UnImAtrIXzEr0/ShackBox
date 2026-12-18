@@ -621,3 +621,15 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - **Not read**: no other D-STAR program's source (ircDDBGateway, MMDVM
   and its tools, G4KLX's programs: GPL) and no other radio's firmware.
 - **Licence:** ours and the library's, MIT.
+## CW keyer memories (src/app/kmem.c, kmem_file.c, kmem_ui.c)
+
+- **Templates, fields and cut numbers** are the library's (shackbox-modes
+  09c4476c, `crates/kmem`, MIT; the header `src/include/shackbox_kmem.h`
+  vendored unchanged): `sbx_kmem_defaults`, `sbx_kmem_set`,
+  `sbx_kmem_get`, `sbx_kmem_expand`. KEYER.TXT's line format, the page and
+  the send path through tx_guard are ours.
+- **Facts used**: the cut-number letters (0 as T, 9 as N, and the full
+  set) are common contest practice, as the library documents.
+- **Not read**: no other keyer's or logger's source (hamlib, fldigi, N1MM's
+  files, other GPL programs).
+- **Licence:** ours and the library's, MIT.

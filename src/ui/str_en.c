@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 1791 strings, 30201 bytes (the same text kept once) */
+/* 1813 strings, 30667 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1494,7 +1494,23 @@ const char lang_en_pool[] =
     "RX  %s  via %s" "\0"
     "RX  no D-STAR call heard yet" "\0"
     "DR" "\0"
-    "D-STAR DR: FROM/TO repeater routes" "\0";
+    "D-STAR DR: FROM/TO repeater routes" "\0"
+    "a field it needs is empty (CALL, or SET > My Station)" "\0"
+    "a character CW cannot send" "\0"
+    "not a memory the keyer can make" "\0"
+    "CUT off" "\0"
+    "CUT all" "\0"
+    "SERIAL NUMBER" "\0"
+    "TX locked: no CW keying path in this firmware yet" "\0"
+    "LOAD" "\0"
+    "No heap for KEYER.TXT: close other pages" "\0"
+    "KEYER.TXT: %d memories read, %d lines skipped" "\0"
+    "KEYER.TXT saved" "\0"
+    "No KEYER.TXT: the defaults (SAVE writes them out)" "\0"
+    "KEYER.TXT: waiting for the card..." "\0"
+    "KEYER.TXT: card error, or too big" "\0"
+    "KEYER" "\0"
+    "CW keyer memories M1-M8, contest fields" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 18, 22, 28, 37, 42, 48, 53, 59,
@@ -1646,7 +1662,9 @@ const uint16_t lang_en_at[STR_N] = {
     29178, 29190, 10977, 29231, 3980, 13116, 29237, 29244, 29249, 10451, 13703, 29254,
     29277, 29294, 29303, 29320, 29355, 29378, 29423, 29451, 29498, 29513, 29542, 29595,
     29648, 29705, 29748, 29808, 29853, 29907, 29947, 29990, 30037, 30060, 30079, 30119,
-    30134, 30163, 30163, 30166,
+    30134, 30163, 30163, 30166, 30201, 30255, 30282, 30314, 30322, 3980, 20968, 30330,
+    29808, 30344, 12971, 30394, 5315, 30399, 30440, 30486, 30502, 30552, 30587, 30621,
+    30621, 30627,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -1874,5 +1892,8 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x9a33cd8f, 0xda18fa8d, 0x6c4caa88, 0x7f28e515, 0xca07602b, 0x4fd893ba, 0xb926092f, 0xcce49a92,
     0xd1938836, 0xf867ee8e, 0x8fca8693, 0x2bd9c1ed, 0x3aae4943, 0x5d96311a, 0xc7e03855, 0x233a87bb,
     0x7bdbdb71, 0x44e1d9b6, 0xe007382a, 0x4e1d9dcf, 0x69265b82, 0xc024ef98, 0xfce903d1, 0x968ae4e2,
-    0x67ff2150, 0xe3f77236, 0x548f6458, 0x88576c5b, 0x0acfe589, 0x92dedbd7, 0x755668e5,
+    0x67ff2150, 0xe3f77236, 0x548f6458, 0x88576c5b, 0x0acfe589, 0x92dedbd7, 0x755668e5, 0x91a0a956,
+    0xbf2d1768, 0xe4d7536f, 0xdaf9b5db, 0xb56688e4, 0x366d5e58, 0x0ed86b61, 0xdfecbd81, 0x7f740076,
+    0x8a87f14e, 0xee760556, 0x1fe1d334, 0x7d194455, 0x1f85ca2e, 0x8435214c, 0xffc626c3, 0x8955b04e,
+    0x88ad421d, 0x927b66b6, 0x41c87d11, 0x511a0aff, 0x084b17dc,
 };

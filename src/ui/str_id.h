@@ -1797,6 +1797,28 @@ enum str_id {
     STR_MENU_DR,
     STR_NAV_DIGI_DR,
     STR_NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES,
+    STR_KMEM_EMPTY_FIELD,
+    STR_KMEM_NOT_SENDABLE,
+    STR_KMEM_BAD_MEMORY,
+    STR_KMEM_CUT_NONE,
+    STR_KMEM_CUT_ALL,
+    STR_KMEM_CALL,
+    STR_KMEM_TYPE_CALL,
+    STR_KMEM_TYPE_NR,
+    STR_KMEM_TX_OFF,
+    STR_KMEM_LOCKED,
+    STR_KMEM_SEND,
+    STR_KMEM_LOAD,
+    STR_KMEM_SAVE,
+    STR_KMEM_NO_HEAP,
+    STR_KMEM_READ,
+    STR_KMEM_SAVED,
+    STR_KMEM_NO_FILE,
+    STR_KMEM_BUSY,
+    STR_KMEM_CARD,
+    STR_MENU_KEYER,
+    STR_NAV_DIGI_KEYER,
+    STR_NAV_DIGI_KEYER_CW_MEMORIES,
     STR_N
 };
 
@@ -3593,6 +3615,28 @@ enum str_id {
 #define STR_MENU_DR_EN "DR"
 #define STR_NAV_DIGI_DR_EN "DR"
 #define STR_NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES_EN "D-STAR DR: FROM/TO repeater routes"
+#define STR_KMEM_EMPTY_FIELD_EN "a field it needs is empty (CALL, or SET > My Station)"
+#define STR_KMEM_NOT_SENDABLE_EN "a character CW cannot send"
+#define STR_KMEM_BAD_MEMORY_EN "not a memory the keyer can make"
+#define STR_KMEM_CUT_NONE_EN "CUT off"
+#define STR_KMEM_CUT_ALL_EN "CUT all"
+#define STR_KMEM_CALL_EN "CALL"
+#define STR_KMEM_TYPE_CALL_EN "THEIR CALL"
+#define STR_KMEM_TYPE_NR_EN "SERIAL NUMBER"
+#define STR_KMEM_TX_OFF_EN "TX: Transmit OFF (SET > Function > Transmit)"
+#define STR_KMEM_LOCKED_EN "TX locked: no CW keying path in this firmware yet"
+#define STR_KMEM_SEND_EN "SEND"
+#define STR_KMEM_LOAD_EN "LOAD"
+#define STR_KMEM_SAVE_EN "SAVE"
+#define STR_KMEM_NO_HEAP_EN "No heap for KEYER.TXT: close other pages"
+#define STR_KMEM_READ_EN "KEYER.TXT: %d memories read, %d lines skipped"
+#define STR_KMEM_SAVED_EN "KEYER.TXT saved"
+#define STR_KMEM_NO_FILE_EN "No KEYER.TXT: the defaults (SAVE writes them out)"
+#define STR_KMEM_BUSY_EN "KEYER.TXT: waiting for the card..."
+#define STR_KMEM_CARD_EN "KEYER.TXT: card error, or too big"
+#define STR_MENU_KEYER_EN "KEYER"
+#define STR_NAV_DIGI_KEYER_EN "KEYER"
+#define STR_NAV_DIGI_KEYER_CW_MEMORIES_EN "CW keyer memories M1-M8, contest fields"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -5389,6 +5433,28 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_DR",
     "NAV_DIGI_DR",
     "NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES",
+    "KMEM_EMPTY_FIELD",
+    "KMEM_NOT_SENDABLE",
+    "KMEM_BAD_MEMORY",
+    "KMEM_CUT_NONE",
+    "KMEM_CUT_ALL",
+    "KMEM_CALL",
+    "KMEM_TYPE_CALL",
+    "KMEM_TYPE_NR",
+    "KMEM_TX_OFF",
+    "KMEM_LOCKED",
+    "KMEM_SEND",
+    "KMEM_LOAD",
+    "KMEM_SAVE",
+    "KMEM_NO_HEAP",
+    "KMEM_READ",
+    "KMEM_SAVED",
+    "KMEM_NO_FILE",
+    "KMEM_BUSY",
+    "KMEM_CARD",
+    "MENU_KEYER",
+    "NAV_DIGI_KEYER",
+    "NAV_DIGI_KEYER_CW_MEMORIES",
 };
 #endif
 

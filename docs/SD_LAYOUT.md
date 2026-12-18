@@ -30,7 +30,8 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
     AIS\                    AIS ship messages heard: AIS.TXT, AIS1.TXT the older part
     CONFIG\                 the files you edit on a PC: MEMORY.CSV, MPAD.CSV, DTMF.CSV,
                             CALLLOG.BIN, CHIRP.CSV, HOME.CSV, RPT.CSV, DMM.TXT,
-                            SCANNER.CSV, LAYOUT.JSN, REPEATER.CSV (moved from \IC-705 once)
+                            SCANNER.CSV, LAYOUT.JSN, REPEATER.CSV (moved from \IC-705 once);
+                            KEYER.TXT (the CW keyer's memories, new here)
     LOGS\                   SCANLOG.CSV, SCANLOG1.CSV the older part (the scanner's heard log);
                             the contest log CONTEST.TXT, older ones CONT0001.TXT ..,
                             its exports FD260627.LOG (Cabrillo) and FD260627.ADI (ADIF)

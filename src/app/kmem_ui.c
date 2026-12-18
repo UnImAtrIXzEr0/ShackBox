@@ -1,0 +1,310 @@
+/* MENU > DIGITAL > KEYER: see kmem_ui.h */
+#include <stdint.h>
+#include "FreeRTOS.h"
+#include "task.h"
+#include "entry.h"
+#include "kmem.h"
+#include "kmem_file.h"
+#include "kmem_ui.h"
+#include "lib.h"
+#include "menu_ui.h"
+#include "page_mem.h"
+#include "popup.h"
+#include "settings.h"
+#include "theme.h"
+#include "tx_guard.h"
+#include "lang.h"
+
+#define LBL_X  10
+#define ROW_H  17
+
+static const char *const rsts[] = { "599", "579", "559", "339" };
+#define RST_N 4
+
+static struct {
+    lv_obj_t *root, *row[KMEM_N], *call_k, *nr_k, *rst_k, *cut_k, *tx, *info;
+    void (*exit)(void);
+    char *buf;                          /* KEYER.TXT's text, KMEM_TEXT_MAX, lent while open */
+    int sel, rst, cut, state_shown, dirty;
+    const char *tx_shown;
+} d;
+
+/* kept while the radio is on: the contact being worked */
+static char call[12];
+static uint32_t nr = 1;
+static int loaded;                      /* the library's defaults set once */
+
+static void on_return(lv_event_t *e)
+{
+    (void)e;
+    if (d.exit)
+        d.exit();
+}
+
+static lv_obj_t *key(int x, int y, int w, lv_event_cb_t cb, const char *name)
+{
+    lv_obj_t *k = ui_box(d.root, x, y, w, 26);
+    lv_obj_t *l;
+
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
+    l = ui_text(k, &ui_font_semi_12, UI_FG, name ? name : "");
+    lv_obj_center(l);
+    return l;
+}
+
+static void ctx(struct sbx_kmem_ctx *c, struct settings *s)
+{
+    settings_get(s);
+    memset(c, 0, sizeof *c);
+    c->mycall = s->ft8_call[0] ? s->ft8_call : s->my_call;
+    c->call = call;
+    c->rst = rsts[d.rst];
+    c->serial = nr;
+    c->grid = s->ft8_grid;
+}
+
+/* a kmem_text/kmem_send error as words */
+static const char *why_text(int r)
+{
+    return tr_id(r == -3 ? STR_KMEM_EMPTY_FIELD : r == -4 ? STR_KMEM_NOT_SENDABLE : STR_KMEM_BAD_MEMORY);
+}
+
+static void show(void)
+{
+    static struct settings s;           /* the GUI task's: off its stack */
+    struct sbx_kmem_ctx c;
+    char t[KMEM_LEN * 2], line[KMEM_LEN * 2 + 16];
+    const char *cuts[] = { tr(STR_KMEM_CUT_NONE), "0=T 9=N", tr(STR_KMEM_CUT_ALL) };
+
+    ctx(&c, &s);
+    for (int i = 0; i < KMEM_N; i++) {
+        int r = kmem_text(i, &c, d.cut, t, sizeof t);
+
+        format(line, sizeof line, "%s M%d  %s", d.sel == i ? ">" : " ", i + 1, r < 0 ? why_text(r) : t);
+        lv_label_set_text(d.row[i], line);
+        lv_obj_set_style_text_color(d.row[i], ui_c(d.sel == i ? UI_AMBER : r < 0 ? UI_DIM : UI_FG), 0);
+    }
+    format(line, sizeof line, "%s %s", tr(STR_KMEM_CALL), call[0] ? call : "-");
+    lv_label_set_text(d.call_k, line);
+    format(line, sizeof line, "NR %03lu", (unsigned long)nr);
+    lv_label_set_text(d.nr_k, line);
+    format(line, sizeof line, "RST %s", rsts[d.rst]);
+    lv_label_set_text(d.rst_k, line);
+    lv_label_set_text(d.cut_k, cuts[d.cut]);
+}
+
+static void on_row(lv_event_t *e)
+{
+    d.sel = (int)(intptr_t)lv_event_get_user_data(e);
+    d.dirty = 1;
+}
+
+void kmem_ui_dial(int steps)
+{
+    if (!d.root)
+        return;
+    d.sel = (d.sel + steps % KMEM_N + KMEM_N) % KMEM_N;
+    d.dirty = 1;
+}
+
+static void typed_call(const char *text)
+{
+    if (!d.root || !text)
+        return;
+    format(call, sizeof call, "%s", text);
+    d.dirty = 1;
+}
+
+static void typed_nr(const char *text)
+{
+    unsigned long v = 0;
+
+    if (!d.root || !text || !text[0])
+        return;
+    for (const char *p = text; *p >= '0' && *p <= '9'; p++)
+        v = v * 10 + (unsigned long)(*p - '0');
+    nr = v ? (uint32_t)v : 1;
+    d.dirty = 1;
+}
+
+static void on_call(lv_event_t *e)
+{
+    (void)e;
+    ui_entry_open(tr(STR_KMEM_TYPE_CALL), UI_ENTRY_CALL, call, 10, typed_call);
+}
+
+static void on_nr(lv_event_t *e)
+{
+    (void)e;
+    ui_entry_open(tr(STR_KMEM_TYPE_NR), UI_ENTRY_DIGITS, "", 4, typed_nr);
+}
+
+static void on_rst(lv_event_t *e)
+{
+    (void)e;
+    d.rst = (d.rst + 1) % RST_N;
+    d.dirty = 1;
+}
+
+static void on_cut(lv_event_t *e)
+{
+    (void)e;
+    d.cut = d.cut == SBX_KMEM_CUT_ALL ? SBX_KMEM_CUT_NONE : d.cut + 1;
+    d.dirty = 1;
+}
+
+/* SEND: kmem_send only (kmem.h); today always refused, the note says why */
+static void on_send(lv_event_t *e)
+{
+    static struct settings s;
+    struct sbx_kmem_ctx c;
+    char t[KMEM_LEN * 2], line[160];
+    int r;
+
+    (void)e;
+    ctx(&c, &s);
+    r = kmem_send(d.sel, &c, d.cut, t, sizeof t);
+    if (r < 0)
+        format(line, sizeof line, "M%d: %s", d.sel + 1, why_text(r));
+    else if (r == TXG_TX_OFF)
+        format(line, sizeof line, "%s", tr(STR_KMEM_TX_OFF));
+    else if (r == TXG_LOCKED)
+        format(line, sizeof line, "%s", tr(STR_KMEM_LOCKED));
+    else
+        format(line, sizeof line, "%s", tx_guard_why_text(r));
+    menu_ui_note(line);
+}
+
+static void on_load(lv_event_t *e)
+{
+    (void)e;
+    if (d.buf)
+        kmem_file_read(d.buf, KMEM_TEXT_MAX);
+}
+
+static void on_save(lv_event_t *e)
+{
+    int n;
+
+    (void)e;
+    if (!d.buf || kmem_file_state() == KMEM_F_BUSY)
+        return;
+    n = kmem_format(d.buf, KMEM_TEXT_MAX);
+    if (n > 0)
+        kmem_file_write(d.buf, n);
+}
+
+void kmem_ui_build(lv_obj_t *root, int top, void (*exit)(void))
+{
+    int y = top + 4;
+
+    memset(&d, 0, sizeof d);
+    d.root = root;
+    d.exit = exit;
+    d.state_shown = -1;
+    d.dirty = 1;
+    if (!loaded) {
+        sbx_kmem_defaults();
+        loaded = 1;
+    }
+    for (int i = 0; i < KMEM_N; i++, y += ROW_H) {
+        lv_obj_t *r = ui_box(d.root, LBL_X, y, LV_HOR_RES - 2 * LBL_X, ROW_H - 1);
+
+        lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
+        lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(r, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        d.row[i] = ui_text(r, &ui_font_semi_12, UI_FG, "");
+        lv_obj_set_pos(d.row[i], 4, 1);
+    }
+    y += 4;
+    d.call_k = key(LBL_X, y, 110, on_call, 0);
+    d.nr_k = key(LBL_X + 116, y, 64, on_nr, 0);
+    d.rst_k = key(LBL_X + 186, y, 64, on_rst, 0);
+    d.cut_k = key(LBL_X + 256, y, 64, on_cut, 0);
+    key(LBL_X + 326, y, 60, on_send, tr(STR_KMEM_SEND));
+    key(LBL_X + 400, y, 56, on_load, tr(STR_KMEM_LOAD));
+    key(LBL_X + 462, y, 56, on_save, tr(STR_KMEM_SAVE));
+    y += 30;
+    d.tx = ui_text(d.root, &ui_font_semi_12, UI_AMBER, "");
+    lv_obj_set_pos(d.tx, LBL_X, y);
+    d.info = ui_text(d.root, &ui_font_semi_12, UI_DIM, "");
+    lv_obj_set_pos(d.info, LBL_X, y + 16);
+
+    {
+        lv_obj_t *k = ui_box(d.root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
+                             UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
+
+        ui_tile_style(k, UI_TILE_NORMAL);
+        lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(k, on_return, LV_EVENT_CLICKED, 0);
+        ui_return_icon(k);
+    }
+
+    d.buf = page_mem_take(KMEM_TEXT_MAX, "keyer memories");
+    if (d.buf)
+        kmem_file_read(d.buf, KMEM_TEXT_MAX);
+    else
+        lv_label_set_text(d.info, tr(STR_KMEM_NO_HEAP));
+    kmem_ui_update();
+}
+
+void kmem_ui_update(void)
+{
+    int st;
+
+    if (!d.root)
+        return;
+    st = kmem_file_state();
+    if (st != d.state_shown && d.buf) {
+        char t[96];
+        int bad = 0, n;
+
+        d.state_shown = st;
+        switch (st) {
+        case KMEM_F_READ:
+            n = kmem_parse(d.buf, kmem_file_len(), &bad);
+            format(t, sizeof t, tr(STR_KMEM_READ), n, bad);
+            d.dirty = 1;
+            break;
+        case KMEM_F_SAVED:
+            format(t, sizeof t, "%s", tr(STR_KMEM_SAVED));
+            break;
+        case KMEM_F_NOFILE:
+            format(t, sizeof t, "%s", tr(STR_KMEM_NO_FILE));
+            break;
+        case KMEM_F_BUSY:
+            format(t, sizeof t, "%s", tr(STR_KMEM_BUSY));
+            break;
+        case KMEM_F_NONE:
+            t[0] = 0;
+            break;
+        default:
+            format(t, sizeof t, "%s", tr(STR_KMEM_CARD));
+            break;
+        }
+        lv_label_set_text(d.info, t);
+    }
+    if (d.dirty) {
+        d.dirty = 0;
+        show();
+    }
+    {   /* what SEND would meet: tx_guard's switch first */
+        const char *why = tr_id(tx_guard_enabled() ? STR_KMEM_LOCKED : STR_KMEM_TX_OFF);
+
+        if (why != d.tx_shown)
+            lv_label_set_text(d.tx, why);
+        d.tx_shown = why;
+    }
+}
+
+void kmem_ui_closed(void)
+{
+    kmem_file_cancel();
+    if (d.buf)
+        vPortFree(d.buf);
+    d.buf = 0;
+    d.root = 0;
+}
