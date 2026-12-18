@@ -760,6 +760,18 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   automatic source (the timed APRS beacon too) keeps the watchdog; AUTO is
   OFF at every start; Transmit OFF stops everything.
 
+- Queue after int16 work (Bruce, 2026-12-18: "finish these when there is
+  an opening"; weather fax stays receive-only, no WEFAX send): (1) SSTV
+  modes over 2 minutes (PD120 and up): a tested SSTV-only exception to the
+  2-minute cap for automatic sources, nothing else changes; (2) satellite
+  uplink (split transmit, CTCSS encoder; design in SAT_UPLINK.md); (3) the
+  firmware README rewritten for ShackBox (credit Open705/va3bpf); (4)
+  FreeDV, only from published specs (codec2/FreeDV source is off-limits);
+  (5) cross-mode, our own code; (6) the 800 MHz build with 824-849 and
+  869-894 MHz blocked; (7) noise blanker/reduction on the SHARC (check
+  what we may change in DSPPROG first); (8) the D-STAR picture format
+  (needs a capture from a stock radio by Bruce).
+
 - More decisions (Bruce, 2026-12-18): (1) the SHARC load meter (branch
   sharc-load: `dsp load`, read-only) goes into int16. (2) Winlink routes in
   this order: telnet to the CMS over Wi-Fi, packet on 2 m/70 cm, ARDOP on
