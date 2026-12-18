@@ -23,6 +23,8 @@ the code that keys asks it, and that nothing else keys:
     tx_guard_raw_ok, "go" is USB only, and "tx on" is USB only;
   - the menu rows only set the value;
   - the receive-only FOX page (app/fox_*) names no transmit entry point;
+  - voice memories (app/vmem*) play to the speaker only: no keying
+    entry point, no transmit audio (radio_tx.on read only);
   - the receive-only ACARS page (app/acars_*: the airband, where nothing
     may transmit) names no transmit entry point, and tunes by
     radio_request() only;
@@ -58,7 +60,8 @@ the code that keys asks it, and that nothing else keys:
     set before the radio runs on it;
   - instant replay (app/replay.c, docs/REPLAY.md) plays through the
     receive path only: it names no transmit entry point, is refused and
-    ended while transmitting, and its 6F word is sent by radio.c alone;
+    ended while transmitting, and its 6F word is sent by radio.c alone
+    (voice memories, app/vmem.c, play the same way under the same rules);
     the SHARC never plays it while transmitting;
   - DSB and ISB (drivers/ssb_rx.c, docs/DSB_ISB.md) are receive only:
     tx_guard_may_key() refuses LSB and USB while one is chosen
@@ -282,6 +285,26 @@ def main():
         s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it shows
         bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
         ok(not bad, "%s (receive only) names transmit: %s" % (name, ", ".join(bad)))
+        ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
+
+    # -- voice memories (app/vmem*): they play to the speaker only. Sending
+    # one on the air would need the ARM's transmit audio, off at compile
+    # time (radio.h TX_AUDIO_ARM_ENABLED 0) until its bench checks pass:
+    # their files name no keying entry point and no transmit audio, and
+    # read the transmitter's state only (radio_tx.on: to stop and refuse).
+    # The files must be there, so the check cannot pass by their being gone.
+    for name in ("app/vmem.c", "app/vmem.h", "app/vmem_card.c", "app/vmem_ui.c", "app/vmem_ui.h"):
+        p = root / name
+        ok(p.exists(), "%s is there" % name)
+        if not p.exists():
+            continue
+        s = strip_comments(p.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)
+        names = set(re.findall(r"\b[A-Za-z_]\w*\b", s))
+        bad = sorted(n for n in names if re.search(r"tx|ptt", n, flags=re.I) and n != "radio_tx")
+        ok(not bad, "%s (voice memories: speaker only) names transmit: %s" % (name, ", ".join(bad)))
+        ok(not re.search(r"\bradio_tx\s*\.\s*(?!on\b)\w+", s), "%s reads more of radio_tx than .on" % name)
+        ok(not re.search(r"\bradio_tx\s*\.\s*on\s*=[^=]", s), "%s writes radio_tx.on" % name)
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
 
     # -- SCAN > SCANNER (public safety listening) is receive only: like FOX,
@@ -576,8 +599,16 @@ def main():
        "radio.c radio_replay_audio(): the 6F word and nothing else")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
-        if rel not in ("app/replay.c", "drivers/radio.c") and "sim" not in p.parts:
+        if rel not in ("app/replay.c", "app/vmem.c", "drivers/radio.c") and "sim" not in p.parts:
             ok(not re.search(r"\bradio_replay_audio\(", s), "%s sends the replay's 6F word" % rel)
+    # voice memories play through the same line (app/vmem.c): the same
+    # rules as replay.c's, refused and ended while transmitting
+    vm = strip_comments((root / "app/vmem.c").read_text())
+    ok(re.search(r"radio_tx\.on", body(vm, "refusal")) is not None, "vmem.c refusal(): not while transmitting")
+    feed = body(vm, "play_feed")
+    ok(re.search(r"refusal\(\)", feed) is not None and "play_end(why)" in feed,
+       "vmem.c play_feed(): a clip playing ends once it may not go on (transmitting)")
+    ok(re.search(r"refusal\(\)", body(vm, "play_begin")) is not None, "vmem.c play_begin(): asks refusal() first")
     dsp_rp = strip_comments((root / "dsp/replay.c").read_text())
     ok(re.search(r"if\s*\(\s*replay_on\s*&&\s*!transmitting\s*\)", body(dsp_rp, "replay_out")) is not None,
        "dsp/replay.c replay_out(): never while transmitting")
