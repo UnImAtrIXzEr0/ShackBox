@@ -215,6 +215,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "pocsag"
+version = "0.1.0"
+
+[[package]]
 name = "psk"
 version = "0.1.0"
 dependencies = [
@@ -276,6 +280,7 @@ dependencies = [
  "marschat",
  "navtex",
  "olivia",
+ "pocsag",
  "psk",
  "repeaters",
  "rtty",
