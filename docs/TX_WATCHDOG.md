@@ -43,7 +43,7 @@ Automatic paths (keyed with no one at the PTT):
 | APRS beacon, SmartBeaconing | not in the firmware (aprs_rx.c receives only; the library's `sbx_aprs_send_*` is never called) | — | 10 beacons without an operator touch (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
 | APRS digipeater | not in the firmware | — | per-hour budget 30 (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
 | Packet BBS | app/bbs.c (receive and store only; `BBS_TX_LOCKED` 1 with an `#error` if 0) | — | 5 without a reply, 30 an hour (rule ready) | 10 s (rule ready) | yes, cannot be built unlocked | would go through tx_poll |
-| CW memory / beacon | not in the firmware (the library's keyer is not called) | — | 5 (rule ready) | 60 s (rule ready) | no code | would go through tx_poll |
+| CW memory / beacon | drivers/cw_key.c `cw_key_send` → `radio_tx_ask(30, TXG_SRC_CW)`; the keyer (sbx_cw_*) run by radio.c `tx_poll` while keyed (docs/HF_TX.md); no caller yet (the keyer memories' `kmem_send` is to call it) | a page sends text | 5 sends without an operator touch (tx_guard) | 60 s (tx_guard); a key down over 1.5 s cuts it (cw_key.c, and the SHARC on its own count) | Transmit OFF refuses first; no unlock of its own | yes / yes / yes |
 | ARDOP | not in the firmware | — | would use TXG_SRC_AUTO until it has a rule | 16 s (TXG_SRC_AUTO) | no code | — |
 | Hotspot, HOME | app/hotspot.c, app/home.c | — | receive only: no keying call | — | — | — |
 | AUTO TUNE, XFC, VOX | app/radio_ui.c `no_transmit` → `tx_guard_feature` | screen keys | always refused (TXG_LOCKED) | — | yes | — |
