@@ -221,8 +221,8 @@
         <h3>Winlink pieces</h3>
         <p>How far Winlink has got: the ARDOP modem and connection are built and work
         against the reference ARDOP program on a computer; packet (AX.25) is built;
-        a receive-only VARA HF monitor hears VARA stations and reads their calls (sending
-        VARA is being looked into: VARA is closed, so it has to be worked out from the signal). Still to come: the Winlink
+        a receive-only VARA HF monitor hears VARA stations and reads their calls (for sending,
+        we are looking at XARA, an open-source MIT modem that says it talks to VARA stations). Still to come: the Winlink
         login and mail exchange on top of ARDOP or packet, and sending, so the radio
         can pick up and send email with no computer.
         <span class="chip pc">PC-tested</span> Not in the firmware yet.</p>
@@ -584,7 +584,7 @@
       <li class="idea wip" data-status="wip"><span class="tag">In progress</span> <span class="idea-t">CHIRP and programming software</span> <span class="idea-d">Memory lists from CHIRP, CS-705 or RT Systems via the SD card, later live over USB (CI-V), which also brings wfview and logger rig control. CHIRP CSV import and export on the card: in the test build, radio check pending.</span></li>
       <li class="idea wip" data-status="wip"><span class="tag">In progress</span> <span class="idea-t">Public safety scanner</span> <span class="idea-d">Scan VHF and UHF analog and digital (P25, DMR, NXDN) channels by group, later trunk tracking. Receive only; encrypted calls are skipped. Scanning by group with priority and lockout: in the test build, radio check pending.</span></li>
       <li class="idea plan" data-status="plan"><span class="tag">Planned</span> <span class="idea-t">800 MHz trunked listening (test build)</span> <span class="idea-d">An experiment to hear 800 MHz P25 trunked systems with the 705's own receiver, then follow calls like a handheld scanner. Receive only, clear calls only; a separate test build until it works.</span></li>
-      <li class="idea wip" data-status="wip"><span class="tag">In progress</span> <span class="idea-t">Winlink email from the radio</span> <span class="idea-d">ARDOP and packet built, VARA receive-only monitor built (all tested on a computer); VARA sending being looked into. Next: the Winlink login and mail exchange, then sending, behind the transmit switch and power cap.</span></li>
+      <li class="idea wip" data-status="wip"><span class="tag">In progress</span> <span class="idea-t">Winlink email from the radio</span> <span class="idea-d">ARDOP and packet built, VARA receive-only monitor built (all tested on a computer); sending to VARA stations through XARA being looked into. Next: the Winlink login and mail exchange, then sending, behind the transmit switch and power cap.</span></li>
       <li class="idea plan" data-status="plan"><span class="tag">Planned</span> <span class="idea-t">Transmit for every mode</span> <span class="idea-d">Finish the transmit side of the modes that only listen today (WSPR, FT8, CW, RTTY, PSK, SSTV, packet, ARDOP and Winlink mail and more), each behind the transmit switch, power cap, SWR trip and watchdog, and checked on the bench first.</span></li>
       <li class="idea plan" data-status="plan"><span class="tag">Planned</span> <span class="idea-t">Awards and log sync</span> <span class="idea-d">DXCC, WAS, VUCC, POTA, SOTA and more tracked on the radio, with a map page for each award, and your log sent to Logbook of the World, Club Log, QRZ and others over Wi-Fi, by itself through a small PC companion when the radio gets back home.</span></li>
       <li class="idea plan" data-status="plan"><span class="tag">Planned</span> <span class="idea-t">P25 trunk tracking</span> <span class="idea-d">Follow a P25 Phase 1 control channel and jump to the talkgroups you pick, one call at a time. Receive only, clear calls only.</span></li>

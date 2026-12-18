@@ -657,9 +657,12 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   cap 1%, SWR trip, watchdog) with a test that it is blocked while OFF and
   clamped by the cap. Build and test them on the PC; each one is keyed for
   the first time only with Bruce at the bench, dummy load, SDR watching.
-- VARA transmit, research first (added 2026-12-18, Bruce's request): extend
-  the VARA monitor (crates/vara, vara-by-ear's method) toward a compatible
-  VARA HF station that can connect to a Winlink gateway. VARA is closed
+- VARA transmit through XARA, research first (added 2026-12-18, Bruce's
+  request; he wants it called XARA for transmit): a VARA-compatible sender
+  that can connect to a Winlink gateway, starting from XARA (x0rro, MIT,
+  forks only, see docs/VARA_OPTIONS.md) and the VARA monitor. Open
+  questions there still apply: VARA's licence forbids reverse engineering
+  and how XARA was made is unclear; Bruce decides after the report. VARA is closed
   (EA5HVK), so before any code: (1) read VARA's licence/terms for any
   reverse-engineering or interoperability clause and tell Bruce what it says;
   (2) list what is still unknown (connect handshake, ACK/NAK and control
