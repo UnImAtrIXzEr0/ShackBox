@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 1441 strings, 22729 bytes (the same text kept once) */
+/* 1479 strings, 23699 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1219,7 +1219,39 @@ const char lang_en_pool[] =
     "good %u  BCS failed %u  CPU %d.%d%%%s" "\0"
     "  receiving..." "\0"
     "  card error" "\0"
-    "%lu.%03lu MHz AM   %d kept   %u saved%s" "\0";
+    "%lu.%03lu MHz AM   %d kept   %u saved%s" "\0"
+    "GW CQ" "\0"
+    "UNLINK" "\0"
+    "ECHO" "\0"
+    "INFO" "\0"
+    "FROM: DIRECT (simplex)" "\0"
+    "FROM: %s  %s MHz" "\0"
+    "FROM  %s" "\0"
+    "DIRECT (simplex)" "\0"
+    "Not a route the D-STAR rules allow" "\0"
+    "Cannot receive %s here" "\0"
+    "This TO needs a repeater FROM: pick one, USE" "\0"
+    "TO set (MENU > CS shows it)" "\0"
+    "GW CQ: pick the far repeater in the list first" "\0"
+    "CALL SIGN (TO)" "\0"
+    "REFLECTOR + MODULE (REF001C)" "\0"
+    "Not a reflector: 3-6 letters/digits, then the module" "\0"
+    "TX: repeater route not chosen on DR (offset unknown)" "\0"
+    "TX: repeater input offset: duplex transmit not built yet" "\0"
+    "TX: not on the chosen repeater's frequency" "\0"
+    "TX: no D-STAR header for this route (check MY call, R1, UR)" "\0"
+    "TX: Transmit OFF (SET > Function > Transmit)" "\0"
+    "TX: the PTT sends this route (Transmit ON, power cap)" "\0"
+    "No heap for the list: close other pages" "\0"
+    "RPT.CSV: %d DV repeaters, %d lines skipped" "\0"
+    "RPT.CSV: no DV repeater (%d), %d lines skipped" "\0"
+    "No RPT.CSV on the card" "\0"
+    "Reading RPT.CSV..." "\0"
+    "RPT.CSV not read (card, size or memory)" "\0"
+    "RX  %s  via %s" "\0"
+    "RX  no D-STAR call heard yet" "\0"
+    "DR" "\0"
+    "D-STAR DR: FROM/TO repeater routes" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 18, 22, 28, 37, 42, 48, 53, 59,
@@ -1342,7 +1374,10 @@ const uint16_t lang_en_at[STR_N] = {
     21829, 21843, 21851, 21865, 21873, 21887, 21899, 21937, 21947, 22018, 18626, 22053,
     22064, 22077, 22100, 14096, 14764, 22141, 6666, 1018, 1014, 22146, 22182, 18049,
     22322, 22349, 22377, 22384, 22418, 22431, 22481, 22519, 22564, 22588, 22623, 22661,
-    22676, 22689,
+    22676, 22689, 10147, 22729, 3603, 12286, 22735, 22742, 22747, 9621, 12873, 22752,
+    22775, 22792, 22801, 22818, 22853, 22876, 22921, 22949, 22996, 23011, 23040, 23093,
+    23146, 23203, 23246, 23306, 23351, 23405, 23445, 23488, 23535, 23558, 23577, 23617,
+    23632, 23661, 23661, 23664,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -1527,5 +1562,9 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x499578d6, 0x7118a0b2, 0xca977f2c, 0x13b0b478, 0x2bcd3264, 0x654aa061, 0x87780ccd, 0x1ce8b509,
     0x5a04d9bf, 0x3750652d, 0xdd495b27, 0x94892a63, 0xc63ce815, 0x061f79e7, 0x4d9d88ac, 0x69740f88,
     0x27dae64d, 0xc7911ca0, 0xc9e31321, 0x434c68c0, 0xe6939b5c, 0x54376038, 0x4d4160ea, 0x9c5592ef,
-    0x891c3498,
+    0x891c3498, 0x0401e35c, 0x3c077daf, 0x0fee3904, 0x23e8be54, 0xa29b080b, 0x9c48d3c5, 0xb5913938,
+    0x9a33cd8f, 0xda18fa8d, 0x6c4caa88, 0x7f28e515, 0xca07602b, 0x4fd893ba, 0xb926092f, 0xcce49a92,
+    0xd1938836, 0xf867ee8e, 0x8fca8693, 0x2bd9c1ed, 0x3aae4943, 0x5d96311a, 0xc7e03855, 0x233a87bb,
+    0x7bdbdb71, 0x44e1d9b6, 0xe007382a, 0x4e1d9dcf, 0x69265b82, 0xc024ef98, 0xfce903d1, 0x968ae4e2,
+    0x67ff2150, 0xe3f77236, 0x548f6458, 0x88576c5b, 0x0acfe589, 0x92dedbd7, 0x755668e5,
 };

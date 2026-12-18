@@ -1447,6 +1447,44 @@ enum str_id {
     STR_ACARS_RECEIVING,
     STR_ACARS_CARD_ERROR,
     STR_ACARS_INFO,
+    STR_DR_CQ,
+    STR_DR_GW_CQ,
+    STR_DR_CALL,
+    STR_DR_LINK,
+    STR_DR_UNLINK,
+    STR_DR_ECHO,
+    STR_DR_INFO,
+    STR_DR_USE,
+    STR_DR_TO,
+    STR_DR_FROM_DIRECT,
+    STR_DR_FROM_RPT,
+    STR_DR_FROM_NOW,
+    STR_DR_DIRECT_ROW,
+    STR_DR_NOT_A_ROUTE,
+    STR_DR_CANNOT_TUNE,
+    STR_DR_NEEDS_REPEATER,
+    STR_DR_TO_SET,
+    STR_DR_PICK_FAR,
+    STR_DR_TYPE_CALL,
+    STR_DR_TYPE_REFLECTOR,
+    STR_DR_NOT_A_REFLECTOR,
+    STR_DR_TX_NOT_CHOSEN,
+    STR_DR_TX_DUPLEX,
+    STR_DR_TX_OFF_FREQ,
+    STR_DR_TX_NO_HEADER,
+    STR_DR_TX_OFF,
+    STR_DR_TX_PTT,
+    STR_DR_NO_HEAP,
+    STR_DR_READ,
+    STR_DR_NONE_DV,
+    STR_DR_NO_FILE,
+    STR_DR_READING,
+    STR_DR_NOT_READ,
+    STR_DR_HEARD,
+    STR_DR_HEARD_NONE,
+    STR_MENU_DR,
+    STR_NAV_DIGI_DR,
+    STR_NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES,
     STR_N
 };
 
@@ -2893,6 +2931,44 @@ enum str_id {
 #define STR_ACARS_RECEIVING_EN "  receiving..."
 #define STR_ACARS_CARD_ERROR_EN "  card error"
 #define STR_ACARS_INFO_EN "%lu.%03lu MHz AM   %d kept   %u saved%s"
+#define STR_DR_CQ_EN "CQ"
+#define STR_DR_GW_CQ_EN "GW CQ"
+#define STR_DR_CALL_EN "CALL"
+#define STR_DR_LINK_EN "LINK"
+#define STR_DR_UNLINK_EN "UNLINK"
+#define STR_DR_ECHO_EN "ECHO"
+#define STR_DR_INFO_EN "INFO"
+#define STR_DR_USE_EN "USE"
+#define STR_DR_TO_EN "TO"
+#define STR_DR_FROM_DIRECT_EN "FROM: DIRECT (simplex)"
+#define STR_DR_FROM_RPT_EN "FROM: %s  %s MHz"
+#define STR_DR_FROM_NOW_EN "FROM  %s"
+#define STR_DR_DIRECT_ROW_EN "DIRECT (simplex)"
+#define STR_DR_NOT_A_ROUTE_EN "Not a route the D-STAR rules allow"
+#define STR_DR_CANNOT_TUNE_EN "Cannot receive %s here"
+#define STR_DR_NEEDS_REPEATER_EN "This TO needs a repeater FROM: pick one, USE"
+#define STR_DR_TO_SET_EN "TO set (MENU > CS shows it)"
+#define STR_DR_PICK_FAR_EN "GW CQ: pick the far repeater in the list first"
+#define STR_DR_TYPE_CALL_EN "CALL SIGN (TO)"
+#define STR_DR_TYPE_REFLECTOR_EN "REFLECTOR + MODULE (REF001C)"
+#define STR_DR_NOT_A_REFLECTOR_EN "Not a reflector: 3-6 letters/digits, then the module"
+#define STR_DR_TX_NOT_CHOSEN_EN "TX: repeater route not chosen on DR (offset unknown)"
+#define STR_DR_TX_DUPLEX_EN "TX: repeater input offset: duplex transmit not built yet"
+#define STR_DR_TX_OFF_FREQ_EN "TX: not on the chosen repeater's frequency"
+#define STR_DR_TX_NO_HEADER_EN "TX: no D-STAR header for this route (check MY call, R1, UR)"
+#define STR_DR_TX_OFF_EN "TX: Transmit OFF (SET > Function > Transmit)"
+#define STR_DR_TX_PTT_EN "TX: the PTT sends this route (Transmit ON, power cap)"
+#define STR_DR_NO_HEAP_EN "No heap for the list: close other pages"
+#define STR_DR_READ_EN "RPT.CSV: %d DV repeaters, %d lines skipped"
+#define STR_DR_NONE_DV_EN "RPT.CSV: no DV repeater (%d), %d lines skipped"
+#define STR_DR_NO_FILE_EN "No RPT.CSV on the card"
+#define STR_DR_READING_EN "Reading RPT.CSV..."
+#define STR_DR_NOT_READ_EN "RPT.CSV not read (card, size or memory)"
+#define STR_DR_HEARD_EN "RX  %s  via %s"
+#define STR_DR_HEARD_NONE_EN "RX  no D-STAR call heard yet"
+#define STR_MENU_DR_EN "DR"
+#define STR_NAV_DIGI_DR_EN "DR"
+#define STR_NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES_EN "D-STAR DR: FROM/TO repeater routes"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -4339,6 +4415,44 @@ static const char *const lang_key_names[STR_N] = {
     "ACARS_RECEIVING",
     "ACARS_CARD_ERROR",
     "ACARS_INFO",
+    "DR_CQ",
+    "DR_GW_CQ",
+    "DR_CALL",
+    "DR_LINK",
+    "DR_UNLINK",
+    "DR_ECHO",
+    "DR_INFO",
+    "DR_USE",
+    "DR_TO",
+    "DR_FROM_DIRECT",
+    "DR_FROM_RPT",
+    "DR_FROM_NOW",
+    "DR_DIRECT_ROW",
+    "DR_NOT_A_ROUTE",
+    "DR_CANNOT_TUNE",
+    "DR_NEEDS_REPEATER",
+    "DR_TO_SET",
+    "DR_PICK_FAR",
+    "DR_TYPE_CALL",
+    "DR_TYPE_REFLECTOR",
+    "DR_NOT_A_REFLECTOR",
+    "DR_TX_NOT_CHOSEN",
+    "DR_TX_DUPLEX",
+    "DR_TX_OFF_FREQ",
+    "DR_TX_NO_HEADER",
+    "DR_TX_OFF",
+    "DR_TX_PTT",
+    "DR_NO_HEAP",
+    "DR_READ",
+    "DR_NONE_DV",
+    "DR_NO_FILE",
+    "DR_READING",
+    "DR_NOT_READ",
+    "DR_HEARD",
+    "DR_HEARD_NONE",
+    "MENU_DR",
+    "NAV_DIGI_DR",
+    "NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES",
 };
 #endif
 

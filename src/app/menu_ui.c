@@ -59,6 +59,7 @@
 #include "scout_ui.h"
 #include "fox_ui.h"
 #include "acars_ui.h"
+#include "dr_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
 #include "menu_ui.h"
@@ -665,6 +666,13 @@ static void build_acars(void)
 {
     pg.root = frame(0, tr(STR_MENU_ACARS));
     acars_ui_build(pg.root, BAR_H, go_back);  /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > DR: D-STAR DR mode, FROM and TO (the PTT transmits) */
+static void build_dr(void)
+{
+    pg.root = frame(0, tr(STR_MENU_DR));
+    dr_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_sat(void)
@@ -1713,6 +1721,10 @@ int menu_ui_input(const struct input_event *e)
         fox_ui_zoom(e->value);          /* MULTI: the map's range */
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_DR) {
+        dr_ui_dial(e->value);
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_ACARS) {
         acars_ui_dial(e->value);        /* MULTI: the message picked */
         return 1;
@@ -1887,6 +1899,8 @@ void menu_ui_update(int dv)
             fox_ui_closed();
         if (pg.at == P_ACARS)
             acars_ui_closed();          /* the decoder stopped, the radio back */
+        if (pg.at == P_DR)
+            dr_ui_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -1988,6 +2002,8 @@ void menu_ui_update(int dv)
                 build_fox();
             else if (pg.at == P_ACARS)
                 build_acars();
+            else if (pg.at == P_DR)
+                build_dr();
             else
                 build_list(pg.at);
         }
@@ -2088,5 +2104,7 @@ void menu_ui_update(int dv)
         fox_ui_update();
     if (pg.at == P_ACARS)
         acars_ui_update();
+    if (pg.at == P_DR)
+        dr_ui_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }
