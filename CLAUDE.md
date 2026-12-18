@@ -631,6 +631,19 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   BOOT.BIN, only a chip reset goes to stock). Wanted: LOG.TXT from that run
   (branch log-get adds a `get` command), and a low-battery warning with a
   clean power-off before brown-out.
+- Bluetooth keyboard (added 2026-12-18, Bruce's request): type on the radio
+  from a Bluetooth keyboard (FT8/PSK/RTTY/CW text, BBS and packet terminal,
+  logging, the on-screen keyboard's fields). The Bluetooth module (Hosiden
+  HRM1016) runs its own firmware and ShackBox only speaks Icom's frame
+  protocol to it (no raw HCI), so first find out whether the module can be
+  a HID host at all: what stock's pairing search shows for a keyboard, what
+  frames it sends (bt log on), any profile list in its frames. Fallbacks if
+  it cannot: the Wi-Fi web page as the keyboard (already planned), or a
+  phone as a keyboard over the module's data-device serial link. Receive
+  side only; typing never keys the radio by itself (sending still goes
+  through the transmit switch, cap and watchdog). Bruce has a keyboard to
+  test with.
+
 - Fix: start-up order (Bruce, 2026-12-18): the main screen shows, then the
   splash, then the main screen again. Cause by reading: the gui task draws
   the main screen at once while the remote task loads SPLASH.BMP after the
