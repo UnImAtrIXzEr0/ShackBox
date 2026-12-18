@@ -333,6 +333,7 @@ dependencies = [
  "webptt",
  "wefax",
  "winlink",
+ "wlgw",
  "wspr",
 ]
 
