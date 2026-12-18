@@ -10,9 +10,10 @@
  * centre_hz; signals up to two tone spacings off are found (the offset is
  * reported). A block (64 symbols) is printed only when it is clearly
  * better than noise gives, so noise prints nothing. Transmit: queue text
- * and take audio samples. The transmit side is AUDIO ONLY: it keys
- * nothing, needs an SSB audio transmit path the firmware does not have
- * yet, and must go through the transmit switch, power cap and watchdog.
+ * and take audio samples (for an SSB audio transmit path) or the
+ * transmitter's frequency (sbx_olivia_tx_freq, for the digital FREQ path).
+ * It keys nothing and must go through the transmit switch, power cap and
+ * watchdog.
  *
  * Tested on synthetic audio against itself only; NOT checked against any
  * other Olivia program or station, and nothing on air.
@@ -51,6 +52,15 @@ void sbx_olivia_tx_finish(void);            /* after the queue: pad the block, f
 void sbx_olivia_tx_stop(void);              /* at once, queue dropped */
 int  sbx_olivia_tx_active(void);
 int  sbx_olivia_tx_audio(int16_t *out, int n); /* samples written; < n only at the end */
+/* As tx_audio, but the transmitter's frequency for the digital FREQ path
+ * (Q15 of 4000 Hz): one constant-envelope tone at a time, the same symbols
+ * at the same times as the audio, gliding (raised cosine, half a symbol)
+ * from tone to tone; not the audio's waveform (its overlapping bursts and
+ * +-90 degree phase steps cannot be one frequency). Needs tx_config with
+ * rate_hz 24000 and the band's top at most 3900 Hz, else 0. Use this or
+ * tx_audio, not both. Read by our receiver only; NOT checked against
+ * another Olivia program, NOT bench tested. */
+int  sbx_olivia_tx_freq(int16_t *out, int n);  /* samples written; < n only at the end */
 
 #ifdef __cplusplus
 }

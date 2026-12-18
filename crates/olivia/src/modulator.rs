@@ -1,4 +1,5 @@
-//! Olivia transmitter: queued text to audio samples.
+//! Olivia transmitter: queued text to audio samples, or to the frequency
+//! samples of Open705's FM-modulated digital path (`fill_freq`).
 //!
 //! Each symbol is a tone burst two symbols long with a Hann
 //! (raised-cosine) envelope, starting one symbol after the previous one,
@@ -10,9 +11,9 @@
 //! receiver drops); while the queue is empty and the transmission is not
 //! finishing, blocks of NUL keep the signal up.
 //!
-//! This is audio only: it keys nothing. The firmware's transmit switch,
-//! power cap and watchdog decide whether it may go out, and the SSB audio
-//! transmit path it needs does not exist yet.
+//! It keys nothing. The firmware's transmit switch, power cap and watchdog
+//! decide whether it may go out; the audio needs the SSB audio transmit
+//! path, the frequency samples the digital (FREQ) path.
 
 use crate::code::encode_block;
 use crate::{Mode, BLOCK, MAX_BITS};
@@ -28,14 +29,22 @@ enum State {
     Finishing,
 }
 
+/// Rate of Open705's transmitter frequency samples ([`Modulator::fill_freq`]).
+pub const FREQ_RATE: u32 = 24_000;
+/// The highest tone the frequency output is used for: Open705's scale is
+/// +-4000 Hz, and the audio's own rule keeps 100 Hz clear of the edge.
+pub const FREQ_MAX_HZ: u32 = 3_900;
+
 #[derive(Clone, Copy, Debug)]
 struct Burst {
     on: bool,
     phase: f32,
     step: f32,
+    /// The tone, Hz (the frequency output).
+    hz: f32,
 }
 
-const NO_BURST: Burst = Burst { on: false, phase: 0.0, step: 0.0 };
+const NO_BURST: Burst = Burst { on: false, phase: 0.0, step: 0.0, hz: 0.0 };
 
 /// The transmitter.
 pub struct Modulator {
@@ -206,7 +215,7 @@ impl Modulator {
         } else if phase < -PI {
             phase += 2.0 * PI;
         }
-        self.cur = Burst { on: true, phase, step: 2.0 * PI * f / self.rate as f32 };
+        self.cur = Burst { on: true, phase, step: 2.0 * PI * f / self.rate as f32, hz: f };
     }
 
     fn sample(&self) -> f32 {
@@ -226,17 +235,67 @@ impl Modulator {
         v * self.level
     }
 
+    /// The frequency at this sample, Hz: each symbol's tone held for one
+    /// symbol centred on the middle of its audio burst (one symbol after
+    /// the burst starts), and a raised-cosine glide over the middle half
+    /// of the symbol from one tone to the next. The first symbol's tone is
+    /// held from the start, the last one's to the end.
+    fn freq_hz(&self) -> f32 {
+        match (self.prev.on, self.cur.on) {
+            (true, true) => {
+                let n = self.n as f32;
+                // The glide runs from n/4 to 3n/4 of this symbol.
+                let x = ((self.m as f32 - n / 4.0) / (n / 2.0)).clamp(0.0, 1.0);
+                let w = 0.5 - 0.5 * libm::cosf(PI * x);
+                self.prev.hz + (self.cur.hz - self.prev.hz) * w
+            }
+            (true, false) => self.prev.hz,
+            (_, true) => self.cur.hz,
+            (false, false) => 0.0,
+        }
+    }
+
+    /// True when the frequency output may be used: the rate is
+    /// [`FREQ_RATE`] and the band's top is at most [`FREQ_MAX_HZ`].
+    pub fn freq_fits(&self) -> bool {
+        self.rate == FREQ_RATE && self.centre + self.mode.bandwidth() as f32 / 2.0 <= FREQ_MAX_HZ as f32
+    }
+
     /// Fill `out` with audio; returns the samples written (fewer than
     /// `out.len()` only at the end, 0 when not active).
     pub fn fill(&mut self, out: &mut [i16]) -> usize {
+        self.run(out, |m| libm::roundf(m.sample()).clamp(-32768.0, 32767.0) as i16)
+    }
+
+    /// Fill `out` with frequency samples instead of audio, as Open705's
+    /// transmitter takes them (Q15 of 4000 Hz, 8.192 units a hertz, at
+    /// [`FREQ_RATE`]): one constant-envelope tone at a time, the same
+    /// symbols at the same times as the audio (see `freq_hz`). Returns the
+    /// samples written (fewer than `out.len()` only at the end, 0 when not
+    /// active or when [`Modulator::freq_fits`] is false).
+    ///
+    /// Not the audio's waveform: the audio's bursts overlap (two tones at
+    /// once for part of each symbol) and step their phase by +-90 degrees;
+    /// one frequency can do neither, so the tones glide into each other
+    /// instead. Our receiver reads both (tests); no other Olivia program
+    /// has been tried on either.
+    pub fn fill_freq(&mut self, out: &mut [i16]) -> usize {
+        if !self.freq_fits() {
+            return 0;
+        }
+        self.run(out, |m| libm::roundf(m.freq_hz() * 8.192).clamp(-32768.0, 32767.0) as i16)
+    }
+
+    /// Step through the symbols, a sample at a time, writing `value` of
+    /// each into `out`.
+    fn run(&mut self, out: &mut [i16], value: impl Fn(&Self) -> i16) -> usize {
         let mut k = 0;
         while k < out.len() && self.state != State::Off {
             if !self.cur.on && !self.prev.on {
                 self.state = State::Off;
                 break;
             }
-            let v = self.sample();
-            out[k] = libm::roundf(v).clamp(-32768.0, 32767.0) as i16;
+            out[k] = value(self);
             k += 1;
             self.m += 1;
             if self.m >= self.n {

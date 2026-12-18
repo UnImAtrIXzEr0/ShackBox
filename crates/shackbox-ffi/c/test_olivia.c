@@ -1,7 +1,9 @@
 /* Host check of the Olivia C interface the way the ShackBox firmware would
  * call it: queue text, take the transmit audio (band 40 Hz above the
- * receiver's centre), and decode it with sbx_olivia_rx_*.
+ * receiver's centre), and decode it with sbx_olivia_rx_*; then the same
+ * as the transmitter's frequency (sbx_olivia_tx_freq), FM-modulated here.
  *   make -C crates/shackbox-ffi/c test */
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "shackbox_olivia.h"
@@ -49,5 +51,46 @@ int main(void)
         printf("PASS olivia %d/%d: %d characters, %u blocks, offset %d.%d Hz, quality %d\n",
                tones, bw, g, c.blocks, off / 10, off % 10, sbx_olivia_rx_quality());
     }
+
+    /* The same text as the transmitter's frequency (config at 24 kHz, Q15 of
+     * 4000 Hz), FM-modulated here as the radio would, every
+     * other sample to 12 kHz, decoded the same way. */
+    static int16_t f[300];
+    if (sbx_olivia_tx_config(16, 500, 12000, 1540, 8000)) return 9;
+    sbx_olivia_tx_start();
+    if (sbx_olivia_tx_freq(f, 300) != 0) return 10;             /* not at 24 kHz */
+    sbx_olivia_tx_stop();
+    if (sbx_olivia_tx_config(16, 500, 24000, 1540, 8000)) return 11;
+    if (sbx_olivia_tx_send(text) != (int)strlen(text)) return 12;
+    sbx_olivia_tx_start();
+    sbx_olivia_tx_finish();
+    memset(audio, 0, 12000 * sizeof audio[0]);
+    long n = 12000, k = 0;
+    double phase = 0;
+    int got;
+    while ((got = sbx_olivia_tx_freq(f, 300)) > 0) {
+        for (int i = 0; i < got; i++, k++) {
+            phase += 2 * 3.14159265358979 * (f[i] * 4000.0 / 32768.0) / 24000.0;
+            if (k % 2 == 0) audio[n++] = (int16_t)(8000 * sin(phase));
+        }
+        if (n > (long)(sizeof audio / sizeof audio[0]) - 12000 * 5) return 13;
+    }
+    if (sbx_olivia_tx_active()) return 14;
+    memset(audio + n, 0, 12000 * 5 * sizeof audio[0]);
+    n += 12000 * 5;
+    if (sbx_olivia_rx_init(16, 500, 1500)) return 15;
+    char out[64];
+    int g = 0;
+    for (long i = 0; i < n; i += 400) {
+        long m = n - i < 400 ? n - i : 400;
+        sbx_olivia_rx_push(audio + i, (int)m);
+        g += sbx_olivia_rx_read(out + g, (int)sizeof out - 1 - g);
+    }
+    out[g] = 0;
+    if (strcmp(out, text) != 0) {
+        printf("FAIL olivia 16/500 as frequency: \"%s\"\n", out);
+        return 16;
+    }
+    printf("PASS olivia 16/500 as frequency: %d characters, %ld frequency samples\n", g, k);
     return 0;
 }

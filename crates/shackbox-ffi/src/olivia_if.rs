@@ -2,9 +2,10 @@
 //!
 //! Receive: 12 kHz audio from the SSB audio feed is pushed in and decoded
 //! text waits in the receiver's ring. Transmit: text is queued and turned
-//! into audio samples; this is audio only and keys nothing (the firmware's
-//! transmit switch, power cap and watchdog decide that, and the SSB audio
-//! transmit path does not exist yet). Integers and pointers only; one task.
+//! into audio samples (for an SSB audio transmit path) or the transmitter's
+//! frequency samples (Open705's digital path); it keys nothing (the
+//! firmware's transmit switch, power cap and watchdog decide that).
+//! Integers and pointers only; one task.
 //!
 //! The receiver (74 kB) is a static that starts all zero, so it sits in
 //! .bss and costs no flash.
@@ -215,6 +216,25 @@ pub unsafe extern "C" fn sbx_olivia_tx_audio(out: *mut i16, n: c_int) -> c_int {
     t.fill(o) as c_int
 }
 
+/// As `sbx_olivia_tx_audio`, but frequency samples for Open705's transmit
+/// path (Q15 of 4000 Hz): one tone at a time, the same symbols at the same
+/// times as the audio. Needs `tx_config` with `rate_hz` 24000 and the
+/// band's top at most 3900 Hz; else 0. Use this or `tx_audio` for a
+/// transmission, not both. Samples only: nothing here keys.
+///
+/// # Safety
+/// `out` points to `n` samples.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_olivia_tx_freq(out: *mut i16, n: c_int) -> c_int {
+    if out.is_null() || n <= 0 {
+        return 0;
+    }
+    let Some(t) = st().tx.as_mut() else { return 0 };
+    // SAFETY: the caller promises n samples.
+    let o = unsafe { core::slice::from_raw_parts_mut(out, n as usize) };
+    t.fill_freq(o) as c_int
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -297,5 +317,50 @@ mod tests {
         assert_eq!(unsafe { sbx_olivia_tx_audio(b.as_mut_ptr(), 10) }, 10);
         sbx_olivia_tx_stop();
         assert_eq!(sbx_olivia_tx_active(), 0);
+    }
+
+    #[test]
+    fn text_as_the_transmitters_frequency() {
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut f = [7i16; 300];
+        // Not at 24 kHz: no frequency output.
+        assert_eq!(sbx_olivia_tx_config(8, 500, 12_000, 1500, 8000), 0);
+        sbx_olivia_tx_start();
+        // SAFETY (the tx_freq calls): f is 300 samples; null is refused.
+        assert_eq!(unsafe { sbx_olivia_tx_freq(f.as_mut_ptr(), 300) }, 0);
+        sbx_olivia_tx_stop();
+        // A band past 3900 Hz: none either.
+        assert_eq!(sbx_olivia_tx_config(8, 500, 24_000, 3700, 8000), 0);
+        sbx_olivia_tx_start();
+        assert_eq!(unsafe { sbx_olivia_tx_freq(f.as_mut_ptr(), 300) }, 0);
+        sbx_olivia_tx_stop();
+        assert_eq!(unsafe { sbx_olivia_tx_freq(core::ptr::null_mut(), 300) }, 0);
+
+        assert_eq!(sbx_olivia_tx_config(8, 500, 24_000, 1530, 8000), 0);
+        assert_eq!(unsafe { sbx_olivia_tx_send(c"CQ DE K1ABC\nK".as_ptr()) }, 13);
+        sbx_olivia_tx_start();
+        sbx_olivia_tx_finish();
+        // FM the frequency as the radio would, every other sample to 12 kHz.
+        let mut a = vec![0i16; 12_000];
+        let mut phase = 0.0f64;
+        let mut n = 0usize;
+        loop {
+            let got = unsafe { sbx_olivia_tx_freq(f.as_mut_ptr(), 300) } as usize;
+            for &q in &f[..got] {
+                phase += core::f64::consts::TAU * (f64::from(q) * 4000.0 / 32768.0) / 24_000.0;
+                if n.is_multiple_of(2) {
+                    a.push((8000.0 * phase.sin()) as i16);
+                }
+                n += 1;
+            }
+            if got < 300 {
+                break;
+            }
+        }
+        assert_eq!(sbx_olivia_tx_active(), 0);
+        a.extend(vec![0i16; 12_000 * 5]);
+        assert_eq!(sbx_olivia_rx_init(8, 500, 1500), 0);
+        assert_eq!(rx_all(&a), "CQ DE K1ABC\nK");
+        assert!((sbx_olivia_rx_offset_dhz() - 300).abs() <= 625 / 4 / 2 + 1, "offset {}", sbx_olivia_rx_offset_dhz());
     }
 }
