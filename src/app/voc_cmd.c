@@ -71,6 +71,7 @@
 #include "nxdn.h"
 #include "dstar.h"
 #include "ft8_tx.h"
+#include "tx_guard.h"
 
 #define VOC_STACK   8192                /* words: 32 KB */
 #define BENCH_MAX   3000                /* frames: 60 s of voice */
@@ -130,6 +131,10 @@ static struct {
     const char *mode;
 } link;
 static const struct dv_mode *link_mode; /* the mode now on, 0 none */
+/* a receive-only page's listener (voc_link_listen): asked, and the one
+ * this task has started; 0 none */
+static const struct dv_listen *volatile listen_want;
+static const struct dv_listen *listen_on;
 static uint32_t mic_last;               /* ticks at the last audio sample */
 static int transmitting;
 static int tx_stopping;                 /* tx_stop() called */
@@ -171,14 +176,70 @@ static const struct dv_mode *mode_of(int m)
     }
 }
 
-/* this task: the samples come in */
-static void link_run(void)
+void voc_link_listen(const struct dv_listen *l)
 {
-    const struct dv_mode *m = mode_of(radio.mode);
+    if (l)
+        tx_guard_set_rx_page(1);        /* every keying refused first, then the listener */
+    listen_want = l;
+    if (!l)
+        tx_guard_set_rx_page(0);        /* the listener gone first, then allowed */
+}
+
+/* this task, a listener set: the discriminator to it, and nothing to the
+ * transmitter (the transmit audio, if any, dropped: no mode's tx_start,
+ * tx_sample or play_tx_put here). 1 if it ran, 0 if there is none. */
+static int listen_run(void)
+{
+    const struct dv_listen *l = listen_want;
     int16_t x[256];
     uint32_t t0;
     int n;
 
+    if (!l) {
+        if (listen_on) {                /* let go: the radio mode's receiver from the start */
+            listen_on = 0;
+            link_mode = 0;
+        }
+        return 0;
+    }
+    if (l != listen_on) {               /* its receiver from the start; no mode's meanwhile */
+        listen_on = l;
+        link_mode = 0;
+        transmitting = 0;
+        radio_tx_hold = 0;
+        ring_rx.rd = ring_rx.wr;
+        l->rx_start();
+        link.mode = l->name;
+    }
+    ring_mic.rd = ring_mic.wr;          /* receive only: the transmit audio not used */
+    while ((n = (int)(ring_rx.wr - ring_rx.rd)) > 0) {
+        if (n > 256)
+            n = 256;
+        for (int i = 0; i < n; i++)
+            x[i] = ring_rx.x[(ring_rx.rd + (uint32_t)i) & (LINK_RING - 1)];
+        __asm__ volatile("" ::: "memory");
+        ring_rx.rd += (uint32_t)n;
+        t0 = ticks();
+        l->rx_samples(x, n);
+        t0 = ticks() - t0;
+        link.rx_busy += t0;
+        if (t0 > link.rx_max)
+            link.rx_max = t0;
+    }
+    return 1;
+}
+
+/* this task: the samples come in */
+static void link_run(void)
+{
+    const struct dv_mode *m;
+    int16_t x[256];
+    uint32_t t0;
+    int n;
+
+    if (listen_run())                   /* a receive-only page has the discriminator */
+        return;
+    m = mode_of(radio.mode);
     if (m != link_mode) {               /* another mode: its receiver from the start */
         link_mode = m;
         transmitting = 0;
@@ -520,7 +581,7 @@ static int cmd_link(int argc, char **argv)
         return CMD_OK;
     }
     say("mode %s%s; samples: %lu received, %lu audio, %lu lost; %lu sent\n",
-        link_mode ? link_mode->name : "none", transmitting ? ", transmitting" : "",
+        listen_on ? listen_on->name : link_mode ? link_mode->name : "none", transmitting ? ", transmitting" : "",
         (unsigned long)link.rx, (unsigned long)link.mic, (unsigned long)link.lost,
         (unsigned long)link.tx_out);
     say("receiver %lu us a second of samples (batch most %lu), transmitter %lu (most %lu)\n",

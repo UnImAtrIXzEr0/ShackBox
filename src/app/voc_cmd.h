@@ -5,4 +5,15 @@
 void voc_start(void);                   /* before the scheduler */
 int cmd_voc(int argc, char **argv);
 
+/* A receive-only page's listener (modes.h struct dv_listen), or 0: while
+ * one is set this task gives it the discriminator the SHARC sends (in a
+ * digital voice mode, which the page tunes) in place of the radio mode's
+ * receiver, and transmits nothing: the transmit audio is dropped, no
+ * mode's transmitter runs. Setting one also refuses every keying
+ * (tx_guard_set_rx_page) until it is set back to 0. Its rx_start() first, in this task. Any task;
+ * after 0, the listener may still be inside rx_samples() for this task's
+ * pass (a few milliseconds). */
+struct dv_listen;
+void voc_link_listen(const struct dv_listen *l);
+
 #endif
