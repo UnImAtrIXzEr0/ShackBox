@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used)]
 use webptt::sha256::{hmac, sha256};
 use webptt::{command_mac, key_from_password, login_response, Gate, Op, Refused, MAX_TRIES};
 
