@@ -34,6 +34,7 @@
 #include "shackbox_rxmode.h"
 #include "shackbox_sstv.h"
 #include "shackbox_wsprrx.h"
+#include "shackbox_voicemem.h"
 #include "dig_rx.h"
 #include "psk_gen.h"
 #include "sim.h"
@@ -1106,4 +1107,80 @@ int sbx_acars_take(struct sbx_acars_msg *m, char *text, int cap)
     ac_i++;
     ac_next = sim_ms + 2500;
     return 1;
+}
+
+/* ---- voice memories (shackbox_voicemem.h): no clip is ever made in the
+ * simulator (it has no card); the page shows its eight empty memories */
+int sbx_vm_rec_begin(const char *name, int mode, int rate, uint32_t max_samples)
+{
+    (void)name, (void)mode, (void)rate, (void)max_samples;
+    return 0;
+}
+
+int sbx_vm_rec_push(const int16_t *pcm, int n, uint8_t *out, int cap, int *taken)
+{
+    (void)pcm, (void)n, (void)out, (void)cap, (void)taken;
+    return -1;
+}
+
+int sbx_vm_rec_full(void)
+{
+    return 0;
+}
+
+int sbx_vm_rec_finish(uint8_t *tail, uint8_t header[SBX_VM_HEADER])
+{
+    (void)tail, (void)header;
+    return -1;
+}
+
+int sbx_vm_play_begin(const uint8_t header[SBX_VM_HEADER])
+{
+    (void)header;
+    return -1;
+}
+
+int sbx_vm_play_push(const uint8_t *data, int n, int *taken, int16_t *pcm, int cap)
+{
+    (void)data, (void)n, (void)taken, (void)pcm, (void)cap;
+    return -1;
+}
+
+uint32_t sbx_vm_play_samples(void)
+{
+    return 0;
+}
+
+int sbx_vm_play_rate(void)
+{
+    return 8000;
+}
+
+int sbx_vm_play_finish(void)
+{
+    return -7;
+}
+
+int sbx_vm_slot_file(int slot, char name[13])
+{
+    (void)slot;
+    name[0] = 0;                        /* no file: the simulator has no card */
+    return 0;
+}
+
+int sbx_vm_slot_set(int slot, const uint8_t header[SBX_VM_HEADER])
+{
+    (void)slot, (void)header;
+    return 0;
+}
+
+int sbx_vm_slot_first_free(void)
+{
+    return 0;
+}
+
+uint32_t sbx_vm_slot_ms(int slot)
+{
+    (void)slot;
+    return 0;
 }
