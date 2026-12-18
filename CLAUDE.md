@@ -1172,6 +1172,34 @@ Licensing and release:
   skipped. Laws: say plainly in the docs that listening rules (mobile scanner
   laws) vary by state. Add to shackbox.app as Planned now; Added only after it
   hears a real tower on the radio.
+- Awards and log sync: DXCC, WAS, WAZ, VUCC, IOTA, POTA, SOTA and the
+  rest (added 2026-12-18, Bruce's request; "the true ShackBox"). From the
+  logbook crate's contacts, track progress for each award: worked and
+  confirmed counts by band and mode, what is still needed, and a "new one"
+  flag on decodes, spots and the scanner (a new DXCC entity, state, grid,
+  park or summit). Pages: one HamClock-style map page per award (DXCC
+  entities and CQ/ITU zones shaded worked/confirmed, US states for WAS,
+  grids for VUCC, parks and summits for POTA/SOTA), plus an operator-type
+  view (DXer, contester, POTA/SOTA activator or hunter, VHF/grid chaser)
+  that picks which counts and pages show first.
+  Log sync over Wi-Fi (phone hotspot first; queue uploads when offline):
+  ARRL Logbook of the World (upload is a TQSL-signed file made with the
+  operator's own LoTW certificate; first check whether signing can be done
+  on the radio or the page hands a file to TQSL on the PC), Club Log, QRZ
+  Logbook, eQSL, HRDLog/HamQTH, POTA and SOTA (POTA has no published API
+  terms; SOTA requires prior approval for AI-written software, see the
+  POTA/SOTA item). Download confirmations back (LoTW QSL report, Club Log
+  matches) to mark contacts confirmed. Each service's terms checked before
+  any automated access; publish only what the operator chose.
+  Secrets: API keys, passwords and the LoTW certificate/key live only on the
+  operator's card or radio settings, never in the repo, logs or tests,
+  masked like the Wi-Fi password; uploads never run unattended without the
+  operator turning sync on. Data: DXCC entity and prefix tables need a source
+  whose licence allows shipping (check cty.dat and ARRL's list; otherwise a
+  user-supplied file); list it in docs/PROVENANCE.md. Library parts (award
+  rules, prefix lookup, ADIF fields, upload file formats) are PC-testable
+  and can go to a cloud session; pages and network code go to the firmware.
+  Add to shackbox.app as Planned now; Added only after it runs on a radio.
 - ACARS receive (added 2026-12-17, Bruce's request): aircraft text
   messages on VHF airband (131.550, 131.725, 130.025, 129.125 MHz and
   others by region), 2400 bit/s MSK on AM, so it decodes from the AM audio
