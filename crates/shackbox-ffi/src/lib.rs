@@ -60,6 +60,7 @@ pub mod g3ruh_if;
 pub mod bpsk1200_if;
 pub mod ascope_if;
 pub mod fdnet_if;
+pub mod kmem_if;
 pub mod olivia_if;
 pub mod navtex_if;
 pub mod acars_if;
@@ -551,6 +552,7 @@ mod abi_guard {
             include_str!("bpsk1200_if.rs"),
             include_str!("ascope_if.rs"),
             include_str!("fdnet_if.rs"),
+            include_str!("kmem_if.rs"),
             include_str!("olivia_if.rs"),
             include_str!("navtex_if.rs"),
             include_str!("acars_if.rs"),
@@ -624,6 +626,7 @@ mod abi_guard {
             include_str!("../include/shackbox_bpsk1200.h"),
             include_str!("../include/shackbox_ascope.h"),
             include_str!("../include/shackbox_fdnet.h"),
+            include_str!("../include/shackbox_kmem.h"),
             include_str!("../include/shackbox_olivia.h"),
             include_str!("../include/shackbox_navtex.h"),
             include_str!("../include/shackbox_acars.h"),

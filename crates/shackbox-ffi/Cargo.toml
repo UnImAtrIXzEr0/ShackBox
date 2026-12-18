@@ -30,6 +30,7 @@ g3ruh = { path = "../g3ruh" }
 bpsk1200 = { path = "../bpsk1200" }
 ascope = { path = "../ascope" }
 fdnet = { path = "../fdnet" }
+kmem = { path = "../kmem" }
 olivia = { path = "../olivia" }
 navtex = { path = "../navtex" }
 acars = { path = "../acars" }

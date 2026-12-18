@@ -161,6 +161,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kmem"
+version = "0.1.0"
+dependencies = [
+ "cw",
+]
+
+[[package]]
 name = "libm"
 version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -262,6 +269,7 @@ dependencies = [
  "il2p",
  "jt65",
  "jt9",
+ "kmem",
  "libm",
  "logbook",
  "mapfile",
