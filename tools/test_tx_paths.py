@@ -22,7 +22,8 @@ the code that keys asks it, and that nothing else keys:
   - the console's raw writes (mw, dsp w/dac/f40/f24, tx sub/subcmd) ask
     tx_guard_raw_ok, "go" is USB only, and "tx on" is USB only;
   - the menu rows only set the value;
-  - the receive-only FOX page (app/fox_*) names no transmit entry point;
+  - the receive-only FOX page (app/fox_*) and the GPS track logger
+    (app/track_*) name no transmit entry point;
   - the receive-only ACARS page (app/acars_*: the airband, where nothing
     may transmit) names no transmit entry point, and tunes by
     radio_request() only;
@@ -273,7 +274,8 @@ def main():
     # the PTT), and no T/R line or RF DAC
     for name in ("app/fox_log.c", "app/fox_card.c", "app/fox_ui.c", "app/fox_log.h", "app/fox_card.h",
                  "app/fox_ui.h", "app/acars_msg.c", "app/acars_rx.c", "app/acars_ui.c", "app/acars_msg.h",
-                 "app/acars_rx.h", "app/acars_ui.h"):
+                 "app/acars_rx.h", "app/acars_ui.h", "app/track_log.c", "app/track_card.c", "app/track_log.h",
+                 "app/track_card.h"):
         p = root / name
         ok(p.exists(), "%s is there" % name)
         if not p.exists():
