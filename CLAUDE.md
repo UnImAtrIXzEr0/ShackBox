@@ -792,7 +792,9 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   to the next step; into an antenna is allowed inside amateur bands only,
   short low-power steps, CW ID with the callsign at the end of each sweep;
   Transmit ON and a real touch to start, tx_guard limits, bench lock until
-  Bruce bench-checks it. int16 waits until all transmit parts are built
+  Bruce bench-checks it. Sweep CW ID (Bruce, 2026-12-18): sent
+  on the lowest-SWR step; no ID after STOP; no ID when every step is over
+  5:1 (built so on branch tx-sweep). int16 waits until all transmit parts are built
   (phases 1-3, 3b library wiring, DV, sweep); audio modes stay locked until
   the TX_AUDIO B0-B11 bench checks; hotspot RF relay stays receive-only.
 
