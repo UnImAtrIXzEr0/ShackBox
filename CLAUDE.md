@@ -774,7 +774,10 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   (Bruce, 2026-12-18: "voice and digital"): SSB/AM/FM/WFM and the digital
   voice modes: filter widths, AGC, NB/NR, notch, mic gain, compressor,
   ALC, VOX, monitor, CTCSS/DCS tones, repeater offset/duplex, squelch,
-  RX/TX EQ, DV call routing and the vocoder options. First a table in
+  RX/TX EQ, DV call routing and the vocoder options. DMR on the radio itself
+  (Bruce, 2026-12-18; probably missing today): my DMR ID, talkgroup,
+  time slot, colour code, contact list (from IDS.BIN), RX group list,
+  and the same for YSF/P25/NXDN/M17/dPMR IDs and rooms. First a table in
   docs/SETTINGS.md: mode, each setting, where it is in the menu, its
   default, whether it is saved and read, what is missing; then build the
   missing ones in one consistent layout (each mode's page has a SET key),
@@ -782,6 +785,15 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   nightly UI test walking every settings page. Old settings files must
   still load (new bytes default safely; transmit stays OFF). Add it to the
   site's workbench as In progress.
+- Morse trainer and games (added 2026-12-18, Bruce's request; after the
+  release): the 705 as a Morse trainer, so the Morserino-32 can stay home.
+  Ideas from its public feature list only (no code): Koch lessons, random
+  letters, words and callsigns, an echo trainer (it sends, you key it
+  back), QSO practice, and a game (letters fall, key them before they
+  land). Sound is speaker sidetone only (crates/cw sidetone); practice
+  NEVER keys the radio (test that tx_guard sees no request). Paddle or
+  straight key on the KEY jack once that driver exists, touchscreen keys
+  until then.
 - Full-screen APRS map, weather and propagation pages (added 2026-12-18,
   Bruce's request; prompted by BI1BIF's IC-705 firmware patch 1.10.0 adding
   a weather forecast, shortwave propagation and a better APRS full-screen
