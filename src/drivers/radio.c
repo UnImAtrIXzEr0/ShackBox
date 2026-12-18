@@ -34,6 +34,7 @@
 #include "call_rx.h"
 #include "codec_info.h"
 #include "tx_guard.h"
+#include "cw_key.h"
 #include "ssb_rx.h"
 
 static void cmd(uint32_t w);            /* below, with the status words */
@@ -1979,6 +1980,8 @@ static int tx_digital;                  /* radio_tx_digital as it was at key-up 
 static int tx_cut;                      /* a safeguard (tx_guard.h) ends it now, no tail */
 static volatile int tx_ever;            /* keyed at least once since the start */
 static int tx_open;                     /* keyed by PTT: no end of its own */
+static int tx_cw;                       /* keyed CW (cw_key.h): the keyer ends it */
+static uint32_t tx_ms;                  /* ms, counted by tx_poll (for the keyer) */
 static uint32_t tot_at, tot_frac;       /* the time-out timer's last poll (ticks), and the rest */
 #define TX_TAIL_MAX_MS 800              /* its time at most (P25: up to two LDUs, 360 ms, and a TDU) */
 volatile int radio_want_dsp_flash;      /* 1: boot the SHARC from its flash (stock's program) */
@@ -2396,6 +2399,7 @@ static int tx_poll(void)
     int ptt = ptt_poll(now);
     uint8_t protect_drive;
     static int by_ptt;
+    int cw_want = 0;
 
     tx_guard_ptt(ptt_down);
     tx_guard_beat();                    /* the transmit owner is alive (tx_guard_watch) */
@@ -2412,6 +2416,7 @@ static int tx_poll(void)
         clk_at = now;
         clk_frac = d % TICKS_PER_MS;
         tx_guard_clock(d / TICKS_PER_MS);
+        tx_ms += d / TICKS_PER_MS;
     }
 
     if (ptt == 1 && want < 0 && !radio_tx.on) {
@@ -2426,6 +2431,11 @@ static int tx_poll(void)
         ptt_src = -1;
         LOGI("PTT released");
     }
+
+    /* CW's request comes with its text (cw_key_send): taken with it,
+       keyed or refused, so a refused one never goes out later */
+    if (want >= 0 && !by_ptt)
+        cw_want = cw_key_take(asked_src);
 
     if (radio_want_dsp_flash && !radio_tx.on) {
         radio_want_dsp_flash = 0;
@@ -2460,6 +2470,9 @@ static int tx_poll(void)
             radio_tx_refusals++;
             why = TXG_LOCKED;
             LOGW("TX refused: no %s (SET > DV My Station)", missing);
+        } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_CW && !by_ptt &&
+                   (!cw_want || (radio.mode != RADIO_CW && radio.mode != RADIO_CWR))) {
+            why = TXG_LOCKED;           /* keyed CW: its text, in CW or CW-R only (cw_key_send) */
         } else if (want > 0 && !radio_tx.on && radio.rx) {
             why = tx_guard_may_key(!by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
                                    radio.hz, radio.mode, radio_tx_digital);
@@ -2487,7 +2500,14 @@ static int tx_poll(void)
             tx_guard_keyed(1);
             tot_at = ticks();
             tot_frac = 0;
+            if (cw_want)
+                cmd(CW_KEY_GATE_ON);    /* the SHARC's CW keyed by our words, before the transmit bit */
             tx_on();
+            if (cw_want) {              /* the keyer from now (tx_on took its time) */
+                cw_key_start(tx_ms + (ticks() - now) / TICKS_PER_MS);
+                tx_cw = 1;
+                cw_want = 0;
+            }
             radio_tx.band = radio.band;     /* for its meters afterwards (the SWR page) */
             radio_tx.hz = radio.hz;
             radio_tx.ms_on = 0;         /* tx_protect: a new one */
@@ -2499,6 +2519,8 @@ static int tx_poll(void)
             tx_open = 0;
         }
     }
+    if (cw_want)
+        cw_key_stop();                  /* not keyed: its text dropped */
     if (!radio_tx.on) {
         static uint32_t vd_at;
 
@@ -2567,6 +2589,21 @@ static int tx_poll(void)
        stop on the PA's current */
     if (tx_protect(&protect_drive) && !tx_cut)
         tx_cut = 1;
+    if (tx_cw && !tx_cut) {
+        /* keyed CW (cw_key.h): the keyer's runs to the SHARC, the lead
+           ahead; on while it holds; a key stuck down cuts it */
+        uint32_t cw_w[CW_KEY_WORDS];
+        int n, st = cw_key_poll(tx_ms, cw_w, &n);
+
+        for (int i = 0; i < n; i++)
+            cmd(cw_w[i]);
+        if (st == CW_KEY_STUCK) {
+            LOGW("TX cut: CW key stuck down");
+            tx_cut = 1;
+        } else {
+            radio_tx.until = st == CW_KEY_HOLD ? now + 1000u * TICKS_PER_MS : now;
+        }
+    }
     if (tx_cut) {                       /* a guard stopped it: no tail */
         radio_tx.until = now;
         radio_tx_hold = 0;
@@ -2604,6 +2641,11 @@ static int tx_poll(void)
     tx_off();
     radio_tx.on = 0;
     tx_guard_keyed(0);
+    if (tx_cw) {                        /* after the transmit bit is off: CW steady again */
+        cmd(CW_KEY_GATE_OFF);
+        cw_key_stop();
+        tx_cw = 0;
+    }
     radio_tx_fold = RADIO_FOLD_NONE;
     radio_tx_swr = -1;
     radio_tx.ms = (now - radio_tx.t0) / TICKS_PER_MS;
