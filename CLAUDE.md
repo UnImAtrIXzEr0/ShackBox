@@ -684,6 +684,10 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   for stock, link shackbox.app and the beta bug report form. Only features
   that ran on a radio are named as working; the rest as "coming". Check
   every link loads before marking the drafts ready. Never post: Bruce posts.
+  Also say the story (Bruce): built and tested with Claude, with the goal
+  of transmit working and in a release by Christmas, as a Christmas present
+  to 705 owners. Only claim transmit is in the release if the bench tests
+  (dummy load, 1%) passed and Bruce says so; otherwise "transmit coming".
 - Christmas start-up (Bruce, 2026-12-18, wanted now, not only on the 25th):
   (1) DONE in the repo: a Christmas SPLASH.BMP (snow, lights, tree, "Merry
   Christmas and 73 from ShackBox"; 480x272 16-bit made with png2bmp.py) is
