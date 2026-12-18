@@ -154,13 +154,20 @@
       <strong>MENU &gt; SET &gt; SD Card &gt; Firmware Update</strong>, choose
       <strong><code>705SDB40.dat</code></strong>, confirm. Do not touch the radio or its power while it
       updates. It restarts into Icom's stock firmware when done; that is expected.</li>
-    <li>Switch off. Switch on with a <strong>short press of POWER</strong>: ShackBox starts.</li>
-    <li>Switch off. Switch on <strong>holding POWER</strong> (about half a second): Icom's stock firmware
-      starts. Check this once now, so you know your way back works.</li>
-    <li>Back up the radio's EEPROMs (INSTALL.md, step 0 and step 4).</li>
+    <li><strong>Power down fully:</strong> switch off, and unplug the USB cable and the DC supply.
+      Icom's firmware never fully switches off while either is plugged in, and the restart after the
+      update does not start ShackBox.</li>
+    <li><strong>Tap POWER</strong> (a short press; do not hold it): ShackBox starts. If Icom's
+      firmware starts instead, do a cold start: take the battery off for about 30 seconds (USB and DC
+      still unplugged), put it back, and tap POWER again.</li>
+    <li>Check your way back once: switch off, then switch on <strong>holding POWER</strong> (about
+      half a second): Icom's stock firmware starts. Then power down fully and tap POWER again.</li>
+    <li>Transmit starts OFF (SET &gt; Function &gt; Transmit) and Max TX Power at 1 %. Copy your EEPROM
+      backup off the card: <code>\IC-705\EEPR705.BIN</code> and <code>EEPR706.BIN</code>, made at the
+      first start.</li>
   </ol>
-  <p>If a short press starts the stock firmware: unplug the DC supply and the USB cable, take the
-  battery off for 30 seconds, then try again (INSTALL.md, Troubleshooting).</p>
+  <p>After every update by card reader, power down fully and tap POWER the same way. If a tap still
+  starts Icom's firmware, see INSTALL.md, Troubleshooting.</p>
   <p>To go back to stock completely: MENU &gt; SET &gt; SD Card &gt; Firmware Update, choose your
   own package, <code>705E141.dat</code> or <code>705E140.dat</code> (it is on the card in
   <code>\IC-705\Firmware\</code>).</p>

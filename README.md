@@ -549,40 +549,48 @@ is accepted as **untested**: checked on a computer only, and
 tick box for it). Its FPGA, DSP and Wi-Fi parts are the same as 1.40's.
 Japanese radios (`705J140.dat`) are untested on a radio too.
 
-ShackBox installs exactly the way Open705 does. **Follow Open705's
-installation guide**:
-[docs/install.md in Open705](https://github.com/va3bpf/Open705/blob/develop/docs/install.md).
-In short:
+ShackBox installs the way Open705 does (the hook and the stock updater are
+Open705's). **Follow [docs/INSTALL.md](docs/INSTALL.md)**; in short:
 
-1. **Back up the radio first**: its main flash and its two EEPROMs, which
-   hold this radio's calibration. The guide says how.
-2. **Install the hook** with the radio's own firmware updater, from a patched
-   package that the build makes from **your own copy** of Icom's official
-   package (`705E140.dat`). A power cut during this update can leave a radio
-   that only a flash programmer and your backup can bring back.
-3. **Copy the card files** to `\IC-705\` on the SD card (see
-   [How it starts](#how-it-starts)): `BOOT.BIN`, `APP.BIN`, `DSPPROG.BIN`,
-   `FPGA.BIN` (made from your own Icom package), and optionally `WORLD.MAP`,
-   `SPLASH.BMP` and `WIFI.TXT`.
-4. **Switch on with a short press of POWER.**
+1. **Back up first**: Icom's Save Setting, and a full chip backup if you
+   can (docs/INSTALL.md, step 0). ShackBox copies your EEPROMs (the
+   radio's calibration) to the card by itself at its first start.
+2. **Make the card** with `shackbox-setup` or the
+   [web installer](https://shackbox.app/install/), from your own copy of
+   Icom's `705E140.dat`.
+3. **Install the hook** with the radio's own updater: MENU > SET > SD Card >
+   Firmware Update, choose `705SDB40.dat`. Use a full battery or a steady
+   DC supply: a power cut during this update can leave a radio that only a
+   flash programmer and your backup can bring back.
+4. **Power down fully:** switch off, and unplug the USB cable and the DC
+   supply (Icom's firmware never fully switches off while either is
+   plugged in).
+5. **Tap POWER:** ShackBox starts. If Icom's firmware starts instead, take
+   the battery off for about 30 seconds and tap POWER again
+   ([details](docs/INSTALL.md#power-down-fully-then-power-up-into-shackbox)).
 
-**To use the stock firmware**, hold POWER at switch-on, or take the card out.
-To remove the hook completely, install Icom's official package again with the
-radio's firmware updater.
+**To use the stock firmware**, hold POWER for about half a second at
+switch-on, or take the card out. To remove the hook completely, install
+Icom's official package again with the radio's firmware updater.
 
 ## Updating
 
 Once the hook is in, new versions go to the card without taking it out,
 using Open705's `tools/ic705_update.py` (needs `pyserial`):
 
-- **Over USB.** Start the tool, then switch the radio on with the USB cable
-  in. For example `python3 tools/ic705_update.py APP.BIN --run` sends a new
-  `APP.BIN` and starts it. The same tool takes screenshots (`--shot`) and
-  runs console commands (`--cmd`).
+- **Over USB.** With ShackBox running and the USB cable in,
+  `python3 tools/ic705_update.py BOOT.BIN APP.BIN DSPPROG.BIN --restart`
+  sends the files and restarts ShackBox with them. The same tool takes
+  screenshots (`--shot`) and runs console commands (`--cmd`).
 - **Over Wi-Fi.** With the radio on your network, the same tool talks to the
   radio's command line on TCP port 7050:
   `python3 tools/ic705_update.py --host <radio address> APP.BIN --restart`.
   Set `CONSOLE_PASSWORD=` in `WIFI.TXT` if others share the network.
+- **With a card reader.** Copy the files to `\IC-705\`, put the card back,
+  then power down fully (USB and DC unplugged) and tap POWER.
+
+If the radio shows Icom's firmware after an update, power down fully and
+tap POWER ([details](docs/INSTALL.md#power-down-fully-then-power-up-into-shackbox)).
 
 A file reaches the card only if its CRC is right, and `BOOT.BIN` and
 `APP.BIN` only with a valid header.

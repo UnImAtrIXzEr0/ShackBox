@@ -109,11 +109,13 @@ restoring in full.
    export radios (`705E140.dat`) it needs a port. So for most radios a full
    backup before the install is not yet possible without opening the radio
    and using a flash programmer. Decide whether you accept that.
-3. **The EEPROM backup** (your radio's calibration): ShackBox's
-   `tools/eeprom_backup.py` reads both EEPROMs through ShackBox's console,
-   twice, and keeps them only if both reads match. It needs ShackBox
-   running, so you do it right after the first start (step 4). It has been
-   tested only against a simulated radio so far.
+3. **The EEPROM backup** (your radio's calibration): ShackBox copies both
+   EEPROMs to the card by itself at its first start (`\IC-705\EEPR705.BIN`
+   and `EEPR706.BIN`; it reads each twice and keeps them only if both reads
+   agree, and never overwrites them). Copy them off the card after the
+   first start (step 4). `tools/eeprom_backup.py` reads them again over
+   USB as a second copy. Both were checked on a real radio and gave the
+   same bytes.
 
 Keep backups off the card, in two places, and do not publish them: they
 hold your radio's calibration and network settings.
@@ -206,23 +208,45 @@ This is Open705's procedure, unchanged.
 3. **MENU > SET > SD Card > Firmware Update**, choose **`705SDB40.dat`**,
    and confirm. The radio writes the package and restarts into Icom's
    stock firmware. It looks exactly as before; that is expected.
+4. **Now power down fully** (step 4). The restart after the update does
+   not start ShackBox: the hook starts the card only after a switch-on
+   with POWER.
 
 ## 4. First start
 
-1. Switch off.
-2. **Switch on with a short press of POWER.** ShackBox starts from the card
-   (you see the start screen above, then the ShackBox radio).
-3. Switch off. **Switch on and keep holding POWER**: Icom's stock firmware
-   starts. Check this once now, so you know your way back works.
-4. **After the stock firmware, mind the cables.** If the stock firmware ran
-   and you switch off with the DC supply or the USB cable plugged in, the
-   next short press starts the stock firmware again: it never fully
-   switched off. Unplug both, switch off, then short press. (If ShackBox ran
-   last, this does not apply.)
-5. **Make the EEPROM backup now** (step 0, point 3): with ShackBox running
-   and the USB cable in,
-   `python3 tools/eeprom_backup.py --serial COM5` (Windows; your COM port)
-   or `--serial /dev/ttyACM0` (Linux), or over Wi-Fi once set up,
+### Power down fully, then power up into ShackBox
+
+Do this after installing the hook, after every update by card reader or
+`shackbox-setup`, and whenever a tap of POWER starts Icom's firmware.
+
+1. **Switch the radio off.**
+2. **Unplug the USB cable and the DC supply.** Icom's firmware never fully
+   switches off while either is plugged in, and then the next switch-on
+   does not go through the hook.
+3. **Tap POWER** (a short press; do not hold it). ShackBox starts: its
+   start screen, then the ShackBox radio.
+4. **If Icom's firmware starts instead, do a cold start:** switch off, take
+   the battery off for about 30 seconds (USB and DC still unplugged), put
+   it back, and tap POWER again.
+
+**Holding POWER for about half a second at switch-on starts Icom's
+firmware instead.** That is your way back; Icom's firmware is never
+removed. The normal hook shows nothing on the POWER LED; the diagnostic
+hook (step 8) blinks why it did not start the card.
+
+### The first time
+
+1. Power down fully and tap POWER, as above. ShackBox starts.
+2. **Check your way back once:** switch off, then switch on holding POWER
+   for about half a second: Icom's firmware starts. Then power down fully
+   and tap POWER again to return to ShackBox.
+3. **Transmit is OFF** (SET > Function > Transmit), and Max TX Power is
+   1 %. Leave them so until you have read step 9.
+4. **Copy your EEPROM backup off the card** (step 0, point 3):
+   `\IC-705\EEPR705.BIN` and `EEPR706.BIN`, made at this first start.
+   Optional second copy over USB, with ShackBox running and the USB cable
+   in: `python3 tools/eeprom_backup.py --serial COM5` (Windows; your COM
+   port) or `--serial /dev/ttyACM0` (Linux), or over Wi-Fi once set up,
    `python3 tools/eeprom_backup.py --tcp ic705.local`. It needs pyserial
    for USB (`pip install pyserial`).
 
@@ -255,28 +279,40 @@ All on the radio: MENU, then SET (page 2 of the MENU).
 
   The radio is then found as `ic705.local`, and a browser at
   `http://ic705.local/` shows its front panel, screen, receive audio and
-  console. The password is stored in plain text on the card. Set
-  `CONSOLE_PASSWORD` if others share the network.
+  console. The password is stored in plain text on the card: never share
+  `WIFI.TXT` or paste it into a bug report. Set `CONSOLE_PASSWORD` if
+  others share the network.
 
 ## 6. Updating later
 
 New ShackBox versions only change files on the card; the hook and
-`FPGA.BIN` stay.
+`FPGA.BIN` stay. Copy the card's `\IC-705` and `\SHACKBOX` folders to
+your computer first.
 
-- **Easiest:** take the card out, run the new release's
-  `shackbox-setup` again with the same package and card. It replaces the
-  changed files (it asks first) and leaves the rest.
-- **By hand:** copy `BOOT.BIN`, `APP.BIN`, `DSPPROG.BIN` and `WORLD.MAP`
-  from the new release's `IC-705` folder to `\IC-705\` on the card.
-- **Over USB, card in the radio** (needs `pip install pyserial`): start
-  the tool, then switch the radio on with the USB cable in:
-  `python3 tools/ic705_update.py IC-705/APP.BIN --run`
+- **With a card reader:** switch the radio off and take the card out. Run
+  the new release's `shackbox-setup` again with the same package and card
+  (it replaces the changed files, asking first, and leaves the rest), or
+  copy `BOOT.BIN`, `APP.BIN`, `DSPPROG.BIN` and `WORLD.MAP` from the new
+  release's `IC-705` folder to `\IC-705\` on the card. Put the card back,
+  then [power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox).
+- **Over USB, card in the radio** (needs `pip install pyserial`), with
+  ShackBox running and the USB cable in:
+  `python3 tools/ic705_update.py IC-705/BOOT.BIN IC-705/APP.BIN IC-705/DSPPROG.BIN --restart`
+  The tool sends the files, then restarts ShackBox with them.
 - **Over Wi-Fi:**
-  `python3 tools/ic705_update.py --host ic705.local IC-705/APP.BIN --restart`
+  `python3 tools/ic705_update.py --host ic705.local IC-705/BOOT.BIN IC-705/APP.BIN IC-705/DSPPROG.BIN --restart`
   (add `--password` if you set `CONSOLE_PASSWORD`).
 
-A file reaches the card only if its checksum is right, and `BOOT.BIN` and
-`APP.BIN` only with a valid header.
+After a USB or Wi-Fi update the radio restarts by itself. If it then
+shows Icom's firmware, or nothing,
+[power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox).
+
+The tool checks every file (name, header, checksum, size) before it sends
+any, so a refusal leaves the card as it was. A file reaches the card only
+if its checksum is right, and `BOOT.BIN` and `APP.BIN` only with a valid
+header. A `BOOT.BIN` or `APP.BIN` from before 2026-12-17 takes at most
+1.5 MB over USB or Wi-Fi, so the first update to a bigger build goes by
+card reader.
 
 ## 7. Going back to stock completely
 
@@ -292,15 +328,44 @@ A file reaches the card only if its checksum is right, and `BOOT.BIN` and
 
 | What you see | What to do |
 |---|---|
-| A short press starts the stock firmware, though the card is in | Stock ran last and was switched off with DC or USB plugged in. **Cold start:** unplug the DC supply and the USB cable, take the battery off for 30 seconds, put it back, short press. |
-| Still only stock after a cold start | Check the card: `\IC-705\BOOT.BIN` at the top level of a FAT32 card (run `shackbox-setup` again; it checks the card and re-reads every file). Then try the **diagnostic hook**: run `shackbox-setup` with `--diag`, install `705SDB4D.dat` instead (step 3). At each short press it blinks a code on the POWER LED saying why it did not start the card (no card, card errors, no FAT, no `\IC-705`, no `BOOT.BIN`, bad header or CRC), then starts the stock firmware. The codes are listed in `firmware/hook/README.md` of the source repository (from Open705). Install `705SDB40.dat` again afterwards. |
-| `shackbox-setup` says the card is exFAT or NTFS | Format it FAT32, best in the radio: MENU > SET > SD Card > Format (stock firmware). Cards over 32 GB: use a 32 GB or smaller card. |
+| A short press starts the stock firmware, though the card is in | Stock ran last and was switched off with DC or USB plugged in, or the radio restarted by itself (after an update, say). [Power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox); if stock still starts, the cold start there (battery off for about 30 seconds). |
+| Still only stock after a cold start | Check the card: `\IC-705\BOOT.BIN` at the top level of a FAT32 card (run `shackbox-setup` again; it checks the card and re-reads every file). Then try the **diagnostic hook** (below). || `shackbox-setup` says the card is exFAT or NTFS | Format it FAT32, best in the radio: MENU > SET > SD Card > Format (stock firmware). Cards over 32 GB: use a 32 GB or smaller card. |
 | `shackbox-setup` refuses the package | Use `705E140.dat` or `705E141.dat` straight from Icom's download (not changed). For `705E141.dat` (1.41) add `--untested`: it is accepted as untested, not yet installed on a radio with ShackBox. A damaged download: download it again. Another version: wait for a ShackBox release that lists it. |
 | "read back differs" or card errors | The card may be failing or was pulled out. Format it, or use another card. |
 | ShackBox crashes or hangs | It goes back to its boot stage by itself and shows why on the screen. Switch on holding POWER for stock. Report it (below). |
 | ShackBox does not switch off | Hold POWER for 1 s; if that fails, take the battery off. |
 | Settings look wrong | ShackBox keeps its own settings on the card (`\IC-705\SETTINGS.BIN`); the stock settings are untouched. |
 | The radio does not start at all, with or without card or POWER held | The bootstrap is damaged (power cut during step 3). Only a flash programmer on the opened radio with a full backup can fix it: Open705's docs/install.md, "If the radio does not start". This has not happened or been tried so far. |
+
+### The diagnostic hook and its LED codes
+
+The normal hook (`705SDB40.dat`) shows nothing on the POWER LED. To see
+why a tap of POWER does not start ShackBox, run `shackbox-setup` with
+`--diag` and install the diagnostic hook, `705SDB4D.dat`, the same way as
+in step 3. Then, at each switch-on:
+
+- **A tap of POWER:** the POWER LED stays on for about 3 seconds, then
+  ShackBox starts. If it cannot start the card, it blinks a code instead
+  (a group of flashes for each number, the code shown twice), then starts
+  Icom's firmware.
+- **Two short flashes:** a restart that was not a POWER switch-on (right
+  after an update, say). Icom's firmware starts.
+  [Power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox).
+- **POWER held for half a second:** Icom's firmware at once, no flashes.
+
+| Code | Meaning |
+|---|---|
+| 1, 1 | No card found |
+| 2, s, e | The card would not start, at step s (1 card detect, 2 clock, 3 CMD0, 4 ACMD41, 5 CMD2, 6 CMD3, 7 CMD7, 8 CMD16, 9 transfer clock), error e (1 no card, 2 time-out, 3 card error, 4 busy, 5 unusable) |
+| 3, e | No FAT16/FAT32 file system (6 none, 7 FAT12) |
+| 4, 8 | No `\IC-705` folder |
+| 5, 8 | No `BOOT.BIN` |
+| 6, n | `BOOT.BIN` header: 1 size, 2 read, 3 magic or CRC, 4 load range |
+| 7, n | Loading failed: 1 read, 2 image CRC |
+| 8 | An exception |
+
+The codes come from `firmware/hook/README.md` (Open705's hook). Install
+`705SDB40.dat` again afterwards.
 
 **Where the logs are.** ShackBox writes its log to its console: on the web
 page (`http://ic705.local/`, console under the front panel) or the USB

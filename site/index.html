@@ -298,6 +298,21 @@
       </div>
     </div>
 
+    <h3 class="reveal" id="onradio-h">Then, on the radio</h3>
+    <ol class="howto reveal">
+      <li>Back up first (<a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md#0-back-up-first">INSTALL.md, step 0</a>).
+      With a full battery or a steady DC supply, install the hook: MENU &gt; SET &gt; SD Card &gt;
+      Firmware Update, choose <code>705SDB40.dat</code>. The radio restarts into Icom's firmware.</li>
+      <li><strong>Power down fully:</strong> switch off, and unplug the USB cable and the DC supply.
+      Icom's firmware never fully switches off while either is plugged in.</li>
+      <li><strong>Tap POWER</strong> (a short press): ShackBox starts. If Icom's firmware starts
+      instead, take the battery off for about 30 seconds and tap POWER again.</li>
+      <li>Hold POWER for about half a second at switch-on for Icom's firmware: your way back.
+      Transmit starts OFF.</li>
+    </ol>
+    <p class="small reveal">Do the same full power down after every update by card reader. The full
+    steps: <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md#power-down-fully-then-power-up-into-shackbox">INSTALL.md</a>.</p>
+
     <h3 class="reveal" id="icom-h">Getting Icom's firmware from Icom</h3>
     <p class="reveal">Download it only from Icom's own website. Check your radio's version first:
     MENU &gt; SET &gt; Others &gt; Information &gt; Version.</p>
@@ -433,8 +448,17 @@
       </details>
       <details>
         <summary>Can I update without taking the card out?</summary>
-        <p>Yes, once ShackBox runs: Open705's update tool sends new files over USB or Wi-Fi, and a file
-        reaches the card only if its checksum and header are right. See INSTALL.md, step 6.</p>
+        <p>Yes, once ShackBox runs: Open705's update tool sends new files over USB or Wi-Fi and restarts
+        ShackBox, and a file reaches the card only if its checksum and header are right. If the radio
+        then shows Icom's firmware, power down fully (USB and DC unplugged) and tap POWER. See
+        <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md#6-updating-later">INSTALL.md, step 6</a>.</p>
+      </details>
+      <details>
+        <summary>A tap of POWER starts Icom's firmware. Why?</summary>
+        <p>Icom's firmware ran last and never fully switched off, because the USB cable or the DC
+        supply was plugged in, or the radio restarted by itself after an update. Switch off, unplug
+        USB and DC, and tap POWER. If Icom's firmware still starts, take the battery off for about
+        30 seconds and tap POWER again.</p>
       </details>
       <details>
         <summary>Is it free? Can I sell it?</summary>
