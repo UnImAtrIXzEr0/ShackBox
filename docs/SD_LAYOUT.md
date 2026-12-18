@@ -29,7 +29,9 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
     CONFIG\                 the files you edit on a PC: MEMORY.CSV, MPAD.CSV, DTMF.CSV,
                             CALLLOG.BIN, CHIRP.CSV, HOME.CSV, RPT.CSV, DMM.TXT,
                             SCANNER.CSV, LAYOUT.JSN (moved from \IC-705 once)
-    LOGS\                   SCANLOG.CSV, SCANLOG1.CSV the older part (the scanner's heard log)
+    LOGS\                   SCANLOG.CSV, SCANLOG1.CSV the older part (the scanner's heard log);
+                            the contest log CONTEST.TXT, older ones CONT0001.TXT ..,
+                            its exports FD260627.LOG (Cabrillo) and FD260627.ADI (ADIF)
         DMM\                the meter's day logs, yyyymmdd.CSV, NOTIME.CSV
         POTA\               POTA/SOTA's ADIF logs A/H<yymmdd>.ADI, SPOTQ.TXT, the spot lists
         FOX\                fox hunts' tracks, FOX0001.CSV ..
@@ -74,6 +76,7 @@ Writes keep the time-outs they had.
 | fox tracks | `\SHACKBOX\LOGS\FOX` | `\IC-705\FOX` | (only written) | new folder; numbers go on from the highest in either |
 | the scanner's heard log | `\SHACKBOX\LOGS` | `\IC-705` | (only written) | new folder: `SCANLOG.CSV` starts afresh there; the old `SCANLOG.CSV`, `SCANLOG1.CSV` stay in `\IC-705` for you |
 | colour themes | `\SHACKBOX\THEMES` | `\IC-705` | both listed (a name in both once), new then old | new folder: written as `THEME.TMP`, then renamed `NAME.THM` (docs/THEMES.md) |
+| the contest log | `\SHACKBOX\LOGS` | `\IC-705` | new, then old | the contest log is appended where it was found, else in the new folder; NEW renames it CONTnnnn.TXT there; exports written beside it (docs/CONTEST.md) |
 
 - **Read:** a file is looked for in the new folder first, then in the old
   place. A list (SSTV's and RECORD's pages, PICTURE's viewer, the BBS's

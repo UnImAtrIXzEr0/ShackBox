@@ -77,6 +77,7 @@
 #define ACARS_DIR       "ACARS"         /* acars_rx.c: aircraft messages heard, private (SDP_ACARS) */
 #define ACARS_FILE      "ACARS.TXT"     /* acars_rx.c: the messages, appended; ACARS1.TXT the older part */
 #define ACARS_FILE_OLD  "ACARS1.TXT"
+#define CONTEST_FILE    "CONTEST.TXT"   /* contest_card.c (SDP_LOGS): the contest log, appended; CONTnnnn.TXT older logs */
 
 /* ---- \SHACKBOX: what is seen, swapped or kept, one folder a kind
  * (sd_paths.c). The folders are made at start (sdp_start); a kind is read

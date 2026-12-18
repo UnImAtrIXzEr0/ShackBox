@@ -94,6 +94,7 @@
 #include "world_file.h"
 #include "sat_trk.h"
 #include "pota_card.h"
+#include "contest_card.h"
 #include "scout_run.h"
 #include "menu_ui.h"
 #include "tx_guard.h"
@@ -657,6 +658,7 @@ static void card_poll(void)
     pota_card_poll();                   /* MENU > DIGITAL > POTA: contacts, spots, the queue */
     civ_usb_poll();                     /* the CI-V port, when ON (civ_usb.h) */
     usb_audio_poll();                   /* USB audio: the feed while the PC streams (usb_audio.h) */
+    contest_card_poll();                /* MENU > DIGITAL > CONTEST: the log read, appended, exported */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
 }
 
