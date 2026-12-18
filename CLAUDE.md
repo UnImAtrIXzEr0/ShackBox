@@ -648,7 +648,28 @@ checks, 0 failed; RAM 122280 B free): card C:\open705\card-beta2-int8
 (3e64fca; 209581 checks, 0 failed): card C:\open705\card-beta2-int10
 (APP d509d4c1, BOOT ed17de80). 1.41 never installed on a radio yet.
 Then sat-page merged (f2d5653; 209805 checks, 0 failed; RAM 121864 B free):
-- **int12 (2026-12-17 ~17:05 ET), card-beta2-int12 (load this one)**: int11 +
+- **int13 (2026-12-17 ~22:45 ET), card-beta2-int13s, ON BRUCE'S RADIO**: int12 +
+  USB audio (OFF default), fpga_link (every ARM FPGA word in one module),
+  DSB/ISB receive inside SSB (QUICK menu; DSPPROG.BIN changed) with Open705
+  PR #33's eSSB 5.0k/4.0k filters, themes + theme editor (settings byte
+  387..395), contest page (DIGITAL row 18, logs in \SHACKBOX\LOGS), SSTV
+  receiver in lent heap, and `put` into \IC-705\SAT (TLE.TXT, SATS.TXT:
+  `ic705_update.py amateur.txt=SAT\TLE.TXT`, weekly). 569081 checks, 0
+  failed, 36344 B RAM free. Library 09c4476c (/root/sbx-lib14). APP.BIN
+  4be12cde, BOOT.BIN 32ec342b, DSPPROG 715e28f5. Loaded over USB 22:45 ET.
+  Emergency mode does NOT fit (needs ~40 KB, 37 KB free): branch int13-emg,
+  waits for a RAM plan (largest .bss: the library's rxmode_if::AREA 889 KB).
+  Radio results 2026-12-17 evening (int12, then int13): old SD card failing
+  (read errors; replaced, settings from the 05:00 backup); screen self-test
+  123 passed, 0 failed, 1 skipped (quiet band); S-meter follows real
+  signals on WFM/NOAA/airband/2 m/20 m; SCOUT decoded 7 FT8 stations on 80 m
+  in 6 min and restored the frequency; CLOCK, POTA, FOX, ACARS (CPU 14%)
+  open with sensible data; SAT lists passes from CelesTrak elements (94
+  sets, 0 refused) with Doppler. RDS gets no samples on the stock FPGA
+  (expected: needs the Open705 FPGA's wide stream). Not yet on the radio:
+  lockup test (needs Bruce), CI-V two ports, Wi-Fi (Bruce sets it in the
+  morning; WIFI.TXT was on the failed card), a real SO-50/ISS pass.
+- **int12 (2026-12-17 ~17:05 ET), card-beta2-int12**: int11 +
   Japanese screens (ja-lang), CI-V over USB (civ-usb, OFF by default) and SD
   layout phase 2 (sd-layout2: the CSV files, CALLLOG.BIN and LAYOUT.JSN move
   ONCE at start to \SHACKBOX\CONFIG, old copies renamed *.OLD; back up the
