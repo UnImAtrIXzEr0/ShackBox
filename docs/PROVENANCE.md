@@ -498,3 +498,16 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - **The rate adapter** (packet sizes from the averaged ring fill, a
   phase accumulator) is ours, written for this.
 - **Licence:** ours, MIT.
+
+## CW keyer memories (src/app/kmem.c, kmem_file.c, kmem_ui.c)
+
+- **Templates, fields and cut numbers** are the library's (shackbox-modes
+  09c4476c, `crates/kmem`, MIT; the header `src/include/shackbox_kmem.h`
+  vendored unchanged): `sbx_kmem_defaults`, `sbx_kmem_set`,
+  `sbx_kmem_get`, `sbx_kmem_expand`. KEYER.TXT's line format, the page and
+  the send path through tx_guard are ours.
+- **Facts used**: the cut-number letters (0 as T, 9 as N, and the full
+  set) are common contest practice, as the library documents.
+- **Not read**: no other keyer's or logger's source (hamlib, fldigi, N1MM's
+  files, other GPL programs).
+- **Licence:** ours and the library's, MIT.
