@@ -196,6 +196,7 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | SCOUT | 15 | bottom right | DIGITAL (Scout runs on with the page closed); MAP opens CLOCK | receive only: FT8 band watch, the scan on the CLOCK map (docs/SCOUT.md) |
 | FOX | 16 | bottom right | DIGITAL; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
 | ACARS | 17 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only (docs/ACARS.md); positions as text, not on the map |
+| AIS | 18 (21 once int13's CONTEST and EMERGENCY rows and POCSAG are in) | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open; needs a wider DSP channel and a library fix to hear real ships (docs/AIS.md) |
 
 ## Keys on the radio's screen
 
