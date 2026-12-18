@@ -20,6 +20,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_REGION] = "radio region not known",
     [TXG_TX_OFF] = "transmit is off (SET > Function)",
     [TXG_TEST_FPGA] = "test FPGA, not allowed yet",
+    [TXG_RX_ONLY] = "mode is receive only (DSB/ISB)",
 };
 
 const char *tx_guard_why_text(int why)
@@ -516,6 +517,24 @@ int tx_guard_test_fpga_state(void)
     return !test_fpga ? TXG_FPGA_STOCK : test_fpga_ok ? TXG_FPGA_ALLOWED : TXG_FPGA_REFUSED;
 }
 
+/* DSB or ISB chosen (ssb_rx.c): LSB and USB refused. 0 at power-on (.bss) and tx_guard_init */
+static volatile uint8_t rx_only;
+
+void tx_guard_set_rx_only(int on)
+{
+    rx_only = on != 0;
+}
+
+int tx_guard_rx_only(void)
+{
+    return rx_only;
+}
+
+int tx_guard_rx_only_mode(int mode)
+{
+    return rx_only && (mode == RADIO_LSB || mode == RADIO_USB);
+}
+
 int tx_guard_test_fpga_allow(int yes)
 {
     if (!yes) {
@@ -584,6 +603,7 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
     int why = !tx_enabled ? TXG_TX_OFF          /* the master switch first, for every source */
               : hold != TXG_HOLD_NONE ? TXG_REGION
               : test_fpga && !test_fpga_ok ? TXG_TEST_FPGA
+              : tx_guard_rx_only_mode(mode) ? TXG_RX_ONLY       /* DSB, ISB: receive only */
               : (src == TXG_SRC_MIC || src == TXG_SRC_BT) && ptt_lock ? TXG_PTT_LOCK : tx_guard_latched();
 
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src))
@@ -868,6 +888,7 @@ void tx_guard_init(void)
     tx_enabled = 0;                     /* Transmit OFF, 1 % until the settings say otherwise */
     max_pct = TX_GUARD_MAX_POWER_DEFAULT;
     test_fpga = test_fpga_ok = 0;
+    rx_only = 0;
     note.seq = note.shown = 0;
     note.text[0] = 0;
 }

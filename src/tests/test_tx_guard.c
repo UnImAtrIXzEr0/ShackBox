@@ -1474,8 +1474,83 @@ static void test_fpga_hold(void)
     tx_guard_init();
 }
 
+/* DSB and ISB (drivers/ssb_rx.h): receive only. While one is chosen
+ * every source is refused in LSB and USB, on every band, as voice or as a
+ * digital mode's carrier, with TXG_RX_ONLY; CW, AM and FM as before; the
+ * stronger refusals still say theirs; back to SSB, allowed again */
+static void rx_only_modes(void)
+{
+    static const struct { uint32_t hz; int mode; } ssb[] = {
+        { 3800000, RADIO_LSB }, { 7200000, RADIO_LSB }, { 14200000, RADIO_USB },
+        { 14074000, RADIO_USB }, { 28400000, RADIO_USB }, { 50200000, RADIO_USB },
+        { 144200000, RADIO_USB }, { 432100000, RADIO_USB }, { 14200000, RADIO_LSB },
+    };
+    int n_ssb = (int)(sizeof ssb / sizeof ssb[0]), n, refused;
+    char t[64];
+
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    CHECK(!tx_guard_rx_only());         /* power-on: SSB */
+    CHECK_EQ(refused_everywhere(TXG_RX_ONLY), 0);
+    for (int i = 0; i < n_ssb; i++)
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, ssb[i].hz, ssb[i].mode, 0), TXG_OK);
+
+    tx_guard_set_rx_only(1);
+    CHECK(tx_guard_rx_only());
+    CHECK(tx_guard_rx_only_mode(RADIO_LSB) && tx_guard_rx_only_mode(RADIO_USB));
+    for (int m = 0; m < RADIO_MODES; m++)
+        if (m != RADIO_LSB && m != RADIO_USB)
+            CHECK(!tx_guard_rx_only_mode(m));
+    n = refused = 0;
+    for (int s = -1; s <= TXG_SRC_N; s++)       /* an unknown source each side too */
+        for (int i = 0; i < n_ssb; i++)
+            for (int d = 0; d < 2; d++) {
+                n++;
+                refused += tx_guard_may_key(s, ssb[i].hz, ssb[i].mode, d) == TXG_RX_ONLY;
+            }
+    CHECK_EQ(refused, n);
+    /* refused_everywhere's places: its two USB ones, and not CW or FM */
+    CHECK_EQ(refused_everywhere(TXG_RX_ONLY), (TXG_SRC_N + 2) * 2 * 2);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(7.030), RADIO_CW, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(29.0), RADIO_AM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    /* the note says why */
+    while (tx_guard_note(t, sizeof t))
+        ;
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BT, MHZ(14.2), RADIO_USB, 0), TXG_RX_ONLY);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\nmode is receive only (DSB/ISB)");
+    CHECK_STR(tx_guard_why_text(TXG_RX_ONLY), "mode is receive only (DSB/ISB)");
+    /* not a latch: "tx clear" leaves it */
+    CHECK(tx_guard_latched() == TXG_OK);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(14.2), RADIO_USB, 0), TXG_RX_ONLY);
+    /* the stronger refusals first: Transmit OFF, the region hold, the test FPGA */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.2), RADIO_USB, 0), TXG_TX_OFF);
+    tx_guard_set_enabled(1);
+    tx_guard_hold(TXG_HOLD_WAIT);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.2), RADIO_USB, 0), TXG_REGION);
+    tx_guard_hold(TXG_HOLD_NONE);
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.2), RADIO_USB, 0), TXG_TEST_FPGA);
+    tx_guard_test_fpga(0);
+    /* and before the band plan: out of band in USB still says receive only */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(15.0), RADIO_USB, 0), TXG_RX_ONLY);
+    /* SSB again: allowed */
+    tx_guard_set_rx_only(0);
+    CHECK(!tx_guard_rx_only() && !tx_guard_rx_only_mode(RADIO_USB));
+    for (int i = 0; i < n_ssb; i++)
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, ssb[i].hz, ssb[i].mode, 0), TXG_OK);
+    /* gone at the next start (not saved) */
+    tx_guard_set_rx_only(1);
+    tx_guard_init();
+    CHECK(!tx_guard_rx_only());
+}
+
 int main(void)
 {
+    rx_only_modes();
     console_words();
     region_hold();
     test_fpga_hold();
