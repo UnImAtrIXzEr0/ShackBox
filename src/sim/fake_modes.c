@@ -3,7 +3,7 @@
  * run as on the radio (sim_rtos.c) and call these, so the pages show
  * what they would: FT8 / FT4 decodes each slot, WSPR spots and MarsChat
  * messages, APRS stations around the GPS's position, CW, RTTY and NAVTEX
- * text, ACARS messages (made up), and the mode detector the answer a script sets (sim_detect: the
+ * text, ACARS messages and dPMR calls (made up), and the mode detector the answer a script sets (sim_detect: the
  * script's "detect" line; it does not look at the audio). Hellschreiber,
  * SSTV and transmitting give nothing.
  *
@@ -18,6 +18,7 @@
 #include "gps.h"
 #include "radio.h"
 #include "shackbox_acars.h"
+#include "shackbox_dpmr.h"
 #include "shackbox_aprs.h"
 #include "shackbox_audio.h"
 #include "shackbox_cw.h"
@@ -1106,4 +1107,86 @@ int sbx_acars_take(struct sbx_acars_msg *m, char *text, int cap)
     ac_i++;
     ac_next = sim_ms + 2500;
     return 1;
+}
+
+/* ------------------------------------------------------------ dPMR */
+
+/* made-up calls (IDs made up), from the decoder's start: a voice call
+ * with an END, a data call, and an emergency voice call left open, its
+ * frames every 80 ms */
+static const struct {
+    uint32_t at_ms, end_ms, calling, called;
+    int mode, cc, emergency;
+} DPMR_HEARD[] = {
+    { 1500, 4500, 1234567, 7654321, 0, 12, 0 },
+    { 6000, 7000, 1000001, 2000002, 2, 12, 0 },
+    { 8500, 60000, 4242, 7654321, 0, 12, 1 },
+};
+#define DPMR_N ((int)(sizeof DPMR_HEARD / sizeof DPMR_HEARD[0]))
+
+static uint32_t dp_t0, dp_next, dp_frames, dp_headers;
+static int dp_i, dp_on, dp_in;          /* the call, in it (its header sent) */
+
+int sbx_dpmr_init(void)
+{
+    dp_t0 = sim_ms;
+    dp_i = dp_in = 0;
+    dp_on = 1;
+    return 0;
+}
+
+void sbx_dpmr_set_invert(int on)
+{
+}
+
+void sbx_dpmr_push(const int16_t *x, int n)
+{
+}
+
+int sbx_dpmr_read(struct sbx_dpmr_event *e)
+{
+    uint32_t t = sim_ms - dp_t0;
+
+    if (!dp_on || dp_i >= DPMR_N || t < DPMR_HEARD[dp_i].at_ms)
+        return 0;
+    memset(e, 0, sizeof *e);
+    e->cc = DPMR_HEARD[dp_i].cc;
+    e->mode = DPMR_HEARD[dp_i].mode;
+    e->emergency = DPMR_HEARD[dp_i].emergency;
+    e->crc_ok = 1;
+    if (!dp_in) {
+        e->kind = SBX_DPMR_HEADER;
+        e->calling = DPMR_HEARD[dp_i].calling;
+        e->called = DPMR_HEARD[dp_i].called;
+        e->copies_ok = 2;
+        dp_in = 1;
+        dp_next = t;
+        dp_headers++;
+        return 1;
+    }
+    if (t >= DPMR_HEARD[dp_i].end_ms) {
+        e->kind = SBX_DPMR_END;
+        dp_in = 0;
+        dp_i++;
+        return 1;
+    }
+    if (t < dp_next)
+        return 0;
+    e->kind = SBX_DPMR_FRAME;           /* TCH all zero: silence to the vocoder */
+    e->frame = (int32_t)(dp_frames & 3);
+    dp_next = t + 80;
+    dp_frames++;
+    return 1;
+}
+
+void sbx_dpmr_counts(struct sbx_dpmr_counts *out)
+{
+    memset(out, 0, sizeof *out);
+    out->headers = dp_headers;
+    out->frames = dp_frames;
+}
+
+int sbx_dpmr_cc_for_freq(uint32_t hz, int raster_6k25)
+{
+    return hz ? (int)((hz / (raster_6k25 ? 6250u : 12500u)) % 64) : -1;    /* the simulator's stand-in */
 }

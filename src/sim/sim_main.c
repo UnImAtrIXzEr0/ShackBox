@@ -318,11 +318,19 @@ void sim_step(void)
     {   /* a receive-only page's listener in a digital voice mode: the
            discriminator at 24 kHz (120 samples in 5 ms), noise of about
            1 kHz RMS (5 units a Hz), as the vocoders' task would hand it */
+        static const struct dv_listen *started;     /* its receiver started, as voc_cmd.c's listen_run() does */
         const struct dv_listen *l = voc_link_listener();
 
+        if (!l)
+            started = 0;
         if (l && RADIO_MODE_DV(radio.mode)) {
             static uint32_t seed = 12345;
             int16_t x[120];
+
+            if (l != started) {
+                started = l;
+                l->rx_start();
+            }
 
             for (int i = 0; i < 120; i++) {
                 seed = seed * 1103515245u + 12345u;
