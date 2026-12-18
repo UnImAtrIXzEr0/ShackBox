@@ -32,6 +32,13 @@
  *   GET  /bbs/msg?n=N&p=PW    message N as JSON; 404 if there is none
  *                             The BBS's are read only: nothing on the web
  *                             sends, deletes, writes or switches it on.
+ *   POST /ptt/hello?p=PW      the web PTT (app/web_ptt.h, docs/WEB_PTT.md):
+ *                             {"on":0}, or the salt and a new challenge
+ *   POST /ptt/login?r=HEX&p=PW the challenge's response (HMAC-SHA256)
+ *   POST /ptt/cmd?c=N&o=OP&m=HEX&p=PW  a signed command (keep-alive, PTT
+ *                             on, off, log out) with its rising counter.
+ *                             Transmit only through tx_guard, with SET >
+ *                             Function > Transmit and Web PTT both ON.
  *
  * Each event stream is a browser: a console link of its own (the log kept
  * so far first, then what comes) and a screen viewer of its own. A third
@@ -63,6 +70,10 @@
 #include "charger.h"
 #include "../app/bbs.h"
 #include "../app/bbs_json.h"
+#include "../app/web_ptt.h"
+#include "settings.h"
+#include "shackbox_webptt.h"
+#include <ti/drivers/net/wifi/simplelink.h>
 
 #define CONNS      8                    /* connections at once; the NWP has 16 sockets */
 #define REQ_MAX    1024                 /* a request, header and body */
@@ -173,6 +184,21 @@ void web_audio_sample(int16_t s)
 static uint32_t now_ms(void)
 {
     return xTaskGetTickCount() * portTICK_PERIOD_MS;
+}
+
+/* @n random bytes from the NWP's true random number generator (TI's
+ * SL_NETUTIL_TRUE_RANDOM), 4 at a time: 0, or -1 */
+static int nwp_random(uint8_t *out, int n)
+{
+    for (int i = 0; i < n; i += 4) {
+        uint8_t r[4];
+        _u16 len = sizeof r;
+
+        if (sl_NetUtilGet(SL_NETUTIL_TRUE_RANDOM, 0, r, &len) < 0 || len != sizeof r)
+            return -1;
+        memcpy(out + i, r, (unsigned)(n - i < 4 ? n - i : 4));
+    }
+    return 0;
 }
 
 /* ------------------------------------------------------------ the console's links */
@@ -661,6 +687,41 @@ static int serve_bbs(struct conn *c, const char *path, const char *q, int author
     return 1;
 }
 
+/* the web PTT's requests (app/web_ptt.h): a JSON answer each, made where
+ * the request was (it is read) */
+static void serve_ptt(struct conn *c, const char *what, const char *q)
+{
+    char v[72], m[40];
+    int n = -1, ok1 = 0, ok2 = 0;
+    uint32_t counter = 0, op = 0;
+
+    if (!strcmp(what, "hello")) {
+        n = web_ptt_hello(now_ms(), c->req, sizeof c->req);
+    } else if (!strcmp(what, "login")) {
+        n = web_ptt_login(now_ms(), param(q, "r", v, sizeof v) ? v : "", c->req, sizeof c->req);
+    } else if (!strcmp(what, "cmd")) {
+        if (param(q, "c", v, sizeof v))
+            counter = parse_number(v, 10, &ok1);
+        if (param(q, "o", v, sizeof v))
+            op = parse_number(v, 10, &ok2);
+        if (ok1 && ok2 && op <= 3 && param(q, "m", m, sizeof m))
+            n = web_ptt_cmd(now_ms(), counter, (int)op, m, c->req, sizeof c->req);
+        else
+            n = web_ptt_cmd(now_ms(), 0, -1, "", c->req, sizeof c->req);     /* refused: -8 */
+    } else {
+        reply_short(c, "404 Not Found");
+        return;
+    }
+    if (n <= 0) {
+        reply_short(c, "500 Internal Server Error");
+        return;
+    }
+    reply_start(c, "200 OK", "application/json", n);
+    c->body = B_PAGE;
+    c->src = (const uint8_t *)c->req;
+    c->src_left = (uint32_t)n;
+}
+
 /* B and T name a browser whose page is still the one served */
 static int browser_of(const char *q)
 {
@@ -735,6 +796,10 @@ static void serve(struct conn *c, char *body, int body_len)
         return;
     if (password[0] && (!param(q, "p", pass, sizeof pass) || strcmp(pass, password))) {
         reply_short(c, "403 Forbidden");
+        return;
+    }
+    if (post && !strncmp(path, "/ptt/", 5)) {
+        serve_ptt(c, path + 5, q);
         return;
     }
     if (!strcmp(path, "/hotspot.json")) {
@@ -863,6 +928,8 @@ int web_listening(void)
     return listen_sd >= 0;
 }
 
+/* called inside the Wi-Fi task's critical section (wifi.c): the password
+ * only; the web PTT takes it in web_send(), where SimpleLink may be called */
 void web_config(const char *pass)
 {
     format(password, sizeof password, "%s", pass ? pass : "");
@@ -914,7 +981,14 @@ fail:
 
 int web_send(void)
 {
+    struct settings s;
     int left = 0, listeners = 0;
+
+    /* the web PTT's gate keyed from SET > Function > Web PTT and the console
+     * password (a new salt from the NWP's TRNG when either changed) */
+    settings_get(&s);
+    web_ptt_set_random(nwp_random);
+    web_ptt_config(web_ptt_on_of(s.web_ptt), password);
 
     for (int i = 0; i < CONNS; i++) {
         struct conn *c = &conns[i];
@@ -958,6 +1032,7 @@ int web_send(void)
             c->out_off += r;
         }
     }
+    web_ptt_poll(now_ms());             /* the web PTT: asks, or stops what it asked */
     if (!!listeners != audio_on) {      /* the DSP sends the audio while someone listens */
         audio_on = !!listeners;
         radio_audio_use(RADIO_AUDIO_WEB, audio_on);
@@ -1020,6 +1095,7 @@ void web_stop(void)
     failed = 0;
     if (audio_on)
         radio_audio_use(RADIO_AUDIO_WEB, audio_on = 0);
+    web_ptt_drop();                     /* no page: no web PTT */
 }
 
 void web_lost(void)
@@ -1033,6 +1109,7 @@ void web_lost(void)
     ti_server_stopped = 0;
     if (audio_on)
         radio_audio_use(RADIO_AUDIO_WEB, audio_on = 0);
+    web_ptt_drop();                     /* no page: no web PTT */
 }
 
 int web_browsers(void)

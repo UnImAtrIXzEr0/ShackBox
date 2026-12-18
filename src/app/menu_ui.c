@@ -87,6 +87,7 @@
 #include "civ.h"
 #include "civ_usb.h"
 #include "usb_audio.h"
+#include "web_ptt.h"
 #include "remote_task.h"
 #define LOG_TAG "menu"
 #include "log.h"
@@ -328,7 +329,7 @@ static const struct tile_def menu_tiles[2][10] = {
 
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
-       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_EMG_KEY,
+       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_EMG_KEY,
        F_TRACK, F_TRACK_IV, F_TRACK_FMT, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
@@ -1149,6 +1150,10 @@ static int func_row(int i, const char **name, char *t, int size)
         else
             lv_snprintf(t, size, "%s", tr(STR_MENU_OFF));
         return 0;
+    case F_WEB_PTT:                     /* the web page's PTT may ask for transmit (web_ptt.h) */
+        *name = tr(STR_MENU_WEB_PTT);
+        lv_snprintf(t, size, "%s", web_ptt_on_of(s.web_ptt) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
         *name = tr(STR_MENU_FPGA);
         lv_snprintf(t, size, "%s", fpga_choice_name(fpga_choice_decode(s.fpga_choice)));
@@ -1316,6 +1321,13 @@ static void func_open(int i)
         s.emg_key = emg_key_next(s.emg_key);
         settings_set(&s);
         LOGI("Emergency Key: CALL x%d (0: OFF) (SET > Function)", emg_presses_of(s.emg_key));
+        break;
+    case F_WEB_PTT:                     /* the value only: the Wi-Fi task reads it (web_ptt_config) */
+        s.web_ptt = web_ptt_on_of(s.web_ptt) ? 0 : WEB_PTT_ON;
+        settings_set(&s);
+        LOGW("Web PTT %s (SET > Function)", s.web_ptt == WEB_PTT_ON ? "ON" : "OFF");
+        if (s.web_ptt == WEB_PTT_ON)
+            menu_ui_note(tr(STR_MENU_WEB_PTT_NOTE));
         break;
     case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
         int restart, to = fpga_choice_toggle(&s.fpga_choice);

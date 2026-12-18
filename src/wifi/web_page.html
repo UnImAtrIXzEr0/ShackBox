@@ -36,7 +36,8 @@ body{margin:0;background:#10141c;color:#ebebeb;font:13px/1.35 Consolas,monospace
 <div id="bezel"></div><canvas id="scr" width="480" height="272"></canvas>
 <div class="s" style="left:300px;top:28px;transform:none;font-size:9px;color:#d89a50">HF/VHF/UHF ALL MODE TRANSCEIVER</div>
 <div class="lbl" style="left:500px;top:24px;transform:none;font-size:15px">IC-705</div>
-<div id="grille"><div class="k" id="aud">&#9654; AUDIO</div><input type="range" id="vol" min="0" max="200" value="100"></div>
+<div id="grille"><div class="k" id="aud">&#9654; AUDIO</div><input type="range" id="vol" min="0" max="200" value="100">
+<div class="k" id="ptt" style="display:none;touch-action:none" title="hold to transmit (SET &gt; Function &gt; Web PTT)">PTT</div></div>
 </div></div>
 <div id="log" tabindex="0"><span id="cur"></span></div>
 <script>
@@ -226,6 +227,90 @@ aud.onclick=async()=>{
   } else if(audioStop) audioStop.abort();
 };
 
+// ---- the web PTT (app/web_ptt.h, docs/WEB_PTT.md): shown only when the
+// radio says SET > Function > Web PTT is ON and a console password is set.
+// Login by challenge and response, then signed commands with a rising
+// counter; held down, a keep-alive every 400 ms (the radio drops PTT 1.5 s
+// after the last). The radio still checks Transmit, the power cap, the SWR
+// trip and its watchdogs. SHA-256 and HMAC from FIPS 180-4 and RFC 2104
+// (shackbox-modes web/webptt.js, MIT): plain HTTP has no crypto.subtle.
+const W=(()=>{
+  const K=new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,
+    0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,
+    0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,
+    0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,
+    0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+  const rotr=(x,n)=>(x>>>n)|(x<<(32-n));
+  function sha256(bytes){
+    const h=new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+    const len=bytes.length,total=Math.ceil((len+9)/64)*64,m=new Uint8Array(total);
+    m.set(bytes); m[len]=0x80;
+    const dv=new DataView(m.buffer),bits=len*8; dv.setUint32(total-8,Math.floor(bits/0x100000000)); dv.setUint32(total-4,bits>>>0);
+    const w=new Uint32Array(64);
+    for(let off=0;off<total;off+=64){
+      for(let i=0;i<16;i++) w[i]=dv.getUint32(off+4*i);
+      for(let i=16;i<64;i++){const s0=rotr(w[i-15],7)^rotr(w[i-15],18)^(w[i-15]>>>3),s1=rotr(w[i-2],17)^rotr(w[i-2],19)^(w[i-2]>>>10);
+        w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0;}
+      let [a,b,c,d,e,f,g2,hh]=h;
+      for(let i=0;i<64;i++){const s1=rotr(e,6)^rotr(e,11)^rotr(e,25),ch=(e&f)^(~e&g2),t1=(hh+s1+ch+K[i]+w[i])>>>0;
+        const s0=rotr(a,2)^rotr(a,13)^rotr(a,22),maj=(a&b)^(a&c)^(b&c),t2=(s0+maj)>>>0;
+        hh=g2;g2=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;}
+      h[0]+=a;h[1]+=b;h[2]+=c;h[3]+=d;h[4]+=e;h[5]+=f;h[6]+=g2;h[7]+=hh;
+    }
+    const out=new Uint8Array(32),ov=new DataView(out.buffer); for(let i=0;i<8;i++) ov.setUint32(4*i,h[i]); return out;
+  }
+  const cat=ps=>{const o=new Uint8Array(ps.reduce((a,p)=>a+p.length,0));let i=0;for(const p of ps){o.set(p,i);i+=p.length;}return o;};
+  const enc=s=>new TextEncoder().encode(s);
+  function hmac(key,parts){const kb=new Uint8Array(64);kb.set(key.length>64?sha256(key):key);
+    return sha256(cat([kb.map(x=>x^0x5c),sha256(cat([kb.map(x=>x^0x36),...parts]))]));}
+  const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+  const unhex=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
+  return {
+    key:(salt,pw)=>sha256(cat([enc('SBX-PTT-KEY'),salt,enc(pw)])),
+    login:(key,ch)=>hmac(key,[enc('SBX-LOGIN'),ch]),
+    mac:(key,ch,n,op)=>{const c=new Uint8Array(4);new DataView(c.buffer).setUint32(0,n>>>0,true);
+      return hmac(key,[enc('SBX-CMD'),ch,c,new Uint8Array([op])]).slice(0,16);},
+    hex,unhex};
+})();
+const pttKey=$('ptt');
+let ptt={key:null,ch:null,n:0,held:false,timer:null,chain:Promise.resolve()};
+async function pttPost(what,args){
+  const r=await fetch('/ptt/'+what+'?'+args+'&p='+encodeURIComponent(pw),{method:'POST'});
+  return r.status===200?r.json():{ok:0,on:0};
+}
+async function pttHello(){
+  const h=await pttPost('hello','');
+  pttKey.style.display=h.on?'':'none';
+  if(!h.on){ptt.key=null;return false;}
+  ptt.key=W.key(W.unhex(h.salt),pw); ptt.ch=W.unhex(h.ch); ptt.n=0;
+  const l=await pttPost('login','r='+W.hex(W.login(ptt.key,ptt.ch)));
+  if(!l.ok) ptt.key=null;
+  return !!l.ok;
+}
+function pttCmd(op){                       // in order, one at a time: the counter must rise
+  ptt.chain=ptt.chain.then(async()=>{
+    if(!ptt.key) return;
+    const n=++ptt.n,a=await pttPost('cmd','c='+n+'&o='+op+'&m='+W.hex(W.mac(ptt.key,ptt.ch,n,op)));
+    if(!a.ok&&op===1) ptt.key=null;        // refused: log in again at the next press
+  }).catch(()=>{});
+}
+function pttDown(e){
+  if(e) e.preventDefault();
+  if(ptt.held) return; ptt.held=true; pttKey.classList.add('on');
+  ptt.chain=ptt.chain.then(async()=>{if(!ptt.key) await pttHello();}).catch(()=>{});
+  pttCmd(1);
+  ptt.timer=setInterval(()=>pttCmd(0),400);
+}
+function pttUp(){
+  if(!ptt.held) return; ptt.held=false; pttKey.classList.remove('on');
+  clearInterval(ptt.timer); ptt.timer=null; pttCmd(2);
+}
+pttKey.addEventListener('pointerdown',e=>{pttKey.setPointerCapture(e.pointerId);pttDown(e);});
+pttKey.addEventListener('pointerup',pttUp); pttKey.addEventListener('pointercancel',pttUp);
+addEventListener('blur',pttUp); document.addEventListener('visibilitychange',()=>{if(document.hidden) pttUp();});
+
 // ---- the stream: the console's output; "hello" names this browser
 async function start(){
   if(es){es.close();es=null;}
@@ -245,13 +330,14 @@ async function start(){
   es.addEventListener('hello',e=>{
     const a=e.data.split(' '); sid=+a[0]; tok=+a[1];
     clear(); st.textContent='connected'; log.focus({preventScroll:true});
+    pttHello().catch(()=>{});                       // the PTT key shown if the radio allows it
   });
   es.addEventListener('led',e=>{const [rx,tx,ch]=e.data.split(' ').map(Number);
     txrx.style.background=tx?'#ff3030':rx?'#30e050':''; txrx.style.boxShadow=tx||rx?'0 0 6px '+txrx.style.background:'';
     chg.style.background=ch?'#ff9a20':''; chg.style.boxShadow=ch?'0 0 6px #ff9a20':'';});
   es.onmessage=e=>rx(e.data.replace(/%([0-9A-F]{2})/g,(m,h)=>String.fromCharCode(parseInt(h,16))));
   es.onerror=()=>{
-    sid=-1; st.textContent='reconnecting';
+    sid=-1; st.textContent='reconnecting'; pttUp();
     if(es.readyState===2) setTimeout(start,2000);     // closed for good: from the start
   };
 }

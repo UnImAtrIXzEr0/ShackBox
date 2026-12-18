@@ -633,3 +633,10 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - **Not read**: no other keyer's or logger's source (hamlib, fldigi, N1MM's
   files, other GPL programs).
 - **Licence:** ours and the library's, MIT.
+## Web PTT page script (`src/wifi/web_page.html`, the PTT part)
+
+- **Source:** shackbox-modes `web/webptt.js` (MIT, ShackBox's own code),
+  copied in shortened form: SHA-256 written from FIPS 180-4 (its round
+  constants are the standard's), HMAC from RFC 2104, and the gate's key,
+  login and command formats from shackbox-modes `crates/webptt`.
+- **Licence:** MIT (ShackBox). No other project's code.

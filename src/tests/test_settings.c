@@ -390,7 +390,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, track_on), 396);
     CHECK_EQ((int)offsetof(struct settings, track_iv), 397);
     CHECK_EQ((int)offsetof(struct settings, track_fmt), 398);
-    CHECK_EQ((int)offsetof(struct settings, pad399), 399);
+    CHECK_EQ((int)offsetof(struct settings, web_ptt), 399);
     CHECK_EQ((int)sizeof(struct settings), 400);
     {
         uint8_t old[280];
@@ -1214,7 +1214,7 @@ static void test_track(void)
         restart();
         settings_load();
         settings_get(&s);
-        CHECK_EQ(s.track_on | s.track_iv | s.track_fmt | s.pad399, 0);
+        CHECK_EQ(s.track_on | s.track_iv | s.track_fmt | s.web_ptt, 0);
         if (sizes[i] >= 388)
             CHECK_EQ(s.usb_audio, 0xFF);    /* the file's own, read */
         if (sizes[i] == 396)
@@ -1236,8 +1236,55 @@ static void test_track(void)
     CHECK_EQ(s.track_on, 1);
     CHECK_EQ(s.track_iv, 3);
     CHECK_EQ(s.track_fmt, 1);
-    CHECK_EQ(s.pad399 | s.theme | s.theme_card[7], 0);
+    CHECK_EQ(s.web_ptt | s.theme | s.theme_card[7], 0);
     CHECK_EQ(s.usb_audio | s.civ_usb | s.replay_len | s.tx_enable | s.tx_max_pct, 0);
+}
+
+/* SET > Function > Web PTT (byte 399, where the GPS Logger's version had
+ * its padding): every older file, even one full of 0xFF, reads it 0: OFF;
+ * so does one of the GPS Logger's version (400 bytes, its padding at 399
+ * saved as 0), and a reset; saved
+ * and read back; nothing round it moved */
+static void test_web_ptt(void)
+{
+    static const int sizes[] = { 0, 116, 344, 386, 388, 396, 399 };
+    struct settings s;
+    uint8_t old[400];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);
+        put_file("SETTINGS.BIN", 1000 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.web_ptt, 0);
+        if (sizes[i] == 399)
+            CHECK_EQ(s.track_fmt, 0xFF);    /* the file's own, read */
+    }
+    memset(old, 0xFF, sizeof old);      /* a 400-byte file of the GPS Logger's version: its padding 0 */
+    old[399] = 0;
+    put_file("SETTINGS.BIN", 1100, old, 400, 1);
+    put_file("SETTINGS.BAK", 0, "", 0, 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.web_ptt, 0);
+    CHECK_EQ(s.track_on, 0xFF);         /* the file's own, read */
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.web_ptt, 0);
+    s.web_ptt = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.web_ptt, 1);
+    CHECK_EQ(s.track_on | s.track_iv | s.track_fmt | s.theme | s.theme_card[7], 0);
+    CHECK_EQ(s.usb_audio | s.civ_usb | s.tx_enable | s.tx_max_pct, 0);
 }
 
 int main(void)
@@ -1271,5 +1318,7 @@ int main(void)
     test_theme();
     make_card();
     test_track();
+    make_card();
+    test_web_ptt();
     return check_done("test_settings");
 }

@@ -182,6 +182,7 @@ enum tx_guard_src {
     TXG_SRC_DIGI,                       /* APRS digipeater (not yet) */
     TXG_SRC_BBS,                        /* the packet BBS (BBS_TX_LOCKED) */
     TXG_SRC_CW,                         /* CW sent by the program: memory, beacon (not yet) */
+    TXG_SRC_WEB,                        /* the web page's PTT (app/web_ptt.c): remote, so held as automatic */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
@@ -396,8 +397,13 @@ int tx_guard_set_expert(int on, int local);
  * transmitter, unlocks a transmit mode or writes raw values to the sub-CPU
  * ("on", "unlock", "sub", "subcmd", "flash", "drive", "bias", "level",
  * "power", "ref") needs the USB console (local = 1): nobody on Wi-Fi or
- * Bluetooth can key the radio. Stopping and reading ("off", "lock", "guard",
- * "st", "clear", ...) work from any link. 1 = yes. */
+ * Bluetooth can key the radio through the console. Stopping and reading
+ * ("off", "lock", "guard", "st", "clear", ...) work from any link. 1 = yes.
+ * The one way to key from Wi-Fi is the web page's PTT (app/web_ptt.h,
+ * TXG_SRC_WEB), not a console word: only with Transmit ON, SET > Function >
+ * Web PTT ON (OFF by default), the console password set, and the page
+ * logged in to the gate with signed commands and a heartbeat; held here as
+ * an automatic source. */
 int tx_guard_console_ok(const char *word, int local);
 int tx_guard_expert(void);
 

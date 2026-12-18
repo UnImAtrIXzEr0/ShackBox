@@ -265,8 +265,13 @@ struct settings {
     /* SET > Function > GPS Log Format: 1 CSV; anything else GPX, the
      * default */
     uint8_t track_fmt;
-    /* byte 399: padding, named so files saved from now hold 0 there */
-    uint8_t pad399;
+    /* SET > Function > Web PTT (app/web_ptt.h, docs/WEB_PTT.md): exactly
+     * WEB_PTT_ON (1) lets the web page's PTT ask for transmit (still behind
+     * Transmit, the console password and the gate); anything else OFF, the
+     * default. Byte 399 was named padding, saved as 0; every file before
+     * it is 399 bytes or shorter or holds 0 there, so it reads 0: OFF; so
+     * does a reset */
+    uint8_t web_ptt;
 };
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte
