@@ -177,6 +177,7 @@ Each of these goes back to SET, landing on its own row.
 | BATTERY | SET > Battery | bottom right | SET | |
 | REF ADJUST | SET > Function > REF Adjust | bottom left | FUNCTION | |
 | DV MODE (a mode) | SET > DV Modes > a mode | right | DV MODES (its row) | |
+| dPMR | SET > DV Modes > dPMR (the last row) | right | DV MODES (its row); the radio back on the frequency and mode it had | receive only: every keying refused while open; voice untested (docs/DPMR.md) |
 
 ## MENU 2 > DIGITAL
 

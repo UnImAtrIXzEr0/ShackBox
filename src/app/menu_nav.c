@@ -9,7 +9,7 @@ const uint16_t menu_set_groups[MENU_SET_N] = {
     STR_NAV_SET_TONE_CONTROL_TBW, STR_NAV_SET_FUNCTION, STR_NAV_SET_MY_STATION, STR_NAV_SET_DV_SET, STR_NAV_SET_DV_REPEATER_MONITOR_SET,
     STR_NAV_SET_QSO_RX_LOG, STR_NAV_SET_CONNECTORS, STR_NAV_SET_DISPLAY, STR_NAV_SET_TIME_SET, STR_NAV_SET_BLUETOOTH_SET, STR_NAV_SET_WLAN_SET, STR_NAV_SET_SD_CARD, STR_NAV_SET_OTHERS,
     STR_NAV_SET_BATTERY,                          /* not stock's: charging while on, what the charger measures */
-    STR_NAV_SET_DV_MODES,                         /* not stock's: DMR, YSF, P25, NXDN, M17 (P_DVM) */
+    STR_NAV_SET_DV_MODES,                         /* not stock's: DMR, YSF, P25, NXDN, M17, dPMR (P_DVM) */
     /* not stock's: upstream's "My Station" (the DV modes' call sign and
      * IDs, P_MYST); stock's "My Station" above is ours (P_STATION) */
     STR_NAV_SET_DV_MY_STATION,
@@ -88,6 +88,7 @@ enum page menu_nav_back(enum page p)
     case P_REF:
         return P_FUNC;
     case P_DVMODE:
+    case P_DPMR:                        /* dPMR: receive only, the last row */
         return P_DVM;
     default:                            /* MENU's two pages, QUICK MENU: closed */
         return P_NONE;
@@ -146,7 +147,7 @@ const char *menu_nav_name(enum page p)
         [P_SSTV] = "SSTV", [P_HOME] = "HOME", [P_WSPR] = "WSPR", [P_MYST] = "DV MY STATION",
         [P_WORLD] = "CLOCK", [P_DMM] = "DMM", [P_PSK] = "PSK", [P_NAVTEX] = "NAVTEX", [P_SAT] = "SAT", [P_POTA] = "POTA", [P_SCOUT] = "SCOUT",
         [P_FOX] = "FOX", [P_ACARS] = "ACARS", [P_CONTEST] = "CONTEST", [P_EMG] = "EMERGENCY",
-        [P_POCSAG] = "POCSAG", [P_AIS] = "AIS",
+        [P_POCSAG] = "POCSAG", [P_AIS] = "AIS", [P_DPMR] = "dPMR",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

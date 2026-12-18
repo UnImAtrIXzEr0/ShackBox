@@ -41,6 +41,11 @@ the code that keys asks it, and that nothing else keys:
     receive path (RADIO_DMR), and only after its decoder and listener are
     started (so every keying is already refused); closing it puts the
     radio back before the listener is let go;
+  - the receive-only dPMR page (app/dpmr_*: SET > DV MODES > dPMR, on the frequency found or dPMR446) names no transmit
+    entry point; it tunes by radio_request() only, on the digital modes'
+    receive path (RADIO_NXDN48), and only after its decoder and listener are
+    started (so every keying is already refused); closing it puts the
+    radio back before the listener is let go;
   - MENU > MEMORY's CHIRP.CSV import and export (app/chirp_csv.c,
     app/chirp_file.c, the page's CHIRP panel) never key, tune, or touch
     the transmit switch, the power cap, the band limits or the settings:
@@ -305,7 +310,8 @@ def main():
                  "app/fox_ui.h", "app/acars_msg.c", "app/acars_rx.c", "app/acars_ui.c", "app/acars_msg.h",
                  "app/acars_rx.h", "app/acars_ui.h", "app/pocsag_msg.c", "app/pocsag_rx.c", "app/pocsag_ui.c",
                  "app/pocsag_msg.h", "app/pocsag_rx.h", "app/pocsag_ui.h", "app/ais_msg.c", "app/ais_rx.c",
-                 "app/ais_ui.c", "app/ais_msg.h", "app/ais_rx.h", "app/ais_ui.h"):
+                 "app/ais_ui.c", "app/ais_msg.h", "app/ais_rx.h", "app/ais_ui.h", "app/dpmr_rx.c",
+                 "app/dpmr_ui.c", "app/dpmr_rx.h", "app/dpmr_ui.h"):
         p = root / name
         ok(p.exists(), "%s is there" % name)
         if not p.exists():
@@ -642,6 +648,24 @@ def main():
     ok(len(re.findall(r"\bvoc_link_listen\(", prx)) == 3, "ais_rx.c: voc_link_listen() in ais_rx_want() only")
     ok(len(re.findall(r"\bvoc_link_listen\(", body(prx, "ais_rx_want"))) == 3,
        "ais_rx_want(): sets and lets go of the listener")
+    # -- dPMR (receive only): tunes by radio_request() only, on the digital
+    # modes' receive path, after its listener is set; back before it is let go
+    pui = strip_comments((root / "app/dpmr_ui.c").read_text()) if (root / "app/dpmr_ui.c").exists() else ""
+    ok(re.search(r"#define\s+PATH\s+RADIO_NXDN48\b", pui) is not None, "dpmr_ui.c: the receive path is RADIO_NXDN48")
+    ok("radio_request(hz, PATH)" in body(pui, "tune"), "dpmr_ui.c tune(): radio_request() on PATH only")
+    ok(re.search(r"if\s*\(\s*!u\.listening\s*\)\s*return\s*-1\s*;", body(pui, "tune")) is not None,
+       "dpmr_ui.c tune(): never before the listener is set")
+    ok(not re.search(r"\bradio_(set|tune|restart)\s*\(", pui), "dpmr_ui.c tunes by radio_request() only")
+    bld = body(pui, "dpmr_ui_build")
+    ok(0 <= bld.find("u.listening = !dpmr_rx_want(1)") < bld.find("tune(chan_hz())"),
+       "dpmr_ui_build(): the listener (keying refused) before the radio is tuned")
+    cl = body(pui, "dpmr_ui_closed")
+    ok(0 <= cl.find("radio_request(u.was_hz, u.was_mode)") < cl.find("dpmr_rx_want(0)"),
+       "dpmr_ui_closed(): the radio back, then the listener let go")
+    prx = strip_comments((root / "app/dpmr_rx.c").read_text()) if (root / "app/dpmr_rx.c").exists() else ""
+    ok(len(re.findall(r"\bvoc_link_listen\(", prx)) == 1, "dpmr_rx.c: voc_link_listen() in dpmr_rx_want() only")
+    ok(len(re.findall(r"\bvoc_link_listen\(", body(prx, "dpmr_rx_want"))) == 1,
+       "dpmr_rx_want(): sets and lets go of the listener")
 
     # -- Open705's test FPGA: refused until the operator allows it on the screen
     ok(re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF\b.*?:\s*test_fpga\s*&&\s*!test_fpga_ok\s*\?\s*TXG_TEST_FPGA\b",

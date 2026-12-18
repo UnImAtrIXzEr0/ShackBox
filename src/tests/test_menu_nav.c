@@ -66,13 +66,14 @@ static void back_to_where_it_came_from(void)
     }
 }
 
-/* every page is opened from somewhere: a SET group, a DIGITAL row, or a
- * MENU tile (these, in menu_ui.c's menu_tiles), or it is a list itself */
+/* every page is opened from somewhere: a SET group, a DIGITAL row, a MENU
+ * tile or a DV MODES row (these, in menu_ui.c), or it is a list itself */
 static void every_page_opens(void)
 {
     static const enum page tiles[] = { P_MENU1, P_MENU2, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM, P_SCAN,
                                        P_METER, P_SWR, P_MPAD, P_AUDIO, P_REC, P_CS, P_DVMEM, P_REPLY,
-                                       P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE };
+                                       P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE,
+                                       P_DPMR };        /* DV MODES's last row (menu_ui.c) */
 
     for (int p = P_NONE + 1; p < P_N; p++) {
         int found = 0;
@@ -130,6 +131,8 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_AIS), 21);         /* and AIS's, the last */
     CHECK_EQ(menu_nav_back(P_AIS), P_DIGI);
     CHECK_EQ(MENU_DIGI_N, 22);
+    CHECK_EQ(menu_nav_back(P_DPMR), P_DVM);         /* dPMR: SET > DV MODES's last row */
+    CHECK_EQ(menu_nav_back(P_DVM), P_SET);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
     CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
     CHECK_EQ(menu_nav_back_row(P_MEM), -1);         /* to MENU: tiles, no row */
@@ -175,6 +178,7 @@ static void names(void)
     CHECK(digi_row(P_AIS) >= 0);
     CHECK_STR(tr_id(menu_digi_modes[digi_row(P_AIS) < 0 ? 0 : digi_row(P_AIS)].name), "AIS");
     CHECK_STR(menu_nav_name(P_AIS), "AIS");
+    CHECK_STR(menu_nav_name(P_DPMR), "dPMR");
 }
 
 /* SET > Function > TX Band Plan: narrowing to Japan's plan from the

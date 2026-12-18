@@ -94,6 +94,9 @@ enum str_id {
     STR_MENU_EMERGENCY,
     STR_MENU_POCSAG,
     STR_MENU_AIS,
+    STR_MENU_DPMR,
+    STR_DVM_DPMR,
+    STR_DVM_DPMR_WHAT,
     STR_MENU_CLOCK,
     STR_MENU_AUDIO,
     STR_MENU_RECORD,
@@ -1670,6 +1673,25 @@ enum str_id {
     STR_AIS_COUNTS,
     STR_AIS_CARD_ERROR,
     STR_AIS_INFO,
+    STR_DPMR_CANNOT_TUNE,
+    STR_DPMR_CHAN,
+    STR_DPMR_VOICE,
+    STR_DPMR_POLARITY,
+    STR_DPMR_CLEAR,
+    STR_DPMR_FOUND,
+    STR_DPMR_ON,
+    STR_DPMR_OFF,
+    STR_DPMR_INVERTED,
+    STR_DPMR_NORMAL,
+    STR_DPMR_NOTE,
+    STR_DPMR_NOT_PATH,
+    STR_DPMR_NO_SAMPLES,
+    STR_DPMR_COUNTS,
+    STR_DPMR_INFO,
+    STR_DPMR_NO_CALL,
+    STR_DPMR_NOW,
+    STR_DPMR_EMERGENCY,
+    STR_DPMR_NONE_YET,
     STR_N
 };
 
@@ -1763,6 +1785,9 @@ enum str_id {
 #define STR_MENU_EMERGENCY_EN "EMERGENCY"
 #define STR_MENU_POCSAG_EN "POCSAG"
 #define STR_MENU_AIS_EN "AIS"
+#define STR_MENU_DPMR_EN "dPMR"
+#define STR_DVM_DPMR_EN "dPMR"
+#define STR_DVM_DPMR_WHAT_EN "receive only: IDs; voice untested"
 #define STR_MENU_CLOCK_EN "CLOCK"
 #define STR_MENU_AUDIO_EN "AUDIO"
 #define STR_MENU_RECORD_EN "RECORD"
@@ -3339,6 +3364,25 @@ enum str_id {
 #define STR_AIS_COUNTS_EN "bursts %lu  short %lu  card lost %lu  CPU %d.%d%%"
 #define STR_AIS_CARD_ERROR_EN "  card error"
 #define STR_AIS_INFO_EN "%lu.%03lu MHz   ships %d   messages %lu   saved %lu%s"
+#define STR_DPMR_CANNOT_TUNE_EN "dPMR: needs ShackBox's DSP\nprogram, and a frequency\nthe radio receives"
+#define STR_DPMR_CHAN_EN "CH"
+#define STR_DPMR_VOICE_EN "VOICE"
+#define STR_DPMR_POLARITY_EN "POL"
+#define STR_DPMR_CLEAR_EN "CLEAR"
+#define STR_DPMR_FOUND_EN "found"
+#define STR_DPMR_ON_EN "ON"
+#define STR_DPMR_OFF_EN "OFF"
+#define STR_DPMR_INVERTED_EN "INV"
+#define STR_DPMR_NORMAL_EN "NORM"
+#define STR_DPMR_NOTE_EN "Receive only. dPMR voice through the AMBE+2 decoder is untested: never heard from a real dPMR radio."
+#define STR_DPMR_NOT_PATH_EN "The radio left the 6.25 kHz digital receive path: CH tunes it"
+#define STR_DPMR_NO_SAMPLES_EN "No discriminator samples (ShackBox's DSP program?)"
+#define STR_DPMR_COUNTS_EN "headers %lu  frames %lu  CCH bad %lu  fixed %lu  bad %lu  voice %lu"
+#define STR_DPMR_INFO_EN "%lu.%06lu MHz  dPMR  CC heard %s, this channel's %d"
+#define STR_DPMR_NO_CALL_EN "No call now"
+#define STR_DPMR_NOW_EN "%s  M %d  frames %u (CCH bad %u)%s"
+#define STR_DPMR_EMERGENCY_EN "  EMERGENCY"
+#define STR_DPMR_NONE_YET_EN "No calls yet"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -3432,6 +3476,9 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_EMERGENCY",
     "MENU_POCSAG",
     "MENU_AIS",
+    "MENU_DPMR",
+    "DVM_DPMR",
+    "DVM_DPMR_WHAT",
     "MENU_CLOCK",
     "MENU_AUDIO",
     "MENU_RECORD",
@@ -5008,6 +5055,25 @@ static const char *const lang_key_names[STR_N] = {
     "AIS_COUNTS",
     "AIS_CARD_ERROR",
     "AIS_INFO",
+    "DPMR_CANNOT_TUNE",
+    "DPMR_CHAN",
+    "DPMR_VOICE",
+    "DPMR_POLARITY",
+    "DPMR_CLEAR",
+    "DPMR_FOUND",
+    "DPMR_ON",
+    "DPMR_OFF",
+    "DPMR_INVERTED",
+    "DPMR_NORMAL",
+    "DPMR_NOTE",
+    "DPMR_NOT_PATH",
+    "DPMR_NO_SAMPLES",
+    "DPMR_COUNTS",
+    "DPMR_INFO",
+    "DPMR_NO_CALL",
+    "DPMR_NOW",
+    "DPMR_EMERGENCY",
+    "DPMR_NONE_YET",
 };
 #endif
 

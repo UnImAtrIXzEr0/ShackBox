@@ -544,3 +544,16 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   recording is here.
 - **No GPL code:** no AIS decoder's source (AIS-catcher, gnuais, rtl-ais
   and the like) was read.
+## dPMR (`src/app/dpmr_*.c`, `src/tests/test_dpmr_rx.c`, `sim/scripts/dpmr.txt`)
+
+- **The format:** ETSI TS 102 658 (dPMR) and TS 102 490 (dPMR446), freely
+  available from ETSI: the communications mode field (0 voice, 1 voice
+  and slow data, 2 and up data) as this page reads it, AMBE+2 voice at
+  3600 bit/s in four 72-bit blocks a payload frame, and dPMR446's 16
+  channels 6.25 kHz apart from 446.103125 MHz. The decoding itself is
+  shackbox-modes' `crates/dpmr` (its provenance there); none of it was
+  checked against a real dPMR radio or recording.
+- **Fixtures:** every ID is made up (1234567, 7654321, 1000001, 2000002,
+  4242 and the like); no real radio's ID is here.
+- **No GPL code:** no dPMR or digital voice decoder's source (DSD,
+  OP25 and the like) was read.
