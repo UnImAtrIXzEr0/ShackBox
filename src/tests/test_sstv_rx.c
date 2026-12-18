@@ -9,7 +9,23 @@
 #include "../fs/fat.c"
 #include "../fs/sd_paths.c"
 #include "../app/recfile.c"
+
+/* the Martin receiver's area: refused at the test's asking (a NULL from the
+ * heap, as when another task takes the room between heap_room() and the
+ * allocation; or init refusing the area) */
+#define MRX 14000u
+static int fail_mrx, refuse_init;
+static void *test_malloc(size_t n);
+#define pvPortMalloc test_malloc
 #include "../app/sstv_rx.c"
+#undef pvPortMalloc
+
+static void *test_malloc(size_t n)
+{
+    if (fail_mrx && n == MRX)
+        return 0;
+    return pvPortMalloc(n);
+}
 
 /* what sstv_rx.c takes from the rest of the program */
 struct gps_state gps;
@@ -20,10 +36,22 @@ void radio_audio_use(int who, int on)
     audio_users = on ? audio_users | who : audio_users & ~who;
 }
 
-void sbx_sstv_rx_set(void (*start)(int mode), void (*line)(int y, const uint8_t *rgb),
+static int mrx_inits, mrx_dones;
+uint32_t sbx_sstv_rxw_size(uint32_t modes) { return MRX; }
+int sbx_sstv_rxw_init(void *mem, uint32_t len, uint32_t modes)
+{
+    if (!mem)
+        return -1;
+    if (len < MRX || refuse_init)
+        return -2;
+    mrx_inits++;
+    return 0;
+}
+void sbx_sstv_rxw_set(void *mem, void (*start)(int mode), void (*line)(int y, const uint8_t *rgb),
                       void (*end)(int lost)) {}
-void sbx_sstv_rx_reset(void) {}
-void sbx_sstv_rx_push(const int16_t *x, uint32_t n) {}
+void sbx_sstv_rxw_reset(void *mem) {}
+void sbx_sstv_rxw_push(void *mem, const int16_t *x, uint32_t n) {}
+void sbx_sstv_rxw_done(void *mem) { mrx_dones += mem != 0; }
 uint32_t sbx_sstv_seconds(int mode) { return 114; }
 
 /* sstv_pd.c's (tested in test_sstv_pd.c): only the memory counts here */
@@ -72,8 +100,9 @@ static void test_cycles(void)
     for (int i = 0; i < 3; i++) {
         sstv_rx_on(1);
         CHECK_EQ(host_tasks_run(3), 1);
-        CHECK_EQ(host_heap_used, used + LOCK + PIC + PD + STACK * sizeof(StackType_t) + sizeof(struct host_task));
+        CHECK_EQ(host_heap_used, used + LOCK + PIC + PD + MRX + STACK * sizeof(StackType_t) + sizeof(struct host_task));
         CHECK(pd != 0);
+        CHECK(mrx != 0);
         CHECK(sstv_rx_pixels() != 0);
         CHECK_EQ(audio_users, RADIO_AUDIO_SSTV);
         sstv_rx_on(0);
@@ -83,6 +112,8 @@ static void test_cycles(void)
         CHECK_EQ(audio_users, 0);
         CHECK(!pic);
         CHECK(!pd);
+        CHECK(!mrx);
+        CHECK_EQ(mrx_dones, mrx_inits);
         CHECK_EQ(task, 0);
     }
     CHECK_EQ(host_heap_full, 0);
@@ -144,7 +175,7 @@ static void test_no_room(void)
     struct sstv_status s;
     size_t used = host_heap_used;
     int made = host_tasks_made;
-    void *f = fill_to(HEAP_TASK(STACK) + PIC + PD + HEAP_MARGIN - 1);
+    void *f = fill_to(HEAP_TASK(STACK) + PIC + PD + MRX + HEAP_MARGIN - 1);
 
     sstv_rx_on(1);
     CHECK_EQ(host_tasks_made, made);
@@ -155,12 +186,13 @@ static void test_no_room(void)
     vPortFree(f);
     sstv_rx_on(1);                      /* the task made; then the heap taken */
     CHECK_EQ(host_tasks_made, made + 1);
-    f = fill_to(PIC + PD + HEAP_MARGIN - 1);     /* the picture's room, not the PD receiver's too */
+    f = fill_to(PIC + PD + MRX + HEAP_MARGIN - 1);   /* the picture's and PD's room, not Martin's too */
     CHECK_EQ(host_tasks_run(2), 1);
     sstv_rx_status(&s);
     CHECK(s.no_mem);
     CHECK(!pic);
     CHECK(!pd);
+    CHECK(!mrx);
     CHECK(!sstv_rx_pixels());
     sstv_rx_on(0);
     CHECK_EQ(host_tasks_run(2), 0);
@@ -175,6 +207,46 @@ static void test_no_room(void)
     sstv_rx_on(0);
     CHECK_EQ(host_tasks_run(2), 0);
     CHECK_EQ(host_heap_used, used);
+}
+
+/* heap_room() said yes but the Martin receiver's area came back NULL, or
+ * its init refused it: the picture and the PD receiver are given back too,
+ * nothing is fed to a NULL area, and the page says there is no room (the
+ * on-screen HEAP_NO_ROOM); the next open with the room works */
+static void test_mrx_refused(void)
+{
+    struct sstv_status s;
+    size_t used = host_heap_used;
+    int16_t x[4] = { 0 };
+
+    for (int how = 0; how < 2; how++) {
+        fail_mrx = how == 0;
+        refuse_init = how == 1;
+        sstv_rx_on(1);
+        CHECK_EQ(host_tasks_run(2), 1);
+        sstv_rx_status(&s);
+        CHECK(s.no_mem);
+        CHECK(!pic);
+        CHECK(!pd);
+        CHECK(!mrx);
+        CHECK(!sstv_rx_pixels());
+        push(x, 4);                     /* no memory: nothing fed */
+        CHECK_EQ(host_heap_used, used + STACK * sizeof(StackType_t) + sizeof(struct host_task));
+        sstv_rx_on(0);
+        CHECK_EQ(host_tasks_run(2), 0);
+        CHECK_EQ(host_heap_used, used);
+    }
+    fail_mrx = refuse_init = 0;
+    sstv_rx_on(1);
+    CHECK_EQ(host_tasks_run(2), 1);
+    sstv_rx_status(&s);
+    CHECK(!s.no_mem);
+    CHECK(pic != 0);
+    CHECK(mrx != 0);
+    sstv_rx_on(0);
+    CHECK_EQ(host_tasks_run(2), 0);
+    CHECK_EQ(host_heap_used, used);
+    CHECK_EQ(host_heap_full, 0);
 }
 
 /* measured on the radio (2026-12-16): with the BBS and HOME opened once
@@ -287,6 +359,7 @@ int main(void)
     test_save();
     test_quick();
     test_no_room();
+    test_mrx_refused();
     test_after_background();
     test_folders();
     return check_done("sstv_rx");
