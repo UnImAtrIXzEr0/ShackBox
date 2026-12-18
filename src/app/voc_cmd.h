@@ -15,5 +15,6 @@ int cmd_voc(int argc, char **argv);
  * pass (a few milliseconds). */
 struct dv_listen;
 void voc_link_listen(const struct dv_listen *l);
+const struct dv_listen *voc_link_listener(void);    /* the one set, 0 none (any task) */
 
 #endif

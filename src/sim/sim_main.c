@@ -74,6 +74,8 @@
 #include "fox_card.h"
 #include "acars_rx.h"
 #include "gps.h"
+#include "modes.h"
+#include "voc_cmd.h"
 #include "tx_guard.h"
 #include "tx_enable.h"
 #include "dsp_files.h"
@@ -313,6 +315,22 @@ void sim_step(void)
         card_poll();
     if (sim_ms % 100 == 0)
         tenth();
+    {   /* a receive-only page's listener in a digital voice mode: the
+           discriminator at 24 kHz (120 samples in 5 ms), noise of about
+           1 kHz RMS (5 units a Hz), as the vocoders' task would hand it */
+        const struct dv_listen *l = voc_link_listener();
+
+        if (l && RADIO_MODE_DV(radio.mode)) {
+            static uint32_t seed = 12345;
+            int16_t x[120];
+
+            for (int i = 0; i < 120; i++) {
+                seed = seed * 1103515245u + 12345u;
+                x[i] = (int16_t)((int32_t)(seed >> 16 & 0x3FFF) - 0x2000);
+            }
+            l->rx_samples(x, 120);
+        }
+    }
     if (sim_audio_on()) {               /* 16 kHz: 80 samples in 5 ms */
         int32_t utc = ft8_rx_utc_ms();
 
