@@ -734,7 +734,11 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   (FT8/FT4/WSPR), colour code/talkgroup/room (DMR, YSF, P25, NXDN, M17,
   dPMR, D-STAR), groups (scanner), channels (ACARS, POCSAG, AIS), Winlink
   call/grid/gateway (password masked, never logged), the Start-up Morse
-  OFF/ON and text, the transmit switch and power cap. First a table in
+  OFF/ON and text, the transmit switch and power cap. Voice modes too
+  (Bruce, 2026-12-18: "voice and digital"): SSB/AM/FM/WFM and the digital
+  voice modes: filter widths, AGC, NB/NR, notch, mic gain, compressor,
+  ALC, VOX, monitor, CTCSS/DCS tones, repeater offset/duplex, squelch,
+  RX/TX EQ, DV call routing and the vocoder options. First a table in
   docs/SETTINGS.md: mode, each setting, where it is in the menu, its
   default, whether it is saved and read, what is missing; then build the
   missing ones in one consistent layout (each mode's page has a SET key),
