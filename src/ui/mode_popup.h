@@ -12,15 +12,20 @@
  *   [      ][ 4800 ][ 9600 ][      ]
  *
  *   FILTER (USB)                           20M  14.100.000
- *   [ FIL1   3.0k ][ FIL2   2.4k ][ FIL3   1.8k ][ SHAPE ]  each with its
- *   [1.8k][2.1k][2.4k][2.7k][3.0k][3.6k][4.5k]   [ <-  ]   passband
+ *   [  3.0k  ][  2.4k  ][  1.8k  ][ SHAPE ]       each with its passband
+ *   [1.8k][2.1k][2.4k][2.7k][3.0k][3.6k][4.5k]   [ <-  ]
+ *
+ *   FILTER (USB)                           20M  14.100.000
+ *   [5.0k][4.0k][3.0k][2.4k][1.8k][ SHAPE ]       SSB: two wider, narrow tiles
+ *   [1.8k][2.1k][2.4k][2.7k][3.0k][3.6k][4.5k]   [ <-  ]
  *
  * The second row (when the caller gives presets) is the widths the
  * filter touched last (the current one) may be set to: the current
  * filter's own width marked; a touch gives the filter that width (its
- * tile follows) and tells the caller. SHAPE (when given) shows SHARP or
- * SOFT; a touch asks the caller to change it, dim where the mode has
- * none.
+ * tile follows) and tells the caller. The filters before preset_from
+ * (SSB's two wide ones) have none: the row is dim while one of them is
+ * current. SHAPE (when given) shows SHARP or SOFT; a touch asks the
+ * caller to change it, dim where the mode has none.
  *
  * Eight modes a page; with more, the tabs [1][2] beside the title turn the
  * page (the current one cyan), as stock's MODE screen does, and the popup
@@ -36,7 +41,7 @@
 
 #define UI_MODE_PAGE  8                 /* modes a page */
 #define UI_MODE_MAX   16
-#define UI_FILTER_MAX 3
+#define UI_FILTER_MAX 5
 
 struct ui_mode_item {
     const char *name;                   /* "USB" */
@@ -59,6 +64,7 @@ void ui_mode_popup_open(const struct ui_mode_item *modes, int n, int current,
 struct ui_filter_more {
     int npreset;                        /* 0: no presets row */
     int preset_hz[UI_FILTER_PRESETS];   /* drawn as "2.4k" */
+    int preset_from;                    /* the first filter that takes presets */
     /* the current filter given preset @preset (the popup has redrawn it) */
     void (*preset_chosen)(int filter, int preset);
     int shape;                          /* -1: no SHAPE tile; 0 SHARP, 1 SOFT */

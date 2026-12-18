@@ -53,6 +53,21 @@ int radio_mode_filter(int mode)
     return mode == RADIO_WFM || RADIO_MODE_DV(mode) ? -1 : 1;
 }
 
+/* as radio.c's: SSB five (two wide before stock's three), DV one, WFM none */
+int radio_filter_count(int mode)
+{
+    return mode == RADIO_WFM ? 0 : RADIO_MODE_DV(mode) ? 1 : mode == RADIO_LSB || mode == RADIO_USB ? 5 : 3;
+}
+
+int radio_filter_slot(int mode, int f)
+{
+    int n = radio_filter_count(mode);
+
+    if (f < 0 || f >= n)
+        return -1;
+    return n < 3 ? f : f - (n - 3) >= 0 ? f - (n - 3) : -1;
+}
+
 int radio_smeter_scaled(int m)
 {
     return m;                           /* the field as the scaled value, for the sums */
@@ -89,7 +104,7 @@ static void fresh(void)
     radio_want_filter = -1;
     radio.hz = 14074000;
     radio.mode = RADIO_USB;
-    radio.filter = 1;
+    radio.filter = 3;                   /* 2.4k, stock's FIL2 */
     radio.smeter = 0x100;
     radio.squelch_open = 0;
     radio_tx.on = 0;
@@ -350,6 +365,20 @@ static void test_read(void)
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x04, 0xFD);
     REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x04, 0x05, 0x01, 0xFD);
     got_n = 0;
+    /* SSB: stock's FIL1..3 after the two wide (5.0k, 4.0k: FIL1) */
+    radio.mode = RADIO_USB;
+    radio.filter = 3;                   /* 2.4k */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x04, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x04, 0x01, 0x02, 0xFD);
+    got_n = 0;
+    radio.filter = 4;                   /* 1.8k */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x04, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x04, 0x01, 0x03, 0xFD);
+    got_n = 0;
+    radio.filter = 0;                   /* 5.0k */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x04, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x04, 0x01, 0x01, 0xFD);
+    got_n = 0;
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0x00, 0xFD);    /* a read with data: NG */
     REPLIED(NG_FRAME);
 
@@ -449,7 +478,7 @@ static void test_set(void)
     CHECK_EQ(requests, 2);
     CHECK_EQ(req_hz, 7075000);
     CHECK_EQ(req_mode, RADIO_LSB);
-    CHECK_EQ(radio_want_filter, 2);
+    CHECK_EQ(radio_want_filter, 4);     /* stock's FIL3, after SSB's two wide */
     got_n = 0;
     radio_want_filter = -1;
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x03, 0xFD);                    /* CW, its filter kept */
