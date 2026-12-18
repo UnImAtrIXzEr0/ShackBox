@@ -28,6 +28,8 @@ use crate::code::{decode_char, ungray};
 use crate::fft::{Fft, C, MAX as FFT_MAX};
 use crate::{Mode, BLOCK, MAX_BITS, MAX_TONES};
 use core::f32::consts::PI;
+use core::mem::MaybeUninit;
+use core::ptr::addr_of_mut;
 
 /// The input sample rate.
 pub const RATE: u32 = 12_000;
@@ -177,6 +179,49 @@ impl Receiver {
             out_head: 0,
             out_len: 0,
             stats: Stats { blocks: 0, chars: 0, misses: 0, lost: 0 },
+        }
+    }
+
+    /// Make an idle receiver (the same as [`Receiver::new`]) in `slot`, in
+    /// place: nothing of its 74 kB is built on the stack, so a task with a
+    /// small stack can make one in memory it was lent.
+    pub fn init_in(slot: &mut MaybeUninit<Receiver>) -> &mut Receiver {
+        let p = slot.as_mut_ptr();
+        // SAFETY: p points at the slot's memory, aligned for Receiver; every
+        // field is written once through raw pointers (the arrays as zero
+        // bytes, which are 0 and 0.0 in each element), so the whole value
+        // is initialised before assume_init_mut.
+        unsafe {
+            addr_of_mut!((*p).mode).write(Mode::O8_500);
+            addr_of_mut!((*p).ready).write(false);
+            addr_of_mut!((*p).osc).write(C::ZERO);
+            addr_of_mut!((*p).osc_step).write(C::ZERO);
+            addr_of_mut!((*p).osc_n).write(0);
+            addr_of_mut!((*p).taps).write_bytes(0, 1);
+            addr_of_mut!((*p).hist).write_bytes(0, 1);
+            addr_of_mut!((*p).hpos).write(0);
+            addr_of_mut!((*p).decim).write(0);
+            addr_of_mut!((*p).dcount).write(0);
+            addr_of_mut!((*p).bb).write_bytes(0, 1);
+            addr_of_mut!((*p).bpos).write(0);
+            addr_of_mut!((*p).win).write_bytes(0, 1);
+            addr_of_mut!((*p).n).write(0);
+            addr_of_mut!((*p).hop_count).write(0);
+            Fft::init_at(addr_of_mut!((*p).fft));
+            addr_of_mut!((*p).buf).write_bytes(0, 1);
+            addr_of_mut!((*p).energy).write_bytes(0, 1);
+            addr_of_mut!((*p).soft).write_bytes(0, 1);
+            addr_of_mut!((*p).t).write(0);
+            addr_of_mut!((*p).lock).write(Lock::Search);
+            addr_of_mut!((*p).pend).write(None);
+            addr_of_mut!((*p).trk).write(None);
+            addr_of_mut!((*p).quality).write(0.0);
+            addr_of_mut!((*p).offset_q).write(0);
+            addr_of_mut!((*p).out).write_bytes(0, 1);
+            addr_of_mut!((*p).out_head).write(0);
+            addr_of_mut!((*p).out_len).write(0);
+            addr_of_mut!((*p).stats).write(Stats::default());
+            slot.assume_init_mut()
         }
     }
 
@@ -507,6 +552,51 @@ mod tests {
             assert!((sd - NOISE_SD).abs() < 0.002, "{tones}: sd {sd}");
         }
         assert!(acquire(3) > track(3) && track(3) > NOISE_MEAN);
+    }
+
+    /// A receiver made in place over memory full of junk is the same as
+    /// `new()`: the same text, counts, quality and offset from the same
+    /// audio, and the same refusal before `configure`.
+    #[test]
+    fn made_in_place_over_junk_is_the_same_as_new() {
+        let mut slot: Box<MaybeUninit<Receiver>> = Box::new(MaybeUninit::uninit());
+        // SAFETY: the slot is its own memory; bytes, not a Receiver yet.
+        unsafe { slot.as_mut_ptr().cast::<u8>().write_bytes(0xA5, core::mem::size_of::<Receiver>()) };
+        let a = Receiver::init_in(&mut slot);
+        let mut b = Box::new(Receiver::new());
+        assert_eq!(a.mode(), b.mode());
+        assert_eq!(a.locked(), b.locked());
+        assert_eq!(a.stats(), b.stats());
+
+        let mut t = crate::modulator::Modulator::new(Mode::O16_500, RATE, 1530, 8000).unwrap();
+        t.send(b"CQ DE K1ABC K\n");
+        t.start();
+        t.finish();
+        let mut audio = vec![0i16; 12_000];
+        let mut buf = [0i16; 600];
+        loop {
+            let n = t.fill(&mut buf);
+            audio.extend_from_slice(&buf[..n]);
+            if n < buf.len() {
+                break;
+            }
+        }
+        audio.extend(vec![0i16; 12_000 * 5]);
+        let mut out = [Vec::new(), Vec::new()];
+        for (r, o) in [&mut *a, &mut *b].into_iter().zip(out.iter_mut()) {
+            assert!(r.configure(Mode::O16_500, 1500));
+            for c in audio.chunks(400) {
+                r.push(c);
+                let mut x = [0u8; 64];
+                let n = r.read(&mut x);
+                o.extend_from_slice(&x[..n]);
+            }
+        }
+        assert_eq!(out[0], b"CQ DE K1ABC K\n");
+        assert_eq!(out[0], out[1]);
+        assert_eq!(a.stats(), b.stats());
+        assert_eq!(a.quality().to_bits(), b.quality().to_bits());
+        assert_eq!(a.offset_hz().to_bits(), b.offset_hz().to_bits());
     }
 
     #[test]
