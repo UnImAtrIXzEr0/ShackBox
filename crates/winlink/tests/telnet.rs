@@ -371,7 +371,7 @@ fn random_bytes_never_panic() {
         for _ in 0..20 {
             let n = (rng.next() % 200) as usize;
             let mut v: Vec<u8> = (0..n).map(|_| rng.next() as u8).collect();
-            if rng.next() % 4 == 0 {
+            if rng.next().is_multiple_of(4) {
                 v.extend_from_slice(b"Callsign :\rPassword :\r");
             }
             l.rx(&mut s, &v, &mut st);
