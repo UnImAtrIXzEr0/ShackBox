@@ -102,6 +102,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fdnet"
+version = "0.1.0"
+dependencies = [
+ "logbook",
+]
+
+[[package]]
 name = "ft8"
 version = "0.1.0"
 dependencies = [
@@ -247,6 +254,7 @@ dependencies = [
  "detect",
  "dstar-dr",
  "emergency",
+ "fdnet",
  "ft8",
  "fx25",
  "g3ruh",
