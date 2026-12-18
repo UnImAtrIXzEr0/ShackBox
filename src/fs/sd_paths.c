@@ -33,6 +33,7 @@ static const struct {
     [SDP_POTA]    = { SDP_D_POTA,    POTA_DIR,   SDP_LOGS },
     [SDP_FOX]     = { SDP_D_FOX,     FOX_DIR,    SDP_LOGS },
     [SDP_THEMES]  = { SDP_D_THEMES,  "",         TOP },
+    [SDP_TRACK]   = { SDP_D_TRACK,   TRACK_DIR,  SDP_LOGS },
 };
 
 static const struct {

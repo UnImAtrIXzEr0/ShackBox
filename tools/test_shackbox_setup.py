@@ -564,6 +564,7 @@ def main():
                    "IC-705/RADIO.LOG": b"log", "IC-705/LOG.TXT": b"0.001 I boot\n", "IC-705/LOG2.TXT": b"old\n", "IC-705/DMM/0001.CSV": b"1,2", "IC-705/N0CALL.ADI": b"<eor>",
                    "IC-705/REC/0001.WAV": b"RIFF", "IC-705/NAVTEX/OA01.TXT": b"ZCZC OA01", "IC-705/POTA/SPOTQ.TXT": b"POTA XX-0001",
                    "IC-705/FOX/FOX0001.CSV": b"time,lat,lon",
+                   "IC-705/TRACK/TRK0001.GPX": b"<gpx>",
                    "IC-705/CHIRP.CSV": b"Location,Name,Frequency\r\n",
                    "IC-705/SCANNER.CSV": b"155.1,FM,A,FIRE\r\n", "IC-705/SCANLOG.CSV": b"utc\r\n",
                    "IC-705/SAT/TLE.TXT": b"ISS", "IC-705/SAT/SATS.TXT": b"25544",
@@ -576,7 +577,8 @@ def main():
                    "SHACKBOX/CONFIG/HOME.CSV": b"#pin", "SHACKBOX/CONFIG/MOVING.TMP": b"CH",
                    "IC-705/MEMORY.OLD": b"CH,FREQUENCY", "IC-705/CALLLOG.OLD": b"IC705LOG",
                    "SHACKBOX/LOGS/SCANLOG.CSV": b"utc\r\n", "SHACKBOX/LOGS/DMM/20261216.CSV": b"1,2",
-                   "SHACKBOX/LOGS/POTA/H261216.ADI": b"<eor>", "SHACKBOX/LOGS/FOX/FOX0001.CSV": b"time"}
+                   "SHACKBOX/LOGS/POTA/H261216.ADI": b"<eor>", "SHACKBOX/LOGS/FOX/FOX0001.CSV": b"time",
+                   "SHACKBOX/LOGS/TRACK/TRK0001.CSV": b"time"}
         for rel, blob in private.items():
             write(card / rel, blob)
         stamps = {rel: os.stat(str(card / rel)).st_mtime_ns for rel in private}

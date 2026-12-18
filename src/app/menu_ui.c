@@ -79,6 +79,7 @@
 #include "dsp_files.h"
 #include "fpga_choice.h"
 #include "replay.h"
+#include "track_log.h"
 #include "civ.h"
 #include "civ_usb.h"
 #include "usb_audio.h"
@@ -323,7 +324,8 @@ static const struct tile_def menu_tiles[2][10] = {
 
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_TOT, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
-       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_EMG_KEY, F_N };
+       F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_EMG_KEY,
+       F_TRACK, F_TRACK_IV, F_TRACK_FMT, F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
     [F_BEEP] = STR_MENU_BEEP_LEVEL,            /* no beep sound is made */
@@ -1131,6 +1133,21 @@ static int func_row(int i, const char **name, char *t, int size)
         case TXG_FPGA_REFUSED: lv_snprintf(t, size, tr(STR_MENU_REFUSED)); return 0;
         default:               lv_snprintf(t, size, "-"); return 1;     /* stock's runs */
         }
+    case F_TRACK:                       /* the GPS track to the card (track_card.h) */
+        *name = tr(STR_MENU_GPS_LOGGER);
+        lv_snprintf(t, size, "%s", track_on_of(s.track_on) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
+    case F_TRACK_IV:                    /* Auto, or every 1 .. 60 s (track_log.h) */
+        *name = tr(STR_MENU_GPS_LOG_INTERVAL);
+        if (track_interval_of(s.track_iv))
+            lv_snprintf(t, size, tr(STR_MENU_GPS_LOG_EVERY), track_interval_of(s.track_iv));
+        else
+            lv_snprintf(t, size, "%s", tr(STR_MENU_GPS_LOG_AUTO));
+        return 0;
+    case F_TRACK_FMT:                   /* GPX or CSV */
+        *name = tr(STR_MENU_GPS_LOG_FORMAT);
+        lv_snprintf(t, size, "%s", track_gpx_of(s.track_fmt) ? "GPX" : "CSV");
+        return 0;
     default:
         *name = i < F_N ? tr_id(func_not_yet[i]) : "";
         lv_snprintf(t, size, tr(STR_MENU_NOT_YET_2));
@@ -1302,6 +1319,21 @@ static void func_open(int i)
             menu_ui_note(tr(STR_MENU_TX_ON_TEST_FPGA_5));
             break;
         }
+        break;
+    case F_TRACK:                       /* the value; the remote task starts or ends the file */
+        s.track_on = track_on_of(s.track_on) ? 0 : 1;
+        settings_set(&s);
+        LOGI("GPS Logger %s (SET > Function)", s.track_on ? "ON" : "OFF");
+        break;
+    case F_TRACK_IV:                    /* a change while ON starts a new file */
+        s.track_iv = (uint8_t)track_next_interval(s.track_iv);
+        settings_set(&s);
+        LOGI("GPS Log Interval %d s (0: Auto) (SET > Function)", track_interval_of(s.track_iv));
+        break;
+    case F_TRACK_FMT:
+        s.track_fmt = track_gpx_of(s.track_fmt) ? 1 : 0;
+        settings_set(&s);
+        LOGI("GPS Log Format %s (SET > Function)", s.track_fmt ? "CSV" : "GPX");
         break;
     default:
         if (i < F_N) {

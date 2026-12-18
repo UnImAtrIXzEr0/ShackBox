@@ -13,6 +13,7 @@
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "FreeRTOS.h"
 #include "gps.h"
@@ -36,6 +37,7 @@
 #include "shackbox_rtty.h"
 #include "shackbox_rxmode.h"
 #include "shackbox_sstv.h"
+#include "shackbox_track.h"
 #include "shackbox_wsprrx.h"
 #include "dig_rx.h"
 #include "psk_gen.h"
@@ -1354,4 +1356,73 @@ void sbx_dpmr_counts(struct sbx_dpmr_counts *out)
 int sbx_dpmr_cc_for_freq(uint32_t hz, int raster_6k25)
 {
     return hz ? (int)((hz / (raster_6k25 ? 6250u : 12500u)) % 64) : -1;    /* the simulator's stand-in */
+}
+
+/* ---- the GPS track logger (shackbox_track.h): every fix 25 m on, or
+ * 300 s on, kept (with min_dist 0 every later one); a short GPX or CSV
+ * line, the shapes the library's are */
+static int trk_min = -1, trk_any;
+static uint32_t trk_t;
+static int32_t trk_lat, trk_lon;
+
+void sbx_track_init(int min_dist_m, int max_gap_s, int turn_deg, int segment_gap_s)
+{
+    (void)max_gap_s, (void)turn_deg, (void)segment_gap_s;
+    trk_min = min_dist_m;
+    trk_any = 0;
+}
+
+static int trk_put(uint8_t *out, int cap, const char *t)
+{
+    int n = (int)strlen(t);
+
+    if (!out || n > cap)
+        return -1;
+    memcpy(out, t, (size_t)n);
+    return n;
+}
+
+int sbx_track_begin(int gpx, const char *name, uint8_t *out, int cap)
+{
+    (void)name;
+    return trk_put(out, cap, gpx ? "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"ShackBox\">\n"
+                                   "<trk><name>ShackBox track</name>\n<trkseg>\n"
+                                 : "time_utc,lat,lon,alt_m,speed_kmh,course_deg\n");
+}
+
+int sbx_track_offer(uint32_t t, int32_t lat_e7, int32_t lon_e7, int has_alt, int32_t alt_dm, uint32_t speed_cms,
+                    int course_cdeg, int gpx, uint8_t *out, int cap)
+{
+    char line[160];
+    int32_t dl = lat_e7 - trk_lat, dn = lon_e7 - trk_lon;
+
+    (void)has_alt, (void)alt_dm, (void)speed_cms, (void)course_cdeg;
+    if (trk_any && t <= trk_t)
+        return 0;
+    if (trk_any && trk_min != 0 && labs(dl) < 2250 && labs(dn) < 3200 && t - trk_t < 300)
+        return 0;
+    trk_any = 1;
+    trk_t = t;
+    trk_lat = lat_e7;
+    trk_lon = lon_e7;
+    if (gpx)
+        snprintf(line, sizeof line, "<trkpt lat=\"%d.%07d\" lon=\"%s%d.%07d\"><time>%u</time></trkpt>\n",
+                 (int)(lat_e7 / 10000000), (int)labs(lat_e7 % 10000000), lon_e7 < 0 ? "-" : "",
+                 (int)labs(lon_e7 / 10000000), (int)labs(lon_e7 % 10000000), (unsigned)t);
+    else
+        snprintf(line, sizeof line, "%u,%d,%d,,,\n", (unsigned)t, (int)lat_e7, (int)lon_e7);
+    return trk_put(out, cap, line);
+}
+
+int sbx_track_end(int gpx, uint8_t *out, int cap)
+{
+    return gpx ? trk_put(out, cap, "</trkseg>\n</trk>\n</gpx>\n") : 0;
+}
+
+void sbx_track_counts(uint32_t *offered, uint32_t *kept)
+{
+    if (offered)
+        *offered = 0;
+    if (kept)
+        *kept = 0;
 }

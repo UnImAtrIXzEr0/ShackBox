@@ -27,7 +27,9 @@ struct gps_state {
     int sats;                   /* GGA's satellites in use */
     int32_t lat_e6, lon_e6;     /* degrees x 10^6, north and east positive */
     int32_t alt_dm;             /* GGA's altitude above sea level, decimetres */
-    int fix_type;               /* GSA: 1 none, 2 2D, 3 3D */
+    uint32_t speed_cms;         /* RMC's speed over ground, cm/s; 0 when it gives none */
+    int course_cdeg;            /* RMC's course over ground, 0.01 degree true; -1 none */
+    int fix_type;              /* GSA: 1 none, 2 2D, 3 3D */
     int hdop_x10;               /* GGA's HDOP x 10; < 0 none */
     struct gps_sat sat[GPS_SATS];   /* the last second's satellites */
     int n_sat;

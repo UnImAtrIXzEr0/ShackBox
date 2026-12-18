@@ -71,6 +71,7 @@
 #include "pocsag_rx.h"
 #include "ais_rx.h"
 #include "fox_card.h"
+#include "track_card.h"
 #include "eebackup.h"
 #include "call_ui.h"
 #include "dsp_files.h"
@@ -416,6 +417,7 @@ void app_switch_off(void)
         dtmf_flush();                   /* ... or a DTMF channel */
         rec_flush();                    /* a recording: ended and kept */
         pic_flush();                    /* a D-STAR capture: the same */
+        track_card_flush();             /* the GPS track: written, its file closed */
         log_write(LOG_INFO, "power", "switching off");
         log_card_save_all(2000);        /* the log's last lines (log_card.h) */
     }
@@ -438,6 +440,7 @@ void app_leaving(void)
     dtmf_flush();
     rec_flush();
     pic_flush();
+    track_card_flush();
     log_card_save_all(2000);            /* the log's last lines (log_card.h) */
 }
 
@@ -656,6 +659,7 @@ static void card_poll(void)
     pocsag_rx_poll();                   /* MENU > DIGITAL > POCSAG: pager messages to the card */
     ais_rx_poll();                      /* MENU > DIGITAL > AIS: ships heard to the card */
     fox_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* MENU > DIGITAL > FOX: the track (nothing until opened) */
+    track_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS); /* SET > Function > GPS Logger: the track (nothing while OFF) */
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
     dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */
     world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */

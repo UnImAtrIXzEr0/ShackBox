@@ -65,7 +65,7 @@
 #define LAYOUT_FILE     "LAYOUT.JSN"    /* ui_cmd.c: the main screen's layout, read only */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
- * the logs' folders (DMM, POTA, FOX) are in \SHACKBOX\LOGS */
+ * the logs' folders (DMM, POTA, FOX, TRACK) are in \SHACKBOX\LOGS */
 #define SPLASH_NAME     "SPLASH.BMP"    /* splash.c: the start screen */
 #define WMAP_FILE       "WORLD.MAP"     /* world_file.c: the world map page */
 #define SSTV_DIR        "SSTV"          /* sstv_rx.c: pictures received */
@@ -80,6 +80,7 @@
 #define SDP_POTASPOT    "POTASPOT.JSN"  /* pota_card.c: the spot lists, read only */
 #define SDP_SOTASPOT    "SOTASPOT.JSN"
 #define FOX_DIR         "FOX"           /* fox_card.c: fox hunts' tracks, FOXnnnn.CSV, private */
+#define TRACK_DIR       "TRACK"         /* track_card.c: the GPS track log, TRKnnnn.GPX or .CSV, private */
 #define ACARS_DIR       "ACARS"         /* acars_rx.c: aircraft messages heard, private (SDP_ACARS) */
 #define ACARS_FILE      "ACARS.TXT"     /* acars_rx.c: the messages, appended; ACARS1.TXT the older part */
 #define ACARS_FILE_OLD  "ACARS1.TXT"
@@ -119,6 +120,7 @@
 #define SDP_D_THEMES    "THEMES"        /* theme_card.c: colour themes, NAME.THM (docs/THEMES.md) */
 #define SDP_THEME_EXT   "THM"           /* ... their extension */
 #define SDP_THEME_TMP   "THEME.TMP"     /* ... one being saved, renamed NAME.THM once written */
+#define SDP_D_TRACK     "TRACK"         /* in LOGS: the GPS track log */
 #define SDP_MOVE_TMP    "MOVING.TMP"    /* sd_move.c: a file on its way into CONFIG */
 #define SDP_MOVED_EXT   "OLD"           /* sd_move.c: \IC-705\MEMORY.CSV, once copied, is MEMORY.OLD */
 #define SDP_PACK        "PACK.TXT"      /* a pack's manifest (pack.h) */
@@ -140,6 +142,7 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX (or its LO
     SDP_POTA,                           /* \SHACKBOX\LOGS\POTA; \IC-705\POTA */
     SDP_FOX,                            /* \SHACKBOX\LOGS\FOX; \IC-705\FOX */
     SDP_THEMES,                         /* old place: \IC-705 itself (none before) */
+    SDP_TRACK,                          /* \SHACKBOX\LOGS\TRACK; \IC-705\TRACK */
     SDP_KINDS
 };
 

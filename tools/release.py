@@ -102,7 +102,7 @@ PRIVATE_NAMES = [
 # where recordings go now; CONFIG: \SHACKBOX\CONFIG, the files you edit (MEMORY.CSV and
 # the like); LOGS: \SHACKBOX\LOGS, the logs (docs/SD_LAYOUT.md); the other new folders
 # have the old names
-PRIVATE_DIRS = {"DMM", "REC", "RECORD", "BBS", "SSTV", "NAVTEX", "ACARS", "POTA", "FOX", "PICTURE", "LOG", "LOGS", "SAT",
+PRIVATE_DIRS = {"DMM", "REC", "RECORD", "BBS", "SSTV", "NAVTEX", "ACARS", "POTA", "FOX", "TRACK", "PICTURE", "LOG", "LOGS", "SAT",
                 "CONFIG"}
 
 VERSION = re.compile(r"\d+\.\d+\.\d+([-+.][0-9A-Za-z.]+)?")

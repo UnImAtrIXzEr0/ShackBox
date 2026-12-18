@@ -157,14 +157,15 @@ def main():
         # the user's private files from a card: refused by name, as private, wherever they come from
         for name in ("EEPR705.BIN", "EEPR706.BIN", "EEPROM.TXT", "EECHECK.TXT", "A261216.BIN", "B270101.BIN",
                      "SETTINGS.BIN", "SETTINGS.BAK", "SETBAK.BIN", "WIFI.TXT", "RADIO.LOG", "LOG.TXT", "LOG1.TXT", "LOG3.TXT", "DMM/0001.CSV",
-                     "LOG/N0CALL.ADI", "FT8.ADIF", "REC/0001.WAV", "SSTV/0001.BMP", "NAVTEX/OA01.TXT", "ACARS/ACARS.TXT", "POTA/SPOTQ.TXT", "FOX/FOX0001.CSV", "BBS/MAIL.TXT", "MEMORY.CSV", "CHIRP.CSV", "SCANNER.CSV", "SCANLOG.CSV", "SCANLOG1.CSV", "RECORD/REC00001.WAV",
+                     "LOG/N0CALL.ADI", "FT8.ADIF", "REC/0001.WAV", "SSTV/0001.BMP", "NAVTEX/OA01.TXT", "ACARS/ACARS.TXT", "POTA/SPOTQ.TXT", "FOX/FOX0001.CSV", "TRACK/TRK0001.GPX", "BBS/MAIL.TXT", "MEMORY.CSV", "CHIRP.CSV", "SCANNER.CSV", "SCANLOG.CSV", "SCANLOG1.CSV", "RECORD/REC00001.WAV",
                      "SHACKBOX/RECORD/REC00001.WAV", "SHACKBOX/SSTV/SSTV0001.BMP", "SHACKBOX/PICTURE/RAW00001.BIN",
                      "SHACKBOX/ACARS/ACARS.TXT", "SHACKBOX/ACARS/ACARS1.TXT",
                      "CALLLOG.BIN", "SAT/TLE.TXT", "SAT/SATS.TXT",
                      "SHACKBOX/CONFIG/MEMORY.CSV", "SHACKBOX/CONFIG/CALLLOG.BIN", "SHACKBOX/CONFIG/LAYOUT.JSN",
                      "SHACKBOX/CONFIG/DMM.TXT", "SHACKBOX/CONFIG/MOVING.TMP", "MEMORY.OLD", "CALLLOG.OLD",
                      "DMM.OLD", "SHACKBOX/LOGS/SCANLOG.CSV", "SHACKBOX/LOGS/DMM/20261216.CSV",
-                     "SHACKBOX/LOGS/POTA/A261216A.ADI", "SHACKBOX/LOGS/FOX/FOX0001.CSV"):
+                     "SHACKBOX/LOGS/POTA/A261216A.ADI", "SHACKBOX/LOGS/FOX/FOX0001.CSV",
+                     "SHACKBOX/LOGS/TRACK/TRK0001.CSV"):
             f = write(root / "p" / name, b"mine")
             refused(good + [(name, f, True)], name, "private")
             refused(good + [("tools/" + name, f, False)], "tools/" + name, "private")

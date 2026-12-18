@@ -37,6 +37,7 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
         DMM\                the meter's day logs, yyyymmdd.CSV, NOTIME.CSV
         POTA\               POTA/SOTA's ADIF logs A/H<yymmdd>.ADI, SPOTQ.TXT, the spot lists
         FOX\                fox hunts' tracks, FOX0001.CSV ..
+        TRACK\              the GPS track log, TRK0001.GPX or TRK0001.CSV ..
     THEMES\                 colour themes, NAME.THM (docs/THEMES.md)
 ```
 
@@ -78,6 +79,7 @@ Writes keep the time-outs they had.
 | the meter's logs | `\SHACKBOX\LOGS\DMM` | `\IC-705\DMM` | (only written) | new folder; a day's file already in the old one (the day of the update) gets a new one in the new folder |
 | POTA/SOTA logs | `\SHACKBOX\LOGS\POTA` | `\IC-705\POTA` | new, then old (the day's logs, the spot lists) | new folder; a file already in the old one (today's log, `SPOTQ.TXT`) is added to where it is, so a day is never split |
 | fox tracks | `\SHACKBOX\LOGS\FOX` | `\IC-705\FOX` | (only written) | new folder; numbers go on from the highest in either |
+| GPS track log | `\SHACKBOX\LOGS\TRACK` | `\IC-705\TRACK` | the newest file's last bytes, once a start (a GPX file left open is closed) | new folder; numbers go on from the highest in either (docs/TRACK.md) |
 | the scanner's heard log | `\SHACKBOX\LOGS` | `\IC-705` | (only written) | new folder: `SCANLOG.CSV` starts afresh there; the old `SCANLOG.CSV`, `SCANLOG1.CSV` stay in `\IC-705` for you |
 | colour themes | `\SHACKBOX\THEMES` | `\IC-705` | both listed (a name in both once), new then old | new folder: written as `THEME.TMP`, then renamed `NAME.THM` (docs/THEMES.md) |
 | the contest log | `\SHACKBOX\LOGS` | `\IC-705` | new, then old | the contest log is appended where it was found, else in the new folder; NEW renames it CONTnnnn.TXT there; exports written beside it (docs/CONTEST.md) |
