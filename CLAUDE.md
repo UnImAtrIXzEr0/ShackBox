@@ -728,6 +728,17 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   (default the greeting), skipped if the speaker is muted. Host test of the
   timing; check on the radio that it does not delay start-up.
 
+- Winlink in the firmware (Bruce, 2026-12-18): after the library merge
+  (crates/winlink from cloud/winlink), an inbox/outbox on the card and a
+  compose/read page; first over telnet to the CMS via Wi-Fi, then ARDOP and
+  packet as their transmit lands; VARA/XARA waits for the research report.
+  The Winlink password is entered on the radio, never on the card or in the
+  log. Gateway list: GET it and STORE it on the card (Bruce): through
+  Winlink's documented routes only (its API within its published terms,
+  or the catalog request message over the air), cached in \SHACKBOX\CONFIG
+  for offline use with its age shown; a page nearest-first by GPS with
+  band/mode filters, distance/bearing and TUNE (as the repeater directory).
+
 - APRS and BBS transmit decisions (Bruce, 2026-12-18): yes to a timed APRS
   beacon (the operator starts it; every N minutes until stopped, Transmit
   OFF, page/radio state change or a tx_guard limit; tx_guard source and
