@@ -85,7 +85,12 @@ memories, keyer memories, DV GW/hotspot, MMDVM, CI-V/USB audio, Wi-Fi/web
 page, themes and display, SD layout/logs, FPGA choice, transmit switch and
 power cap, sweep, D-STAR DR, awards/log sync, Winlink. For each: what it
 needs to be set, whether it has a place to set it, saved and read. Pages
-it cannot finish go in its doc as a list for the laptop. This session does not build
+it cannot finish go in its doc as a list for the laptop. MMDVM/hotspot
+needs a full set (Bruce, 16:00, "a whole bunch"): mode on/off per DV mode,
+RX/TX frequencies and offset, colour code and DMR ID, YSF/P25/NXDN/M17
+network IDs and rooms, talkgroups/static groups, network server, port and
+password (masked, never logged), callsign and location, timeouts, relay
+on/off (RF relay stays receive-only), Wi-Fi network choice. This session does not build
 the settings pages itself; it merges those branches (renumbering their
 settings bytes if they clash with ones taken since) and walks the pages on
 the radio.
