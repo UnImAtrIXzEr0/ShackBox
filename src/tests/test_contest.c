@@ -601,7 +601,7 @@ static int journal(char *out, int size, int k)
 
     memset(&s, 0, sizeof s);
     s.preset = CONTEST_FD;
-    strcpy(s.my_call, "W1BAW");
+    strcpy(s.my_call, "N0CALL");
     strcpy(s.my_exch, "1B CT");
     out[0] = 0;
     n += contest_line_setup(out, size, &s);
@@ -635,7 +635,7 @@ static void recovery(void)
     n = journal(text, sizeof text, lines);
     want = bk;
     want.set.preset = CONTEST_FD;
-    strcpy(want.set.my_call, "W1BAW");
+    strcpy(want.set.my_call, "N0CALL");
     strcpy(want.set.my_exch, "1B CT");
     contest_load(&bk2, text, n, &r);
     CHECK_EQ(r.lines, lines);
@@ -762,13 +762,13 @@ static void adif(void)
     n = contest_adif_header(rec, sizeof rec);
     CHECK(n > 0 && find(rec, "<ADIF_VER:5>3.1.4") && find(rec, "<EOH>\r\n"));
     CHECK_EQ(contest_adif_header(rec, 10), -1);
-    n = contest_adif_record(rec, sizeof rec, &bk, 0, "W1BAW");
+    n = contest_adif_record(rec, sizeof rec, &bk, 0, "N0CALL");
     CHECK(n > 0 && n <= CONTEST_ADIF_MAX);
     CHECK(find(rec, "<CALL:5>K1ABC ") && find(rec, "<QSO_DATE:8>20260627 ") && find(rec, "<TIME_ON:6>180100 "));
     CHECK(find(rec, "<BAND:3>20M ") && find(rec, "<FREQ:9>14.025000 ") && find(rec, "<MODE:2>CW "));
     CHECK(find(rec, "<CONTEST_ID:14>ARRL-FIELD-DAY ") && find(rec, "<STX_STRING:5>1B CT ") &&
           find(rec, "<SRX_STRING:5>3A CT "));
-    CHECK(find(rec, "<CLASS:2>3A ") && find(rec, "<ARRL_SECT:2>CT ") && find(rec, "<STATION_CALLSIGN:5>W1BAW "));
+    CHECK(find(rec, "<CLASS:2>3A ") && find(rec, "<ARRL_SECT:2>CT ") && find(rec, "<STATION_CALLSIGN:6>N0CALL "));
     CHECK(find(rec, "<EOR>\r\n") && !find(rec, "RST_"));
     /* read back as an ADIF reader reads it */
     CHECK(pota_adif_next(rec, n, &at, &back));
@@ -783,31 +783,31 @@ static void adif(void)
     CHECK(pota_adif_next(rec, n, &at, &back));
     CHECK_STR(back.mode, "FT4");
     /* a bad exchange: the strings only, no fields made of it */
-    contest_adif_record(rec, sizeof rec, &bk, 2, "W1BAW");
+    contest_adif_record(rec, sizeof rec, &bk, 2, "N0CALL");
     CHECK(find(rec, "<SRX_STRING:5>3G GA ") && !find(rec, "<CLASS:") && !find(rec, "<ARRL_SECT:"));
-    CHECK_EQ(contest_adif_record(rec, 50, &bk, 0, "W1BAW"), -1);
-    CHECK_EQ(contest_adif_record(rec, sizeof rec, &bk, 3, "W1BAW"), -1);
-    CHECK_EQ(contest_adif_record(rec, sizeof rec, &bk, -1, "W1BAW"), -1);
+    CHECK_EQ(contest_adif_record(rec, 50, &bk, 0, "N0CALL"), -1);
+    CHECK_EQ(contest_adif_record(rec, sizeof rec, &bk, 3, "N0CALL"), -1);
+    CHECK_EQ(contest_adif_record(rec, sizeof rec, &bk, -1, "N0CALL"), -1);
     /* a serial contest: the RSTs and the numbers */
     bk.set.preset = CONTEST_SERIAL;
     bk.q[0] = qso("K1ABC", 140000, 7030, "CW", "579 12");
     strcpy(bk.q[0].sent, "599 007");
-    contest_adif_record(rec, sizeof rec, &bk, 0, "W1BAW");
+    contest_adif_record(rec, sizeof rec, &bk, 0, "N0CALL");
     CHECK(find(rec, "<RST_RCVD:3>579 ") && find(rec, "<SRX:2>12 ") && find(rec, "<RST_SENT:3>599 ") &&
           find(rec, "<STX:1>7 ") && find(rec, "<CONTEST_ID:14>GENERIC-SERIAL "));
     bk.set.preset = CONTEST_ZONE;
     strcpy(bk.q[0].rcvd, "599 5");
-    contest_adif_record(rec, sizeof rec, &bk, 0, "W1BAW");
+    contest_adif_record(rec, sizeof rec, &bk, 0, "N0CALL");
     CHECK(find(rec, "<CQZ:1>5 ") && !find(rec, "<STX:"));
     bk.set.preset = CONTEST_GRID;
     strcpy(bk.q[0].rcvd, "FN42");
     bk.q[0].hz = 144200000;
-    contest_adif_record(rec, sizeof rec, &bk, 0, "W1BAW");
+    contest_adif_record(rec, sizeof rec, &bk, 0, "N0CALL");
     CHECK(find(rec, "<GRIDSQUARE:4>FN42 ") && find(rec, "<BAND:2>2M ") && find(rec, "<FREQ:10>144.200000 "));
     bk.set.preset = CONTEST_STATE;
     strcpy(bk.q[0].rcvd, "599 MA");
     strcpy(bk.q[0].mode, "DSTAR");
-    contest_adif_record(rec, sizeof rec, &bk, 0, "W1BAW");
+    contest_adif_record(rec, sizeof rec, &bk, 0, "N0CALL");
     CHECK(find(rec, "<STATE:2>MA ") && find(rec, "<MODE:12>DIGITALVOICE <SUBMODE:5>DSTAR "));
     /* the longest a record can be fits */
     bk.set.preset = CONTEST_FD;
@@ -877,14 +877,14 @@ static void export_parts(void)
 
         memset(&h, 0, sizeof h);
         h.contest = "ARRL-FD";
-        h.callsign = "W1BAW";
+        h.callsign = "N0CALL";
         h.location = "CT";
         h.created_by = "ShackBox";
         h.claimed_score = (int32_t)contest_lib_score(&bk);
         CHECK(sbx_contest_cabrillo_header(&h, t, sizeof t) > 0);
         append(whole[0], t);
         for (int i = 0; i < bk.n; i++) {
-            CHECK(sbx_contest_cabrillo_qso((uint32_t)i, "W1BAW", 0, t, sizeof t) > 0);
+            CHECK(sbx_contest_cabrillo_qso((uint32_t)i, "N0CALL", 0, t, sizeof t) > 0);
             append(whole[0], t);
         }
         sbx_contest_cabrillo_end(t, sizeof t);
@@ -892,7 +892,7 @@ static void export_parts(void)
         contest_adif_header(t, sizeof t);
         append(whole[1], t);
         for (int i = 0; i < bk.n; i++) {
-            contest_adif_record(t, sizeof t, &bk, i, "W1BAW");
+            contest_adif_record(t, sizeof t, &bk, i, "N0CALL");
             append(whole[1], t);
         }
     }
@@ -901,7 +901,7 @@ static void export_parts(void)
 
         parts[0][0] = parts[1][0] = 0;
         contest_export_start(&x);
-        while ((n = contest_export_next(&x, &bk, "W1BAW", out, caps[c], &which, &first)) > 0 && steps < 5000) {
+        while ((n = contest_export_next(&x, &bk, "N0CALL", out, caps[c], &which, &first)) > 0 && steps < 5000) {
             CHECK(n <= caps[c] && which >= last);
             last = which;
             firsts[which] += first;
@@ -919,10 +919,10 @@ static void export_parts(void)
     }
     /* too small for a line: refused, not an endless loop */
     contest_export_start(&x);
-    CHECK_EQ(contest_export_next(&x, &bk, "W1BAW", out, 40, &which, &first), -1);
+    CHECK_EQ(contest_export_next(&x, &bk, "N0CALL", out, 40, &which, &first), -1);
     contest_export_start(&x);
-    CHECK(contest_export_next(&x, &bk, "W1BAW", out, CONTEST_CHUNK, &which, &first) > 0);
-    while ((n = contest_export_next(&x, &bk, "W1BAW", out, 200, &which, &first)) > 0)
+    CHECK(contest_export_next(&x, &bk, "N0CALL", out, CONTEST_CHUNK, &which, &first) > 0);
+    while ((n = contest_export_next(&x, &bk, "N0CALL", out, 200, &which, &first)) > 0)
         ;
     CHECK_EQ(n, -1);                            /* an ADIF record over 200 */
 }
@@ -960,7 +960,7 @@ static void with_library(void)
     memset(&s, 0, sizeof s);
     s.preset = CONTEST_FD;
     s.power = CONTEST_PWR_QRP_NATURAL;
-    strcpy(s.my_call, "W1BAW");
+    strcpy(s.my_call, "N0CALL");
     strcpy(s.my_exch, "1B CT");
     text[0] = 0;
     n += contest_line_setup(line, sizeof line, &s);
@@ -988,18 +988,18 @@ static void with_library(void)
     CHECK_EQ(sbx_fd_power_mult(), 5);           /* 5 W on batteries */
     CHECK_EQ(contest_lib_score(&bk), 13 * 5);   /* no bonus claimed (not on the page) */
     /* the crate's Cabrillo lines, character by character */
-    CHECK(sbx_contest_cabrillo_qso(0, "W1BAW", 0, t, sizeof t) > 0);
-    CHECK_STR(t, "QSO: 14025 CW 2026-06-27 1801 W1BAW         1B CT K1ABC         3A CT\r\n");
-    sbx_contest_cabrillo_qso(2, "W1BAW", 0, t, sizeof t);
-    CHECK_STR(t, "QSO:  7030 CW 2026-06-27 1805 W1BAW         1B CT K1ABC         3A CT\r\n");
-    sbx_contest_cabrillo_qso(3, "W1BAW", 0, t, sizeof t);
-    CHECK_STR(t, "QSO: 14250 PH 2026-06-27 1810 W1BAW         1B CT K1ABC         3A CT\r\n");
-    sbx_contest_cabrillo_qso(4, "W1BAW", 0, t, sizeof t);
-    CHECK_STR(t, "QSO: 14074 DG 2026-06-27 1815 W1BAW         1B CT W2XYZ         1D ENY\r\n");
-    sbx_contest_cabrillo_qso(5, "W1BAW", 0, t, sizeof t);
-    CHECK_STR(t, "QSO: 14080 RY 2026-06-27 1820 W1BAW         1B CT W2XYZ         1D ENY\r\n");
-    sbx_contest_cabrillo_qso(6, "W1BAW", 0, t, sizeof t);
-    CHECK_STR(t, "QSO:   144 FM 2026-06-27 1825 W1BAW         1B CT N3QQ          2E EPA\r\n");
+    CHECK(sbx_contest_cabrillo_qso(0, "N0CALL", 0, t, sizeof t) > 0);
+    CHECK_STR(t, "QSO: 14025 CW 2026-06-27 1801 N0CALL        1B CT K1ABC         3A CT\r\n");
+    sbx_contest_cabrillo_qso(2, "N0CALL", 0, t, sizeof t);
+    CHECK_STR(t, "QSO:  7030 CW 2026-06-27 1805 N0CALL        1B CT K1ABC         3A CT\r\n");
+    sbx_contest_cabrillo_qso(3, "N0CALL", 0, t, sizeof t);
+    CHECK_STR(t, "QSO: 14250 PH 2026-06-27 1810 N0CALL        1B CT K1ABC         3A CT\r\n");
+    sbx_contest_cabrillo_qso(4, "N0CALL", 0, t, sizeof t);
+    CHECK_STR(t, "QSO: 14074 DG 2026-06-27 1815 N0CALL        1B CT W2XYZ         1D ENY\r\n");
+    sbx_contest_cabrillo_qso(5, "N0CALL", 0, t, sizeof t);
+    CHECK_STR(t, "QSO: 14080 RY 2026-06-27 1820 N0CALL        1B CT W2XYZ         1D ENY\r\n");
+    sbx_contest_cabrillo_qso(6, "N0CALL", 0, t, sizeof t);
+    CHECK_STR(t, "QSO:   144 FM 2026-06-27 1825 N0CALL        1B CT N3QQ          2E EPA\r\n");
     /* the export's header: the contest, our call, our section, the score */
     {
         struct contest_export x;
@@ -1007,11 +1007,11 @@ static void with_library(void)
         int which, first;
 
         contest_export_start(&x);
-        k = contest_export_next(&x, &bk, "W1BAW", out, CONTEST_CHUNK, &which, &first);
+        k = contest_export_next(&x, &bk, "N0CALL", out, CONTEST_CHUNK, &which, &first);
         CHECK(k > 0 && which == 0 && first);
         out[k] = 0;
         CHECK(find(out, "START-OF-LOG: 3.0\r\nCONTEST: ARRL-FD\r\n") == out);
-        CHECK(find(out, "CALLSIGN: W1BAW\r\n") && find(out, "LOCATION: CT\r\n") && find(out, "CLAIMED-SCORE: 65\r\n"));
+        CHECK(find(out, "CALLSIGN: N0CALL\r\n") && find(out, "LOCATION: CT\r\n") && find(out, "CLAIMED-SCORE: 65\r\n"));
         CHECK(find(out, "CREATED-BY: ShackBox\r\n") && find(out, "END-OF-LOG:\r\n"));
     }
     /* the live check as a call is typed */
