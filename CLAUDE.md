@@ -728,6 +728,16 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   (default the greeting), skipped if the speaker is muted. Host test of the
   timing; check on the radio that it does not delay start-up.
 
+- APRS and BBS transmit decisions (Bruce, 2026-12-18): yes to a timed APRS
+  beacon (the operator starts it; every N minutes until stopped, Transmit
+  OFF, page/radio state change or a tx_guard limit; tx_guard source and
+  limits; bench lock). Yes to the packet BBS answering by itself under
+  automatic control (FCC 97.221): only on 6 m and up inside the segments
+  97.221 allows, refused elsewhere; strict limits (frame/connection length,
+  per hour, channel-busy check, ID); a visible ON that resets to OFF at
+  every start; Transmit ON; bench lock until a bench check against a
+  second TNC.
+
 - Antenna sweep decisions (Bruce, 2026-12-18): the sweep alone may use up
   to 5 % power (everything else stays at Max TX Power, 1 % default); a step
   over 5:1 SWR unkeys at once, is marked "over 5:1" and the sweep continues
