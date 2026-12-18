@@ -438,10 +438,10 @@ void dr_ui_update(void)
         d.n = 0;
         if (st == RPT_F_OK) {
             make_view();
-            format(t, sizeof t, tr(d.n ? STR_DR_READ : STR_DR_NONE_DV), d.n, rpt_file_count()->bad);
+            format(t, sizeof t, d.n ? tr(STR_DR_READ) : tr(STR_DR_NONE_DV), d.n, rpt_file_count()->bad);
         } else {
-            format(t, sizeof t, "%s", tr(st == RPT_F_READING ? STR_DR_READING : st == RPT_F_NOFILE ? STR_DR_NO_FILE
-                                         : STR_DR_NOT_READ));
+            format(t, sizeof t, "%s", st == RPT_F_READING ? tr(STR_DR_READING) : st == RPT_F_NOFILE ? tr(STR_DR_NO_FILE)
+                                      : tr(STR_DR_NOT_READ));
         }
         if (d.sel > d.n)
             d.sel = 0;
