@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used)]
 use fdnet::wire::{entry, handle, parse, request, status, Msg, MSG_MAX};
 use fdnet::{Contact, Entry, Error, Log, Mode, Tally, Text, What};
 
