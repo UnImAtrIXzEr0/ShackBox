@@ -1,10 +1,12 @@
 /* Host check of the Emergency mode C interface the way the ShackBox
  * firmware would call it: struct layouts, the press detector and confirm
  * screen, the net list with a line-numbered error, the net log as ADIF
- * and text, the battery estimate and the ICS-213 renderer.
+ * and text, the battery estimate and the ICS-213 renderer; then the net
+ * list, log and form in the caller's memory (sbx_emg_work_*, *_in).
  *   make -C crates/shackbox-ffi/c test_emergency && ./test_emergency */
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "shackbox_emergency.h"
 
@@ -211,6 +213,51 @@ static void ics213(void)
     CHECK(err.field == 4 && err.kind == 4);
 }
 
+static void work_area(void)
+{
+    uint32_t size = sbx_emg_work_size();
+    char *mem = malloc(size + 3);
+    if (!mem) { fails++; return; }
+    void *w = mem + 3; /* any alignment */
+    CHECK(sbx_emg_work_init(NULL, size) == -1);
+    CHECK(sbx_emg_work_init(w, size - 1) == -2);
+    CHECK(sbx_emg_log_count_in(w) == SBX_EMG_BAD_WORK); /* not made: refused */
+    CHECK(sbx_emg_work_init(w, size) == 0);
+    const char *good =
+        "name,freq_hz,mode,tone,offset_hz,schedule\n"
+        "TEST VHF,146940000,FM,100.0,-600000,Sun 2000 local\n";
+    struct sbx_emg_error err;
+    CHECK(sbx_emg_nets_load_in(w, (const uint8_t *)good, (uint32_t)strlen(good), &err) == 1);
+    CHECK(sbx_emg_nets_count_in(w) == 1);
+    struct sbx_emg_net n;
+    CHECK(sbx_emg_net_get_in(w, 0, &n) == 0 && strcmp(n.name, "TEST VHF") == 0);
+    CHECK(sbx_emg_net_get_in(w, 1, &n) == -1);
+    sbx_emg_log_set_call_in(w, "W1BAW");
+    struct sbx_emg_entry e = {20261217, 155300, 146940000, 0, 0, 0, 0, "k1abc", "TEST VHF", NULL};
+    CHECK(sbx_emg_log_add_in(w, &e) == 1);
+    char buf[512];
+    CHECK(sbx_emg_log_adif_in(w, 0, buf, sizeof buf) > 0 && strstr(buf, "<STATION_CALLSIGN:5>W1BAW") != NULL);
+    CHECK(sbx_emg_log_text_in(w, 0, buf, sizeof buf) > 0 && strstr(buf, "K1ABC") != NULL);
+    int last = 0;
+    for (int i = 0; i < 70; i++) last = sbx_emg_log_add_in(w, &e);
+    CHECK(last == -4 && sbx_emg_log_count_in(w) == 64);
+    sbx_emg_log_clear_in(w);
+    CHECK(sbx_emg_log_count_in(w) == 0);
+    struct sbx_emg_ics213 f;
+    memset(&f, 0, sizeof f);
+    f.to_name = "Jane Example";
+    f.from_name = "W1BAW";
+    f.subject = "Supplies";
+    f.message = "Need 40 cots.";
+    f.date = 20261217;
+    f.time = 1553;
+    static char out[4096];
+    CHECK(sbx_emg_ics213_render_in(w, &f, 40, 1, out, sizeof out, &err) > 0 && strstr(out, "ICS 213") == out);
+    sbx_emg_work_done(w);
+    CHECK(sbx_emg_nets_count_in(w) == SBX_EMG_BAD_WORK);
+    free(mem);
+}
+
 int main(void)
 {
     layout();
@@ -219,6 +266,7 @@ int main(void)
     netlog();
     battery();
     ics213();
+    work_area();
     if (fails) {
         printf("test_emergency: %d FAILED\n", fails);
         return 1;
