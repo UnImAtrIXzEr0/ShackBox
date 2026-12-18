@@ -30,6 +30,8 @@
 
 pub mod wire;
 
+use core::mem::MaybeUninit;
+use core::ptr::addr_of_mut;
 use logbook::band;
 
 /// Nodes in one network at most.
@@ -185,6 +187,32 @@ impl<const N: usize> Log<N> {
     /// The log of node `me` (1..255).
     pub const fn new(me: u8) -> Self {
         Log { me, entries: [None; N], dead: [false; N], n: 0, nodes: [(0, 0); MAX_NODES], n_nodes: 0, refused: 0 }
+    }
+
+    /// Make the same log as `new` in `slot`, in place: `new` builds the log
+    /// on the stack first, and 1024 entries are about 42 kB, more than a
+    /// small task's whole stack. For a log in a static or in memory a
+    /// caller lends.
+    pub fn init_in(slot: &mut MaybeUninit<Self>, me: u8) -> &mut Self {
+        let p = slot.as_mut_ptr();
+        // SAFETY: p points at the slot's memory, aligned for Self; every
+        // field (each array element one by one) is written exactly once
+        // through raw pointers, so the whole value is initialised before
+        // assume_init_mut.
+        unsafe {
+            addr_of_mut!((*p).me).write(me);
+            let entries = addr_of_mut!((*p).entries).cast::<Option<Entry>>();
+            let dead = addr_of_mut!((*p).dead).cast::<bool>();
+            for i in 0..N {
+                entries.add(i).write(None);
+                dead.add(i).write(false);
+            }
+            addr_of_mut!((*p).n).write(0);
+            addr_of_mut!((*p).nodes).write([(0, 0); MAX_NODES]);
+            addr_of_mut!((*p).n_nodes).write(0);
+            addr_of_mut!((*p).refused).write(0);
+            slot.assume_init_mut()
+        }
     }
 
     pub fn me(&self) -> u8 {
