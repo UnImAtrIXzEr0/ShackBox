@@ -928,14 +928,11 @@ int web_listening(void)
     return listen_sd >= 0;
 }
 
+/* called inside the Wi-Fi task's critical section (wifi.c): the password
+ * only; the web PTT takes it in web_send(), where SimpleLink may be called */
 void web_config(const char *pass)
 {
-    struct settings s;
-
     format(password, sizeof password, "%s", pass ? pass : "");
-    settings_get(&s);
-    web_ptt_set_random(nwp_random);
-    web_ptt_config(web_ptt_on_of(s.web_ptt), password);     /* SET > Function > Web PTT */
 }
 
 void web_open(void)
@@ -984,7 +981,14 @@ fail:
 
 int web_send(void)
 {
+    struct settings s;
     int left = 0, listeners = 0;
+
+    /* the web PTT's gate keyed from SET > Function > Web PTT and the console
+     * password (a new salt from the NWP's TRNG when either changed) */
+    settings_get(&s);
+    web_ptt_set_random(nwp_random);
+    web_ptt_config(web_ptt_on_of(s.web_ptt), password);
 
     for (int i = 0; i < CONNS; i++) {
         struct conn *c = &conns[i];

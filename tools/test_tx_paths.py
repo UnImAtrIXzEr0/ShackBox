@@ -707,9 +707,12 @@ def main():
     srv = body(web_c, "serve")
     i_pw, i_ptt = srv.find("strcmp(pass, password)"), srv.find('"/ptt/"')
     ok(0 <= i_pw < i_ptt, "web.c serve(): /ptt/ only after the console password check")
-    ok(re.search(r"web_ptt_config\(web_ptt_on_of\(s\.web_ptt\),\s*password\)", body(web_c, "web_config")) is not None,
-       "web.c web_config(): the gate configured from SET > Function > Web PTT and the console password")
-    ok("web_ptt_poll(" in body(web_c, "web_send"), "web.c web_send(): web_ptt_poll() every serving turn")
+    wsend = body(web_c, "web_send")
+    ok(re.search(r"web_ptt_config\(web_ptt_on_of\(s\.web_ptt\),\s*password\)", wsend) is not None and
+       wsend.find("web_ptt_config(") < wsend.find("web_ptt_poll("),
+       "web.c web_send(): the gate configured from SET > Function > Web PTT and the password, then polled")
+    ok("web_ptt" not in body(web_c, "web_config"),
+       "web.c web_config() (in wifi.c's critical section) leaves the web PTT alone: no SimpleLink call there")
     ok("web_ptt_drop()" in body(web_c, "web_stop") and "web_ptt_drop()" in body(web_c, "web_lost"),
        "web.c: the server stopped or the module lost drops the web PTT")
     ok(re.search(r"\bweb_ptt_watch\(", strip_comments((root / "app/main.c").read_text())) is not None,
