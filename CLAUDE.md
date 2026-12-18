@@ -814,6 +814,13 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   \SHACKBOX\MORSE on the card, uploaded over USB `put` or the Wi-Fi page
   as well as by card reader, picked from a list on the radio; bad or huge
   files are refused with a message, never a crash.
+  Morse audiobook (Bruce): play a whole book in Morse, chapter by
+  chapter, resuming where you stopped, with pause, skip back and the
+  trainer's speed settings. The radio plays plain text (.TXT); a PDF or
+  EPUB is turned into text on the PC side (the Wi-Fi page in the browser,
+  or a small tool), not parsed on the radio. Users bring their own books;
+  ship only public-domain samples (e.g. Project Gutenberg texts with its
+  notice removed as its licence allows), never copyrighted books.
   Practising with another ShackBox over Wi-Fi is a later maybe. Sound is
   speaker sidetone only (crates/cw sidetone); practice NEVER keys the radio
   (test that tx_guard sees no request). Paddle or straight key on the KEY
