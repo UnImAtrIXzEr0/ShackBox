@@ -728,6 +728,16 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   (default the greeting), skipped if the speaker is muted. Host test of the
   timing; check on the radio that it does not delay start-up.
 
+- Antenna sweep decisions (Bruce, 2026-12-18): the sweep alone may use up
+  to 5 % power (everything else stays at Max TX Power, 1 % default); a step
+  over 5:1 SWR unkeys at once, is marked "over 5:1" and the sweep continues
+  to the next step; into an antenna is allowed inside amateur bands only,
+  short low-power steps, CW ID with the callsign at the end of each sweep;
+  Transmit ON and a real touch to start, tx_guard limits, bench lock until
+  Bruce bench-checks it. int16 waits until all transmit parts are built
+  (phases 1-3, 3b library wiring, DV, sweep); audio modes stay locked until
+  the TX_AUDIO B0-B11 bench checks; hotspot RF relay stays receive-only.
+
 - int16 plan (Bruce, 2026-12-18): do NOT build/test/load the final int16
   until everything has landed: int16 base (int15 + upstream-alc + log-get +
   install-docs), transmit phases (tx-all) and the library transmitters,
