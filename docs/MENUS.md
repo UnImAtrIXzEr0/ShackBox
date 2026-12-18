@@ -196,6 +196,7 @@ Each of these goes back to DIGITAL, landing on its own row, except CLOCK.
 | SCOUT | 15 | bottom right | DIGITAL (Scout runs on with the page closed); MAP opens CLOCK | receive only: FT8 band watch, the scan on the CLOCK map (docs/SCOUT.md) |
 | FOX | 16 | bottom right | DIGITAL; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
 | ACARS | 17 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only (docs/ACARS.md); positions as text, not on the map |
+| DR | 18 | bottom right | DIGITAL; a call or reflector being typed first | sets MENU > CS's route; the PTT keys as before (through tx_guard); a repeater with an input offset is refused (no duplex transmit yet, docs/DR.md) |
 
 ## Keys on the radio's screen
 
