@@ -28,6 +28,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ascope"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "audio"
 version = "0.1.0"
 dependencies = [
@@ -44,6 +51,14 @@ dependencies = [
 [[package]]
 name = "bbs"
 version = "0.1.0"
+
+[[package]]
+name = "bpsk1200"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "libm",
+]
 
 [[package]]
 name = "contest"
@@ -73,6 +88,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dstar-dr"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "emergency"
 version = "0.1.0"
 dependencies = [
@@ -94,6 +116,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "g3ruh"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "libm",
+]
+
+[[package]]
 name = "hell"
 version = "0.1.0"
 dependencies = [
@@ -106,6 +136,21 @@ version = "0.1.0"
 dependencies = [
  "aprs",
  "fx25",
+]
+
+[[package]]
+name = "jt65"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "jt9"
+version = "0.1.0"
+dependencies = [
+ "jt65",
+ "libm",
 ]
 
 [[package]]
@@ -163,6 +208,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "repeaters"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "libm",
+]
+
+[[package]]
 name = "rtty"
 version = "0.1.0"
 dependencies = [
@@ -184,17 +237,23 @@ dependencies = [
  "antenna",
  "aprs",
  "ardop",
+ "ascope",
  "audio",
  "ax25link",
  "bbs",
+ "bpsk1200",
  "contest",
  "cw",
  "detect",
+ "dstar-dr",
  "emergency",
  "ft8",
  "fx25",
+ "g3ruh",
  "hell",
  "il2p",
+ "jt65",
+ "jt9",
  "libm",
  "logbook",
  "mapfile",
@@ -202,13 +261,23 @@ dependencies = [
  "navtex",
  "olivia",
  "psk",
+ "repeaters",
  "rtty",
  "sat",
+ "sideband",
  "skimmer",
  "sstv",
  "vara",
+ "voicemem",
  "wefax",
  "wspr",
+]
+
+[[package]]
+name = "sideband"
+version = "0.1.0"
+dependencies = [
+ "libm",
 ]
 
 [[package]]
@@ -232,6 +301,10 @@ version = "0.1.0"
 dependencies = [
  "libm",
 ]
+
+[[package]]
+name = "voicemem"
+version = "0.1.0"
 
 [[package]]
 name = "wefax"

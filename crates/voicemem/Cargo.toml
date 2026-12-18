@@ -1,0 +1,9 @@
+[package]
+name = "voicemem"
+description = "Voice memories: IMA ADPCM 8 kHz records with a checked header, a slot table and WAV export"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]

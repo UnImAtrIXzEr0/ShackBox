@@ -1,0 +1,11 @@
+[package]
+name = "repeaters"
+description = "no_std repeater directory for ShackBox: the user's own repeater list (CSV on the card) read line by line, the nearest by GPS"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+aprs = { path = "../aprs" }
+libm = "0.2"

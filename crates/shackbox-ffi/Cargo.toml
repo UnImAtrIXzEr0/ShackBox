@@ -26,6 +26,9 @@ antenna = { path = "../antenna" }
 bbs = { path = "../bbs" }
 rtty = { path = "../rtty" }
 psk = { path = "../psk" }
+g3ruh = { path = "../g3ruh" }
+bpsk1200 = { path = "../bpsk1200" }
+ascope = { path = "../ascope" }
 olivia = { path = "../olivia" }
 navtex = { path = "../navtex" }
 acars = { path = "../acars" }
@@ -39,6 +42,10 @@ wefax = { path = "../wefax" }
 mapfile = { path = "../mapfile" }
 ardop = { path = "../ardop" }
 sat = { path = "../sat" }
+dstar-dr = { path = "../dstar-dr" }
+voicemem = { path = "../voicemem" }
 jt65 = { path = "../jt65" }
 jt9 = { path = "../jt9" }
+sideband = { path = "../sideband" }
+repeaters = { path = "../repeaters" }
 libm = "0.2"

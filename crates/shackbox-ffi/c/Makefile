@@ -3,7 +3,7 @@ OPEN705 ?= ../../../../Open705
 ROOT    := ../../..
 LIB     := $(ROOT)/target/release/libshackbox_modes.a
 
-test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9
+test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_ascope
 	./test_host
 	./test_wspr
 	./test_ft8
@@ -23,8 +23,17 @@ test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx 
 	./test_olivia
 	./test_skim
 	./test_wefax
+	./test_dstar
+	./test_voicemem
 	./test_jt65
 	./test_jt9
+	./test_sideband
+	./test_g3ruh
+	./test_bpsk1200
+	./test_aprsfreq
+	./test_ft8pick
+	./test_rptdir
+	./test_ascope
 
 $(LIB):
 	cd $(ROOT) && cargo build --release -p shackbox-ffi
@@ -113,7 +122,43 @@ test_wefax: test_wefax.c ../include/shackbox_wefax.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_wefax.c $(LIB) -lm -lpthread -ldl -o $@
 
+test_sideband: test_sideband.c ../include/shackbox_sideband.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_sideband.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_dstar: test_dstar.c ../include/shackbox_dstar.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_dstar.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_voicemem: test_voicemem.c ../include/shackbox_voicemem.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_voicemem.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_g3ruh: test_g3ruh.c ../include/shackbox_g3ruh.h $(LIB)
+	$(CC) -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O2 -I../include \
+		test_g3ruh.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_bpsk1200: test_bpsk1200.c ../include/shackbox_bpsk1200.h $(LIB)
+	$(CC) -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O2 -I../include \
+		test_bpsk1200.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_aprsfreq: test_aprsfreq.c ../include/shackbox_aprsfreq.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_aprsfreq.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_ft8pick: test_ft8pick.c ../include/shackbox_ft8pick.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_ft8pick.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_rptdir: test_rptdir.c ../include/shackbox_rptdir.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_rptdir.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_ascope: test_ascope.c ../include/shackbox_ascope.h $(LIB)
+	$(CC) -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O2 -I../include \
+		test_ascope.c $(LIB) -lm -lpthread -ldl -o $@
+
 clean:
-	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9
+	rm -f test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx test_ardop test_psk test_acars test_sat test_sstv test_contest test_emergency test_fx25 test_il2p test_olivia test_skim test_wefax test_jt65 test_jt9 test_sideband test_dstar test_voicemem test_g3ruh test_bpsk1200 test_aprsfreq test_ft8pick test_rptdir test_ascope
 
 .PHONY: test clean $(LIB)

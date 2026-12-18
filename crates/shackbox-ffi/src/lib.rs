@@ -21,6 +21,8 @@ pub mod axsw_if;
 pub mod bbs_if;
 pub mod contest_if;
 pub mod cw_if;
+pub mod aprsfreq_if;
+pub mod rptdir_if;
 /// Tests that use the shared station table or the map window take this.
 #[cfg(test)]
 pub(crate) static SHARED: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -30,6 +32,9 @@ pub mod sstv_if;
 pub mod wefax_if;
 pub mod radar_if;
 pub mod sat_if;
+pub mod sideband_if;
+pub mod dstar_if;
+pub mod voicemem_if;
 pub mod mapfile_if;
 pub mod webmap_if;
 pub mod detect_if;
@@ -44,11 +49,15 @@ pub mod vara_rx_if;
 pub mod ft4_if;
 pub mod ft8_if;
 pub mod ft8q_if;
+pub mod ft8pick_if;
 pub mod hell_if;
 pub mod hellt_if;
 pub mod fmhell_if;
 pub mod rtty_if;
 pub mod psk_if;
+pub mod g3ruh_if;
+pub mod bpsk1200_if;
+pub mod ascope_if;
 pub mod olivia_if;
 pub mod navtex_if;
 pub mod acars_if;
@@ -536,6 +545,9 @@ mod abi_guard {
             include_str!("ft8q_if.rs"),
             include_str!("rtty_if.rs"),
             include_str!("psk_if.rs"),
+            include_str!("g3ruh_if.rs"),
+            include_str!("bpsk1200_if.rs"),
+            include_str!("ascope_if.rs"),
             include_str!("olivia_if.rs"),
             include_str!("navtex_if.rs"),
             include_str!("acars_if.rs"),
@@ -551,12 +563,18 @@ mod abi_guard {
             include_str!("mapfile_if.rs"),
             include_str!("radar_if.rs"),
             include_str!("sat_if.rs"),
+            include_str!("sideband_if.rs"),
+            include_str!("dstar_if.rs"),
+            include_str!("voicemem_if.rs"),
             include_str!("audio_if.rs"),
             include_str!("sstv_if.rs"),
             include_str!("wefax_if.rs"),
             include_str!("bbs_if.rs"),
             include_str!("wspr_if.rs"),
             include_str!("ardop_if.rs"),
+            include_str!("aprsfreq_if.rs"),
+            include_str!("ft8pick_if.rs"),
+            include_str!("rptdir_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -598,6 +616,9 @@ mod abi_guard {
             include_str!("../include/shackbox_ft8q.h"),
             include_str!("../include/shackbox_rtty.h"),
             include_str!("../include/shackbox_psk.h"),
+            include_str!("../include/shackbox_g3ruh.h"),
+            include_str!("../include/shackbox_bpsk1200.h"),
+            include_str!("../include/shackbox_ascope.h"),
             include_str!("../include/shackbox_olivia.h"),
             include_str!("../include/shackbox_navtex.h"),
             include_str!("../include/shackbox_acars.h"),
@@ -619,6 +640,9 @@ mod abi_guard {
             include_str!("../include/shackbox_bbs.h"),
             include_str!("../include/shackbox_wspr.h"),
             include_str!("../include/shackbox_ardop.h"),
+            include_str!("../include/shackbox_aprsfreq.h"),
+            include_str!("../include/shackbox_ft8pick.h"),
+            include_str!("../include/shackbox_rptdir.h"),
         ];
         for line in hs
             .iter()

@@ -1,0 +1,10 @@
+[package]
+name = "dstar-dr"
+description = "D-STAR DR mode: repeater list, nearest repeaters by GPS, UR/RPT1/RPT2 routes and the radio header"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
