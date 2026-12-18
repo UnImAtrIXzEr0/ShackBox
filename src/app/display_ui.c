@@ -273,8 +273,7 @@ static void on_edit(lv_event_t *e)
     (void)e;
     if (ed || reading || !(ed = lv_malloc_zeroed(sizeof *ed)))
         return;
-    memcpy(ed->t.c, ui_th, sizeof ed->t.c);
-    ed->t.wf = ui_th_wf;
+    ui_theme_get(&ed->t);               /* colours, waterfall and tile style */
     ed->orig = ed->t;
     ed->role = UIR_FG;
     settings_get(&s);
