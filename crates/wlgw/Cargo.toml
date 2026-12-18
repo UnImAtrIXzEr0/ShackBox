@@ -1,0 +1,15 @@
+[package]
+name = "wlgw"
+description = "no_std Winlink gateway list for ShackBox: the web API's gateway list read as a stream, a checked card file, nearest gateways by GPS with band and mode filters, and the catalog request message"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+aprs = { path = "../aprs" }
+mapfile = { path = "../mapfile" }
+libm = "0.2"
+
+[dev-dependencies]
+winlink = { path = "../winlink" }

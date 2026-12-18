@@ -401,6 +401,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "wlgw"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "libm",
+ "mapfile",
+ "winlink",
+]
+
+[[package]]
 name = "wspr"
 version = "0.1.0"
 dependencies = [
