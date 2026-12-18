@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used)]
 use kmem::{check, expand, Context, Cut, Error, Memories, MEMS};
 
 fn ctx() -> Context<'static> {
