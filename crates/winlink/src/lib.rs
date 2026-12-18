@@ -16,6 +16,8 @@
 //!   writing and reading, and message IDs.
 //! - [`lzhuf`]: the compression B2F uses, with its CRC.
 //! - [`secure`]: the secure-login answer.
+//! - [`telnet`]: the login to the CMS over TCP ("telnet"), before the
+//!   B2F session runs over the same connection.
 //!
 //! Nothing here keys a transmitter: the link underneath does, and it goes
 //! through the firmware's transmit switch, power cap, SWR trip and
@@ -33,3 +35,4 @@ pub mod proto;
 pub mod secure;
 pub mod session;
 pub mod store;
+pub mod telnet;

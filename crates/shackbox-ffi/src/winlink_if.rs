@@ -24,6 +24,7 @@ use winlink::lzhuf::{self, Lzhuf};
 use winlink::message::{self, Date, Head, Writer, MID_LEN};
 use winlink::session::{Config, Error, Event, Role, Session, State};
 use winlink::store::{Answer, Delivery, OutInfo, Store, TITLE_MAX};
+use winlink::telnet::{Login, LoginError, LoginState, CMS_ACCESS_CODE};
 
 /// An outgoing message as the C store describes it (NUL-terminated text).
 #[repr(C)]
@@ -329,6 +330,9 @@ struct Wl {
     have_w: bool,
     buf: *mut u8,
     buf_cap: usize,
+    // CMS telnet login (sbx_wlcms_*), in front of the same session
+    login: MaybeUninit<Login>,
+    have_login: bool,
 }
 
 struct Global(UnsafeCell<Wl>);
@@ -345,6 +349,8 @@ static G: Global = Global(UnsafeCell::new(Wl {
     have_w: false,
     buf: core::ptr::null_mut(),
     buf_cap: 0,
+    login: MaybeUninit::uninit(),
+    have_login: false,
 }));
 
 struct Work(UnsafeCell<Lzhuf>);
@@ -367,6 +373,16 @@ fn sess(s: &mut Wl) -> Option<&mut Session> {
     if s.have_session {
         // SAFETY: written by sbx_wl_config before the flag was set.
         Some(unsafe { s.session.assume_init_mut() })
+    } else {
+        None
+    }
+}
+
+/// The session and the CMS login, once both exist.
+fn cms(s: &mut Wl) -> Option<(&mut Login, &mut Session)> {
+    if s.have_login && s.have_session {
+        // SAFETY: each written before its flag was set.
+        Some(unsafe { (s.login.assume_init_mut(), s.session.assume_init_mut()) })
     } else {
         None
     }
@@ -857,6 +873,119 @@ pub extern "C" fn sbx_wl_read_file(
     }
     put(off, cap_i(data.as_ptr() as usize - raw as usize));
     cap_i(data.len())
+}
+
+// ---- CMS over the internet ("telnet") --------------------------------------------
+
+/// Start a CMS session on a TCP connection the caller has just opened to
+/// SBX_WLCMS_HOST:SBX_WLCMS_PORT. First configure the session with
+/// `sbx_wl_config(SBX_WL_CLIENT, mycall, "WL2K", locator, 0, 0)` and set
+/// the store. `access_code`: NULL for the CMS's public one ("CMSTelnet");
+/// another telnet server may have its own (at most 32 characters). Then
+/// drive it with `sbx_wlcms_rx/tx/tick` instead of `sbx_wl_rx/tx/tick`;
+/// events, errors and progress of the mail itself come from `sbx_wl_*`.
+/// Returns 0, or -1 (no session configured, or a bad access code).
+#[no_mangle]
+pub extern "C" fn sbx_wlcms_begin(access_code: *const c_char, now_ms: u32) -> c_int {
+    let code = if access_code.is_null() {
+        CMS_ACCESS_CODE
+    } else {
+        cbytes(access_code)
+    };
+    if code.is_empty() || code.len() > 32 || !code.iter().all(|c| (0x21..0x7F).contains(c)) {
+        return -1;
+    }
+    let s = st();
+    if !s.have_session {
+        return -1;
+    }
+    s.login.write(Login::new(code));
+    s.have_login = true;
+    s.last_ms32 = now_ms;
+    s.now = 0;
+    if let Some((l, sn)) = cms(s) {
+        l.start(sn, 0);
+    }
+    0
+}
+
+/// Bytes from the TCP connection.
+#[no_mangle]
+pub extern "C" fn sbx_wlcms_rx(data: *const u8, len: c_int) {
+    let Some(d) = slice(data, len) else { return };
+    let s = st();
+    let mut store = CStore(s.ops);
+    if let Some((l, sn)) = cms(s) {
+        l.rx(sn, d, &mut store);
+    }
+}
+
+/// Up to `cap` bytes for the TCP connection; the count (0: none now).
+#[no_mangle]
+pub extern "C" fn sbx_wlcms_tx(out: *mut u8, cap: c_int) -> c_int {
+    let Some(o) = slice_mut(out, cap) else {
+        return 0;
+    };
+    let s = st();
+    let mut store = CStore(s.ops);
+    cms(s)
+        .map(|(l, sn)| cap_i(l.tx(sn, o, &mut store)))
+        .unwrap_or(0)
+}
+
+/// Call often. `link_idle`: everything sent has left the socket.
+#[no_mangle]
+pub extern "C" fn sbx_wlcms_tick(now_ms: u32, link_idle: c_int) {
+    let s = st();
+    let now = clock(s, now_ms);
+    if let Some((l, sn)) = cms(s) {
+        l.tick(sn, now, link_idle != 0);
+    }
+}
+
+/// The TCP connection closed.
+#[no_mangle]
+pub extern "C" fn sbx_wlcms_link_lost() {
+    if let Some((l, sn)) = cms(st()) {
+        l.link_lost(sn);
+    }
+}
+
+/// 0 idle, 1 logging in, 2 mail session running (sbx_wl_state says
+/// where), 3 done, 4 failed (sbx_wlcms_login_error, or sbx_wl_error once
+/// the session had started). Close the connection at 3 or 4 once
+/// sbx_wlcms_tx has nothing left.
+#[no_mangle]
+pub extern "C" fn sbx_wlcms_state() -> c_int {
+    match cms(st()).map(|(l, sn)| l.state(sn)) {
+        None | Some(LoginState::Idle) => 0,
+        Some(LoginState::Login) => 1,
+        Some(LoginState::Session(State::Done)) => 3,
+        Some(LoginState::Session(State::Failed(_))) | Some(LoginState::Failed(_)) => 4,
+        Some(LoginState::Session(_)) => 2,
+    }
+}
+
+/// Why the login failed (SBX_WLCMS_E_*), 0 if it has not.
+#[no_mangle]
+pub extern "C" fn sbx_wlcms_login_error() -> c_int {
+    match cms(st()).map(|(l, sn)| l.state(sn)) {
+        Some(LoginState::Failed(e)) => match e {
+            LoginError::Timeout => 1,
+            LoginError::LinkLost => 2,
+            LoginError::Remote => 3,
+            LoginError::BadConfig => 4,
+        },
+        _ => 0,
+    }
+}
+
+/// The CMS's `***` line that refused the login, NUL-terminated; returns
+/// its length.
+#[no_mangle]
+pub extern "C" fn sbx_wlcms_error_text(out: *mut c_char, cap: c_int) -> c_int {
+    let t = cms(st()).map(|(l, _)| l.error_text()).unwrap_or(&[]);
+    put_z(out, cap, t)
 }
 
 #[cfg(test)]

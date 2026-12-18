@@ -61,4 +61,5 @@ civ = { path = "../civ" }
 dpmr = { path = "../dpmr" }
 winlink = { path = "../winlink" }
 hamclock = { path = "../hamclock" }
+wlgw = { path = "../wlgw" }
 libm = "0.2"

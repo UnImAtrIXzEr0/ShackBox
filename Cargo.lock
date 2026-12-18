@@ -338,6 +338,7 @@ dependencies = [
  "webptt",
  "wefax",
  "winlink",
+ "wlgw",
  "wspr",
 ]
 
@@ -403,6 +404,16 @@ dependencies = [
  "aprs",
  "ardop",
  "ax25link",
+]
+
+[[package]]
+name = "wlgw"
+version = "0.1.0"
+dependencies = [
+ "aprs",
+ "libm",
+ "mapfile",
+ "winlink",
 ]
 
 [[package]]
