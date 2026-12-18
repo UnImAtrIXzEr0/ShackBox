@@ -136,6 +136,11 @@ enum str_id {
     STR_MENU_CI_V_USB,
     STR_MENU_CI_V_ADDRESS,
     STR_MENU_USB_AUDIO,
+    STR_MENU_GPS_LOGGER,
+    STR_MENU_GPS_LOG_INTERVAL,
+    STR_MENU_GPS_LOG_FORMAT,
+    STR_MENU_GPS_LOG_AUTO,
+    STR_MENU_GPS_LOG_EVERY,
     STR_MENU_SOFT,
     STR_MENU_SHARP,
     STR_MENU_FPGA,
@@ -537,6 +542,16 @@ enum str_id {
     STR_GPS_2D_FIX,
     STR_GPS_3D_FIX,
     STR_GPS_M,
+    STR_GPS_TRACK,
+    STR_GPS_TRACK_OFF,
+    STR_GPS_TRACK_NO_ROOM,
+    STR_GPS_TRACK_NO_CARD,
+    STR_GPS_TRACK_GPS_OFF,
+    STR_GPS_TRACK_NO_FIX,
+    STR_GPS_TRACK_LOGGING,
+    STR_GPS_TRACK_CARD_ERROR,
+    STR_GPS_TRACK_ON_NOTE,
+    STR_GPS_TRACK_OFF_NOTE,
     STR_REF_REF_RUNNING_ALREADY,
     STR_REF_REF_NOTHING_RUNNING,
     STR_REF_RUNNING_SAVED_WHEN_DONE,
@@ -1582,6 +1597,11 @@ enum str_id {
 #define STR_MENU_CI_V_USB_EN "CI-V USB"
 #define STR_MENU_CI_V_ADDRESS_EN "CI-V Address"
 #define STR_MENU_USB_AUDIO_EN "USB Audio"
+#define STR_MENU_GPS_LOGGER_EN "GPS Logger"
+#define STR_MENU_GPS_LOG_INTERVAL_EN "GPS Log Interval"
+#define STR_MENU_GPS_LOG_FORMAT_EN "GPS Log Format"
+#define STR_MENU_GPS_LOG_AUTO_EN "Auto"
+#define STR_MENU_GPS_LOG_EVERY_EN "%d s"
 #define STR_MENU_SOFT_EN "SOFT"
 #define STR_MENU_SHARP_EN "SHARP"
 #define STR_MENU_FPGA_EN "FPGA"
@@ -1983,6 +2003,16 @@ enum str_id {
 #define STR_GPS_2D_FIX_EN "2D FIX"
 #define STR_GPS_3D_FIX_EN "3D FIX"
 #define STR_GPS_M_EN "%ld m"
+#define STR_GPS_TRACK_EN "Track"
+#define STR_GPS_TRACK_OFF_EN "OFF  (touch: ON)"
+#define STR_GPS_TRACK_NO_ROOM_EN "no room: OFF, then ON again"
+#define STR_GPS_TRACK_NO_CARD_EN "ON, no SD card"
+#define STR_GPS_TRACK_GPS_OFF_EN "ON, the GPS is off"
+#define STR_GPS_TRACK_NO_FIX_EN "ON, waiting for a fix"
+#define STR_GPS_TRACK_LOGGING_EN "%s  %lu points"
+#define STR_GPS_TRACK_CARD_ERROR_EN "%s  %lu points, card error"
+#define STR_GPS_TRACK_ON_NOTE_EN "GPS Logger ON"
+#define STR_GPS_TRACK_OFF_NOTE_EN "GPS Logger OFF: the file closed"
 #define STR_REF_REF_RUNNING_ALREADY_EN "REF: running already"
 #define STR_REF_REF_NOTHING_RUNNING_EN "REF: nothing running"
 #define STR_REF_RUNNING_SAVED_WHEN_DONE_EN "Running: saved when done"
@@ -3028,6 +3058,11 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_CI_V_USB",
     "MENU_CI_V_ADDRESS",
     "MENU_USB_AUDIO",
+    "MENU_GPS_LOGGER",
+    "MENU_GPS_LOG_INTERVAL",
+    "MENU_GPS_LOG_FORMAT",
+    "MENU_GPS_LOG_AUTO",
+    "MENU_GPS_LOG_EVERY",
     "MENU_SOFT",
     "MENU_SHARP",
     "MENU_FPGA",
@@ -3429,6 +3464,16 @@ static const char *const lang_key_names[STR_N] = {
     "GPS_2D_FIX",
     "GPS_3D_FIX",
     "GPS_M",
+    "GPS_TRACK",
+    "GPS_TRACK_OFF",
+    "GPS_TRACK_NO_ROOM",
+    "GPS_TRACK_NO_CARD",
+    "GPS_TRACK_GPS_OFF",
+    "GPS_TRACK_NO_FIX",
+    "GPS_TRACK_LOGGING",
+    "GPS_TRACK_CARD_ERROR",
+    "GPS_TRACK_ON_NOTE",
+    "GPS_TRACK_OFF_NOTE",
     "REF_REF_RUNNING_ALREADY",
     "REF_REF_NOTHING_RUNNING",
     "REF_RUNNING_SAVED_WHEN_DONE",
