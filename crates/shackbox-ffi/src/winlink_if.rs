@@ -9,7 +9,7 @@
 //!
 //! Also: writing a message (`sbx_wl_msg_*`), reading one
 //! (`sbx_wl_read_*`), message IDs, and the LZHUF compression with a
-//! 22 KB work area in `.bss` (shared by `sbx_wl_compress` and
+//! 20 KB work area in `.bss` (shared by `sbx_wl_compress` and
 //! `sbx_wl_decompress`, one call at a time).
 //!
 //! The account password is asked for through the store's `password`
@@ -19,6 +19,7 @@
 
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, c_void, CStr};
+use core::mem::MaybeUninit;
 use winlink::lzhuf::{self, Lzhuf};
 use winlink::message::{self, Date, Head, Writer, MID_LEN};
 use winlink::session::{Config, Error, Event, Role, Session, State};
@@ -312,14 +313,20 @@ fn cap_i(n: usize) -> c_int {
 
 // ---- global state ----------------------------------------------------------------
 
+/// Everything starts as zero bytes so the static stays in `.bss` (a
+/// non-zero byte would move all of it into the firmware image's `.data`):
+/// the session exists once `sbx_wl_config` has run, the writer once
+/// `sbx_wl_msg_begin` has.
 struct Wl {
-    session: Session,
+    session: MaybeUninit<Session>,
+    have_session: bool,
     ops: SbxWlStoreOps,
     /// 64-bit time from the caller's 32-bit milliseconds.
     last_ms32: u32,
     now: u64,
     // message being written
-    w: Option<Writer>,
+    w: MaybeUninit<Writer>,
+    have_w: bool,
     buf: *mut u8,
     buf_cap: usize,
 }
@@ -329,23 +336,13 @@ struct Global(UnsafeCell<Wl>);
 unsafe impl Sync for Global {}
 
 static G: Global = Global(UnsafeCell::new(Wl {
-    session: Session::new(Config {
-        role: Role::Client,
-        mycall: [0; 16],
-        mycall_len: 0,
-        target: [0; 16],
-        target_len: 0,
-        locator: [0; 8],
-        locator_len: 0,
-        challenge: [0; 8],
-        challenge_len: 0,
-        block: 125,
-        timeout_ms: 300_000,
-    }),
+    session: MaybeUninit::uninit(),
+    have_session: false,
     ops: NO_OPS,
     last_ms32: 0,
     now: 0,
-    w: None,
+    w: MaybeUninit::uninit(),
+    have_w: false,
     buf: core::ptr::null_mut(),
     buf_cap: 0,
 }));
@@ -363,6 +360,25 @@ fn st() -> &'static mut Wl {
 fn work() -> &'static mut Lzhuf {
     // SAFETY: as above.
     unsafe { &mut *WORK.0.get() }
+}
+
+/// The session, once configured.
+fn sess(s: &mut Wl) -> Option<&mut Session> {
+    if s.have_session {
+        // SAFETY: written by sbx_wl_config before the flag was set.
+        Some(unsafe { s.session.assume_init_mut() })
+    } else {
+        None
+    }
+}
+
+fn writer(s: &mut Wl) -> Option<&mut Writer> {
+    if s.have_w {
+        // SAFETY: written by sbx_wl_msg_begin before the flag was set.
+        Some(unsafe { s.w.assume_init_mut() })
+    } else {
+        None
+    }
 }
 
 fn clock(s: &mut Wl, ms: u32) -> u64 {
@@ -414,7 +430,13 @@ pub extern "C" fn sbx_wl_config(
     if timeout_ms > 0 {
         c.timeout_ms = timeout_ms;
     }
-    st().session = Session::new(c);
+    let s = st();
+    if let Some(sn) = sess(s) {
+        sn.set_config(c);
+    } else {
+        s.session.write(Session::new(c));
+        s.have_session = true;
+    }
     0
 }
 
@@ -426,10 +448,12 @@ pub extern "C" fn sbx_wl_set_challenge(ch: *const c_char) -> c_int {
     if c.len() > 8 || !c.iter().all(u8::is_ascii_digit) {
         return -1;
     }
-    let s = st();
-    let mut cfg = *s.session.config();
+    let Some(sn) = sess(st()) else {
+        return -1;
+    };
+    let mut cfg = *sn.config();
     cfg.set_challenge(c);
-    s.session = Session::new(cfg);
+    sn.set_config(cfg);
     0
 }
 
@@ -440,7 +464,9 @@ pub extern "C" fn sbx_wl_start(now_ms: u32) {
     s.last_ms32 = now_ms;
     s.now = 0;
     let mut store = CStore(s.ops);
-    s.session.start(0, &mut store);
+    if let Some(sn) = sess(s) {
+        sn.start(0, &mut store);
+    }
 }
 
 /// Bytes the link received.
@@ -449,7 +475,9 @@ pub extern "C" fn sbx_wl_rx(data: *const u8, len: c_int) {
     let Some(d) = slice(data, len) else { return };
     let s = st();
     let mut store = CStore(s.ops);
-    s.session.on_rx(d, &mut store);
+    if let Some(sn) = sess(s) {
+        sn.on_rx(d, &mut store);
+    }
 }
 
 /// Up to `cap` bytes for the link; returns the count (0: nothing now).
@@ -460,7 +488,9 @@ pub extern "C" fn sbx_wl_tx(out: *mut u8, cap: c_int) -> c_int {
     };
     let s = st();
     let mut store = CStore(s.ops);
-    cap_i(s.session.poll_tx(o, &mut store))
+    sess(s)
+        .map(|sn| cap_i(sn.poll_tx(o, &mut store)))
+        .unwrap_or(0)
 }
 
 /// Call often (every 100 ms is plenty). `link_idle`: nothing of ours is
@@ -469,20 +499,24 @@ pub extern "C" fn sbx_wl_tx(out: *mut u8, cap: c_int) -> c_int {
 pub extern "C" fn sbx_wl_tick(now_ms: u32, link_idle: c_int) {
     let s = st();
     let now = clock(s, now_ms);
-    s.session.tick(now, link_idle != 0);
+    if let Some(sn) = sess(s) {
+        sn.tick(now, link_idle != 0);
+    }
 }
 
 /// The link went down.
 #[no_mangle]
 pub extern "C" fn sbx_wl_link_lost() {
-    st().session.link_lost();
+    if let Some(sn) = sess(st()) {
+        sn.link_lost();
+    }
 }
 
 /// 0 idle, 1 handshake, 2 waiting for an answer, 3 sending, 4 waiting
 /// for proposals, 5 receiving, 6 done, 7 failed.
 #[no_mangle]
 pub extern "C" fn sbx_wl_state() -> c_int {
-    match st().session.state() {
+    match sess(st()).map(|sn| sn.state()).unwrap_or(State::Idle) {
         State::Idle => 0,
         State::Handshake => 1,
         State::WaitAnswer => 2,
@@ -512,8 +546,8 @@ fn err_code(e: Error) -> c_int {
 /// Why the session failed (SBX_WL_E_*), 0 if it has not.
 #[no_mangle]
 pub extern "C" fn sbx_wl_error() -> c_int {
-    match st().session.state() {
-        State::Failed(e) => err_code(e),
+    match sess(st()).map(|sn| sn.state()) {
+        Some(State::Failed(e)) => err_code(e),
         _ => 0,
     }
 }
@@ -521,14 +555,15 @@ pub extern "C" fn sbx_wl_error() -> c_int {
 /// The other side's `***` line (or ours), NUL-terminated; returns its length.
 #[no_mangle]
 pub extern "C" fn sbx_wl_error_text(out: *mut c_char, cap: c_int) -> c_int {
-    put_z(out, cap, st().session.error_text())
+    let t = sess(st()).map(|sn| sn.error_text()).unwrap_or(&[]);
+    put_z(out, cap, t)
 }
 
 /// Next event: returns its kind (SBX_WL_EV_*), 0 when there is none; the
 /// message ID (if any) into `mid` (13 bytes), `*err` for a failure.
 #[no_mangle]
 pub extern "C" fn sbx_wl_event(mid: *mut c_char, err: *mut c_int) -> c_int {
-    let Some(e) = st().session.next_event() else {
+    let Some(e) = sess(st()).and_then(|sn| sn.next_event()) else {
         return 0;
     };
     let (kind, m, code) = match e {
@@ -551,7 +586,7 @@ pub extern "C" fn sbx_wl_event(mid: *mut c_char, err: *mut c_int) -> c_int {
 /// Compressed bytes done and in all for the message moving now.
 #[no_mangle]
 pub extern "C" fn sbx_wl_progress(done: *mut u32, total: *mut u32) {
-    let (d, t) = st().session.progress();
+    let (d, t) = sess(st()).map(|sn| sn.progress()).unwrap_or((0, 0));
     put(done, d);
     put(total, t);
 }
@@ -637,7 +672,7 @@ fn with_writer(f: impl FnOnce(&mut Writer, &mut [u8]) -> Result<(), message::Msg
     let Some(buf) = slice_mut(s.buf, cap(s.buf_cap)) else {
         return -5;
     };
-    let Some(w) = s.w.as_mut() else { return -5 };
+    let Some(w) = writer(s) else { return -5 };
     match f(w, buf) {
         Ok(()) => 0,
         Err(e) => msg_err(e),
@@ -661,7 +696,7 @@ pub extern "C" fn sbx_wl_msg_begin(
     mbo: *const c_char,
 ) -> c_int {
     let s = st();
-    s.w = None;
+    s.have_w = false;
     let Some(out) = slice_mut(buf, cap_) else {
         return -1;
     };
@@ -690,7 +725,8 @@ pub extern "C" fn sbx_wl_msg_begin(
     };
     match Writer::begin(out, &head) {
         Ok(w) => {
-            s.w = Some(w);
+            s.w.write(w);
+            s.have_w = true;
             s.buf = buf;
             s.buf_cap = out.len();
             0
@@ -738,12 +774,12 @@ pub extern "C" fn sbx_wl_msg_file_data(data: *const u8, len: c_int) -> c_int {
 #[no_mangle]
 pub extern "C" fn sbx_wl_msg_finish() -> c_int {
     let s = st();
-    let Some(w) = s.w.as_mut() else { return -5 };
+    let Some(w) = writer(s) else { return -5 };
     let r = match w.finish() {
         Ok(n) => cap_i(n),
         Err(e) => msg_err(e),
     };
-    s.w = None;
+    s.have_w = false;
     s.buf = core::ptr::null_mut();
     s.buf_cap = 0;
     r

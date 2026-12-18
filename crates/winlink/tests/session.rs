@@ -705,3 +705,50 @@ fn answer_enum_resume_zero_is_accept() {
     assert_eq!(gs.received(b"ZERO00000001"), Some(raw));
     let _ = Answer::Accept;
 }
+
+#[test]
+fn start_again_forgets_the_last_session() {
+    let mut st = MemStore::default();
+    let mut s = client();
+    s.start(0, &mut st);
+    s.on_rx(b"[WL2K-5.0-B2FWIHJM$]\r;PQ: 11112222\rCMS>\r", &mut st);
+    assert_eq!(s.state(), State::Failed(Error::NoPassword));
+    // half a line left over must not leak into the next session either
+    s.on_rx(b"junk without end", &mut st);
+    st.password = Some(PASSWORD.to_vec());
+    s.start(1000, &mut st);
+    assert_eq!(s.state(), State::Handshake);
+    assert!(events(&mut s).is_empty() && s.error_text().is_empty());
+    s.on_rx(b"[WL2K-5.0-B2FWIHJM$]\rCMS>\r", &mut st);
+    let l = lines(&drain(&mut s, &mut st));
+    assert!(
+        !l.iter().any(|x| x.starts_with(";PR")),
+        "old challenge kept: {l:?}"
+    );
+    assert_eq!(l[l.len() - 2], "FF");
+    // a new configuration resets too
+    let mut cfg = *s.config();
+    cfg.set_target(b"N0OTHER");
+    s.set_config(cfg);
+    assert_eq!(s.state(), State::Idle);
+}
+
+#[test]
+fn data_whose_length_disagrees_with_the_proposal_is_refused() {
+    // Good blocks and CRC, but the proposal's uncompressed size differs
+    // from the length inside the compressed data.
+    let mut st = MemStore::default();
+    let mut s = client();
+    s.start(0, &mut st);
+    s.on_rx(b"[WL2K-5.0-B2FWIHJM$]\rCMS>\r", &mut st);
+    drain(&mut s, &mut st);
+    let raw = make_message(b"LENGTH000001", b"L", b"length check\r\n", &[]);
+    let c = compress(&raw);
+    let p = format!("FC EM LENGTH000001 {} {} 0", raw.len() + 1, c.len());
+    let sum = hand_checksum(&[p.as_bytes()]);
+    s.on_rx(format!("{p}\rF> {sum}\r").as_bytes(), &mut st);
+    drain(&mut s, &mut st);
+    s.on_rx(&frame(b"L", 0, &c, 250), &mut st);
+    assert_eq!(s.state(), State::Failed(Error::BadData));
+    assert!(st.inbox.is_empty() && st.failed == vec![b"LENGTH000001".to_vec()]);
+}

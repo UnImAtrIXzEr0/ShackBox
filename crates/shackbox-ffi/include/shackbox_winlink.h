@@ -111,7 +111,7 @@ int sbx_wl_error_text(char *out, int cap);
 int sbx_wl_event(char *mid, int *err);
 void sbx_wl_progress(uint32_t *done, uint32_t *total);
 
-/* Compression (one 22 KB work area, one call at a time). Negative:
+/* Compression (one 20 KB work area, one call at a time). Negative:
  * -1 output too small, -2 cut short, -3 bad CRC, -4 corrupt, -5 too big */
 int sbx_wl_compress(const uint8_t *in, int len, uint8_t *out, int cap);
 int sbx_wl_decompress(const uint8_t *in, int len, uint8_t *out, int cap);

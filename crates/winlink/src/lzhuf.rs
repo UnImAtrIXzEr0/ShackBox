@@ -8,7 +8,7 @@
 //! and modify freely"); the B2F settings (2048-byte window, space-filled
 //! start, CRC and length header) follow wl2k-go's MIT Go port
 //! (docs/PROVENANCE.md). Written again here for `no_std`: the work area is
-//! a caller-owned [`Lzhuf`] (about 22 KB) so nothing is allocated, and the
+//! a caller-owned [`Lzhuf`] (about 20 KB) so nothing is allocated, and the
 //! position code tables are built from their code lengths instead of being
 //! typed in.
 //!

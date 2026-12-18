@@ -380,6 +380,51 @@ impl Session {
         }
     }
 
+    /// New settings; forgets any session (in place, no large temporary
+    /// on the stack).
+    pub fn set_config(&mut self, cfg: Config) {
+        self.cfg = cfg;
+        self.reset();
+    }
+
+    /// Back to the state `new` gives, field by field (buffers are only
+    /// ever read up to their lengths, which go to zero).
+    fn reset(&mut self) {
+        self.state = State::Idle;
+        self.line_len = 0;
+        self.line_long = false;
+        self.tx_head = 0;
+        self.tx_len = 0;
+        self.ev_head = 0;
+        self.ev_len = 0;
+        self.last_ms = 0;
+        self.now_ms = 0;
+        self.remote_empty = false;
+        self.sid_ok = false;
+        self.challenge = [0; 16];
+        self.challenge_len = 0;
+        self.pr = [0; 8];
+        self.pr_seen = false;
+        self.remote_call_len = 0;
+        self.nslots = 0;
+        self.nslots_in = 0;
+        self.sum = PropSum::new();
+        self.cur = 0;
+        self.rx = Rx::Soh;
+        self.head_got = 0;
+        self.head_len = 0;
+        self.blk_sum = 0;
+        self.pos = 0;
+        self.crc = crate::crc::Crc16(0);
+        self.hdr6 = [0; 6];
+        self.tx = Tx::Header;
+        self.tx_pos = 0;
+        self.tx_sum = 0;
+        self.unconfirmed = [false; MAX_PROPS];
+        self.ndeferred = 0;
+        self.err_len = 0;
+    }
+
     pub fn state(&self) -> State {
         self.state
     }
@@ -421,8 +466,7 @@ impl Session {
 
     /// Start, with the link connected. A new session forgets the old one.
     pub fn start<S: Store>(&mut self, now_ms: u64, store: &mut S) {
-        let cfg = self.cfg;
-        *self = Session::new(cfg);
+        self.reset();
         self.now_ms = now_ms;
         self.last_ms = now_ms;
         self.state = State::Handshake;
