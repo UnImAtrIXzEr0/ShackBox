@@ -18,7 +18,7 @@ licences, not legal advice.
 | File on the card | Made from | Third-party parts inside |
 |---|---|---|
 | `BOOT.BIN` | `src/boot`, `src/lib`, `src/drivers`, `src/fs`, `src/remote` | DejaVu Sans Mono Bold glyphs (`src/lib/font.h`); libgcc |
-| `APP.BIN` | `src/app`, `src/rtos`, `src/gui`, `src/ui`, `src/modes`, `src/vocoder`, `src/wifi`, the rest of BOOT.BIN's sources, and the Rust library | **the OpenDMR files with the non-commercial clause**; mbelib and DSD tables; FreeRTOS; LVGL with its printf, TLSF, TJpgDec, Montserrat and Font Awesome glyphs; TI SimpleLink; Atkinson Hyperlegible and Saira glyphs; the Rust library with ft8_lib tables, the vara-by-ear port, libm, Rust `core` and `compiler_builtins`; libgcc |
+| `APP.BIN` | `src/app`, `src/rtos`, `src/gui`, `src/ui`, `src/modes`, `src/vocoder`, `src/wifi`, the rest of BOOT.BIN's sources, and the Rust library | **the OpenDMR files with the non-commercial clause**; mbelib and DSD tables; FreeRTOS; LVGL with its printf, TLSF, TJpgDec, Montserrat and Font Awesome glyphs; TI SimpleLink; Atkinson Hyperlegible and Saira glyphs; the Rust library with ft8_lib tables, the vara-by-ear port, the XARA port, libm, num-complex, num-traits, miniz_oxide, adler2, Rust `core` and `compiler_builtins`; libgcc |
 | `DSPPROG.BIN` | `src/dsp`, with its C runtime `src/dsp/rt` (ours) | none (the sharc-toolchain runtime is no longer linked; see "Open questions" 1) |
 | `WORLD.MAP` | `card/WORLD.MAP` (`tools/mkworldmap.py`) | Natural Earth, public domain |
 | `SPLASH.BMP` | not made by the build; optional, the user's own picture | none shipped |
@@ -56,11 +56,13 @@ which those terms allow.
 | Saira | SIL OFL 1.1, The Saira Project Authors | `tools/fonts/`; rendered into `src/ui/fonts/freq_*` | as above | yes |
 | DejaVu Sans Mono Bold (8x16 bitmap) | Bitstream Vera licence (DejaVu's changes public domain) | `src/lib/font.h` (BOOT.BIN) | copyright, trademark and permission notice with copies; not sold by itself | yes |
 | Natural Earth 1:110m | public domain | `card/WORLD.MAP`, `src/app/prefix_tab.c` (`docs/PROVENANCE.md`) | none ("Made with Natural Earth" as courtesy) | yes |
-| ShackBox modes library (`shackbox-modes`, Rust) | MIT (`cargo metadata`: every workspace crate is `MIT`; one crates.io dependency, `libm`) | linked into APP.BIN (`src/Makefile`, `SBX_MODES_LIB`) | keep its notice | yes |
+| ShackBox modes library (`shackbox-modes`, Rust) | MIT (`cargo metadata`: every workspace crate is `MIT`; crates.io dependencies `libm`, and for XARA `num-complex`, `num-traits`, `miniz_oxide`, `adler2`) | linked into APP.BIN (`src/Makefile`, `SBX_MODES_LIB`) | keep its notice | yes |
 | ft8_lib-derived tables | MIT, "Copyright (c) 2018 Kārlis Goba" | `crates/ft8/src/tables.rs` (the library's `docs/PROVENANCE.md`) | keep the notice | yes |
 | vara-by-ear-derived code | MIT, "Copyright (c) 2026 whatthebaud" | `crates/vara/src/format.rs`, method of `seeds.rs` | keep the notice | yes |
 | ardopcf-derived code | MIT | **not present**: no ardopcf code in `shackbox-modes` (searched for it) | none | n/a |
-| libm 0.2.16 | MIT (with musl MIT, Sun "freely granted, notice preserved", FreeBSD BSD-2-Clause (D. Schultz), CORE-MATH MIT) | the library's only crates.io dependency | keep the notices | yes |
+| XARA-derived code (`xara-phy`, `xara-arq`) | MIT, "Copyright (c) 2026 x0rro" | `crates/xara-phy`, `crates/xara-arq` (github.com/VA7DBI/fork-xara at commit 09a9201381b00499ada9d9c816bd05bb8f175705 (XARA 0.1.3, 2026-10-31)); see the library's `docs/XARA_PORT.md`. Paid (registered) speeds not ported | keep the notice (each crate's `LICENSE`) | yes |
+| num-complex 0.4.6, num-traits 0.2.19, miniz_oxide 0.8.9, adler2 2.0.1 | MIT OR Apache-2.0 (miniz_oxide also Zlib, adler2 also 0BSD); used under MIT | crates.io dependencies of the XARA crates | keep the notices | yes |
+| libm 0.2.16 | MIT (with musl MIT, Sun "freely granted, notice preserved", FreeBSD BSD-2-Clause (D. Schultz), CORE-MATH MIT) | crates.io dependency of the library (its own modes and the XARA crates) | keep the notices | yes |
 | Rust `core`, `compiler_builtins` (1.97.0) | MIT OR Apache-2.0 (used under MIT); Unicode tables Unicode-3.0 | linked by the `no_std` staticlib | keep the notices | yes |
 | libgcc (arm-none-eabi-gcc 9-2020-q2) | GPL-3.0 with the GCC Runtime Library Exception 3.1 | `-lgcc` in BOOT.BIN, APP.BIN, hook.bin | none for the binaries (the exception) | yes |
 | ShackBox's SHARC C runtime (`src/dsp/rt`: `crt0.s`, `start.c`, `exit.c`, `divsi3.c`) | MIT, "Copyright (c) 2026 ShackBox contributors" | linked into DSPPROG.BIN by `tools/sharc/build_dsp.py` (the default, `--runtime ours`) | keep the notice | yes |
