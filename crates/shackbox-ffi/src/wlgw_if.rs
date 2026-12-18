@@ -165,8 +165,12 @@ pub extern "C" fn sbx_wlgw_import_begin() {
 /// each finished record (44 bytes) to append to the card file after a
 /// 32-byte gap for the header. Returns the records emitted by this call,
 /// or -1 when the text is not a gateway list (or no import is running).
+///
+/// # Safety
+/// `data` points to `len` bytes; `emit` is NULL or a function that takes
+/// `ctx` back.
 #[no_mangle]
-pub extern "C" fn sbx_wlgw_import_feed(data: *const u8, len: c_int, emit: Emit, ctx: *mut c_void) -> c_int {
+pub unsafe extern "C" fn sbx_wlgw_import_feed(data: *const u8, len: c_int, emit: Emit, ctx: *mut c_void) -> c_int {
     let (Some(d), Some(im)) = (slice(data, len), import()) else {
         return -1;
     };
@@ -361,8 +365,11 @@ pub unsafe extern "C" fn sbx_wlgw_get(i: c_int, out: *mut SbxWlgw) -> c_int {
 /// "PUB_PACTOR"), to send as a message To "INQUIRY", subject "REQUEST"
 /// (SBX_WLGW_INQUIRY, SBX_WLGW_REQUEST). Returns its length (no NUL
 /// added), or -1 not an item code, -2 `out` too small.
+///
+/// # Safety
+/// `item` is NULL or NUL-terminated; `out` points to `cap` bytes.
 #[no_mangle]
-pub extern "C" fn sbx_wlgw_catalog_body(item: *const c_char, out: *mut u8, cap: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_wlgw_catalog_body(item: *const c_char, out: *mut u8, cap: c_int) -> c_int {
     if item.is_null() {
         return -1;
     }
