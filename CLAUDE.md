@@ -684,6 +684,18 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Fix: every key-up cut after 0 ms by the 3-minute time-out timer (found
+  2026-12-19 on the radio, int15 APP 982f6e99, dummy load, 1 %, console
+  `tx on 2` at 446.000 FM; retested once: same). Log: "TX cut: time-out
+  timer, 3 min" then "TX off after 0 ms", FORL 1. Cause (read): radio.c's
+  poll takes `now = ticks()` first, then on key-up sets `tot_at = ticks()`
+  later; the TOT block in the same call computes now - tot_at (underflow).
+  Hits every source, mic PTT included. Fixing on branch tot-fix (from int15)
+  with a failing-first test, and in int16. Bruce's automated bench tests
+  (2026-12-19, Bruce present, dummy load, 1 %): the laptop may drive the
+  radio's own screen to set the mode and turn Transmit ON for the test,
+  key with console `tx on S`, and must turn Transmit OFF at the end.
+
 - Fix: V/UHF receive dead after a COLD start, back after a warm `restart`
   (2026-12-19 on the radio, card-rx800: int14 APP/BOOT with int13's good
   DSPPROG 715e28f5). After battery-off + short press: HF fine (14.074 S-meter
