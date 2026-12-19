@@ -1424,6 +1424,16 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   takes twice the bandwidth of SSB, so mind busy bands. Only after SSB
   transmit, power control and the SWR cutoff are bench-tested.
 
+- Idea (Bruce, 2026-12-19): APRS offline street map behind the radar.
+  Roads, towns, coastline from OpenStreetMap (ODbL: credit "(c) OpenStreetMap
+  contributors" on the map); pan by touch, zoom by MAIN dial, follow/recentre
+  on the radio, stations drawn on it. Our own compact vector tile format and
+  drawer (no GPL code; BI1BIF's compared only from public pages and a
+  review: they do offline vector maps from OSM PBF, v1.10.0). Map file made
+  on shackbox.app in the browser (pick an area) like the SD card maker, put
+  on the card or sent with `put` over USB/Wi-Fi; heap only while APRS is
+  open; checks: RAM floor 32768, stack_depth.py, sim screenshots.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch
