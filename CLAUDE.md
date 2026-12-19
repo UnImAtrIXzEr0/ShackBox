@@ -692,6 +692,21 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Fix: NAVTEX crashes the radio (2026-12-19, int16.1 + menu-tiles, APP
+  4b54bae4, found by the UI test, retested 3 times incl. right after start):
+  opening NAVTEX ("ui open NAVTEX" or its tile) -> "APP.BIN stopped: stack
+  overflow in task dig", back to BOOT.BIN. Fixing in int16.2.
+- Fix: APRS page: return does not go back to DIGITAL (UI test 2026-12-19,
+  int16.1). Fixing in int16.2.
+- Seen again 2026-12-19 on int16 (~4300 s up): console `log` returns
+  nothing (twice; log head word unchanged; `info` fine). See the log-all
+  Fix item below.
+- UI test lesson (2026-12-19): one crash made 28 later checks fail against
+  BOOT.BIN. C:\open705\nightly\ui_selftest.py now spots BOOT's console
+  ("unknown command: ui"), records BOOT's reason, sends `run` and carries on;
+  the report head names each crash. PTT Lock is ON at every start by design
+  in int16 (not saved); int16.1 makes it OFF at every start (Bruce).
+
 - Fix: KEYER memories SEND never keys and then blocks (found 2026-12-19 on
   the radio, int16 APP e3fd6718, stock FPGA, 28.050 CW, Transmit ON, 1 %,
   dummy load; seen twice). The first SEND is accepted (cw_key_send loads
