@@ -692,6 +692,12 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Call sign in the repo (Bruce, 2026-12-19): W1BAW may appear in test
+  fixtures, docs and posts, also beside a made-up grid (e.g. FN42) or
+  test position; "anybody can find my info". Still private: his real grid,
+  home position, address, email, serial numbers, BT addresses, USB IDs,
+  Wi-Fi name and IPs. The W1BCD fixture swap was cancelled.
+
 - Fix: NAVTEX crashes the radio (2026-12-19, int16.1 + menu-tiles, APP
   4b54bae4, found by the UI test, retested 3 times incl. right after start):
   opening NAVTEX ("ui open NAVTEX" or its tile) -> "APP.BIN stopped: stack
@@ -1091,7 +1097,7 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   stored on the card like WIFI.TXT (masked on screen, never logged); the
   DMR network gets the radio's GPS position (Bruce's own choice at run
   time: the setting defaults to none for every other user, and no repo
-  file ever pairs W1BAW with a position); after the bench check the
+  file holds his real position or grid); after the bench check the
   hotspot may key UNATTENDED with limits (2 min a call, 60 an hour,
   Transmit OFF stops it, tx_guard as always). Branch hotspot (13 commits,
   689575 checks, 0 failed) receives DMR/YSF/M17/DExtra; not yet: RF->net
