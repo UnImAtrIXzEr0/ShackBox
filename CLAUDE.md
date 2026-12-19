@@ -985,6 +985,16 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   automatic-control question is Bruce's to decide. Half duplex: no duplex
   (two-slot DMR) hotspot and no simultaneous cross-band repeat.
 
+- Hotspot on HamClock and HamClock as an app (Bruce, 2026-12-18): who is
+  live on the hotspot is plotted on the HamClock map (on-radio CLOCK page
+  and /hamclock web page), positions from what the station sends (YSF GPS,
+  D-STAR DPRS, DMR GPS/talker alias, M17), then the user's own card files,
+  then the prefix centroid marked approximate; no account-based online
+  lookups without Bruce. HamClock also as its own standalone app
+  (HAMCLOCK.BIN via the app loader, after XARA.BIN): full-screen map, grey
+  line, propagation, live decoded and hotspot stations, with the hotspot
+  running inside it, for an always-on display in the RV.
+
 - More decisions (Bruce, 2026-12-18): (1) the SHARC load meter (branch
   sharc-load: `dsp load`, read-only) goes into int16. (2) Winlink routes in
   this order: telnet to the CMS over Wi-Fi, packet on 2 m/70 cm, ARDOP on
