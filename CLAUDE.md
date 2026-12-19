@@ -1872,6 +1872,16 @@ Start failures (DSP, sub-CPU) now show on screen. The RZ/A1H watchdog is
 built but OFF by default (`wdt on`); its register addresses are unchecked
 against the manual, and a watchdog reset starts the stock firmware (the
 hook only starts ShackBox after a POWER press). NOT radio-tested.
+Seen again 2026-12-18 (Bruce): card-vhf-order (APP e865736f, int14 BOOT and
+DSPPROG) ran 40166 s (~11 h), then froze; the log ends on ordinary Wi-Fi lines
+with no error, and none of the later start attempts reached BOOT.BIN (no
+start line at all), so the hook handed to stock each time. Bruce also
+reinstalled (which package not yet known). Card backed up to
+C:\open705\sdcard-backup\2026-12-18-lockup (private), cleaned (duplicate
+.dat files removed; Firmware\ holds 705SDB40.dat and 705E140.dat;
+705SDB4D.dat moved to \SHACKBOX\SPARE) and loaded with card-rx800. Next: the
+battery-off/short-press start, then the diagnostic hook's blink code if
+stock still comes up.
 
 ## Release must-pass (before ShackBox goes public)
 
