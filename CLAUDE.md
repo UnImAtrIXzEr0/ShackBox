@@ -948,6 +948,22 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   fixes16, tx3, cloud/settings-*): renumber all at the int16 merge, with
   old-file load tests.
 
+- SQ6EMM's work (read 2026-12-18 at Bruce's request): github.com/sq6emm/
+  icom-custom-firmware (MIT; patches stock IC-705/9700 firmware: transverters,
+  A/B bootloader, ICAP SD apps), sq6emm/ic705-ic9700-ic905-bring-your-own-
+  firmware (MIT docs: IC705_DAT_FORMAT, IC705_FLASH_LAYOUT, FREQUENCY_RANGES,
+  UNDOCUMENTED_CIV), sq6emm/icap-sdk (icap.h MIT, but its apps Q65, JT4, PI4,
+  FT8 and digi-common are GPL-3.0 and partly WSJT-X ports: OFF-LIMITS, never
+  read their source). Usable: (1) the five IC-705 TX band plans by region
+  (FREQUENCY_RANGES.md) to cross-check tx_guard and the J region; (2)
+  UNDOCUMENTED_CIV: stock answers dangerous 1A D0/E1 (factory reset, no
+  password) and 1A E0 service mode: ShackBox's CI-V must refuse every 1A
+  D0-EF sub with NG (add a test), and our tools must never send them to a
+  stock radio; (3) the DAT/flash docs to check our hook and setup tools; (4)
+  their tip: NR off for APRS/AFSK; (5) ideas: Q65, JT4 and PI4 written from
+  published specs only, PSKReporter spotting, an APRS TX ssid/comment file.
+  Never write the bootloader/flash as their A/B scheme does.
+
 - More decisions (Bruce, 2026-12-18): (1) the SHARC load meter (branch
   sharc-load: `dsp load`, read-only) goes into int16. (2) Winlink routes in
   this order: telnet to the CMS over Wi-Fi, packet on 2 m/70 cm, ARDOP on
