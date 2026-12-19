@@ -922,6 +922,18 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   most, no touch per frame; one named, tested tx_guard exception; outside a
   session the usual 5 tries / 60 an hour.
 
+- RAM for int16 (Bruce, 2026-12-18): YES, move the FreeRTOS heap into the
+  unused part of BOOT.BIN's 1 MB (0x20740000-0x207FFFFF; BOOT's code/data
+  end ~0x2071A1C8), with a build check that BOOT stays below it and a start
+  check; plus gzip web pages, drop Montserrat 28 and unused LVGL formats,
+  lend the vocoder debug buffers, LANG_ARENA 63 KB (branch ram-boot-heap).
+  Radio check before release: card-failure recovery still reaches BOOT.
+  XARA (Bruce: use the unused space / split it up): after its shrink, lend
+  it the 1.5 MB upload staging area only while a XARA session runs (no
+  uploads then, and no session during an upload), maybe also the 512 KB
+  FPGA image buffer once a radio test shows it unused after start; HF
+  first. Study: scratchpad ramplan_report.md.
+
 - More decisions (Bruce, 2026-12-18): (1) the SHARC load meter (branch
   sharc-load: `dsp load`, read-only) goes into int16. (2) Winlink routes in
   this order: telnet to the CMS over Wi-Fi, packet on 2 m/70 cm, ARDOP on
