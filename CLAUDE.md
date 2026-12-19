@@ -917,6 +917,10 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   telnet in clear is OK; list refresh both by key and automatic (OFF by
   default, at most daily); the catalog reply reader is forgiving and marked
   untested until a real reply is captured.
+  PC TX session limit (Bruce, 2026-12-18): like ARDOP: while CAT ON is set
+  (his touch starts the session) up to 240 key-ups an hour, 31 s each at
+  most, no touch per frame; one named, tested tx_guard exception; outside a
+  session the usual 5 tries / 60 an hour.
 
 - More decisions (Bruce, 2026-12-18): (1) the SHARC load meter (branch
   sharc-load: `dsp load`, read-only) goes into int16. (2) Winlink routes in
