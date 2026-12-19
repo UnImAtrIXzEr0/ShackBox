@@ -724,6 +724,13 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   the report head names each crash. PTT Lock is ON at every start by design
   in int16 (not saved); int16.1 makes it OFF at every start (Bruce).
 
+- Fix: KEY SPEED goes to 6..48 WPM (radio_ui.c:663, console `keyer`) but
+  cw_key accepts 5..40 (cw_key.h CW_KEY_WPM_MAX), so KEYER SEND is refused
+  at 41..48 WPM (found by reading, 2026-12-19). Pick one range (stock is
+  6..48 if the library keys that fast) with a test.
+- Cause found 2026-12-19: kmem_ui.c:183 passed s.key_wpm (0 when KEY SPEED
+  was never turned); fixed on keyer-wpm 962d3f8 (kmem_wpm() = radio_key.wpm),
+  test_kmem test_send_speed fails first. Radio retest pending (int16.3).
 - Fix: KEYER SEND still refused on int16.2 (2026-12-19 15:22, dummy load,
   1 %, 28.050 CW, Transmit ON, first SEND after start): "TX refused: a
   message still going out, or KEY SPEED outside 5..40 WPM"; console keyer
