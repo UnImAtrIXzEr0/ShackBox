@@ -684,6 +684,26 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Fix: V/UHF receive dead after a COLD start, back after a warm `restart`
+  (2026-12-19 on the radio, card-rx800: int14 APP/BOOT with int13's good
+  DSPPROG 715e28f5). After battery-off + short press: HF fine (14.074 S-meter
+  field 163) but 146/446/162.40/162.55 read field 0 and the scope is empty
+  although the LMX2571 reports LOCK; after console `restart` NOAA 162.55
+  reads 153-237. Seen once each way (cold dead, warm fine) this morning; this
+  also changes the earlier "int14 DSPPROG kills V/UHF" reading (that test may
+  have been a cold start too). Suspect start-up order (sub-CPU reset/radio
+  init vs FPGA/SHARC), branch vhf-order. Retest: cold start, `rx800 tune
+  162.55`, then `restart`, again.
+- Fix (rx800 test build only): the console `rx800` status and `rx800 plan`
+  sometimes never answer (seen 3 times 2026-12-19: after tuning 300 MHz
+  UNLOCK and once while locked); `echo` and the other commands still work.
+- 800 MHz result (2026-12-19, antenna, receive only, V/UHF working after the
+  warm restart): lock line confirmed (146/446 LOCK, 300 UNLOCK); 860 MHz by
+  HARMONIC locks (sub-CPU 410.65 MHz); DIRECT cannot lock (as expected). A
+  harmonic sweep 851-869 MHz at 25 kHz (360 points tuned, 360 in gaps)
+  heard nothing (field 0, one point 1). Not conclusive: no known local tower
+  and no attenuator for a HackRF test yet.
+
 - Fix: V/UHF receive dead with int14's DSP program (found 2026-12-18 on
   the radio, same antenna, on DC; retested by swapping): int14 reads
   nothing on WFM 102.1, FM 162.55/146.52, AM 131.55 (field 000, -54 dB);
