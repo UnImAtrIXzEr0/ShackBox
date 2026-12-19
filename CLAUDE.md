@@ -724,6 +724,13 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   the report head names each crash. PTT Lock is ON at every start by design
   in int16 (not saved); int16.1 makes it OFF at every start (Bruce).
 
+- Fix: KEYER SEND still refused on int16.2 (2026-12-19 15:22, dummy load,
+  1 %, 28.050 CW, Transmit ON, first SEND after start): "TX refused: a
+  message still going out, or KEY SPEED outside 5..40 WPM"; console keyer
+  says 20 WPM. Likely: kmem_ui.c:183 passes the settings field s.key_wpm,
+  but main.c:661 uses 20 when no keyer settings were saved (multi_saved 0),
+  so s.key_wpm is not a valid speed. Being fixed on branch keyer-wpm. (The
+  0189426 fix below is a different bug.)
 - Fix: KEYER memories SEND never keys and then blocks (found 2026-12-19 on
   the radio, int16 APP e3fd6718, stock FPGA, 28.050 CW, Transmit ON, 1 %,
   dummy load; seen twice). The first SEND is accepted (cw_key_send loads
