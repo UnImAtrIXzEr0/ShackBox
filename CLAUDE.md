@@ -701,6 +701,13 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   FORL 56 / REFL 7-8; Transmit OFF while keyed cut it 7 ms after the switch
   ("TX cut: transmit is off"); refused while OFF. Heap after BOOT.BIN seen
   on the radio: 1048576 total, 720896 in the BOOT gap.
+  More bench key-ups the same morning (int16, 1 %, dummy load, console
+  `tx on 3`, Bruce present): 146.520 FM 3003/3010 ms, FORL 32 REFL 1-2;
+  after `tx power 50` the drive stayed 21 and FORL 32 (the 1 % cap holds);
+  29.600 FM 3009 ms, FORL 66 REFL 1. Transmit OFF after each set. Noted:
+  injected `ui touch` does not count as an operator touch for the automatic
+  TX watchdog (good). Not done: spectrum/deviation (no attenuator), HF
+  below 25 MHz (not in the firmware), SSB/CW/digital modes (B0-B11).
 
 - Fix: V/UHF receive dead after a COLD start, back after a warm `restart`
   (2026-12-19 on the radio, card-rx800: int14 APP/BOOT with int13's good
