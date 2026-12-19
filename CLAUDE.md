@@ -702,6 +702,11 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   4b54bae4, found by the UI test, retested 3 times incl. right after start):
   opening NAVTEX ("ui open NAVTEX" or its tile) -> "APP.BIN stopped: stack
   overflow in task dig", back to BOOT.BIN. Fixing in int16.2.
+- int16.2 on the radio (2026-12-19 ~13:00, APP eac4e0cd, loaded over USB
+  incl. APPS\XARA.BIN): full UI test 214 passed, 0 failed, 1 skipped (FT8
+  quiet band), no crashes. NAVTEX, AIS, POCSAG open and close; APRS return
+  works. Those three Fix items and APRS return: retested on the radio, Added
+  once int16.2 is pushed to master.
 - Fix: AIS crashes the radio (UI test 2026-12-19 12:29, int16.1 + tiles):
   opening AIS -> "APP.BIN stopped: stack overflow in task ais". Same class
   as NAVTEX (dig task: library receiver built on the stack, ~21 kB deep in
