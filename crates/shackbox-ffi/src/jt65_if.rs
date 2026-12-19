@@ -395,13 +395,25 @@ mod tests {
     }
 
     fn free() {
-        for m in SBX_RXMODE_FT8..=SBX_RXMODE_JT9 {
+        for m in SBX_RXMODE_FT8..=SBX_RXMODE_OLIVIA {
             sbx_rxmode_release(m);
         }
     }
 
     fn c(s: &str) -> std::ffi::CString {
         std::ffi::CString::new(s).unwrap()
+    }
+
+    /// Outside the shared work area JT65 keeps only the last minute's
+    /// decodes and its transmitters (a program that only sends links the
+    /// transmitters alone): under 1 kB, a sliver of the receiver.
+    #[test]
+    fn only_small_state_outside_the_work_area() {
+        let results = core::mem::size_of::<GlobalResults>();
+        let tx = core::mem::size_of::<GlobalTx>();
+        let rx = core::mem::size_of::<Jt65Rx>();
+        assert!(results + tx <= 1024, "results {results} B, transmitters {tx} B");
+        assert!((results + tx) * 512 < rx, "{results} + {tx} B against the receiver's {rx} B");
     }
 
     #[test]

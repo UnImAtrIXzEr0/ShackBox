@@ -34,7 +34,9 @@ Not merged: Bruce's local session reviews and merges after the freeze.
     the transmitter.
 - C interface `sbx_olivia_*` (`crates/shackbox-ffi/src/olivia_if.rs`,
   `include/shackbox_olivia.h`), added to the `abi_guard` lists; the
-  receiver is a static that starts all zero (.bss). Host C test
+  receiver is in the receivers' shared work area (`SBX_RXMODE_OLIVIA`,
+  since branch lib-ram-modes; it was a 74 kB static), the transmitter a
+  separate static of about 400 bytes. Host C test
   `crates/shackbox-ffi/c/test_olivia.c` in the Makefile.
 - Sources in `docs/PROVENANCE.md`: the published Olivia description
   ("The Draft Specification For The Olivia HF Transmission System",

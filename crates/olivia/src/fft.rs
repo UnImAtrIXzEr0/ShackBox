@@ -59,6 +59,19 @@ impl Fft {
         Fft { n: 0, tw: [C::ZERO; MAX / 2] }
     }
 
+    /// Make an unset FFT (as [`Fft::empty`]) at `p` in place, without
+    /// building its 4 kB table on the stack.
+    ///
+    /// # Safety
+    /// `p` is valid for writes and aligned for `Fft`.
+    pub(crate) unsafe fn init_at(p: *mut Fft) {
+        // SAFETY: the caller's promise; zero bytes are 0.0 in every twiddle.
+        unsafe {
+            core::ptr::addr_of_mut!((*p).n).write(0);
+            core::ptr::addr_of_mut!((*p).tw).write_bytes(0, 1);
+        }
+    }
+
     /// Set the size (a power of two, 2..=MAX); `false` if refused.
     pub fn set_size(&mut self, n: usize) -> bool {
         if !n.is_power_of_two() || !(2..=MAX).contains(&n) {
