@@ -994,6 +994,11 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   (HAMCLOCK.BIN via the app loader, after XARA.BIN): full-screen map, grey
   line, propagation, live decoded and hotspot stations, with the hotspot
   running inside it, for an always-on display in the RV.
+  Online lookups (Bruce, 2026-12-18: "good for qrz and also other options
+  along with WiFi and stored data"): QRZ XML with the user's own login,
+  HamQTH, RadioID.net, aprs.fi (own key), each within its terms, OFF until
+  credentials are entered (masked, never logged, HTTPS only for secrets),
+  only for stations heard, results cached on the card for offline use.
 
 - More decisions (Bruce, 2026-12-18): (1) the SHARC load meter (branch
   sharc-load: `dsp load`, read-only) goes into int16. (2) Winlink routes in
