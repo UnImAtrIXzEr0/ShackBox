@@ -973,6 +973,18 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   mmdvm"), but MMDVM is GPL: write our own from specs. Apps transmit only via
   tx_guard/gen_tx, bench-locked by default.
 
+- Built-in hotspot, an MMDVM replacement with cross-mode (Bruce,
+  2026-12-18: ShackBox is a one-stop radio replacing many devices, less
+  space in the RV): a simplex hotspot inside ShackBox (not a separate app):
+  handheld <-> 705 on RF, 705 <-> network over Wi-Fi; DMR (Homebrew
+  protocol), YSF, P25, NXDN, M17, D-STAR; cross-mode by reframing for
+  same-codec pairs first. Branch hotspot on ram-boot-heap. Protocols from
+  published documents only (MMDVMHost/DMRGateway/YSFGateway/DMR2YSF/
+  Pi-Star/WPSD are GPL: never read). RF transmit to the handheld via
+  tx_guard (TXG_SRC_HOTSPOT), bench-locked; the unattended-hotspot
+  automatic-control question is Bruce's to decide. Half duplex: no duplex
+  (two-slot DMR) hotspot and no simultaneous cross-band repeat.
+
 - More decisions (Bruce, 2026-12-18): (1) the SHARC load meter (branch
   sharc-load: `dsp load`, read-only) goes into int16. (2) Winlink routes in
   this order: telnet to the CMS over Wi-Fi, packet on 2 m/70 cm, ARDOP on
