@@ -10,6 +10,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "adler2"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
+
+[[package]]
 name = "ais"
 version = "0.1.0"
 dependencies = [
@@ -48,6 +54,12 @@ version = "0.1.0"
 dependencies = [
  "libm",
 ]
+
+[[package]]
+name = "autocfg"
+version = "1.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "awards"
@@ -230,6 +242,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "miniz_oxide"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316"
+dependencies = [
+ "adler2",
+]
+
+[[package]]
 name = "navtex"
 version = "0.1.0"
 dependencies = [
@@ -241,6 +262,25 @@ dependencies = [
 name = "nmea"
 version = "0.1.0"
 dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "num-complex"
+version = "0.4.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "73f88a1307638156682bada9d7604135552957b7818057dcef22705b4d509495"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
+name = "num-traits"
+version = "0.2.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841"
+dependencies = [
+ "autocfg",
  "libm",
 ]
 
@@ -340,6 +380,8 @@ dependencies = [
  "winlink",
  "wlgw",
  "wspr",
+ "xara-arq",
+ "xara-phy",
 ]
 
 [[package]]
@@ -421,4 +463,30 @@ name = "wspr"
 version = "0.1.0"
 dependencies = [
  "libm",
+]
+
+[[package]]
+name = "xara-arq"
+version = "0.1.3"
+dependencies = [
+ "libm",
+ "miniz_oxide",
+ "xara-phy",
+ "xara-testkit",
+]
+
+[[package]]
+name = "xara-phy"
+version = "0.1.3"
+dependencies = [
+ "libm",
+ "num-complex",
+ "xara-testkit",
+]
+
+[[package]]
+name = "xara-testkit"
+version = "0.1.3"
+dependencies = [
+ "xara-phy",
 ]
