@@ -964,6 +964,15 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   published specs only, PSKReporter spotting, an APRS TX ssid/comment file.
   Never write the bootloader/flash as their A/B scheme does.
 
+- Separate apps (Bruce, 2026-12-18): heavy programs run as standalone
+  app images launched from ShackBox's menu (START), loaded by BOOT from
+  IC-705/APPS/*.BIN (header + checksum; never flash), and EXIT returns to
+  ShackBox on the same band/frequency/mode/page; no BOOT screens on the normal
+  path. XARA.BIN first (branch xara-bin on ram-boot-heap: gets the RAM ShackBox
+  normally holds). Same pattern for other big software later (Bruce: "like
+  mmdvm"), but MMDVM is GPL: write our own from specs. Apps transmit only via
+  tx_guard/gen_tx, bench-locked by default.
+
 - More decisions (Bruce, 2026-12-18): (1) the SHARC load meter (branch
   sharc-load: `dsp load`, read-only) goes into int16. (2) Winlink routes in
   this order: telnet to the CMS over Wi-Fi, packet on 2 m/70 cm, ARDOP on
