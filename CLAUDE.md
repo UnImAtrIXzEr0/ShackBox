@@ -702,6 +702,12 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   4b54bae4, found by the UI test, retested 3 times incl. right after start):
   opening NAVTEX ("ui open NAVTEX" or its tile) -> "APP.BIN stopped: stack
   overflow in task dig", back to BOOT.BIN. Fixing in int16.2.
+- Fix: AIS crashes the radio (UI test 2026-12-19 12:29, int16.1 + tiles):
+  opening AIS -> "APP.BIN stopped: stack overflow in task ais". Same class
+  as NAVTEX (dig task: library receiver built on the stack, ~21 kB deep in
+  a 12 kB stack; int16.2 747bf53 gives dig 24 kB from the heap while open
+  and tools/stack_depth.py fails the build if a task cannot fit). Fixing in
+  int16.2 by checking every task.
 - Fix: APRS page: return does not go back to DIGITAL (UI test 2026-12-19,
   int16.1). Fixing in int16.2.
 - Seen again 2026-12-19 on int16 (~4300 s up): console `log` returns
