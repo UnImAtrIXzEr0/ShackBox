@@ -1433,6 +1433,15 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   on shackbox.app in the browser (pick an area) like the SD card maker, put
   on the card or sent with `put` over USB/Wi-Fi; heap only while APRS is
   open; checks: RAM floor 32768, stack_depth.py, sim screenshots.
+  Getting maps (Bruce, 2026-12-19: "how to download the maps", like
+  BI1BIF's converter page): a step-by-step page on shackbox.app: 1) pick
+  your state/region and download its OpenStreetMap extract (.osm.pbf, e.g.
+  from Geofabrik: link only, the user downloads it); 2) drop it on the
+  page, which converts it in the browser (nothing uploaded) to our map
+  file, showing size and the area covered; 3) save it to the card (the SD
+  maker) or send it with ic705_update.py over USB. Several regions merge
+  into one file. Maybe later: ready-made maps per US state on the site
+  (ODbL: credit and offer of the data). Docs: docs/MAPS.md + site guide.
 
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
