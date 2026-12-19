@@ -772,6 +772,14 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   in WSL (apt hackrf 2026.01.3) for an off-air sniff test (HackRF on its own
   antenna about 1 m away, NEVER cabled until the 50 dB attenuator exists).
 
+- Fix: the DSP never starts after a COLD start on int16.2 (2026-12-19,
+  APP eac4e0cd, stock FPGA, seen on BOTH cold starts this afternoon: battery
+  off 10 s, short press): "Flash ID 00 00 00", "FPGA nSTATUS never high",
+  "the DSP did not start" 120 ms after app start; debugging screen, no
+  S-meter. A warm `restart` reads the flash (9d 60 15) and starts the DSP;
+  HF then fine but V/UHF still dead (NOAA 162.55 static, field 0x1a), i.e.
+  worse than the morning (int14 cold start: DSP fine). Being fixed on
+  branch cold-dsp (from int162).
 - Fix: V/UHF receive dead after a COLD start, back after a warm `restart`
   (2026-12-19 on the radio, card-rx800: int14 APP/BOOT with int13's good
   DSPPROG 715e28f5). After battery-off + short press: HF fine (14.074 S-meter
