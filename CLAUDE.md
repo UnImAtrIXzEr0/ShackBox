@@ -133,6 +133,14 @@ cloud/gpslog, cloud/voicemem, cloud/dstar-dr: use those when merged.
 Anything that keys stays behind the transmit switch, power cap, SWR trip
 and watchdog.
 
+**PTT LOCK OFF BY DEFAULT (Bruce, 2026-12-19):** PTT Lock (SET > Function)
+is now OFF by default for a fresh install or settings reset (int16.1);
+existing settings keep their value. Transmit OFF stays the master switch and
+Max TX Power 1 % stays: both still block the mic. Sniff test result the
+same day (HackRF on its own antenna 15 cm from the dummy load, never cabled):
+only about 10-17 dB of range, enough to see the carrier, not harmonics to
+-43 dBc; the real spur check (and keying VA3BPF's FPGA) waits for the
+attenuator.
 **NO ATTENUATOR YET (Bruce, 2026-12-19):** Bruce has no attenuator set up.
 No HackRF-to-705 cable tests (signal generator or watching transmit) until
 he has one (at least 50 dB). Receive tests use the antenna only; the 800 MHz
