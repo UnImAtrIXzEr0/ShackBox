@@ -934,6 +934,20 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   FPGA image buffer once a radio test shows it unused after start; HF
   first. Study: scratchpad ramplan_report.md.
 
+- Upstream 12-18 for int16 (branch upstream-1218 on 04823fd, 688015
+  checks, 0 failed): #47 and #33 were already in; #49 (his DSP keyer wins,
+  BK-IN through tx_guard as TXG_SRC_KEY, held by PTT Lock; his keyer/battery
+  settings moved to bytes 412..421, struct 424), #51 (WFM stereo; decoders
+  get mono (L+R)/2 via drivers/audio_pair.c, tested), f93ba70, #53/#55
+  screenshots only, #57, #60 (his codec pin rule wins; our I2C probe only
+  reports), #41 partly (WIFI.TXT, no boot while transmitting). Bruce
+  (2026-12-18): KEEP OUR FILTERS for int16; #39/#45 not merged; compare his
+  filters on a separate branch after int16. Still to take at int16: #41's
+  TCI (8b0f24b, receive-only port 40001) and board map (fd53956). Settings
+  bytes from 412 are claimed by several branches (upstream-1218, tx-dv,
+  fixes16, tx3, cloud/settings-*): renumber all at the int16 merge, with
+  old-file load tests.
+
 - More decisions (Bruce, 2026-12-18): (1) the SHARC load meter (branch
   sharc-load: `dsp load`, read-only) goes into int16. (2) Winlink routes in
   this order: telnet to the CMS over Wi-Fi, packet on 2 m/70 cm, ARDOP on
