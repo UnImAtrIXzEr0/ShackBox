@@ -707,7 +707,19 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   29.600 FM 3009 ms, FORL 66 REFL 1. Transmit OFF after each set. Noted:
   injected `ui touch` does not count as an operator touch for the automatic
   TX watchdog (good). Not done: spectrum/deviation (no attenuator), HF
-  below 25 MHz (not in the firmware), SSB/CW/digital modes (B0-B11).
+  below 25 MHz, SSB/CW/digital modes with audio (B0-B11).
+  Suite run 2026-12-19 ~09:20 (int16, stock FPGA, 1 %, dummy load, Bruce
+  present, Transmit ON for the run and OFF at the end): refused outside the
+  amateur bands: 27.185 and 162.550 ("outside the amateur band"). Keyed and
+  ended on time: 14.074 USB 2000 ms (FORL 1-4: no audio, so little RF;
+  so 20 m keys in int16, the tx-all HF path), 52.525 FM 3002 ms FORL 62,
+  29.000 AM 3008 ms FORL 27, 28.400 USB 3004 ms FORL 4, 28.050 CW 3008 ms
+  FORL 3-6 (no key down), 446.000 FM 30 s held 30007 ms FORL 57-60 REFL 7.
+  `tx on 31` was clamped to 30 s (30001 ms) but the console answered
+  "transmitting, 31 s" (cosmetic: should say 30). Earlier the test FPGA
+  refused transmit ("TX on Test FPGA") as designed. HackRF tools installed
+  in WSL (apt hackrf 2026.01.3) for an off-air sniff test (HackRF on its own
+  antenna about 1 m away, NEVER cabled until the 50 dB attenuator exists).
 
 - Fix: V/UHF receive dead after a COLD start, back after a warm `restart`
   (2026-12-19 on the radio, card-rx800: int14 APP/BOOT with int13's good
