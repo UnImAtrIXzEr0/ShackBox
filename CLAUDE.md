@@ -684,6 +684,17 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Fix: KEYER memories SEND never keys and then blocks (found 2026-12-19 on
+  the radio, int16 APP e3fd6718, stock FPGA, 28.050 CW, Transmit ON, 1 %,
+  dummy load; seen twice). The first SEND is accepted (cw_key_send loads
+  the keyer, sets ready, radio_tx_ask(TXG_SRC_CW)) but the radio neither
+  keys nor refuses: nothing in the log. ready stays set, so every later SEND
+  shows "TX refused: a message still going out, or KEY SPEED outside
+  5..40 WPM" until a restart (KEY SPEED is 20). Suspect the int16 merge of
+  VA3BPF #49 (his keyer, TXG_SRC_KEY) in radio.c. Fixing in int16.1 with
+  failing-first tests. Also seen: the KEYER memories use the FT8 call
+  (`ft8 call`) or SET > My Station for {MYCALL}.
+
 - Fix: every key-up cut after 0 ms by the 3-minute time-out timer (found
   2026-12-19 on the radio, int15 APP 982f6e99, dummy load, 1 %, console
   `tx on 2` at 446.000 FM; retested once: same). Log: "TX cut: time-out
