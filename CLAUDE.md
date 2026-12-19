@@ -133,6 +133,12 @@ cloud/gpslog, cloud/voicemem, cloud/dstar-dr: use those when merged.
 Anything that keys stays behind the transmit switch, power cap, SWR trip
 and watchdog.
 
+**NO ATTENUATOR YET (Bruce, 2026-12-19):** Bruce has no attenuator set up.
+No HackRF-to-705 cable tests (signal generator or watching transmit) until
+he has one (at least 50 dB). Receive tests use the antenna only; the 800 MHz
+test listens for real signals; transmit tests go into the dummy load with
+no SDR cabled in.
+
 **WEEKEND BENCH LIST (Bruce, 2026-12-17 evening; Bruce at the radio, in
 this order; receive items first, transmit only with the dummy load, 1 %):**
 1. Stock vs Open705 FPGA, receive only (SET > Function > FPGA: Open705
