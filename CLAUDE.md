@@ -1207,6 +1207,14 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   side only; typing never keys the radio by itself (sending still goes
   through the transmit switch, cap and watchdog). Bruce has a keyboard to
   test with.
+  Result 2026-12-19 (Bruce, keyboard in pairing mode next to the radio):
+  ShackBox's BT page has no search ("pair them in stock firmware"); stock
+  1.40's Bluetooth search did NOT list the keyboard (twice), only a headset
+  (likely remembered, not on). Stock seems to list headset/data-device kinds
+  only. Module-level HID host: unknown, no documented frame. Next: the
+  Wi-Fi web keyboard (works with any phone/laptop), then a phone over the
+  data-device link. A ShackBox BT search (log the module's frames) would
+  show whether the module hears the keyboard at all.
 
 - Fix: start-up order (Bruce, 2026-12-18): the main screen shows, then the
   splash, then the main screen again. Cause by reading: the gui task draws
