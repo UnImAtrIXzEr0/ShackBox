@@ -695,6 +695,12 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   (2026-12-19, Bruce present, dummy load, 1 %): the laptop may drive the
   radio's own screen to set the mode and turn Transmit ON for the test,
   key with console `tx on S`, and must turn Transmit OFF at the end.
+  FIXED in int16 46b43d0 (tot_at = now; test_tx_paths check fails without
+  it) and RETESTED ON THE RADIO 2026-12-19 (int16 stock card, APP e3fd6718,
+  446.000 FM, 1 %, dummy load): 2 s key-up held 2006 ms, 10 s held 10004 ms,
+  FORL 56 / REFL 7-8; Transmit OFF while keyed cut it 7 ms after the switch
+  ("TX cut: transmit is off"); refused while OFF. Heap after BOOT.BIN seen
+  on the radio: 1048576 total, 720896 in the BOOT gap.
 
 - Fix: V/UHF receive dead after a COLD start, back after a warm `restart`
   (2026-12-19 on the radio, card-rx800: int14 APP/BOOT with int13's good
