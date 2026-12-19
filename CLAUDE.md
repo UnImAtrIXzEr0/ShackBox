@@ -1443,6 +1443,17 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   into one file. Maybe later: ready-made maps per US state on the site
   (ODbL: credit and offer of the data). Docs: docs/MAPS.md + site guide.
 
+- Idea (Bruce, 2026-12-19): at every start, make every folder ShackBox
+  uses on the card if it is missing (\IC-705\APPS, \IC-705\SAT,
+  \SHACKBOX and all its subfolders: MORSE, LOGS, POTA, maps, ...), so an
+  install is just copying files and the user never makes folders by hand.
+  One table of folders (sd_paths) used by the start code, the SD maker,
+  shackbox-setup and ic705_update --card; never touches or renames
+  existing files; a card that is full, missing or write-protected is
+  logged, not fatal; enough directory entries per folder (fat_mkdir_n).
+  Test: start on an empty card image makes them all; a second start
+  changes nothing.
+
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
 
 Status as of 2026-12-16. Firmware items are on the firmware branch
