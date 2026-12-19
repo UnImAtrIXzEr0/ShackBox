@@ -3,8 +3,8 @@
 //   node tools/site_test/test_site_real.mjs --zip ShackBox-X.Y.Z.zip [--firmware DIR] PACKAGE.dat [705E141.dat ...]
 //
 // For each package: runs firmware/tools/shackbox_setup.py (this checkout's,
-// or the firmware tree at --firmware DIR; with the release zip's card files
-// and hook.bin) into a temporary folder,
+// or the firmware tree at --firmware DIR; with the release zip's card files,
+// its apps (IC-705/APPS/*.BIN) and hook.bin) into a temporary folder,
 // runs the page's own modules (site/install/js/) on the same inputs, and compares
 // every file of \IC-705\ byte for byte. It also checks the page's zip
 // (python's zipfile reads it back) and its folder writer (into memory).
@@ -79,6 +79,10 @@ const release = { files: {}, hook: new Uint8Array(rel['tools/hook/hook.bin']), v
 for (const n of ['BOOT.BIN', 'APP.BIN', 'DSPPROG.BIN', 'WORLD.MAP']) {
   if (rel['IC-705/' + n]) release.files[n] = new Uint8Array(rel['IC-705/' + n]);
 }
+// the release's apps, sorted, after the card files (card.js loadRelease, shackbox_setup.release_files)
+const apps = Object.keys(rel).filter((n) => n.startsWith('IC-705/APPS/') && !n.endsWith('/')).sort();
+for (const n of apps) release.files[n.slice('IC-705/'.length)] = new Uint8Array(rel[n]);
+console.log(`apps in the release: ${apps.length ? apps.join(', ') : 'none'}`);
 
 let checks = 0, failed = 0;
 const ok = (cond, what) => { checks++; if (!cond) { failed++; console.log('FAIL: ' + what); } else console.log('ok:   ' + what); };
@@ -158,6 +162,7 @@ sys.stdout.buffer.write(S.make_fpga(data, info, t)[0])`, base, pkg], { maxBuffer
     const pyFiles = walk(card).filter((f) => f.startsWith('IC-705/'));
     const jsFiles = r.files.map(([f]) => f).sort();
     ok(JSON.stringify(pyFiles) === JSON.stringify(jsFiles), `same files: ${jsFiles.join(', ')}`);
+    ok(apps.every((n) => jsFiles.includes(n) && pyFiles.includes(n)), `the release's apps on both cards: ${apps.join(', ') || 'none'}`);
     for (const [f, d] of r.files) {
       const p = path.join(card, f);
       const same = fs.existsSync(p) && Buffer.compare(fs.readFileSync(p), Buffer.from(d)) === 0;

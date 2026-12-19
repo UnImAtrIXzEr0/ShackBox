@@ -451,6 +451,26 @@ async function put(dir, rel, data) {
   await refuses(async () => C.writeCard(lossy, await C.planCard(lossy, layout)), 'read back differs for IC-705/APP.BIN', 'a failing card');
 }
 
+// an app as the firmware's mkboot.py --app makes it (test_release.py's app_bytes): @n bytes,
+// loaded at @load, its app block at byte 64; one byte flipped at @damage
+function appBytes(n, { load = 0x20010400, block = true, damage = null } = {}) {
+  const image = Uint8Array.from({ length: n - 512 }, (_, i) => (i * 13 + 7) & 255);
+  const d = new Uint8Array(n);
+  const v = new DataView(d.buffer);
+  d.set(enc('IC705SDB'));
+  [1, load, image.length, load, C.crc32(image)].forEach((x, i) => v.setUint32(8 + 4 * i, x, true));
+  v.setUint32(28, C.crc32(d.subarray(0, 28)), true);
+  d.set(image, 512);
+  if (block) {
+    d.set(enc('SBXAPP1\0'), 64);
+    d.set(enc('XARA'), 72);
+    d.set(enc('0.1'), 88);
+    v.setUint32(64 + 44, C.crc32(d.subarray(64, 108)), true);
+  }
+  if (damage !== null) d[damage] ^= 0x40;
+  return d;
+}
+
 // the release files from the site
 function site(files) {
   return [async (p) => (p in files ? files[p] : null), async (p) => (p in files ? new TextDecoder().decode(files[p]) : null)];
@@ -475,6 +495,42 @@ function site(files) {
   const r2 = await C.loadRelease(...site({ ...ws, 'SHA256SUMS.txt': sums(ws) }));
   ok(same(r2.splash, bmp) && !('SPLASH.BMP' in r2.files), 'loadRelease: the release\'s SPLASH.BMP kept aside, not on the card unless asked');
   await refuses(() => C.checkSplash('me.png', enc('\x89PNG')), 'not a BMP', 'a splash that is not a BMP');
+
+  // the release's apps: IC-705/APPS/NAME.BIN listed in SHA256SUMS.txt, sorted, after the
+  // card files and before the splash, each checked as the radio checks an app
+  const xara = appBytes(20000), clock = appBytes(9000);
+  const wa = { ...files, 'IC-705/APPS/XARA.BIN': xara, 'IC-705/APPS/HAMCLOCK.BIN': clock };
+  const ra = await C.loadRelease(...site({ ...wa, 'SHA256SUMS.txt': sums(wa) }));
+  ok(JSON.stringify(Object.keys(ra.files)) === JSON.stringify([...C.CARD_FILES, 'APPS/HAMCLOCK.BIN', 'APPS/XARA.BIN'])
+    && same(ra.files['APPS/XARA.BIN'], xara), 'loadRelease: the apps, sorted, after the card files: ' + Object.keys(ra.files));
+  const la = await C.cardLayout({ release: ra.files, fpga: fake.fpga, datName: '705SDB40.dat', dat: fake.data,
+    stockName: '705E140.dat', stock: fake.data });
+  const lsums = new TextDecoder().decode(la[la.length - 1][1]);
+  ok(la.some(([n, d]) => n === 'IC-705/APPS/XARA.BIN' && same(d, xara)) &&
+    lsums.includes(`${sha(xara)}  APPS/XARA.BIN\n`), 'cardLayout: IC-705/APPS/XARA.BIN and its line in the card\'s SHA256SUMS.txt');
+  const zip = C.concat(C.zipParts(la));
+  const zf = path.join(os.tmpdir(), `site-apps-${process.pid}.zip`);
+  fs.writeFileSync(zf, zip);
+  const unz = spawnSync('python3', ['-c', 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); ' +
+    'sys.stdout.buffer.write(z.read("IC-705/APPS/XARA.BIN"))', zf]);
+  fs.rmSync(zf, { force: true });
+  ok(unz.status === 0 && same(unz.stdout, xara), 'the zip: IC-705/APPS/XARA.BIN in it, whole');
+  const mem = new MemoryDir('');
+  await C.writeCard(mem, await C.planCard(mem, la));
+  ok(mem.read('IC-705/APPS/XARA.BIN') !== null && same(mem.read('IC-705/APPS/XARA.BIN'), xara), 'the folder writer: \\IC-705\\APPS\\XARA.BIN written and read back');
+  for (const [what, n, d, why] of [
+    ['a damaged app', 'XARA.BIN', appBytes(20000, { damage: 19000 }), 'image CRC is wrong'],
+    ['not an app', 'XARA.BIN', appBytes(20000, { block: false }), 'no app block'],
+    ['an app block damaged', 'XARA.BIN', appBytes(20000, { damage: 80 }), 'app block is damaged'],
+    ['a header damaged', 'XARA.BIN', appBytes(20000, { damage: 10 }), 'header is damaged'],
+    ['APPS/APP.BIN', 'APP.BIN', xara, "not an app's file name"],
+    ['APPS/xara.bin', 'xara.bin', xara, "not an app's file name"],
+    ['APPS/README.TXT', 'README.TXT', enc('hi'), "not an app's file name"]]) {
+    const wb = { ...files, ['IC-705/APPS/' + n]: d };
+    await refuses(() => C.loadRelease(...site({ ...wb, 'SHA256SUMS.txt': sums(wb) })), why, 'loadRelease: ' + what);
+  }
+  const wc = { ...wa, 'SHA256SUMS.txt': sums(wa), 'IC-705/APPS/XARA.BIN': appBytes(20001) };
+  await refuses(() => C.loadRelease(...site(wc)), 'does not match', 'loadRelease: an app changed since the sums');
 }
 
 // ------------------------------------------------------------------ the whole run
