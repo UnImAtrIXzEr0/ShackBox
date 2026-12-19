@@ -39,8 +39,7 @@ export function readSums(text) {
  * from the installer at /install/; put there by tools/site_card.py) and
  * checked against its SHA256SUMS.txt, as shackbox_setup.release_files does.
  * @get(path) returns the bytes or null.
- * Returns { files: {name: bytes} in CARD_FILES order then the apps
- * (APPS/NAME.BIN, sorted, each checked as an app), splash (the release's
+ * Returns { files: {name: bytes} in CARD_FILES order, splash (the release's
  * SPLASH.BMP or null: on the card only if the user asks for it, as with
  * setup's --splash), hook, version }.
  */
@@ -64,52 +63,10 @@ export async function loadRelease(get, getText) {
   };
   const files = {};
   for (const n of CARD_FILES) files[n] = await one('IC-705/' + n);
-  // the release's apps (IC-705/APPS/NAME.BIN, each in SHA256SUMS.txt), sorted, after the
-  // card files, as shackbox_setup.release_files adds them
-  const apps = Object.keys(sums).filter((k) => k.startsWith('IC-705/APPS/')).map((k) => k.slice(12)).sort();
-  for (const n of apps) {
-    const rel = 'APPS/' + n;
-    if (!APP_NAME.test(n) || n === 'APP.BIN' || n === 'BOOT.BIN') {
-      throw new SetupError(`${rel} in this site's release: not an app's file name (APPS/NAME.BIN, NAME 1 to 8 of A-Z 0-9 _ -)`);
-    }
-    const data = await one('IC-705/' + rel);
-    const why = appReasons(data);
-    if (why) throw new SetupError(`${rel} in this site's release is not an app ShackBox takes: ${why}`);
-    files[rel] = data;
-  }
   const splash = await one('IC-705/SPLASH.BMP', true);
   const hook = await one(HOOK_FILE);
   if (HOOK_AT + hook.length > HOOK_END) throw new SetupError(`hook.bin is ${hook.length} bytes, more than the room for it`);
   return { files, splash, hook, version };
-}
-
-export const APP_NAME = /^[A-Z0-9_-]{1,8}\.BIN$/;
-const APP_MIN = 0x20010200, APP_MAX = 0x20700000;   // where an app may load (firmware board.h)
-
-/** Why @data is not an app as the radio takes one (shackbox_setup.app_reasons): '' if it is. */
-export function appReasons(data) {
-  if (data.length < 512 + 4) return 'too short for an app';
-  const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  const u = (at) => v.getUint32(at, true);
-  if (String.fromCharCode(...data.subarray(0, 8)) !== 'IC705SDB') return 'no mkboot header (IC705SDB)';
-  const [version, load, size, entry, imageCrc, headerCrc] = [8, 12, 16, 20, 24, 28].map(u);
-  if (version !== 1 || crc32(data.subarray(0, 28)) !== headerCrc) return 'its header is damaged';
-  if (size !== data.length - 512) return "its size differs from its header's";
-  if ((load & 511) || load < APP_MIN || load > APP_MAX || size > APP_MAX - load ||
-      entry < load || entry >= load + size || (entry & 3)) return 'its load address is out of range for an app';
-  const block = data.subarray(64, 112);
-  if (String.fromCharCode(...block.subarray(0, 8)) !== 'SBXAPP1\0') return 'not a ShackBox app (no app block)';
-  if (crc32(block.subarray(0, 44)) !== u(64 + 44)) return 'its app block is damaged';
-  for (const [a, b] of [[8, 24], [24, 40]]) {
-    let t = block.subarray(a, b);
-    let end = t.length;
-    while (end > 0 && t[end - 1] === 0) end--;
-    t = t.subarray(0, end);
-    if (!t.length || t.length > 15 || t.some((c) => c < 0x20 || c > 0x7e)) return 'its app name or version is not readable';
-  }
-  if (u(64 + 40) & ~1) return 'its app block has flags this ShackBox does not know';
-  if (crc32(data.subarray(512)) !== imageCrc) return 'its image CRC is wrong';
-  return '';
 }
 
 /** A splash picture the user picked: a BMP (480 x 272 for SPLASH.BMP). */
