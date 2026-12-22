@@ -1,7 +1,8 @@
 # Vocoder backend: mbelib-neo (VOCODER_BACKEND=neo)
 
-Status: **build option, not the default** (the licence question below is
-open). With the RAM changes below it builds and leaves 40 KB free. Nothing
+Status: **the default** (Dennis, 2026-12-22: the best-sounding vocoder,
+licence question set aside for now; `VOCODER_BACKEND=own` gives the old
+one). With the RAM changes below it builds and leaves 40 KB free. Nothing
 here has run on a radio.
 
 ## What it is
@@ -115,6 +116,6 @@ differs), same quality (PESQ 2.94 both).
 - Patents: neo's own README notes that AMBE/IMBE may be covered by DVSI
   patents in some countries; the own vocoder carries the same question.
 
-That is why the neo source is fetched at build time and not committed, and
-why `own` stays the default: a plain `make` gives an image with no GPL
-code in it.
+The neo source is fetched at build time and not committed. Until the
+licence question is settled, a binary for publishing must be built with
+`VOCODER_BACKEND=own`, which gives an image with no GPL code in it.

@@ -30,13 +30,13 @@ SL_SRC         := $(SIMPLELINK)/ti/drivers/net/wifi/source
 
 fetch = git -c advice.detachedHead=false clone -q --depth 1 --branch $(1) $(2) $(3)
 
-# The vocoder (docs/VOCODER_NEO.md): VOCODER_BACKEND=neo uses
+# The vocoder (docs/VOCODER_NEO.md): VOCODER_BACKEND=neo (the default) uses
 # mbelib-neo (GPL-2.0-or-later) for the AMBE+2, D-STAR AMBE and IMBE speech
 # coding, fetched at a fixed commit with our patch from ../patches/mbelib-neo;
-# VOCODER_BACKEND=own (the default for now: neo does not fit in RAM yet, see
-# the doc) builds the vocoders in vocoder/ as before (no GPL code in the image). The frame layer (vocoder/ambe_frame.c, imbe_frame.c) is ours
+# VOCODER_BACKEND=own builds the vocoders in vocoder/ as before (no GPL code
+# in the image). The frame layer (vocoder/ambe_frame.c, imbe_frame.c) is ours
 # either way.
-VOCODER_BACKEND ?= own
+VOCODER_BACKEND ?= neo
 NEO_OPT ?= -Os
 MBELIB_NEO_SHA := 2c67e24173963651e8e237c2032fa6c9714bbd9d
 MBELIB_NEO     := third_party/mbelib-neo
