@@ -29,6 +29,27 @@ SIMPLELINK     := third_party/simplelink
 SL_SRC         := $(SIMPLELINK)/ti/drivers/net/wifi/source
 
 fetch = git -c advice.detachedHead=false clone -q --depth 1 --branch $(1) $(2) $(3)
+
+# The vocoder (docs/VOCODER_NEO.md): VOCODER_BACKEND=neo uses
+# mbelib-neo (GPL-2.0-or-later) for the AMBE+2, D-STAR AMBE and IMBE speech
+# coding, fetched at a fixed commit with our patch from ../patches/mbelib-neo;
+# VOCODER_BACKEND=own (the default for now: neo does not fit in RAM yet, see
+# the doc) builds the vocoders in vocoder/ as before (no GPL code in the image). The frame layer (vocoder/ambe_frame.c, imbe_frame.c) is ours
+# either way.
+VOCODER_BACKEND ?= own
+NEO_OPT ?= -Os
+MBELIB_NEO_SHA := 2c67e24173963651e8e237c2032fa6c9714bbd9d
+MBELIB_NEO     := third_party/mbelib-neo
+PFFFT_NEO_SHA  := fd97fd6368c3fbf392b27671140aee0c95d9f587
+PFFFT_NEO      := third_party/pffft-neo
+fetch_sha = rm -rf $(2) && git clone -q --filter=blob:none --no-checkout $(1) $(2) && \
+    git -C $(2) -c advice.detachedHead=false checkout -q $(3)
+ifeq ($(VOCODER_BACKEND),neo)
+$(if $(wildcard $(MBELIB_NEO)/.shackbox-patched),,$(shell ( $(call fetch_sha,https://github.com/arancormonk/mbelib-neo.git,$(MBELIB_NEO),$(MBELIB_NEO_SHA)) && \
+    for p in ../patches/mbelib-neo/*.patch; do git -C $(MBELIB_NEO) apply ../../$$p || exit 1; done && \
+    touch $(MBELIB_NEO)/.shackbox-patched ) >&2))
+$(if $(wildcard $(PFFFT_NEO)/src/pffft.c),,$(shell $(call fetch_sha,https://github.com/arancormonk/pffft-neo.git,$(PFFFT_NEO),$(PFFFT_NEO_SHA)) >&2))
+endif
 $(if $(wildcard $(FREERTOS)/tasks.c),,$(shell $(call fetch,$(FREERTOS_TAG),https://github.com/FreeRTOS/FreeRTOS-Kernel.git,$(FREERTOS)) >&2))
 $(if $(wildcard $(LVGL)/lvgl.h),,$(shell $(call fetch,$(LVGL_TAG),https://github.com/lvgl/lvgl.git,$(LVGL)) >&2))
 # only the driver's folder; TI's porting/ goes: ours is wifi/port
@@ -76,6 +97,21 @@ VOCODER    := vocoder/ambe_enc.c vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder
               vocoder/ambe_tables.c vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_bench.c \
               vocoder/voc_up6.c vocoder/imbe_dec.c vocoder/imbe_frame.c vocoder/imbe_parms.c \
               vocoder/imbe_tables.c vocoder/c2dec.c vocoder/imbe_enc.c vocoder/imbe_ana.c vocoder/imbe_ana_tables.c
+# with mbelib-neo: its speech coding in place of ours (vocoder/voc_neo.c
+# keeps the calls the modes make), the frame layer and the rest stay
+NEO_SRC := $(addprefix $(MBELIB_NEO)/src/,ambe/ambe3600x2400.c ambe/ambe3600x2400_enc.c ambe/dstar_frame.c \
+               ambe/ambe3600x2450.c ambe/ambe3600x2450_enc.c ambe/ambe_common.c ambe/ambe_encoder.c \
+               ambe/ambe_enc_search.c ecc/ecc_soft.c ecc/ecc_soft_search.c ecc/ecc.c ecc/ecc_const.c \
+               imbe/imbe7100x4400.c imbe/imbe7200x4400.c imbe/imbe7200x4400_enc.c core/mbelib.c core/mbe_cpu.c \
+               core/mbe_voiced.c core/mbe_pcm_convert.c core/mbe_adaptive.c core/mbe_encoder.c \
+               core/mbe_speech_analysis.c core/mbe_subframe.c core/mbe_tone_detect.c core/mbe_tone_fit.c \
+               core/mbe_unvoiced_fft.c) \
+           $(PFFFT_NEO)/src/pffft.c $(PFFFT_NEO)/src/pffft_common.c
+ifeq ($(VOCODER_BACKEND),neo)
+VOCODER := $(filter-out vocoder/ambe_enc.c vocoder/ambe_dec.c vocoder/imbe_dec.c vocoder/imbe_ana.c,$(VOCODER)) \
+           vocoder/voc_neo.c vocoder/voc_neo_sys.c $(NEO_SRC)
+NEO_INC := -DVOC_NEO -I$(MBELIB_NEO)/include -I$(OUT)/neo_gen
+endif
 # the digital modes on the ARM (modes/modes.h): float too
 MODES      := modes/m17.c modes/m17_core.c modes/m17_demod.c modes/fsk4.c modes/crc.c modes/txmod.c \
               modes/c2enc.c modes/dsp_math.c modes/dv_call.c modes/dmr.c modes/dmr_demod.c modes/dmr_l2.c \
@@ -144,7 +180,7 @@ $(OUT)/obj/$(PORT)/port.o: CFLAGS += -mfloat-abi=softfp -mfpu=vfpv3-d16
 # of the program (which does not touch the VFP), and no fused or contracted
 # multiply-adds, so that the results are those of the PC
 # (tests/voc_bench_pc.c). Their tasks call portTASK_USES_FLOATING_POINT().
-FPU_CFLAGS := -mfloat-abi=softfp -mfpu=neon -ffp-contract=off -fsingle-precision-constant -Ivocoder
+FPU_CFLAGS := -mfloat-abi=softfp -mfpu=neon -ffp-contract=off -fsingle-precision-constant -Ivocoder $(NEO_INC)
 $(patsubst %,$(OUT)/obj/%.o,$(basename $(VOCODER) $(MODES)) app/voc_cmd app/refcal app/psk_dec): CFLAGS += $(FPU_CFLAGS) -Imodes
 # The satellite orbits (MENU > DIGITAL > SAT) in double on the VFP, called
 # only from the sat task (sat_trk.c), which calls portTASK_USES_FLOATING_POINT().
@@ -160,6 +196,29 @@ $(OUT)/obj/app/ais_rx.o: CFLAGS += -Imodes
 $(OUT)/obj/app/dpmr_rx.o: CFLAGS += -Imodes
 $(OUT)/obj/rtos/start.o: CFLAGS += -mfloat-abi=softfp -mfpu=neon
 $(OUT)/obj/$(PORT)/portASM.o: CFLAGS += -mfloat-abi=softfp -mfpu=neon
+
+# mbelib-neo and pffft-neo as their own build makes them (IEEE math, no
+# fast-math, gnu11), on the VFP and NEON, with the radio's rules: no
+# unaligned access with the MMU off, no thread-local storage (one voc task
+# decodes; see voc_neo.c), no asserts. libm from the toolchain for the same
+# float ABI; malloc and the C library's few other calls: voc_neo_sys.c.
+NEO_CFLAGS := -mcpu=cortex-a9 -marm $(NEO_OPT) -mfloat-abi=softfp -mfpu=neon -mno-unaligned-access \
+              -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections -std=gnu11 \
+              -fno-fast-math -fno-math-errno -fexcess-precision=fast -ffp-contract=off -w \
+              -D__thread= -DNDEBUG -I$(MBELIB_NEO)/include -I$(MBELIB_NEO)/include/mbelib-neo \
+              -I$(MBELIB_NEO)/src/internal -I$(MBELIB_NEO)/src -I$(OUT)/neo_gen \
+              -I$(PFFFT_NEO)/include/pffft -I$(PFFFT_NEO)/include -I$(PFFFT_NEO)/src -MMD -MP
+$(OUT)/neo_gen/mbelib-neo/version.h:
+	@mkdir -p $(dir $@)
+	printf '#ifndef MBELIB_NEO_PUBLIC_VERSION_H\n#define MBELIB_NEO_PUBLIC_VERSION_H\n#define MBELIB_VERSION "2.6.15-shackbox-$(MBELIB_NEO_SHA)"\n#endif\n' > $@
+$(patsubst %,$(OUT)/obj/%.o,$(basename $(NEO_SRC))): $(OUT)/obj/%.o: %.c $(OUT)/neo_gen/mbelib-neo/version.h
+	@mkdir -p $(dir $@)
+	$(CC) $(NEO_CFLAGS) -c $< -o $@
+ifeq ($(VOCODER_BACKEND),neo)
+$(patsubst %,$(OUT)/obj/%.o,$(basename $(VOCODER) $(MODES)) app/voc_cmd app/refcal app/psk_dec): $(OUT)/neo_gen/mbelib-neo/version.h
+NEO_LIBM := $(shell $(CC) -mcpu=cortex-a9 -marm -mfloat-abi=softfp -mfpu=neon -print-file-name=libm.a)
+$(OUT)/app/APP.BIN: LDLIBS += $(NEO_LIBM) -lgcc
+endif
 
 $(OUT)/obj/%.o: %.c
 	@mkdir -p $(dir $@)

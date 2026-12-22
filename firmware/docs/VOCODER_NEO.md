@@ -1,0 +1,105 @@
+# Vocoder backend: mbelib-neo (VOCODER_BACKEND=neo)
+
+Status: **build option, not the default.** The image does not fit in RAM
+with it yet (see "RAM"), and the licence question below is open. Nothing
+here has run on a radio.
+
+## What it is
+
+`make VOCODER_BACKEND=neo` replaces ShackBox's own speech coders (the
+AMBE+2 / D-STAR AMBE analysis and synthesis in `vocoder/ambe_enc.c`,
+`ambe_dec.c`, `imbe_dec.c`, `imbe_ana.c`) with
+[mbelib-neo](https://github.com/arancormonk/mbelib-neo) for decoding and
+encoding:
+
+| Codec | Used by | neo call |
+|---|---|---|
+| AMBE+2 3600x2450 | DMR, YSF DN/VD2, NXDN, dPMR | `mbe_processAmbe3600x2450Frame`, `mbe_encodeAmbe2450ParmsShort` |
+| D-STAR AMBE 3600x2400 | D-STAR | `mbe_decodeDStarDVData` + `mbe_processAmbe3600x2400Frame`, `mbe_encodeAmbe2400ParmsShort` + `mbe_encodeDStarDVData` |
+| IMBE 7200x4400 | P25 Phase 1, YSF VW | `mbe_processImbe7200x4400Frame`, `mbe_encodeImbe4400ParmsShort` |
+
+The calls the modes and the voc task make (`ambe.h`, `imbe.h`) do not
+change; `vocoder/voc_neo.c` maps them onto neo. The frame layer
+(`ambe_frame.c`, `imbe_frame.c`: interleave, Golay, Hamming, scrambling) is
+ours either way and stays bit-exact with MMDVMHost. M17 / Codec2
+(`c2dec.c`, `c2enc.c`) is not touched.
+
+The library is **not committed**. The Makefile fetches it at a fixed
+commit, the state the DV-Audiometer uses:
+
+- mbelib-neo `2c67e24173963651e8e237c2032fa6c9714bbd9d` (v2.6.15-3)
+- plus `firmware/patches/mbelib-neo/0001-imbe-annex-f-l23-b6-step.patch`
+  (IMBE, L=23, b6 step 0.068 -> 0.058 as in TIA-102.BABA Annex F; upstream
+  PR 263, merged after 2.6.15, not yet released)
+- pffft-neo `fd97fd6368c3fbf392b27671140aee0c95d9f587`
+
+Built with `-Os` (`NEO_OPT`), softfp/NEON like the other vocoder code,
+`-fno-fast-math`, `-ffp-contract=off`; `malloc`/`free` go to the FreeRTOS
+heap (`vocoder/voc_neo_sys.c`, the encoders' state is allocated once and
+then reset), stdio is a no-op, libm comes from the toolchain.
+
+## Checks (host, 2026-12-22)
+
+Run on the PC with `voc_neo.c` compiled for x86 against the same neo
+commit and patch:
+
+- **Decoding = neo, bit for bit.** Real DVSI-encoded announcements
+  (DMRGateway, ircDDBGateway, P25Gateway; 2444 frames each) through
+  ShackBox's frame layer and `voc_neo.c` give neo's own output to within
+  1 LSB (rounding of neo's float path) for AMBE+2, D-STAR and IMBE; every
+  frame decoded as voice.
+- **Encoding.** 551 frames of clean speech per codec: every encoded frame
+  survives MMDVMHost's FEC regenerate unchanged (AMBE+2, D-STAR, IMBE),
+  and decodes as voice.
+- **Speech quality (PESQ-NB, encode + decode, same speech):**
+
+| Codec | ShackBox own | neo (this build) |
+|---|---|---|
+| AMBE+2 | 2.83 | 2.98 |
+| D-STAR | 2.78 | 2.95 |
+| IMBE | 2.95 | 3.01 |
+
+  The bigger gain is receiving real D-STAR stations: on DVSI-encoded
+  D-STAR frames the own decoder scores 1.80, neo 3.25 (same announcement
+  as reference). The own D-STAR decoder follows classic mbelib, not DVSI.
+
+Not checked: anything on the ARM at run time (speed in the voc task, stack
+use within its 32 KB, heap use), anything on a radio.
+
+## RAM
+
+With neo the image does not link: `.bss` ends at `0x2071a583`, past the MMU
+table at `0x206fc000`, so about **124 KB too much, about 157 KB with the
+32 KB margin** `tools/ram_margin.py` asks for. The own vocoder build has
+127 KB free.
+
+Where neo's room goes (ARM, `-Os`): about 245 KB more code and tables than
+the own vocoder (~93 KB). Of that, about 67 KB are tables neo keeps twice
+(decoder and encoder each hold `bo`, `hoba`, the PRBA codebooks...) and
+53 KB are static DCT caches (`ambe_cache`, `ambe2450_cache`, `imbe_cache`).
+A neo patch that keeps each table once and takes the caches from the heap
+only while a DV mode runs would save about 120 KB; the rest has to come
+from elsewhere (heap, Rust receive area, ...). Not done yet.
+
+## Licence: read before merging or shipping
+
+- mbelib-neo is **GPL-2.0-or-later** (pffft-neo: BSD-like, fine).
+- ShackBox's mode and vocoder files from OpenDMR (`src/modes`,
+  `src/vocoder`) are BSD **with a non-commercial clause**; see
+  `docs/LICENSES.md`. A non-commercial restriction is an "additional
+  restriction" the GPL forbids, so an APP.BIN that links both **cannot be
+  distributed** as it stands (GPL section 6 / 7). Private builds for your
+  own radio are fine; publishing a binary is not.
+- Ways out: the OpenDMR authors (va3bpf for the ShackBox/Open705 copies)
+  relicense those files without the clause; or the neo build stays
+  private / for testing only; or the frame-layer and mode files that the
+  neo build links are replaced by non-restricted code.
+- The upstream ShackBox project's rules (CLAUDE.md: "MIT only", "no GPL
+  code read or copied") rule this out for upstream ShackBox; this is a
+  fork decision.
+- Patents: neo's own README notes that AMBE/IMBE may be covered by DVSI
+  patents in some countries; the own vocoder carries the same question.
+
+That is why the neo source is fetched at build time and not committed, and
+why `own` stays the default: a plain `make` gives an image with no GPL
+code in it.
