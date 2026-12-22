@@ -1,0 +1,50 @@
+Subject: ambe2450: share the AMBE 2400 DCT cosine cache (ShackBox, RAM)
+
+Both caches hold the same cosines (Ri DCT /8, IDCT up to Ji=17) in the same
+layout; keep one 23 KB copy instead of two. Output unchanged.
+
+diff --git a/src/ambe/ambe3600x2450.c b/src/ambe/ambe3600x2450.c
+index 4545c14..c027822 100644
+--- a/src/ambe/ambe3600x2450.c
++++ b/src/ambe/ambe3600x2450.c
+@@ -104,7 +104,9 @@ struct ambe2450_dct_cache {
+     float idct_cos[18][18][18]; /* [ji][j][k] for ji=1..17, j=1..ji, k=1..ji */
+ };
+ 
+-static MBE_THREAD_LOCAL struct ambe2450_dct_cache ambe2450_cache = {0};
++/* ShackBox: the table is the same as AMBE 2400's (same sizes, same /8 Ri
++ * DCT), so share that one instead of keeping a second 23 KB copy. */
++
+ 
+ /**
+  * @brief Initialize or return the thread-local AMBE 2450 DCT cache.
+@@ -116,28 +118,7 @@ static MBE_THREAD_LOCAL struct ambe2450_dct_cache ambe2450_cache = {0};
+  */
+ static struct ambe2450_dct_cache*
+ ambe2450_get_dct_cache(void) {
+-    if (ambe2450_cache.inited) {
+-        return &ambe2450_cache;
+-    }
+-
+-    /* Fill Ri DCT cosine table: cosf(M_PI * (m-1) * (i-0.5) / 8) */
+-    for (int m = 1; m <= 8; m++) {
+-        for (int i = 1; i <= 8; i++) {
+-            ambe2450_cache.ri_cos[m][i] = cosf((M_PI * (float)(m - 1) * ((float)i - 0.5f)) / 8.0f);
+-        }
+-    }
+-
+-    /* Fill per-block IDCT cosine table: cosf(M_PI * (k-1) * (j-0.5) / ji) */
+-    for (int ji = 1; ji <= 17; ji++) {
+-        for (int j = 1; j <= ji; j++) {
+-            for (int k = 1; k <= ji; k++) {
+-                ambe2450_cache.idct_cos[ji][j][k] = cosf((M_PI * (float)(k - 1) * ((float)j - 0.5f)) / (float)ji);
+-            }
+-        }
+-    }
+-
+-    ambe2450_cache.inited = 1;
+-    return &ambe2450_cache;
++    return (struct ambe2450_dct_cache*)mbe_ambe2400_get_dct_cache();
+ }
+ 
+ static int

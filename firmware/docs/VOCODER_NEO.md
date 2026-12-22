@@ -1,7 +1,7 @@
 # Vocoder backend: mbelib-neo (VOCODER_BACKEND=neo)
 
-Status: **build option, not the default.** The image does not fit in RAM
-with it yet (see "RAM"), and the licence question below is open. Nothing
+Status: **build option, not the default** (the licence question below is
+open). With the RAM changes below it builds and leaves 40 KB free. Nothing
 here has run on a radio.
 
 ## What it is
@@ -31,7 +31,10 @@ commit, the state the DV-Audiometer uses:
 - plus `firmware/patches/mbelib-neo/0001-imbe-annex-f-l23-b6-step.patch`
   (IMBE, L=23, b6 step 0.068 -> 0.058 as in TIA-102.BABA Annex F; upstream
   PR 263, merged after 2.6.15, not yet released)
-- pffft-neo `fd97fd6368c3fbf392b27671140aee0c95d9f587`
+- `0002-ambe2450-share-dct-cache.patch` and `0003-dct-cache-pack.patch`
+  (ShackBox, RAM only: one cosine cache for both AMBE variants, packed)
+- pffft-neo `fd97fd6368c3fbf392b27671140aee0c95d9f587`, built scalar
+  (`PFFFT_SIMD_DISABLE`)
 
 Built with `-Os` (`NEO_OPT`), softfp/NEON like the other vocoder code,
 `-fno-fast-math`, `-ffp-contract=off`; `malloc`/`free` go to the FreeRTOS
@@ -68,18 +71,30 @@ use within its 32 KB, heap use), anything on a radio.
 
 ## RAM
 
-With neo the image does not link: `.bss` ends at `0x2071a583`, past the MMU
-table at `0x206fc000`, so about **124 KB too much, about 157 KB with the
-32 KB margin** `tools/ram_margin.py` asks for. The own vocoder build has
-127 KB free.
+As fetched, neo made `.bss` end about 124 KB past the MMU table (157 KB with
+the 32 KB margin `tools/ram_margin.py` asks for). Now it ends at
+`0x206f1fc4`, 40 KB free (own vocoder: 127 KB free), from:
 
-Where neo's room goes (ARM, `-Os`): about 245 KB more code and tables than
-the own vocoder (~93 KB). Of that, about 67 KB are tables neo keeps twice
-(decoder and encoder each hold `bo`, `hoba`, the PRBA codebooks...) and
-53 KB are static DCT caches (`ambe_cache`, `ambe2450_cache`, `imbe_cache`).
-A neo patch that keeps each table once and takes the caches from the heap
-only while a DV mode runs would save about 120 KB; the rest has to come
-from elsewhere (heap, Rust receive area, ...). Not done yet.
+| Change | Saves |
+|---|---|
+| decoder and encoder of each codec in one translation unit (`vocoder/neo_*.c`): tables that both include are kept once | ~89 KB with 0002 |
+| 0002: AMBE+2 uses AMBE 2400's cosine cache (identical) | (in the line above) |
+| pffft built without SIMD (`-DPFFFT_SIMD_DISABLE`): 18 KB of code instead of 71 KB | ~52 KB |
+| 0003: IDCT cosines packed per Ji instead of a cube | ~20 KB |
+| FreeRTOS heap 576 -> 560 KB, neo build only (`HEAP_BYTES` from the Makefile) | 16 KB |
+
+The 16 KB of heap: pages ask `heap_room()` before they take memory, so a
+page that no longer fits says "Not enough memory" instead of crashing.
+At 576 KB SSTV opened after BBS and HOME with room to spare; that still
+needs checking on the radio at 560 KB. neo also takes from the heap while
+running: its three encoders' state (allocated once) and the unvoiced FFT
+plan (about 8 KB).
+
+Effect of the RAM changes on the output (host, same frames as above):
+decoding within 1 LSB of unpatched neo for all three codecs; AMBE+2 and
+IMBE encoding bit-identical; D-STAR encoding drifts from frame 231 on
+(the encoder's search follows a different path after one float rounding
+differs), same quality (PESQ 2.94 both).
 
 ## Licence: read before merging or shipping
 

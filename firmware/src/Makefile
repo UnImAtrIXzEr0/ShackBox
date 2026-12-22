@@ -99,18 +99,20 @@ VOCODER    := vocoder/ambe_enc.c vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder
               vocoder/imbe_tables.c vocoder/c2dec.c vocoder/imbe_enc.c vocoder/imbe_ana.c vocoder/imbe_ana_tables.c
 # with mbelib-neo: its speech coding in place of ours (vocoder/voc_neo.c
 # keeps the calls the modes make), the frame layer and the rest stay
-NEO_SRC := $(addprefix $(MBELIB_NEO)/src/,ambe/ambe3600x2400.c ambe/ambe3600x2400_enc.c ambe/dstar_frame.c \
-               ambe/ambe3600x2450.c ambe/ambe3600x2450_enc.c ambe/ambe_common.c ambe/ambe_encoder.c \
+NEO_SRC := vocoder/neo_ambe3600x2400.c vocoder/neo_ambe3600x2450.c vocoder/neo_imbe7200x4400.c \
+           $(addprefix $(MBELIB_NEO)/src/,ambe/dstar_frame.c ambe/ambe_common.c ambe/ambe_encoder.c \
                ambe/ambe_enc_search.c ecc/ecc_soft.c ecc/ecc_soft_search.c ecc/ecc.c ecc/ecc_const.c \
-               imbe/imbe7100x4400.c imbe/imbe7200x4400.c imbe/imbe7200x4400_enc.c core/mbelib.c core/mbe_cpu.c \
+               imbe/imbe7100x4400.c core/mbelib.c core/mbe_cpu.c \
                core/mbe_voiced.c core/mbe_pcm_convert.c core/mbe_adaptive.c core/mbe_encoder.c \
                core/mbe_speech_analysis.c core/mbe_subframe.c core/mbe_tone_detect.c core/mbe_tone_fit.c \
                core/mbe_unvoiced_fft.c) \
            $(PFFFT_NEO)/src/pffft.c $(PFFFT_NEO)/src/pffft_common.c
 ifeq ($(VOCODER_BACKEND),neo)
-VOCODER := $(filter-out vocoder/ambe_enc.c vocoder/ambe_dec.c vocoder/imbe_dec.c vocoder/imbe_ana.c,$(VOCODER)) \
+VOCODER := $(filter-out vocoder/ambe_enc.c vocoder/ambe_dec.c vocoder/imbe_dec.c vocoder/imbe_ana.c vocoder/imbe_enc.c vocoder/imbe_ana_tables.c vocoder/imbe_tables.c vocoder/ambe_tables.c vocoder/ambe_dstar_tables.c vocoder/ambe_parms.c vocoder/imbe_parms.c,$(VOCODER)) \
            vocoder/voc_neo.c vocoder/voc_neo_sys.c $(NEO_SRC)
 NEO_INC := -DVOC_NEO -I$(MBELIB_NEO)/include -I$(OUT)/neo_gen
+# neo needs about 8 KB more than fits; the heap gives up 16 KB (576 -> 560 KB)
+NEO_HEAP := -DHEAP_BYTES='(560 * 1024)'
 endif
 # the digital modes on the ARM (modes/modes.h): float too
 MODES      := modes/m17.c modes/m17_core.c modes/m17_demod.c modes/fsk4.c modes/crc.c modes/txmod.c \
@@ -172,6 +174,7 @@ SIZE_OPT := $(filter-out $(APP_HOT),$(filter app/%.c,$(APP_SRC))) \
 $(call objs,$(SIZE_OPT)): CFLAGS += -Os
 # others' code as it is, without our warnings
 $(OUT)/obj/third_party/%.o: CFLAGS += -w
+CFLAGS += $(NEO_HEAP)
 # the host driver's headers, with our porting/user.h before TI's tree
 $(call objs,$(WIFI)): CFLAGS += -Iwifi/port -I$(SIMPLELINK)
 # the port saves the VFP registers of tasks that ask for it
@@ -204,7 +207,7 @@ $(OUT)/obj/$(PORT)/portASM.o: CFLAGS += -mfloat-abi=softfp -mfpu=neon
 # float ABI; malloc and the C library's few other calls: voc_neo_sys.c.
 NEO_CFLAGS := -mcpu=cortex-a9 -marm $(NEO_OPT) -mfloat-abi=softfp -mfpu=neon -mno-unaligned-access \
               -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections -std=gnu11 \
-              -fno-fast-math -fno-math-errno -fexcess-precision=fast -ffp-contract=off -w \
+              -fno-fast-math -fno-math-errno -fexcess-precision=fast -ffp-contract=off -w -DPFFFT_SIMD_DISABLE \
               -D__thread= -DNDEBUG -I$(MBELIB_NEO)/include -I$(MBELIB_NEO)/include/mbelib-neo \
               -I$(MBELIB_NEO)/src/internal -I$(MBELIB_NEO)/src -I$(OUT)/neo_gen \
               -I$(PFFFT_NEO)/include/pffft -I$(PFFFT_NEO)/include -I$(PFFFT_NEO)/src -MMD -MP
