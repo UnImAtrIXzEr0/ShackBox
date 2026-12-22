@@ -1,0 +1,42 @@
+Subject: imbe: bo and hoba as bytes (ShackBox, RAM)
+
+Both tables hold bit positions 0..56; as unsigned char they take 9.9 KB
+instead of 39.9 KB. Same values; output unchanged.
+
+diff --git a/src/imbe/imbe7200x4400.c b/src/imbe/imbe7200x4400.c
+index 84773c8..31c3a99 100644
+--- a/src/imbe/imbe7200x4400.c
++++ b/src/imbe/imbe7200x4400.c
+@@ -286,8 +286,8 @@ imbe_decode_fundamental(const char* imbe_d, enum imbe_pitch pitch, mbe_parms* cu
+ 
+ static void
+ imbe_read_bit_layout(const char* imbe_d, int L9, char bb[58][12]) {
+-    const int* bo1 = bo[L9][0];
+-    const int* bo2 = bo1 + 1;
++    const unsigned char* bo1 = bo[L9][0];
++    const unsigned char* bo2 = bo1 + 1;
+     for (int i = 6; i < 85; i++) {
+         bb[*bo1][*bo2] = imbe_d[i];
+ #ifdef IMBE_DEBUG
+diff --git a/src/internal/imbe7200x4400_const.h b/src/internal/imbe7200x4400_const.h
+index 5ba0156..ceb6d4d 100644
+--- a/src/internal/imbe7200x4400_const.h
++++ b/src/internal/imbe7200x4400_const.h
+@@ -172,7 +172,7 @@ static const float ba[48][5][2] = {
+ /*
+  * Bit allocation for higher Order DCT Coefficients
+  */
+-static const int hoba[48][50] = {
++static const unsigned char hoba[48][50] = { /* ShackBox (RAM): 0..56, was int */
+     // L=9
+     {9, 8, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+@@ -324,7 +324,7 @@ static const int hoba[48][50] = {
+  */
+ 
+ // L=9
+-static const int bo[48][79][2] = {
++static const unsigned char bo[48][79][2] = { /* ShackBox (RAM): 0..56, was int */
+     2, 5, 2, 4, 2, 3, 3, 9, 3, 8, 4, 8, 5, 8, 6, 8, 7, 8, 8, 8, 3, 7, 4, 7, 5, 7, 6, 7, 7, 7, 8, 7, 9, 7, 3, 6, 4, 6, 5,
+     6, 6, 6, 7, 6, 8, 6, 9, 6, 10, 6, 3, 5, 4, 5, 5, 5, 6, 5, 7, 5, 8, 5, 9, 5, 10, 5, 3, 4, 4, 4, 5, 4, 6, 4, 7, 4, 8,
+     4, 9, 4, 10, 4, 3, 3, 1, 2, 1, 1, 1, 0, 2, 2, 2, 1, 4, 3, 5, 3, 6, 3, 7, 3, 8, 3, 9, 3, 10, 3, 3, 2, 4, 2, 5, 2, 6,

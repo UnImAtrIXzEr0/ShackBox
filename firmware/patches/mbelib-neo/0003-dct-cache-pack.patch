@@ -1,0 +1,134 @@
+Subject: DCT caches: pack the IDCT cosines per Ji (ShackBox, RAM)
+
+The cosine caches kept an 18x18x18 (AMBE) and 11x11x11 (IMBE) cube of which
+only j,k <= Ji is used. Keep one Ji x Ji block per Ji instead: 7 KB instead
+of 23 KB (AMBE), 1.5 KB instead of 5.3 KB (IMBE). Same values, same order of
+use; output unchanged.
+
+diff --git a/src/ambe/ambe3600x2400.c b/src/ambe/ambe3600x2400.c
+index d28e820..ea2e63e 100644
+--- a/src/ambe/ambe3600x2400.c
++++ b/src/ambe/ambe3600x2400.c
+@@ -71,7 +71,7 @@ mbe_ambe2400_get_dct_cache(void) {
+     for (int ji = 1; ji <= 17; ji++) {
+         for (int j = 1; j <= ji; j++) {
+             for (int k = 1; k <= ji; k++) {
+-                ambe_cache.idct_cos[ji][j][k] = cosf((M_PI * (float)(k - 1) * ((float)j - 0.5f)) / (float)ji);
++                MBE_AMBE_IDCT(&ambe_cache, ji, j, k) = cosf((M_PI * (float)(k - 1) * ((float)j - 0.5f)) / (float)ji);
+             }
+         }
+     }
+@@ -575,7 +575,7 @@ mbe_ambe2400_inverse_dct_tl(float Cik[5][18], const int Ji[5], float Tl[57]) {
+ #ifdef AMBE_DEBUG
+                 fprintf(stderr, "j: %i Cik[%i][%i]: %f ", j, i, k, Cik[i][k]);
+ #endif
+-                sum = sum + ((float)ak * Cik[i][k] * cache->idct_cos[ji][j][k]);
++                sum = sum + ((float)ak * Cik[i][k] * MBE_AMBE_IDCT(cache, ji, j, k));
+             }
+             Tl[l] = sum;
+ #ifdef AMBE_DEBUG
+diff --git a/src/ambe/ambe3600x2450.c b/src/ambe/ambe3600x2450.c
+index c027822..83d3d25 100644
+--- a/src/ambe/ambe3600x2450.c
++++ b/src/ambe/ambe3600x2450.c
+@@ -101,7 +101,7 @@ mbe_ambe2450_pack(const int b[9], char ambe_d[49]) {
+ struct ambe2450_dct_cache {
+     int inited;
+     float ri_cos[9][9];         /* [m][i] for m=1..8, i=1..8 (index 0 unused) */
+-    float idct_cos[18][18][18]; /* [ji][j][k] for ji=1..17, j=1..ji, k=1..ji */
++    float idct_tri[1785];       /* ShackBox: packed as struct ambe_dct_cache */
+ };
+ 
+ /* ShackBox: the table is the same as AMBE 2400's (same sizes, same /8 Ri
+@@ -401,7 +401,7 @@ ambe2450_inverse_dct_tl(float Cik[5][18], const int Ji[5], float Tl[57]) {
+ #ifdef AMBE_DEBUG
+                 fprintf(stderr, "j: %i Cik[%i][%i]: %f ", j, i, k, Cik[i][k]);
+ #endif
+-                sum = sum + ((float)ak * Cik[i][k] * cache->idct_cos[ji][j][k]);
++                sum = sum + ((float)ak * Cik[i][k] * MBE_AMBE_IDCT(cache, ji, j, k));
+             }
+             Tl[l] = sum;
+ #ifdef AMBE_DEBUG
+diff --git a/src/ambe/ambe_enc_search.c b/src/ambe/ambe_enc_search.c
+index 42cf6df..1569a4e 100644
+--- a/src/ambe/ambe_enc_search.c
++++ b/src/ambe/ambe_enc_search.c
+@@ -92,7 +92,7 @@ ambe_enc_prba_map(const struct ambe_dct_cache* cache, const int Ji[5], int L, st
+ /* Cosine f_k of harmonic j of a block of length ji (k >= 1). */
+ static inline float
+ ambe_enc_cosine(const struct ambe_dct_cache* cache, int ji, int j, int k) {
+-    return (k == 1) ? 1.0f : 2.0f * cache->idct_cos[ji][j][k];
++    return (k == 1) ? 1.0f : 2.0f * MBE_AMBE_IDCT(cache, ji, j, k);
+ }
+ 
+ void
+diff --git a/src/ambe/ambe_encoder.c b/src/ambe/ambe_encoder.c
+index f110a82..323a076 100644
+--- a/src/ambe/ambe_encoder.c
++++ b/src/ambe/ambe_encoder.c
+@@ -112,7 +112,7 @@ ambe_enc_block_dct(struct ambe_enc_frame* q, const struct ambe_enc_tables* t) {
+         for (int k = 1; k <= ji; k++) {
+             float sum = 0.0f;
+             for (int j = 1; j <= ji; j++) {
+-                sum += q->Tl[l + j - 1] * q->cache->idct_cos[ji][j][k];
++                sum += q->Tl[l + j - 1] * MBE_AMBE_IDCT(q->cache, ji, j, k);
+             }
+             /* Decoder IDCT is Tl[j] = sum_k a_k Cik[k] cos(theta_kj),
+              * a_1=1, a_k=2. Exact inverse: Cik[k] = (1/ji) sum_j Tl[j] cos. */
+diff --git a/src/imbe/imbe7200x4400.c b/src/imbe/imbe7200x4400.c
+index 21dc00a..84773c8 100644
+--- a/src/imbe/imbe7200x4400.c
++++ b/src/imbe/imbe7200x4400.c
+@@ -46,9 +46,12 @@
+ struct imbe_dct_cache {
+     int inited;
+     float ri_cos[7][7];         /* [m][i] for m=1..6, i=1..6 (index 0 unused) */
+-    float idct_cos[11][11][11]; /* [ji][j][k] for ji=1..10, j=1..ji, k=1..ji */
++    float idct_tri[385];        /* ShackBox (RAM): [ji][j][k] for ji=1..10, j,k=1..ji, packed */
+ };
+ 
++#define MBE_IMBE_TRI_OFF(ji) ((((ji) - 1) * (ji) * (2 * (ji) - 1)) / 6)
++#define MBE_IMBE_IDCT(c, ji, j, k) ((c)->idct_tri[MBE_IMBE_TRI_OFF(ji) + ((j) - 1) * (ji) + ((k) - 1)])
++
+ static MBE_THREAD_LOCAL struct imbe_dct_cache imbe_cache = {0};
+ 
+ /**
+@@ -76,7 +79,7 @@ imbe_get_dct_cache(void) {
+     for (int ji = 1; ji <= 10; ji++) {
+         for (int j = 1; j <= ji; j++) {
+             for (int k = 1; k <= ji; k++) {
+-                imbe_cache.idct_cos[ji][j][k] = cosf((M_PI * (float)(k - 1) * ((float)j - 0.5f)) / (float)ji);
++                MBE_IMBE_IDCT(&imbe_cache, ji, j, k) = cosf((M_PI * (float)(k - 1) * ((float)j - 0.5f)) / (float)ji);
+             }
+         }
+     }
+@@ -421,7 +424,7 @@ imbe_inverse_dct_tl(float Cik[7][11], int L9, float Tl[57]) {
+             float sum = 0;
+             for (int k = 1; k <= ji; k++) {
+                 int ak = (k == 1) ? 1 : 2;
+-                sum = sum + ((float)ak * Cik[i][k] * cache->idct_cos[ji][j][k]);
++                sum = sum + ((float)ak * Cik[i][k] * MBE_IMBE_IDCT(cache, ji, j, k));
+             }
+             Tl[l] = sum;
+             l++;
+diff --git a/src/internal/ambe3600x2400_internal.h b/src/internal/ambe3600x2400_internal.h
+index aab7456..e44eab0 100644
+--- a/src/internal/ambe3600x2400_internal.h
++++ b/src/internal/ambe3600x2400_internal.h
+@@ -204,10 +204,15 @@ mbe_ambe2400_set_tone_index(char* ambe_d, int index) {
+     ambe_d[11] = (char)(index & 1);
+ }
+ 
++/* ShackBox (RAM): the IDCT cosines kept as one ji x ji block per ji instead of
++ * a 18x18x18 cube, 7 KB instead of 23 KB; same values. */
++#define MBE_TRI_OFF(ji) ((((ji) - 1) * (ji) * (2 * (ji) - 1)) / 6)
++#define MBE_AMBE_IDCT(c, ji, j, k) ((c)->idct_tri[MBE_TRI_OFF(ji) + ((j) - 1) * (ji) + ((k) - 1)])
++
+ struct ambe_dct_cache {
+     int inited;
+     float ri_cos[9][9];         /* [m][i] for m=1..8, i=1..8 (index 0 unused) */
+-    float idct_cos[18][18][18]; /* [ji][j][k] for ji=1..17, j=1..ji, k=1..ji */
++    float idct_tri[1785];       /* ShackBox: [ji][j][k] for ji=1..17, j,k=1..ji, packed (MBE_AMBE_IDCT) */
+ };
+ 
+ /* Not exported from the shared library; present as ordinary globals in the

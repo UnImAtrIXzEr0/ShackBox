@@ -64,6 +64,15 @@ int imbe_b0_of(uint32_t w0q);
 /* b0, a voicing decision for each harmonic Vl[1..L] and log2 Ml[1..L] (Q12), L = the L of b0 -> 88 parameter bits */
 void imbe_quantize(imbe_quantizer *q, int b0, const uint8_t *Vl, const int32_t *log2Ml, uint8_t u88[88]);
 
+#ifdef VOC_NEO
+/* ---- encoder and decoder: mbelib-neo's (voc_neo.c; Makefile VOCODER_BACKEND=neo) ---- */
+#include "mbelib-neo/mbelib.h"
+#define IMBE_ENC_DELAY 1   /* frames the output lags the input: push that many frames of zeros at the end */
+typedef struct {
+    mbe_parms cur, prev;         /* the encoder's mirror of the decoder (mbe_encodeImbe4400Parms) */
+    int ok;                      /* the shared mbelib-neo encoder was there at init */
+} imbe_encoder;
+#else
 /* the encoder (imbe_ana.c): the analysis of dmr-vocoder's AMBE+2 encoder with IMBE's parameters */
 #define IMBE_ENC_HIST 1024 /* input history kept (samples) */
 #define IMBE_ENC_DELAY 1   /* frames the output lags the input: push that many frames of zeros at the end */
@@ -88,12 +97,18 @@ typedef struct {
     imbe_quantizer q;
 } imbe_encoder;
 
+#endif
 void imbe_enc_init(imbe_encoder *e);
 /* 160 input samples in; 88 parameter bits out (returns 1) once the look-ahead is there */
 int imbe_enc_frame(imbe_encoder *e, const int16_t in[IMBE_N], uint8_t u88[88]);
 /* the same as an 18-byte frame (with the error-correction, imbe_encode_frame) */
 int imbe_enc_frame18(imbe_encoder *e, const int16_t in[IMBE_N], uint8_t out18[18]);
 
+#ifdef VOC_NEO
+typedef struct {
+    mbe_parms cur, prev, prev_enh;
+} imbe_decoder;
+#else
 /* ---- decoder (imbe_dec.c) ---- */
 
 typedef struct {
@@ -103,6 +118,7 @@ typedef struct {
     uint32_t rng;
 } imbe_decoder;
 
+#endif
 void imbe_dec_init(imbe_decoder *d);
 /* 18 bytes -> 160 samples; returns the frame kind: 'V' voice, 'R' repeat, 'M' muted */
 int imbe_dec_frame(imbe_decoder *d, const uint8_t in18[18], int16_t out[IMBE_N]);

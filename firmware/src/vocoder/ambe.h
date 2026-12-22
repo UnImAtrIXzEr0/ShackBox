@@ -49,6 +49,18 @@ int ambe_decode_parms(const uint8_t d49[49], ambe_parms *cur, ambe_parms *prev);
 /* D-STAR's parameters (no silence frames; 3: a tone frame, not played) */
 int ambe_dstar_decode_parms(const uint8_t d49[49], ambe_parms *cur, ambe_parms *prev);
 
+#ifdef VOC_NEO
+/* ---- decoder and encoder: mbelib-neo's (voc_neo.c; Makefile VOCODER_BACKEND=neo) ---- */
+#include "mbelib-neo/mbelib.h"
+typedef struct {
+    mbe_parms cur, prev, prev_enh;
+} ambe_decoder;
+typedef struct {
+    mbe_parms cur, prev;         /* the encoder's mirror of the decoder (mbe_encodeAmbe*Parms) */
+    int dstar;                   /* D-STAR's AMBE 3600x2400 (ambe_enc_init_dstar()), else AMBE+2 */
+    int ok;                      /* the shared mbelib-neo encoder was there at init */
+} ambe_encoder;
+#else
 /* ---- decoder (ambe_dec.c) ---- */
 
 typedef struct {
@@ -60,12 +72,14 @@ typedef struct {
     uint32_t rng;
 } ambe_decoder;
 
+#endif
 void ambe_dec_init(ambe_decoder *d);
 /* 9 bytes -> 160 samples; returns the frame kind: 'V' voice, 'R' repeat, 'E' erasure, 'T' tone, 'M' muted */
 int ambe_dec_frame(ambe_decoder *d, const uint8_t in9[9], int16_t out[AMBE_N]);
 /* the same for a D-STAR AMBE frame (9 bytes as on the air) */
 int ambe_dec_frame_dstar(ambe_decoder *d, const uint8_t in9[9], int16_t out[AMBE_N]);
 
+#ifndef VOC_NEO
 /* ---- encoder (ambe_enc.c) ---- */
 
 #define AMBE_ENC_HIST 1024   /* input history kept (samples) */
@@ -106,6 +120,7 @@ typedef struct {
     } rf;
 } ambe_encoder;
 
+#endif
 void ambe_enc_init(ambe_encoder *e);
 /* the same encoder for D-STAR (AMBE 3600x2400: the frames as sent; no speech: D-STAR's standard silence frame) */
 void ambe_enc_init_dstar(ambe_encoder *e);

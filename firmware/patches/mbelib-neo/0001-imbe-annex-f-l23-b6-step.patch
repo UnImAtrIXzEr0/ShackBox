@@ -1,0 +1,21 @@
+Subject: imbe: Annex F step size for L=23, b6 (0.068 -> 0.058)
+
+TIA-102.BABA Annex F gives 0.058 for the b6 step at L=23, as for L=22 and
+L=24; 0.068 is a typo carried over from mbelib. Same patch as the
+DV-Audiometer's patches/mbelib-neo/0001-imbe-annex-f-l23-b6-step.patch;
+upstream merged the fix in PR 263 (cfb8d64), not released at 2c67e24.
+
+---
+diff --git a/src/internal/imbe7200x4400_const.h b/src/internal/imbe7200x4400_const.h
+index ff214ce..5ba0156 100644
+--- a/src/internal/imbe7200x4400_const.h
++++ b/src/internal/imbe7200x4400_const.h
+@@ -101,7 +101,7 @@ static const float ba[48][5][2] = {
+     // L=22
+     5, 0.086800, 5, 0.056280, 4, 0.067200, 4, 0.058000, 4, 0.052800,
+     // L=23
+-    5, 0.086800, 4, 0.080400, 4, 0.067200, 4, 0.068000, 4, 0.052800,
++    5, 0.086800, 4, 0.080400, 4, 0.067200, 4, 0.058000, 4, 0.052800,
+     // L=24
+     5, 0.086800, 4, 0.080400, 4, 0.067200, 4, 0.058000, 4, 0.052800,
+     // L=25
