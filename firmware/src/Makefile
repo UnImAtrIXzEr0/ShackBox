@@ -111,8 +111,6 @@ ifeq ($(VOCODER_BACKEND),neo)
 VOCODER := $(filter-out vocoder/ambe_enc.c vocoder/ambe_dec.c vocoder/imbe_dec.c vocoder/imbe_ana.c vocoder/imbe_enc.c vocoder/imbe_ana_tables.c vocoder/imbe_tables.c vocoder/ambe_tables.c vocoder/ambe_dstar_tables.c vocoder/ambe_parms.c vocoder/imbe_parms.c,$(VOCODER)) \
            vocoder/voc_neo.c vocoder/voc_neo_sys.c $(NEO_SRC)
 NEO_INC := -DVOC_NEO -I$(MBELIB_NEO)/include -I$(OUT)/neo_gen
-# neo needs about 8 KB more than fits; the heap gives up 16 KB (576 -> 560 KB)
-NEO_HEAP := -DHEAP_BYTES='(560 * 1024)'
 endif
 # the digital modes on the ARM (modes/modes.h): float too
 MODES      := modes/m17.c modes/m17_core.c modes/m17_demod.c modes/fsk4.c modes/crc.c modes/txmod.c \
@@ -174,7 +172,6 @@ SIZE_OPT := $(filter-out $(APP_HOT),$(filter app/%.c,$(APP_SRC))) \
 $(call objs,$(SIZE_OPT)): CFLAGS += -Os
 # others' code as it is, without our warnings
 $(OUT)/obj/third_party/%.o: CFLAGS += -w
-CFLAGS += $(NEO_HEAP)
 # the host driver's headers, with our porting/user.h before TI's tree
 $(call objs,$(WIFI)): CFLAGS += -Iwifi/port -I$(SIMPLELINK)
 # the port saves the VFP registers of tasks that ask for it

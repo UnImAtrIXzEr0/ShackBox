@@ -6,9 +6,5 @@
  * It comes out of .bss, which had about 128 KB to spare. */
 #ifndef HEAP_SIZE_H
 #define HEAP_SIZE_H
-/* VOCODER_BACKEND=neo (docs/VOCODER_NEO.md) builds with 16 KB less: the
- * Makefile sets HEAP_BYTES itself there. */
-#ifndef HEAP_BYTES
 #define HEAP_BYTES (576 * 1024)
-#endif
 #endif
